@@ -9,10 +9,13 @@ export function DocsShell({
   nav,
   children,
   toc,
+  aside,
 }: {
   nav: ReactNode
   children: ReactNode
   toc?: ReactNode
+  /** Replaces the table of contents in the right column (for example a code panel). */
+  aside?: ReactNode
 }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-8 pb-[calc(env(safe-area-inset-bottom)+4rem)] lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_208px]">
@@ -32,10 +35,10 @@ export function DocsShell({
         <div className="hidden lg:block">{nav}</div>
       </div>
       <div className="max-w-[76ch] min-w-0">{children}</div>
-      {toc ? (
+      {(aside ?? toc) ? (
         <div className="hidden min-w-0 xl:block">
           <div className="sticky top-4 max-h-[calc(100svh-2rem)] overflow-y-auto">
-            {toc}
+            {aside ?? toc}
           </div>
         </div>
       ) : null}

@@ -90,8 +90,69 @@ Source is Markdown with JSON in typed fences, for example:
     slug: 'projects/progressive-docs',
     name: 'Progressive Docs',
     summary:
-      'Check source coverage with docs_check and publish documentation units with docs_write.',
-    body: 'Use docs_check over changed source paths. It returns coverage, missing units and compact templates. Use docs_write to publish source-anchored documentation units. Docs describe existing software; plans belong to their planning records and Execution Reports attach to Executions and Runs, never standalone Issues.',
+      'How to document what you change: docs_check requirements, page kinds, tiers, who writes what, and docs_init.',
+    body: `# Progressive Docs
+
+Docs let a person understand the software without reading its code: what each application does, how its features work, which rules it applies, and what it depends on. You write them progressively: document the part you changed, when you change it. Never scan a whole repository to document it.
+
+## The loop
+
+1. Change code.
+2. Call \`docs_check\` with every path you changed. It returns, per path, the entity that owns it, the pages that cover it, and the requirements the change creates, each with a compact template.
+3. For each requirement, read only the code it names, then publish the page with \`docs_write\` (up to eight pages per call). Or, for a behaviour or informational requirement, record a specific no-impact reason with \`docs_check\`.
+4. Call \`docs_check\` again. Finish when it reports no open contract or behaviour requirements.
+
+A path with no page counts as impact. "Nothing was documented before" is never a no-impact reason.
+
+## Requirement tiers
+
+| Tier | Created by | To resolve |
+|---|---|---|
+| contract | SDK exports, HTTP routes, data models, events, CLI commands, shared UI components, a new application or package | Publish the page. No-impact is not accepted. Blocks completion. |
+| behaviour | Business rules, jobs, integrations, configuration, error codes, a delivered Feature Issue | Publish or update the page, or give a specific no-impact reason. |
+| informational | Other source | Optional. Add to the owning page when responsibilities change. |
+
+A no-impact reason says what changed and why the affected page stays accurate, for example "Renamed a local variable in createInvoice; the invoice-creation workflow and its rules are unchanged." Reasons like "minor", "refactor" or "n/a" are rejected.
+
+## How to break software down
+
+Pages hang on the Software map, which is also the Docs navigation:
+
+- **Application or package**: something deployed or published. Overview page; an architecture page when it has several runtime parts.
+- **Subsystem**: a business or technical area with its own rules or data, such as Invoicing or Payments.
+- **Feature**: something a user or system can do, such as "Create an invoice". Feature page, plus a workflow page when it runs a sequence across components.
+- **Business rule**: a policy the code applies, such as how late fees are calculated. Mark it \`specified\` when a person stated it, \`observed\` when you only read it from code, \`undefined\` when the code makes a choice nobody decided. List each undecided choice under open questions.
+- **Interfaces**: endpoint, sdk-resource and sdk-method, event, cli-command, integration.
+- **Data model**: one page per model or table that other code relies on.
+
+Document capabilities and contracts, not files. One page per source file is wrong. A function gets its own page only when it is public API.
+
+## Writing a page
+
+- Fill every template field. Structured fields are what the reader turns into tables, badges and diagrams, so they matter more than prose.
+- Write what the code does today. Mark anything you could not confirm with \`confidence: "inferred"\` and say what is unknown.
+- Anchor every page to the source paths (and symbols) it describes.
+- Keep sections short. Use tables for lists of fields, parameters or cases.
+- Never include secrets, environment values, tokens or customer data.
+
+## Exhibits (optional)
+
+Pages may include typed exhibits in fenced blocks, the same catalog Plans use. Each template lists the ones that suit it, such as \`diagram.sequence\` for workflows and \`data.schema\` for SDK objects. Exhibits are optional. A page with correct fields is complete without them, and an invalid exhibit is dropped with a warning instead of rejecting the page. Do not draw diagrams the reader can generate from the Software map, such as dependency graphs.
+
+## Who writes what
+
+- **Solo agent**: everything its change requires.
+- **Worker**: the pages for what it changed. List the published unit keys and no-impact reasons in the Execution Report.
+- **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews) and Decisions that change documented behaviour. It checks the phase's paths with \`docs_check\` before ending the phase.
+- Every \`docs_write\` publishes a draft. Merge reconciliation verifies drafts against the merged code.
+
+## Starting a project
+
+When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent runs \`docs_init\` once. It reads manifests and names only (packages, routes, schemas), creates the applications and packages on the Software map, and leaves stub pages to fill in progressively. Do not write prose during init.
+
+## Generated reference
+
+Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, data models from schemas, error codes from registries (\`docs_collect_reference\`). Spend your effort on what code cannot say: purpose, behaviour, rules, failure paths and examples.`,
   },
 ]
 const cards = [

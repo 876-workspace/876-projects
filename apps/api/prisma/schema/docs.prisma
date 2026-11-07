@@ -121,6 +121,26 @@ model DocsProjectConfig {
   @@map("projects_docs_project_configs")
 }
 
+// No-impact decisions for Docs requirements, per Run. Contract requirements
+// are never recorded here: they need a page.
+model DocsRequirementResolution {
+  id            String  @id
+  tenantId      String  @map("tenant_id")
+  projectId     String  @map("project_id")
+  runId         String  @map("run_id")
+  requirementId String  @map("requirement_id")
+  rule          String
+  tier          String
+  path          String
+  reason        String
+  executionId   String? @map("execution_id")
+  createdAt     BigInt  @map("created_at")
+
+  @@unique([tenantId, runId, requirementId])
+  @@index([tenantId, projectId])
+  @@map("projects_docs_requirement_resolutions")
+}
+
 // Teamspaces organize Docs navigation. Page authorization remains derived from
 // the owning Project and its Teams; this relation never grants page access.
 model DocsTeamspace {

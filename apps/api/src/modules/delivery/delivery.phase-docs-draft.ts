@@ -12,7 +12,13 @@ export type DocsDraftPageSuggestions = {
     path: string
     units: { unitKey: string; title: string; stale: boolean }[]
   }[]
-  missing: string[]
+  /** Open docs requirements for the changed paths. */
+  open: {
+    tier: string
+    label: string
+    suggestedUnitKey: string
+    paths: string[]
+  }[]
 } | null
 
 export type PhaseDocsDraftInput = {
@@ -80,8 +86,10 @@ export function renderPhaseDocsDraft(input: PhaseDocsDraftInput): string {
       lines.push(
         `- ${item.path}: ${item.units.map((u) => `${u.unitKey} (${oneLine(u.title, 100)}${u.stale ? ', stale' : ''})`).join(', ')}`
       )
-    for (const path of input.pages.missing)
-      lines.push(`- ${path}: no page covers this path; consider a new one.`)
+    for (const req of input.pages.open)
+      lines.push(
+        `- [${req.tier}] ${oneLine(req.label, 100)} → ${req.suggestedUnitKey} (${req.paths.slice(0, 5).join(', ')})`
+      )
   }
   return lines.join('\n')
 }
@@ -132,7 +140,14 @@ export async function buildPhaseDocsDraft(
             stale: u.stale,
           })),
         })),
-        missing: check.data.missing.map((m) => m.path),
+        open: check.data.requirements
+          .filter((r) => r.status === 'open')
+          .map((r) => ({
+            tier: r.tier,
+            label: r.label,
+            suggestedUnitKey: r.suggestedUnitKey,
+            paths: r.paths,
+          })),
       }
   }
   const markdown = renderPhaseDocsDraft({

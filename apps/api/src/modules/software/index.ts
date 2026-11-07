@@ -22,5 +22,6 @@ export {
   recordRunDocsOutcome,
   runInTransaction,
   setEntityDocDepth,
+  softwareModuleEnabled,
   upsertPathBinding,
 } from './software.service.js'

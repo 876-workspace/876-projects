@@ -112,6 +112,14 @@ export const softwareVocabulary = {
       'Document purpose, authentication, data crossing the boundary, failure behavior, and ownership from evidence.',
     notToBeConfusedWith: ['Service'],
   },
+  package: {
+    label: { singular: 'Package', plural: 'Packages' },
+    definition:
+      'A reusable library or SDK that other applications import, with its own public surface.',
+    agentDefinition:
+      'Use for a package other code imports through its exports, such as an SDK or shared UI kit. Document its public surface as sdk-resource and sdk-method pages. A folder that only one application imports internally is a Module.',
+    notToBeConfusedWith: ['Module', 'Application', 'Service'],
+  },
 } satisfies Record<SoftwareEntityKind, SoftwareKindDefinition>
 
 export function softwareKindLabel(

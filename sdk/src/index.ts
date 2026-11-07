@@ -788,4 +788,7 @@ export * from './docs-archetypes.js'
 
 export * from './docs-templates.js'
 export * from './docs-classify.js'
+export * from './docs-rules.js'
+export * from './docs-requirements.js'
 export * from './types/docs-units.js'
+export * from './types/docs-init.js'

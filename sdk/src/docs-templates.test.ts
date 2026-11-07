@@ -19,7 +19,14 @@ describe('documentation unit templates', () => {
       expect(t.fields.every((f) => f.name && f.type && f.description)).toBe(
         true
       )
-      expect(compactDocsTemplate(kind).length).toBeLessThanOrEqual(700)
+      // Served only for the kinds a change touches; described fields guide
+      // less capable agents, so they get a larger budget than bare types.
+      const described = t.fields.some(
+        (f) => !f.description.endsWith('state unknowns explicitly.')
+      )
+      expect(compactDocsTemplate(kind).length).toBeLessThanOrEqual(
+        described ? 1300 : 700
+      )
     }
   )
   it('preserves a stable kind:container/name identity', () => {

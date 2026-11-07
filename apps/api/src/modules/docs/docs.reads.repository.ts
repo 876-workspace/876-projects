@@ -14,6 +14,9 @@ const NAV_SELECT = {
   mode: true,
   lifecycle: true,
   entityId: true,
+  unitKind: true,
+  unitKey: true,
+  unitStatus: true,
   parentPageId: true,
   navigationOrder: true,
   entity: { select: { docDepth: true } },
@@ -21,15 +24,19 @@ const NAV_SELECT = {
 
 const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
 const PUBLISHED_PAGE = { publishedRevisionId: { not: null } } as const
+// docs_init stub pages have no revision and sit on a proposed stub entity; they
+// stay listed and openable so readers see what is mapped but not yet written.
+const STUB_UNIT_PAGE = { unitStatus: 'stub', unitKey: { not: null } } as const
 const READER_PAGE = {
   // The Projects reader is an internal project surface. Customer-visible
   // content belongs to the separately permissioned customer portal and must
   // never flow through these project-member reads.
   visibility: 'internal',
   ...LIVE_PAGE,
-  ...PUBLISHED_PAGE,
-  AND: [
+  OR: [
+    STUB_UNIT_PAGE,
     {
+      ...PUBLISHED_PAGE,
       OR: [
         { entityId: null },
         {
@@ -53,18 +60,25 @@ export function relevantPageIds(
     where: {
       tenantId,
       projectId,
-      ...READER_PAGE,
-      OR: [
-        ...(entityIds.length ? [{ entityId: { in: entityIds } }] : []),
-        ...terms.flatMap((term) => [
-          { title: { contains: term, mode: 'insensitive' as const } },
-          { summary: { contains: term, mode: 'insensitive' as const } },
-          {
-            aliases: {
-              some: { alias: { contains: term, mode: 'insensitive' as const } },
-            },
-          },
-        ]),
+      AND: [
+        READER_PAGE,
+        { NOT: STUB_UNIT_PAGE },
+        {
+          OR: [
+            ...(entityIds.length ? [{ entityId: { in: entityIds } }] : []),
+            ...terms.flatMap((term) => [
+              { title: { contains: term, mode: 'insensitive' as const } },
+              { summary: { contains: term, mode: 'insensitive' as const } },
+              {
+                aliases: {
+                  some: {
+                    alias: { contains: term, mode: 'insensitive' as const },
+                  },
+                },
+              },
+            ]),
+          ],
+        },
       ],
     },
     select: { id: true },

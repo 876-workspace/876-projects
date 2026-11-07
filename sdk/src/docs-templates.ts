@@ -18,6 +18,12 @@ export const DOCS_UNIT_KINDS = [
   'concept',
   'how-to',
   'decision',
+  'feature',
+  'workflow',
+  'business-rule',
+  'integration',
+  'sdk-resource',
+  'sdk-method',
 ] as const
 export type DocsUnitKind = (typeof DOCS_UNIT_KINDS)[number]
 export interface DocsTemplateField {
@@ -33,27 +39,39 @@ export interface DocsTemplate {
   mode: DocsMode
   fields: DocsTemplateField[]
   sections: string[]
+  /** One sentence on what the page must let a reader do. */
+  purpose?: string
+  /** Exhibits that suit this kind; optional for authors, never required. */
+  exhibits?: string[]
 }
+
+/** Field spec: a type, or a type with what to put in the field. */
+type FieldSpec = string | readonly [type: string, description: string]
 
 function template(
   kind: DocsUnitKind,
   modeledOn: string,
   mode: DocsMode,
-  fields: Record<string, string>,
-  sections: string[]
+  fields: Record<string, FieldSpec>,
+  sections: string[],
+  extra: { purpose?: string; exhibits?: string[] } = {}
 ): DocsTemplate {
   return {
     kind,
     title: kind,
     modeledOn,
     mode,
-    fields: Object.entries(fields).map(([name, type]) => ({
+    fields: Object.entries(fields).map(([name, spec]) => ({
       name,
-      type,
+      type: typeof spec === 'string' ? spec : spec[0],
       required: true,
-      description: `${name}: observed ${kind} contract; state unknowns explicitly.`,
+      description:
+        typeof spec === 'string'
+          ? `${name}: observed ${kind} contract; state unknowns explicitly.`
+          : spec[1],
     })),
     sections,
+    ...extra,
   }
 }
 export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
@@ -265,10 +283,213 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Status', 'Context', 'Decision', 'Consequences', 'Alternatives']
   ),
+  feature: template(
+    'feature',
+    'Stripe product guides',
+    'explanation',
+    {
+      purpose: [
+        'string',
+        'What a user or system can accomplish, in one or two plain sentences.',
+      ],
+      actors: ['string[]', 'Who uses it: roles, apps or systems.'],
+      entryPoints: [
+        'string[]',
+        'Where it starts: UI routes, endpoints, SDK methods or commands, each with its source path.',
+      ],
+      behaviour: [
+        'string[]',
+        'Observable behaviour, one statement each, as the code does it today.',
+      ],
+      businessRules: [
+        'string[]',
+        'Unit keys of the business-rule pages this feature applies.',
+      ],
+      dependsOn: [
+        'string[]',
+        'Entity or unit keys of the SDKs, services, integrations and data models it uses.',
+      ],
+      limits: [
+        'string[]',
+        'Known limits, unsupported cases and anything you could not confirm.',
+      ],
+    },
+    ['Overview', 'How it works', 'Business rules', 'Dependencies', 'Limits'],
+    {
+      purpose:
+        'A reader learns what the feature does and how it works without reading its code.',
+      exhibits: ['diagram.flow', 'explainer.steps'],
+    }
+  ),
+  workflow: template(
+    'workflow',
+    'C4 dynamic diagram',
+    'explanation',
+    {
+      trigger: ['string', 'What starts the workflow: a user action, request, event or schedule.'],
+      participants: [
+        '{name,kind,entityKey}[]',
+        'Every app, service, SDK, store or provider that takes part.',
+      ],
+      steps: [
+        '{actor,action,sync,source}[]',
+        'The sequence in order. sync is true when the caller waits; source is the path or path#symbol that performs the step.',
+      ],
+      sideEffects: [
+        'string[]',
+        'Records written, messages sent, files stored and events emitted.',
+      ],
+      failurePaths: [
+        '{at,behaviour,recovery}[]',
+        'For each step that can fail: what the user or caller sees and how the system recovers.',
+      ],
+      idempotency: [
+        'string',
+        'What a retry does: safe, deduplicated by a key (name it), or creates duplicates.',
+      ],
+      completion: ['string', 'The observable end state that shows it finished.'],
+    },
+    ['Trigger', 'Sequence', 'Side effects', 'Failure paths', 'Completion'],
+    {
+      purpose:
+        'A reader can answer "what happens when…" step by step, including when something fails.',
+      exhibits: ['diagram.sequence', 'diagram.states'],
+    }
+  ),
+  'business-rule': template(
+    'business-rule',
+    'Domain-driven design policy',
+    'reference',
+    {
+      rule: ['string', 'The rule as one plain sentence a non-developer can read.'],
+      status: [
+        "'specified'|'observed'|'undefined'",
+        'specified: a person stated or approved it. observed: you read it from code with no stated requirement. undefined: the code makes a choice nobody decided.',
+      ],
+      inputs: ['{name,type,source}[]', 'Values the rule reads and where each comes from.'],
+      outcome: ['string', 'What the rule produces or decides.'],
+      formula: [
+        'string',
+        'The calculation or decision table exactly as implemented, with rounding and units; "none" when there is no calculation.',
+      ],
+      triggers: ['string[]', 'When the rule is evaluated.'],
+      enforcedAt: ['string[]', 'Every path#symbol that applies the rule.'],
+      edgeCases: [
+        '{case,behaviour}[]',
+        'Boundaries and unusual inputs: zero, negative, missing, past dates, currency or time zone changes.',
+      ],
+      openQuestions: [
+        'string[]',
+        'Choices the code makes without a stated requirement. Each one is a question for a person.',
+      ],
+    },
+    ['Rule', 'Inputs and outcome', 'Edge cases', 'Where it is enforced', 'Open questions'],
+    {
+      purpose:
+        'A reader knows exactly what the rule does, where it lives, and which parts nobody has decided.',
+      exhibits: ['model.scenarios', 'diagram.states'],
+    }
+  ),
+  integration: template(
+    'integration',
+    'C4 external system',
+    'reference',
+    {
+      provider: ['string', 'The internal service or third party, by name.'],
+      direction: ["'outbound'|'inbound'|'both'", 'Who calls whom.'],
+      purpose: ['string', 'Why the application depends on it.'],
+      operations: [
+        'string[]',
+        'Each call or webhook used, with the source path that makes or receives it.',
+      ],
+      auth: [
+        'string',
+        'Credential type and the config key that holds it. Never a value.',
+      ],
+      dataShared: ['string[]', 'Data sent and received, by field or record type.'],
+      failureBehaviour: [
+        'string',
+        'What happens on timeout, error or outage: retries, fallbacks, user-visible effect.',
+      ],
+      config: ['string[]', 'Environment or config key names it needs.'],
+    },
+    [
+      'Purpose',
+      'Operations',
+      'Authentication',
+      'Data shared',
+      'Failure behaviour',
+      'Configuration',
+    ],
+    {
+      purpose:
+        'A reader knows what the application depends on outside itself and what breaks when it is down.',
+      exhibits: ['diagram.sequence'],
+    }
+  ),
+  'sdk-resource': template(
+    'sdk-resource',
+    'Stripe API objects',
+    'reference',
+    {
+      name: ['string', 'The resource as consumers name it, for example customers.'],
+      package: ['string', 'The import path consumers use.'],
+      description: ['string', 'What the resource represents, in one or two sentences.'],
+      object: [
+        '{name,type,required,nullable,description}[]',
+        'Every attribute of the object the resource returns, with its exact type.',
+      ],
+      methods: ['string[]', 'Unit keys of this resource’s sdk-method pages.'],
+      events: ['string[]', 'Events or callbacks the resource emits; empty when none.'],
+    },
+    ['Overview', 'The object', 'Methods'],
+    {
+      purpose:
+        'A consumer finds the resource, sees its object and every method without opening the package source.',
+      exhibits: ['data.schema'],
+    }
+  ),
+  'sdk-method': template(
+    'sdk-method',
+    'Stripe API reference',
+    'reference',
+    {
+      resource: ['string', 'Unit key of the parent sdk-resource page.'],
+      signature: ['string', 'The exact exported signature.'],
+      parameters: [
+        '{name,type,required,default,description}[]',
+        'Every parameter, nested fields flattened as parent.child.',
+      ],
+      returns: ['{type,description}', 'The resolved return type and what it contains.'],
+      errors: ['{code,when}[]', 'Each error it can raise or return, and when.'],
+      examples: [
+        '{language,title,code}[]',
+        'Runnable examples. One per SDK language; TypeScript first.',
+      ],
+      since: ['string', 'Package version that introduced it, or "unknown".'],
+    },
+    ['Usage', 'Parameters', 'Returns', 'Errors', 'Examples'],
+    {
+      purpose:
+        'A consumer can call the method correctly from this page alone.',
+    }
+  ),
 }
 export function compactDocsTemplate(kind: DocsUnitKind): string {
   const t = DOCS_TEMPLATES[kind]
-  return `${kind} (${t.mode}; ${t.modeledOn})\nFields: ${t.fields.map((f) => `${f.name}:${f.type}`).join('; ')}\nSections: ${t.sections.join(', ')}`
+  const described = t.fields.some(
+    (f) => !f.description.endsWith('state unknowns explicitly.')
+  )
+  return [
+    `${kind} (${t.mode}; ${t.modeledOn})${t.purpose ? ` — ${t.purpose}` : ''}`,
+    described
+      ? `Fields:\n${t.fields.map((f) => `- ${f.name}: ${f.type} — ${f.description}`).join('\n')}`
+      : `Fields: ${t.fields.map((f) => `${f.name}:${f.type}`).join('; ')}`,
+    `Sections: ${t.sections.join(', ')}`,
+    ...(t.exhibits?.length
+      ? [`Optional exhibits: ${t.exhibits.join(', ')}`]
+      : []),
+  ].join('\n')
 }
 export const DOCS_PROJECT_TYPES = [
   'web-app',

@@ -93,6 +93,11 @@ export const docsPageSchema = z.object({
   title: z.string(),
   summary: z.string().nullable(),
   entityId: z.string().nullable(),
+  unitKind: z.string().nullable().optional(),
+  unitKey: z.string().nullable().optional(),
+  unitStatus: z.string().nullable().optional(),
+  /** Source anchor paths of a documentation unit; empty for non-unit pages. */
+  sourcePaths: z.array(z.string()).optional(),
   mode: docsPageModeSchema,
   audience: docsAudienceSchema,
   visibility: docsVisibilitySchema,
@@ -513,6 +518,9 @@ export const docsNavPageSchema = z.strictObject({
   mode: docsPageModeSchema,
   lifecycle: docsLifecycleSchema,
   entityId: z.string().nullable(),
+  unitKind: z.string().nullable().optional(),
+  unitKey: z.string().nullable().optional(),
+  unitStatus: z.string().nullable().optional(),
   parentPageId: z.string().nullable(),
   navigationOrder: z.number().nullable(),
 })

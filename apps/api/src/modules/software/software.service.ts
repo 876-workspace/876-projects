@@ -910,3 +910,8 @@ export async function linkWork(
   })
   return { data: { ...link, createdAt: Number(link.createdAt) }, error: null }
 }
+
+/** Whether the Software module is enabled for this tenant. */
+export function softwareModuleEnabled(tenantId: string): Promise<boolean> {
+  return repository.moduleEnabled(tenantId)
+}

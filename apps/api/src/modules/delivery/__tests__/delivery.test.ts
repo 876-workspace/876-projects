@@ -460,7 +460,7 @@ describe('Runs', () => {
           verificationPolicy: 'recommended',
           docsImpactPolicy: 'required',
           docsEnforcementPolicy: 'advisory',
-          docsTier1Gate: false,
+          docsTier1Gate: true,
           reconciliationPolicy: 'required',
           developmentLinkPolicy: 'when-known',
         }),

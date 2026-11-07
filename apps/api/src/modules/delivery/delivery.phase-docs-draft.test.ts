@@ -21,7 +21,14 @@ const base: PhaseDocsDraftInput = {
         units: [{ unitKey: 'module:api:a', title: 'A', stale: true }],
       },
     ],
-    missing: [],
+    open: [
+      {
+        tier: 'contract',
+        label: 'HTTP route',
+        suggestedUnitKey: 'endpoint:apps/api/a',
+        paths: ['apps/api/src/a.ts'],
+      },
+    ],
   },
 }
 
@@ -34,6 +41,10 @@ describe('renderPhaseDocsDraft', () => {
     expect(md).toContain('Use ids (phase): Prefixed ids')
     expect(md).toContain('- Added the tables')
     expect(md).toContain('- apps/api/src/a.ts: module:api:a (A, stale)')
+    expect(md).toContain(
+      '- [contract] HTTP route → endpoint:apps/api/a (apps/api/src/a.ts)'
+    )
+    expect(md).not.toContain('no page covers')
   })
 
   it('bounds reports and paths', () => {

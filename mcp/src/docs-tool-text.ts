@@ -1,0 +1,25 @@
+/**
+ * Agent-facing wording for the docs tools. Served verbatim; change the
+ * wording here, not at the registration sites.
+ */
+export const DOCS_TOOL_TEXT = {
+  docsCheck: {
+    description:
+      'Call with every path you changed before session_end. Returns, per path, the owning Software entity, the pages that cover it, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',
+    paths:
+      'Workspace-relative paths you changed. Only content hashes leave the host.',
+    noImpact:
+      'Optional. Resolve behaviour or informational requirements that need no page change: { path, reason }. The reason says what changed and why the affected page stays accurate. Rejected for contract requirements and for generic reasons.',
+    run: 'Optional Run ID; defaults to the current session’s Run. Requirements are recorded on the Run so a successor can finish them.',
+  },
+  docsWrite: {
+    description:
+      'Publish up to eight documentation pages (units) per call, each as a draft anchored to its source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Merge reconciliation verifies drafts against merged code. Idempotent per batch.',
+  },
+  docsInit: {
+    description:
+      'Run once per repository when docs_check reports no profile or an empty Software map. Reads manifests and names only (packages, routes, schema models), registers each application and package on the Software map with its root path, and creates stub overview pages to fill in progressively. Writes no prose and reads no source bodies.',
+    dryRun:
+      'Return what would be registered without writing. Use it first when the repository holds several products.',
+  },
+} as const

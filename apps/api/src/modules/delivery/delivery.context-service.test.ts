@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   },
   developmentLinks: { list: vi.fn() },
   docs: {
-    getRunDocsDebt: vi.fn(async () => ({
+    docsDebtForRun: vi.fn(async () => ({
       blocked: 0,
       oldestBlockedAt: null,
       tier1Unresolved: [],
@@ -343,6 +343,23 @@ describe('compact run context', () => {
         fullBytes,
       }) + '\n'
     )
+  })
+
+  it('does not let the docs Tier 1 gate stop a Run from terminating', async () => {
+    mocks.completion.resolveHardCompletionBlockers.mockReturnValue([
+      { kind: 'docs-tier1-gate', ids: ['dobl_1'] },
+    ])
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+    expect(result.data?.lifecycle.canTerminate).toBe(true)
+    expect(result.data?.lifecycle.hardBlockers).toEqual([
+      { kind: 'docs-tier1-gate', ids: ['dobl_1'] },
+    ])
+    mocks.completion.resolveHardCompletionBlockers.mockReturnValue([
+      { kind: 'docs-tier1-gate', ids: ['dobl_1'] },
+      { kind: 'executions', ids: ['agex_1'] },
+    ])
+    const blocked = await getCompactRunContext('org_1', 'imprun_1')
+    expect(blocked.data?.lifecycle.canTerminate).toBe(false)
   })
 
   it('exposes lifecycle termination and tracking health separately from verification facts', async () => {

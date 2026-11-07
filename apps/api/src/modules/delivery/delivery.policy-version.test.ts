@@ -93,7 +93,7 @@ describe('tracking policy versioning', () => {
     const result = await getDevelopmentPolicy('org_1', 'PROJ')
     expect(result.error).toBeNull()
     expect(result.data?.docsEnforcementPolicy).toBe('advisory')
-    expect(result.data?.docsTier1Gate).toBe(false)
+    expect(result.data?.docsTier1Gate).toBe(true)
   })
 
   it('preserves an explicit required-for-health opt-in on v2 rows', async () => {

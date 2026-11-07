@@ -26,7 +26,7 @@ pnpm dev
 
 Configure service credentials and application environment using the package READMEs. The API uses `PROJECTS_DATABASE_URL` for pooled queries and `PROJECTS_DIRECT_DATABASE_URL` for migrations. Keep credentials in ignored environment files. Local Docs needs no GitHub authentication.
 
-`pnpm dev:mcp` starts the MCP runtime. Use `docs_check` with local paths for coverage, source-hash freshness and compact templates. Publish source-anchored documentation units with `docs_write`; identical payloads replay the original atomic publication. Repository writes default to disabled.
+`pnpm dev:mcp` starts the MCP runtime. `docs_check` takes local paths and returns the docs requirements they create, their owning Software entities, freshness and compact templates. `docs_write` publishes source-anchored documentation units; identical payloads replay the original atomic publication. `docs_init` maps a repository's applications and packages onto the Software map from manifests. Repository writes default to disabled.
 
 Run `pnpm test` and `pnpm typecheck` for the product packages. Persistence tests use the guarded isolated loopback Postgres database described by `apps/api/src/vitest.docs-db.config.ts`; never point them at Supabase. Feature migrations and source changes remain local until deployed.
 
