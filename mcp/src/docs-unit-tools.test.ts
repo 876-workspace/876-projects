@@ -108,6 +108,9 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     covered: [],
     missing: [],
     templates: {},
+    owners: [],
+    requirements: [],
+    rejected: [],
   }
   const check = vi
     .spyOn(client.docs, 'checkUnits')
@@ -121,6 +124,7 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
   })
   expect(check.mock.calls[1]?.[2].profile?.containers[0]?.type).toBe('web-app')
   expect(result.content[0].text).toContain('repoWrites=false')
+  expect(result.content[0].text).toContain('contract 0 open')
   await handler({ project: 'prj_1', paths: ['file.ts'] })
   expect(check).toHaveBeenCalledTimes(3)
 })
@@ -180,4 +184,64 @@ it('returns a typed, actionable error for an unreadable workspace path', async (
   expect(result.isError).toBe(true)
   expect(result.content[0].text).toContain('projects/invalid-request')
   expect(result.content[0].text).toContain('missing.ts')
+})
+
+it('passes noImpact and the explicit run, and renders open requirements compactly', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'file.ts'), 'hello')
+  vi.stubEnv('INIT_CWD', dir)
+  const { client } = createClient()
+  const { server, tools } = registry()
+  const profile = {
+    containers: [],
+    classifiedAt: '2026-10-24T00:00:00Z',
+    detectorVersion: '2',
+  }
+  const req = (id: string, status: string, tier: string) => ({
+    id,
+    rule: 'r',
+    tier,
+    kind: 'endpoint',
+    label: `Label ${id}`,
+    requires: `Requires ${id}`,
+    paths: ['file.ts'],
+    suggestedUnitKey: 'endpoint:api/thing',
+    entityKey: null,
+    status,
+  })
+  const check = vi.spyOn(client.docs, 'checkUnits').mockResolvedValue({
+    data: {
+      profile,
+      repoWrites: false,
+      covered: [],
+      missing: [],
+      templates: { endpoint: 'TEMPLATE-ENDPOINT', module: 'TEMPLATE-MODULE' },
+      owners: [],
+      requirements: [
+        req('a', 'open', 'contract'),
+        req('b', 'satisfied', 'behaviour'),
+        req('c', 'no-impact', 'informational'),
+      ],
+      rejected: [{ path: 'x.ts', message: 'Reason too generic' }],
+    },
+    error: null,
+  } as never)
+  registerDocsUnitTools(server, client, config)
+  const result = await tools.get('docs_check')!.handler({
+    project: 'prj_1',
+    paths: ['file.ts'],
+    noImpact: [{ path: 'file.ts', reason: 'Internal rename only' }],
+    run: 'run_9',
+  } as never)
+  expect(check.mock.calls[0]?.[2].runId).toBe('run_9')
+  expect(check.mock.calls[0]?.[2].noImpact).toHaveLength(1)
+  const text = result.content[0].text
+  expect(text).toContain('contract 1 open')
+  expect(text).toContain('1 satisfied, 1 no-impact')
+  expect(text).toContain('[contract] Label a → endpoint:api/thing (file.ts)')
+  expect(text).toContain('Requires a')
+  expect(text).not.toContain('Label b')
+  expect(text).toContain('rejected x.ts: Reason too generic')
+  expect(text).toContain('TEMPLATE-ENDPOINT')
+  expect(text).not.toContain('TEMPLATE-MODULE')
 })

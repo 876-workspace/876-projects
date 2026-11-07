@@ -6,6 +6,7 @@ import {
   groupUnitPagesForNav,
   parseFieldsMarkdown,
   splitExhibitFences,
+  unitMetaFromPage,
   type DocsUnitNavPage,
 } from './docs-units.js'
 
@@ -98,5 +99,25 @@ describe('splitExhibitFences', () => {
       'exhibit',
       'markdown',
     ])
+  })
+})
+
+describe('unitMetaFromPage', () => {
+  it('reads unit fields straight off the page, including stubs', () => {
+    expect(
+      unitMetaFromPage({
+        unitKind: 'module',
+        unitKey: 'module:apps/api/index',
+        unitStatus: 'stub',
+      })
+    ).toEqual({
+      kind: 'module',
+      unitKey: 'module:apps/api/index',
+      status: 'stub',
+    })
+  })
+  it('returns null for pages without unit fields and ignores bad values', () => {
+    expect(unitMetaFromPage({ unitKind: null, unitKey: null })).toBeNull()
+    expect(unitMetaFromPage({ unitKind: 'nope', unitStatus: 'x' })).toBeNull()
   })
 })

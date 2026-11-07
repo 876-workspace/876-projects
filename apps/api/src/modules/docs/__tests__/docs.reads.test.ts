@@ -99,6 +99,38 @@ describe('docs reads', () => {
     })
   })
 
+  it('exposes unit fields on nav pages and page detail, including unpublished stubs', async () => {
+    const stub = pageRow({
+      id: 'dpg_stub',
+      key: 'unit-abc',
+      publishedRevisionId: null,
+      unitKind: 'module',
+      unitKey: 'module:apps/api/index',
+      unitStatus: 'stub',
+      sourceAnchors: [{ path: 'apps/api' }, { path: 'apps/api' }, 3],
+    })
+    mocks.repository.listReaderPages.mockResolvedValue([stub])
+    const nav = await reads.listNav('org_1', 'demo')
+    expect(nav.data![0]).toMatchObject({
+      unitKind: 'module',
+      unitKey: 'module:apps/api/index',
+      unitStatus: 'stub',
+    })
+    mocks.pages.resolvePageRef.mockResolvedValue({ page: stub })
+    mocks.repository.getPageWithSections.mockResolvedValue({
+      ...stub,
+      sections: [sectionRow({ pageId: 'dpg_stub' })],
+    })
+    const detail = await reads.retrieveDetail('org_1', 'demo', 'unit-abc')
+    expect(detail.error).toBeNull()
+    expect(detail.data!.page).toMatchObject({
+      unitStatus: 'stub',
+      unitKey: 'module:apps/api/index',
+      sourcePaths: ['apps/api'],
+    })
+    expect(detail.data!.publication?.revision).toBeNull()
+  })
+
   it('retrieves page detail with sections and breadcrumb parents', async () => {
     const child = pageRow({
       id: 'dpg_2',

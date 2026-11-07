@@ -1,3 +1,4 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
@@ -7,6 +8,8 @@ export interface PathOwner {
   entityKind: string
   entityName: string
 }
+export type PathOwnerWithId = PathOwner & { entityId: string }
+type Db = Pick<Prisma.TransactionClient, 'softwareBinding' | 'softwareEntity'>
 
 function candidates(path: string) {
   const out = [path]
@@ -24,9 +27,25 @@ export async function ownersForPaths(
   projectId: string,
   paths: readonly string[]
 ): Promise<PathOwner[]> {
+  const owners = await ownerEntitiesForPaths(prisma, tenantId, projectId, paths)
+  return owners.map((owner) => ({
+    path: owner.path,
+    entityKey: owner.entityKey,
+    entityKind: owner.entityKind,
+    entityName: owner.entityName,
+  }))
+}
+
+/** Same lookup with entity ids, usable inside a transaction. */
+export async function ownerEntitiesForPaths(
+  db: Db,
+  tenantId: string,
+  projectId: string,
+  paths: readonly string[]
+): Promise<PathOwnerWithId[]> {
   if (!paths.length) return []
   const locators = [...new Set(paths.flatMap(candidates))]
-  const bindings = await prisma.softwareBinding.findMany({
+  const bindings = await db.softwareBinding.findMany({
     where: { tenantId, kind: 'path', locator: { in: locators } },
     select: {
       locator: true,
@@ -40,12 +59,12 @@ export async function ownersForPaths(
     ...new Set(bindings.flatMap((b) => b.links.map((l) => l.ownerId))),
   ]
   if (!entityIds.length) return []
-  const entities = await prisma.softwareEntity.findMany({
+  const entities = await db.softwareEntity.findMany({
     where: { tenantId, projectId, id: { in: entityIds }, archivedAt: null },
     select: { id: true, key: true, kind: true, name: true },
   })
   const byId = new Map(entities.map((e) => [e.id, e]))
-  const owners: PathOwner[] = []
+  const owners: PathOwnerWithId[] = []
   for (const path of paths) {
     let best: { len: number; id: string } | null = null
     for (const binding of bindings) {
@@ -58,6 +77,7 @@ export async function ownersForPaths(
     const entity = best ? byId.get(best.id) : undefined
     if (entity)
       owners.push({
+        entityId: entity.id,
         path,
         entityKey: entity.key,
         entityKind: entity.kind,

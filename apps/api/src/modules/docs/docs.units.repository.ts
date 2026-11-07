@@ -15,6 +15,7 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
+import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 
 const key = (value: string) =>
@@ -118,11 +119,7 @@ export async function writeBatch(
         const patches: DocsApplyPatchInput[] = []
         for (const unit of input.units) {
           const identity = unit.unitKey.slice(unit.kind.length + 1)
-          const container =
-            profile?.containers
-              .filter((c) => identity.startsWith(c.path + '/'))
-              .sort((a, b) => b.path.length - a.path.length)[0]?.path ??
-            identity.slice(0, identity.lastIndexOf('/'))
+          const container = unitContainerPath(identity, profile)
           const containerKey = `module:${container}/index`
           let parent = await tx.docsPage.findFirst({
             where: { tenantId, projectId, unitKey: containerKey },
@@ -149,33 +146,18 @@ export async function writeBatch(
             where: { tenantId, projectId, unitKey: unit.unitKey },
             include: { sections: true },
           })
-          // Reference modes retain the existing software-entity binding invariant.
-          const entity = await tx.softwareEntity.upsert({
-            where: {
-              tenantId_projectId_key: {
+          // Reference modes retain the software-entity binding invariant: link
+          // to the entity that owns the sources; create one only without an owner.
+          const entity = page
+            ? { id: page.entityId }
+            : await resolveUnitEntity(tx, {
                 tenantId,
                 projectId,
-                key: key(unit.unitKey),
-              },
-            },
-            create: {
-              id: generateId('softwareEntity'),
-              tenantId,
-              projectId,
-              key: key(unit.unitKey),
-              name: unit.title,
-              kind: 'module',
-              profile: 'generic',
-              origin: 'agent',
-              evidenceSource:
-                unit.confidence === 'observed'
-                  ? 'repository'
-                  : 'agent-inference',
-              createdAt: BigInt(now),
-              updatedAt: BigInt(now),
-            },
-            update: {},
-          })
+                now,
+                entityKey: key(unit.unitKey),
+                unit,
+                profile,
+              })
           const sources = unit.sources.map(({ path, symbol, hash }) => ({
             sourceId: src.id,
             path,

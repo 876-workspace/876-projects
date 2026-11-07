@@ -26,10 +26,7 @@ import {
   docsCodeExamples,
 } from '@/features/docs/components/docs-data'
 import { docsPageHref } from '@/features/docs/docs-tree'
-import {
-  loadDocsUnitMetaByKey,
-  resolveUnitMeta,
-} from '@/features/docs/docs-unit-data'
+import { unitMetaFromPage } from '@/features/docs/docs-units'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
 
 export async function generateMetadata({
@@ -74,10 +71,7 @@ export default async function DocsPageDetailPage({
       </div>
     )
   const detail = result.data
-  const unit = resolveUnitMeta(
-    detail.page,
-    await loadDocsUnitMetaByKey(orgId, projectId)
-  )
+  const unit = unitMetaFromPage(detail.page)
   const examples = docsCodeExamples(detail, unit)
   return (
     <div className="projects-page">
