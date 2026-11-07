@@ -94,6 +94,7 @@ export function resolveGuidance(
     const item = {
       slug: artifact.slug,
       name: artifact.name,
+      description: artifact.description,
       kind: artifact.kind,
       guidanceId: artifact.id,
       revisionId: revision.id,
@@ -103,6 +104,9 @@ export function resolveGuidance(
       card: revision.card,
       scopeType: artifact.scopeType,
       scopeId: artifact.scopeId,
+      locked: artifact.locked,
+      sourceMode: artifact.sourceMode,
+      sourcePath: artifact.sourcePath,
       trustTier: artifact.scopeType,
       fetchWith: 'guidance_get' as const,
     }

@@ -75,7 +75,7 @@ describe('published guidance resolution', () => {
     expect(
       guidanceRevisionInputSchema.safeParse({
         ...input,
-        bodyMarkdown: '😀'.repeat(8193),
+        bodyMarkdown: '😀'.repeat(32769),
       }).success
     ).toBe(false)
     expect(

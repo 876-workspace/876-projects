@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import {
   guidanceArtifactSchema,
   guidanceRevisionSchema,
+  guidanceScopeKey,
   type GuidanceArtifactInput,
   type GuidanceRevisionInput,
 } from '@876/projects/guidance'
@@ -16,6 +17,8 @@ function artifact(
 ) {
   return guidanceArtifactSchema.parse({
     ...row,
+    sourceSyncedAt:
+      row.sourceSyncedAt === null ? null : Number(row.sourceSyncedAt),
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   })
@@ -35,7 +38,10 @@ export async function list() {
   ).map(artifact)
 }
 export async function retrieve(slug: string) {
-  const row = await prisma.guidanceArtifact.findUnique({ where: { slug } })
+  // Phase 3 makes lookup tenant-aware
+  const row = await prisma.guidanceArtifact.findFirst({
+    where: { slug, scopeKey: 'system:*' },
+  })
   return row ? artifact(row) : null
 }
 export async function revisions(guidanceId: string) {
@@ -97,6 +103,9 @@ export async function create(input: GuidanceArtifactInput, actorId: string) {
       data: {
         ...input,
         id: `gdnc_${randomUUID().replaceAll('-', '')}`,
+        scopeKey: guidanceScopeKey(input.scopeType, input.scopeId),
+        sourceSyncedAt:
+          input.sourceSyncedAt === null ? null : BigInt(input.sourceSyncedAt),
         managedBy: actorId === 'system-seed' ? 'seed' : 'console',
         createdAt: at,
         updatedAt: at,

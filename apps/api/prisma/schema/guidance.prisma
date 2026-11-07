@@ -1,23 +1,34 @@
 model GuidanceArtifact {
-  id               String             @id
-  slug             String             @unique
-  name             String
-  description      String
-  kind             String
-  ownerType        String             @default("system") @map("owner_type")
-  ownerId          String?            @map("owner_id")
-  scopeType        String             @default("system") @map("scope_type")
-  scopeId          String?            @map("scope_id")
-  protected        Boolean            @default(false)
-  status           String             @default("draft")
-  managedBy        String             @default("seed") @map("managed_by")
-  stableRevisionId String?            @map("stable_revision_id")
-  canaryRevisionId String?            @map("canary_revision_id")
-  createdAt        BigInt             @map("created_at")
-  updatedAt        BigInt             @map("updated_at")
-  revisions        GuidanceRevision[]
-  audits           GuidanceAudit[]
+  id                 String             @id
+  slug               String
+  name               String
+  description        String
+  kind               String
+  ownerType          String             @default("system") @map("owner_type")
+  ownerId            String?            @map("owner_id")
+  scopeType          String             @default("system") @map("scope_type")
+  scopeId            String?            @map("scope_id")
+  organizationId     String?            @map("organization_id")
+  scopeKey           String             @map("scope_key")
+  locked             Boolean            @default(false)
+  sourceMode         String             @default("projects") @map("source_mode")
+  sourceRepositoryId String?            @map("source_repository_id")
+  sourcePath         String?            @map("source_path")
+  sourceRevision     String?            @map("source_revision")
+  sourceChecksum     String?            @map("source_checksum")
+  sourceSyncedAt     BigInt?            @map("source_synced_at")
+  protected          Boolean            @default(false)
+  status             String             @default("draft")
+  managedBy          String             @default("seed") @map("managed_by")
+  stableRevisionId   String?            @map("stable_revision_id")
+  canaryRevisionId   String?            @map("canary_revision_id")
+  createdAt          BigInt             @map("created_at")
+  updatedAt          BigInt             @map("updated_at")
+  revisions          GuidanceRevision[]
+  audits             GuidanceAudit[]
 
+  @@unique([scopeKey, slug])
+  @@index([organizationId, slug])
   @@map("guidance_artifacts")
 }
 
