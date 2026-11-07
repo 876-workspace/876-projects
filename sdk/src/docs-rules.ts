@@ -231,6 +231,11 @@ export const DOCS_MESSAGES = {
     'No page covers this path yet. Missing documentation is impact, not an exemption.',
   checkFirst:
     'Run docs_check with the paths you changed before session_end; it lists what to document.',
+  briefHeading: 'Docs you must publish',
+  briefNone:
+    'No docs requirements are predicted from the scope paths. Still run docs_check on the paths you change.',
+  briefFooter:
+    'Predicted from scope paths; docs_check on your actual changes is authoritative.',
 } as const
 
 /** Reasons that say nothing; rejected for no-impact. */

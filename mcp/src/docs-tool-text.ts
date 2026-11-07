@@ -22,9 +22,4 @@ export const DOCS_TOOL_TEXT = {
     dryRun:
       'Return what would be registered without writing. Use it first when the repository holds several products.',
   },
-  briefDocsHeading: 'Docs you must publish',
-  briefDocsNone:
-    'No docs requirements are predicted from the scope paths. Still run docs_check on the paths you change.',
-  briefDocsFooter:
-    'Predicted from scope paths; docs_check on your actual changes is authoritative.',
 } as const
