@@ -2,6 +2,11 @@ import type { HttpStatusCode } from '@876/projects/shared/core/index'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/client-outdated': {
+    message:
+      'This client is older than the Projects API supports. Update it and restart the harness.',
+    httpStatus: 426 as HttpStatusCode,
+  },
   'projects/delegation-mcp-unavailable': {
     message:
       'MCP_UNAVAILABLE: the selected host cannot deliver Projects credentials.',

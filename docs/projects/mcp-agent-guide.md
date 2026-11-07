@@ -133,3 +133,9 @@ independent verification by Projects. Zero sources are accepted and shown as
 `unsourced`. Use `execution_report_promote(report=id)` for a final research/design
 report to create or update an internal Docs draft with its sources and report link.
 Publish through the existing Docs review/publication path.
+
+## MCP build currency and client compatibility
+
+The MCP server stamps its git commit at build time (`mcp/tsup.config.ts` and `dist/.build-revision`) and sends `x-projects-client: projects-mcp/0.1.0+<sha>`, `x-projects-client-revision`, and `x-projects-client-contract` on every API request through the SDK transport. When the API is configured with a minimum supported client contract or revision (`PROJECTS_MIN_CLIENT_CONTRACT` / `PROJECTS_MIN_CLIENT_REVISION`), requests from older clients receive HTTP 426 (`projects/client-outdated`) with `{ minimum, received }`; requests without client headers are never blocked. The MCP server maps both `projects/client-outdated` and response schema-parse failures (`projects/invalid-response`) to an actionable tool error (`This MCP build is older than the Projects API; rebuild or update.`).
+
+`scripts/876-projects-mcp` builds from a clean checkout (`PROJECTS_MCP_SOURCE` or `PROJECTS_MCP_CHECKOUT`, or `~/.cache/876-projects-mcp/checkout`), records the built commit in `dist/.build-revision` and `.mcp-builds/current/REVISION`, and rebuilds automatically when the checkout's `HEAD` advances. Run `eight76 mcp doctor` or `876-projects-mcp --doctor` to compare the built MCP revision against the checkout's `origin/main` and the API's advertised minimum contract.

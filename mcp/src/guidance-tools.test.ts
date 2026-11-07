@@ -173,4 +173,95 @@ describe('guidance protocol and populated contracts', () => {
       issueDevelopmentLinksOutputSchema.parse({ developmentLinks: [link] })
     ).toEqual({ developmentLinks: [link] })
   })
+  it('returns non-empty catalog text for guidance_resolve(mode="catalog") including recommended and optional cards', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-catalog', version: '1' })
+    await client.connect(ct)
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [
+              {
+                slug: 'preferences/phase-naming',
+                name: 'Phase naming',
+                description: 'Consistent phase titles',
+                kind: 'preference',
+                guidanceId: 'gdnc_pref_1',
+                revisionId: 'gdrv_pref_1',
+                revision: 1,
+                digest:
+                  'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+                enforcement: 'recommended',
+                card: {
+                  summary: 'Consistent phase titles',
+                  rules: ['Name plan phases Phase 1, Phase 2'],
+                },
+                scopeType: 'organization',
+                scopeId: 'org_test',
+                trustTier: 'organization',
+                fetchWith: 'guidance_get',
+              },
+            ],
+            optional: [],
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    )
+    try {
+      const tool = await client.callTool({
+        name: 'guidance_resolve',
+        arguments: { mode: 'catalog' },
+      })
+      expect(tool.isError).not.toBe(true)
+      expect((tool.content[0] as { text: string }).text).toContain(
+        'preferences/phase-naming (gdrv_pref_1): Consistent phase titles'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+  it('maps projects/invalid-response and projects/client-outdated to an actionable stale-MCP error', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-stale-error', version: '1' })
+    await client.connect(ct)
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ data: { artifact: {} }, error: null }), {
+        headers: { 'content-type': 'application/json' },
+      })
+    )
+    try {
+      const tool = await client.callTool({
+        name: 'guidance_get',
+        arguments: { slug: 'projects/workflows' },
+      })
+      expect(tool.isError).toBe(true)
+      const text = (tool.content[0] as { text: string }).text
+      expect(text).toContain('Error [projects/client-outdated]')
+      expect(text).toContain(
+        'This MCP build is older than the Projects API; rebuild or update.'
+      )
+      expect(text).not.toContain('Error [projects/invalid-response]')
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
 })

@@ -11,6 +11,7 @@ import {
   registerAgentSessionTools,
   getRequestSession,
 } from './agent-session-tools.js'
+import { mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
@@ -38,6 +39,8 @@ export function buildProjectsOperatorClient(
     agentSessionId: getRequestSession,
     fetch: (url, options) => {
       const headers = new Headers(options?.headers)
+      for (const [name, value] of Object.entries(mcpIdentityHeaders()))
+        headers.set(name, value)
       headers.set('x-issue-actor-type', 'agent')
       headers.set(
         'x-issue-actor-id',
@@ -64,6 +67,8 @@ export function buildCaptureProjectsOperatorClient(
     baseUrl: config.apiUrl,
     fetch: (url, options) => {
       const headers = new Headers(options?.headers)
+      for (const [name, value] of Object.entries(mcpIdentityHeaders()))
+        headers.set(name, value)
       headers.set('x-issue-actor-type', 'agent')
       headers.set(
         'x-issue-actor-id',

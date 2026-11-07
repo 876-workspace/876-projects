@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   guidanceApplicabilitySchema,
   guidanceArtifactInputSchema,
+  guidanceArtifactSchema,
+  guidanceRevisionSchema,
   guidanceResolveInputSchema,
   guidanceRevisionInputSchema,
   guidanceScopeKey,
@@ -316,5 +319,138 @@ describe('guidanceResolveInputSchema and resolvedGuidanceSchema', () => {
     expect(parsed.locked).toBe(false)
     expect(parsed.sourceMode).toBe('projects')
     expect(parsed.sourcePath).toBeNull()
+  })
+})
+
+describe('guidance response contract (PROJ-174)', () => {
+  const artifact = {
+    id: 'gdnc_1',
+    slug: 'projects/workflows',
+    name: 'Workflows',
+    description: '',
+    kind: 'guide',
+    ownerType: 'system',
+    ownerId: null,
+    scopeType: 'system',
+    scopeId: null,
+    organizationId: null,
+    scopeKey: 'system:*',
+    locked: false,
+    sourceMode: 'projects',
+    sourceRepositoryId: null,
+    sourcePath: null,
+    sourceChecksum: null,
+    sourceSyncedAt: null,
+    protected: false,
+    status: 'published',
+    managedBy: 'seed',
+    stableRevisionId: 'gdrv_1',
+    canaryRevisionId: null,
+    createdAt: 1,
+    updatedAt: 1,
+  }
+  const revision = {
+    id: 'gdrv_1',
+    guidanceId: 'gdnc_1',
+    revision: 1,
+    checksum: `sha256:${'a'.repeat(64)}`,
+    source: 'seed',
+    createdByUserId: null,
+    createdAt: 1,
+    bodyMarkdown: '# Workflows',
+    card: { summary: 'Short.', rules: [] },
+    applicability: {},
+    enforcement: 'recommended',
+    changeSummary: '',
+  }
+
+  it('tolerates fields a newer API adds to artifacts and revisions', () => {
+    expect(
+      guidanceArtifactSchema.safeParse({ ...artifact, futureField: 1 }).success
+    ).toBe(true)
+    expect(
+      guidanceRevisionSchema.safeParse({
+        ...revision,
+        card: { summary: 'Short.', rules: [], futureCardField: true },
+        applicability: { futureAxis: ['x'] },
+        futureField: 1,
+      }).success
+    ).toBe(true)
+  })
+
+  it('accepts an old-shape pre-#99 artifact payload as well as a new-shape scoped payload', () => {
+    const oldShapeArtifact = {
+      id: 'gdnc_legacy',
+      slug: 'projects/workflows',
+      name: 'Workflows',
+      description: '',
+      kind: 'guide',
+      ownerType: 'system',
+      ownerId: null,
+      scopeType: 'system',
+      scopeId: null,
+      protected: false,
+      status: 'published',
+      managedBy: 'seed',
+      stableRevisionId: 'gdrv_1',
+      canaryRevisionId: null,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const parsedOld = guidanceArtifactSchema.safeParse(oldShapeArtifact)
+    expect(parsedOld.success).toBe(true)
+    if (parsedOld.success) {
+      expect(parsedOld.data.scopeKey).toBe('system:*')
+      expect(parsedOld.data.organizationId).toBeNull()
+      expect(parsedOld.data.locked).toBe(false)
+      expect(parsedOld.data.sourceMode).toBe('projects')
+    }
+  })
+
+  it('still rejects structurally invalid responses', () => {
+    expect(
+      guidanceArtifactSchema.safeParse({ ...artifact, status: 'bogus' }).success
+    ).toBe(false)
+    expect(
+      guidanceRevisionSchema.safeParse({ ...revision, checksum: 'nope' }).success
+    ).toBe(false)
+  })
+
+  it('documents the root cause: a strict pre-#99 artifact schema rejects the scoped payload', () => {
+    // Frozen copy of the pre-#99 response shape (commit cec0cb44): strict, with
+    // no organizationId/scopeKey/locked/source* fields and no 'skill' kind.
+    const legacy = z
+      .object({
+        id: z.string(),
+        slug: z.string(),
+        name: z.string(),
+        description: z.string(),
+        kind: z.enum([
+          'core',
+          'rule',
+          'guide',
+          'harness-guide',
+          'reference',
+          'template',
+        ]),
+        ownerType: z.literal('system'),
+        ownerId: z.null(),
+        scopeType: z.literal('system'),
+        scopeId: z.null(),
+        protected: z.boolean(),
+        status: z.enum(['draft', 'published', 'retired']),
+        managedBy: z.enum(['seed', 'console']),
+        stableRevisionId: z.string().nullable(),
+        canaryRevisionId: z.string().nullable(),
+        createdAt: z.number(),
+        updatedAt: z.number(),
+      })
+      .strict()
+    const result = legacy.safeParse(artifact)
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]).toMatchObject({
+      code: 'unrecognized_keys',
+      keys: expect.arrayContaining(['organizationId', 'scopeKey', 'locked']),
+    })
   })
 })
