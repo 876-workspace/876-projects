@@ -114,6 +114,8 @@ export type BriefContextPayload = {
   checks: SerializedVerification[]
   /** Present only when the Brief belongs to a Plan phase. */
   phase?: BriefPhaseContext
+  /** Docs requirements predicted from the Brief's scope paths. */
+  docs: docs.BriefDocs
   markdown: string
 }
 
@@ -238,7 +240,11 @@ export async function getCompactRunContext(
   }
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
-  const canTerminate = blockers.length === 0
+  // The Tier 1 docs gate only blocks successful completion (finalization
+  // readiness). A failed, canceled or interrupted Run can always terminate.
+  const canTerminate = blockers.every(
+    (blocker) => blocker.kind === 'docs-tier1-gate'
+  )
   const pendingChecks = gateChecks(checks)
     .filter((check) => check.status === 'pending')
     .map((check) => check.id)
@@ -442,7 +448,11 @@ export async function getRunContext(
   }
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
-  const canTerminate = blockers.length === 0
+  // The Tier 1 docs gate only blocks successful completion (finalization
+  // readiness). A failed, canceled or interrupted Run can always terminate.
+  const canTerminate = blockers.every(
+    (blocker) => blocker.kind === 'docs-tier1-gate'
+  )
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
   const serializedDependencies = dependencies.map(serializeRunDependency)
@@ -623,6 +633,12 @@ export async function getBriefContext(
         briefId: briefRow.id,
       })
     : null
+  const briefDocs = await docs.briefDocsRequirements(
+    tenant.id,
+    run.data.projectId,
+    run.data.id,
+    briefRow.scopePaths
+  )
   const serializedSteps = steps.map(serializeRunStep)
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
@@ -704,6 +720,7 @@ export async function getBriefContext(
       criteria: serializedCriteria,
       checks: briefChecks,
       ...(phase ? { phase } : {}),
+      docs: briefDocs,
       markdown: [
         phase ? formatPhaseSection(phase).slice(0, 6000) : '',
         predecessorReport
@@ -719,6 +736,7 @@ export async function getBriefContext(
               .join('\n\n')
               .slice(0, 3000)}`
           : '',
+        docs.formatBriefDocs(briefDocs),
         markdown,
       ]
         .filter(Boolean)

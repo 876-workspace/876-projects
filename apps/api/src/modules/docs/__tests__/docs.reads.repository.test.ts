@@ -25,9 +25,10 @@ const PAGE_HIT = {
 const READER_WHERE = {
   visibility: 'internal',
   lifecycle: { not: 'archived' },
-  publishedRevisionId: { not: null },
-  AND: [
+  OR: [
+    { unitStatus: 'stub', unitKey: { not: null } },
     {
+      publishedRevisionId: { not: null },
       OR: [
         { entityId: null },
         {

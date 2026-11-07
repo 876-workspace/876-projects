@@ -18,6 +18,63 @@ import { requireWriteCapability } from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
+import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
+import { getCurrentSession } from './agent-session-tools.js'
+
+type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
+
+/** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
+export function formatDocsCheck(data: CheckData): string {
+  const tiers = ['contract', 'behaviour', 'informational'] as const
+  const count = (tier: string, status: string) =>
+    data.requirements.filter((r) => r.tier === tier && r.status === status)
+      .length
+  const open = data.requirements.filter((r) => r.status === 'open')
+  const header = `docs: ${tiers
+    .map((t) => `${t} ${count(t, 'open')} open`)
+    .join(
+      ', '
+    )}; ${data.requirements.filter((r) => r.status === 'satisfied').length} satisfied, ${data.requirements.filter((r) => r.status === 'no-impact').length} no-impact; repoWrites=${data.repoWrites}`
+  const templateKinds = new Set(open.map((r) => r.kind))
+  const templates = Object.entries(data.templates)
+    .filter(
+      ([kind]) => templateKinds.size === 0 || templateKinds.has(kind as never)
+    )
+    .map(([, text]) => text)
+  return [
+    header,
+    ...open.map(
+      (r) =>
+        `[${r.tier}] ${r.label} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
+    ),
+    ...data.rejected.map((r) => `rejected ${r.path}: ${r.message}`),
+    ...templates,
+  ].join('\n')
+}
+
+async function resolveRunId(
+  client: ProjectsOperatorClient,
+  config: Config,
+  explicit: string | undefined
+): Promise<string | undefined> {
+  if (explicit) return explicit
+  const fromEnv = process.env.PROJECTS_RUN_ID?.trim()
+  if (fromEnv) return fromEnv
+  const executionId =
+    config.principal?.grant.executionId ||
+    process.env.PROJECTS_EXECUTION_ID ||
+    getCurrentSession()
+  if (!executionId) return undefined
+  try {
+    const session = await client.agentSessions.retrieve(
+      config.organizationId,
+      executionId
+    )
+    return session.error ? undefined : session.data.runId
+  } catch {
+    return undefined
+  }
+}
 
 export function docsContentHash(content: string): string {
   return createHash('sha256').update(content).digest('hex').slice(0, 16)
@@ -117,16 +174,29 @@ export function registerDocsUnitTools(
     'docs_check',
     {
       outputSchema: docsCheckUnitsResultSchema,
-      description:
-        'Check documentation coverage and freshness for local paths. Returns missing unit templates; classifies manifests once.',
+      description: DOCS_TOOL_TEXT.docsCheck.description,
       inputSchema: lenientSchema(
         z.strictObject({
           paths: z
             .array(z.string().min(1).max(1024))
             .max(200)
-            .describe(
-              'Workspace-relative paths to check; only local hashes leave the host.'
-            ),
+            .describe(DOCS_TOOL_TEXT.docsCheck.paths),
+          noImpact: z
+            .array(
+              z.strictObject({
+                path: z.string().min(1).max(1024),
+                reason: z.string().max(2000),
+              })
+            )
+            .max(200)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsCheck.noImpact),
+          run: z
+            .string()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsCheck.run),
           project,
         })
       ),
@@ -163,8 +233,14 @@ export function registerDocsUnitTools(
           `paths: cannot read workspace files in ${directory}: ${error instanceof Error ? error.message : 'unknown error'}`
         )
       }
+      const runId = await resolveRunId(client, config, args.run)
+      const extra = {
+        ...(runId ? { runId } : {}),
+        ...(args.noImpact?.length ? { noImpact: args.noImpact } : {}),
+      }
       let result = await client.docs.checkUnits(config.organizationId, ref, {
         paths,
+        ...extra,
       })
       if (result.error) return toolError(result.error)
       if (!result.data.profile && !knownProfiles.has(ref)) {
@@ -183,32 +259,20 @@ export function registerDocsUnitTools(
         result = await client.docs.checkUnits(config.organizationId, ref, {
           paths,
           profile,
+          ...extra,
         })
         if (result.error) return toolError(result.error)
       }
       if (result.data.profile) knownProfiles.add(ref)
       const data = result.data
-      return toolSuccess(
-        [
-          `docs: ${data.covered.reduce((n, p) => n + p.units.length, 0)} units cover these paths, ${data.missing.length} missing; repoWrites=${data.repoWrites}`,
-          ...data.covered.flatMap((p) =>
-            p.units.map((u) => `${u.unitKey} ${u.stale ? 'stale' : u.status}`)
-          ),
-          ...data.missing.map(
-            (m) => `missing ${m.path} → ${m.suggestedUnitKey}`
-          ),
-          ...Object.values(data.templates),
-        ].join('\n'),
-        data
-      )
+      return toolSuccess(formatDocsCheck(data), data)
     })
   )
   server.registerTool(
     'docs_write',
     {
       outputSchema: docsWriteUnitsResultSchema,
-      description:
-        'Atomically publish up to eight documentation units with source anchors. Identical payloads replay safely.',
+      description: DOCS_TOOL_TEXT.docsWrite.description,
       inputSchema: lenientSchema(
         z.strictObject({
           units: z

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   brief: {
@@ -11,13 +11,14 @@ const mocks = vi.hoisted(() => ({
     bodyMarkdown: 'Build from research',
     status: 'draft',
     stepId: null,
-    scopePaths: [],
+    scopePaths: [] as string[],
     forbiddenPaths: [],
     recommendedCapability: null,
     position: 1,
   },
   predecessor: vi.fn(),
   comments: vi.fn(),
+  docs: vi.fn(),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant' }),
@@ -27,6 +28,7 @@ vi.mock('../delivery.service.js', () => ({
   resolveRun: async () => ({
     data: {
       id: 'run',
+      projectId: 'project',
       issueId: 'issue',
       title: 'Run',
       number: 1,
@@ -47,6 +49,11 @@ vi.mock('../../issues/index.js', () => ({
     },
     error: null,
   }),
+}))
+vi.mock('../../docs/index.js', () => ({
+  briefDocsRequirements: mocks.docs,
+  formatBriefDocs: (docs: { requirements: unknown[] }) =>
+    docs.requirements.length ? 'DOCS-SECTION' : 'DOCS-NONE',
 }))
 vi.mock('../../comments/index.js', () => ({ list: mocks.comments }))
 vi.mock('../delivery.report-repository.js', () => ({
@@ -73,6 +80,33 @@ vi.mock('../delivery.serializers.js', () => ({
 const { getBriefContext } = await import('../delivery.context-service.js')
 
 describe('delegate pull context', () => {
+  beforeEach(() => {
+    mocks.docs.mockResolvedValue({ requirements: [], omitted: 0 })
+  })
+  it('adds predicted docs requirements for the scope paths to text and structure', async () => {
+    mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
+    mocks.predecessor.mockResolvedValue(null)
+    const previous = mocks.brief.scopePaths
+    mocks.brief.scopePaths = ['sdk/src/resources/**']
+    const requirement = {
+      tier: 'contract',
+      label: 'SDK resource',
+      suggestedUnitKey: 'sdk-resource:sdk/docs',
+      requires: 'Document it.',
+      paths: ['sdk/src/resources'],
+    }
+    mocks.docs.mockResolvedValue({ requirements: [requirement], omitted: 0 })
+    try {
+      const result = await getBriefContext('org', 'brief')
+      expect(mocks.docs).toHaveBeenCalledWith('tenant', 'project', 'run', [
+        'sdk/src/resources/**',
+      ])
+      expect(result.data?.docs.requirements).toEqual([requirement])
+      expect(result.data?.markdown).toContain('DOCS-SECTION')
+    } finally {
+      mocks.brief.scopePaths = previous
+    }
+  })
   it('allows a previously completed brief to be read', async () => {
     const previous = mocks.brief.status
     mocks.brief.status = 'completed'

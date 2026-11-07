@@ -70,9 +70,27 @@ type NavRow = {
   mode: string
   lifecycle: string
   entityId: string | null
+  unitKind?: string | null
+  unitKey?: string | null
+  unitStatus?: string | null
   parentPageId: string | null
   navigationOrder: number | null
   entity?: { docDepth: string } | null
+}
+
+function anchorPaths(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return [
+    ...new Set(
+      value.flatMap((anchor) =>
+        anchor &&
+        typeof anchor === 'object' &&
+        typeof (anchor as { path?: unknown }).path === 'string'
+          ? [(anchor as { path: string }).path]
+          : []
+      )
+    ),
+  ]
 }
 
 function toNavPage(row: NavRow): DocsNavPage {
@@ -84,6 +102,9 @@ function toNavPage(row: NavRow): DocsNavPage {
     mode: row.mode as DocsNavPage['mode'],
     lifecycle: row.lifecycle as DocsNavPage['lifecycle'],
     entityId: row.entityId,
+    unitKind: row.unitKind ?? null,
+    unitKey: row.unitKey ?? null,
+    unitStatus: row.unitStatus ?? null,
     parentPageId: row.parentPageId,
     navigationOrder: row.navigationOrder,
     incomplete: row.entity?.docDepth === 'outline',
@@ -100,6 +121,10 @@ function toPage(row: DocsPageRow): DocsPage {
     title: row.title,
     summary: row.summary,
     entityId: row.entityId,
+    unitKind: row.unitKind,
+    unitKey: row.unitKey,
+    unitStatus: row.unitStatus,
+    sourcePaths: anchorPaths(row.sourceAnchors),
     sourceReferences: row.sourceReferences,
     mode: row.mode as DocsPage['mode'],
     audience: row.audience as DocsPage['audience'],
@@ -276,6 +301,9 @@ export async function retrieveDetail(
         mode: parent.mode,
         lifecycle: parent.lifecycle,
         entityId: parent.entityId,
+        unitKind: parent.unitKind,
+        unitKey: parent.unitKey,
+        unitStatus: parent.unitStatus,
         parentPageId: parent.parentPageId,
         navigationOrder: parent.navigationOrder,
         entity: parent.entity,

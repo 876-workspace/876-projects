@@ -6,16 +6,13 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree.js'
-import {
-  loadDocsNavEntities,
-  loadDocsUnitMetaByKey,
-  resolveUnitMeta,
-} from '../docs-unit-data.js'
+import { loadDocsNavEntities } from '../docs-unit-data.js'
 import {
   codeExamplesFromFields,
   groupUnitPagesForNav,
   inferUnitKind,
   parseFieldsMarkdown,
+  unitMetaFromPage,
   type DocsCodeExample,
   type DocsUnitMeta,
   type DocsUnitNavPage,
@@ -182,9 +179,8 @@ export async function DocsNavData({
   base: string
   activeId?: string
 }) {
-  const [result, unitMeta, entities] = await Promise.all([
+  const [result, entities] = await Promise.all([
     projects.docs.pages(orgId, projectId),
-    loadDocsUnitMetaByKey(orgId, projectId),
     loadDocsNavEntities(orgId, projectId),
   ])
   if (result.error)
@@ -199,7 +195,7 @@ export async function DocsNavData({
   const navPages = result.data.filter((page) => page.key !== 'docs-home')
   const unitPages: DocsUnitNavPage[] = []
   const handWritten = navPages.filter((page) => {
-    const unit = resolveUnitMeta(page, unitMeta)
+    const unit = unitMetaFromPage(page)
     if (!unit) return true
     unitPages.push({ ...page, unit })
     return false

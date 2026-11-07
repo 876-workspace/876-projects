@@ -8,6 +8,11 @@ export {
   listProjectUnitPages,
 } from './docs.reads.js'
 export { writeReportDraft } from './docs.report-draft.js'
+export {
+  briefDocsRequirements,
+  formatBriefDocs,
+  type BriefDocs,
+} from './docs.brief.js'
 export { checkUnits } from './docs.units.js'
 export * from './docs.routes.js'
 export { evaluateRunDocs, docsDebtForRun } from './docs.reconcile.js'
