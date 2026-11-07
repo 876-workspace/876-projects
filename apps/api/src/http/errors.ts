@@ -227,6 +227,10 @@ export const PROJECTS_ERRORS = {
     message: 'Published guidance or revision was not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/guidance-scope-invalid': {
+    message: 'Guidance scope does not belong to this organization.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/guidance-release-invalid': {
     message:
       'Guidance release rejected. Re-read channel pointers and publish to canary before promotion; protected artifacts cannot be retired.',

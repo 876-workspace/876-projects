@@ -1,13 +1,17 @@
 import {
   resolveGuidance,
+  selectGuidanceWinner,
   systemGuidanceSeed,
+  guidanceArtifactInputSchema,
   guidanceResolveInputSchema,
   applyCardFeatures,
   selectDeliverableCards,
+  type GuidanceArtifact,
   type GuidanceDeliverInput,
   type GuidanceArtifactInput,
   type GuidanceResolveInput,
   type GuidanceRevisionInput,
+  type GuidanceScopes,
 } from '@876/projects/guidance'
 import {
   guidanceBodyDigest,
@@ -23,20 +27,69 @@ import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
 import * as repository from './guidance.repository.js'
 
+type GuidanceScope = {
+  scopeType: GuidanceArtifact['scopeType']
+  scopeId: string | null
+}
+const systemScope: GuidanceScope = { scopeType: 'system', scopeId: null }
+const selectedRevisionId = (
+  artifact: GuidanceArtifact,
+  channel: 'stable' | 'canary'
+) =>
+  channel === 'canary'
+    ? (artifact.canaryRevisionId ?? artifact.stableRevisionId)
+    : artifact.stableRevisionId
+
 export const list = repository.list
+
+export async function scopesFor(
+  tenantId: string,
+  organizationId: string,
+  input: { projectId?: string; issueId?: string; teamIds?: string[] }
+): Promise<GuidanceScopes> {
+  // Another tenant's project ID must never match, so it is dropped, not rejected.
+  const projectId =
+    input.projectId &&
+    (await repository.projectBelongsToTenant(tenantId, input.projectId))
+      ? input.projectId
+      : undefined
+  const lead = projectId
+    ? await repository.leadTeamId(tenantId, projectId)
+    : null
+  const issueTeam = input.issueId
+    ? await repository.issueTeamId(tenantId, input.issueId)
+    : null
+  const teamIds = [
+    ...new Set([
+      ...(lead ? [lead] : []),
+      ...(issueTeam ? [issueTeam] : []),
+      ...(input.teamIds ?? []),
+    ]),
+  ]
+  return { organizationId, projectId, teamIds }
+}
+
 export async function retrieve(
+  organizationId: string,
   slug: string,
-  revisionNumber?: number,
-  channel: 'stable' | 'canary' = 'stable'
+  options: {
+    revision?: number
+    channel?: 'stable' | 'canary'
+    projectId?: string
+  } = {}
 ) {
-  const artifact = await repository.retrieve(slug)
+  const { revision: revisionNumber, channel = 'stable', projectId } = options
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+  const scopes = await scopesFor(tenant.data.id, organizationId, { projectId })
+  const rows = (await repository.candidates(organizationId, slug)).filter(
+    (row) =>
+      row.status === 'published' &&
+      (revisionNumber !== undefined || selectedRevisionId(row, channel))
+  )
+  const artifact = selectGuidanceWinner(rows, scopes)
   if (!artifact) return getError('projects/guidance-not-found')
-  const id =
-    channel === 'canary'
-      ? (artifact.canaryRevisionId ?? artifact.stableRevisionId)
-      : artifact.stableRevisionId
-  if (revisionNumber === undefined && !id)
-    return getError('projects/guidance-not-found')
+  const id = selectedRevisionId(artifact, channel)
   const revision = await repository.retrieveRevision(
     artifact.id,
     revisionNumber === undefined ? { id: id! } : { revision: revisionNumber }
@@ -79,17 +132,19 @@ export async function resolve(
         context.data.run.executionPattern ?? 'direct'
       ),
     }
+  const projectId =
+    input.projectId ??
+    (input.runId
+      ? await repository.runProjectId(tenant.data.id, input.runId)
+      : undefined)
   const result = resolveGuidance(
-    await repository.published(input.channel),
+    await repository.published(input.channel, organizationId),
     input,
-    {
-      organizationId,
-      projectId:
-        input.projectId ??
-        (input.runId
-          ? await repository.runProjectId(tenant.data.id, input.runId)
-          : undefined),
-    }
+    await scopesFor(tenant.data.id, organizationId, {
+      projectId,
+      issueId: input.issueId,
+      teamIds: input.teamIds,
+    })
   )
   if (context) {
     result.compliance.tasks =
@@ -146,12 +201,13 @@ export async function deliver(
     if (!reports.error && reports.data.items.length > 0) return { card: null }
   }
   const resolved = resolveGuidance(
-    await repository.published(input.channel),
+    await repository.published(input.channel, organizationId),
     guidanceResolveInputSchema.parse({
       channel: input.channel,
       role: input.role,
       harnessKey: input.harnessKey,
-    })
+    }),
+    { organizationId }
   )
   for (const candidate of selectDeliverableCards(resolved, input.trigger)) {
     if (candidate.slug === 'projects/cards/planning' && !several) continue
@@ -174,8 +230,17 @@ export async function deliver(
   }
   return { card: null }
 }
-export async function detail(slug: string) {
-  const artifact = await repository.retrieve(slug)
+export async function detail(
+  organizationId: string,
+  slug: string,
+  scope: GuidanceScope = systemScope
+) {
+  const artifact = await repository.retrieveExact(
+    organizationId,
+    slug,
+    scope.scopeType,
+    scope.scopeId
+  )
   if (!artifact) return getError('projects/guidance-not-found')
   return {
     artifact,
@@ -183,26 +248,80 @@ export async function detail(slug: string) {
     audit: await repository.audit(artifact.id),
   }
 }
-export async function create(input: GuidanceArtifactInput, actorId: string) {
-  if (input.kind !== 'preference' && input.scopeType !== 'system')
-    return getError('projects/guidance-release-invalid', {
-      details: {
-        reason: 'Only preferences may be organization or project scoped',
-      },
-    })
+
+const scopeInvalid = (reason: string) =>
+  getError('projects/guidance-scope-invalid', { details: { reason } })
+
+export async function create(
+  organizationId: string,
+  input: GuidanceArtifactInput,
+  actorId: string
+) {
   if (
     input.slug === 'projects-core' &&
     (!input.protected || input.kind !== 'core')
   )
     return getError('projects/guidance-core-protected')
-  return repository.create(input, actorId)
+  const platform =
+    input.scopeType === 'system' ||
+    (input.scopeType === 'organization' && input.scopeId === null)
+  if (platform) {
+    if (input.organizationId !== null || input.ownerType !== 'system')
+      return scopeInvalid('Platform guidance has no organization owner')
+    return createUnique(input, actorId)
+  }
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+  const scopeId = input.scopeId!
+  if (input.scopeType === 'organization' && scopeId !== organizationId)
+    return scopeInvalid('Organization scope must be this organization')
+  if (
+    input.scopeType === 'team' &&
+    !(await repository.teamBelongsToTenant(tenant.data.id, scopeId))
+  )
+    return scopeInvalid('Team does not belong to this organization')
+  if (
+    input.scopeType === 'project' &&
+    !(await repository.projectBelongsToTenant(tenant.data.id, scopeId))
+  )
+    return scopeInvalid('Project does not belong to this organization')
+  // Ownership comes from the route, never from the request body.
+  return createUnique(
+    guidanceArtifactInputSchema.parse({
+      ...input,
+      organizationId,
+      ownerType: 'organization',
+      ownerId: organizationId,
+    }),
+    actorId
+  )
 }
+
+async function createUnique(input: GuidanceArtifactInput, actorId: string) {
+  try {
+    return await repository.create(input, actorId)
+  } catch (error) {
+    if ((error as { code?: string }).code === 'P2002')
+      return getError('projects/guidance-release-invalid', {
+        details: { reason: 'exists' },
+      })
+    throw error
+  }
+}
+
 export async function draft(
+  organizationId: string,
   slug: string,
+  scope: GuidanceScope,
   input: GuidanceRevisionInput,
   actorId: string
 ) {
-  const artifact = await repository.retrieve(slug)
+  const artifact = await repository.retrieveExact(
+    organizationId,
+    slug,
+    scope.scopeType,
+    scope.scopeId
+  )
   if (!artifact) return getError('projects/guidance-not-found')
   if (
     artifact.protected &&
@@ -215,7 +334,9 @@ export async function draft(
   return repository.draft(artifact.id, input, actorId, 'console')
 }
 export async function release(
+  organizationId: string,
   slug: string,
+  scope: GuidanceScope,
   input: {
     action: 'publish-canary' | 'promote-stable' | 'rollback' | 'retire'
     revisionId: string | null
@@ -223,7 +344,12 @@ export async function release(
   },
   actorId: string
 ) {
-  const artifact = await repository.retrieve(slug)
+  const artifact = await repository.retrieveExact(
+    organizationId,
+    slug,
+    scope.scopeType,
+    scope.scopeId
+  )
   if (!artifact) return getError('projects/guidance-not-found')
   const result = await repository.release(
     artifact.id,
@@ -242,8 +368,11 @@ export async function syncSeed() {
   const results = []
   for (const entry of systemGuidanceSeed) {
     const artifact =
-      (await repository.retrieve(entry.artifact.slug)) ??
-      (await repository.create(entry.artifact, 'system-seed'))
+      (await repository.retrievePlatform(
+        entry.artifact.slug,
+        entry.artifact.scopeType,
+        entry.artifact.scopeId
+      )) ?? (await repository.create(entry.artifact, 'system-seed'))
     const existing = await repository.revisions(artifact.id)
     const changed =
       !existing[0] ||

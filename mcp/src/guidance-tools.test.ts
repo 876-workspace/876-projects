@@ -37,6 +37,7 @@ describe('guidance protocol and populated contracts', () => {
       (g) => g.artifact.slug === 'projects-core'
     )!
     const artifact = guidanceArtifactSchema.parse({
+      scopeKey: 'system:*',
       ...seed.artifact,
       id: 'gdnc_1',
       status: 'published',

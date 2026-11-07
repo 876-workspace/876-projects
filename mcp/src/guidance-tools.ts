@@ -201,7 +201,7 @@ export function registerGuidanceTools(
       const response = await client.guidance.retrieve(
         config.organizationId,
         input.slug,
-        input.revision,
+        { revision: input.revision },
         { signal: AbortSignal.timeout(3000) }
       )
       if (response.error) return toolError(response.error)
@@ -249,7 +249,7 @@ export function registerGuidanceResources(
     const response = await client.guidance.retrieve(
       config.organizationId,
       slug,
-      revision,
+      { revision },
       { signal: AbortSignal.timeout(3000) }
     )
     if (response.error) throw new Error(response.error.message)
