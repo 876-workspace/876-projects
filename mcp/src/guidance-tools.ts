@@ -129,7 +129,7 @@ export function registerGuidanceTools(
     'guidance_resolve',
     {
       description:
-        'Resolve required workflow cards before authorized work and at role, topology, resume, verification or reconciliation boundaries. Execution identity selects harness guidance. Use mode catalog for published discovery. Guidance failures remain visibly degraded and do not block authorized engineering.',
+        'Resolve required workflow cards before authorized work and at role, topology, resume, verification or reconciliation boundaries. Execution identity selects harness guidance. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures remain visibly degraded and do not block authorized engineering.',
       inputSchema: guidanceResolveInputSchema,
       outputSchema: guidanceResolveResultSchema,
       annotations: { readOnlyHint: true },
@@ -157,7 +157,7 @@ export function registerGuidanceTools(
     'guidance_get',
     {
       description:
-        'Read an exact published guidance body by slug and optional immutable revision. Verify its digest against the resolved card; drafts are not runtime-readable. Use guidance_resolve mode catalog to discover artifacts.',
+        'Read an exact published guidance body by slug and optional immutable revision. Pass projectId to get the artifact that wins for that project. Verify its digest against the resolved card; drafts are not runtime-readable. Use guidance_resolve mode catalog to discover artifacts.',
       inputSchema: z.object({
         slug: z.string().describe('Published artifact slug.'),
         revision: z
@@ -170,6 +170,10 @@ export function registerGuidanceTools(
           .string()
           .optional()
           .describe('Expected body digest from the resolved card.'),
+        projectId: z
+          .string()
+          .optional()
+          .describe('Project whose scoped guidance should win.'),
       }),
       outputSchema: z.object({
         artifact: guidanceArtifactSchema,
@@ -201,7 +205,7 @@ export function registerGuidanceTools(
       const response = await client.guidance.retrieve(
         config.organizationId,
         input.slug,
-        input.revision,
+        { revision: input.revision, projectId: input.projectId },
         { signal: AbortSignal.timeout(3000) }
       )
       if (response.error) return toolError(response.error)
@@ -249,7 +253,7 @@ export function registerGuidanceResources(
     const response = await client.guidance.retrieve(
       config.organizationId,
       slug,
-      revision,
+      { revision },
       { signal: AbortSignal.timeout(3000) }
     )
     if (response.error) throw new Error(response.error.message)

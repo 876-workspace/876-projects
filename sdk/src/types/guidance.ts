@@ -8,7 +8,24 @@ export const guidanceEnforcementSchema = z.enum([
 export const guidanceScopeTypeSchema = z.enum([
   'system',
   'organization',
+  'team',
   'project',
+])
+export const guidanceOwnerTypeSchema = z.enum(['system', 'organization'])
+export const guidanceSourceModeSchema = z.enum([
+  'projects',
+  'repository',
+  'mirrored',
+])
+export const guidanceKindSchema = z.enum([
+  'core',
+  'rule',
+  'guide',
+  'harness-guide',
+  'reference',
+  'template',
+  'preference',
+  'skill',
 ])
 export const guidanceApplicabilitySchema = z
   .object({
@@ -17,6 +34,7 @@ export const guidanceApplicabilitySchema = z
     executionPatterns: z.array(z.string()).default([]),
     harnesses: z.array(z.string()).default([]),
     recoveryOnly: z.boolean().default(false),
+    paths: z.array(z.string().min(1).max(300)).max(50).default([]),
   })
   .strict()
 export const guidanceCardSchema = z
@@ -43,8 +61,8 @@ export const guidanceRevisionInputSchema = z
       .string()
       .min(1)
       .refine(
-        (value) => new TextEncoder().encode(value).length <= 32768,
-        'Guidance body exceeds 32 KiB'
+        (value) => new TextEncoder().encode(value).length <= 131072,
+        'Guidance body exceeds 128 KiB'
       ),
     card: guidanceCardSchema,
     applicability: guidanceApplicabilitySchema,
@@ -52,7 +70,7 @@ export const guidanceRevisionInputSchema = z
     changeSummary: z.string().max(1000),
   })
   .strict()
-export const guidanceArtifactInputSchema = z
+export const guidanceArtifactInputObjectSchema = z
   .object({
     slug: z
       .string()
@@ -60,25 +78,64 @@ export const guidanceArtifactInputSchema = z
       .max(160),
     name: z.string().min(1).max(200),
     description: z.string().max(1000),
-    kind: z.enum([
-      'core',
-      'rule',
-      'guide',
-      'harness-guide',
-      'reference',
-      'template',
-      'preference',
-    ]),
-    ownerType: z.literal('system').default('system'),
-    ownerId: z.null().default(null),
-    // 'organization' with a null scopeId is the default for every organization;
-    // scopeId (organization or project ID) narrows it. Preferences are the only
-    // kind that may be non-system scoped.
+    kind: guidanceKindSchema,
+    ownerType: guidanceOwnerTypeSchema.default('system'),
+    ownerId: z.string().nullable().default(null),
+    // Scopes: 'system' (null scopeId), 'organization' (null scopeId for the
+    // default across all organizations, or an organization ID), 'team' (team ID),
+    // and 'project' (project ID).
     scopeType: guidanceScopeTypeSchema.default('system'),
     scopeId: z.string().nullable().default(null),
+    organizationId: z.string().min(1).nullable().default(null),
+    locked: z.boolean().default(false),
+    sourceMode: guidanceSourceModeSchema.default('projects'),
+    sourceRepositoryId: z.string().nullable().default(null),
+    sourcePath: z.string().max(1024).nullable().default(null),
+    sourceRevision: z.string().max(200).nullable().default(null),
+    sourceChecksum: z.string().max(200).nullable().default(null),
+    sourceSyncedAt: z.number().int().nullable().default(null),
     protected: z.boolean().default(false),
   })
   .strict()
+export const guidanceArtifactInputSchema =
+  guidanceArtifactInputObjectSchema.superRefine((value, ctx) => {
+    const validTenantScope =
+      (value.scopeType === 'system' &&
+        value.scopeId === null &&
+        value.organizationId === null) ||
+      (value.scopeType === 'organization' &&
+        value.scopeId === null &&
+        value.organizationId === null) ||
+      (value.scopeType === 'organization' &&
+        value.scopeId !== null &&
+        value.organizationId === value.scopeId) ||
+      ((value.scopeType === 'team' || value.scopeType === 'project') &&
+        value.scopeId !== null &&
+        value.organizationId !== null)
+    if (!validTenantScope) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          'Invalid guidance scope and organizationId combination for scopeType',
+        path: ['organizationId'],
+      })
+    }
+    const validOwner =
+      (value.ownerType === 'system' && value.ownerId === null) ||
+      (value.ownerType === 'organization' &&
+        value.ownerId !== null &&
+        value.ownerId === value.organizationId)
+    if (!validOwner) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Invalid guidance ownerType and ownerId combination',
+        path: ['ownerId'],
+      })
+    }
+  })
+export function guidanceScopeKey(scopeType: string, scopeId: string | null) {
+  return `${scopeType}:${scopeId ?? '*'}`
+}
 export const guidanceRevisionSchema = guidanceRevisionInputSchema.extend({
   id: z.string(),
   guidanceId: z.string(),
@@ -88,8 +145,9 @@ export const guidanceRevisionSchema = guidanceRevisionInputSchema.extend({
   createdByUserId: z.string().nullable(),
   createdAt: z.number(),
 })
-export const guidanceArtifactSchema = guidanceArtifactInputSchema.extend({
+export const guidanceArtifactSchema = guidanceArtifactInputObjectSchema.extend({
   id: z.string(),
+  scopeKey: z.string(),
   status: z.enum(['draft', 'published', 'retired']),
   managedBy: z.enum(['seed', 'console']),
   stableRevisionId: z.string().nullable(),
@@ -169,12 +227,27 @@ export const guidanceResolveInputSchema = z
       .describe(
         'Logical boundary triggering re-resolution and exposure deduplication.'
       ),
+    paths: z
+      .array(z.string().min(1).max(1024))
+      .max(200)
+      .optional()
+      .describe(
+        'Workspace-relative paths the work touches; filters path-scoped guidance.'
+      ),
+    teamIds: z
+      .array(z.string().min(1))
+      .max(20)
+      .optional()
+      .describe(
+        'Teams whose guidance applies in addition to the project lead team.'
+      ),
   })
   .strict()
 export const resolvedGuidanceSchema = z.object({
   slug: z.string(),
   name: z.string(),
-  kind: guidanceArtifactInputSchema.shape.kind,
+  description: z.string().default(''),
+  kind: guidanceKindSchema,
   guidanceId: z.string(),
   revisionId: z.string(),
   revision: z.number(),
@@ -183,6 +256,9 @@ export const resolvedGuidanceSchema = z.object({
   card: guidanceCardSchema,
   scopeType: guidanceScopeTypeSchema,
   scopeId: z.string().nullable().default(null),
+  locked: z.boolean().default(false),
+  sourceMode: guidanceSourceModeSchema.default('projects'),
+  sourcePath: z.string().nullable().default(null),
   trustTier: guidanceScopeTypeSchema,
   fetchWith: z.literal('guidance_get'),
 })
@@ -211,6 +287,6 @@ export type GuidanceArtifactInput = z.infer<typeof guidanceArtifactInputSchema>
 export type GuidanceResolveInput = z.infer<typeof guidanceResolveInputSchema>
 export type GuidanceResolveResult = z.infer<typeof guidanceResolveResultSchema>
 export type GuidanceEntry = {
-  artifact: GuidanceArtifact
+  artifact: Omit<GuidanceArtifact, 'scopeKey'> & { scopeKey?: string }
   revision: GuidanceRevision
 }

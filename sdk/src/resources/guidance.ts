@@ -7,6 +7,7 @@ import {
   guidanceRevisionSchema,
   guidanceResolveResultSchema,
   type GuidanceResolveInput,
+  type GuidanceArtifact,
   type GuidanceArtifactInput,
   type GuidanceRevisionInput,
 } from '../types/guidance.js'
@@ -14,6 +15,11 @@ import {
   guidanceDeliverResultSchema,
   type GuidanceDeliverInput,
 } from '../guidance/delivery.js'
+
+type GuidanceAdminScope = {
+  scopeType: GuidanceArtifact['scopeType']
+  scopeId?: string
+}
 
 export function createGuidanceResource(runtime: Runtime) {
   const root = (org: string) => `/v1/organizations/${encodeURIComponent(org)}`
@@ -55,7 +61,11 @@ export function createGuidanceResource(runtime: Runtime) {
     retrieve(
       org: string,
       slug: string,
-      revision?: number,
+      lookup: {
+        revision?: number
+        channel?: 'stable' | 'canary'
+        projectId?: string
+      } = {},
       options: RequestOptions = {}
     ) {
       return request(
@@ -63,7 +73,7 @@ export function createGuidanceResource(runtime: Runtime) {
         {
           method: 'GET',
           path: `${root(org)}/guidance/${encodeURIComponent(slug)}`,
-          query: { revision },
+          query: lookup,
           signal: options.signal,
         },
         z.object({
@@ -85,10 +95,14 @@ export function createGuidanceAdminResource(runtime: Runtime) {
         z.array(guidanceArtifactSchema)
       )
     },
-    retrieve(org: string, slug: string) {
+    retrieve(org: string, slug: string, scope?: GuidanceAdminScope) {
       return request(
         runtime,
-        { method: 'GET', path: `${root(org)}/${encodeURIComponent(slug)}` },
+        {
+          method: 'GET',
+          path: `${root(org)}/${encodeURIComponent(slug)}`,
+          query: scope,
+        },
         z.object({
           artifact: guidanceArtifactSchema,
           revisions: z.array(guidanceRevisionSchema),
@@ -110,12 +124,18 @@ export function createGuidanceAdminResource(runtime: Runtime) {
         guidanceArtifactSchema
       )
     },
-    draft(org: string, slug: string, input: GuidanceRevisionInput) {
+    draft(
+      org: string,
+      slug: string,
+      input: GuidanceRevisionInput,
+      scope?: GuidanceAdminScope
+    ) {
       return request(
         runtime,
         {
           method: 'POST',
           path: `${root(org)}/${encodeURIComponent(slug)}/revisions`,
+          query: scope,
           body: input,
         },
         z.object({
@@ -131,13 +151,15 @@ export function createGuidanceAdminResource(runtime: Runtime) {
         action: 'publish-canary' | 'promote-stable' | 'rollback' | 'retire'
         revisionId: string | null
         expectedRevisionId: string | null
-      }
+      },
+      scope?: GuidanceAdminScope
     ) {
       return request(
         runtime,
         {
           method: 'POST',
           path: `${root(org)}/${encodeURIComponent(slug)}/releases`,
+          query: scope,
           body: input,
         },
         guidanceArtifactSchema

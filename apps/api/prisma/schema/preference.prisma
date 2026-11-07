@@ -1,0 +1,19 @@
+/// Scoped overrides for typed preferences. Definitions live in code
+/// (`sdk/src/preferences`); an absent row means the value is inherited.
+/// `organizationId` is the opaque organization id, not a Tenant relation.
+model PreferenceValue {
+  id             String @id
+  organizationId String @map("organization_id")
+  key            String
+  scopeType      String @map("scope_type")
+  scopeId        String @map("scope_id")
+  value          Json
+  locked         Boolean @default(false)
+  updatedBy      String? @map("updated_by")
+  createdAt      BigInt @map("created_at")
+  updatedAt      BigInt @map("updated_at")
+
+  @@unique([organizationId, key, scopeType, scopeId])
+  @@index([organizationId, scopeType, scopeId])
+  @@map("preference_values")
+}

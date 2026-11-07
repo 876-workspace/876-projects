@@ -1,0 +1,320 @@
+import { describe, expect, it } from 'vitest'
+import {
+  guidanceApplicabilitySchema,
+  guidanceArtifactInputSchema,
+  guidanceResolveInputSchema,
+  guidanceRevisionInputSchema,
+  guidanceScopeKey,
+  resolvedGuidanceSchema,
+  type GuidanceArtifactInput,
+  type GuidanceRevisionInput,
+} from './guidance.js'
+
+function createArtifactInput(
+  overrides: Record<string, unknown> = {}
+): Record<string, unknown> {
+  return {
+    slug: 'rules/api-contracts',
+    name: 'API Contracts',
+    description: 'Validate request and response payloads at boundaries.',
+    kind: 'rule',
+    ...overrides,
+  }
+}
+
+function createRevisionInput(
+  overrides: Partial<GuidanceRevisionInput> = {}
+): Record<string, unknown> {
+  return {
+    bodyMarkdown: '# API Contracts\n\nAlways validate inputs with Zod.',
+    card: {
+      summary: 'Validate request and response payloads at boundaries.',
+      rules: ['Use Zod schemas for every route boundary.'],
+    },
+    applicability: {
+      workIntents: [],
+      roles: [],
+      executionPatterns: [],
+      harnesses: [],
+      recoveryOnly: false,
+      paths: [],
+    },
+    enforcement: 'recommended',
+    changeSummary: 'Initial revision',
+    ...overrides,
+  }
+}
+
+describe('guidanceArtifactInputSchema', () => {
+  it('parses a system artifact with defaults for ownerType, locked, and sourceMode', () => {
+    const input = createArtifactInput()
+
+    const parsed = guidanceArtifactInputSchema.parse(input)
+
+    expect(parsed).toEqual({
+      slug: 'rules/api-contracts',
+      name: 'API Contracts',
+      description: 'Validate request and response payloads at boundaries.',
+      kind: 'rule',
+      ownerType: 'system',
+      ownerId: null,
+      scopeType: 'system',
+      scopeId: null,
+      organizationId: null,
+      locked: false,
+      sourceMode: 'projects',
+      sourceRepositoryId: null,
+      sourcePath: null,
+      sourceRevision: null,
+      sourceChecksum: null,
+      sourceSyncedAt: null,
+      protected: false,
+    } satisfies GuidanceArtifactInput)
+  })
+
+  it('parses a project-scoped skill artifact owned by an organization', () => {
+    const input = createArtifactInput({
+      slug: 'skills/deployment',
+      kind: 'skill',
+      ownerType: 'organization',
+      ownerId: 'org_1',
+      scopeType: 'project',
+      scopeId: 'prj_1',
+      organizationId: 'org_1',
+      locked: true,
+      sourceMode: 'repository',
+      sourceRepositoryId: 'repo_1',
+      sourcePath: '.agents/skills/deployment/SKILL.md',
+      sourceRevision: 'abc1234',
+      sourceChecksum: 'sha256:deadbeef',
+      sourceSyncedAt: 1730000000,
+    })
+
+    const parsed = guidanceArtifactInputSchema.parse(input)
+
+    expect(parsed).toEqual({
+      slug: 'skills/deployment',
+      name: 'API Contracts',
+      description: 'Validate request and response payloads at boundaries.',
+      kind: 'skill',
+      ownerType: 'organization',
+      ownerId: 'org_1',
+      scopeType: 'project',
+      scopeId: 'prj_1',
+      organizationId: 'org_1',
+      locked: true,
+      sourceMode: 'repository',
+      sourceRepositoryId: 'repo_1',
+      sourcePath: '.agents/skills/deployment/SKILL.md',
+      sourceRevision: 'abc1234',
+      sourceChecksum: 'sha256:deadbeef',
+      sourceSyncedAt: 1730000000,
+      protected: false,
+    })
+  })
+
+  it('parses a team-scoped artifact when scopeId and organizationId are present', () => {
+    const input = createArtifactInput({
+      ownerType: 'organization',
+      ownerId: 'org_1',
+      scopeType: 'team',
+      scopeId: 'team_1',
+      organizationId: 'org_1',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(true)
+  })
+
+  it('parses an organization default artifact when scopeId and organizationId are null', () => {
+    const input = createArtifactInput({
+      kind: 'preference',
+      scopeType: 'organization',
+      scopeId: null,
+      organizationId: null,
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(true)
+  })
+
+  it('parses an organization-scoped artifact when organizationId matches scopeId', () => {
+    const input = createArtifactInput({
+      ownerType: 'organization',
+      ownerId: 'org_1',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      organizationId: 'org_1',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects a project artifact without organizationId', () => {
+    const input = createArtifactInput({
+      scopeType: 'project',
+      scopeId: 'prj_1',
+      organizationId: null,
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a team artifact without scopeId', () => {
+    const input = createArtifactInput({
+      ownerType: 'organization',
+      ownerId: 'org_1',
+      scopeType: 'team',
+      scopeId: null,
+      organizationId: 'org_1',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a system artifact with a non-null organizationId', () => {
+    const input = createArtifactInput({
+      scopeType: 'system',
+      scopeId: null,
+      organizationId: 'org_1',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects an organization artifact when scopeId and organizationId differ', () => {
+    const input = createArtifactInput({
+      ownerType: 'organization',
+      ownerId: 'org_2',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      organizationId: 'org_2',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects an organization-owned artifact when ownerId differs from organizationId', () => {
+    const input = createArtifactInput({
+      ownerType: 'organization',
+      ownerId: 'org_2',
+      scopeType: 'project',
+      scopeId: 'prj_1',
+      organizationId: 'org_1',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+
+  it('rejects a system-owned artifact when ownerId is non-null', () => {
+    const input = createArtifactInput({
+      ownerType: 'system',
+      ownerId: 'org_1',
+    })
+
+    const result = guidanceArtifactInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('guidanceScopeKey', () => {
+  it('formats a scoped key with scopeType and scopeId', () => {
+    const key = guidanceScopeKey('team', 't1')
+
+    expect(key).toBe('team:t1')
+  })
+
+  it('formats a wildcard key when scopeId is null', () => {
+    const key = guidanceScopeKey('system', null)
+
+    expect(key).toBe('system:*')
+  })
+})
+
+describe('guidanceRevisionInputSchema', () => {
+  it('accepts a revision body of 100000 bytes', () => {
+    const input = createRevisionInput({
+      bodyMarkdown: 'a'.repeat(100000),
+    })
+
+    const result = guidanceRevisionInputSchema.safeParse(input)
+
+    expect(result.success).toBe(true)
+  })
+
+  it('rejects a revision body of 140000 bytes', () => {
+    const input = createRevisionInput({
+      bodyMarkdown: 'a'.repeat(140000),
+    })
+
+    const result = guidanceRevisionInputSchema.safeParse(input)
+
+    expect(result.success).toBe(false)
+  })
+})
+
+describe('guidanceApplicabilitySchema', () => {
+  it('defaults paths to an empty array when omitted', () => {
+    const parsed = guidanceApplicabilitySchema.parse({})
+
+    expect(parsed.paths).toEqual([])
+  })
+
+  it('accepts valid workspace glob paths', () => {
+    const parsed = guidanceApplicabilitySchema.parse({
+      paths: ['apps/api/**/*.ts', 'sdk/src/**/*.ts'],
+    })
+
+    expect(parsed.paths).toEqual(['apps/api/**/*.ts', 'sdk/src/**/*.ts'])
+  })
+})
+
+describe('guidanceResolveInputSchema and resolvedGuidanceSchema', () => {
+  it('accepts optional paths and teamIds in guidanceResolveInputSchema', () => {
+    const parsed = guidanceResolveInputSchema.parse({
+      paths: ['apps/api/src/index.ts'],
+      teamIds: ['team_1', 'team_2'],
+    })
+
+    expect(parsed.paths).toEqual(['apps/api/src/index.ts'])
+    expect(parsed.teamIds).toEqual(['team_1', 'team_2'])
+  })
+
+  it('applies defaults for description, locked, sourceMode, and sourcePath on resolvedGuidanceSchema', () => {
+    const parsed = resolvedGuidanceSchema.parse({
+      slug: 'rules/api-contracts',
+      name: 'API Contracts',
+      kind: 'skill',
+      guidanceId: 'gdnc_1',
+      revisionId: 'gdrv_1',
+      revision: 1,
+      digest: 'sha256:0000',
+      enforcement: 'recommended',
+      card: { summary: 'Validate boundaries.', rules: [] },
+      scopeType: 'team',
+      scopeId: 'team_1',
+      trustTier: 'team',
+      fetchWith: 'guidance_get',
+    })
+
+    expect(parsed.description).toBe('')
+    expect(parsed.locked).toBe(false)
+    expect(parsed.sourceMode).toBe('projects')
+    expect(parsed.sourcePath).toBeNull()
+  })
+})

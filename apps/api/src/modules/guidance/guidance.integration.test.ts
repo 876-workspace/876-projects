@@ -53,8 +53,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         'console'
       )
       expect(draft.revision!.revision).toBe(1)
-      expect((await repository.retrieve(slug))!.stableRevisionId).toBeNull()
-      expect(await service.retrieve(slug, 1)).toMatchObject({
+      expect(
+        (await repository.retrievePlatform(slug, 'system', null))!
+          .stableRevisionId
+      ).toBeNull()
+      expect(await service.retrieve(org, slug, { revision: 1 })).toMatchObject({
         code: 'projects/guidance-not-found',
       })
       await expect(
@@ -116,10 +119,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           null
         )
       ).toEqual({ error: 'conflict' })
-      expect(await service.retrieve(slug, latest.revision)).toHaveProperty(
-        'revision.checksum',
-        latest.checksum
-      )
+      expect(
+        await service.retrieve(org, slug, {
+          revision: latest.revision,
+        })
+      ).toHaveProperty('revision.checksum', latest.checksum)
       expect(
         (await repository.audit(artifactId)).map((a) => a.action)
       ).toContain('promote-stable')
@@ -164,9 +168,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           ...seed.artifact,
           slug: `${slug}-bad`,
           scopeType: 'organization',
+          scopeId: 'org_other',
+          organizationId: 'org_other',
+          ownerType: 'organization',
+          ownerId: 'org_other',
         })
-      expect(bad.status).toBe(400)
-      expect(await repository.retrieve(`${slug}-bad`)).toBeNull()
+      expect(bad.status).toBe(422)
+      expect(await repository.candidates('org_other', `${slug}-bad`)).toEqual(
+        []
+      )
     })
   }
 )

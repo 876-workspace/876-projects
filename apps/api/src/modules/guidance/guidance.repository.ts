@@ -3,6 +3,8 @@ import { prisma } from '../../db/index.js'
 import {
   guidanceArtifactSchema,
   guidanceRevisionSchema,
+  guidanceScopeKey,
+  type GuidanceArtifact,
   type GuidanceArtifactInput,
   type GuidanceRevisionInput,
 } from '@876/projects/guidance'
@@ -16,6 +18,8 @@ function artifact(
 ) {
   return guidanceArtifactSchema.parse({
     ...row,
+    sourceSyncedAt:
+      row.sourceSyncedAt === null ? null : Number(row.sourceSyncedAt),
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),
   })
@@ -29,14 +33,87 @@ function revision(
   })
 }
 
-export async function list() {
+// Rows without an organization are platform guidance, visible to every tenant.
+const visibleWhere = (organizationId: string) => ({
+  OR: [{ organizationId: null }, { organizationId }],
+})
+
+export async function list(organizationId: string) {
   return (
-    await prisma.guidanceArtifact.findMany({ orderBy: { slug: 'asc' } })
+    await prisma.guidanceArtifact.findMany({
+      where: visibleWhere(organizationId),
+      orderBy: [{ slug: 'asc' }, { scopeKey: 'asc' }],
+    })
   ).map(artifact)
 }
-export async function retrieve(slug: string) {
-  const row = await prisma.guidanceArtifact.findUnique({ where: { slug } })
+export async function candidates(organizationId: string, slug: string) {
+  return (
+    await prisma.guidanceArtifact.findMany({
+      where: { slug, ...visibleWhere(organizationId) },
+    })
+  ).map(artifact)
+}
+export async function retrieveExact(
+  organizationId: string,
+  slug: string,
+  scopeType: GuidanceArtifact['scopeType'],
+  scopeId: string | null
+) {
+  const row = await prisma.guidanceArtifact.findFirst({
+    where: {
+      slug,
+      scopeKey: guidanceScopeKey(scopeType, scopeId),
+      ...visibleWhere(organizationId),
+    },
+  })
   return row ? artifact(row) : null
+}
+export async function retrievePlatform(
+  slug: string,
+  scopeType: GuidanceArtifact['scopeType'],
+  scopeId: string | null
+) {
+  const row = await prisma.guidanceArtifact.findFirst({
+    where: {
+      slug,
+      scopeKey: guidanceScopeKey(scopeType, scopeId),
+      organizationId: null,
+    },
+  })
+  return row ? artifact(row) : null
+}
+export async function leadTeamId(tenantId: string, projectId: string) {
+  const row = await prisma.projectTeam.findFirst({
+    where: { tenantId, projectId, role: 'lead' },
+    select: { teamId: true },
+  })
+  return row?.teamId ?? null
+}
+export async function issueTeamId(tenantId: string, issueRef: string) {
+  const row = await prisma.issue.findFirst({
+    where: { tenantId, OR: [{ id: issueRef }, { identifier: issueRef }] },
+    select: { teamId: true },
+  })
+  return row?.teamId ?? null
+}
+export async function projectBelongsToTenant(
+  tenantId: string,
+  projectId: string
+) {
+  return (
+    (await prisma.project.findFirst({
+      where: { tenantId, id: projectId },
+      select: { id: true },
+    })) !== null
+  )
+}
+export async function teamBelongsToTenant(tenantId: string, teamId: string) {
+  return (
+    (await prisma.team.findFirst({
+      where: { tenantId, id: teamId },
+      select: { id: true },
+    })) !== null
+  )
 }
 export async function revisions(guidanceId: string) {
   return (
@@ -67,8 +144,11 @@ export async function wasPublished(guidanceId: string, revisionId: string) {
     })) > 0
   )
 }
-export async function published(channel: 'stable' | 'canary') {
-  const artifacts = await list()
+export async function published(
+  channel: 'stable' | 'canary',
+  organizationId: string
+) {
+  const artifacts = await list(organizationId)
   const ids = artifacts.flatMap((a) => {
     const id =
       channel === 'canary'
@@ -97,6 +177,9 @@ export async function create(input: GuidanceArtifactInput, actorId: string) {
       data: {
         ...input,
         id: `gdnc_${randomUUID().replaceAll('-', '')}`,
+        scopeKey: guidanceScopeKey(input.scopeType, input.scopeId),
+        sourceSyncedAt:
+          input.sourceSyncedAt === null ? null : BigInt(input.sourceSyncedAt),
         managedBy: actorId === 'system-seed' ? 'seed' : 'console',
         createdAt: at,
         updatedAt: at,
