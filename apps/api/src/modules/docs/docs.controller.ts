@@ -5,6 +5,8 @@ import {
   docsWriteUnitsInputSchema,
 } from '@876/projects/contracts'
 import * as unitsService from './docs.units.js'
+import { initDocs as initDocsService } from './docs.init.js'
+import { docsInitInputSchema } from '@876/projects/contracts'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { docsCollectInputSchema } from '@876/projects/contracts'
@@ -228,6 +230,18 @@ export async function patch(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       docsApplyPatchInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function initDocs(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await initDocsService(
+      params.organizationId,
+      params.projectId,
+      docsInitInputSchema.parse(req.body)
     )
   )
 }

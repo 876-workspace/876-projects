@@ -6,6 +6,10 @@ import {
 } from '../types/docs-units.js'
 import { z } from 'zod'
 import {
+  docsInitInputSchema,
+  docsInitResultSchema,
+} from '../types/docs-init.js'
+import {
   errorAnnotationInputSchema,
   errorAnnotationResultSchema,
   type ErrorAnnotationInput,
@@ -61,6 +65,23 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsWriteUnitsResultSchema
+      )
+    },
+    init(
+      organizationId: string,
+      projectId: string,
+      body: z.input<typeof docsInitInputSchema>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/init`,
+          body: docsInitInputSchema.parse(body),
+          signal: options.signal,
+        },
+        docsInitResultSchema
       )
     },
     checkUnits(
