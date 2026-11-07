@@ -2,7 +2,7 @@
 
 The stdio MCP server exposes agent sessions, Progressive Docs and Projects tools.
 
-The default `agent` profile includes session tracking (including children), Execution Report submission and reading, on-demand guidance, `docs_check` / `docs_write`, issue basics, Brief context and Goals. The `worker` profile reads its assigned Issue and Brief, updates its child session and submits its report. The `full` profile exposes every remaining tool, including git reconciliation, work authorization and transcript tools. Profiles select tool surfaces, not harnesses; no profile configuration is needed for ordinary orchestration.
+The default `agent` profile includes session tracking (including children), Execution Report submission and reading, on-demand guidance, `docs_check` / `docs_write` / `docs_init`, issue basics, Brief context and Goals. The `worker` profile reads its assigned Issue and Brief, updates its child session and submits its report. The `full` profile exposes every remaining tool, including git reconciliation, work authorization and transcript tools. Profiles select tool surfaces, not harnesses; no profile configuration is needed for ordinary orchestration.
 
 On the default profile, a successful root `session_start(role="orchestrator")`
 or current `session_update(role="orchestrator")` exposes planning tools and emits
