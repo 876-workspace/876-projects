@@ -10,7 +10,7 @@ export {
 export { writeReportDraft } from './docs.report-draft.js'
 export { checkUnits } from './docs.units.js'
 export * from './docs.routes.js'
-export { evaluateRunDocs } from './docs.reconcile.js'
+export { evaluateRunDocs, docsDebtForRun } from './docs.reconcile.js'
 export type { RunDocsEvaluation } from './docs.reconcile.js'
 export { reconcilePostMerge } from './docs.merge.js'
 export { applyDocsTeamspaceMembershipSnapshot } from './docs.teamspace-membership-sync.js'

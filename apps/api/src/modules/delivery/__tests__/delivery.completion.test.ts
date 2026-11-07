@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DOCS_MESSAGES } from '@876/projects/contracts'
 import {
   buildRunPolicySnapshot,
   docsAssessmentWarning,
@@ -351,12 +352,91 @@ describe('tracking v2 non-blocking completion', () => {
       { kind: 'docs-tier1-gate', ids: ['dobl_1', 'dobl_2'] },
     ])
   })
-  it('leaves the Tier 1 gate open without opt-in', () => {
+  it('blocks successful completion on an open contract requirement by default, and unblocks once the page exists', () => {
+    const open = state({
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 1,
+          tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+        },
+      },
+    })
+    expect(resolveResultCompletionBlockers(open, 'completed')).toContainEqual({
+      kind: 'docs-tier1-gate',
+      ids: ['http-route:endpoint:apps/api/invoices'],
+    })
+    const resolved = state({
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 0,
+          oldestBlockedAt: null,
+          contract: 0,
+          tier1Unresolved: [],
+        },
+      },
+    })
+    expect(
+      resolveResultCompletionBlockers(resolved, 'completed').map((b) => b.kind)
+    ).not.toContain('docs-tier1-gate')
+  })
+  it.each(['failed', 'canceled', 'interrupted'] as const)(
+    'lets a %s Run terminate with open contract debt',
+    (result) => {
+      const open = state({
+        run: {
+          id: 'run',
+          strategy: 'direct',
+          docsDebt: {
+            blocked: 1,
+            oldestBlockedAt: null,
+            contract: 1,
+            tier1Unresolved: ['x'],
+          },
+        },
+      })
+      expect(resolveResultCompletionBlockers(open, result)).toEqual([])
+    }
+  )
+  it('words docs debt with the contract and behaviour messages', () => {
+    const s = state({
+      policy: {
+        trackingMode: 'standard',
+        planPolicy: 'on-demand',
+        reportPolicy: 'delegated-only',
+        docsImpactPolicy: 'required',
+      },
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsStatus: 'needs-attention',
+        docsDebt: {
+          blocked: 3,
+          oldestBlockedAt: null,
+          contract: 1,
+          behaviour: 2,
+        },
+      },
+    })
+    const reason = resolveTrackingHealth(s).requirements.find(
+      (r) => r.kind === 'documentation'
+    )?.reason
+    expect(reason).toBe(
+      `${DOCS_MESSAGES.contractBlocker.replace('{n}', '1')} ${DOCS_MESSAGES.behaviourBlocker.replace('{n}', '2')}`
+    )
+  })
+  it('leaves the Tier 1 gate open when explicitly disabled', () => {
     const policy = {
       trackingMode: 'standard',
       planPolicy: 'on-demand',
       reportPolicy: 'delegated-only',
       docsImpactPolicy: 'required',
+      docsTier1Gate: false,
     }
     const s = state({
       policy,
@@ -390,7 +470,7 @@ describe('tracking v2 non-blocking completion', () => {
     })
     expect(resolveHardCompletionBlockers(s)).toEqual([])
   })
-  it('snapshots advisory enforcement by default and preserves explicit opt-ins', () => {
+  it('snapshots advisory enforcement and the Tier 1 gate on by default and preserves explicit opt-ins', () => {
     const base = {
       trackingMode: 'standard',
       planPolicy: 'on-demand',
@@ -400,7 +480,7 @@ describe('tracking v2 non-blocking completion', () => {
     }
     const snapshot = buildRunPolicySnapshot(base)
     expect(snapshot.docsEnforcementPolicy).toBe('advisory')
-    expect(snapshot.docsTier1Gate).toBe(false)
+    expect(snapshot.docsTier1Gate).toBe(true)
     const optedIn = buildRunPolicySnapshot({
       ...base,
       docsEnforcementPolicy: 'required-for-health',

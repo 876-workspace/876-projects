@@ -18,7 +18,7 @@ import {
   type TrackingPolicySnapshotLike,
 } from './delivery.policy-snapshot.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
-import { runStatusSchema } from '@876/projects/contracts'
+import { DOCS_MESSAGES, runStatusSchema } from '@876/projects/contracts'
 import { isExternalProvenance } from '@876/projects/runtime/trust'
 
 export type { TrackingPolicyLike, TrackingPolicySnapshotLike }
@@ -39,6 +39,8 @@ export type RunCompletionState = {
     docsDebt?: {
       blocked: number
       oldestBlockedAt: number | null
+      contract?: number
+      behaviour?: number
       tier1Unresolved?: string[]
     } | null
     reconciledAt?: bigint | number | null
@@ -99,10 +101,23 @@ function docsDebtReason(
     | {
         blocked: number
         oldestBlockedAt: number | null
+        contract?: number
+        behaviour?: number
       }
     | null
     | undefined
 ): string {
+  if (debt && (debt.contract || debt.behaviour)) {
+    const messages = [
+      debt.contract
+        ? DOCS_MESSAGES.contractBlocker.replace('{n}', String(debt.contract))
+        : null,
+      debt.behaviour
+        ? DOCS_MESSAGES.behaviourBlocker.replace('{n}', String(debt.behaviour))
+        : null,
+    ]
+    return messages.filter(Boolean).join(' ')
+  }
   if (!debt || debt.blocked === 0) return 'Docs debt is open on this Run'
   const count =
     debt.blocked === 1

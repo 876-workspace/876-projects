@@ -1,7 +1,11 @@
+import type { z } from 'zod'
 import {
   compactDocsTemplate,
   docsCheckUnitsResultSchema,
   docsUnitKey,
+  DOCS_MESSAGES,
+  resolveDocsRequirements,
+  validateNoImpact,
   type DocsCheckUnitsInput,
   type DocsWriteUnitsInput,
   type DocsUnitKind,
@@ -11,6 +15,8 @@ import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import * as repository from './docs.units.repository.js'
+import * as requirementsRepository from './docs.requirements.repository.js'
+import { evaluateRequirements } from './docs.requirements.js'
 
 export function suggestedKind(path: string): DocsUnitKind {
   if (/(?:^|[/.])routes?(?:[/.]|$)/.test(path)) return 'endpoint'
@@ -49,14 +55,9 @@ export async function checkUnits(
 ) {
   const resolved = await scope(organizationId, projectRef)
   if (!resolved.data) return resolved
-  const state = await repository.checkState(
-    resolved.data.tenantId,
-    resolved.data.projectId,
-    input
-  )
-  const covered = []
-  const missing = []
-  const templates: Partial<Record<DocsUnitKind, string>> = {}
+  const { tenantId, projectId } = resolved.data
+  const state = await repository.checkState(tenantId, projectId, input)
+  const covered: z.input<typeof docsCheckUnitsResultSchema>['covered'] = []
   for (const path of input.paths) {
     const units = state.pages.flatMap((page) => {
       const matches = repository
@@ -66,9 +67,9 @@ export async function checkUnits(
         ? [
             {
               unitKey: page.unitKey!,
-              kind: page.unitKind,
+              kind: page.unitKind as DocsUnitKind,
               title: page.title,
-              status: page.unitStatus ?? 'draft',
+              status: (page.unitStatus ?? 'draft') as 'draft',
               stale: matches.some((a) =>
                 Boolean(a.hash && path.hash && a.hash !== path.hash)
               ),
@@ -77,12 +78,108 @@ export async function checkUnits(
         : []
     })
     if (units.length) covered.push({ path: path.path, units })
-    else {
-      const suggestion = missingUnit(path.path, state.profile)
-      missing.push(suggestion)
-      templates[suggestion.kind] = compactDocsTemplate(suggestion.kind)
+  }
+  const pathStrings = input.paths.map((p) => p.path)
+  const owners = await requirementsRepository.ownersForPaths(
+    tenantId,
+    projectId,
+    pathStrings
+  )
+  const featureIssue = input.runId
+    ? ((await requirementsRepository.runIsFeature(tenantId, input.runId)) ??
+      false)
+    : false
+  const documentedContainers = state.profile
+    ? state.profile.containers
+        .filter((c) =>
+          state.pages.some(
+            (page) =>
+              page.unitKind === 'overview' &&
+              page.unitStatus !== 'stub' &&
+              page.unitKey?.startsWith(`overview:${c.path}/`)
+          )
+        )
+        .map((c) => c.path)
+    : undefined
+  const requirements = resolveDocsRequirements({
+    paths: pathStrings,
+    profile: state.profile,
+    owners: Object.fromEntries(owners.map((o) => [o.path, o.entityKey])),
+    documentedContainers,
+    featureIssue,
+  })
+  const hashes = new Map(input.paths.map((p) => [p.path, p.hash]))
+  const pages = state.pages.map((page) => ({
+    unitKey: page.unitKey,
+    unitKind: page.unitKind,
+    unitStatus: page.unitStatus,
+    anchors: repository.anchors(page.sourceAnchors),
+  }))
+  const evaluated = evaluateRequirements(
+    requirements,
+    pages.map((p) => ({
+      unitKey: p.unitKey,
+      unitKind: p.unitKind,
+      unitStatus: p.unitStatus,
+      anchoredPaths: new Set(p.anchors.map((a) => a.path)),
+    })),
+    (page, path) => {
+      const source = pages.find((p) => p.unitKey === page.unitKey)
+      const anchor = source?.anchors.find((a) => a.path === path)
+      const hash = hashes.get(path)
+      return !(anchor?.hash && hash && anchor.hash !== hash)
+    },
+    input.runId
+      ? await requirementsRepository.resolutionsForRun(tenantId, input.runId)
+      : undefined
+  )
+  const rejected: { path: string; message: string }[] = []
+  const toPersist = []
+  for (const item of input.noImpact ?? []) {
+    for (const req of evaluated) {
+      if (req.status === 'satisfied' || !req.paths.includes(item.path)) continue
+      const failure = validateNoImpact(req.tier, item.reason)
+      if (failure) {
+        const message = DOCS_MESSAGES[failure]
+        if (
+          !rejected.some((r) => r.path === item.path && r.message === message)
+        )
+          rejected.push({ path: item.path, message })
+        continue
+      }
+      req.status = 'no-impact'
+      req.reason = item.reason.trim()
+      toPersist.push({
+        requirementId: req.id,
+        rule: req.rule,
+        tier: req.tier,
+        path: item.path,
+        reason: req.reason,
+      })
     }
   }
+  if (input.runId && toPersist.length)
+    await requirementsRepository.saveResolutions(
+      tenantId,
+      projectId,
+      input.runId,
+      toPersist
+    )
+  const missing = evaluated
+    .filter((r) => r.status === 'open')
+    .flatMap((r) =>
+      r.paths
+        .filter((p) => !covered.some((c) => c.path === p))
+        .map((path) => ({
+          path,
+          suggestedUnitKey: r.suggestedUnitKey,
+          kind: r.kind,
+        }))
+    )
+  const templates: Partial<Record<DocsUnitKind, string>> = {}
+  for (const r of evaluated)
+    if (r.status === 'open') templates[r.kind] = compactDocsTemplate(r.kind)
+  for (const m of missing) templates[m.kind] = compactDocsTemplate(m.kind)
   return {
     data: docsCheckUnitsResultSchema.parse({
       profile: state.profile,
@@ -90,6 +187,9 @@ export async function checkUnits(
       covered,
       missing,
       templates,
+      owners,
+      requirements: evaluated.map(({ container: _c, ...r }) => r),
+      rejected,
     }),
     error: null,
   }

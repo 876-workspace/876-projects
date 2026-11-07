@@ -62,7 +62,7 @@ function serializePolicy(row: {
     developmentLinkPolicy: row.developmentLinkPolicy ?? 'when-known',
     docsEnforcementPolicy:
       version === 1 ? 'advisory' : (row.docsEnforcementPolicy ?? 'advisory'),
-    docsTier1Gate: version === 1 ? false : (row.docsTier1Gate ?? false),
+    docsTier1Gate: version === 1 ? false : (row.docsTier1Gate ?? true),
     docsRigor: row.docsRigor ?? 'lightweight',
     docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
     decisionApproval: row.decisionApproval ?? 'agent',
