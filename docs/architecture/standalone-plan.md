@@ -1,5 +1,7 @@
 # Standalone, open-source restructure
 
+> **Superseded in part by [035 — Projects editions](035-projects-editions.md) (2026-11-07).** Provider selectors now default to `local`; the `876` implementations, Billing and Time providers, and the Time Tracking, Project Finance and Client Portal modules move to Projects Cloud in the 876 monorepo. Remaining delivery is tracked as Phases 1–17 in that record.
+
 Goal: 876 Projects is the architectural root. Everything in the repository
 exists because Projects needs it.
 
