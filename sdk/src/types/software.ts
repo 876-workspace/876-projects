@@ -24,6 +24,7 @@ export const SOFTWARE_ENTITY_KINDS = [
   'worker',
   'ui-surface',
   'integration',
+  'package',
 ] as const
 export type SoftwareEntityKind = (typeof SOFTWARE_ENTITY_KINDS)[number]
 export type SoftwareProfile = (typeof SOFTWARE_PROFILES)[number]

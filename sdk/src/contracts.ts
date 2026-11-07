@@ -761,6 +761,7 @@ export * from './types/docs.js'
 
 export * from './docs-templates.js'
 export * from './docs-classify.js'
+export * from './docs-rules.js'
 export * from './types/docs-units.js'
 export * from './agent-work-name.js'
 export * from './agent-activity.js'
