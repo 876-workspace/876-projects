@@ -222,6 +222,7 @@ describe('client / runtime', () => {
       'notifications',
       'planArtifacts',
       'plans',
+      'preferences',
       'presets',
       'projectBilling',
       'projectCollaborators',

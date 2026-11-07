@@ -88,6 +88,12 @@
       "import": "./dist/guidance/index.js",
       "default": "./dist/guidance/index.js"
     },
+    "./preferences": {
+      "projects-source": "./src/preferences/index.ts",
+      "types": "./dist/preferences/index.d.ts",
+      "import": "./dist/preferences/index.js",
+      "default": "./dist/preferences/index.js"
+    },
     "./document-quality": {
       "projects-source": "./src/document-quality.ts",
       "types": "./dist/document-quality.d.ts",
