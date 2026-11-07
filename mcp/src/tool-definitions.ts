@@ -1,3 +1,4 @@
+import { registerDocsInitTool } from './docs-init-tool.js'
 import { registerDocsUnitTools } from './docs-unit-tools.js'
 import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
@@ -366,6 +367,7 @@ export function registerProjectTools(
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
   registerDocsUnitTools(server, client, config)
+  registerDocsInitTool(server, client, config)
   registerDelegationAccessTools(server, client, config)
   registerDelegationTools(server, client, config)
   registerDocsCollectorTools(server, client, config)

@@ -19,6 +19,7 @@ export function createDocsRouter(): Router {
   router.post('/pages/patch', docsAccess, controller.patch)
   router.post('/check', docsAccess, controller.checkUnits)
   router.post('/units', docsAccess, controller.writeUnits)
+  router.post('/init', docsAccess, controller.initDocs)
   const readDocs = docsAccess
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)

@@ -182,6 +182,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     profiles: ['agent', 'orchestrator'],
     resource: 'Project',
   },
+  docs_init: {
+    access: 'write',
+    capability: 'documentation.manage',
+    profiles: ['agent', 'orchestrator'],
+    resource: 'Project',
+  },
   goal_get: read('projects.read', ['agent', 'orchestrator']),
   goals_list: read('projects.read', ['agent', 'orchestrator']),
   authorization_record: orchestratorWrite('work.prepare'),

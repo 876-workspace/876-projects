@@ -75,7 +75,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(202)
+    expect(toolsRes.tools.length).toBe(203)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'access_request',
@@ -147,6 +147,7 @@ describe('server', () => {
         'discussion_get',
         'docs_check',
         'docs_write',
+        'docs_init',
         'docs_collect_reference',
         'docs_annotate_error',
         'discussion_posts_list',
@@ -501,8 +502,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(202)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(202)
+    expect(toolsRes.tools.length).toBe(203)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(203)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
