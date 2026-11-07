@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   tenants: { resolveTenant: vi.fn() },
   projects: { resolveProject: vi.fn() },
   delivery: { listProjectRepositories: vi.fn() },
-  software: { moduleEnabled: vi.fn() },
+  software: { softwareModuleEnabled: vi.fn() },
 }))
 let n = 0
 const tx = {
@@ -79,7 +79,7 @@ vi.mock('../../../platform/ids.js', () => ({
 vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../../delivery/index.js', () => mocks.delivery)
-vi.mock('../../software/software.repository.js', () => mocks.software)
+vi.mock('../../software/index.js', () => mocks.software)
 
 const { initDocs, routeGroup, entitySlug } = await import('../docs.init.js')
 
@@ -113,7 +113,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
   mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
-  mocks.software.moduleEnabled.mockResolvedValue(true)
+  mocks.software.softwareModuleEnabled.mockResolvedValue(true)
   mocks.delivery.listProjectRepositories.mockResolvedValue({
     data: [{ repositoryId: 'repo_1' }],
     error: null,

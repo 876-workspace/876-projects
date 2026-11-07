@@ -13,7 +13,7 @@ import { getError } from '../../http/errors.js'
 import * as delivery from '../delivery/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import * as softwareRepository from '../software/software.repository.js'
+import * as software from '../software/index.js'
 import * as repository from './docs.init.repository.js'
 import type { InitPlan } from './docs.init.repository.js'
 
@@ -181,7 +181,7 @@ export async function initDocs(
   const project = await projects.resolveProject(tenant.id, projectRef)
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
-  if (!(await softwareRepository.moduleEnabled(tenant.id)))
+  if (!(await software.softwareModuleEnabled(tenant.id)))
     return { data: null, error: getError('projects/software-disabled') }
   const repositoryId = input.repositoryId ?? null
   if (repositoryId) {
