@@ -1,31 +1,73 @@
+import { matchesGuidancePath } from './paths.js'
 import type {
+  GuidanceArtifact,
   GuidanceEntry,
   GuidanceResolveInput,
   GuidanceResolveResult,
 } from '../types/guidance.js'
 
-export type GuidanceScopes = { organizationId?: string; projectId?: string }
+export type GuidanceScopes = {
+  organizationId?: string
+  // Ordered: the first team is the project's lead team.
+  teamIds?: string[]
+  projectId?: string
+}
 
-// Preferences are keyed by their first two slug segments
-// (preferences/<key>[/<scope-suffix>]), so a scoped artifact overrides the
-// default with the same key. Narrower scope wins: project > organization >
-// organization default (null scopeId).
-const preferenceKey = (slug: string) => slug.split('/').slice(0, 2).join('/')
+type ScopedArtifact = Pick<
+  GuidanceArtifact,
+  'scopeType' | 'scopeId' | 'organizationId'
+>
 
-function scopeRank(
-  artifact: GuidanceEntry['artifact'],
+// Narrower scope ranks higher: system < organization default < organization <
+// team < project. Null means the artifact does not apply to these scopes.
+export function guidanceScopeRank(
+  artifact: ScopedArtifact,
   scopes: GuidanceScopes
 ): number | null {
+  if (
+    artifact.organizationId !== null &&
+    artifact.organizationId !== scopes.organizationId
+  )
+    return null
   if (artifact.scopeType === 'system') return 0
-  if (artifact.kind !== 'preference') return null
   if (artifact.scopeType === 'organization') {
     if (artifact.scopeId === null) return 1
     return artifact.scopeId === scopes.organizationId ? 2 : null
   }
-  return artifact.scopeId !== null && artifact.scopeId === scopes.projectId
-    ? 3
-    : null
+  if (artifact.scopeId === null) return null
+  if (artifact.scopeType === 'team')
+    return scopes.teamIds?.includes(artifact.scopeId) ? 3 : null
+  return artifact.scopeId === scopes.projectId ? 4 : null
 }
+
+// Candidates share one slug. A locked artifact beats anything narrower, so the
+// broadest lock wins; otherwise the narrowest scope wins. Between teams, the
+// earlier team in scopes.teamIds wins.
+export function selectGuidanceWinner<
+  T extends ScopedArtifact & Pick<GuidanceArtifact, 'id' | 'slug' | 'locked'>,
+>(candidates: readonly T[], scopes: GuidanceScopes): T | null {
+  const ranked = candidates.flatMap((artifact) => {
+    const rank = guidanceScopeRank(artifact, scopes)
+    return rank === null ? [] : [{ artifact, rank }]
+  })
+  const locked = ranked.filter(({ artifact }) => artifact.locked)
+  const pool = locked.length > 0 ? locked : ranked
+  if (pool.length === 0) return null
+  const ranks = pool.map(({ rank }) => rank)
+  const best = locked.length > 0 ? Math.min(...ranks) : Math.max(...ranks)
+  const tied = pool.filter(({ rank }) => rank === best)
+  const teamOrder = ({ artifact }: (typeof tied)[number]) =>
+    scopes.teamIds?.indexOf(artifact.scopeId ?? '') ?? -1
+  return [...tied].sort((a, b) => teamOrder(a) - teamOrder(b))[0]!.artifact
+}
+
+const selectedRevisionId = (
+  artifact: GuidanceEntry['artifact'],
+  channel: GuidanceResolveInput['channel']
+) =>
+  channel === 'canary'
+    ? (artifact.canaryRevisionId ?? artifact.stableRevisionId)
+    : artifact.stableRevisionId
 
 // Execution identity must be resolved by the API before entering this pure function.
 export function resolveGuidance(
@@ -33,13 +75,20 @@ export function resolveGuidance(
   input: GuidanceResolveInput,
   scopes: GuidanceScopes = {}
 ): GuidanceResolveResult {
-  const winners = new Map<string, number>()
-  for (const { artifact } of entries) {
-    const rank = scopeRank(artifact, scopes)
-    if (rank === null || artifact.kind !== 'preference') continue
-    const key = preferenceKey(artifact.slug)
-    winners.set(key, Math.max(winners.get(key) ?? 0, rank))
+  const candidates = new Map<string, GuidanceEntry['artifact'][]>()
+  for (const { artifact, revision } of entries) {
+    if (artifact.status !== 'published') continue
+    if (revision.id !== selectedRevisionId(artifact, input.channel)) continue
+    candidates.set(artifact.slug, [
+      ...(candidates.get(artifact.slug) ?? []),
+      artifact,
+    ])
   }
+  const winners = new Set(
+    [...candidates.values()].map(
+      (artifacts) => selectGuidanceWinner(artifacts, scopes)?.id
+    )
+  )
   const result: GuidanceResolveResult = {
     compliance: { tasks: 'unknown', evidence: 'unknown' },
     required: [],
@@ -61,18 +110,8 @@ export function resolveGuidance(
     a.artifact.slug.localeCompare(b.artifact.slug)
   )) {
     if (artifact.status !== 'published') continue
-    const selected =
-      input.channel === 'canary'
-        ? (artifact.canaryRevisionId ?? artifact.stableRevisionId)
-        : artifact.stableRevisionId
-    if (revision.id !== selected) continue
-    const rank = scopeRank(artifact, scopes)
-    if (rank === null) continue
-    if (
-      artifact.kind === 'preference' &&
-      winners.get(preferenceKey(artifact.slug)) !== rank
-    )
-      continue
+    if (revision.id !== selectedRevisionId(artifact, input.channel)) continue
+    if (!winners.has(artifact.id)) continue
     if (artifact.slug === 'projects-core')
       result.coreVersion = revision.revision
     const a = revision.applicability
@@ -88,7 +127,11 @@ export function resolveGuidance(
         (a.recoveryOnly &&
           !input.recovery &&
           input.executionPattern !== 'continued' &&
-          input.workIntent !== 'reconciliation'))
+          input.workIntent !== 'reconciliation') ||
+        (a.paths.length > 0 &&
+          input.paths !== undefined &&
+          input.paths.length > 0 &&
+          !matchesGuidancePath(a.paths, input.paths)))
     )
       continue
     const item = {

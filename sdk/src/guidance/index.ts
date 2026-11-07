@@ -1,5 +1,6 @@
 export * from '../types/guidance.js'
 export * from './resolver.js'
+export * from './paths.js'
 export * from './seed.js'
 export * from './cards.js'
 export * from './delivery.js'
