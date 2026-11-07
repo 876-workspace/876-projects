@@ -211,6 +211,18 @@ export const PROJECTS_ERRORS = {
       'Reconciliation needs a scope: runId or a non-empty executionIds list.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/preference-unknown': {
+    message: 'Preference key is not defined.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/preference-scope-invalid': {
+    message: 'This preference cannot be set at the requested scope.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/preference-value-invalid': {
+    message: 'Preference value does not match the definition schema.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/guidance-not-found': {
     message: 'Published guidance or revision was not found.',
     httpStatus: 404 as HttpStatusCode,
