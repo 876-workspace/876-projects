@@ -113,7 +113,14 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         ],
       })
       expect(check.data?.covered[0]?.units[0]?.stale).toBe(true)
-      expect(Object.keys(check.data!.templates)).toEqual(['component'])
+      // Templates follow open requirements: the stale endpoint page reopens
+      // its requirement, the new component is missing, and the container
+      // has no overview yet.
+      expect(Object.keys(check.data!.templates).sort()).toEqual([
+        'component',
+        'endpoint',
+        'overview',
+      ])
       expect(JSON.stringify(check.data)).not.toMatch(
         /bodyMarkdown|Returns the users/
       )
