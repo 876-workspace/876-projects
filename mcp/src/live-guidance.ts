@@ -77,7 +77,8 @@ export function createLiveGuidance(
   const now = options.now ?? Date.now
   const sessionOf =
     options.sessionId ??
-    (() => getRequestSession() ?? config.principal?.grant.executionId)
+    (() =>
+      getRequestSession() ?? config.principal?.grant.executionId ?? undefined)
   const org = config.organizationId
   const channel = config.guidanceMode === 'canary' ? 'canary' : 'stable'
 
