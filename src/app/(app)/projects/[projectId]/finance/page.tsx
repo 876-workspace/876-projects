@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
+import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { FinanceData } from '@/features/finance/components/finance-data'
 import { resolvePeriod } from '@/lib/period'
@@ -30,6 +31,10 @@ export default async function ProjectFinancePage({
   params,
   searchParams,
 }: Props) {
+  redirectToHostedPage('/projects/:id/finance', {
+    projectId: (await params).projectId,
+    searchParams: await searchParams,
+  })
   await requireAppAccess({
     module: 'project-finance',
     permission: 'projects.view',

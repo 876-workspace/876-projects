@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
+import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { ProjectTimeData } from '@/features/time/components/project-time-data'
 import {
@@ -32,6 +33,10 @@ type Props = {
 }
 
 export default async function ProjectTimePage({ params, searchParams }: Props) {
+  redirectToHostedPage('/projects/:id/time', {
+    projectId: (await params).projectId,
+    searchParams: await searchParams,
+  })
   const access = await requireAppAccess({
     module: 'time-tracking',
     permission: 'projects.view',

@@ -27,6 +27,48 @@ export const hostedProjectPageHref = (
 ) =>
   `/projects/${encodeURIComponent(projectId)}/x/${module}${segment ? `/${segment}` : ''}`
 
+/**
+ * Reviewed allow-list of legacy URLs a hosted page may take over, with the
+ * scope and module that may claim each. A hosted entry cannot redirect any
+ * other route.
+ */
+export const HOSTED_REDIRECT_SOURCES: Readonly<
+  Record<string, { scope: HostedPage['scope']; module: string }>
+> = {
+  '/time': { scope: 'organization', module: 'time-tracking' },
+  '/time/approvals': { scope: 'organization', module: 'time-tracking' },
+  '/projects/:id/time': { scope: 'project', module: 'time-tracking' },
+  '/projects/:id/finance': { scope: 'project', module: 'project-finance' },
+  '/reports/budget-variance': {
+    scope: 'organization',
+    module: 'project-finance',
+  },
+}
+
+/**
+ * The `/x/` destination for a legacy URL, only when a registered hosted page
+ * declares it. `from` is an allow-listed pattern; `projectId` fills `:id`.
+ */
+export function resolveHostedRedirect(
+  pages: readonly HostedPage[],
+  from: string,
+  projectId?: string
+): string | undefined {
+  const allowed = HOSTED_REDIRECT_SOURCES[from]
+  if (!allowed) return undefined
+  for (const page of pages) {
+    if (page.scope !== allowed.scope || page.module !== allowed.module) continue
+    const match = page.redirects?.find((r) => r.from === from)
+    if (!match) continue
+    if (page.scope === 'project') {
+      if (!projectId) return undefined
+      return hostedProjectPageHref(projectId, page.module, match.segment)
+    }
+    return hostedPageHref(page.module, match.segment)
+  }
+  return undefined
+}
+
 /** The page registered for a scope and module key, or undefined for anything else. */
 export function findHostedPage(
   pages: readonly HostedPage[],
@@ -63,6 +105,21 @@ export function validateHostedSlots(
     seen.add(id)
     if (!page.title.trim())
       throw new Error(`Extension page ${id} needs a title.`)
+    for (const redirect of page.redirects ?? []) {
+      const allowed = HOSTED_REDIRECT_SOURCES[redirect.from]
+      if (
+        !allowed ||
+        allowed.scope !== page.scope ||
+        allowed.module !== page.module
+      )
+        throw new Error(
+          `Extension page ${id} cannot redirect "${redirect.from}": not in the redirect allow-list for this module and scope.`
+        )
+      if (redirect.segment && /^\/|[?#]|\.\./.test(redirect.segment))
+        throw new Error(
+          `Extension page ${id} redirect "${redirect.from}" has an invalid segment.`
+        )
+    }
   }
   const registered = (scope: HostedPage['scope'], module: string) =>
     slots.pages.some((p) => p.scope === scope && p.module === module)
