@@ -19,6 +19,7 @@ import { registerReconciliationCandidateTools } from './reconciliation-candidate
 import { registerRuntimeTimelineTools } from './runtime-timeline-tools.js'
 import { registerSoftwareTools } from './software-tools.js'
 import { registerDocsCollectorTools } from './docs-collector-tools.js'
+import { registerExtensionToolPacks } from './extensions/register.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -371,6 +372,8 @@ export function registerProjectTools(
   registerDelegationAccessTools(server, client, config)
   registerDelegationTools(server, client, config)
   registerDocsCollectorTools(server, client, config)
+  // Private tool packs a hosted distribution compiles in; none in Community.
+  registerExtensionToolPacks(server, client, config)
 
   // 1. workspace_get
   server.registerTool(

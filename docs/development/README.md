@@ -25,6 +25,13 @@ the web uses `turbopack.resolveAlias` in dev and a webpack plugin in
 (`scripts/hosted-substitution-rule.mjs`) with the tsup plugin. Entry paths
 resolve against the working directory.
 
+Further build-time slots follow the same rule: `PROJECTS_API_EXTENSIONS_ENTRY`
+(API routers, guidance sources, jobs), `PROJECTS_MCP_EXTENSIONS_ENTRY` (MCP tool
+packs) and `PROJECTS_SCHEMA_EXTENSIONS_DIR` (extension-owned Prisma schema and
+migrations, composed into the gitignored `apps/api/prisma/.composed/`). See
+[hosted extensions](../architecture/projects-hosted-extensions.md) and run
+`pnpm verify:extension-slots` to prove them.
+
 The TypeScript API/MCP commands select the `projects-source` export condition.
 Web development builds the SDK before starting Turbopack; rebuild the SDK after
 editing its source during a running web development session.

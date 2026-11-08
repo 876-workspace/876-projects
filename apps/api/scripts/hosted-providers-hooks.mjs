@@ -1,13 +1,18 @@
 import { pathToFileURL } from 'node:url'
 import {
   hostedEntry,
+  isExtensionsManifestImport,
   isHostedComposeImport,
 } from '../../../scripts/hosted-substitution-rule.mjs'
 
-const target = hostedEntry('PROJECTS_PROVIDERS_ENTRY')
+const providers = hostedEntry('PROJECTS_PROVIDERS_ENTRY')
+const apiExtensions = hostedEntry('PROJECTS_API_EXTENSIONS_ENTRY')
 
 export async function resolve(specifier, context, nextResolve) {
-  if (target && isHostedComposeImport(specifier, context.parentURL ?? ''))
-    return nextResolve(pathToFileURL(target).href, context)
+  const importer = context.parentURL ?? ''
+  if (providers && isHostedComposeImport(specifier, importer))
+    return nextResolve(pathToFileURL(providers).href, context)
+  if (apiExtensions && isExtensionsManifestImport(specifier, importer))
+    return nextResolve(pathToFileURL(apiExtensions).href, context)
   return nextResolve(specifier, context)
 }

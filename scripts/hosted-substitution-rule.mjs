@@ -20,3 +20,13 @@ export function isHostedComposeImport(specifier, importer = '') {
     /[\\/]providers[\\/]index\./.test(importer)
   )
 }
+
+/** Matches `./manifest` or `./manifest.js` imported from a package `src/extensions/` directory (API and MCP each own one manifest). */
+export const EXTENSIONS_MANIFEST_SPECIFIER = /^\.\/manifest(\.[cm]?[jt]s)?$/
+
+export function isExtensionsManifestImport(specifier, importer = '') {
+  return (
+    EXTENSIONS_MANIFEST_SPECIFIER.test(specifier) &&
+    /[\\/]src[\\/]extensions[\\/][^\\/]+$/.test(importer)
+  )
+}

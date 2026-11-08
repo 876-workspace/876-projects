@@ -394,6 +394,12 @@
       "import": "./dist/docs-classify.js",
       "default": "./dist/docs-classify.js"
     },
+    "./extensions": {
+      "projects-source": "./src/extensions/index.ts",
+      "types": "./dist/extensions/index.d.ts",
+      "import": "./dist/extensions/index.js",
+      "default": "./dist/extensions/index.js"
+    },
     "./guidance/agent-instructions": {
       "projects-source": "./src/guidance/agent-instructions.ts",
       "types": "./dist/guidance/agent-instructions.d.ts",

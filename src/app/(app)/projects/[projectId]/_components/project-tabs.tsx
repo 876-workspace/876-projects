@@ -1,3 +1,5 @@
+import { resolveHostedProjectTabs } from '@/app-host/extension-registry'
+import { hostedSlots } from '@/app-host/hosted-slots'
 import {
   canAccessModule,
   resolveAccessContext,
@@ -22,7 +24,7 @@ export type ProjectModuleTab = { key: string; pluralName: string }
 export function buildProjectTabs(
   projectId: string,
   modules: readonly ProjectModuleTab[],
-  options: { delivery?: boolean } = {}
+  options: { delivery?: boolean; extensions?: readonly ProjectsTab[] } = {}
 ): ProjectsTab[] {
   const base = `/projects/${encodeURIComponent(projectId)}`
   // Runs and Verification read the `delivery` module; hide them when it is off.
@@ -54,6 +56,7 @@ export function buildProjectTabs(
       href: `${base}/m/${encodeURIComponent(module.key)}`,
       overflow: true,
     })),
+    ...(options.extensions ?? []),
     { label: 'Settings', href: `${base}/settings`, overflow: true },
   ]
 }
@@ -73,9 +76,17 @@ export async function ProjectTabs({
   const access = await resolveAccessContext(userId, orgId)
   const delivery =
     access.status === 'ok' && canAccessModule(access.context, 'delivery')
+  const extensions =
+    access.status === 'ok'
+      ? resolveHostedProjectTabs(
+          projectId,
+          hostedSlots.projectTabs,
+          access.context
+        )
+      : []
   return (
     <ProjectsTabStrip
-      tabs={buildProjectTabs(projectId, modules, { delivery })}
+      tabs={buildProjectTabs(projectId, modules, { delivery, extensions })}
     />
   )
 }

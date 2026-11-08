@@ -6,6 +6,8 @@ import { resolveNavigation } from '@876/projects/shared/core/access/index'
 import { buildAppsDirectory } from '@876/projects/shared/core/lib/apps-directory'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
+import { mergeNavigation } from '@/app-host/extension-registry'
+import { hostedSlots } from '@/app-host/hosted-slots'
 import { Shell } from '@/components/shell/shell'
 import {
   callerRoleKeys,
@@ -115,7 +117,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       navigation={
         access.status === 'ok'
           ? [
-              ...resolveNavigation(navConfig, access.context),
+              ...resolveNavigation(
+                mergeNavigation(navConfig, hostedSlots.navigation),
+                access.context
+              ),
               ...customModuleNav,
             ]
           : []

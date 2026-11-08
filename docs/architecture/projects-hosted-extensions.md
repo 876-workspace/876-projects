@@ -32,6 +32,70 @@ Hosted providers implement the public provider contracts
 lazy `createHostedProviders()` factory to avoid provider initialization cycles. Proof:
 `scripts/verify-hosted-provider-composition.mjs`.
 
+## Named build-time slots (implemented)
+
+Each slot has an empty Community default and a single substitution point. A
+hosted distribution points one environment variable per package at a private
+module exporting the same shape. Substitution happens at build time and in
+development with one shared rule (`scripts/hosted-substitution-rule.mjs`), so
+dev and build agree. Nothing is discovered or loaded at runtime.
+
+| Slot | Contract | Default | Substitution |
+| --- | --- | --- | --- |
+| `pages` | `HostedPage` in `src/app-host/extension-types.ts`: module key, scope, title, `requires`, lazy `load` | `[]` | `PROJECTS_EXTENSIONS_ENTRY` replaces `src/app-host/extensions.tsx` |
+| `navigation` | `NavGroupDefinition[]`; every `href` must be `/x/<module>` with a registered organization page | `[]` | same entry |
+| `projectTabs` | `HostedProjectTab`: module with a registered project page, label, optional segment, `requires` | `[]` | same entry |
+| `uiLocations` | `hostedUiExtensions` (the two named locations) | `[]` | same entry |
+| `apiRouters` | `{ module, create(helpers) }` mounted at `/v1/organizations/:organizationId/x/<module>` behind `requireInternalKey` | `[]` | `PROJECTS_API_EXTENSIONS_ENTRY` replaces `apps/api/src/extensions/manifest.ts` |
+| `publicRouters` | same shape, mounted at `/portal/organizations/:organizationId/x/<module>` without the internal-key guard; the router brings its own authentication | `[]` | same entry |
+| `guidanceSources` | `{ id, entries(ctx) }`; entries are labelled with `source` and capped at `recommended` | `[]` | same entry |
+| `jobs` | `{ id, schedule?, run }` run through `POST /internal/extension-jobs/:jobId` behind `requireInternalKey` | `[]` | same entry |
+| `schema` | extension-owned `*.prisma` files and `migrations/<timestamp>_<name>/` in a directory | none | `PROJECTS_SCHEMA_EXTENSIONS_DIR` read by `apps/api/prisma.config.ts` |
+| `sdkResources` | `registerExtensionResources({ name: factory })` from `@876/projects/extensions`; read as `client.extensions.<name>` | `{}` | the hosted entry module calls it at load |
+| `mcpTools` | `{ id, register(server, context) }` packs registered by `registerProjectTools`; `full` profile only | `[]` | `PROJECTS_MCP_EXTENSIONS_ENTRY` replaces `mcp/src/extensions/manifest.ts` |
+
+### Pages and navigation
+
+The only routes under `/x` are two reviewed catch-all segments:
+`src/app/(app)/x/[module]/[[...path]]/page.tsx` and
+`src/app/(app)/projects/[projectId]/x/[module]/[[...path]]/page.tsx`. They look
+up the registered page for the scope and module key, return 404 for anything
+else (including malformed keys), run `requireAppAccess` with the page's
+`requires`, and then load the component. Navigation and project tabs use the
+same `navRequirementPasses` gate as built-in items. The registry is validated
+when `src/app-host/hosted-slots.ts` loads, so a malformed hosted entry fails
+the build or boot rather than a request.
+
+### API routers
+
+Routers receive `ExtensionRouterHelpers`: `requireInternalKey`,
+`authorizeProjectsScope` and `createRouter()` (an Express router that can read
+`:organizationId`), so the extension never imports API internals or carries
+its own Express. Module keys must match `^[a-z][a-z0-9-]{1,39}$` and be
+unique. With the Community manifest nothing is mounted and no extra route is
+reachable.
+
+### Extension-owned schema
+
+`PROJECTS_SCHEMA_EXTENSIONS_DIR` points at a directory with `*.prisma` files
+(models and enums only) and `migrations/`. `scripts/compose-prisma-schema.mjs`
+copies Community's `prisma/schema` and `prisma/migrations` plus the extension
+set into the gitignored `apps/api/prisma/.composed/`, and `prisma.config.ts`
+points Prisma at it, so `generate`, `migrate` and `deploy` see one set.
+Community files are never edited. The composer rejects generator or datasource
+blocks, name or table collisions with Community, any field that references a
+Community model (extension tables must not have relations to Community
+tables), and badly named, colliding or empty migrations.
+
+### Proof
+
+`pnpm verify:extension-slots` exercises every slot with and without the
+fixture in `scripts/fixtures/hosted-extension/`: schema composition (and the
+fixture migration on a throwaway database on the isolated test server), the
+SDK resource, API and MCP bundles and dev loaders, and the web dev alias.
+`--web-build` additionally builds Next with and without the fixture and looks
+for the marker; `--skip-db` skips the database step.
+
 ## Private feature record
 
 Every private feature must record, before it ships:
