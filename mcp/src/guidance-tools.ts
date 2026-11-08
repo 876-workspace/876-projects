@@ -41,6 +41,12 @@ const bodies = new Map<
   }
 >()
 
+/** Dropped when the published guidance version changes so nothing stale is served. */
+export function clearGuidanceCaches() {
+  resolutions.clear()
+  bodies.clear()
+}
+
 export async function resolveAssignmentGuidance(
   client: ProjectsOperatorClient,
   config: Config,

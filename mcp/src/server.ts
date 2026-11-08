@@ -21,6 +21,7 @@ import { withToolAuthorization } from './tool-authorization.js'
 import { withForgivingInput } from './tool-input.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { withCardDelivery } from './card-delivery.js'
+import { withLiveGuidance } from './live-guidance.js'
 import { createFeatureCache } from './feature-cache.js'
 import {
   DEFAULT_FEATURES,
@@ -114,27 +115,31 @@ export function buildProjectsMcpServer(
   )
 
   let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
-  const tools = withCardDelivery(
-    withToolAuthorization(
-      withForgivingInput(
-        forToolProfile(withConformingOutput(server), initialProfile, {
-          onChange: (update) => {
-            updateProfile = update
-          },
-          features: featureOptions?.initial,
-          onFeatures: (update) =>
-            featureOptions?.onChange((next) => {
-              features = next
-              update(next)
-            }),
-        })
+  const tools = withLiveGuidance(
+    withCardDelivery(
+      withToolAuthorization(
+        withForgivingInput(
+          forToolProfile(withConformingOutput(server), initialProfile, {
+            onChange: (update) => {
+              updateProfile = update
+            },
+            features: featureOptions?.initial,
+            onFeatures: (update) =>
+              featureOptions?.onChange((next) => {
+                features = next
+                update(next)
+              }),
+          })
+        ),
+        client,
+        config
       ),
       client,
-      config
+      config,
+      () => features
     ),
     client,
-    config,
-    () => features
+    config
   )
   registerProjectTools(tools, client, config, () => features)
   registerAgentSessionTools(
