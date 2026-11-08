@@ -6,12 +6,11 @@ import { mountApiExtensions } from './mount.js'
 import type { ApiExtensions, ExtensionRouterHelpers } from './types.js'
 
 const helpers: ExtensionRouterHelpers = {
-  requireInternalKey: (req, res, next) =>
-    req.header('x-test-key') === 'ok'
-      ? next()
-      : res
-          .status(401)
-          .json({ data: null, error: { code: 'unauthenticated' } }),
+  requireInternalKey: (req, res, next) => {
+    if (req.header('x-test-key') === 'ok') next()
+    else
+      res.status(401).json({ data: null, error: { code: 'unauthenticated' } })
+  },
   authorizeProjectsScope: vi.fn(),
   createRouter: () => Router({ mergeParams: true }),
 }

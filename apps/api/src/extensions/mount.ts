@@ -70,14 +70,16 @@ function mountExtensionJobs(
     helpers.requireInternalKey,
     async (req, res, next) => {
       const job = extensions.jobs.find((entry) => entry.id === req.params.jobId)
-      if (!job)
-        return res.status(404).json({
+      if (!job) {
+        res.status(404).json({
           data: null,
           error: {
             code: 'projects/not-found',
             message: 'No such extension job.',
           },
         })
+        return
+      }
       try {
         await job.run({ now: new Date() })
         res.json({ data: { id: job.id, status: 'completed' }, error: null })
