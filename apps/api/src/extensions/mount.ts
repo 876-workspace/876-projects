@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { assertExtensionModuleKey } from '@876/projects/extensions'
 import { requireInternalKey } from '../http/internal-auth.js'
+import { requireModules } from '../http/module-access.js'
 import { authorizeProjectsScope } from '../http/scoped-auth.js'
 import { apiExtensions } from './manifest.js'
 import type { ApiExtensions, ExtensionRouterHelpers } from './types.js'
@@ -8,6 +9,7 @@ import type { ApiExtensions, ExtensionRouterHelpers } from './types.js'
 const defaultHelpers: ExtensionRouterHelpers = {
   requireInternalKey,
   authorizeProjectsScope,
+  requireModules,
   createRouter: () => Router({ mergeParams: true }),
 }
 
