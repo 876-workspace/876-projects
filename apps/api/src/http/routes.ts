@@ -58,6 +58,7 @@ import { createTeamsInternalRouter } from '../modules/teams/teams.internal-route
 import { createDocsTeamspacesInternalRouter } from '../modules/docs/docs.teamspaces.internal-routes.js'
 import { createExportsRouter } from '../modules/exports/index.js'
 import { createImportsRouter } from '../modules/imports/index.js'
+import { mountApiExtensions } from '../extensions/mount.js'
 import {
   createIntegrationInternalRouter,
   createIntegrationRouter,
@@ -157,7 +158,10 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/issues',
     createIssueTracesRouter()
   )
-  router.use('/v1/organizations/:organizationId/issues', createIssuesRouter(undefined, createIssueWithTemplate))
+  router.use(
+    '/v1/organizations/:organizationId/issues',
+    createIssuesRouter(undefined, createIssueWithTemplate)
+  )
   router.use('/v1/organizations/:organizationId/labels', createLabelsRouter())
   router.use(
     '/v1/organizations/:organizationId/captures',
@@ -296,6 +300,8 @@ export function buildRoutes(
     createImportsRouter()
   )
   router.use('/v1/organizations/:organizationId/exports', createExportsRouter())
+  // Named build-time slots; the Community manifest is empty, so nothing is mounted.
+  mountApiExtensions(router)
 
   return router
 }

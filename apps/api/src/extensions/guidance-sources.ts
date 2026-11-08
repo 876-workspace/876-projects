@@ -1,23 +1,17 @@
 import type { GuidanceEntry } from '@876/projects/guidance'
+import { apiExtensions } from './manifest.js'
+import type { GuidanceSource } from './types.js'
+
+export type { GuidanceSource } from './types.js'
 
 /**
  * Named build-time extension slot (`guidanceSources`) for guidance that lives
- * outside the Projects database, such as a hosted distribution's curated Labs
- * announcements. Community registers none, so `guidanceSources` is empty and
- * resolution uses stored guidance only. Sourced entries are labelled with
- * their `source` id and can never be `mandatory`.
+ * outside the Projects database. Community registers none, so resolution uses
+ * stored guidance only. Sourced entries are labelled with their `source` id
+ * and can never be `mandatory`.
  */
-export type GuidanceSource = {
-  /** Stable identifier, used for attribution and diagnostics. */
-  id: string
-  /** Published entries visible to the organization on the channel. */
-  entries(context: {
-    organizationId: string
-    channel: 'stable' | 'canary'
-  }): Promise<GuidanceEntry[]>
-}
-
-export const guidanceSources: GuidanceSource[] = []
+export const guidanceSources: readonly GuidanceSource[] =
+  apiExtensions.guidanceSources
 
 export async function sourcedGuidance(context: {
   organizationId: string
