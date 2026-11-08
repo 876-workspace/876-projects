@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react'
+import type { HostedPage, HostedProjectTab } from './extension-types'
+import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 
 /**
  * Build-time UI extension composition.
@@ -21,6 +23,15 @@ export type HostedUiExtension = {
 }
 
 export const hostedUiExtensions: readonly HostedUiExtension[] = []
+
+/**
+ * Named page, navigation and project-tab slots. Community registers none, so
+ * the reviewed catch-all routes under `/x/<module>` render nothing and 404.
+ * See `extension-types.ts` for the contracts.
+ */
+export const hostedPages: readonly HostedPage[] = []
+export const hostedNavigation: readonly NavGroupDefinition[] = []
+export const hostedProjectTabs: readonly HostedProjectTab[] = []
 
 export function HostedExtensions({
   location,
