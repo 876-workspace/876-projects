@@ -2,7 +2,8 @@
 
 The Projects API supports local identity, flags, disk storage, draft billing,
 calendar work and time tracking without calling 876 services. Each provider is
-selected independently; unset selectors retain the hosted `876` implementation.
+selected independently; an unset selector is `local` (storage `disk`). Hosted
+deployments must select `876` explicitly (see `deploy/876-hosted.env.example`).
 Local records use separate `projects_local_*` tables in the Projects PostgreSQL
 database and do not read or change hosted Core/Billing records.
 

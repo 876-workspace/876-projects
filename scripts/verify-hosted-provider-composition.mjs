@@ -6,7 +6,7 @@
  * the bundled hosted-compose module, then verifies the private marker string
  * is present in the built bundle and absent from the community build.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,3 +48,43 @@ run({ PROJECTS_PROVIDERS_ENTRY: fixture })
 if (!grepOutput())
   throw new Error('Marker not found in the hosted API build output.')
 console.log('Hosted API build compiled the private provider entry.')
+
+// Dev mode: the `pnpm dev:api` loader must substitute the same module.
+const devMarker = 'DEV-HOSTED-PROVIDER-MARKER-876'
+const devEntry = join(root, 'scripts/fixtures/dev-providers-entry.ts')
+const devProbe = join(root, 'scripts/fixtures/dev-providers-probe.ts')
+const devLoader = join(root, 'apps/api/scripts/hosted-providers-loader.mjs')
+
+function devOutput(entry) {
+  const result = spawnSync(
+    'pnpm',
+    [
+      'exec',
+      'tsx',
+      '--import',
+      devLoader,
+      '-C',
+      'react-server',
+      '-C',
+      'projects-source',
+      devProbe,
+    ],
+    {
+      cwd: join(root, 'apps/api'),
+      env: { ...process.env, PROJECTS_PROVIDERS_ENTRY: entry },
+      encoding: 'utf8',
+      timeout: 120_000,
+    }
+  )
+  if (result.status !== 0)
+    throw new Error('Dev provider probe failed: ' + result.stderr)
+  return result.stdout
+}
+
+console.log('Dev API (loader without entry)...')
+if (devOutput('').includes(devMarker))
+  throw new Error('Marker leaked into the community dev API.')
+console.log('Dev API (loader with private entry)...')
+if (!devOutput(devEntry).includes(devMarker))
+  throw new Error('Marker not found in the hosted dev API.')
+console.log('Dev API substitutes the private provider entry like the build.')

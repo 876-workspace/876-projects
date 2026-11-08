@@ -20,6 +20,7 @@ const securityHeaders = [
 ]
 
 const previewDevOrigins = devResourceHosts()
+const hostedExtensionsEntry = process.env.PROJECTS_EXTENSIONS_ENTRY?.trim()
 const nextConfig: NextConfig = {
   env: { NEXT_TELEMETRY_DISABLED: '1' },
   reactCompiler: true,
@@ -80,6 +81,18 @@ const nextConfig: NextConfig = {
     ]
   },
   transpilePackages: ['@876/projects'],
+  // `next dev` runs Turbopack, which ignores the webpack hook below. Both
+  // bundlers substitute the same reviewed module so dev and build agree.
+  turbopack: hostedExtensionsEntry
+    ? {
+        resolveAlias: {
+          '@/app-host/extensions': path.resolve(
+            __dirname,
+            hostedExtensionsEntry
+          ),
+        },
+      }
+    : undefined,
   webpack(config, { webpack }) {
     config.resolve.conditionNames = [
       'projects-source',
@@ -91,7 +104,6 @@ const nextConfig: NextConfig = {
       '.mjs': ['.mts', '.mjs'],
       '.cjs': ['.cts', '.cjs'],
     }
-    const hostedExtensionsEntry = process.env.PROJECTS_EXTENSIONS_ENTRY?.trim()
     if (hostedExtensionsEntry) {
       // A hosted distribution substitutes the reviewed extension entrypoint
       // with its private implementation at build time. The replacement

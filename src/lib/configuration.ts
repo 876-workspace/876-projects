@@ -2,7 +2,7 @@ import 'server-only'
 
 /** Web distribution configuration; API provider configuration is API-owned. */
 export function isLocalIdentity(): boolean {
-  const provider = process.env.IDENTITY_PROVIDER?.trim() || '876'
+  const provider = process.env.IDENTITY_PROVIDER?.trim() || 'local'
   if (provider !== 'local' && provider !== '876')
     throw new Error('IDENTITY_PROVIDER must be local or 876.')
   return provider === 'local'

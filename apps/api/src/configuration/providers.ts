@@ -47,7 +47,11 @@ export class ProviderConfigurationError extends Error {
   }
 }
 
-/** Selection is parsed by the host, with no fallback for an explicit invalid choice. */
+/**
+ * Selection is parsed by the host. An unset selector is `local` (Community
+ * default); hosted deployments set `876` explicitly. There is no fallback for
+ * an explicit invalid choice.
+ */
 export function parseProviderSelections(env: Environment): ProviderSelections {
   const problems: string[] = []
   const selected = {} as ProviderSelections
@@ -55,7 +59,7 @@ export function parseProviderSelections(env: Environment): ProviderSelections {
     const value = (
       env[variable] ??
       (key === 'entitlements' ? env.IDENTITY_PROVIDER : undefined) ??
-      '876'
+      'local'
     ).trim()
     if (
       value !== '876' &&
