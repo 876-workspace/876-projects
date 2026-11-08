@@ -4,9 +4,7 @@ import { PROJECTS_PRODUCT_MANIFEST } from '@876/projects/product'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../providers/core/service-auth/fake.js'
-
-import { setServiceAuthenticatorForTests } from '../http/scoped-auth.js'
+} from './fake-service-auth.js'
 
 vi.mock('../platform/workspace-membership.js', () => ({
   isWorkspaceMember: vi.fn(async () => true),
@@ -32,7 +30,11 @@ vi.mock('../modules/module-state/module-state.repository.js', async () => {
 // (`projects.platform.manage`), so module tests install one scoped platform
 // token. Tier behavior itself is covered in `src/http/internal-auth.test.ts`
 // with an explicit per-test authenticator.
-beforeEach(() => {
+// Imported lazily: loading the provider registry here would bind the real
+// local repositories before a test file's own vi.mock calls are registered.
+beforeEach(async () => {
+  const { setServiceAuthenticatorForTests } =
+    await import('../http/scoped-auth.js')
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       'scoped-test-token': fakePrincipal({
@@ -43,6 +45,8 @@ beforeEach(() => {
 })
 
 afterEach(async () => {
+  const { setServiceAuthenticatorForTests } =
+    await import('../http/scoped-auth.js')
   setServiceAuthenticatorForTests(null)
   const { setProvidersForTest } = await import('../providers/index.js')
   setProvidersForTest()

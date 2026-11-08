@@ -1,4 +1,4 @@
-import type { TimeProvider } from './types.js'
+import type { TimeProvider } from '@876/projects/providers'
 import * as contracts from '@876/projects/host-contracts/time'
 import type { Result } from '@876/projects'
 import { localFailure as fail, localSuccess as ok } from '../local-result.js'

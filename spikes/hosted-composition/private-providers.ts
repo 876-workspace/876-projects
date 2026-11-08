@@ -1,39 +1,34 @@
 /**
- * Private hosted provider fixture for the M1 composition proof.
+ * Private hosted provider fixture for the composition proof.
  *
  * Never imported by application source. A hosted build points
  * `PROJECTS_PROVIDERS_ENTRY` here (or at its real private implementation)
- * and the tsup esbuild alias substitutes the bundled hosted-compose module
- * with this one at build time.
+ * and the tsup esbuild alias substitutes the empty hosted-compose slot with
+ * this module at build time.
  *
  * The marker string is grepped from the built server bundle by
- * scripts/verify-hosted-provider-composition.mjs.
+ * scripts/verify-hosted-provider-composition.mjs. This fixture composes the
+ * public local providers; a real hosted entry supplies its own.
  */
-import { entitlements876 } from '../../apps/api/src/providers/entitlements/876.js'
-import { identity876 } from '../../apps/api/src/providers/identity/876.js'
-import { flags876 } from '../../apps/api/src/providers/flags/876.js'
-import { storage876 } from '../../apps/api/src/providers/storage/876.js'
-import { billing876 } from '../../apps/api/src/providers/billing/876.js'
-import { work876 } from '../../apps/api/src/providers/work/876.js'
-import { time876 } from '../../apps/api/src/providers/time/876.js'
+import { entitlementsLocal } from '../../apps/api/src/providers/entitlements/local.js'
+import { identityLocal } from '../../apps/api/src/providers/identity/local.js'
+import { flagsLocal } from '../../apps/api/src/providers/flags/local.js'
+import { storageLocal } from '../../apps/api/src/providers/storage/local.js'
+import { billingLocal } from '../../apps/api/src/providers/billing/local.js'
+import { workLocal } from '../../apps/api/src/providers/work/local.js'
+import { timeLocal } from '../../apps/api/src/providers/time/local.js'
 
 const hostedEntitlementsMarker = 'HOSTED-PROVIDER-MARKER-876'
 console.info(hostedEntitlementsMarker)
 
+export const hostedProvidersInstalled = true
+
 export const createHostedProviders = () => ({
-  entitlements: {
-    ...entitlements876,
-    resolveModules: async (
-      organizationId: string,
-      modules: string[] | undefined
-    ) => {
-      return entitlements876.resolveModules(organizationId, modules)
-    },
-  },
-  identity: identity876,
-  flags: flags876,
-  storage: storage876,
-  billing: billing876,
-  work: work876,
-  time: time876,
+  entitlements: entitlementsLocal,
+  identity: identityLocal,
+  flags: flagsLocal,
+  storage: storageLocal,
+  billing: billingLocal,
+  work: workLocal,
+  time: timeLocal,
 })

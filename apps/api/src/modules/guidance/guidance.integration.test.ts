@@ -7,7 +7,7 @@ import { setServiceAuthenticatorForTests } from '../../http/scoped-auth.js'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../providers/core/service-auth/fake.js'
+} from '../../test/fake-service-auth.js'
 import { systemGuidanceSeed } from '@876/projects/guidance'
 import * as service from './guidance.service.js'
 import * as repository from './guidance.repository.js'

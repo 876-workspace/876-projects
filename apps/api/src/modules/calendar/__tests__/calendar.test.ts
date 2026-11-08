@@ -269,11 +269,6 @@ vi.mock('../../comments/comments.repository.js', () => commentsRepo)
 vi.mock('../../projects/gantt.repository.js', () => ganttRepo)
 vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../calendar.repository.js', () => calendarRepo)
-vi.mock('../../../providers/work/876.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../../providers/work/876.js')>()),
-  workClient,
-  resolveProjectsCalendarId,
-}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -1206,8 +1201,8 @@ describe('reminders', () => {
     workReminders.list.mockResolvedValue({
       data: null,
       error: {
-        code: 'work/tenant-not-found',
-        message: 'This organization has no Work workspace yet.',
+        code: 'work/reminder-not-found',
+        message: 'The reminder does not exist.',
       },
     })
     const response = await requestJson(
@@ -1216,7 +1211,7 @@ describe('reminders', () => {
     )
     expect(response.status).toBe(404)
     expect(response.body.data).toBeNull()
-    expect(response.body.error.code).toBe('projects/tenant-not-found')
+    expect(response.body.error.code).toBe('projects/reminder-not-found')
   })
 
   it('rejects a reminder without any target', async () => {

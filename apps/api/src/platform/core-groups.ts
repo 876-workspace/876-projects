@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { coreTeamGet } from './team-identity.js'
-import { SessionIdentityUnavailable } from './session-verifier.js'
+import { SessionIdentityUnavailable } from './identity-unavailable.js'
 
 const groupSchema = z.object({
   object: z.literal('org_group'),

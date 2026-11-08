@@ -5,7 +5,7 @@ import { setServiceAuthenticatorForTests } from '../../http/scoped-auth.js'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../providers/core/service-auth/fake.js'
+} from '../../test/fake-service-auth.js'
 import * as service from './guidance.service.js'
 
 const release = { action: 'retire', revisionId: null, expectedRevisionId: null }

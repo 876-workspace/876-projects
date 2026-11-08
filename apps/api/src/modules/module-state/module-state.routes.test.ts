@@ -1,6 +1,7 @@
 import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { providers, setProvidersForTest } from '../../providers/index.js'
 import { createModuleStateRouter } from './module-state.routes.js'
 
 const mocks = vi.hoisted(() => ({
@@ -16,16 +17,6 @@ vi.mock('./module-state.service.js', () => ({
     error: null,
   }),
 }))
-vi.mock('../../platform/session-verifier.js', () => ({
-  verifySessionToken: async () => ({
-    userId: 'usr_member',
-    organizationId: 'org_1',
-  }),
-  SessionIdentityUnavailable: class extends Error {},
-}))
-vi.mock('../../platform/session-access.js', () => ({
-  resolveSessionAccess: mocks.access,
-}))
 
 const app = express()
 app.use(express.json())
@@ -33,6 +24,21 @@ app.use('/v1/organizations/:organizationId', createModuleStateRouter())
 const path = '/v1/organizations/org_1/modules'
 
 beforeEach(() => {
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      verifySessionToken: async () => ({
+        userId: 'usr_member',
+        organizationId: 'org_1',
+        realm: 'enterprise',
+      }),
+      resolveSessionAccess: mocks.access,
+    },
+    entitlements: {
+      resolveModules: async (_organizationId, verified) => verified ?? [],
+      resolveTeamEntitlements: async () => null,
+    },
+  })
   mocks.list.mockResolvedValue({ data: [], error: null })
   mocks.update.mockResolvedValue({
     data: {

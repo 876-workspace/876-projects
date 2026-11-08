@@ -54,7 +54,7 @@ describe('browser membership entitlement projection', () => {
     expect(input.entitled_modules).toEqual(['milestones'])
   })
   it('does not reuse identity module grants for an independently selected entitlement provider', async () => {
-    vi.stubEnv('ENTITLEMENTS_PROVIDER', 'local')
+    vi.stubEnv('ENTITLEMENTS_PROVIDER', '876')
     await appMembershipsMeRetrieve([...args], context)
     expect(resolveModules).toHaveBeenCalledExactlyOnceWith(
       'org_current',

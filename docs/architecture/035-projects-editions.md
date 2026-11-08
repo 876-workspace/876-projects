@@ -7,9 +7,9 @@ Amends: [projects-hosted-extensions.md](projects-hosted-extensions.md), [project
 
 Projects started inside the 876 ecosystem and is now a standalone repository that will become public. On main (2026-11-07):
 
-- Provider selectors default to `876` when unset (`apps/api/src/configuration/providers.ts`), so a fresh fork boots in hosted mode.
-- 876 provider implementations are bundled in this repository (`apps/api/src/providers/*/876.ts`, `billing/`, `core/`, `workspace/`, `account/`, composed by `providers/hosted-compose.ts`).
-- The identity contract (`providers/identity/types.ts`) is shaped around 876 Core and Workspace clients, so no other identity provider can be added.
+- Provider selectors default to `local` when unset (`apps/api/src/configuration/providers.ts`). Selecting `876` fails at startup unless a hosted providers entry is installed.
+- No 876 provider implementations are bundled. `providers/hosted-compose.ts` is an empty extension slot (`createHostedProviders` throws `876 providers are not installed in this build.`); Cloud substitutes it through `PROJECTS_PROVIDERS_ENTRY`.
+- The identity contract (`providers/identity/types.ts`) uses small structural types, not 876 Core or Workspace clients.
 - Time Tracking, Project Finance and Client Portal live here (`src/app/(app)/time`, `src/app/(app)/projects/[projectId]/finance`, `src/app/(app)/reports/budget-variance`, `src/app/portal`, `src/app/api/portal`, `apps/api/src/modules/{time,finance,portal}`, `time.prisma`, `finance.prisma`, `ClientGrant`), although they are to be proprietary.
 - Only two UI extension locations exist, and the hosted substitutions (`PROJECTS_EXTENSIONS_ENTRY`, `PROJECTS_PROVIDERS_ENTRY`) work in production builds but not under `dev:web` (Turbopack) or `dev:api` (tsx).
 - Agent guidance is stored and versioned in the API, but the MCP's operating instructions are compiled into the MCP, so changing them needs a release.
@@ -37,7 +37,7 @@ There is no fork and no copied domain code.
 apps/projects  ── scripts/projects-source.mjs ──► .projects-source/<sha> (managed worktree)
    │  dev:projects / build:projects                 │  next dev|build   (web)
    │  PROJECTS_EXTENSIONS_ENTRY ───────────────────►│  src/app-host/extensions.tsx   (replaced at build/dev)
-   │  PROJECTS_PROVIDERS_ENTRY ────────────────────►│  apps/api/src/providers/hosted-compose.ts (replaced)
+   │  PROJECTS_PROVIDERS_ENTRY ────────────────────►│  apps/api/src/providers/hosted-compose.ts (empty slot, replaced)
    │  PROJECTS_SCHEMA_EXTENSIONS_DIR ──────────────►│  prisma schema + migrations (extension-owned tables)
    ▼
 packages/projects-hosted  (providers/entry.ts, extensions/entry.ts, guidance-admin.ts, modules.ts, cloud-modules.ts)

@@ -1,5 +1,6 @@
 import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 const mocks = vi.hoisted(() => ({
   verify: vi.fn(),
@@ -18,13 +19,6 @@ const mocks = vi.hoisted(() => ({
     saveConfig: vi.fn(),
     connectRepository: vi.fn(),
   },
-}))
-vi.mock('../../../platform/session-verifier.js', async (original) => ({
-  ...(await original<typeof import('../../../platform/session-verifier.js')>()),
-  verifySessionToken: mocks.verify,
-}))
-vi.mock('../../../platform/session-access.js', () => ({
-  resolveSessionAccess: mocks.access,
 }))
 vi.mock('../external-work-items.service.js', () => mocks.service)
 vi.mock('../../tenants/index.js', () => ({
@@ -63,6 +57,17 @@ async function call(
 }
 beforeEach(() => {
   vi.resetAllMocks()
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      verifySessionToken: mocks.verify,
+      resolveSessionAccess: mocks.access,
+    },
+    entitlements: {
+      resolveModules: async (_organizationId, verified) => verified ?? [],
+      resolveTeamEntitlements: async () => null,
+    },
+  })
   mocks.verify.mockResolvedValue({ userId: 'human1', organizationId: 'org1' })
   mocks.access.mockResolvedValue({
     status: 'ok',

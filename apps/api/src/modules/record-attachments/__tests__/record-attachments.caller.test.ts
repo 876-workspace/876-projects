@@ -6,19 +6,11 @@ const storageMocks = vi.hoisted(() => ({
   createReadUrl: vi.fn(),
 }))
 
-vi.mock('../../../providers/storage/service.js', () => ({
-  create876StorageServiceClient: vi.fn(() => ({
-    resourceLinks: { list: storageMocks.list },
-    files: {
-      retrieve: storageMocks.retrieve,
-      createReadUrl: storageMocks.createReadUrl,
-    },
-  })),
-}))
 vi.mock('../../platform/service-credential.js', () => ({
   serviceCredential: vi.fn(() => ({ value: 'test-credential' })),
 }))
 
+const { setProvidersForTest } = await import('../../../providers/index.js')
 const { createAttachmentStorage } =
   await import('../record-attachments.storage.js')
 
@@ -28,6 +20,17 @@ function callersOf(mock: { mock: { calls: unknown[][] } }): unknown[] {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  setProvidersForTest({
+    storage: {
+      createClient: () => ({
+        resourceLinks: { list: storageMocks.list },
+        files: {
+          retrieve: storageMocks.retrieve,
+          createReadUrl: storageMocks.createReadUrl,
+        },
+      }),
+    } as never,
+  })
   storageMocks.list.mockResolvedValue({ data: { data: [] }, error: null })
   storageMocks.retrieve.mockResolvedValue({
     data: {

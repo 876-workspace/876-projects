@@ -1,5 +1,5 @@
 import { getLogger } from '../../platform/logger.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import {
   loadCoreTeamPeople,
   resolveTeamFlags,

@@ -8,7 +8,7 @@ import {
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import type { IssueMutationContext } from './issues.service.js'
 import {
   bulkUpdateIssuesBodySchema,

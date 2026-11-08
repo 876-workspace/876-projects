@@ -29,7 +29,7 @@ the private marker exists only in the hosted build.
 Hosted providers implement the public provider contracts
 (`@876/projects/providers`) and are substituted at API build time through
 `PROJECTS_PROVIDERS_ENTRY` (`apps/api/tsup.config.ts`). The entry exports the
-lazy `createHostedProviders()` factory to avoid provider initialization cycles. Proof:
+`hostedProvidersInstalled = true` flag and the lazy `createHostedProviders()` factory. The Community default bundles no providers: the factory throws and selecting `876` is rejected at startup. Proof:
 `scripts/verify-hosted-provider-composition.mjs`.
 
 ## Named build-time slots (implemented)

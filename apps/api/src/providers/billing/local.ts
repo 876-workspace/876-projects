@@ -1,8 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { create876BillingServiceClient } from './service.js'
-import type { BillingProvider } from './types.js'
-import { localCredential, localSuccess, localFailure } from '../local-result.js'
+import type { BillingProvider } from '@876/projects/providers'
+import { localSuccess, localFailure } from '../local-result.js'
 import { localInvoiceRepository as repository } from './local.repository.js'
 
 // Local billing keeps draft invoices only. Explicit minor-unit amounts avoid
@@ -174,10 +173,26 @@ export const billingLocal: BillingProvider = {
         ),
     },
   }),
-  createClient: () =>
-    create876BillingServiceClient({
-      baseUrl: 'http://projects.local',
-      credential: localCredential,
-      fetch: invoiceFetch,
-    }),
+  createClient: () => {
+    const call = async (path: string, init: RequestInit) =>
+      (await (
+        await invoiceFetch(`http://projects.local${path}`, init)
+      ).json()) as never
+    const base = (organizationId: string) =>
+      `/api/v1/integrations/organizations/${encodeURIComponent(organizationId)}/invoices`
+    return {
+      invoices: {
+        create: (organizationId, params, options) =>
+          call(base(organizationId), {
+            method: 'POST',
+            headers: { 'Idempotency-Key': options.idempotencyKey },
+            body: JSON.stringify(params),
+          }),
+        retrieve: (organizationId, invoiceId) =>
+          call(`${base(organizationId)}/${encodeURIComponent(invoiceId)}`, {
+            method: 'GET',
+          }),
+      },
+    }
+  },
 }

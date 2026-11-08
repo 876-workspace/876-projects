@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SessionIdentityUnavailable } from './session-verifier.js'
+import { SessionIdentityUnavailable } from './identity-unavailable.js'
 
 const { coreTeamGet } = vi.hoisted(() => ({ coreTeamGet: vi.fn() }))
 vi.mock('./team-identity.js', () => ({

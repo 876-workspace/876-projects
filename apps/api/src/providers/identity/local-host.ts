@@ -1,4 +1,4 @@
-import type { IdentityProvider } from './types.js'
+import type { IdentityProvider } from '@876/projects/providers'
 import { localIdentityRepository as repository } from './local.repository.js'
 import { verifyLocalSession } from './local-auth.js'
 import { LOCAL_APP_ID } from './local-directory.js'

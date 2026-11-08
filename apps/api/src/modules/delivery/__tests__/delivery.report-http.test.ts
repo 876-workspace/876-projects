@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../../providers/core/service-auth/fake.js'
+} from '../../../test/fake-service-auth.js'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 import { getError } from '../../../http/errors.js'

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { providers, setProvidersForTest } from '../index.js'
+import {
+  initializeProviders,
+  providers,
+  setProvidersForTest,
+} from '../index.js'
+import { createHostedProviders } from '../hosted-compose.js'
 
 const originalIdentityProvider = process.env.IDENTITY_PROVIDER
 
@@ -12,10 +17,27 @@ afterEach(() => {
 })
 
 describe('provider registry', () => {
-  it('defaults to the 876 implementation', () => {
+  it('defaults to the local implementation', () => {
     delete process.env.IDENTITY_PROVIDER
     expect(providers.identity).toBeDefined()
     expect(providers.identity.verifySessionToken).toBeTypeOf('function')
+  })
+
+  it('rejects selecting 876 when no hosted providers are installed', () => {
+    expect(() =>
+      initializeProviders({
+        IDENTITY_PROVIDER: '876',
+        API_URL: 'https://core.example',
+        API_876_SECRET_KEY: 'key',
+        OAUTH_ISSUER: 'https://core.example',
+        OAUTH_AUDIENCE: 'projects',
+        LOCAL_STORAGE_DIR: '/var/projects',
+        LOCAL_STORAGE_URL: 'https://files.example',
+      })
+    ).toThrow('876 providers are not installed in this build.')
+    expect(() => createHostedProviders()).toThrow(
+      '876 providers are not installed in this build.'
+    )
   })
 
   it('rejects unknown provider values on first use', () => {

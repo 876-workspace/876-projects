@@ -8,7 +8,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { ByteStore } from './byte-store.js'
 import { now, createStorageClient } from './storage-client.js'
-import type { StorageProvider } from './types.js'
+import type { StorageProvider } from '@876/projects/providers'
 
 /**
  * S3-compatible object storage (AWS S3, Cloudflare R2, MinIO, Backblaze B2).

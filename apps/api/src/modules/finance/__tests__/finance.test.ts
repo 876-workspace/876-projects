@@ -247,10 +247,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/work-item-type-access.js', () => typeAccess)
@@ -263,16 +260,13 @@ vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../../calendar/calendar.repository.js', () => calendarRepo)
 vi.mock('../../time/time.repository.js', () => timeRepo)
 vi.mock('../finance.repository.js', () => financeRepo)
-vi.mock('../../../providers/billing/service.js', () => ({
-  create876BillingServiceClient: vi.fn(),
-}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
   '../../custom-fields/project-custom-fields.repository.js',
   () => projectCustomFieldsRepo
 )
-const { create876BillingServiceClient } = await import('../../../providers/billing/service.js')
+const { setProvidersForTest } = await import('../../../providers/index.js')
 const { createFinanceRouter } = await import('../finance.routes.js')
 const { buildInvoiceIdempotencyKey } =
   await import('../finance.calculations.js')
@@ -308,7 +302,6 @@ const project = {
 }
 
 const T0 = 1788000000
-const billingFactory = vi.mocked(create876BillingServiceClient)
 let invoicesCreate: ReturnType<typeof vi.fn>
 
 function billingRow(overrides: Record<string, unknown> = {}) {
@@ -430,9 +423,12 @@ beforeEach(() => {
   projectsRepo.retrieve.mockResolvedValue(project)
   projectsRepo.retrieveByKey.mockResolvedValue(null)
   invoicesCreate = vi.fn()
-  billingFactory.mockReturnValue({
-    invoices: { create: invoicesCreate },
-  } as unknown as ReturnType<typeof billingFactory>)
+  setProvidersForTest({
+    billing: {
+      createClient: () => ({ invoices: { create: invoicesCreate } }),
+      createSessionClient: vi.fn(),
+    } as never,
+  })
   financeRepo.retrieveBilling.mockResolvedValue(null)
   financeRepo.upsertBilling.mockImplementation(
     async (params: Record<string, unknown>) => billingRow({ ...params })

@@ -1,27 +1,25 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { Request } from 'express'
 
-import {
-  getScopedAuthenticator,
-  setScopedAuthenticatorForTests as setCoreAuthenticatorForTests,
-  type ScopedServiceAuthenticator,
-} from '../providers/core/service-auth/scoped.js'
-import type { ServiceAuthDecision } from '../providers/core/service-auth/authenticate.js'
-import { localServiceAuthenticator } from '../providers/identity/local-service.js'
-import { providerSelections } from '../configuration/providers.js'
+import type {
+  ProviderServiceAuthDecision as ServiceAuthDecision,
+  ProviderServiceAuthenticator as ServiceAuthenticator,
+} from '@876/projects/providers'
+import { providers } from '../providers/index.js'
 
-export type ProjectsServiceAuthenticator = ScopedServiceAuthenticator
+export type ProjectsServiceAuthenticator = ServiceAuthenticator
+export type { ServiceAuthDecision }
+
+let override: ProjectsServiceAuthenticator | null = null
 
 export function getServiceAuthenticator(): ProjectsServiceAuthenticator {
-  if (providerSelections().identity === 'local')
-    return localServiceAuthenticator
-  return getScopedAuthenticator('projects')
+  return override ?? providers.identity.serviceAuthenticator
 }
 
 export function setServiceAuthenticatorForTests(
   value: ProjectsServiceAuthenticator | null
 ): void {
-  setCoreAuthenticatorForTests('projects', value)
+  override = value
 }
 
 function readHeader(req: Request) {

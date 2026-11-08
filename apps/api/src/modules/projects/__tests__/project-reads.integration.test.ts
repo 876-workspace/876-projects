@@ -24,7 +24,7 @@ import { generateId } from '../../../platform/ids.js'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../../providers/core/service-auth/fake.js'
+} from '../../../test/fake-service-auth.js'
 import { createNumberedRun } from '../../delivery/delivery.repository.js'
 import * as tenants from '../../tenants/index.js'
 
