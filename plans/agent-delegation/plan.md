@@ -390,7 +390,7 @@ The orchestrator session keeps `plans/agent-delegation/tools/report-watch.sh wat
 3. Fix defects directly (small) or write a continuation note into the report and ask the user to relaunch the phase (large).
 4. Append `## Orchestrator review` to the report: verdict (accepted / accepted with fixes / needs continuation), fixes made, checks run, follow-ups for later phases.
 5. Tell the user the phase is reviewed and which phase to launch next.
-6. Commits: none unless the user asks (the user decides when to commit; phase boundaries are recorded in the reports).
+6. Commits (user, 2026-11-08): after accepting a phase, commit exactly that phase's files (plus its report and any plan edits) on `feature/agent-delegation`, so only the phase currently in progress stays uncommitted. Never push without the user's go. No AI attribution lines.
 
 ## 22. Release gate
 

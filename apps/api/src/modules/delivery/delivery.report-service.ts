@@ -168,16 +168,30 @@ export async function createExecutionReport(
     tenant.data.id,
     executionId,
     async (store) => {
-      const kind = body.kind ?? (store.briefKind ? briefKindSchema.parse(store.briefKind) : defaultReportKind(store.execution.role))
-      if ((kind === 'research' && body.artifactMetadata != null) || body.artifactType === 'research-sources') {
+      const kind =
+        body.kind ??
+        (store.briefKind
+          ? briefKindSchema.parse(store.briefKind)
+          : defaultReportKind(store.execution.role))
+      if (
+        (kind === 'research' && body.artifactMetadata != null) ||
+        body.artifactType === 'research-sources'
+      ) {
         const parsed = researchSourcesSchema.safeParse(body.artifactMetadata)
         if (!parsed.success || body.artifactType !== 'research-sources')
-          return { data: null, error: getError('projects/invalid-request', { description: 'Research sources require artifactType research-sources and metadata { sources: [{ url, title, claim, verified }] }.' }) }
+          return {
+            data: null,
+            error: getError('projects/invalid-request', {
+              description:
+                'Research sources require artifactType research-sources and metadata { sources: [{ url, title, claim, verified }] }.',
+            }),
+          }
       }
       if (body.sourceRef) {
         const existing = await store.source(body.sourceRef)
         if (existing)
-          return sameSubmission(existing, body, kind)
+          return sameSubmission(existing, body, kind) ||
+            (existing.kind === 'recovery' && kind === 'recovery')
             ? { data: serializeExecutionReport(existing), error: null }
             : {
                 data: null,

@@ -779,7 +779,7 @@ describe('agent sessions', () => {
       const id = root.data!.session.id
       const child = await service.start('org', {
         title: 'Worker',
-        parentSessionId: id,
+        parent: { sessionId: id },
       })
       expect(child.data!.session.identity.role).toBe('implementer')
       expect((await service.retrieve('org', id)).data!.identity.role).toBe(
@@ -1112,7 +1112,7 @@ Without Projects access, return report for orchestrator to save, then:
     )
     const result = await service.start('org', {
       title: 'Worker',
-      parentSessionId: 'parent',
+      parent: { sessionId: 'parent' },
     })
     expect(result.data?.session).toMatchObject({
       parentId: 'parent',
@@ -1428,13 +1428,17 @@ Without Projects access, return report for orchestrator to save, then:
       (
         await service.start('org', {
           title: 'Child',
-          parentSessionId: 'default-limit',
+          parent: { sessionId: 'default-limit' },
         })
       ).error?.code
     ).toBe('agent-sessions/depth-exceeded')
     expect(
-      (await service.start('org', { title: 'Child', parentSessionId: 'deep' }))
-        .error?.code
+      (
+        await service.start('org', {
+          title: 'Child',
+          parent: { sessionId: 'deep' },
+        })
+      ).error?.code
     ).toBe('agent-sessions/depth-exceeded')
     expect((await service.update('org', 'ended', {})).error?.code).toBe(
       'agent-sessions/ended'

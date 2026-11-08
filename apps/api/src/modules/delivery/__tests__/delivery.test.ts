@@ -1214,7 +1214,7 @@ describe('executions', () => {
     )
   })
 
-  it('rejects an execution parent from a different run', async () => {
+  it('allows an execution parent from a different run', async () => {
     repository.retrieveExecution.mockResolvedValue(
       executionRow({ runId: 'other-run' })
     )
@@ -1224,7 +1224,7 @@ describe('executions', () => {
       'child',
       'agex_1'
     )
-    expect(error?.code).toBe('projects/execution-parent-run-mismatch')
+    expect(error).toBeNull()
   })
 
   it('rejects a cycle anywhere in the ancestry', async () => {
@@ -1241,7 +1241,7 @@ describe('executions', () => {
     expect(repository.retrieveExecution).toHaveBeenCalledTimes(2)
   })
 
-  it('validates each nested ancestor against the run', async () => {
+  it('allows nested ancestors across runs in the same tenant', async () => {
     repository.retrieveExecution
       .mockResolvedValueOnce(executionRow({ id: 'a', parentExecutionId: 'b' }))
       .mockResolvedValueOnce(executionRow({ id: 'b', runId: 'foreign-run' }))
@@ -1251,7 +1251,7 @@ describe('executions', () => {
       'child',
       'a'
     )
-    expect(error?.code).toBe('projects/execution-parent-run-mismatch')
+    expect(error).toBeNull()
   })
 
   it('accepts a valid nested delegation chain', async () => {

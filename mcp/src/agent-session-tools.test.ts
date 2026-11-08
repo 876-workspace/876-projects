@@ -46,7 +46,7 @@ async function setup(
     async (_org, input) =>
       ({
         data: {
-          session: session(input.parentSessionId ? 'child' : 'root'),
+          session: session(input.parent ? 'child' : 'root'),
           url: 'https://example.test/agents',
           workerBrief:
             '876 tracking — your session: child.\nDo not call session_start.',
@@ -602,7 +602,7 @@ describe('agent sessions', () => {
       expect(s.start).toHaveBeenLastCalledWith(
         config.organizationId,
         expect.objectContaining({
-          parentSessionId: 'root',
+          parent: { sessionId: 'root' },
           title: 'Worker',
           identity: expect.objectContaining({
             harness: 'claude-code',

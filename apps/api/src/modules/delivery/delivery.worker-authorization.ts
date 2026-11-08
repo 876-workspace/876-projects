@@ -361,6 +361,31 @@ async function authorizeGrantedWorkerRequest(
     return true
   }
   if (
+    route === 'POST /delivery/executions/:executionId/runtime-update' &&
+    input.params.executionId === grant.executionId
+  ) {
+    if (!allowed('execution.self.write')) return false
+    const allowedSelfKeys = new Set([
+      'runtimeStatus',
+      'heartbeat',
+      'pid',
+      'hostId',
+    ])
+    if (Object.keys(input.body).some((key) => !allowedSelfKeys.has(key)))
+      return false
+    if (
+      input.body.runtimeStatus !== undefined &&
+      input.body.runtimeStatus !== 'connected' &&
+      input.body.runtimeStatus !== 'running'
+    )
+      return false
+    if (input.body.heartbeat !== undefined && input.body.heartbeat !== true)
+      return false
+    return (
+      input.body.runtimeStatus !== undefined || input.body.heartbeat === true
+    )
+  }
+  if (
     orchestrator &&
     [
       'POST /delivery/executions/:executionId/runtime-binding',
@@ -524,17 +549,45 @@ async function authorizeGrantedWorkerRequest(
   if (
     route === 'POST /delivery/executions/:executionId/reports' ||
     route === 'POST /delivery/executions/:executionId/report'
-  )
-    return (
+  ) {
+    if (
       allowed('delivery.self.create') &&
       input.params.executionId === grant.executionId
     )
+      return true
+    if (
+      orchestrator &&
+      route === 'POST /delivery/executions/:executionId/reports' &&
+      input.body.kind === 'recovery' &&
+      typeof input.params.executionId === 'string'
+    ) {
+      const child = await retrieveExecution(
+        input.organizationId,
+        input.params.executionId
+      )
+      return (
+        !child.error &&
+        child.data.runId === grant.runId &&
+        child.data.parentExecutionId === grant.executionId
+      )
+    }
+    return false
+  }
   if (
     route === 'GET /delivery/briefs/:briefId/context' ||
-    route === 'GET /delivery/briefs/:briefId'
+    route === 'GET /delivery/briefs/:briefId' ||
+    route === 'POST /delivery/briefs/:briefId/attempts'
   ) {
     if (!allowed('run.read') || typeof input.params.briefId !== 'string')
       return false
+    if (route === 'POST /delivery/briefs/:briefId/attempts') {
+      if (
+        input.body.sessionId !== undefined &&
+        input.body.sessionId !== grant.executionId
+      )
+        return false
+      input.body.sessionId ??= grant.executionId
+    }
     if ((grant.scopeVersion ?? 1) < 2) {
       const execution = await retrieveExecution(
         input.organizationId,

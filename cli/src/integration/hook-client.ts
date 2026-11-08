@@ -106,11 +106,16 @@ export function createHookClient(
     return result.data
   }
   return {
-    async start(input) {
+    async start({ parentSessionId, ...input }) {
       const data = unwrap(
         await projects.agentSessions.start(
           org,
-          input,
+          {
+            ...input,
+            ...(parentSessionId
+              ? { parent: { sessionId: parentSessionId } }
+              : {}),
+          },
           options(START_TIMEOUT_MS)
         )
       )

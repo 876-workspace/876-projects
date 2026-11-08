@@ -450,9 +450,25 @@ export const PROJECTS_ERRORS = {
       'The accepting execution must be a different execution in the same run.',
     httpStatus: 422 as HttpStatusCode,
   },
-  'projects/execution-parent-run-mismatch': {
-    message: 'Parent and child executions must belong to the same run.',
+  'projects/execution-brief-run-mismatch': {
+    message:
+      "Brief {briefKey} belongs to Run {briefRunId}, not Run {runId}. Omit runId to use the Brief's Run.",
     httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-status-terminal': {
+    message:
+      'Execution {executionId} already ended as {status}; its process status cannot change.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-attempt-conflict': {
+    message:
+      'This session is already working on Brief {currentBriefKey}, so it cannot join Brief {briefKey}. Finish the current Brief first, or start a separate worker.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-closed': {
+    message:
+      'Brief {briefKey} is closed. Create a new Brief if the assignment changed, or reopen this one.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/execution-parent-cycle': {
     message: 'Execution parent relationships cannot contain cycles.',
@@ -1511,6 +1527,8 @@ export type ProjectsError = {
 }
 
 export type ErrorOptions = {
+  message?: string
+  params?: Record<string, string | number>
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
@@ -1522,9 +1540,15 @@ export function getError(
   options?: ErrorOptions
 ): ProjectsError {
   const definition = PROJECTS_ERRORS[code]
+  let message: string = options?.message ?? definition.message
+  if (options?.params) {
+    for (const [key, value] of Object.entries(options.params)) {
+      message = message.replaceAll(`{${key}}`, String(value))
+    }
+  }
   return {
     code,
-    message: definition.message,
+    message,
     httpStatus: definition.httpStatus,
     ...(options?.param ? { param: options.param } : {}),
     ...(options?.description ? { description: options.description } : {}),

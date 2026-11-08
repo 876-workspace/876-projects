@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { AGENT_SESSION_OUTCOMES } from '@876/projects/contracts'
+import {
+  AGENT_SESSION_OUTCOMES,
+  RUNTIME_STATUSES,
+  RUNTIME_AUTHORITIES,
+} from '@876/projects/contracts'
+import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
@@ -227,9 +232,11 @@ export const issueDelegationTokenBodySchema = z.strictObject({
 })
 
 export const bindDelegationRuntimeBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
+  parentExecutionId: z.string().trim().min(1).optional(),
   provider: z.string().trim().min(1).max(120),
-  authority: z.enum(['projects', 'external']),
+  authority: z.enum(RUNTIME_AUTHORITIES),
+  pid: z.number().int().positive().nullable().optional(),
+  hostId: z.string().trim().min(1).max(200).nullable().optional(),
   taskRef: z.string().nullable().optional(),
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
@@ -244,10 +251,22 @@ export type BindDelegationRuntimeBody = z.infer<
   typeof bindDelegationRuntimeBodySchema
 >
 export const updateDelegationRuntimeBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
-  status: z.enum(['running', 'completed', 'failed', 'canceled']),
+  parentExecutionId: z.string().trim().min(1).optional(),
+  status: z.enum(['running', 'completed', 'failed', 'canceled']).optional(),
+  runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),
   exitCode: z.number().int().nullable().optional(),
+  signal: z.string().trim().min(1).max(64).nullable().optional(),
+  endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
+  endDetail: z.string().trim().min(1).max(300).nullable().optional(),
   terminationReason: z.string().max(1000).nullable().optional(),
+  pid: z.number().int().positive().nullable().optional(),
+  hostId: z.string().trim().min(1).max(200).nullable().optional(),
+  heartbeat: z.literal(true).optional(),
+  metadata: z.record(z.string(), z.json()).nullable().optional(),
+  scopeViolations: z
+    .array(z.string().trim().min(1).max(500))
+    .max(200)
+    .optional(),
 })
 export type UpdateDelegationRuntimeBody = z.infer<
   typeof updateDelegationRuntimeBodySchema
@@ -1023,6 +1042,40 @@ export const attachExecutionBodySchema = z.strictObject({
     .max(24 * 3600)
     .optional(),
 })
+const nativeRefValueSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(300)
+  .regex(
+    /^[a-z0-9][a-z0-9_-]*:[^#\s]+(?:#[^\s]+)?$/i,
+    'nativeRef must match <harness>:<nativeSessionId>[#<agentId>]'
+  )
+
+export const briefAttemptParentSchema = z.union([
+  z.strictObject({ sessionId: requiredText(200) }),
+  z.strictObject({ nativeRef: nativeRefValueSchema }),
+])
+
+export const briefAttemptIdentitySchema = z.strictObject({
+  harness: requiredText(200).optional(),
+  harnessVersion: requiredText(200).optional(),
+  model: requiredText(200).optional(),
+  reasoningEffort: requiredText(200).optional(),
+  role: requiredText(200).optional(),
+  source: z.enum(['observed', 'reported']).optional(),
+})
+
+export const joinBriefAttemptBodySchema = z.strictObject({
+  sessionId: requiredText(200).optional(),
+  nativeRef: nativeRefValueSchema.optional(),
+  parent: briefAttemptParentSchema.optional(),
+  continuationOfExecutionId: requiredText(200).nullish(),
+  continuationNote: z.string().trim().max(2000).nullish(),
+  identity: briefAttemptIdentitySchema.optional(),
+})
+
+export type JoinBriefAttemptBody = z.infer<typeof joinBriefAttemptBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>

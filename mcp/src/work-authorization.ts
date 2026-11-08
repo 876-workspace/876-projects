@@ -9,15 +9,7 @@ import { toolError, type ToolResult } from './format.js'
 import { validateSemanticTasks } from '@876/projects/contracts'
 import { runTasksCreateSchema } from './schemas.js'
 
-const IMPLEMENT: GateRequirement = { anyOf: ['implement', 'fix'] }
 const REQUIREMENTS: Record<string, GateRequirement> = {
-  runs_create: IMPLEMENT,
-  runs_update: IMPLEMENT,
-  run_tasks_create: IMPLEMENT,
-  run_tasks_update: IMPLEMENT,
-  run_steps_create: IMPLEMENT,
-  run_steps_update: IMPLEMENT,
-  execution_create: IMPLEMENT,
   verification_create: { verify: true },
   verification_update: { verify: true },
   github_merge: { merge: true },
@@ -30,7 +22,28 @@ export async function authorizeWorkMutation(
   tool: string,
   input: unknown
 ): Promise<ToolResult | null> {
+  if (tool === 'run_tasks_create' && input && typeof input === 'object') {
+    const taskInput = runTasksCreateSchema.safeParse(input)
+    const taskList = taskInput.success ? [taskInput.data] : []
+    if (taskList.length) {
+      const violations = validateSemanticTasks(taskList)
+      if (violations.length)
+        return toolError({
+          code: 'projects/task-structural-wrapper',
+          message: violations.map((lint) => lint.message).join('\n'),
+        })
+    }
+  }
   let requirement = REQUIREMENTS[tool]
+  if (
+    (tool === 'run_steps_create' || tool === 'run_steps_update') &&
+    input &&
+    typeof input === 'object'
+  ) {
+    const args = input as Record<string, unknown>
+    if (args.kind === 'verify') requirement = { verify: true }
+    if (args.kind === 'integrate') requirement = { action: 'integrate' }
+  }
   if (!requirement) return null
   if (!input || typeof input !== 'object')
     return toolError({
@@ -38,30 +51,6 @@ export async function authorizeWorkMutation(
       message: 'Work mutation requires an assignment.',
     })
   const args = input as Record<string, unknown>
-  const taskInput =
-    tool === 'run_tasks_create' ? runTasksCreateSchema.safeParse(input) : null
-  const taskList = taskInput?.success ? [taskInput.data] : []
-  if (taskList.length) {
-    const violations = validateSemanticTasks(taskList)
-    if (violations.length)
-      return toolError({
-        code: 'projects/task-structural-wrapper',
-        message: violations.map((lint) => lint.message).join('\n'),
-      })
-  }
-  if (tool === 'execution_create') {
-    if (args.role === 'planner')
-      requirement = { anyOf: ['plan', 'implement', 'fix'] }
-    if (args.role === 'researcher')
-      requirement = { anyOf: ['investigate', 'implement', 'fix'] }
-    if (args.role === 'reviewer')
-      requirement = { anyOf: ['review', 'implement', 'fix'] }
-    if (args.role === 'verifier') requirement = { verify: true }
-  }
-  if (tool === 'run_steps_create' || tool === 'run_steps_update') {
-    if (args.kind === 'verify') requirement = { verify: true }
-    if (args.kind === 'integrate') requirement = { action: 'integrate' }
-  }
   let issueRef = args.issue ?? args.ref
   let runId = args.run
   if (!runId && typeof args.check === 'string') {

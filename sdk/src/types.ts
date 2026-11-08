@@ -4795,6 +4795,9 @@ export const executionSchema = z.object({
   parentExecutionId: z.string().nullable(),
   delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
+  nativeRef: z.string().nullable().optional(),
+  continuationOfExecutionId: z.string().nullable().optional(),
+  continuationNote: z.string().nullable().optional(),
   sourceRef: z.string().nullable().default(null),
   modelProviderKey: z.string().nullable().default(null),
   gatewayProviderKey: z.string().nullable().default(null),
@@ -4877,9 +4880,11 @@ export const delegationTokenClaimsSchema = z.object({
 })
 export type DelegationTokenClaims = z.infer<typeof delegationTokenClaimsSchema>
 export type DelegationRuntimeBindingInput = {
-  parentExecutionId: string
+  parentExecutionId?: string
   provider: string
-  authority: 'projects' | 'external'
+  authority: 'projects' | 'external' | 'observed'
+  pid?: number | null
+  hostId?: string | null
   taskRef?: string | null
   threadRef?: string | null
   runRef?: string | null
@@ -4891,10 +4896,19 @@ export type DelegationRuntimeBindingInput = {
   metadata?: Record<string, unknown> | null
 }
 export type DelegationRuntimeUpdateInput = {
-  parentExecutionId: string
-  status: 'running' | 'completed' | 'failed' | 'canceled'
+  parentExecutionId?: string
+  status?: 'running' | 'completed' | 'failed' | 'canceled'
+  runtimeStatus?: import('./types/agent-sessions.js').RuntimeStatus
   exitCode?: number | null
+  signal?: string | null
+  endReason?: import('./agent-end-reason.js').AgentEndReason | null
+  endDetail?: string | null
   terminationReason?: string | null
+  pid?: number | null
+  hostId?: string | null
+  heartbeat?: true
+  metadata?: Record<string, unknown> | null
+  scopeViolations?: string[]
 }
 export const delegationAccessRequestSchema = z.object({
   id: z.string(),
@@ -5542,6 +5556,40 @@ export const runContextSchema = z.object({
 })
 export type RunContext = z.infer<typeof runContextSchema>
 
+export const briefAttemptSummarySchema = z.object({
+  executionId: z.string(),
+  attempt: z.number().int().min(1),
+  status: z.string(),
+  processStatus: z.string().nullable().optional(),
+  reportStatus: z.string().nullable().optional(),
+  continuationNote: z.string().nullable().optional(),
+})
+export type BriefAttemptSummary = z.infer<typeof briefAttemptSummarySchema>
+
+export type BriefAttemptInput = {
+  sessionId?: string
+  nativeRef?: string
+  parent?: { sessionId: string } | { nativeRef: string }
+  continuationOfExecutionId?: string | null
+  continuationNote?: string | null
+  identity?: {
+    harness?: string
+    harnessVersion?: string
+    model?: string
+    reasoningEffort?: string
+    role?: string
+    source?: 'observed' | 'reported'
+  }
+}
+
+export const briefAttemptResultSchema = z.object({
+  execution: executionSchema,
+  brief: briefSchema,
+  attempt: z.number().int().min(1),
+  created: z.boolean(),
+})
+export type BriefAttemptResult = z.infer<typeof briefAttemptResultSchema>
+
 export const briefContextSchema = z.object({
   comments: z.array(commentSchema).optional(),
   predecessorReport: z
@@ -5554,6 +5602,7 @@ export const briefContextSchema = z.object({
     .nullable()
     .optional(),
   reportContract: reportContractSchema.optional(),
+  attempts: z.array(briefAttemptSummarySchema).optional(),
   object: z.literal('projects.brief-context'),
   issue: issueSchema,
   run: runSchema,

@@ -79,6 +79,8 @@ import {
   agentTraceEventsResponseSchema,
   harnessSessionSchema,
   resolvedAiAttributionSchema,
+  briefAttemptResultSchema,
+  type BriefAttemptInput,
   briefContextSchema,
   briefListSchema,
   briefSchema,
@@ -745,6 +747,23 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         briefContextSchema
+      )
+    },
+    attempt(
+      organizationId: string,
+      briefId: string,
+      input: BriefAttemptInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/attempts`,
+          body: input,
+          signal: options.signal,
+        },
+        briefAttemptResultSchema
       )
     },
   }

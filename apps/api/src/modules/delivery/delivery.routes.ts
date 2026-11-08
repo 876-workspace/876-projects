@@ -284,6 +284,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.getBriefContext
   )
+  router.post(
+    '/delivery/briefs/:briefId/attempts',
+    [requireInternalKey, requireModules('delivery')],
+    controller.joinBriefAttempt
+  )
 
   router.get(
     '/delivery/runs/:runId/dependencies',

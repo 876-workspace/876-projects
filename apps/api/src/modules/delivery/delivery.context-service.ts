@@ -103,6 +103,14 @@ export type BriefContextPayload = {
     result: string | null
   } | null
   reportContract: ReturnType<typeof reportContract>
+  attempts: Array<{
+    executionId: string
+    attempt: number
+    status: string
+    processStatus: string | null
+    reportStatus: string | null
+    continuationNote: string | null
+  }>
   object: 'projects.brief-context'
   issue: SerializedIssue
   run: SerializedRun
@@ -639,6 +647,10 @@ export async function getBriefContext(
     run.data.id,
     briefRow.scopePaths
   )
+  const attempts = await repository.listBriefAttemptSummaries(
+    tenant.id,
+    briefRow.id
+  )
   const serializedSteps = steps.map(serializeRunStep)
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
@@ -711,6 +723,7 @@ export async function getBriefContext(
       comments: commentResult.data.items,
       predecessorReport,
       reportContract: reportContract(serializedBrief.kind),
+      attempts,
       issue,
       run: serializeRun(run.data),
       brief: serializedBrief,

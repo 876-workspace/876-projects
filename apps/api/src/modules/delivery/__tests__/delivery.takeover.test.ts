@@ -134,6 +134,7 @@ vi.mock('../delivery.repository.js', () => ({
   listActiveProjectBriefs: async () => [],
   listProjectBriefLineage: async () => [],
   listChecksByRun: async () => [],
+  listBriefAttemptSummaries: async () => [],
 }))
 vi.mock('../delivery.serializers.js', () => ({
   serializeBrief: (row: unknown) => row,

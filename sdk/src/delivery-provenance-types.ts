@@ -34,6 +34,7 @@ export const EXECUTION_REPORT_KINDS = [
   'verification',
   'investigation',
   'handoff',
+  'recovery',
   'general',
   'migration',
   'performance',

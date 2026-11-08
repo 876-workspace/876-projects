@@ -321,7 +321,7 @@ export function registerAgentSessionTools(
                 : {}),
               issueKey: a.issue,
               goalId: a.goal,
-              parentSessionId: a.parent,
+              ...(a.parent ? { parent: { sessionId: a.parent } } : {}),
               identity: {
                 harness:
                   a.parent && a.harness

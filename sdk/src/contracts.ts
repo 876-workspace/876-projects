@@ -181,6 +181,8 @@ export {
   agentArtifactCaptureFinalizeResultSchema,
   agentArtifactReadUrlSchema,
   runContextSchema,
+  briefAttemptSummarySchema,
+  briefAttemptResultSchema,
   briefContextSchema,
   runHandoffSchema,
   projectMemberSchema,
@@ -347,6 +349,9 @@ export {
 } from './types.js'
 export type {
   ClientError,
+  BriefAttemptSummary,
+  BriefAttemptInput,
+  BriefAttemptResult,
   Result,
   ClientOptions,
   RequestOptions,

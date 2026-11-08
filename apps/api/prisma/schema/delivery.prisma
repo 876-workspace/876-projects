@@ -453,11 +453,14 @@ model Execution {
   acceptedAt            BigInt? @map("accepted_at")
   acceptedByUserId      String? @map("accepted_by_user_id")
   acceptedByExecutionId String? @map("accepted_by_execution_id")
-  harnessSessionId      String? @map("harness_session_id")
-  lastServerActivityAt  BigInt? @map("last_server_activity_at")
-  lastSessionUpdateAt   BigInt? @map("last_session_update_at")
-  createdAt             BigInt  @map("created_at")
-  updatedAt             BigInt  @map("updated_at")
+  harnessSessionId          String? @map("harness_session_id")
+  nativeRef                 String? @map("native_ref")
+  continuationOfExecutionId String? @map("continuation_of_execution_id")
+  continuationNote          String? @map("continuation_note")
+  lastServerActivityAt      BigInt? @map("last_server_activity_at")
+  lastSessionUpdateAt       BigInt? @map("last_session_update_at")
+  createdAt                 BigInt  @map("created_at")
+  updatedAt                 BigInt  @map("updated_at")
 
   tenant             Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   run                Run                       @relation(fields: [runId], references: [id], onDelete: Cascade)
@@ -468,6 +471,8 @@ model Execution {
   harnessSession     HarnessSession?           @relation(fields: [harnessSessionId], references: [id], onDelete: SetNull)
   parent             Execution?                @relation("ExecutionTree", fields: [parentExecutionId], references: [id], onDelete: SetNull)
   children           Execution[]               @relation("ExecutionTree")
+  continuationOf     Execution?                @relation("ExecutionContinuation", fields: [continuationOfExecutionId], references: [id], onDelete: SetNull)
+  continuations      Execution[]               @relation("ExecutionContinuation")
   reports            ExecutionReport[]
   developmentLinks   WorkItemDevelopmentLink[]
   verifications      Verification[]
@@ -492,6 +497,7 @@ model Execution {
   @@index([tenantId, briefId])
   @@index([tenantId, harnessSessionId])
   @@index([tenantId, canonicalModelKey])
+  @@index([tenantId, nativeRef])
   @@map("projects_executions")
 }
 
@@ -518,25 +524,29 @@ model ExecutionLaunchProvenance {
 // Runtime references are provider-neutral; they do not establish execution
 // liveness or replace a worker's final report and session outcome.
 model ExecutionRuntimeBinding {
-  executionId     String  @id @map("execution_id")
-  provider        String
-  authority       String
-  taskRef         String? @map("task_ref")
-  threadRef       String? @map("thread_ref")
-  runRef          String? @map("run_ref")
-  nodeRef         String? @map("node_ref")
-  harness         String?
-  model           String?
-  reasoningEffort String? @map("reasoning_effort")
-  accessMode      String? @map("access_mode")
-  metadata        Json?
-  runtimeStatus   String  @default("pending") @map("runtime_status")
-  runtimeUpdatedAt BigInt? @map("runtime_updated_at")
-  exitCode        Int?    @map("exit_code")
+  executionId       String  @id @map("execution_id")
+  provider          String
+  authority         String
+  taskRef           String? @map("task_ref")
+  threadRef         String? @map("thread_ref")
+  runRef            String? @map("run_ref")
+  nodeRef           String? @map("node_ref")
+  harness           String?
+  model             String?
+  reasoningEffort   String? @map("reasoning_effort")
+  accessMode        String? @map("access_mode")
+  metadata          Json?
+  runtimeStatus     String  @default("pending") @map("runtime_status")
+  runtimeUpdatedAt  BigInt? @map("runtime_updated_at")
+  exitCode          Int?    @map("exit_code")
   terminationReason String? @map("termination_reason")
+  pid               Int?
+  hostId            String? @map("host_id")
+  heartbeatAt       BigInt? @map("heartbeat_at")
 
   execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
+  @@index([runtimeStatus, heartbeatAt])
   @@map("projects_execution_runtime_bindings")
 }
 

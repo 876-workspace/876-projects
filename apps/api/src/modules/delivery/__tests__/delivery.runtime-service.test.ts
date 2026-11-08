@@ -5,13 +5,19 @@ const { repository, service } = vi.hoisted(() => ({
     retrieveExecution: vi.fn(),
     bindExecutionRuntime: vi.fn(),
     updateExternalRuntime: vi.fn(),
+    updateProcessRuntime: vi.fn(),
   },
   service: { resolveEnabledTenant: vi.fn() },
 }))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
-const { bindDelegationRuntime, updateDelegationRuntime } =
-  await import('../delivery.runtime-service.js')
+const {
+  bindDelegationRuntime,
+  updateDelegationRuntime,
+  canTransitionRuntimeStatus,
+  isTerminalRuntimeStatus,
+  VALID_RUNTIME_STATUS_TRANSITIONS,
+} = await import('../delivery.runtime-service.js')
 
 describe('runtime binding', () => {
   beforeEach(() => {
@@ -100,5 +106,68 @@ describe('runtime binding', () => {
         })
       ).error?.code
     ).toBe('projects/invalid-request')
+  })
+
+  it('enforces the runtimeStatus transition table and rejects transitions out of terminal states', async () => {
+    expect(VALID_RUNTIME_STATUS_TRANSITIONS.pending).toEqual([
+      'starting',
+      'connected',
+      'running',
+      'exited',
+      'lost',
+      'startup_failed',
+      'cancelled',
+    ])
+    expect(canTransitionRuntimeStatus('pending', 'starting')).toBe('valid')
+    expect(canTransitionRuntimeStatus('starting', 'running')).toBe('valid')
+    expect(canTransitionRuntimeStatus('connected', 'exited')).toBe('valid')
+    expect(canTransitionRuntimeStatus('running', 'lost')).toBe('valid')
+    expect(canTransitionRuntimeStatus('running', 'running')).toBe('valid')
+    expect(canTransitionRuntimeStatus('running', 'starting')).toBe('invalid')
+    expect(canTransitionRuntimeStatus('exited', 'exited')).toBe(
+      'idempotent-terminal'
+    )
+    expect(canTransitionRuntimeStatus('exited', 'running')).toBe('terminal')
+    expect(canTransitionRuntimeStatus('lost', 'running')).toBe('terminal')
+    expect(isTerminalRuntimeStatus('exited')).toBe(true)
+    expect(isTerminalRuntimeStatus('lost')).toBe(true)
+    expect(isTerminalRuntimeStatus('running')).toBe(false)
+
+    repository.updateProcessRuntime.mockResolvedValue({
+      kind: 'terminal',
+      currentStatus: 'exited',
+    })
+    const res = await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'running',
+      heartbeat: true,
+    })
+    expect(res.error?.code).toBe('projects/runtime-status-terminal')
+    expect(res.error?.message).toBe(
+      'Execution child already ended as exited; its process status cannot change.'
+    )
+  })
+
+  it('binds observed authority with pid and hostId without requiring parentExecutionId', async () => {
+    repository.bindExecutionRuntime.mockResolvedValue('bound')
+    const result = await bindDelegationRuntime('org', 'child', {
+      provider: 'daemon',
+      authority: 'observed',
+      pid: 4242,
+      hostId: 'host-1',
+    })
+    expect(result.data).toEqual({ bound: true })
+    expect(repository.bindExecutionRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant',
+        runId: 'run',
+        executionId: 'child',
+        binding: expect.objectContaining({
+          provider: 'daemon',
+          authority: 'observed',
+          pid: 4242,
+          hostId: 'host-1',
+        }),
+      })
+    )
   })
 })

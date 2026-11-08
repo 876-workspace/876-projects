@@ -609,7 +609,11 @@ export async function updateBrief(
     ...(['completed', 'superseded', 'canceled'].includes(body.status ?? '') &&
     !existing.closedAt
       ? { closedAt: now() }
-      : {}),
+      : body.status !== undefined &&
+          !['completed', 'superseded', 'canceled'].includes(body.status) &&
+          existing.closedAt
+        ? { closedAt: null }
+        : {}),
     updatedAt: now(),
   })
   if (body.status === 'dispatched' && existing.status !== 'dispatched')

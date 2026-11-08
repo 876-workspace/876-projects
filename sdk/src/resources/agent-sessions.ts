@@ -14,6 +14,8 @@ import type {
 import {
   AGENT_SESSION_STAGES,
   AGENT_SESSION_OUTCOMES,
+  RUNTIME_STATUSES,
+  RUNTIME_AUTHORITIES,
 } from '../types/agent-sessions.js'
 
 const field = z.object({
@@ -97,6 +99,12 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       })
       .nullable()
       .optional(),
+    processStatus: z.enum(RUNTIME_STATUSES).nullable().optional(),
+    processHeartbeatAt: z.string().nullable().optional(),
+    processAuthority: z.enum(RUNTIME_AUTHORITIES).nullable().optional(),
+    briefId: z.string().nullable().optional(),
+    attempt: z.number().int().positive().nullable().optional(),
+    nativeRef: z.string().nullable().optional(),
     launchFailed: z.boolean().optional(),
     taskCounts: z.object({ total: z.number(), done: z.number() }),
     currentTask: z.string().nullable(),
@@ -207,6 +215,12 @@ export function createAgentSessionsResource(runtime: Runtime) {
             outcome: z.string().nullable(),
             reportResult: z.string().nullable(),
             summary: z.string().nullable(),
+            processStatus: z.enum(RUNTIME_STATUSES).nullable().optional(),
+            processHeartbeatAt: z.string().nullable().optional(),
+            processAuthority: z.enum(RUNTIME_AUTHORITIES).nullable().optional(),
+            briefId: z.string().nullable().optional(),
+            attempt: z.number().int().positive().nullable().optional(),
+            nativeRef: z.string().nullable().optional(),
             accessRequests: z
               .array(
                 z.object({

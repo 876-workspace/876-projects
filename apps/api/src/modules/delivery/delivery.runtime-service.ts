@@ -1,3 +1,7 @@
+import {
+  formatEndReason,
+  sanitizeTerminationReason,
+} from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
@@ -7,7 +11,60 @@ import type {
   UpdateDelegationRuntimeBody,
 } from './delivery.schemas.js'
 
-/** A parent may bind a child once; exact retries are idempotent. */
+export const VALID_RUNTIME_STATUS_TRANSITIONS: Record<
+  string,
+  readonly string[]
+> = {
+  pending: [
+    'starting',
+    'connected',
+    'running',
+    'exited',
+    'lost',
+    'startup_failed',
+    'cancelled',
+  ],
+  starting: [
+    'connected',
+    'running',
+    'exited',
+    'lost',
+    'startup_failed',
+    'cancelled',
+  ],
+  connected: ['running', 'exited', 'lost', 'startup_failed', 'cancelled'],
+  running: ['exited', 'lost', 'startup_failed', 'cancelled'],
+  exited: [],
+  lost: [],
+  startup_failed: [],
+  cancelled: [],
+}
+
+const TERMINAL_RUNTIME_STATUSES = new Set([
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+])
+
+export function isTerminalRuntimeStatus(status: string): boolean {
+  return TERMINAL_RUNTIME_STATUSES.has(status)
+}
+
+export function canTransitionRuntimeStatus(
+  from: string,
+  to: string
+): 'valid' | 'idempotent-terminal' | 'terminal' | 'invalid' {
+  if (TERMINAL_RUNTIME_STATUSES.has(from)) {
+    return from === to ? 'idempotent-terminal' : 'terminal'
+  }
+  if (from === to) return 'valid'
+  return (VALID_RUNTIME_STATUS_TRANSITIONS[from] ?? []).includes(to)
+    ? 'valid'
+    : 'invalid'
+}
+
+/** A parent or tenant/daemon credential may bind a child; exact retries are idempotent. */
 export async function bindDelegationRuntime(
   organizationId: string,
   executionId: string,
@@ -19,16 +76,24 @@ export async function bindDelegationRuntime(
     tenant.data.id,
     executionId
   )
-  if (!execution || execution.parentExecutionId !== input.parentExecutionId)
+  if (
+    !execution ||
+    (input.parentExecutionId !== undefined &&
+      execution.parentExecutionId !== input.parentExecutionId)
+  )
     return { data: null, error: getError('projects/execution-not-found') }
   const result = await repository.bindExecutionRuntime({
     tenantId: tenant.data.id,
     runId: execution.runId,
     executionId,
-    parentExecutionId: input.parentExecutionId,
+    ...(input.parentExecutionId !== undefined
+      ? { parentExecutionId: input.parentExecutionId }
+      : {}),
     binding: {
       provider: input.provider,
       authority: input.authority,
+      ...(input.pid !== undefined ? { pid: input.pid } : {}),
+      ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
       taskRef: input.taskRef ?? null,
       threadRef: input.threadRef ?? null,
       runRef: input.runRef ?? null,
@@ -57,34 +122,110 @@ export async function bindDelegationRuntime(
 export async function updateDelegationRuntime(
   organizationId: string,
   executionId: string,
-  input: UpdateDelegationRuntimeBody
+  input: UpdateDelegationRuntimeBody,
+  options: { delegatedExecutionId?: string } = {}
 ): Promise<ServiceResult<{ updated: boolean }>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
+  if (options.delegatedExecutionId === executionId) {
+    if (
+      (input.runtimeStatus !== undefined &&
+        input.runtimeStatus !== 'connected' &&
+        input.runtimeStatus !== 'running') ||
+      input.status !== undefined ||
+      input.exitCode !== undefined ||
+      input.endReason !== undefined ||
+      input.terminationReason !== undefined
+    ) {
+      return { data: null, error: getError('projects/forbidden') }
+    }
+  }
   const execution = await repository.retrieveExecution(
     tenant.data.id,
     executionId
   )
-  if (!execution || execution.parentExecutionId !== input.parentExecutionId)
+  if (
+    !execution ||
+    (input.parentExecutionId !== undefined &&
+      execution.parentExecutionId !== input.parentExecutionId)
+  )
     return { data: null, error: getError('projects/execution-not-found') }
-  const result = await repository.updateExternalRuntime({
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  if (
+    input.status !== undefined &&
+    input.runtimeStatus === undefined &&
+    input.parentExecutionId !== undefined
+  ) {
+    const result = await repository.updateExternalRuntime({
+      tenantId: tenant.data.id,
+      runId: execution.runId,
+      executionId,
+      parentExecutionId: input.parentExecutionId,
+      status: input.status,
+      exitCode: input.exitCode ?? null,
+      terminationReason: input.terminationReason ?? null,
+      updatedAt: timestamp,
+    })
+    if (result === 'not-found')
+      return { data: null, error: getError('projects/execution-not-found') }
+    if (result === 'conflict')
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'Only external runtime bindings accept runtime updates.',
+        }),
+      }
+    return { data: { updated: result === 'updated' }, error: null }
+  }
+  const terminationReason = input.endReason
+    ? formatEndReason(input.endReason, input.endDetail)
+    : input.terminationReason !== undefined
+      ? sanitizeTerminationReason(input.terminationReason)
+      : undefined
+  const result = await repository.updateProcessRuntime({
     tenantId: tenant.data.id,
     runId: execution.runId,
     executionId,
-    parentExecutionId: input.parentExecutionId,
-    status: input.status,
-    exitCode: input.exitCode ?? null,
-    terminationReason: input.terminationReason ?? null,
-    updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+    ...(input.parentExecutionId !== undefined
+      ? { parentExecutionId: input.parentExecutionId }
+      : {}),
+    ...(input.runtimeStatus !== undefined
+      ? { runtimeStatus: input.runtimeStatus }
+      : {}),
+    ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
+    ...(terminationReason !== undefined ? { terminationReason } : {}),
+    ...(input.pid !== undefined ? { pid: input.pid } : {}),
+    ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
+    ...(input.heartbeat !== undefined ? { heartbeat: input.heartbeat } : {}),
+    ...(input.metadata !== undefined
+      ? {
+          metadata: (input.metadata ?? null) as Parameters<
+            typeof repository.updateProcessRuntime
+          >[0]['metadata'],
+        }
+      : {}),
+    ...(input.signal !== undefined ? { signal: input.signal } : {}),
+    ...(input.scopeViolations !== undefined
+      ? { scopeViolations: input.scopeViolations }
+      : {}),
+    updatedAt: timestamp,
   })
-  if (result === 'not-found')
+  if (result.kind === 'not-found')
     return { data: null, error: getError('projects/execution-not-found') }
-  if (result === 'conflict')
+  if (result.kind === 'terminal')
+    return {
+      data: null,
+      error: getError('projects/runtime-status-terminal', {
+        params: { executionId, status: result.currentStatus },
+      }),
+    }
+  if (result.kind === 'invalid-transition')
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        description: 'Only external runtime bindings accept runtime updates.',
+        param: 'runtimeStatus',
+        description: `Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
       }),
     }
-  return { data: { updated: result === 'updated' }, error: null }
+  return { data: { updated: true }, error: null }
 }

@@ -4,11 +4,45 @@ import {
   agentSessionState,
   AGENT_SESSION_ACTIVE_MS,
   AGENT_SESSION_IDLE_MS,
+  AGENT_PROCESS_STALE_MS,
+  AGENT_PROCESS_LOST_MS,
+  RUNTIME_STATUSES,
+  RUNTIME_AUTHORITIES,
   type AgentSession,
 } from './agent-sessions.js'
+import {
+  RECOVERY_REPORT_CONTRACT_DESCRIPTION,
+  reportContract,
+  reportContractSchema,
+} from '../brief-kind.js'
+import { AGENT_END_REASONS, END_REASON_COPY } from '../agent-end-reason.js'
 
 describe('agentSessionState', () => {
-  it('uses activity and exact idle/stalled boundaries', () => {
+  it('reports a live process with a stale heartbeat as stalled despite recent activity', () => {
+    const startedAt = '2026-10-24T00:00:00.000Z'
+    const start = Date.parse(startedAt)
+    const now = start + AGENT_PROCESS_STALE_MS + 1
+    const input = {
+      startedAt,
+      lastActivityAt: new Date(now - 1000).toISOString(),
+      endedAt: null,
+      process: { status: 'running' as const, heartbeatAt: startedAt },
+    }
+    expect(agentSessionState(input, now)).toBe('stalled')
+    expect(
+      agentSessionState(
+        {
+          ...input,
+          process: {
+            status: 'running',
+            heartbeatAt: new Date(now - 1000).toISOString(),
+          },
+        },
+        now
+      )
+    ).toBe('active')
+  })
+  it('uses activity and exact idle/stalled boundaries when no process binding is present', () => {
     const startedAt = '2026-10-24T00:00:00.000Z'
     const start = Date.parse(startedAt)
     const input = { startedAt, lastActivityAt: null, endedAt: null }
@@ -34,6 +68,115 @@ describe('agentSessionState', () => {
     expect(agentSessionState({ ...input, endedAt: startedAt }, start)).toBe(
       'ended'
     )
+  })
+
+  it('trusts process lifecycle and heartbeat over MCP activity cadence', () => {
+    const startedAt = '2026-10-24T00:00:00.000Z'
+    const start = Date.parse(startedAt)
+    const base = { startedAt, lastActivityAt: null, endedAt: null }
+
+    expect(AGENT_PROCESS_STALE_MS).toBe(180_000)
+    expect(AGENT_PROCESS_LOST_MS).toBe(600_000)
+    expect(RUNTIME_STATUSES).toContain('lost')
+    expect(RUNTIME_AUTHORITIES).toContain('observed')
+
+    // Live process with fresh heartbeat is idle (never stalled) even 20 minutes after last MCP call
+    const twentyMinLater = start + 20 * 60_000
+    const freshHb = new Date(twentyMinLater - 60_000).toISOString()
+    for (const status of ['starting', 'connected', 'running'] as const) {
+      expect(
+        agentSessionState(
+          {
+            ...base,
+            process: { status, heartbeatAt: freshHb },
+          },
+          twentyMinLater
+        )
+      ).toBe('idle')
+      expect(
+        agentSessionState(
+          {
+            ...base,
+            lastActivityAt: new Date(twentyMinLater - 30_000).toISOString(),
+            process: { status, heartbeatAt: freshHb },
+          },
+          twentyMinLater
+        )
+      ).toBe('active')
+    }
+
+    // Once heartbeat is >= AGENT_PROCESS_STALE_MS (180s) old, falls back to lastActivityAt age rule (stalled after 15m)
+    const staleHb = new Date(
+      twentyMinLater - AGENT_PROCESS_STALE_MS
+    ).toISOString()
+    expect(
+      agentSessionState(
+        {
+          ...base,
+          process: { status: 'running', heartbeatAt: staleHb },
+        },
+        twentyMinLater
+      )
+    ).toBe('stalled')
+
+    // Pending or null heartbeatAt falls back to lastActivityAt age rule
+    expect(
+      agentSessionState(
+        {
+          ...base,
+          process: { status: 'pending', heartbeatAt: freshHb },
+        },
+        twentyMinLater
+      )
+    ).toBe('stalled')
+    expect(
+      agentSessionState(
+        {
+          ...base,
+          process: { status: 'running', heartbeatAt: null },
+        },
+        twentyMinLater
+      )
+    ).toBe('stalled')
+
+    // Terminal process statuses always yield ended even before endedAt is populated
+    for (const status of [
+      'exited',
+      'startup_failed',
+      'cancelled',
+      'lost',
+    ] as const) {
+      expect(
+        agentSessionState(
+          {
+            ...base,
+            process: { status, heartbeatAt: freshHb },
+          },
+          twentyMinLater
+        )
+      ).toBe('ended')
+    }
+  })
+
+  it('exposes recovery report contract and max-runtime / lost end reasons', () => {
+    expect(RECOVERY_REPORT_CONTRACT_DESCRIPTION).toBe(
+      'Written by 876 when a worker ends without a report. It records what 876 observed (exit cause, changed paths, scope) and never proves that a check passed.'
+    )
+    expect(reportContract('recovery')).toEqual({
+      kind: 'recovery',
+      description: RECOVERY_REPORT_CONTRACT_DESCRIPTION,
+      requiredSections: ['Exit', 'Changes', 'Checks', 'Next action'],
+      artifactType: null,
+    })
+    expect(reportContractSchema.parse(reportContract('recovery')).kind).toBe(
+      'recovery'
+    )
+    expect(AGENT_END_REASONS).toContain('max-runtime')
+    expect(AGENT_END_REASONS).toContain('lost')
+    expect(END_REASON_COPY['max-runtime'].label).toBe(
+      'Stopped: max runtime reached'
+    )
+    expect(END_REASON_COPY.lost.label).toBe('Stopped: process lost')
   })
 })
 

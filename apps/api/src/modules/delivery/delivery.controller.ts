@@ -57,6 +57,7 @@ import {
   planQuerySchema,
   upsertPlanBodySchema,
   briefParamsSchema,
+  joinBriefAttemptBodySchema,
   checkParamsSchema,
   createBriefBodySchema,
   createCheckBodySchema,
@@ -653,6 +654,24 @@ export async function getBriefContext(req: Request, res: Response) {
   )
 }
 
+export async function joinBriefAttempt(req: Request, res: Response) {
+  const params = briefParamsSchema.parse(req.params)
+  const body =
+    req.body === undefined || req.body === null
+      ? joinBriefAttemptBodySchema.parse({})
+      : joinBriefAttemptBodySchema.parse(req.body)
+  const result = await executionService.joinBriefAttempt(
+    params.organizationId,
+    params.briefId,
+    body
+  )
+  return sendProjectsResult(
+    res,
+    result,
+    !result.error && result.data.created ? 201 : 200
+  )
+}
+
 export async function listDependencies(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
   return sendProjectsList(
@@ -906,12 +925,17 @@ export async function bindDelegationRuntime(req: Request, res: Response) {
 
 export async function updateDelegationRuntime(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
+  const principal = res.locals.projectsDelegation as
+    { executionId?: string } | undefined
   return sendProjectsResult(
     res,
     await runtimeService.updateDelegationRuntime(
       params.organizationId,
       params.executionId,
-      updateDelegationRuntimeBodySchema.parse(req.body)
+      updateDelegationRuntimeBodySchema.parse(req.body),
+      principal?.executionId
+        ? { delegatedExecutionId: principal.executionId }
+        : {}
     )
   )
 }
