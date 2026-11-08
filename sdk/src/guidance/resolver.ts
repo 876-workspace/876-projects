@@ -104,9 +104,10 @@ export function resolveGuidance(
     stale: false,
     guidanceDegraded: false,
     resolutionVersion: '1',
+    version: 0,
     warnings: [],
   }
-  for (const { artifact, revision } of [...entries].sort((a, b) =>
+  for (const { artifact, revision, source } of [...entries].sort((a, b) =>
     a.artifact.slug.localeCompare(b.artifact.slug)
   )) {
     if (artifact.status !== 'published') continue
@@ -117,8 +118,11 @@ export function resolveGuidance(
     const a = revision.applicability
     if (
       input.mode !== 'catalog' &&
-      ((a.workIntents.length > 0 &&
-        !a.workIntents.includes(input.workIntent)) ||
+      ((artifact.kind === 'troubleshooting' &&
+        !input.toolName &&
+        !input.errorCode) ||
+        (a.workIntents.length > 0 &&
+          !a.workIntents.includes(input.workIntent)) ||
         (a.roles.length > 0 && !a.roles.includes(input.role)) ||
         (a.executionPatterns.length > 0 &&
           !a.executionPatterns.includes(input.executionPattern)) ||
@@ -131,9 +135,17 @@ export function resolveGuidance(
         (a.paths.length > 0 &&
           input.paths !== undefined &&
           input.paths.length > 0 &&
-          !matchesGuidancePath(a.paths, input.paths)))
+          !matchesGuidancePath(a.paths, input.paths)) ||
+        (a.tools.length > 0 &&
+          (!input.toolName || !a.tools.includes(input.toolName))) ||
+        (a.errorCodes.length > 0 &&
+          (!input.errorCode || !a.errorCodes.includes(input.errorCode))))
     )
       continue
+    const enforcement =
+      source && revision.enforcement === 'mandatory'
+        ? ('recommended' as const)
+        : revision.enforcement
     const item = {
       slug: artifact.slug,
       name: artifact.name,
@@ -143,18 +155,18 @@ export function resolveGuidance(
       revisionId: revision.id,
       revision: revision.revision,
       digest: revision.checksum,
-      enforcement: revision.enforcement,
+      enforcement,
       card: revision.card,
       scopeType: artifact.scopeType,
       scopeId: artifact.scopeId,
       locked: artifact.locked,
       sourceMode: artifact.sourceMode,
       sourcePath: artifact.sourcePath,
+      ...(source ? { source } : {}),
       trustTier: artifact.scopeType,
       fetchWith: 'guidance_get' as const,
     }
-    const key =
-      revision.enforcement === 'mandatory' ? 'required' : revision.enforcement
+    const key = enforcement === 'mandatory' ? 'required' : enforcement
     result[key].push(item)
   }
   if (result.coreVersion === 0) {

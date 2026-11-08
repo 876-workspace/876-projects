@@ -14,6 +14,7 @@ import {
   AGENT_INSTRUCTIONS,
   WORKER_INSTRUCTIONS,
   ORCHESTRATOR_INSTRUCTIONS,
+  instructionsForProfile,
 } from './agent-instructions.js'
 import { AGENT_TOOLS } from './tool-profile.js'
 import {
@@ -929,7 +930,8 @@ describe('agent surface budgets', () => {
         0
       )
       expect(chars).toBeLessThanOrEqual(40000)
-      expect(s.client.getInstructions()).toBe(AGENT_INSTRUCTIONS)
+      // The server ships the short charter followed by the bundled fallback for the profile.
+      expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({
         uri: '876://rules/worker',
       })

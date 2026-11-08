@@ -4,7 +4,10 @@ import { createHash, timingSafeEqual } from 'node:crypto'
 import type { NextFunction, Request, Response } from 'express'
 
 import { sendProjectsError } from './result.js'
-import { authorizeProjectsScope } from './scoped-auth.js'
+import {
+  authorizeAnyProjectsScope,
+  authorizeProjectsScope,
+} from './scoped-auth.js'
 
 /**
  * Compares two secrets in constant time. Both sides are hashed first so the
@@ -164,9 +167,19 @@ export async function requireInternalKey(
       }
       return agentSessionActivity(req, res, next)
     }
-    const decision = await authorizeProjectsScope(
+    const route = workerRoutePattern(req)
+    const decision = await authorizeAnyProjectsScope(
       req,
-      'projects.platform.manage'
+      route.startsWith('/guidance-admin')
+        ? [
+            'projects.platform.manage',
+            'guidance.read',
+            'guidance.draft',
+            'guidance.publish',
+          ]
+        : route.startsWith('/guidance/')
+          ? ['projects.platform.manage', 'guidance.read']
+          : ['projects.platform.manage']
     )
     if (!decision.ok)
       return sendProjectsError(

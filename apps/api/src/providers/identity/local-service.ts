@@ -14,10 +14,25 @@ const principal = (organizationId: string | null): ServicePrincipal => ({
   appId: 'projects-local',
   apiKeyId: 'local-operator',
   appSlug: '876-projects',
-  scopes: new Set(['projects.platform.manage']),
+  scopes: new Set([
+    'projects.platform.manage',
+    'guidance.read',
+    'guidance.draft',
+    'guidance.publish',
+  ]),
   boundary: 'platform',
   environment: 'development',
   organizationId,
+  // The local installation has one operator who holds every guidance permission.
+  operator: {
+    userId: 'local-operator',
+    displayName: 'Local operator',
+    permissions: new Set([
+      'guidance.read',
+      'guidance.draft',
+      'guidance.publish',
+    ]),
+  },
 })
 
 export async function exchangeLocalServiceToken(

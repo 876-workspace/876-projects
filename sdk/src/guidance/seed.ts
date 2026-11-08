@@ -1,6 +1,11 @@
 import {
+  AGENT_DEFAULTS_SLUG,
   AGENT_INSTRUCTIONS,
+  MCP_CHARTER,
+  ORCHESTRATOR_DEFAULTS_SLUG,
   ORCHESTRATOR_INSTRUCTIONS,
+  WORKER_DEFAULTS_SLUG,
+  WORKER_INSTRUCTIONS,
 } from './agent-instructions.js'
 import {
   guidanceApplicabilitySchema,
@@ -15,7 +20,7 @@ const guides = [
     slug: 'projects-core',
     name: 'Agent sessions',
     summary: 'Track implementation with agent sessions and native todos.',
-    body: AGENT_INSTRUCTIONS,
+    body: MCP_CHARTER,
   },
   {
     slug: 'projects/workflows',
@@ -155,6 +160,29 @@ When \`docs_check\` reports no profile or an empty map, the orchestrator or solo
 Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, data models from schemas, error codes from registries (\`docs_collect_reference\`). Spend your effort on what code cannot say: purpose, behaviour, rules, failure paths and examples.`,
   },
 ]
+const defaults = [
+  {
+    slug: AGENT_DEFAULTS_SLUG,
+    name: 'Agent defaults',
+    summary: 'Default operating rules for an agent working with Projects.',
+    kind: 'core' as const,
+    body: AGENT_INSTRUCTIONS,
+  },
+  {
+    slug: WORKER_DEFAULTS_SLUG,
+    name: 'Worker defaults',
+    summary: 'Default operating rules for a delegated worker.',
+    kind: 'rule' as const,
+    body: WORKER_INSTRUCTIONS,
+  },
+  {
+    slug: ORCHESTRATOR_DEFAULTS_SLUG,
+    name: 'Orchestrator defaults',
+    summary: 'Default operating rules for an orchestrator.',
+    kind: 'rule' as const,
+    body: ORCHESTRATOR_INSTRUCTIONS,
+  },
+]
 const cards = [
   {
     slug: 'projects/cards/where-work-goes',
@@ -217,6 +245,21 @@ export const systemGuidanceSeed = [
       applicability: guidanceApplicabilitySchema.parse({}),
       changeSummary:
         'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
+    }),
+  })),
+  ...defaults.map((entry) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: entry.slug,
+      name: entry.name,
+      description: entry.summary,
+      kind: entry.kind,
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: entry.body,
+      card: { summary: entry.summary, rules: [] },
+      enforcement: 'optional',
+      applicability: guidanceApplicabilitySchema.parse({}),
+      changeSummary: 'Move MCP operating instructions into server guidance',
     }),
   })),
   ...cards.map((card) => ({
