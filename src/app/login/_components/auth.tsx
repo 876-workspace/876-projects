@@ -3,6 +3,8 @@
 import { useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 
+import type { AuthMethod } from '@876/projects/auth'
+
 import { AppLogo, AuthPageShell } from '@/components/ui/auth/index'
 
 const subscribe = () => () => {}
@@ -13,10 +15,14 @@ const serverSnapshot = () => false
 export function Auth({
   returnTo,
   authError,
+  methods = [{ kind: 'password' }],
 }: {
   returnTo: string
   authError?: string | null
+  methods?: AuthMethod[]
 }) {
+  const oidc = methods.find((method) => method.kind === 'oidc')
+  const password = methods.some((method) => method.kind === 'password')
   const router = useRouter()
   const [error, setError] = useState<string | null>(authError ?? null)
   const [submitting, setSubmitting] = useState(false)
@@ -70,53 +76,71 @@ export function Auth({
         <h1 className="text-center text-lg font-semibold">
           Sign in to Projects
         </h1>
-        <form onSubmit={submit} method="post" className="space-y-3">
-          <fieldset disabled={!hydrated || submitting} className="space-y-3">
-            <label className="block space-y-1 text-sm">
-              <span className="text-fg-muted">Email</span>
-              <input
-                type="email"
-                name="email"
-                required
-                autoComplete="email"
-                className="border-line w-full rounded-md border px-3 py-2"
-              />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span className="text-fg-muted">Password</span>
-              <input
-                type="password"
-                name="password"
-                required
-                minLength={12}
-                autoComplete="current-password"
-                className="border-line w-full rounded-md border px-3 py-2"
-              />
-            </label>
-            <label className="block space-y-1 text-sm">
-              <span className="text-fg-muted">Organization</span>
-              <input
-                type="text"
-                name="organizationId"
-                required
-                placeholder="Organization identifier"
-                className="border-line w-full rounded-md border px-3 py-2"
-              />
-            </label>
-            {error ? (
-              <p role="alert" className="text-sm text-red-600">
-                {error}
-              </p>
-            ) : null}
-            <button
-              type="submit"
-              disabled={submitting}
-              className="bg-foreground text-background w-full rounded-md px-3 py-2 font-medium disabled:opacity-60"
-            >
-              {submitting ? 'Signing in…' : 'Sign in'}
-            </button>
-          </fieldset>
-        </form>
+        {authError && !password ? (
+          <p role="alert" className="text-sm text-red-600">
+            {authError}
+          </p>
+        ) : null}
+        {oidc ? (
+          <a
+            href={`/api/auth/oidc/start?returnTo=${encodeURIComponent(returnTo)}`}
+            className="bg-foreground text-background block w-full rounded-md px-3 py-2 text-center font-medium"
+          >
+            Continue with {oidc.label}
+          </a>
+        ) : null}
+        {oidc && password ? (
+          <p className="text-fg-muted text-center text-xs">or use a password</p>
+        ) : null}
+        {password || !oidc ? (
+          <form onSubmit={submit} method="post" className="space-y-3">
+            <fieldset disabled={!hydrated || submitting} className="space-y-3">
+              <label className="block space-y-1 text-sm">
+                <span className="text-fg-muted">Email</span>
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  autoComplete="email"
+                  className="border-line w-full rounded-md border px-3 py-2"
+                />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span className="text-fg-muted">Password</span>
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  minLength={12}
+                  autoComplete="current-password"
+                  className="border-line w-full rounded-md border px-3 py-2"
+                />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span className="text-fg-muted">Organization</span>
+                <input
+                  type="text"
+                  name="organizationId"
+                  required
+                  placeholder="Organization identifier"
+                  className="border-line w-full rounded-md border px-3 py-2"
+                />
+              </label>
+              {error ? (
+                <p role="alert" className="text-sm text-red-600">
+                  {error}
+                </p>
+              ) : null}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="bg-foreground text-background w-full rounded-md px-3 py-2 font-medium disabled:opacity-60"
+              >
+                {submitting ? 'Signing in…' : 'Sign in'}
+              </button>
+            </fieldset>
+          </form>
+        ) : null}
       </div>
     </AuthPageShell>
   )

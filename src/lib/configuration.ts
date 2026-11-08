@@ -8,6 +8,14 @@ export function isLocalIdentity(): boolean {
   return provider === 'local'
 }
 
+/** Community can delegate sign-in to an OpenID Connect provider; sessions stay local. */
+export function isOidcAuth(): boolean {
+  const provider = process.env.AUTH_PROVIDER?.trim() || 'local'
+  if (provider !== 'local' && provider !== 'oidc')
+    throw new Error('AUTH_PROVIDER must be local or oidc.')
+  return provider === 'oidc' && isLocalIdentity()
+}
+
 export function projectsApiUrl(): string {
   const value =
     process.env.PROJECTS_API_URL?.trim() ||

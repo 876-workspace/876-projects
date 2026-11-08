@@ -12,7 +12,8 @@ import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { EmbeddedAuth } from './_components/embedded-auth.js'
 import { Auth } from './_components/auth.js'
 
-import { isLocalIdentity } from '@/lib/configuration'
+import { fetchAuthMethods, type AuthMethod } from '@876/projects/auth'
+import { isLocalIdentity, projectsApiUrl } from '@/lib/configuration'
 
 export const metadata: Metadata = {
   title: 'Sign in',
@@ -41,8 +42,16 @@ export default async function LoginPage({
   if (isSignedSession(session) && (await isAccountUsable(session.user.id)))
     redirect(returnTo)
 
+  // A failed discovery must not lock everyone out: password sign-in remains.
+  const methods: AuthMethod[] = isLocalIdentity()
+    ? await fetchAuthMethods({
+        baseUrl: projectsApiUrl(),
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => [{ kind: 'password' } as const])
+    : []
+
   return isLocalIdentity() ? (
-    <Auth returnTo={returnTo} authError={authError} />
+    <Auth returnTo={returnTo} authError={authError} methods={methods} />
   ) : (
     <EmbeddedAuth returnTo={returnTo} authError={authError} />
   )
