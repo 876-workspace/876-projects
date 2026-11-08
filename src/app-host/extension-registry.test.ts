@@ -6,6 +6,7 @@ import {
   hostedProjectPageHref,
   mergeNavigation,
   resolveHostedProjectTabs,
+  resolveHostedRedirect,
   validateHostedSlots,
 } from './extension-registry'
 import type { HostedPage } from './extension-types'
@@ -195,5 +196,72 @@ describe('resolveHostedProjectTabs', () => {
     expect(hostedProjectPageHref('p1', 'mod-x', 'a')).toBe(
       '/projects/p1/x/mod-x/a'
     )
+  })
+})
+
+describe('hosted redirects', () => {
+  const page = (
+    over: Partial<import('./extension-types').HostedPage>
+  ): import('./extension-types').HostedPage => ({
+    module: 'time-tracking',
+    scope: 'organization',
+    title: 'Time',
+    load: async () => ({ default: () => null }),
+    ...over,
+  })
+
+  it('resolves only declared, allow-listed sources', () => {
+    const pages = [
+      page({
+        redirects: [
+          { from: '/time' },
+          { from: '/time/approvals', segment: 'approvals' },
+        ],
+      }),
+      page({
+        scope: 'project',
+        redirects: [{ from: '/projects/:id/time' }],
+      }),
+    ]
+    expect(resolveHostedRedirect(pages, '/time')).toBe('/x/time-tracking')
+    expect(resolveHostedRedirect(pages, '/time/approvals')).toBe(
+      '/x/time-tracking/approvals'
+    )
+    expect(resolveHostedRedirect(pages, '/projects/:id/time', 'prj 1')).toBe(
+      '/projects/prj%201/x/time-tracking'
+    )
+    expect(resolveHostedRedirect(pages, '/projects/:id/time')).toBeUndefined()
+    expect(
+      resolveHostedRedirect(pages, '/reports/budget-variance')
+    ).toBeUndefined()
+  })
+
+  it('does nothing when no hosted page is registered (Community)', () => {
+    expect(resolveHostedRedirect([], '/time')).toBeUndefined()
+    expect(resolveHostedRedirect([page({})], '/time')).toBeUndefined()
+  })
+
+  it('rejects sources outside the allow-list or for another module', () => {
+    const slots = (p: import('./extension-types').HostedPage) => ({
+      pages: [p],
+      navigation: [],
+      projectTabs: [],
+    })
+    expect(() =>
+      validateHostedSlots(slots(page({ redirects: [{ from: '/settings' }] })))
+    ).toThrow(/allow-list/)
+    expect(() =>
+      validateHostedSlots(
+        slots(page({ module: 'other', redirects: [{ from: '/time' }] }))
+      )
+    ).toThrow(/allow-list/)
+    expect(() =>
+      validateHostedSlots(
+        slots(page({ redirects: [{ from: '/time', segment: '../evil' }] }))
+      )
+    ).toThrow(/invalid segment/)
+    expect(() =>
+      validateHostedSlots(slots(page({ redirects: [{ from: '/time' }] })))
+    ).not.toThrow()
   })
 })

@@ -14,6 +14,7 @@ const helpers: ExtensionRouterHelpers = {
   authorizeProjectsScope: vi.fn(),
   requireModules: vi.fn(),
   createRouter: () => Router({ mergeParams: true }),
+  portalHost: {} as ExtensionRouterHelpers['portalHost'],
 }
 
 const hello = (module: string) => ({
@@ -125,5 +126,39 @@ describe('mountApiExtensions', () => {
           .set('x-test-key', 'ok')
       ).status
     ).toBe(404)
+  })
+})
+
+describe('portal host port', () => {
+  it('passes helpers.portalHost to the default-mounted routers', async () => {
+    const { createPortalHost } = await import('./portal-host.js')
+    const host = createPortalHost()
+    expect(Object.keys(host).sort()).toEqual([
+      'attachments',
+      'automation',
+      'collaboration',
+      'comments',
+      'discussions',
+      'goalDetails',
+      'issues',
+      'workStructure',
+    ])
+    const seen = vi.fn()
+    const { app } = build({
+      apiRouters: [],
+      publicRouters: [
+        {
+          module: 'portal-probe',
+          create: (h) => {
+            seen(h.portalHost)
+            return h.createRouter()
+          },
+        },
+      ],
+      guidanceSources: [],
+      jobs: [],
+    })
+    expect(app).toBeDefined()
+    expect(seen).toHaveBeenCalledWith(helpers.portalHost)
   })
 })

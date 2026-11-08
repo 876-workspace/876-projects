@@ -1,6 +1,7 @@
 import type { RequestHandler, Router } from 'express'
 import type { GuidanceEntry } from '@876/projects/guidance'
 import type { requireModules } from '../http/module-access.js'
+import type { PortalHost } from './portal-host.js'
 import type { authorizeProjectsScope } from '../http/scoped-auth.js'
 
 /**
@@ -31,7 +32,14 @@ export type ExtensionRouterHelpers = {
    * importing Express, so the extension never carries its own copy.
    */
   createRouter(): Router
+  /**
+   * Community services the hosted Client Portal router reads through (issues,
+   * goals, comments, discussions, attachment links, activity, notifications).
+   */
+  portalHost: PortalHost
 }
+
+export type { PortalHost } from './portal-host.js'
 
 export type ApiRouterExtension = {
   /** Mount key; see `isExtensionModuleKey`. */

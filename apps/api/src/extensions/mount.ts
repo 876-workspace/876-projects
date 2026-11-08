@@ -3,6 +3,7 @@ import { assertExtensionModuleKey } from '@876/projects/extensions'
 import { requireInternalKey } from '../http/internal-auth.js'
 import { requireModules } from '../http/module-access.js'
 import { authorizeProjectsScope } from '../http/scoped-auth.js'
+import { createPortalHost } from './portal-host.js'
 import { apiExtensions } from './manifest.js'
 import type { ApiExtensions, ExtensionRouterHelpers } from './types.js'
 
@@ -11,6 +12,7 @@ const defaultHelpers: ExtensionRouterHelpers = {
   authorizeProjectsScope,
   requireModules,
   createRouter: () => Router({ mergeParams: true }),
+  portalHost: createPortalHost(),
 }
 
 function uniqueModules(

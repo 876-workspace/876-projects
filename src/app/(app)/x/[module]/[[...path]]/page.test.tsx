@@ -12,6 +12,16 @@ vi.mock('next/navigation', () => ({ notFound: mocks.notFound }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.requireAppAccess,
 }))
+const common = vi.hoisted(() => ({
+  organizationId: 'org_1',
+  userId: 'usr_1',
+  actorMembershipId: 'mem_1',
+  searchParams: { q: 'x' },
+  client: { marker: true },
+}))
+vi.mock('@/app-host/hosted-page-props', () => ({
+  resolveHostedPageProps: vi.fn(async () => common),
+}))
 vi.mock('@/app-host/hosted-slots', () => ({
   hostedSlots: {
     get pages() {
@@ -22,6 +32,7 @@ vi.mock('@/app-host/hosted-slots', () => ({
 
 import HostedModulePage, { generateMetadata } from './page'
 
+const sp = Promise.resolve({ q: 'x' })
 const params = (module: string, path?: string[]) =>
   Promise.resolve({ module, path })
 
@@ -34,7 +45,7 @@ describe('/x/[module] catch-all', () => {
 
   it('404s for every module when nothing is registered (Community)', async () => {
     await expect(
-      HostedModulePage({ params: params('anything') })
+      HostedModulePage({ params: params('anything'), searchParams: sp })
     ).rejects.toThrow('NEXT_NOT_FOUND')
     expect(mocks.notFound).toHaveBeenCalledOnce()
     expect(mocks.requireAppAccess).not.toHaveBeenCalled()
@@ -50,11 +61,14 @@ describe('/x/[module] catch-all', () => {
       },
     ]
     await expect(
-      HostedModulePage({ params: params('fixture') })
+      HostedModulePage({ params: params('fixture'), searchParams: sp })
     ).rejects.toThrow('NEXT_NOT_FOUND')
-    await expect(HostedModulePage({ params: params('other') })).rejects.toThrow(
-      'NEXT_NOT_FOUND'
-    )
+    await expect(
+      HostedModulePage({
+        params: params('other'),
+        searchParams: sp,
+      })
+    ).rejects.toThrow('NEXT_NOT_FOUND')
   })
 
   it('checks access with the page requirement, then renders with the sub-path', async () => {
@@ -70,13 +84,14 @@ describe('/x/[module] catch-all', () => {
     ]
     const element = (await HostedModulePage({
       params: params('fixture', ['a', 'b']),
+      searchParams: sp,
     })) as { type: unknown; props: unknown }
     expect(mocks.requireAppAccess).toHaveBeenCalledWith({
       module: 'fixture-module',
       permission: 'fixture.view',
     })
     expect(element.type).toBe(Component)
-    expect(element.props).toEqual({ path: ['a', 'b'] })
+    expect(element.props).toEqual({ path: ['a', 'b'], ...common })
   })
 
   it('does not load the page when access is denied', async () => {
@@ -86,7 +101,7 @@ describe('/x/[module] catch-all', () => {
     ]
     mocks.requireAppAccess.mockRejectedValue(new Error('NEXT_REDIRECT'))
     await expect(
-      HostedModulePage({ params: params('fixture') })
+      HostedModulePage({ params: params('fixture'), searchParams: sp })
     ).rejects.toThrow('NEXT_REDIRECT')
     expect(load).not.toHaveBeenCalled()
   })

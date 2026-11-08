@@ -1,6 +1,7 @@
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -25,6 +26,7 @@ type Props = {
 }
 
 export default async function TimePage({ searchParams }: Props) {
+  redirectToHostedPage('/time', { searchParams: await searchParams })
   const access = await requireAppAccess({
     module: 'time-tracking',
     permission: 'projects.view',

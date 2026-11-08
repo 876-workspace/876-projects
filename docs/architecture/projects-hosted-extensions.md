@@ -66,12 +66,31 @@ same `navRequirementPasses` gate as built-in items. The registry is validated
 when `src/app-host/hosted-slots.ts` loads, so a malformed hosted entry fails
 the build or boot rather than a request.
 
+### Legacy URL redirects
+
+A `HostedPage` may declare `redirects: [{ from, segment? }]`. `from` must be one
+of the reviewed sources in `HOSTED_REDIRECT_SOURCES`
+(`src/app-host/extension-registry.ts`), each tied to one scope and module:
+`/time`, `/time/approvals` and `/projects/:id/time` to `time-tracking`;
+`/projects/:id/finance` and `/reports/budget-variance` to `project-finance`.
+The target is always the declaring page, so it is a registered `/x/` page by
+construction, and `validateHostedSlots` rejects any other source. The legacy
+route segments call `redirectToHostedPage` (`src/app-host/hosted-redirect.ts`)
+before their access check, keeping the query string. This was chosen over
+`next.config.ts` redirects because those are fixed at config load and cannot
+see which hosted pages are registered. Community-only builds register none, so
+the legacy routes stay until they are removed.
+
 ### API routers
 
 Routers receive `ExtensionRouterHelpers`: `requireInternalKey`,
 `authorizeProjectsScope` and `createRouter()` (an Express router that can read
 `:organizationId`), so the extension never imports API internals or carries
-its own Express. Module keys must match `^[a-z][a-z0-9-]{1,39}$` and be
+its own Express. `portalHost` is a typed `PortalHost` port (issues, goals,
+goal and issue comments, discussions, attachment links, activity,
+notification records) implemented over the Community services in
+`apps/api/src/extensions/portal-host.ts`, for the hosted Client Portal.
+Module keys must match `^[a-z][a-z0-9-]{1,39}$` and be
 unique. With the Community manifest nothing is mounted and no extra route is
 reachable.
 

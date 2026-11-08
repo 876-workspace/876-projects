@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
+import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { TimesheetApprovalsData } from '@/features/time/components/approvals-data'
 import {
@@ -14,6 +15,7 @@ import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
 export const metadata: Metadata = { title: 'Time approvals' }
 
 export default async function TimeApprovalsPage() {
+  redirectToHostedPage('/time/approvals')
   await requireAppAccess({ module: 'time-tracking', permission: 'projects.edit' })
   const { orgId, userId } = await requireProjectsContext()
 

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
+import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { BudgetVarianceData } from '@/features/reports/components/budget-variance-data'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
@@ -24,6 +25,9 @@ type Props = {
 export default async function BudgetVarianceReportPage({
   searchParams,
 }: Props) {
+  redirectToHostedPage('/reports/budget-variance', {
+    searchParams: await searchParams,
+  })
   await requireAppAccess({
     module: ['reports', 'project-finance', 'time-tracking'],
     permission: 'projects.view',
