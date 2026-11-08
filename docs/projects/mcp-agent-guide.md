@@ -145,3 +145,33 @@ Publish through the existing Docs review/publication path.
 The MCP server stamps its git commit at build time (`mcp/tsup.config.ts` and `dist/.build-revision`) and sends `x-projects-client: projects-mcp/0.1.0+<sha>`, `x-projects-client-revision`, and `x-projects-client-contract` on every API request through the SDK transport. When the API is configured with a minimum supported client contract or revision (`PROJECTS_MIN_CLIENT_CONTRACT` / `PROJECTS_MIN_CLIENT_REVISION`), requests from older clients receive HTTP 426 (`projects/client-outdated`) with `{ minimum, received }`; requests without client headers are never blocked. The MCP server maps both `projects/client-outdated` and response schema-parse failures (`projects/invalid-response`) to an actionable tool error (`This MCP build is older than the Projects API; rebuild or update.`).
 
 `scripts/876-projects-mcp` builds from a clean checkout (`PROJECTS_MCP_SOURCE` or `PROJECTS_MCP_CHECKOUT`, or `~/.cache/876-projects-mcp/checkout`), records the built commit in `dist/.build-revision` and `.mcp-builds/current/REVISION`, and rebuilds automatically when the checkout's `HEAD` advances. Run `eight76 mcp doctor` or `876-projects-mcp --doctor` to compare the built MCP revision against the checkout's `origin/main` and the API's advertised minimum contract.
+
+## Live guidance, notices and troubleshooting cards
+
+The MCP starts with a short charter and reads everything else from the Projects
+API, so published guidance reaches a running session without a restart.
+
+- **Refresh.** On the first tool call, and then at most once every 60 seconds while
+  tools are being called, the MCP reads the organization's guidance version
+  (`GET /v1/organizations/:id/guidance/version`). There are no timers, so an idle
+  MCP makes no requests. When the version has advanced it drops its resolution
+  and body caches and re-resolves.
+- **Update notice.** If applicable guidance changed, the next tool result gets one
+  extra line: `Guidance updated: <slugs>. Call guidance_get(<slug>) to read.` It is
+  shown once per change. A version change that does not alter applicable guidance
+  shows nothing.
+- **Troubleshooting cards.** When a tool fails, the MCP resolves guidance for the
+  tool name and error code and appends at most one matching card per session and
+  artifact revision, as `Guidance: <summary> <rules>`. The original error text,
+  code and `structuredContent.error` are unchanged. The failure class
+  (`invalid-input`, `unauthorized`, `unavailable`, `missing-context`,
+  `client-outdated`, `server-error`) is recorded in the result `_meta`
+  under `projects/failure`.
+- **Degraded mode.** If the version or resolution cannot be read, the MCP keeps the
+  charter and appends once per session: `Guidance could not be verified; using
+bundled defaults.` It never reports an update it did not observe, and a cached
+  body is only used after a fresh server resolution for the same organization.
+- **Limits.** Caches are bounded (200 entries) and keyed by API URL and
+  organization. Guidance cannot change tool schemas, permissions or authorization.
+
+Implementation: `mcp/src/live-guidance.ts`, wired in `mcp/src/server.ts`.
