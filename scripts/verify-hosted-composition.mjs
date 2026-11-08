@@ -76,3 +76,23 @@ run('pnpm', ['build:next'], { PROJECTS_EXTENSIONS_ENTRY: fixture })
 if (!grepBuiltOutput(join(nextDir, 'server')))
   throw new Error('Marker not found in the hosted build output.')
 console.log('Hosted build compiled the private extension surface.')
+
+// Dev mode: `next dev` runs Turbopack, so the config must alias the same entry.
+const devFixture = join(root, 'scripts/fixtures/dev-extensions-entry.tsx')
+const devAlias = (entry) => {
+  const script =
+    "import('./next.config.ts').then(m => console.log(JSON.stringify(m.default.turbopack?.resolveAlias ?? null)))"
+  const out = execFileSync('pnpm', ['exec', 'tsx', '-e', script], {
+    cwd: root,
+    env: { ...process.env, PROJECTS_EXTENSIONS_ENTRY: entry },
+    encoding: 'utf8',
+    timeout: 120_000,
+  })
+  return JSON.parse(out.trim().split('\n').pop())
+}
+console.log('Dev web (Turbopack alias)...')
+if (devAlias('')?.['@/app-host/extensions'])
+  throw new Error('Community dev config aliases the extensions entry.')
+if (devAlias(devFixture)?.['@/app-host/extensions'] !== devFixture)
+  throw new Error('Hosted dev config does not alias the extensions entry.')
+console.log('Dev web aliases the private extension entry like the build.')

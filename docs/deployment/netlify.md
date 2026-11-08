@@ -24,3 +24,13 @@ plan's 300 monthly credits; draft deploys cost none.
 - Migrations and seeds run with `pnpm build:api:deployment` against the production
   database URLs; back up first.
 - DNS for `*.87six.dev` is on Cloudflare, as DNS-only CNAMEs to `<site>.netlify.app`.
+
+## Provider selectors
+
+Projects Community defaults every provider selector to `local` when unset, so a
+hosted site that omits one silently runs local providers. Set these explicitly
+on both the web site and the API site (full list in
+`deploy/876-hosted.env.example`): `IDENTITY_PROVIDER`, `ENTITLEMENTS_PROVIDER`,
+`FLAGS_PROVIDER`, `STORAGE_PROVIDER`, `BILLING_PROVIDER`, `WORK_PROVIDER` and
+`TIME_PROVIDER`, each `876`. Production values are set by the orchestrator, not
+by workers.

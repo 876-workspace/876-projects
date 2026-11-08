@@ -1,19 +1,24 @@
 import { defineConfig } from 'tsup'
-import { resolve } from 'node:path'
+import {
+  hostedEntry,
+  HOSTED_COMPOSE_SPECIFIER,
+  isHostedComposeImport,
+} from '../../scripts/hosted-substitution-rule.mjs'
 import type { Plugin } from 'esbuild'
 
-const hostedProvidersEntry = process.env.PROJECTS_PROVIDERS_ENTRY?.trim()
+const hostedProvidersEntry = hostedEntry('PROJECTS_PROVIDERS_ENTRY')
 
 const hostedComposeSubstitution: Plugin = {
   name: 'hosted-compose-substitution',
   setup(build) {
     if (!hostedProvidersEntry) return
-    const target = resolve(process.cwd(), hostedProvidersEntry)
     // A hosted distribution substitutes the bundled hosted providers with
     // its private implementation at build time. Source never references
     // the private module; this resolver performs the substitution.
-    build.onResolve({ filter: /^\.\/hosted-compose(\.js)?$/ }, (args) =>
-      args.importer.includes('/providers/index.') ? { path: target } : undefined
+    build.onResolve({ filter: HOSTED_COMPOSE_SPECIFIER }, (args) =>
+      isHostedComposeImport(args.path, args.importer)
+        ? { path: hostedProvidersEntry }
+        : undefined
     )
   },
 }

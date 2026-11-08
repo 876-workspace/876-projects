@@ -15,6 +15,16 @@ Copy `.env.example` to an ignored root environment file for the web host and
 including `API_URL`, belong only to the API. The web, MCP, and CLI use
 `PROJECTS_API_URL`. Keep service keys out of browser code.
 
+Unset provider selectors are `local`; hosted deployments set `876` explicitly
+(`deploy/876-hosted.env.example`). A hosted distribution substitutes private
+modules with `PROJECTS_EXTENSIONS_ENTRY` (web) and `PROJECTS_PROVIDERS_ENTRY`
+(API). Both apply identically in `pnpm dev:web`/`pnpm dev:api` and the builds:
+the web uses `turbopack.resolveAlias` in dev and a webpack plugin in
+`next build`; the API dev script registers a Node loader
+(`apps/api/scripts/hosted-providers-loader.mjs`) that shares its matching rule
+(`scripts/hosted-substitution-rule.mjs`) with the tsup plugin. Entry paths
+resolve against the working directory.
+
 The TypeScript API/MCP commands select the `projects-source` export condition.
 Web development builds the SDK before starting Turbopack; rebuild the SDK after
 editing its source during a running web development session.
