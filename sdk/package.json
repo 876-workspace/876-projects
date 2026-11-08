@@ -10,6 +10,12 @@
   },
   "sideEffects": false,
   "exports": {
+    "./agent-daemon": {
+      "projects-source": "./src/agent-daemon/index.ts",
+      "types": "./dist/agent-daemon/index.d.ts",
+      "import": "./dist/agent-daemon/index.js",
+      "default": "./dist/agent-daemon/index.js"
+    },
     "./agent-lineage": {
       "projects-source": "./src/agent-lineage.ts",
       "types": "./dist/agent-lineage.d.ts",

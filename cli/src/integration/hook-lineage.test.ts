@@ -6,6 +6,7 @@ import { runHook } from './hook-run.js'
 import { readPidEntry } from '@876/projects/agent-lineage'
 import { readState, writeState } from '@876/projects/agent-session-state'
 import { createHookClient, type HookSessionApi } from './hook-client.js'
+import { runDaemon } from '../daemon/index.js'
 
 vi.mock('@876/projects/agent-lineage', async (original) => ({
   ...(await original<object>()),
@@ -216,4 +217,37 @@ it('submits a synthetic recovery report when a child ends without a report', asy
       title: 'Recovery report (synthetic): session ended without a report',
     })
   )
+})
+it('leaves the recovery report to the daemon while it watches the session', async () => {
+  const deps = await setup()
+  const env = {
+    ...deps.env,
+    PROJECTS_DAEMON: '',
+    PROJECTS_DAEMON_DIR: join(deps.homeDir, 'daemon'),
+  }
+  const daemon = await runDaemon({
+    homeDir: deps.homeDir,
+    env,
+    version: 'test',
+    api: () => null,
+  })
+  try {
+    const hookDeps = { ...deps, env }
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      '{"session_id":"child"}',
+      hookDeps
+    )
+    await runHook(
+      'claude-code',
+      'SessionEnd',
+      '{"session_id":"child"}',
+      hookDeps
+    )
+    expect(deps.api.recover).not.toHaveBeenCalled()
+    expect(deps.api.end).toHaveBeenCalled()
+  } finally {
+    await daemon?.stop()
+  }
 })

@@ -20,12 +20,8 @@ export type {
   SyncOptions,
   SyncSummary,
 } from './sync.js'
-export {
-  buildChildEnv,
-  defaultSpawn,
-  launchAgent,
-  runLaunchPreflight,
-} from './launch.js'
+export { buildChildEnv } from './daemon/child-env.js'
+export { defaultSpawn, launchAgent, runLaunchPreflight } from './launch.js'
 export type {
   LaunchOutcome,
   LaunchRequest,
@@ -66,4 +62,4 @@ export type {
   ConnectTokens,
   CredentialFile,
 } from './integration/credentials.js'
-export { createConnectServiceCredential } from './integration/hook-client.js'
+export { createConnectServiceCredential } from './integration/credentials.js'

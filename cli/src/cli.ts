@@ -45,6 +45,12 @@ import {
 } from './dispatch-supervisor.js'
 import { findBinary } from './harnesses/shared.js'
 import { resolveAutoRoute } from './auto-routing.js'
+import {
+  commandCancel,
+  commandChildren,
+  commandDaemon,
+  commandWait,
+} from './daemon/commands.js'
 
 async function resolveHostRoute(
   env: HostEnvironment,
@@ -238,7 +244,9 @@ async function commandDoctor(
   if (buildCurrency.builtRevision || buildCurrency.stale) {
     out.log(
       `MCP build: revision ${buildCurrency.builtRevision ?? 'unknown'}${
-        buildCurrency.originMain ? ` (origin/main ${buildCurrency.originMain})` : ''
+        buildCurrency.originMain
+          ? ` (origin/main ${buildCurrency.originMain})`
+          : ''
       }${
         buildCurrency.minClientContract !== null
           ? ` (API min contract ${buildCurrency.minClientContract})`
@@ -354,7 +362,9 @@ async function commandEnsure(
 }
 
 function usage(out: CliOutput): number {
-  out.log('Usage: eight76 <login|connect|setup|doctor|hook|mcp|agent>')
+  out.log(
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|agent|daemon|wait|children|cancel>'
+  )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
@@ -365,6 +375,10 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 agent dispatch --run <id> --parent-execution <id> [--profile alias=model]'
   )
+  out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
+  out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
+  out.log('       eight76 children [--parent <id>] [--json]')
+  out.log('       eight76 cancel <executionId> [--reason <text>]')
   return 2
 }
 
@@ -978,6 +992,20 @@ export async function runCli(
       env,
       defaultIo((m) => out.log(m))
     )
+  if (group === 'daemon')
+    return commandDaemon(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  if (group === 'wait' || group === 'children' || group === 'cancel') {
+    const args = [command, ...rest].filter((a): a is string => a !== undefined)
+    return group === 'wait'
+      ? commandWait(env, out, args)
+      : group === 'children'
+        ? commandChildren(env, out, args)
+        : commandCancel(env, out, args)
+  }
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)
   if (group === 'agent' && command === 'delegate')

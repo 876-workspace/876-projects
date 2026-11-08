@@ -66,6 +66,7 @@
     "./work-item-icons"
   ],
   "nodeUtilities": [
+    "./agent-daemon",
     "./agent-session-state",
     "./agent-tools/build-provenance",
     "./doc-generators",

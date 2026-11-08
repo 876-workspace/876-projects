@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { defineConfig } from 'tsup'
+import { defineConfig, type Options } from 'tsup'
 
 const pkg = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
@@ -17,8 +17,7 @@ function buildCommit(): string {
   }
 }
 
-export default defineConfig({
-  entry: ['src/cli.ts', 'src/index.ts'],
+const base = {
   // `pnpm agent-tools:build` sets AGENT_TOOLS_DTS=0: the declaration step needs
   // over 2 GB and the CLI bundle's types are only needed when publishing.
   dts: process.env.AGENT_TOOLS_DTS !== '0',
@@ -45,4 +44,16 @@ export default defineConfig({
   banner: {
     js: '#!/usr/bin/env node',
   },
-})
+} satisfies Options
+
+export default defineConfig([
+  { ...base, entry: { cli: 'src/cli.ts', index: 'src/index.ts' } },
+  // The always-on daemon is its own self-contained bundle: sharing chunks with
+  // the CLI would load every Projects resource module into its memory.
+  {
+    ...base,
+    entry: { daemon: 'src/daemon/main.ts' },
+    splitting: false,
+    dts: false,
+  },
+])

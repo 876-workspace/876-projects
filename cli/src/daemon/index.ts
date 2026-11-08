@@ -1,0 +1,163 @@
+import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
+import { hostname } from 'node:os'
+import { dirname } from 'node:path'
+
+import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
+
+import { resolveDaemonApi, type DaemonApi } from './api.js'
+import { Engine, type EngineOptions } from './engine.js'
+import { Journal } from './journal.js'
+import { acquireLock } from './lock.js'
+import { Outbox } from './outbox.js'
+import { clampWait, startServer, RequestError } from './server.js'
+
+const LOG_ROTATE_BYTES = 5 * 1024 * 1024
+const LOG_KEPT = 2
+
+/** Appends to `daemon.log`, rotating at 5 MB and keeping two old files. */
+export function createLogger(file: string, now: () => number = Date.now) {
+  return async (message: string) => {
+    try {
+      await mkdir(dirname(file), { recursive: true, mode: 0o700 })
+      const size = await stat(file).then(
+        (info) => info.size,
+        () => 0
+      )
+      if (size > LOG_ROTATE_BYTES) {
+        for (let index = LOG_KEPT; index > 1; index--)
+          await rename(`${file}.${index - 1}`, `${file}.${index}`).catch(
+            () => undefined
+          )
+        await rename(file, `${file}.1`)
+      }
+      await appendFile(file, `${new Date(now()).toISOString()} ${message}\n`, {
+        mode: 0o600,
+      })
+    } catch {
+      /* Logging must never take the daemon down. */
+    }
+  }
+}
+
+export type RunDaemonOptions = {
+  homeDir: string
+  env?: Record<string, string | undefined>
+  version: string
+  /** Defaults to the stored credentials; tests inject a fake. */
+  api?: () => DaemonApi | null
+  timing?: EngineOptions['timing']
+  readMeminfo?: EngineOptions['readMeminfo']
+}
+export type RunningDaemon = {
+  /** Resolves once the daemon has stopped (shutdown request or `stop()`). */
+  stopped: Promise<void>
+  stop(): Promise<void>
+}
+
+/**
+ * Runs the daemon in this process. Returns null when another instance holds
+ * the lock, so a second `daemon run` exits 0 without doing anything.
+ */
+export async function runDaemon(
+  options: RunDaemonOptions
+): Promise<RunningDaemon | null> {
+  const paths = daemonPaths(options.homeDir, options.env)
+  await mkdir(paths.runs, { recursive: true, mode: 0o700 })
+  if (!(await acquireLock(paths.lock))) return null
+  const log = createLogger(paths.log)
+  const startedAt = Date.now()
+  const hostId = hostname()
+  const stored = options.api ? null : await resolveDaemonApi(options.homeDir)
+  const api = options.api ?? (() => stored)
+  const journal = new Journal(paths)
+  const outbox = new Outbox(
+    paths.outbox,
+    async (op) =>
+      (await api())?.deliver(op) ?? {
+        ok: false,
+        retry: true,
+        message: 'No Projects credentials.',
+      },
+    {
+      now: Date.now,
+      warn: (message) => void log(`warning: ${message}`),
+      onError: (message) => {
+        if (message && message !== lastApiError)
+          void journal.append([
+            { ts: Date.now(), type: 'sync.failed', message },
+          ])
+        lastApiError = message
+      },
+      onDelivered: (op, result) =>
+        void running.onDelivered(op, { ok: true, ...result }),
+    }
+  )
+  let lastApiError: string | null = null
+  await outbox.load()
+  const running = new Engine({
+    homeDir: options.homeDir,
+    paths,
+    hostId,
+    state: await journal.load(),
+    journal,
+    outbox,
+    api,
+    log: (message) => void log(message),
+    timing: options.timing,
+    readMeminfo: options.readMeminfo,
+  })
+  let finish!: () => void
+  const stopped = new Promise<void>((resolve) => (finish = resolve))
+  const stop = async () => {
+    running.stop()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+    await rm(paths.socket, { force: true })
+    await rm(paths.lock, { force: true })
+    finish()
+  }
+  const server = await startServer(paths.socket, {
+    ping: async () => ({
+      version: options.version,
+      protocol: DAEMON_PROTOCOL,
+      pid: process.pid,
+      startedAt,
+    }),
+    status: async () => ({
+      processes: running.processes(),
+      outboxDepth: outbox.depth,
+      lastApiError,
+      memoryRssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
+    }),
+    'watch.register': async (params) => {
+      await running.register(params)
+      return { watching: true }
+    },
+    launch: (params) => {
+      if (!params.executionId || !params.command?.length || !params.cwd)
+        throw new RequestError(
+          'bad-request',
+          'launch needs executionId, command and cwd.'
+        )
+      return running.launch(params)
+    },
+    cancel: async (params) => ({
+      cancelled: await running.cancel(params.executionId, params.reason),
+    }),
+    children: async (params) => ({
+      children: await running.childrenOf(params),
+    }),
+    'events.next': async (params) => ({
+      event: await running.nextEvent({
+        ...params,
+        timeoutMs: clampWait(params.timeoutMs),
+      }),
+    }),
+    shutdown: async () => {
+      setImmediate(() => void stop())
+      return { stopping: true }
+    },
+  })
+  await running.start()
+  await log(`daemon ${options.version} started, pid ${process.pid}`)
+  return { stopped, stop }
+}

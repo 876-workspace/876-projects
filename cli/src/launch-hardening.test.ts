@@ -10,8 +10,8 @@ import {
   exitCause,
   OUTPUT_TAIL_CHARS,
   probeProjectsMcp,
-  redactSecrets,
 } from './launch.js'
+import { redactSecrets } from './daemon/redact.js'
 
 const host = { pathDirs: [], pathSeparator: ':' } as unknown as HostEnvironment
 let dir: string

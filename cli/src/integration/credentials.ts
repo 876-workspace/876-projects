@@ -2,6 +2,8 @@ import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { createProjectsServiceCredential } from '@876/projects'
+import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
+import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import {
   DEFAULT_CLIENT_ID,
@@ -108,7 +110,9 @@ function parseConnectTokens(value: unknown): ConnectTokens | null {
   if (typeof expiresAt !== 'number' || !Number.isFinite(expiresAt)) return null
   return {
     accessToken,
-    ...(str(value, 'refreshToken') ? { refreshToken: str(value, 'refreshToken') } : {}),
+    ...(str(value, 'refreshToken')
+      ? { refreshToken: str(value, 'refreshToken') }
+      : {}),
     tokenType: str(value, 'tokenType') ?? 'Bearer',
     ...(str(value, 'scope') ? { scope: str(value, 'scope') } : {}),
     expiresAt,
@@ -158,7 +162,9 @@ export async function readCredentialsFile(
   homeDir: string
 ): Promise<CredentialFile | null> {
   try {
-    const raw: unknown = JSON.parse(await readFile(credentialsPath(homeDir), 'utf8'))
+    const raw: unknown = JSON.parse(
+      await readFile(credentialsPath(homeDir), 'utf8')
+    )
     if (!isRecord(raw)) return null
     const legacy = await readCredentials(homeDir)
     const version = raw.version === 2 ? 2 : 1
@@ -216,7 +222,9 @@ export async function writeConnectCredentials(
     content[key] = value
   content.version = 2
   content.connect = { ...session, tokens: { ...session.tokens } }
-  await writeFile(path, `${JSON.stringify(content, null, 2)}\n`, { mode: 0o600 })
+  await writeFile(path, `${JSON.stringify(content, null, 2)}\n`, {
+    mode: 0o600,
+  })
   await chmod(path, 0o600)
   return path
 }
@@ -255,12 +263,7 @@ export async function readConnectAccessToken(
   try {
     const tokenEndpoint = session.tokenEndpoint
       ? { tokenEndpoint: session.tokenEndpoint }
-      : (
-          await discoverConnectEndpoints(
-            session.origin,
-            fetchImpl
-          )
-        ).endpoints
+      : (await discoverConnectEndpoints(session.origin, fetchImpl)).endpoints
     const tokenSet = await refreshTokens(
       {
         endpoints: tokenEndpoint,
@@ -276,7 +279,9 @@ export async function readConnectAccessToken(
       tokens: {
         ...session.tokens,
         accessToken: tokenSet.accessToken,
-        ...(tokenSet.refreshToken ? { refreshToken: tokenSet.refreshToken } : {}),
+        ...(tokenSet.refreshToken
+          ? { refreshToken: tokenSet.refreshToken }
+          : {}),
         expiresAt: tokenSet.expiresAt,
       },
     }
@@ -286,7 +291,6 @@ export async function readConnectAccessToken(
     return null
   }
 }
-
 
 /** Validate a platform key by performing the service-token exchange. */
 export async function validatePlatformKey(
@@ -320,5 +324,24 @@ export async function validatePlatformKey(
       ok: false,
       error: error instanceof Error ? error.message : 'token exchange failed',
     }
+  }
+}
+
+/** Rejection shape for connect sessions whose access token cannot be read. */
+const CONNECT_CREDENTIAL_ERROR = {
+  code: 'service-auth/credential-rejected',
+  message: '876 connect session is missing or cannot be refreshed',
+}
+
+/** Credential carrying a per-user per-device connect access token. */
+export function createConnectServiceCredential(
+  release: () => Promise<string | null>
+): ServiceCredential {
+  return {
+    async headersFor() {
+      const token = await release()
+      if (!token) return { data: null, error: { ...CONNECT_CREDENTIAL_ERROR } }
+      return { data: { [SERVICE_TOKEN_HEADER]: token }, error: null }
+    },
   }
 }

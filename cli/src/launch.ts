@@ -28,6 +28,8 @@ import { discoverHarnesses } from './harnesses/index.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { syncHarness } from './sync.js'
 import { buildOtlpEnv, describeHarnessTelemetry } from './telemetry.js'
+import { redactSecrets } from './daemon/redact.js'
+import { buildChildEnv } from './daemon/child-env.js'
 
 /**
  * Default time a launched worker has to show activity (`connected`) to the
@@ -136,23 +138,6 @@ export async function probeHarnessVersion(
   } catch {
     return null
   }
-}
-
-/** Remove secret-looking material from text before it is shown or stored. */
-export function redactSecrets(
-  text: string,
-  secretValues: Iterable<string> = []
-): string {
-  let out = text
-  for (const value of secretValues) {
-    if (value && value.length >= 6) out = out.split(value).join('[redacted]')
-  }
-  return out
-    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi, '$1[redacted]')
-    .replace(
-      /((?:token|secret|password|credential|api[_-]?key)[A-Za-z0-9_]*["']?\s*[:=]\s*["']?)[^\s"',;]{6,}/gi,
-      '$1[redacted]'
-    )
 }
 
 /**
@@ -386,71 +371,6 @@ export function forwardCodexMcpEnv(
     `mcp_servers.${PROJECTS_MCP_SERVER_NAME}.env_vars=[${list}]`,
     ...command.slice(1),
   ]
-}
-
-/** Orchestrator-side secrets that must never reach a child environment. */
-export const STRIPPED_ORCHESTRATOR_VARS = [
-  'API_876_SECRET_KEY',
-  'PROJECTS_INTERNAL_KEY',
-] as const
-
-/** Child-scoped vars the launcher owns; stale values are never inherited. */
-export const CHILD_SCOPED_VARS = [
-  'PROJECTS_DELEGATION_TOKEN',
-  'PROJECTS_EXECUTION_ID',
-  'PROJECTS_RUN_ID',
-  'PROJECTS_ISSUE_ID',
-  'PROJECTS_BRIEF_ID',
-  'PROJECTS_CALLER_EXECUTION_ID',
-  'PROJECTS_WORKER_PROJECT_ID',
-  'PROJECTS_WORKER_RUN_ID',
-  'PROJECTS_WORKER_ISSUE_IDS',
-  'PROJECTS_HARNESS_SESSION_ID',
-  'PROJECTS_EXTERNAL_SESSION_ID',
-  'PROJECTS_OBSERVER_ID',
-  'PROJECTS_OBSERVER_CREDENTIAL',
-  'PROJECTS_SCOPES',
-  'CODEX_SESSION_ID',
-  'CODEX_THREAD_ID',
-] as const
-
-/**
- * Telemetry vars the launcher manages: never inherited from the
- * orchestrator environment (no silent endpoint/credential reuse), but
- * overridable via --env as a diagnostics escape hatch.
- */
-export const MANAGED_TELEMETRY_VARS = [
-  'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT',
-  'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT',
-  'OTEL_EXPORTER_OTLP_HEADERS',
-] as const
-
-const RESERVED_CHILD_VARS = new Set<string>([
-  ...CHILD_SCOPED_VARS,
-  ...STRIPPED_ORCHESTRATOR_VARS,
-])
-
-export function buildChildEnv(
-  base: Record<string, string | undefined>,
-  injection: Record<string, string>,
-  extra: Record<string, string> = {}
-): { env: Record<string, string>; error: string | null } {
-  for (const key of Object.keys(extra)) {
-    if (RESERVED_CHILD_VARS.has(key))
-      return { env: {}, error: `--env must not override reserved ${key}` }
-  }
-  const env: Record<string, string> = {}
-  for (const [key, value] of Object.entries(base)) {
-    if (value === undefined) continue
-    if (
-      (STRIPPED_ORCHESTRATOR_VARS as readonly string[]).includes(key) ||
-      (CHILD_SCOPED_VARS as readonly string[]).includes(key) ||
-      (MANAGED_TELEMETRY_VARS as readonly string[]).includes(key)
-    )
-      continue
-    env[key] = value
-  }
-  return { env: { ...env, ...injection, ...extra }, error: null }
 }
 
 export type TrackedLaunch = {

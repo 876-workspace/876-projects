@@ -11,7 +11,7 @@ export default defineConfig({
   resolve: { conditions: ['projects-source'] },
   test: {
     environment: 'node',
-    env: { EIGHT76_SKIP_MCP_START_PROBE: '1' },
+    env: { EIGHT76_SKIP_MCP_START_PROBE: '1', PROJECTS_DAEMON: 'off' },
     include: ['src/**/*.test.ts'],
   },
 })

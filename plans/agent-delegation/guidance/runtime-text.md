@@ -235,3 +235,8 @@ Inspect the working tree, then accept the changes after your own verification, f
 
 - Shared tree, at launch: `Another worker is active in {cwd}. Workers in one tree see each other's changes; give them disjoint scopePaths or separate trees.`
 - Delegation token renewal failed: `876 could not renew this worker's credentials; it keeps running, but its 876 updates may stop. Check delegation_status.`
+
+## 8. Additions from the Phase 04 review
+
+- Next action, usage limit with no known reset time: `Wait for this route's quota to reset, or delegate the same Brief without a target to use the next healthy route.`
+- Cause text for a permission failure: `permission denied`; next action: `The worker was denied access ({detail}). Grant the access or change the Brief, then re-delegate the same Brief.`

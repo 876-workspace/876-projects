@@ -51,6 +51,50 @@ into each harness's native config, back up before the first write, refuse
 unparseable configs, and support `--dry-run` and `--force` (rewrite
 mismatched entries).
 
+## Agent daemon
+
+`eight76 daemon` is an optional local service that notices within seconds when
+a registered agent process ends. It never blocks or denies anything: with
+`PROJECTS_DAEMON=off`, or when the daemon is not running, hooks and every CLI
+command still work.
+
+```bash
+eight76 daemon run        # foreground (the service entry point is dist/daemon.js)
+eight76 daemon start      # ensure it is running, print the pid
+eight76 daemon stop
+eight76 daemon status [--json]
+eight76 daemon install    # systemd user unit, or a launchd agent on macOS
+eight76 daemon uninstall
+eight76 wait <executionId> | --any [--timeout <ms>] [--json]
+eight76 children [--parent <executionId>] [--json]
+eight76 cancel <executionId> [--reason <text>]
+```
+
+What it does:
+
+- **Watches** processes that harness hooks register (`~/.876/pids/`, scanned
+  every 10 s, plus `watch.register` over the socket), polling every 2 s. On the
+  first sight of an execution it creates an `observed` runtime binding and sets
+  `running`; it heartbeats live processes every 60 s.
+- **Runs** managed launches (`launch`): own process group, output in
+  `runs/<executionId>.log`, admission on available memory and `after`
+  dependencies, `maxRuntimeMs`, `cancel`, and a startup window that only
+  journals `startup.unconfirmed` (it never kills).
+- **Finalizes** every process that ends: waits up to 30 s for a worker report,
+  otherwise writes a synthetic recovery report (exit, diff since the baseline,
+  scope check against the Brief, redacted output tail), sends the terminal
+  runtime update, and ends the session if it is still open.
+- **Survives** restarts and an unreachable API: a journal and an outbox with
+  retry (1 s to 60 s, dropped after 24 h) live in `~/.876/daemon/`
+  (`PROJECTS_DAEMON_DIR` overrides it). A process that ended while the daemon
+  was down is finalized as `lost`.
+
+`wait` blocks on the daemon's next terminal event and falls back to polling the
+API every 5 s. It prints one line, `<executionId> <status> reason=<endReason|none>
+report=<reportId|none>`, and exits 0, or 2 on timeout. The daemon is a separate
+bundle (`dist/daemon.js`) so its idle memory stays below 80 MB; hooks start it
+with `ensureDaemon` from `@876/projects/agent-daemon`.
+
 ## Build and install
 
 `eight76`, the hooks and the MCP server run prebuilt bundles; nothing compiles

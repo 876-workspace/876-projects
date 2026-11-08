@@ -1,5 +1,9 @@
 import type { AgentSessionParentInput } from '@876/projects'
-import { readConnectAccessToken, readCredentials } from './credentials.js'
+import {
+  createConnectServiceCredential,
+  readConnectAccessToken,
+  readCredentials,
+} from './credentials.js'
 import { appendFile, readFile } from 'node:fs/promises'
 import {
   findHarnessPid,
@@ -12,6 +16,12 @@ import {
   parentInput,
 } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+import {
+  daemonEntryOf,
+  daemonWatchesPid,
+  startDaemonForHook,
+  watchWithDaemon,
+} from '../daemon/hook.js'
 import { GUIDANCE_NUDGE } from './hook-config.js'
 import type { AgentActivityKind } from '@876/projects/agent-activity'
 import { deriveToolActivity, planActivity } from './hook-activity.js'
@@ -21,7 +31,6 @@ import {
   transcriptModel,
 } from './hook-identity.js'
 import {
-  createConnectServiceCredential,
   createHookClient,
   createHookSessionApi,
   type HookSessionApi,
@@ -771,6 +780,21 @@ async function handle(
       if (parent?.sessionId)
         await ensureSession('Delegated work', { sessionId: parent.sessionId })
       if (api && state.sessionId) await api.connected(state.sessionId)
+      const startTime = harnessPid ? await processStartTime(harnessPid) : null
+      if (harnessPid && startTime)
+        await watchWithDaemon(deps, {
+          pid: harnessPid,
+          startTime,
+          nativeRef: ownRef,
+          cwd: deps.env.PWD ?? process.cwd(),
+          ...(state.sessionId ? { executionId: state.sessionId } : {}),
+          ...((parentExecutionId ?? parent?.sessionId)
+            ? { parentExecutionId: (parentExecutionId ?? parent?.sessionId)! }
+            : {}),
+          ...(deps.env.PROJECTS_BRIEF_ID
+            ? { briefId: deps.env.PROJECTS_BRIEF_ID }
+            : {}),
+        })
       if (api && state.sessionId)
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
@@ -1057,7 +1081,12 @@ async function handle(
     case 'session-end': {
       if (harnessPid) await removePidEntry(homeDir, harnessPid)
       if (api) {
-        if (state.parentNativeId && state.sessionId)
+        // The daemon's report wins when it watches this process (D06).
+        if (
+          state.parentNativeId &&
+          state.sessionId &&
+          !(harnessPid && (await daemonWatchesPid(deps, harnessPid)))
+        )
           await api.recover(state.sessionId, deps.env.PWD ?? process.cwd())
         const ids = [...Object.values(state.children ?? {})]
         // The delegated launcher owns the process exit outcome and token revocation.
@@ -1119,7 +1148,7 @@ export async function runHook(
         const pid = await findHarnessPid(harness)
         if (pid) {
           const startTime = await processStartTime(pid)
-          if (startTime)
+          if (startTime) {
             await registerPid(deps.homeDir, {
               pid,
               startTime,
@@ -1133,6 +1162,12 @@ export async function runHook(
               cwd: deps.env.PWD ?? process.cwd(),
               registeredAt: Date.now(),
             })
+            await startDaemonForHook({
+              homeDir: deps.homeDir,
+              env: deps.env,
+              daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+            })
+          }
         }
         if (
           harness === 'claude-code' &&

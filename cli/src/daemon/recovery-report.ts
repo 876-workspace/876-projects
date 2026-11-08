@@ -1,0 +1,143 @@
+import { formatDuration } from '@876/projects/agent-daemon'
+import type { CreateExecutionReportInput } from '@876/projects'
+
+import type { Changes, ScopeCheck } from './baseline.js'
+import type { ExitClassification } from './classify.js'
+import type { ExitRecord } from './state.js'
+import { redactSecrets } from './redact.js'
+
+const OUTPUT_TAIL_LINES = 20
+
+export type RecoveryInput = {
+  executionId: string
+  classification: ExitClassification
+  exit: ExitRecord
+  /** Name of the harness, for the "not logged in" next action. */
+  harness: string
+  durationMs: number
+  lastActivity: { text: string; time: string } | null
+  /** Null outside a git work tree. */
+  changes: Changes | null
+  scope: ScopeCheck
+  sharedTree: boolean
+  /** Null when 876 did not start the process and so captured no output. */
+  outputTail: string | null
+}
+
+/** The `{causeText}` of the guidance, from the classified end reason. */
+export function causeText(input: RecoveryInput): string {
+  const { endReason } = input.classification
+  const { exit } = input
+  switch (endReason) {
+    case 'usage-limit':
+      return 'quota reached'
+    case 'auth':
+      return 'not logged in'
+    case 'max-runtime':
+      return `stopped at maxRuntimeMs after ${formatDuration(input.durationMs)}`
+    case 'canceled':
+      return 'cancelled'
+    case 'lost':
+      return 'ended while the daemon was not running'
+    case 'crashed':
+      return exit.signal
+        ? `crashed (${exit.signal})`
+        : `exited with code ${exit.code}`
+    default:
+      return exit.known && exit.code
+        ? `exited with code ${exit.code}`
+        : 'exited'
+  }
+}
+
+function nextAction(input: RecoveryInput, hasChanges: boolean): string {
+  const { classification } = input
+  if (classification.endReason === 'usage-limit')
+    return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
+  if (classification.endReason === 'auth')
+    return `Log ${input.harness} in again for this profile, then re-delegate the same Brief.`
+  if (classification.runtimeStatus === 'startup_failed')
+    return `Fix the environment (${classification.endDetail ?? causeText(input)}) and re-delegate the same Brief.`
+  if (classification.endReason === 'max-runtime')
+    return 'Re-delegate the same Brief with a continuationNote naming what is left; raise maxRuntimeMs if the work needs longer.'
+  if (classification.endReason === 'canceled')
+    return 'The worker was cancelled. Re-delegate the same Brief if the work is still wanted.'
+  if (classification.endReason === 'crashed')
+    return `The worker crashed (${input.exit.signal ?? `exit code ${input.exit.code}`}). Review the partial changes, then re-delegate the same Brief with a continuationNote.`
+  if (classification.endReason === 'lost')
+    return '876 could not observe the end of this worker. Inspect the working tree, then re-delegate the same Brief with a continuationNote.'
+  return hasChanges
+    ? 'Review the diff above, then accept it after your own verification, finish it yourself, or re-delegate the same Brief with a continuationNote naming what is left.'
+    : 'Nothing was changed. Re-delegate the same Brief, on another route or with a clearer Brief.'
+}
+
+const list = (paths: string[]) => (paths.length ? paths.join(', ') : 'none')
+
+/** The synthetic report for a worker that ended without filing one. */
+export function buildRecoveryReport(
+  input: RecoveryInput
+): CreateExecutionReportInput {
+  const cause = causeText(input)
+  const changed = input.changes?.paths ?? []
+  const flagged = new Set([
+    ...input.scope.outsideScope,
+    ...input.scope.forbidden,
+  ])
+  const exitLine = input.exit.known
+    ? input.exit.signal
+      ? `signal ${input.exit.signal}`
+      : `exit code ${input.exit.code}`
+    : 'unknown (876 did not start this process)'
+  const tail =
+    input.outputTail === null
+      ? 'No output was captured (876 did not start this process).'
+      : redactSecrets(input.outputTail)
+          .split(/\r?\n/)
+          .filter((line) => line.trim())
+          .slice(-OUTPUT_TAIL_LINES)
+          .join('\n') || 'No output was captured.'
+  const body = [
+    "This report was written by 876 because the worker ended without filing one. It records what 876 observed; it is not the worker's account.",
+    '',
+    '## Exit',
+    `- Cause: ${cause}`,
+    `- Exit: ${exitLine}`,
+    `- Duration: ${formatDuration(input.durationMs)}`,
+    `- Last activity: ${input.lastActivity ? `${input.lastActivity.text} (${input.lastActivity.time})` : 'none recorded'}`,
+    '',
+    '## Changes',
+    changed.length
+      ? input.changes?.diffStat || changed.join('\n')
+      : 'No changes in the working tree since the worker started.',
+    'Changes that existed before the worker started are excluded.',
+    '',
+    '## Scope',
+    `- Inside scope: ${input.scope.inScope.length} paths`,
+    `- Outside scopePaths: ${list(input.scope.outsideScope)}`,
+    `- Forbidden paths changed: ${list(input.scope.forbidden)}`,
+    ...(input.sharedTree
+      ? [
+          'Other workers were active in the same working tree, so some of these changes may be theirs.',
+        ]
+      : []),
+    '',
+    '## Output (last lines, secrets redacted)',
+    tail,
+    '',
+    '## Checks',
+    'No checks were observed by 876. Treat every test, build or lint result as unverified until you run it.',
+    '',
+    '## Next action',
+    nextAction(input, changed.length > 0),
+  ].join('\n')
+  return {
+    kind: 'recovery',
+    ...(changed.length > 0
+      ? { status: 'partial' as const }
+      : { status: 'final' as const, result: 'failed' as const }),
+    title: `Recovery report (synthetic): ${cause}`,
+    summary: `876 wrote this report because the worker ended without one. ${changed.length} changed paths; ${flagged.size} outside scope; no checks observed.`,
+    bodyMarkdown: body,
+    sourceRef: `daemon:recovery:${input.executionId}`,
+  }
+}

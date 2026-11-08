@@ -6,8 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from './env.js'
 import {
-  buildChildEnv,
-  CHILD_SCOPED_VARS,
   defaultSpawn,
   forwardCodexMcpEnv,
   launchAgent,
@@ -15,6 +13,7 @@ import {
   runLaunchPreflight,
   type SpawnFn,
 } from './launch.js'
+import { buildChildEnv, CHILD_SCOPED_VARS } from './daemon/child-env.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { canonicalEntry } from './registration.js'
 import { buildHarnessCommand } from './harnesses/command.js'

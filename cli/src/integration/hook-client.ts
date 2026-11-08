@@ -7,7 +7,6 @@ import type { AgentSessionParentInput } from '@876/projects'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
-import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 
 import type { Credentials } from './credentials.js'
 
@@ -60,25 +59,6 @@ export interface HookSessionApi {
 const REQUEST_TIMEOUT_MS = 3000
 /** Starting a root session also creates its Issue and Run, which can take several seconds. */
 const START_TIMEOUT_MS = 8000
-
-/** Rejection shape for connect sessions whose access token cannot be read. */
-const CONNECT_CREDENTIAL_ERROR = {
-  code: 'service-auth/credential-rejected',
-  message: '876 connect session is missing or cannot be refreshed',
-}
-
-/** Credential carrying a per-user per-device connect access token. */
-export function createConnectServiceCredential(
-  release: () => Promise<string | null>
-): ServiceCredential {
-  return {
-    async headersFor() {
-      const token = await release()
-      if (!token) return { data: null, error: { ...CONNECT_CREDENTIAL_ERROR } }
-      return { data: { [SERVICE_TOKEN_HEADER]: token }, error: null }
-    },
-  }
-}
 
 /** Constructs the Projects SDK client for one organization + credential. */
 export interface HookClientConfig {
