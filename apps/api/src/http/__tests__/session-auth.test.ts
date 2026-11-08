@@ -109,7 +109,7 @@ function installProviders(
   entitlements: NonNullable<
     Parameters<typeof setProvidersForTest>[0]
   >['entitlements'] = {
-    resolveModules: async (_organizationId, verified) => verified ?? [],
+    resolveModules: async (_organizationId, verified) => [...(verified ?? [])],
     resolveTeamEntitlements: async () => null,
   }
 ) {

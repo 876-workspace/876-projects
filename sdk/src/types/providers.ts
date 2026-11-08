@@ -94,10 +94,37 @@ export type ProviderServiceAuthenticator = {
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- structural stand-ins for directory result envelopes */
 type DirectoryResult = Promise<any>
+type DirectoryListResult<T> = Promise<
+  | { data: { data: T[] } & Record<string, unknown>; error: null }
+  | { data: null; error: ClientError }
+>
+/** Directory membership row as returned by the identity directory. */
+export type IdentityDirectoryMembership = {
+  organization_id: string
+  user_id: string
+  status: string
+  role: string
+  [key: string]: unknown
+}
+/** Feature row as returned by the identity directory. */
+export type IdentityDirectoryFeature = {
+  enabled: boolean
+  [key: string]: unknown
+}
+/** Options accepted by identity directory and workspace clients. */
+export type IdentityClientOptions = {
+  baseUrl?: string
+  credential?: ServiceCredential
+  requestId?: string
+  fetch?: (url: string | URL | Request, init?: RequestInit) => Promise<Response>
+  [key: string]: unknown
+}
 type DirectoryUsers = { retrieve(...args: any[]): DirectoryResult }
 export type IdentityDirectoryClient = {
   users: DirectoryUsers
-  memberships: { list(...args: any[]): DirectoryResult }
+  memberships: {
+    list(...args: any[]): DirectoryListResult<IdentityDirectoryMembership>
+  }
   features: { evaluate(...args: any[]): DirectoryResult }
 }
 export type IdentityWorkspaceClient = {
@@ -140,12 +167,8 @@ export interface IdentityProvider {
   serviceCredential(): ServiceCredential
   readonly apiKeyHeader: string
   readonly serviceTokenHeader: string
-  createPlatformClient(
-    options?: Record<string, unknown>
-  ): IdentityDirectoryClient
-  createWorkspaceClient(
-    options?: Record<string, unknown>
-  ): IdentityWorkspaceClient
+  createPlatformClient(options?: IdentityClientOptions): IdentityDirectoryClient
+  createWorkspaceClient(options?: IdentityClientOptions): IdentityWorkspaceClient
   verifySessionToken(token: string): Promise<VerifiedSession | null>
   resolveSessionAccess(input: {
     token: string

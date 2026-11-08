@@ -1,4 +1,7 @@
-import type { IdentityProvider } from '@876/projects/providers'
+import type {
+  IdentityDirectoryFeature,
+  IdentityProvider,
+} from '@876/projects/providers'
 import { localIdentityRepository as repository } from './local.repository.js'
 import { verifyLocalSession } from './local-auth.js'
 import { LOCAL_APP_ID } from './local-directory.js'
@@ -173,7 +176,7 @@ export function localHostPlatformClient(
         if (result.error) return result
         return ok({
           ...result.data,
-          data: result.data.data.map((feature) => ({
+          data: result.data.data.map((feature: IdentityDirectoryFeature) => ({
             object: 'feature_evaluation' as const,
             feature,
             rollout_source: 'local' as const,
