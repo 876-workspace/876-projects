@@ -49,6 +49,9 @@ export async function resolveAssignmentGuidance(
   const parsed = guidanceResolveInputSchema.parse({
     bundledCoreVersion: GUIDANCE_CORE_VERSION,
     channel: config.guidanceMode === 'canary' ? 'canary' : 'stable',
+    ...(config.principal?.grant.executionId
+      ? { executionId: config.principal.grant.executionId }
+      : {}),
     ...input,
   })
   const key = JSON.stringify([
@@ -145,8 +148,12 @@ export function registerGuidanceTools(
         recommended: resolved.recommended.filter(applies),
         optional: resolved.optional.filter(applies),
       }
+      const listed =
+        input.mode === 'catalog' || result.required.length === 0
+          ? [...result.required, ...result.recommended, ...result.optional]
+          : result.required
       return toolSuccess(
-        result.required
+        listed
           .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
           .join('\n'),
         result

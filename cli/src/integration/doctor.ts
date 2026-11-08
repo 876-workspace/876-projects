@@ -1,5 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
-import { apiVersion } from '../api-version.js'
+import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
 
 import type { HostEnvironment } from '../env.js'
 import {
@@ -88,6 +88,30 @@ export async function runDoctor(
       })
       await reachabilityCheck('projects api', creds.projectsApiUrl)
     }
+  }
+  const apiBaseUrl = connect
+    ? (connect.projectsApiUrl ?? connect.origin)
+    : creds
+      ? creds.projectsApiUrl
+      : (process.env.PROJECTS_API_URL?.trim() || null)
+  const buildCurrency = await inspectMcpBuildCurrency({
+    homeDir: env.homeDir,
+    env: process.env,
+    apiBaseUrl,
+    fetchImpl,
+  })
+  if (buildCurrency.builtRevision !== null || buildCurrency.stale) {
+    checks.push({
+      name: 'mcp build',
+      ok: !buildCurrency.stale,
+      detail: buildCurrency.stale
+        ? (buildCurrency.warning ?? 'stale MCP build')
+        : `revision ${buildCurrency.builtRevision}${
+            buildCurrency.originMain
+              ? ` (origin/main ${buildCurrency.originMain})`
+              : ''
+          }`,
+    })
   }
   const detected = await detectTargets(env)
   if (detected.length === 0)

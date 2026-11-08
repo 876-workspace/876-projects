@@ -75,11 +75,33 @@ separate authorized actions. See [deployment](deploy.md).
 
 ## Local MCP launcher
 
-The orchestrator must update `/root/.local/bin/876-projects-mcp` to use
-`/root/projects/876-projects-sol2/mcp/`, replacing its former
-`apps/projects-mcp/` expectation. The launcher should execute the `mcp` package
-script (build, then serve), preserving its existing environment and arguments.
-No launcher outside this repository is modified by this phase.
+`scripts/876-projects-mcp` is the source of the shared launcher
+(`/root/.local/bin/876-projects-mcp`; install a copy of this file there).
+By default it builds only from a clean, detached checkout of `origin/main`
+that it owns (`PROJECTS_MCP_CHECKOUT`, default
+`~/.cache/876-projects-mcp/checkout`), never from a developer's working branch.
+Each start fetches (at most every `PROJECTS_MCP_FETCH_TTL` seconds, default
+300), resets that checkout to `origin/main`, installs with
+`--frozen-lockfile` when it moved, rebuilds when the revision changed, and
+records the built commit in `<snapshot>/REVISION`. If the network is down it
+keeps serving the last build. `PROJECTS_MCP_DIR` is the explicit developer
+override and builds that `mcp/` directory as-is (revision gets `-dirty` when
+it has edits).
+
+## MCP client compatibility
+
+The MCP sends `x-projects-client`, `x-projects-client-revision` and
+`x-projects-client-contract` on every API request. `/health` and every response
+expose the supported range (`minClientContract`, `x-projects-min-client-contract`).
+A client whose contract is below the minimum receives HTTP 426
+`projects/client-outdated` with the update instruction instead of
+`projects/invalid-response`; clients sending no contract are served and marked
+`unidentified`. The MCP `doctor` (`pnpm --filter @876/projects-mcp doctor`) reports the build revision and warns when
+the API requires a newer contract. Raise `MIN_SUPPORTED_CLIENT_CONTRACT` in
+`sdk/src/client-compat.ts` only together with a breaking response change.
+Guidance responses now ignore additive fields (the pre-#99 strict schemas
+rejecting scoped guidance fields were the root cause of
+`projects/invalid-response`).
 
 ## Path map
 
