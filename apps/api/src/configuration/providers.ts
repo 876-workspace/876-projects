@@ -1,16 +1,19 @@
 import { isAbsolute } from 'node:path'
 
 export type ProviderKind = '876' | 'local'
-export type ProviderSelections = Record<
+type ProviderKey =
   | 'identity'
   | 'entitlements'
   | 'flags'
   | 'storage'
   | 'billing'
   | 'work'
-  | 'time',
+  | 'time'
+/** Storage also supports any S3-compatible service (`s3`). */
+export type ProviderSelections = Record<
+  Exclude<ProviderKey, 'storage'>,
   ProviderKind
->
+> & { storage: ProviderKind | 's3' }
 const selectors = {
   identity: 'IDENTITY_PROVIDER',
   entitlements: 'ENTITLEMENTS_PROVIDER',
@@ -64,15 +67,15 @@ export function parseProviderSelections(env: Environment): ProviderSelections {
     if (
       value !== '876' &&
       value !== 'local' &&
-      !(key === 'storage' && value === 'disk')
+      !(key === 'storage' && (value === 'disk' || value === 's3'))
     )
       problems.push(
         variable +
           ' must be 876 or local' +
-          (key === 'storage' ? ' (disk is also supported).' : '.')
+          (key === 'storage' ? ' (disk and s3 are also supported).' : '.')
       )
     else
-      selected[key as keyof ProviderSelections] =
+      (selected as Record<string, string>)[key] =
         value === 'disk' ? 'local' : value
   }
   if (problems.length) throw new ProviderConfigurationError(problems)
@@ -129,7 +132,20 @@ export function validateProviderConfiguration(
     requireSecret('LOCAL_AUTH_SECRET')
   if (env.LOCAL_SERVICE_KEY) requireSecret('LOCAL_SERVICE_KEY')
   if (selected.storage === '876') requireUrl('STORAGE_API_URL')
-  else {
+  else if (selected.storage === 's3') {
+    for (const name of [
+      'S3_BUCKET',
+      'S3_REGION',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+    ])
+      requireValue(name)
+    for (const name of ['S3_ENDPOINT', 'S3_PUBLIC_URL'])
+      if (env[name]?.trim()) requireUrl(name)
+    const style = env.S3_FORCE_PATH_STYLE?.trim()
+    if (style && style !== 'true' && style !== 'false')
+      problems.add('S3_FORCE_PATH_STYLE must be true or false.')
+  } else {
     const directory = requireValue('LOCAL_STORAGE_DIR')
     if (directory && !isAbsolute(directory))
       problems.add(
