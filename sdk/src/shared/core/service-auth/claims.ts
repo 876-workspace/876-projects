@@ -38,6 +38,13 @@ export function serviceTokenAudience(service: ApiService): string {
   return `876:${service}`
 }
 
+const verifiedOperatorClaimSchema = z.object({
+  id: z.string().min(1).max(128),
+  display_name: z.string().min(1).max(200).optional(),
+  /** Permissions the issuer verified for this operator. */
+  permissions: z.array(z.string()).default([]),
+})
+
 export const serviceTokenClaimsSchema = z.object({
   iss: z.literal(SERVICE_TOKEN_ISSUER),
   /** The acting app id. */
@@ -56,6 +63,13 @@ export const serviceTokenClaimsSchema = z.object({
   org_id: z.string().min(1).nullable(),
   /** Slug of the app the key belongs to, for audience-side attribution. */
   app_slug: z.string().min(1),
+  /**
+   * The verified human operator the calling service acts for. Only the token
+   * issuer sets it; a verifier must never take it from a header or body.
+   */
+  operator: verifiedOperatorClaimSchema.optional(),
+  /** Alias for `operator` accepted from service-token issuers. */
+  actor: verifiedOperatorClaimSchema.optional(),
 })
 
 export type ServiceTokenClaims = z.infer<typeof serviceTokenClaimsSchema>
@@ -90,11 +104,18 @@ export type ServicePrincipal = {
   environment: ApiKeyEnvironment
   /** Set when the token is bound to one organization. */
   organizationId: string | null
+  /** Verified operator from the signed claim; null when none was asserted. */
+  operator?: {
+    userId: string
+    displayName: string | null
+    permissions: ReadonlySet<string>
+  } | null
 }
 
 export function principalFromClaims(
   claims: ServiceTokenClaims
 ): ServicePrincipal {
+  const operatorClaim = claims.operator ?? claims.actor
   return {
     appId: claims.sub,
     apiKeyId: claims.key_id,
@@ -103,6 +124,13 @@ export function principalFromClaims(
     boundary: claims.bnd,
     environment: claims.env,
     organizationId: claims.org_id,
+    operator: operatorClaim
+      ? {
+          userId: operatorClaim.id,
+          displayName: operatorClaim.display_name ?? null,
+          permissions: new Set(operatorClaim.permissions),
+        }
+      : null,
   }
 }
 

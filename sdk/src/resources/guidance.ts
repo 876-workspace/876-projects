@@ -6,6 +6,7 @@ import {
   guidanceArtifactSchema,
   guidanceRevisionSchema,
   guidanceResolveResultSchema,
+  guidanceVersionSchema,
   type GuidanceResolveInput,
   type GuidanceArtifact,
   type GuidanceArtifactInput,
@@ -82,6 +83,24 @@ export function createGuidanceResource(runtime: Runtime) {
         })
       )
     },
+    version(
+      org: string,
+      lookup: {
+        channel?: 'stable' | 'canary'
+      } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org)}/guidance/version`,
+          query: lookup,
+          signal: options.signal,
+        },
+        guidanceVersionSchema
+      )
+    },
   }
 }
 export function createGuidanceAdminResource(runtime: Runtime) {
@@ -111,6 +130,9 @@ export function createGuidanceAdminResource(runtime: Runtime) {
               action: z.string(),
               revisionId: z.string().nullable(),
               actorId: z.string(),
+              serviceAppId: z.string().nullable().optional(),
+              operatorId: z.string().nullable().optional(),
+              operatorName: z.string().nullable().optional(),
               createdAt: z.number(),
             })
           ),

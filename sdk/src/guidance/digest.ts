@@ -9,11 +9,17 @@ export function guidanceBodyDigest(body: string): string {
 export function guidanceRevisionFingerprint(
   input: GuidanceRevisionInput
 ): string {
+  // Empty tools/errorCodes are omitted so revisions that predate them keep their fingerprint.
+  const { tools, errorCodes, ...applicability } = input.applicability
   return guidanceBodyDigest(
     JSON.stringify([
       input.bodyMarkdown,
       input.card,
-      input.applicability,
+      {
+        ...applicability,
+        ...(tools.length > 0 ? { tools } : {}),
+        ...(errorCodes.length > 0 ? { errorCodes } : {}),
+      },
       input.enforcement,
     ])
   )
