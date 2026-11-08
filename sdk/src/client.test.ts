@@ -203,6 +203,7 @@ describe('client / runtime', () => {
       'docs',
       'docsTeamspaces',
       'events',
+      'extensions',
       'externalWorkItems',
       'followers',
       'gantt',

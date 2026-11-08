@@ -20,6 +20,7 @@
     "./docs-templates",
     "./document-quality",
     "./exhibits",
+    "./extensions",
     "./external-work-items",
     "./formal-issue",
     "./guidance",

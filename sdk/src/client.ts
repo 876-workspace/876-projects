@@ -71,6 +71,7 @@ import { createHomeDashboardResource } from './resources/home-dashboard.js'
 import { createWorkflowsResource } from './resources/workflows.js'
 import { createWorkItemTypesResource } from './resources/work-item-types.js'
 import { createReleasesResource } from './resources/releases.js'
+import { buildExtensionResources } from './extensions/resources.js'
 import { buildRuntime } from './runtime.js'
 import type { ClientOptions } from './types.js'
 
@@ -150,6 +151,8 @@ export function createProjectsClient(options: ClientOptions) {
     calendar: createCalendarResource(runtime),
     myWork: createMyWorkResource(runtime),
     runtime: createRuntimeResource(runtime),
+    /** Resources a hosted distribution registers at build time; empty in Community. */
+    extensions: buildExtensionResources(runtime),
   }
 }
 
