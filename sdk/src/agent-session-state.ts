@@ -32,6 +32,10 @@ export interface SessionState {
    * model and agent type, never the prompt.
    */
   launches?: {
+    kind?: 'delegate'
+    harness?: string
+    agentId?: string
+    matched?: boolean
     toolUseId: string
     at: number
     description?: string

@@ -3,6 +3,9 @@ import {
   createProjectsServiceCredential,
 } from '@876/projects'
 import type { AgentActivityInput } from '@876/projects/agent-activity'
+import type { AgentSessionParentInput } from '@876/projects'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
 
@@ -21,13 +24,17 @@ export interface HookTask {
   status: 'pending' | 'in_progress' | 'done' | 'skipped'
 }
 export interface HookSessionApi {
+  connected(id: string): Promise<void>
+  recover(id: string, cwd: string): Promise<void>
   start(input: {
     title: string
     plan?: string[]
     stage?: 'planning' | 'implementing'
     projectId?: string
     projectKey?: string
-    parentSessionId?: string
+    parent?: AgentSessionParentInput
+    nativeRef?: string
+    briefId?: string
     identity?: HookIdentity
   }): Promise<{ id: string }>
   update(
@@ -106,16 +113,54 @@ export function createHookClient(
     return result.data
   }
   return {
-    async start({ parentSessionId, ...input }) {
+    async connected(id) {
+      unwrap(
+        await projectsFor(id).delivery.delegation.runtimeUpdate(
+          org,
+          id,
+          { runtimeStatus: 'connected' },
+          options()
+        )
+      )
+    },
+    async recover(id, cwd) {
+      const session = unwrap(
+        await projects.agentSessions.retrieve(org, id, options())
+      )
+      if (!session.parentId || session.report) return
+      let diffStat = ''
+      try {
+        diffStat = (
+          await promisify(execFile)('git', ['diff', '--stat'], {
+            cwd,
+            timeout: 500,
+            maxBuffer: 65536,
+          })
+        ).stdout.trim()
+      } catch {
+        /* A non-git cwd has no diff. */
+      }
+      unwrap(
+        await projectsFor(id).delivery.executions.reports.create(
+          org,
+          id,
+          {
+            kind: 'recovery',
+            sourceRef: `hook:recovery:${id}`,
+            status: 'partial',
+            title:
+              'Recovery report (synthetic): session ended without a report',
+            bodyMarkdown: `This report was written by 876 because the worker's session ended without one. It records what 876 observed; it is not the worker's account.\n\n## Exit\n- Cause: unknown (the session ended; 876 did not watch the process)\n\n## Changes\n${diffStat || 'No changes in the working tree.'}\nThis includes any changes that existed before the worker started.\n\n## Checks\nNo checks were observed by 876. Treat every test, build or lint result as unverified until you run it.\n\n## Next action\nReview the diff, then accept it after your own verification, finish it yourself, or re-delegate the same Brief with a continuationNote naming what is left.`,
+          },
+          options()
+        )
+      )
+    },
+    async start(input) {
       const data = unwrap(
         await projects.agentSessions.start(
           org,
-          {
-            ...input,
-            ...(parentSessionId
-              ? { parent: { sessionId: parentSessionId } }
-              : {}),
-          },
+          input,
           options(START_TIMEOUT_MS)
         )
       )

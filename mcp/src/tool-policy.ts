@@ -199,6 +199,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   development_policy_get: read('projects.read'),
   issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
+  // Joining is idempotent; read authority keeps assignment retrieval fail-open.
   brief_context: withAgent(read('run.read', MINIMAL_PROFILES)),
   issue_plan_get: read('run.read'),
   run_steps_list: read('run.read', MINIMAL_PROFILES),

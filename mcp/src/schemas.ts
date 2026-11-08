@@ -584,10 +584,12 @@ export const issueCreateSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe(
-        'Project ID or key (e.g. CONSOLE) to create the issue in.'
-      ),
-    teamId: z.string().trim().min(1).optional()
+      .describe('Project ID or key (e.g. CONSOLE) to create the issue in.'),
+    teamId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
       .describe('Team ID for the Issue, including projectless Team triage.'),
     description: z
       .string()
@@ -3080,9 +3082,7 @@ export const briefsDeleteSchema = z
   .strict()
 export const briefContextSchema = z
   .object({
-    brief: deliveryRunRef(
-      'The Brief ID. Returns the bounded dispatch markdown plus scope, dependencies, criteria, and checks.'
-    ),
+    brief: deliveryRunRef('Brief id from your prompt or PROJECTS_BRIEF_ID.'),
   })
   .strict()
 
@@ -3878,6 +3878,8 @@ export const briefDeletedOutputSchema = z.object({
 })
 export const briefContextOutputSchema = z.object({
   briefContext: briefContextPayloadSchema,
+  attempt: z.number().int().positive().optional(),
+  attempts: briefContextPayloadSchema.shape.attempts,
 })
 export const decisionsListOutputSchema = z.object({
   decisions: z.array(decisionPayloadSchema),

@@ -17,7 +17,18 @@ import {
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
 import { delimitUntrusted } from './coordination-tools.js'
-import { withSessionActivity } from './agent-session-tools.js'
+import {
+  withSessionActivity,
+  getCurrentSession,
+  setCurrentSession,
+  getCurrentPidEntry,
+  getCurrentPidHomeDir,
+} from './agent-session-tools.js'
+import {
+  resolveLineage,
+  parentInput,
+  updatePidEntry,
+} from '@876/projects/agent-lineage'
 import { discoverProjectIdentity } from './project-identity-discovery.js'
 import { z } from 'zod'
 
@@ -1772,9 +1783,7 @@ export async function handleCyclesList(
     ...(parsed.data.projectId !== undefined
       ? { projectId: parsed.data.projectId }
       : {}),
-    ...(parsed.data.teamId !== undefined
-      ? { teamId: parsed.data.teamId }
-      : {}),
+    ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
     ...(parsed.data.current
       ? { status: 'active' as const }
       : parsed.data.status !== undefined
@@ -3039,12 +3048,56 @@ export async function handleBriefContext(
 ): Promise<ToolResult> {
   const parsed = briefContextSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  let warning = ''
+  let attempt: number | undefined
+  try {
+    const entry = getCurrentPidEntry()
+    const pidHome = getCurrentPidHomeDir()
+    const lineage = await resolveLineage({
+      env: process.env,
+      homeDir: pidHome,
+      selfNativeRef: entry?.nativeRef,
+      selfHarnessPid: entry?.pid,
+    })
+    const joined = await client.delivery.briefs.attempt(
+      config.organizationId,
+      parsed.data.brief,
+      {
+        sessionId: config.principal?.grant.executionId ?? getCurrentSession(),
+        ...(entry ? { nativeRef: entry.nativeRef } : {}),
+        ...(lineage.kind === 'parent'
+          ? { parent: parentInput(lineage.parent) }
+          : {}),
+      }
+    )
+    if (joined.error) throw new Error(joined.error.message)
+    const id = joined.data.execution.id
+    setCurrentSession(id)
+    attempt = joined.data.attempt
+    if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
+    // Best effort: a session without a process record yet cannot be marked
+    // connected, and that never makes the join itself fail.
+    await client.delivery.delegation
+      .runtimeUpdate(config.organizationId, id, { runtimeStatus: 'connected' })
+      .catch(() => undefined)
+  } catch {
+    warning =
+      '\nWarning: 876 could not complete the Brief join; assignment context is still available.'
+  }
   const result = await client.delivery.briefs.context(
     config.organizationId,
     parsed.data.brief
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(result.data.markdown, { briefContext: result.data })
+  const markdown =
+    warning && result.data.markdown.length + warning.length > 12000
+      ? `${result.data.markdown.slice(0, 12000 - warning.length)}${warning}`
+      : `${result.data.markdown}${warning}`
+  return toolSuccess(markdown, {
+    briefContext: result.data,
+    ...(attempt !== undefined ? { attempt } : {}),
+    attempts: result.data.attempts ?? [],
+  })
 }
 
 export async function handleDecisionsList(

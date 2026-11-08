@@ -10,6 +10,7 @@ import { instructionsForProfile } from './agent-instructions.js'
 import {
   registerAgentSessionTools,
   getRequestSession,
+  adoptPidSession,
 } from './agent-session-tools.js'
 import { mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
@@ -113,6 +114,12 @@ export function buildProjectsMcpServer(
       ),
     }
   )
+
+  server.server.oninitialized = () => {
+    void adoptPidSession(server.server.getClientVersion()?.name).catch(
+      (error) => console.error('876 process identity unavailable:', error)
+    )
+  }
 
   let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
   const tools = withLiveGuidance(

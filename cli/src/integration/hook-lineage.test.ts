@@ -1,0 +1,219 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, expect, it, vi } from 'vitest'
+import { runHook } from './hook-run.js'
+import { readPidEntry } from '@876/projects/agent-lineage'
+import { readState, writeState } from '@876/projects/agent-session-state'
+import { createHookClient, type HookSessionApi } from './hook-client.js'
+
+vi.mock('@876/projects/agent-lineage', async (original) => ({
+  ...(await original<object>()),
+  findHarnessPid: async () => process.pid,
+}))
+const dirs: string[] = []
+afterEach(async () => {
+  await Promise.all(
+    dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))
+  )
+})
+async function setup() {
+  const homeDir = await mkdtemp(join(tmpdir(), 'hook-lineage-'))
+  dirs.push(homeDir)
+  const api: HookSessionApi = {
+    start: vi.fn(async () => ({ id: 'agex_child' })),
+    update: vi.fn(async () => {}),
+    end: vi.fn(async () => {}),
+    isOpen: async () => true,
+    listWorkers: async () => [],
+    connected: vi.fn(async () => {}),
+    recover: vi.fn(async () => {}),
+  }
+  return {
+    homeDir,
+    api,
+    env: {
+      CLAUDE_ENV_FILE: join(homeDir, 'env'),
+      PROJECTS_PARENT_SESSION: 'claude-code:parent',
+      PWD: homeDir,
+    },
+  }
+}
+it('writes the env assignment once, registers locally, attaches and recovers at exit', async () => {
+  const deps = await setup()
+  await writeState(deps.homeDir, 'parent', {
+    harness: 'claude-code',
+    launches: [
+      {
+        kind: 'delegate',
+        harness: 'claude-code',
+        toolUseId: 'launch',
+        at: Date.now(),
+        description: 'Review parser',
+      },
+    ],
+  })
+  for (const source of ['startup', 'resume', 'clear', 'compact'])
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 'child', source }),
+      deps
+    )
+  expect(await readFile(deps.env.CLAUDE_ENV_FILE, 'utf8')).toBe(
+    'export PROJECTS_PARENT_SESSION=claude-code:child\n'
+  )
+  expect(deps.api.start).toHaveBeenCalledTimes(1)
+  expect(deps.api.connected).toHaveBeenCalledWith('agex_child')
+  expect(deps.api.start).toHaveBeenCalledWith(
+    expect.objectContaining({
+      parent: { nativeRef: 'claude-code:parent' },
+      nativeRef: 'claude-code:child',
+      title: 'claude-code worker: Review parser',
+    })
+  )
+  expect((await readPidEntry(deps.homeDir, process.pid))?.executionId).toBe(
+    'agex_child'
+  )
+  expect(
+    (await readState(deps.homeDir, 'parent'))?.launches?.[0]?.matched
+  ).toBe(true)
+  await runHook('claude-code', 'SessionEnd', '{"session_id":"child"}', deps)
+  expect(deps.api.recover).toHaveBeenCalledWith('agex_child', deps.homeDir)
+  expect(deps.api.end).toHaveBeenCalled()
+  expect(await readPidEntry(deps.homeDir, process.pid)).toBeNull()
+})
+it('ignores its own propagated native reference', async () => {
+  const deps = await setup()
+  deps.env.PROJECTS_PARENT_SESSION = 'claude-code:child'
+  await runHook('claude-code', 'SessionStart', '{"session_id":"child"}', deps)
+  expect(deps.api.start).not.toHaveBeenCalled()
+})
+it('records delegate intents without network calls or hook output', async () => {
+  const deps = await setup()
+  const output = await runHook(
+    'claude-code',
+    'PreToolUse',
+    JSON.stringify({
+      session_id: 'parent',
+      tool_name: 'Bash',
+      tool_use_id: 'bash1',
+      tool_input: { command: 'codex exec task', description: 'Check parser' },
+    }),
+    deps
+  )
+  expect(output).toBe('')
+  expect((await readState(deps.homeDir, 'parent'))?.launches).toEqual([
+    {
+      kind: 'delegate',
+      harness: 'codex',
+      toolUseId: 'bash1',
+      at: expect.any(Number),
+      description: 'Check parser',
+    },
+  ])
+  expect(deps.api.start).not.toHaveBeenCalled()
+})
+it('submits a synthetic recovery report when a child ends without a report', async () => {
+  const calls: { url: string; body?: unknown }[] = []
+  const client = createHookClient(
+    {
+      projectsApiUrl: 'https://projects.example',
+      organizationId: 'org_1',
+      credential: {
+        headersFor: async () => ({
+          data: { authorization: 'Bearer test' },
+          error: null,
+        }),
+      },
+    },
+    async (input, init) => {
+      const url = String(input)
+      calls.push({
+        url,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      })
+      if (url.endsWith('/delivery/agent-sessions/agex_child')) {
+        const field = { value: null, source: null }
+        return new Response(
+          JSON.stringify({
+            data: {
+              id: 'agex_child',
+              rootId: 'agex_parent',
+              parentId: 'agex_parent',
+              depth: 1,
+              projectId: 'prj_1',
+              issueId: 'iss_1',
+              issueKey: 'PRJ-1',
+              runId: 'imprun_1',
+              goalId: null,
+              title: 'Worker',
+              stage: 'implementing',
+              state: 'active',
+              outcome: null,
+              summary: null,
+              note: null,
+              identity: {
+                harness: field,
+                harnessVersion: field,
+                model: field,
+                reasoningEffort: field,
+                role: 'worker',
+              },
+              taskCounts: { total: 0, done: 0 },
+              currentTask: null,
+              report: null,
+              startedAt: new Date(0).toISOString(),
+              lastActivityAt: null,
+              endedAt: null,
+            },
+            error: null,
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            object: 'projects.execution-report',
+            id: 'agexrpt_1',
+            tenantId: 'tnt_1',
+            executionId: 'agex_child',
+            sequence: 1,
+            kind: 'recovery',
+            status: 'partial',
+            result: null,
+            title:
+              'Recovery report (synthetic): session ended without a report',
+            summary: 'Synthetic recovery report',
+            bodyMarkdown: 'body',
+            sourceRef: 'hook:recovery:agex_child',
+            artifactType: null,
+            artifactMetadata: null,
+            supersedesReportId: null,
+            submittedAt: 1700000000,
+            finalizedAt: null,
+            createdAt: 1700000000,
+            updatedAt: 1700000000,
+          },
+          error: null,
+        }),
+        {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        }
+      )
+    }
+  )
+  await client.recover('agex_child', '/nonexistent-cwd')
+  expect(calls).toHaveLength(2)
+  expect(calls[1]?.url).toContain('/delivery/executions/agex_child/reports')
+  expect(calls[1]?.body).toEqual(
+    expect.objectContaining({
+      kind: 'recovery',
+      status: 'partial',
+      sourceRef: 'hook:recovery:agex_child',
+      title: 'Recovery report (synthetic): session ended without a report',
+    })
+  )
+})

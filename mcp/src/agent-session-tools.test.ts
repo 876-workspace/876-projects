@@ -23,7 +23,11 @@ import {
   getRequestSession,
   withSessionActivity,
   harnessKey,
+  adoptPidSession,
+  getCurrentPidEntry,
+  setCurrentPidEntry,
 } from './agent-session-tools.js'
+import { registerPid, type ProcessIO } from '@876/projects/agent-lineage'
 import { lenientSchema } from './lenient.js'
 import { writeState } from '@876/projects/agent-session-state'
 import type { Config } from './config.js'
@@ -585,7 +589,9 @@ describe('agent sessions', () => {
           source: 'observed',
         }),
       })
-      expect(textOf(root)).toContain('Pre-create worker sessions with parent')
+      expect(textOf(root)).toContain(
+        'To give another agent work, use delegate or launch it with the Brief id in its prompt.'
+      )
       const child = await s.client.callTool({
         name: 'session_start',
         arguments: {
@@ -975,5 +981,45 @@ describe('agent surface budgets', () => {
     } finally {
       await s.close()
     }
+  })
+
+  it('adopts the execution from a registered pid entry at startup unless PROJECTS_EXECUTION_ID is set', async () => {
+    const homeDir = mkdtempSync(`${tmpdir()}/mcp-pid-`)
+    const io: ProcessIO = {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        if (path === '/proc/77/stat')
+          return `77 (codex) S 1 ${Array(17).fill('0').join(' ')} 555`
+        if (path === '/proc/77/cmdline') return 'codex\0exec'
+        throw new Error('gone')
+      },
+    }
+    await registerPid(homeDir, {
+      pid: 77,
+      startTime: '555',
+      harness: 'codex',
+      nativeSessionId: 'native_77',
+      nativeRef: 'codex:native_77',
+      executionId: 'agex_from_pid',
+      cwd: homeDir,
+      registeredAt: 1,
+    })
+    setCurrentSession(undefined)
+    setCurrentPidEntry(null)
+    await adoptPidSession('codex-cli', {}, homeDir, io, 77)
+    expect(getCurrentPidEntry()?.nativeRef).toBe('codex:native_77')
+    expect(getCurrentSession()).toBe('agex_from_pid')
+
+    setCurrentSession(undefined)
+    await adoptPidSession(
+      'codex-cli',
+      { PROJECTS_EXECUTION_ID: 'agex_explicit' },
+      homeDir,
+      io,
+      77
+    )
+    expect(getCurrentSession()).toBeUndefined()
+    setCurrentPidEntry(null)
   })
 })

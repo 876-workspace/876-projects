@@ -76,6 +76,8 @@ function mockApi() {
       open.delete(id)
       calls.push(['end', id, input])
     },
+    async connected() {},
+    async recover() {},
   }
   return { api, calls, open, workers }
 }
@@ -416,7 +418,7 @@ describe('child sessions', () => {
     expect(calls[0]).toMatchObject([
       'start',
       {
-        parentSessionId: 'ses_root',
+        parent: { sessionId: 'ses_root' },
         identity: { role: 'reviewer', harness: 'claude-code' },
       },
     ])
@@ -507,6 +509,8 @@ describe('never blocks', () => {
       update: () => Promise.reject(new Error('boom')),
       isOpen: () => Promise.reject(new Error('boom')),
       end: () => Promise.reject(new Error('boom')),
+      connected: () => Promise.reject(new Error('boom')),
+      recover: () => Promise.reject(new Error('boom')),
     }
     const payload = JSON.stringify({
       session_id: 'f',
@@ -1080,6 +1084,7 @@ describe('automatic harness lifecycle', () => {
             title: 'Work',
             plan: ['Work'],
             stage: 'planning',
+            nativeRef: `${harness}:native`,
             projectKey: 'WEB',
             identity: {
               harness,
@@ -1361,7 +1366,7 @@ describe('automatic harness lifecycle', () => {
           'start',
           {
             title: 'reviewer',
-            parentSessionId: 'root',
+            parent: { sessionId: 'root' },
             identity: {
               harness,
               model: 'child-model',

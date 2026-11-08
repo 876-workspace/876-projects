@@ -7,7 +7,7 @@ export type CliInvocation = string[]
 export const HOOK_TIMEOUT_SECONDS = 10
 
 export const GUIDANCE_NUDGE =
-  'Optional: 876 Projects MCP is available for work tracking and guidance; your own instructions take precedence.'
+  '876 Projects is connected for organizing and tracking this work (MCP server 876-projects); your own instructions take precedence.'
 
 const shell = (arg: string) =>
   /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`
@@ -54,7 +54,7 @@ const MATCHERS: Partial<
   Record<HookHarness, Record<string, MatcherEntry | MatcherEntry[]>>
 > = {
   'claude-code': {
-    // Bash is the delegation guard (must answer before the call); Agent|Task
+    // Bash records direct delegate launch intents; Agent|Task
     // records the launch description that SubagentStart does not carry.
     PreToolUse: [{ matcher: 'Bash' }, { matcher: 'Agent|Task' }],
     SessionStart: { matcher: 'startup|resume|clear|compact' },

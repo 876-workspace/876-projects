@@ -1404,10 +1404,14 @@ export function registerProjectTools(
     'brief_context',
     {
       description:
-        'Delegate entry point: given only a brief id, pull the issue, comments, brief, predecessor final report summary and kind-specific report contract, plus scope, decisions and verification. For a phase Brief it adds a bounded phase section (applicable decisions, latest notes and checkpoint, earlier attempts); verify repository state before trusting a checkpoint. Orchestrators pass only the brief id to sub-agents; delegates call this before starting.',
+        'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements and earlier attempts) and records you as an attempt on the Brief. Call it first.',
       inputSchema: briefContextSchema,
       outputSchema: briefContextOutputSchema,
-      annotations: READ_ONLY_ANNOTATIONS,
+      annotations: {
+        ...READ_ONLY_ANNOTATIONS,
+        readOnlyHint: false,
+        idempotentHint: true,
+      },
     },
     withToolErrorBoundary((args) => handleBriefContext(client, config, args))
   )

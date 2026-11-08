@@ -119,6 +119,21 @@ observers have missed heartbeats for five minutes; this does not end the executi
 
 ## Native-session binding and subagent reuse
 
+SessionStart resolves identity in this order: `PROJECTS_EXECUTION_ID` (managed
+execution), `PROJECTS_PARENT_SESSION` (an `agex_…` execution id or
+`<harness>:<nativeSessionId>[#<agentId>]`), then the nearest registered process
+ancestor. A self-reference is ignored. With no match, ordinary lazy root creation
+continues; connection alone does not start root work.
+
+Hooks register harness processes in `~/.876/pids/<pid>.json` before network
+calls. Entries include process start time to reject reused pids and disappear
+on SessionEnd. Linux uses `/proc`; macOS uses `ps`. Claude Code SessionStart
+also appends `export PROJECTS_PARENT_SESSION=claude-code:<session_id>` once to
+`CLAUDE_ENV_FILE`, making later Bash launches inherit the parent. Other harnesses
+can pass that variable explicitly or attach through process ancestry. Set
+`PROJECTS_BRIEF_ID` to propagate the assignment. MCP adopts the execution from
+the registered harness process when it has no explicit execution identity.
+
 - Only a root `session_start` (no `parent`) binds or replaces the caller's native-session binding. A child `session_start` (with `parent`) never touches it; hooks ignore the PostToolUse of a child start.
 - When a Claude Code SubagentStart hook fires, it reuses a worker child of the bound root session instead of creating a duplicate if that child is open, has role `worker`, was started within the last 5 minutes, and is not already bound to another native subagent. The oldest such child wins (ties by id). Otherwise the hook creates a child as before.
 
@@ -127,6 +142,11 @@ observers have missed heartbeats for five minutes; this does not end the executi
 For delegated work, the orchestrator passes only the Brief ID. The delegate calls
 `brief_context(brief=id)` before starting; it returns the Issue, recent comments,
 Brief, predecessor's final report summary and the kind-specific report contract.
+This is an idempotent join: it registers the session as an attempt on the Brief,
+adopts the returned execution, and marks it connected. The response includes the
+attempt number and earlier attempts. If joining fails, it still returns the
+read-only assignment with a warning. Hook and MCP attachment remain fail-open
+within the existing hook budget; missing process inspection does not stop work.
 Brief kinds default to `implementation`; templates are optional. Use
 `run_workflow_apply(run=id, template="research-then-implement")` to stage research,
 plan, implementation and review drafts with predecessor lineage. Reapplying a

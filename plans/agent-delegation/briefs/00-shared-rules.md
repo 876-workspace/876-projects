@@ -12,7 +12,7 @@ Read this file completely before your phase brief. Your phase brief wins where i
 ## 2. Read order
 
 1. `AGENTS.md` (repository charter) — follow it, except: **do not use the 876 Projects MCP to track this work** and **do not delegate** (the user is running this plan manually).
-2. `plans/agent-delegation/plan.md` sections 5–17 (architecture and contracts) and the decisions named in your brief (`plans/agent-delegation/decisions/`).
+2. Nothing else up front. Open `plans/agent-delegation/plan.md`, a decision file or an earlier report only when your brief points to a specific section of it.
 3. Your phase brief.
 4. Rule indexes only as needed: `.agents/rules/code/index.md` (code, types, naming, errors, tests, env, external docs) and `.agents/rules/api/index.md` (Express/API, SDK). Read only matching rows.
 

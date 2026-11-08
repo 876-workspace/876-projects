@@ -1,4 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import {
+  findHarnessPid,
+  readPidEntry,
+  type HarnessKey,
+  type PidEntry,
+  type ProcessIO,
+} from '@876/projects/agent-lineage'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -32,6 +39,45 @@ let currentSession: string | undefined
 export const getCurrentSession = () => currentSession
 export function setCurrentSession(id?: string) {
   currentSession = id
+}
+let currentPidEntry: PidEntry | null = null
+let currentPidHomeDir = homedir()
+export const getCurrentPidEntry = () => currentPidEntry
+export const getCurrentPidHomeDir = () => currentPidHomeDir
+export function setCurrentPidEntry(
+  entry: PidEntry | null,
+  homeDir = homedir()
+) {
+  currentPidEntry = entry
+  currentPidHomeDir = homeDir
+}
+export async function adoptPidSession(
+  clientName: string | undefined,
+  env = process.env,
+  homeDir = homedir(),
+  io?: ProcessIO,
+  startPid = process.pid
+): Promise<void> {
+  currentPidHomeDir = homeDir
+  const mapped = clientName ? harnessKey(clientName) : undefined
+  const key = mapped === 'antigravity' ? 'agy' : mapped
+  if (
+    !key ||
+    !['claude-code', 'codex', 'cursor', 'opencode', 'agy', 'gemini'].includes(
+      key
+    )
+  ) {
+    currentPidEntry = null
+    return
+  }
+  const pid = await findHarnessPid(key as HarnessKey, startPid, io)
+  currentPidEntry = pid ? await readPidEntry(homeDir, pid, io) : null
+  if (
+    !getCurrentSession() &&
+    !env.PROJECTS_EXECUTION_ID &&
+    currentPidEntry?.executionId
+  )
+    setCurrentSession(currentPidEntry.executionId)
 }
 export function harnessKey(name: string): string {
   const key = name
@@ -166,7 +212,9 @@ export function registerAgentSessionTools(
   }
   let workerSession =
     config.principal?.grant.executionId ??
+    process.env.PROJECTS_EXECUTION_ID ??
     process.env.PROJECTS_CALLER_EXECUTION_ID
+  if (workerSession) setCurrentSession(workerSession)
   const org = config.organizationId
   for (const name of Object.keys(
     sessionSchemas
@@ -175,7 +223,8 @@ export function registerAgentSessionTools(
       name,
       {
         description: {
-          session_start: 'Start tracked work or pre-create a worker session.',
+          session_start:
+            'Start tracked work when you have no session yet. Hooks, launchers and brief_context usually create it for you; use the session id you were given instead of starting another.',
           session_update: 'Update session stage, note or plan progress.',
           session_end:
             'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
@@ -375,7 +424,7 @@ export function registerAgentSessionTools(
                 url,
                 a.parent
                   ? brief
-                  : 'Pre-create worker sessions with parent only without native hooks or a launcher. Launch other harnesses through eight76 agent run; it creates the child.',
+                  : 'To give another agent work, use delegate or launch it with the Brief id in its prompt.',
                 ...(identityWarning ? [identityWarning] : []),
                 `next: keep using your own todo tool; send plan progress with session_update${guidance}`,
               ].join('\n'),

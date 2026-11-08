@@ -10,6 +10,12 @@
   },
   "sideEffects": false,
   "exports": {
+    "./agent-lineage": {
+      "projects-source": "./src/agent-lineage.ts",
+      "types": "./dist/agent-lineage.d.ts",
+      "import": "./dist/agent-lineage.js",
+      "default": "./dist/agent-lineage.js"
+    },
     "./agent-configuration": {
       "projects-source": "./src/agent-configuration.ts",
       "types": "./dist/agent-configuration.d.ts",

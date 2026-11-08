@@ -375,8 +375,8 @@ Use any harness/model; recommended tiers: L phases on the most capable available
 ```
 You are implementing one phase of the agent delegation plan in /root/projects/876-projects
 (branch feature/agent-delegation; do not switch branches).
-Read plans/agent-delegation/briefs/00-shared-rules.md, then plans/agent-delegation/plan.md
-sections 5–17, then plans/agent-delegation/briefs/NN-slug.md, and implement that brief completely.
+Read plans/agent-delegation/briefs/00-shared-rules.md, then
+plans/agent-delegation/briefs/NN-slug.md, and implement that brief completely.
 Before you stop for any reason (done, blocked, out of context, out of quota), write
 plans/agent-delegation/reports/NN-slug-report.md using the template in 00-shared-rules.md.
 ```

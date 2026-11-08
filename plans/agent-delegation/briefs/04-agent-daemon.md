@@ -88,6 +88,10 @@ Request `{ "id": string, "method": string, "params": object, "protocol": 1 }` �
 
 SessionStart (Phase 03 code path): after pid registration, `ensureDaemon` fire-and-forget (no await beyond 300 ms) and `watch.register`. Respect `PROJECTS_DAEMON=off`.
 
+### From the Phase 03 review
+
+The SessionEnd hook (`cli/src/integration/hook-run.ts`, case `session-end`, `api.recover`) writes a hook recovery report for every child that ends without one. Once the daemon exists, D06 says the daemon's report wins: skip the hook's `recover` call when the daemon is running and watches this session's harness pid (ask the daemon over the socket, ≤ 300 ms; fall back to the hook report when the daemon is unreachable).
+
 ## Agent-facing text (install verbatim)
 
 Recovery report title, summary, body and next-action table (`plans/agent-delegation/guidance/runtime-text.md` §6 "Daemon"; `{causeText}` values from §5); `eight76 wait` / `eight76 children` output lines (§4); daemon warnings (§7).
