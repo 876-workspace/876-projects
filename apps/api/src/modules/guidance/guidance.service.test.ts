@@ -217,7 +217,10 @@ describe('tenant-aware guidance creation', () => {
       'org_a',
       'rules/api',
       { scopeType: 'system', scopeId: null },
-      { bodyMarkdown: '# System edit', changeSummary: 'sys' },
+      {
+        bodyMarkdown: '# System edit',
+        changeSummary: 'sys',
+      } as Parameters<typeof service.draft>[3],
       actor
     )
     expect(repository.retrieveExact).toHaveBeenCalledWith(
@@ -228,7 +231,10 @@ describe('tenant-aware guidance creation', () => {
     )
     expect(repository.draft).toHaveBeenCalledWith(
       'sys_art',
-      { bodyMarkdown: '# System edit', changeSummary: 'sys' },
+      {
+        bodyMarkdown: '# System edit',
+        changeSummary: 'sys',
+      } as Parameters<typeof service.draft>[3],
       actor,
       'console'
     )

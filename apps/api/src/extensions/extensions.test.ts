@@ -21,7 +21,11 @@ const hello = (module: string) => ({
   create: ({ createRouter }: ExtensionRouterHelpers) => {
     const router = createRouter()
     router.get('/hello', (req, res) =>
-      res.json({ module, organizationId: req.params.organizationId })
+      res.json({
+        module,
+        organizationId: (req.params as { organizationId?: string })
+          .organizationId,
+      })
     )
     return router
   },
