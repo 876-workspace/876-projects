@@ -19,8 +19,9 @@ Unset provider selectors are `local`; hosted deployments set `876` explicitly
 (`deploy/876-hosted.env.example`). A hosted distribution substitutes private
 modules with `PROJECTS_EXTENSIONS_ENTRY` (web) and `PROJECTS_PROVIDERS_ENTRY`
 (API). Both apply identically in `pnpm dev:web`/`pnpm dev:api` and the builds:
-the web uses `turbopack.resolveAlias` in dev and a webpack plugin in
-`next build`; the API dev script registers a Node loader
+the web runs webpack in both (`next dev --webpack`, `next build --webpack`), so
+one webpack plugin substitutes the entry (Turbopack cannot resolve the `.js`
+import specifiers used in source, so it is not used); the API dev script registers a Node loader
 (`apps/api/scripts/hosted-providers-loader.mjs`) that shares its matching rule
 (`scripts/hosted-substitution-rule.mjs`) with the tsup plugin. Entry paths
 resolve against the working directory.
