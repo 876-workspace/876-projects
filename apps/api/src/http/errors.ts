@@ -1026,6 +1026,11 @@ export const PROJECTS_ERRORS = {
       'The import would give wider access than the source Linear Team allows.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/sign-in-unavailable': {
+    message:
+      'The identity provider could not be reached or rejected the request.',
+    httpStatus: 502 as HttpStatusCode,
+  },
   'projects/linear-unavailable': {
     message: 'Linear could not be reached or returned an unexpected response.',
     httpStatus: 502 as HttpStatusCode,

@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path'
+import { validateAuthentication } from './authentication.js'
 
 export type ProviderKind = '876' | 'local'
 type ProviderKey =
@@ -128,6 +129,7 @@ export function validateProviderConfiguration(
     requireValue('OAUTH_AUDIENCE')
     if (env.OAUTH_JWKS_URL) requireUrl('OAUTH_JWKS_URL')
   }
+  for (const problem of validateAuthentication(env)) problems.add(problem)
   if (selected.identity === 'local' || selected.storage === 'local')
     requireSecret('LOCAL_AUTH_SECRET')
   if (env.LOCAL_SERVICE_KEY) requireSecret('LOCAL_SERVICE_KEY')

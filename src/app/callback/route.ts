@@ -9,6 +9,8 @@ import { appendSetCookies } from '@876/projects/shared/core/fetch/bridge'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { requestUrl } from '@/lib/auth/request-origin'
+import { completeOidcSignInRequest } from '@/lib/auth/oidc'
+import { isOidcAuth } from '@/lib/configuration'
 
 export const runtime = 'nodejs'
 
@@ -29,6 +31,8 @@ const DEFAULT_DESTINATION = '/auth/complete'
  * `@876/core/auth/callback-session` for why.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
+  // Community OIDC completes against the local directory, not the hosted API.
+  if (isOidcAuth()) return completeOidcSignInRequest(request)
   const returnTo = resolveReturnTo(request)
 
   const oauthError = request.nextUrl.searchParams.get('error')

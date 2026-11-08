@@ -1,3 +1,4 @@
+export { createAuthMethodsRouter } from './auth-methods.routes.js'
 export {
   createLocalAuthRouter,
   createLocalStorageRouter,

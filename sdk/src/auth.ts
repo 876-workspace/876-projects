@@ -39,3 +39,34 @@ export type ProjectsAuthClient = ReturnType<typeof createProjectsAuthResource>
 export type { SocialProvider, User } from './shared/account/types/auth.js'
 export { createAuthError } from './shared/account/errors.js'
 export type { SdkAuthErrorCode } from './shared/account/errors.js'
+
+/** A sign-in method the Projects API currently enables. */
+export type AuthMethod = { kind: 'password' } | { kind: 'oidc'; label: string }
+
+/**
+ * Lists the sign-in methods enabled by `GET /v1/auth/methods`. An empty list
+ * means the distribution renders its own sign-in flow.
+ */
+export async function fetchAuthMethods(options: {
+  baseUrl: string
+  fetch?: typeof fetch
+  signal?: AbortSignal
+}): Promise<AuthMethod[]> {
+  const response = await (options.fetch ?? globalThis.fetch)(
+    new URL('/v1/auth/methods', options.baseUrl),
+    { headers: { accept: 'application/json' }, signal: options.signal }
+  )
+  if (!response.ok) throw new Error('Sign-in methods are unavailable.')
+  const payload = (await response.json().catch(() => null)) as {
+    data?: { methods?: unknown }
+  } | null
+  const methods = payload?.data?.methods
+  if (!Array.isArray(methods))
+    throw new Error('Sign-in methods returned an invalid response.')
+  return methods.flatMap((method): AuthMethod[] => {
+    if (method?.kind === 'password') return [{ kind: 'password' }]
+    if (method?.kind === 'oidc' && typeof method.label === 'string')
+      return [{ kind: 'oidc', label: method.label }]
+    return [] // Additive method kinds from a newer API are ignored.
+  })
+}

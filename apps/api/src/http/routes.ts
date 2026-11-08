@@ -1,7 +1,10 @@
 import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
 import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
-import { createLocalAuthRouter } from '../modules/local-access/index.js'
+import {
+  createAuthMethodsRouter,
+  createLocalAuthRouter,
+} from '../modules/local-access/index.js'
 import {
   createHostServicesRouter,
   createServiceTokenRouter,
@@ -120,6 +123,7 @@ export function buildRoutes(
   runsRouter.use(createRunTaskRouter())
   router.use('/v1/organizations/:organizationId/runs', runsRouter)
   router.use(createLocalAuthRouter())
+  router.use(createAuthMethodsRouter())
   router.use(createServiceTokenRouter())
   router.use('/v1/host', createHostServicesRouter())
   router.use(

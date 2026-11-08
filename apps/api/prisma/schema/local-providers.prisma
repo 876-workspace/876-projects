@@ -21,7 +21,21 @@ model LocalUser {
   active       Boolean @default(true)
   memberships  LocalMembership[]
   sessions     LocalSession[]
+  externalIdentities LocalExternalIdentity[]
   @@map("projects_local_users")
+}
+
+/// Links a user to an identity at an external OpenID Connect issuer. Provider user ids are never compared across issuers.
+model LocalExternalIdentity {
+  id        String @id
+  issuer    String
+  subject   String
+  userId    String
+  createdAt DateTime @default(now())
+  user      LocalUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([issuer, subject])
+  @@index([userId])
+  @@map("projects_local_external_identities")
 }
 
 model LocalOrganization {

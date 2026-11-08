@@ -12,6 +12,34 @@ export const localIdentityRepository = {
     }),
   user: async (id: string) =>
     (await db()).localUser.findUnique({ where: { id } }),
+  userByExternalIdentity: async (issuer: string, subject: string) =>
+    (
+      await (
+        await db()
+      ).localExternalIdentity.findUnique({
+        where: { issuer_subject: { issuer, subject } },
+        include: { user: true },
+      })
+    )?.user ?? null,
+  linkExternalIdentity: async (data: {
+    id: string
+    issuer: string
+    subject: string
+    userId: string
+  }) => (await db()).localExternalIdentity.create({ data }),
+  createUser: async (data: {
+    id: string
+    email: string
+    name: string
+    passwordHash: string
+  }) => (await db()).localUser.create({ data }),
+  createMembership: async (data: {
+    id: string
+    organizationId: string
+    userId: string
+    role: string
+    permissions: string[]
+  }) => (await db()).localMembership.create({ data }),
   userByEmail: async (email: string) =>
     (await db()).localUser.findUnique({ where: { email } }),
   organization: async (id: string) =>

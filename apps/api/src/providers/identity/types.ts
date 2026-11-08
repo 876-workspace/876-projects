@@ -72,3 +72,38 @@ export interface IdentityProvider {
   loadCoreTeamPeople(organizationId: string): Promise<CoreTeamPerson[]>
   coreTeamGet(path: string, organizationId: string): Promise<unknown>
 }
+
+/**
+ * Authentication half of an identity provider: who is signing in and which
+ * session token is valid. Community ships `local` (password) and `oidc`
+ * (sign-in handled by `oidc.ts`, sessions issued as local sessions); a hosted
+ * distribution supplies its own.
+ */
+export type AuthenticationProvider = Pick<
+  IdentityProvider,
+  | 'proxyAuth'
+  | 'exchangeProjectsServiceToken'
+  | 'verifySessionToken'
+  | 'serviceCredential'
+  | 'apiKeyHeader'
+  | 'serviceTokenHeader'
+>
+
+/**
+ * Directory half of an identity provider: organizations, memberships, roles
+ * and team people. Authentication never decides membership; the directory does.
+ */
+export type DirectoryProvider = Pick<
+  IdentityProvider,
+  | 'appSlug'
+  | 'resolveSessionAccess'
+  | 'isWorkspaceMember'
+  | 'loadCoreTeamPeople'
+  | 'coreTeamGet'
+  | 'createPlatformClient'
+  | 'createWorkspaceClient'
+  | 'createHostPlatformClient'
+  | 'createHostWorkspaceClient'
+  | 'createHostAccountClient'
+  | 'sendClientRequest'
+>

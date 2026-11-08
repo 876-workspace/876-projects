@@ -104,6 +104,56 @@ tokens and requests containing both key and token headers are rejected. Do not
 send the local key to Core. Put the API behind HTTPS and an
 ingress login rate limit before exposing password login publicly.
 
+## Sign in with OpenID Connect
+
+Set `AUTH_PROVIDER=oidc` (default `local`) to let people sign in with an
+identity provider you run or rent. Sessions are still the local sessions
+described above, so everything after sign-in is unchanged. Password sign-in
+stays available alongside it, which keeps the seeded administrator able to
+recover access. `AUTH_PROVIDER=oidc` requires `IDENTITY_PROVIDER=local`.
+
+| Variable                       | Required | Meaning                                                                                                        |
+| ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `OIDC_ISSUER_URL`              | yes      | Issuer URL; `/.well-known/openid-configuration` must exist under it. `https` (or loopback `http`).             |
+| `OIDC_CLIENT_ID`               | yes      | Client identifier registered with the provider.                                                                |
+| `OIDC_CLIENT_SECRET`           | yes      | Client secret, sent with HTTP Basic client authentication. Server-only.                                        |
+| `PROJECTS_PUBLIC_URL`          | yes      | Public web origin. The redirect URI is `<PROJECTS_PUBLIC_URL>/callback`; register exactly that.                |
+| `OIDC_SCOPES`                  | no       | Defaults to `openid email profile`.                                                                            |
+| `OIDC_LABEL`                   | no       | Button text; defaults to `Single sign-on`.                                                                     |
+| `OIDC_DEFAULT_ORGANIZATION_ID` | no       | Organization new sign-ins join as `OIDC_DEFAULT_ROLE` (default `member`). Unset means no one joins by sign-in. |
+| `OIDC_ALLOWED_EMAIL_DOMAINS`   | no       | Comma-separated domains allowed to sign in for the first time.                                                 |
+
+The API checks the authorization code with PKCE (S256), the `state` and `nonce`,
+the identity token signature against the provider keys, and its issuer, audience
+and expiry. The sign-in attempt is held in a ten-minute signed value in an
+`httpOnly` cookie, so a restart or another API instance does not break an attempt.
+
+The first sign-in for an `(issuer, subject)` pair needs a **verified** email. It
+links to the existing local user with that email, or creates one with no password.
+The link is stored, so later sign-ins ignore email changes. Organization
+membership always comes from the local directory:
+
+- A user with memberships signs in to `OIDC_DEFAULT_ORGANIZATION_ID` if they
+  belong to it, otherwise their first active membership.
+- A user with none is added to `OIDC_DEFAULT_ORGANIZATION_ID` as a `member` who
+  can view and work on issues and comments (no settings, delivery or member
+  administration). Without that variable, or when the organization does not
+  exist, sign-in is refused. Grant more access in Projects afterwards.
+
+`GET /v1/auth/methods` returns the enabled methods
+(`{ "data": { "methods": [{ "kind": "password" }, { "kind": "oidc", "label": "…" }] } }`)
+and the sign-in page renders from it. The SDK exposes it as `fetchAuthMethods`.
+
+Provider notes (check each vendor's documentation for current console steps; only
+the issuer URL, client credentials and redirect URI matter to Projects):
+
+- **Clerk**: create an OAuth application and use its discovery endpoint as the
+  issuer URL.
+- **Auth0**: the tenant URL with a trailing `/` removed is the issuer; create a
+  Regular Web Application.
+- **Keycloak**: the issuer is `https://<host>/realms/<realm>`; create a
+  confidential client with standard flow.
+
 ## Manage local access and flags
 
 Local identity currently has operator-managed database records rather than a
