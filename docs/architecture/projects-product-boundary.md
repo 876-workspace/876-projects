@@ -2,6 +2,8 @@
 
 Status: accepted implementation direction, 2026-11-03.
 
+> **Amended by [035 — Projects editions](035-projects-editions.md) (2026-11-07).** This repository is Projects Community. Projects Cloud is composed in the 876 monorepo from a pinned commit. 876 provider implementations, Time Tracking, Project Finance and Client Portal move to Cloud. Provider selectors default to `local`. The "no route injection" rule below means no *runtime* injection: build-time extension slots are allowed.
+
 The standalone Projects repository is the canonical product implementation. It
 owns the web application, API, domain services, database/migrations, product
 manifest, SDK, MCP and CLI. The 876 monorepo must not recreate those implementations.

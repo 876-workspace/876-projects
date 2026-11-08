@@ -2,6 +2,8 @@
 
 Status: accepted implementation direction, 2026-11-03. Tracking PROJ-152 (M7).
 
+> **Amended by [035 — Projects editions](035-projects-editions.md) (2026-11-07).** In addition to the two UI locations below, named build-time slots exist for pages, navigation, project tabs, API routers, extension-owned schema and migrations, SDK resources, MCP tools, guidance sources and jobs. Every slot is substituted at build time and in development. Runtime injection and a plugin marketplace remain excluded.
+
 ## Extension model
 
 Private 876 features extend the canonical product only through reviewed,
