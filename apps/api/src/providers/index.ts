@@ -9,6 +9,7 @@ import { entitlementsLocal } from './entitlements/local.js'
 import { identityLocal } from './identity/local.js'
 import { flagsLocal } from './flags/local.js'
 import { storageLocal } from './storage/local.js'
+import { storageS3 } from './storage/s3.js'
 import { billingLocal } from './billing/local.js'
 import { workLocal } from './work/local.js'
 import { timeLocal } from './time/local.js'
@@ -55,7 +56,13 @@ function get<K extends Key>(key: K): ProviderMap[K] {
   const existing = resolved.get(key)
   if (existing) return existing as ProviderMap[K]
   const selected = providerSelections()[key]
-  const provider = selected === '876' ? defaults()[key] : locals()[key]
+  const provider = (
+    selected === '876'
+      ? defaults()[key]
+      : key === 'storage' && selected === 's3'
+        ? storageS3
+        : locals()[key]
+  ) as ProviderMap[K]
   resolved.set(key, provider)
   return provider
 }
