@@ -1,4 +1,26 @@
 import { defineConfig } from 'tsup'
+import type { Plugin } from 'esbuild'
+import {
+  hostedEntry,
+  EXTENSIONS_MANIFEST_SPECIFIER,
+  isExtensionsManifestImport,
+} from '../scripts/hosted-substitution-rule.mjs'
+
+const hostedMcpExtensionsEntry = hostedEntry('PROJECTS_MCP_EXTENSIONS_ENTRY')
+
+// Replaces the empty Community tool-pack manifest with the hosted
+// distribution's at build time. Source never references the private module.
+const mcpExtensionsSubstitution: Plugin = {
+  name: 'mcp-extensions-substitution',
+  setup(build) {
+    if (!hostedMcpExtensionsEntry) return
+    build.onResolve({ filter: EXTENSIONS_MANIFEST_SPECIFIER }, (args) =>
+      isExtensionsManifestImport(args.path, args.importer)
+        ? { path: hostedMcpExtensionsEntry }
+        : undefined
+    )
+  },
+}
 
 export default defineConfig({
   entry: [
@@ -14,6 +36,7 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   noExternal: ['@876/projects', '@876/agent-runtime'],
+  esbuildPlugins: [mcpExtensionsSubstitution],
   esbuildOptions(options) {
     options.conditions = [
       ...(options.conditions ?? []),
