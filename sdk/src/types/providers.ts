@@ -168,7 +168,9 @@ export interface IdentityProvider {
   readonly apiKeyHeader: string
   readonly serviceTokenHeader: string
   createPlatformClient(options?: IdentityClientOptions): IdentityDirectoryClient
-  createWorkspaceClient(options?: IdentityClientOptions): IdentityWorkspaceClient
+  createWorkspaceClient(
+    options?: IdentityClientOptions
+  ): IdentityWorkspaceClient
   verifySessionToken(token: string): Promise<VerifiedSession | null>
   resolveSessionAccess(input: {
     token: string

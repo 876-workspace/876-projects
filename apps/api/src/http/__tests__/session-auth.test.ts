@@ -330,7 +330,9 @@ describe('session tier', () => {
   })
 
   it('reports an identity outage as unavailable, not as a denial', async () => {
-    verifier.verifySessionToken.mockRejectedValue(new SessionIdentityUnavailable())
+    verifier.verifySessionToken.mockRejectedValue(
+      new SessionIdentityUnavailable()
+    )
     const response = await requestJson(
       'GET',
       `/v1/organizations/${ORG}/issues`,

@@ -64,7 +64,9 @@ beforeEach(() => {
       resolveSessionAccess: mocks.access,
     },
     entitlements: {
-      resolveModules: async (_organizationId, verified) => [...(verified ?? [])],
+      resolveModules: async (_organizationId, verified) => [
+        ...(verified ?? []),
+      ],
       resolveTeamEntitlements: async () => null,
     },
   })
