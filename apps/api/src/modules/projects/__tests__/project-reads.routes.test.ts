@@ -6,10 +6,9 @@ import { sendProjectsError } from '../../../http/result.js'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../../providers/core/service-auth/fake.js'
+} from '../../../test/fake-service-auth.js'
+import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
-
-class Unavailable extends Error {}
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -24,13 +23,6 @@ const mocks = vi.hoisted(() => ({
   getIssueTracesForOrganization: vi.fn(),
 }))
 
-vi.mock('../../../platform/session-verifier.js', () => ({
-  verifySessionToken: mocks.verifySessionToken,
-  SessionIdentityUnavailable: Unavailable,
-}))
-vi.mock('../../../platform/session-access.js', () => ({
-  resolveSessionAccess: mocks.resolveSessionAccess,
-}))
 vi.mock('../../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
@@ -201,6 +193,19 @@ const routes = [
 afterEach(() => setServiceAuthenticatorForTests(null))
 
 beforeEach(() => {
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      verifySessionToken: mocks.verifySessionToken,
+      resolveSessionAccess: mocks.resolveSessionAccess,
+    },
+    entitlements: {
+      resolveModules: async (_organizationId, verified) => [
+        ...(verified ?? []),
+      ],
+      resolveTeamEntitlements: async () => null,
+    },
+  })
   vi.clearAllMocks()
   mocks.effectiveModules.mockImplementation(
     async (_org: string, entitled: readonly string[]) => ({

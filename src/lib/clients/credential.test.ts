@@ -28,8 +28,19 @@ describe('host service credential', () => {
     expect(createProjectsServiceCredential).not.toHaveBeenCalled()
   })
 
-  it('uses the single secret key', async () => {
-    process.env.API_876_SECRET_KEY = 'test-secret'
+  it('uses the local service key under the default local identity', async () => {
+    vi.stubEnv('LOCAL_SERVICE_KEY', 'local-secret')
+    const { getServiceCredential } = await import('./credential.js')
+    getServiceCredential()
+    expect(createProjectsServiceCredential).toHaveBeenCalledWith({
+      secretKey: 'local-secret',
+      baseUrl: 'https://projects.test',
+    })
+  })
+
+  it('uses the hosted secret key when identity is 876', async () => {
+    vi.stubEnv('IDENTITY_PROVIDER', '876')
+    vi.stubEnv('API_876_SECRET_KEY', 'test-secret')
     const { getServiceCredential } = await import('./credential.js')
     getServiceCredential()
     expect(createProjectsServiceCredential).toHaveBeenCalledWith({

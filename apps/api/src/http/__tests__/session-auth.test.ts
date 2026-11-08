@@ -4,24 +4,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../providers/core/service-auth/fake.js'
+} from '../../test/fake-service-auth.js'
 
 import { errorHandler } from '../error-handler.js'
 import { setServiceAuthenticatorForTests } from '../scoped-auth.js'
-import { setProvidersForTest } from '../../providers/index.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { providers, setProvidersForTest } from '../../providers/index.js'
 
-const { verifier, access, Unavailable } = vi.hoisted(() => ({
-  Unavailable: class Unavailable extends Error {},
+const { verifier, access } = vi.hoisted(() => ({
   verifier: { verifySessionToken: vi.fn() },
   access: { resolveSessionAccess: vi.fn() },
-}))
-
-vi.mock('../../platform/session-verifier.js', () => ({
-  verifySessionToken: verifier.verifySessionToken,
-  SessionIdentityUnavailable: Unavailable,
-}))
-vi.mock('../../platform/session-access.js', () => ({
-  resolveSessionAccess: access.resolveSessionAccess,
 }))
 
 const { moduleState } = vi.hoisted(() => ({
@@ -113,6 +105,24 @@ async function requestJson(
   }
 }
 
+function installProviders(
+  entitlements: NonNullable<
+    Parameters<typeof setProvidersForTest>[0]
+  >['entitlements'] = {
+    resolveModules: async (_organizationId, verified) => [...(verified ?? [])],
+    resolveTeamEntitlements: async () => null,
+  }
+) {
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      verifySessionToken: verifier.verifySessionToken,
+      resolveSessionAccess: access.resolveSessionAccess,
+    },
+    entitlements,
+  })
+}
+
 function sessionHeaders(token: string = TOKEN): Record<string, string> {
   return { authorization: `Bearer ${token}` }
 }
@@ -146,6 +156,7 @@ afterEach(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  installProviders()
   // Organization module state defaults to identity: effective == entitled.
   moduleState.effectiveModules.mockImplementation(
     async (_org: string, entitled: readonly string[]) => ({
@@ -319,7 +330,9 @@ describe('session tier', () => {
   })
 
   it('reports an identity outage as unavailable, not as a denial', async () => {
-    verifier.verifySessionToken.mockRejectedValue(new Unavailable())
+    verifier.verifySessionToken.mockRejectedValue(
+      new SessionIdentityUnavailable()
+    )
     const response = await requestJson(
       'GET',
       `/v1/organizations/${ORG}/issues`,
@@ -378,11 +391,9 @@ describe('session tier', () => {
   it('passes only freshly verified modules to the matching entitlement provider', async () => {
     allowSession()
     const resolveModules = vi.fn(async () => ['issues'])
-    setProvidersForTest({
-      entitlements: {
-        resolveModules,
-        resolveTeamEntitlements: async () => null,
-      },
+    installProviders({
+      resolveModules,
+      resolveTeamEntitlements: async () => null,
     })
     const response = await requestJson(
       'GET',
@@ -399,11 +410,9 @@ describe('session tier', () => {
     vi.stubEnv('IDENTITY_PROVIDER', '876')
     vi.stubEnv('ENTITLEMENTS_PROVIDER', 'local')
     const resolveModules = vi.fn(async () => [])
-    setProvidersForTest({
-      entitlements: {
-        resolveModules,
-        resolveTeamEntitlements: async () => null,
-      },
+    installProviders({
+      resolveModules,
+      resolveTeamEntitlements: async () => null,
     })
     const response = await requestJson(
       'GET',
@@ -418,11 +427,9 @@ describe('session tier', () => {
 
   it('reports an entitlement-provider outage without granting session access', async () => {
     allowSession()
-    setProvidersForTest({
-      entitlements: {
-        resolveModules: async () => null,
-        resolveTeamEntitlements: async () => null,
-      },
+    installProviders({
+      resolveModules: async () => null,
+      resolveTeamEntitlements: async () => null,
     })
     const response = await requestJson(
       'GET',

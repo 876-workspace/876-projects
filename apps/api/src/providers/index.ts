@@ -1,10 +1,23 @@
 import {
+  ProviderConfigurationError,
+  parseProviderSelections,
   providerSelections,
   initializeProviderConfiguration,
   resetProviderConfigurationForTest,
 } from '../configuration/providers.js'
-import type { EntitlementsProvider } from '@876/projects/providers'
-import { createHostedProviders } from './hosted-compose.js'
+import type {
+  EntitlementsProvider,
+  IdentityProvider,
+  FlagsProvider,
+  StorageProvider,
+  BillingProvider,
+  TimeProvider,
+} from '@876/projects/providers'
+import type { WorkProvider } from './work/types.js'
+import {
+  createHostedProviders,
+  hostedProvidersInstalled,
+} from './hosted-compose.js'
 import { entitlementsLocal } from './entitlements/local.js'
 import { identityLocal } from './identity/local.js'
 import { flagsLocal } from './flags/local.js'
@@ -13,12 +26,6 @@ import { storageS3 } from './storage/s3.js'
 import { billingLocal } from './billing/local.js'
 import { workLocal } from './work/local.js'
 import { timeLocal } from './time/local.js'
-import type { IdentityProvider } from './identity/types.js'
-import type { FlagsProvider } from './flags/types.js'
-import type { StorageProvider } from './storage/types.js'
-import type { BillingProvider } from './billing/types.js'
-import type { WorkProvider } from './work/types.js'
-import type { TimeProvider } from './time/types.js'
 
 type ProviderMap = {
   identity: IdentityProvider
@@ -46,6 +53,20 @@ const resolved = new Map<Key, ProviderMap[Key]>()
 export function initializeProviders(
   env: Record<string, string | undefined> = process.env
 ): void {
+  const requested = parseProviderSelections(env)
+  if (!hostedProvidersInstalled) {
+    const hosted = Object.keys(requested).filter(
+      (key) => requested[key as Key] === '876'
+    )
+    if (hosted.length)
+      throw new ProviderConfigurationError(
+        hosted.map(
+          (key) =>
+            key +
+            ' provider "876" is unavailable: 876 providers are not installed in this build. Select local (or s3 for storage).'
+        )
+      )
+  }
   const selection = initializeProviderConfiguration(env)
   resolved.clear()
   for (const key of Object.keys(selection) as Key[]) get(key)

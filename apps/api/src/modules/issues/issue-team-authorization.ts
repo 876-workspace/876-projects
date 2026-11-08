@@ -3,7 +3,7 @@ import { getSessionPrincipal } from '../../http/session-auth.js'
 import { isOperatorRead } from '../../http/authority.js'
 import { sendProjectsError } from '../../http/result.js'
 import { prisma } from '../../db/index.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import {
   loadCoreTeamPeople,
   resolveTeamFlags,

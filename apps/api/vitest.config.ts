@@ -32,17 +32,6 @@ export default defineConfig({
       // Base-URL resolvers treat an ambient production NODE_ENV as a hosted
       // deployment and swap in the production API; tests must stay local.
       NODE_ENV: 'test',
-      // Community now resolves an unset selector to `local`. These suites
-      // exercise the hosted service-auth, entitlement and flag paths through
-      // fakes, so they pin the hosted selectors; local-provider tests pass their
-      // own environment to the configuration parser.
-      IDENTITY_PROVIDER: '876',
-      ENTITLEMENTS_PROVIDER: '876',
-      FLAGS_PROVIDER: '876',
-      STORAGE_PROVIDER: '876',
-      BILLING_PROVIDER: '876',
-      WORK_PROVIDER: '876',
-      TIME_PROVIDER: '876',
       PROJECTS_DATABASE_URL: 'postgresql://test:test@127.0.0.1:1/test',
     },
     isolate: true,

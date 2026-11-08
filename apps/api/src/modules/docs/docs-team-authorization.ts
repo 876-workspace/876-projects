@@ -1,6 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import { sendProjectsError } from '../../http/result.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { prisma } from '../../db/index.js'
 import { resolveIssueTeamIdentity } from '../issues/issue-team-authorization.js'
 import {

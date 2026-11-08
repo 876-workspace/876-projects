@@ -3,7 +3,7 @@ import { INITIATIVE_MAX_DEPTH } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import {
   nowUnixSeconds,

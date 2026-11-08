@@ -9,7 +9,7 @@ import {
   getSessionPrincipal,
 } from '../../http/session-auth.js'
 import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import {
   resolveTeamFlags,
   loadCoreTeamPeople,

@@ -94,10 +94,14 @@ function classify(path, symbol) {
       'P3',
       'Preserve the working local implementation while narrowing its contract.',
     ]
-  if (
-    path.startsWith('apps/api/src/providers/') ||
-    /src\/lib\/auth\//.test(path)
-  )
+  if (path.startsWith('apps/api/src/providers/'))
+    return [
+      'A',
+      'keep',
+      'P3',
+      'Community provider code (local, S3, contracts); no 876 provider implementations are bundled.',
+    ]
+  if (/src\/lib\/auth\//.test(path))
     return [
       'B',
       'remove',

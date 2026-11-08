@@ -1,7 +1,7 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
-import { SessionIdentityUnavailable } from '../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../platform/identity-unavailable.js'
 import { providers } from '../providers/index.js'
 import { providerSelections } from '../configuration/providers.js'
 

@@ -179,9 +179,6 @@ vi.mock('../../finance/finance.repository.js', () => ({
   retrieveBilling: vi.fn(),
 }))
 vi.mock('../reports.repository.js', () => repository)
-vi.mock('../../../providers/billing/service.js', () => ({
-  create876BillingServiceClient: vi.fn(),
-}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(

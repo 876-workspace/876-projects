@@ -3,7 +3,7 @@ import { z } from 'zod'
 
 import { sendProjectsError, sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import * as issues from '../issues/index.js'
 import * as teams from '../teams/index.js'
 import * as service from './issue-templates.service.js'

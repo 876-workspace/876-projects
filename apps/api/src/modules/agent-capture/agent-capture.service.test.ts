@@ -29,14 +29,6 @@ const mocks = vi.hoisted(() => ({
   })),
 }))
 
-vi.mock('../../providers/storage/service.js', () => ({
-  create876StorageServiceClient: () => ({
-    files: {
-      createReadUrl: mocks.createReadUrl,
-      delete: mocks.deleteFile,
-    },
-  }),
-}))
 vi.mock('../../platform/service-credential.js', () => ({
   serviceCredential: () => ({}),
 }))
@@ -80,10 +72,21 @@ const { expireAgentArtifacts, failCapture, initializeCapture } =
 const { createHumanArtifactReadUrl } =
   await import('./agent-capture.archive-service.js')
 const { resolveProject } = await import('../projects/index.js')
+const { setProvidersForTest } = await import('../../providers/index.js')
 const { ensurePolicy } =
   await import('../delivery/delivery.policy-repository.js')
 
 beforeEach(() => {
+  setProvidersForTest({
+    storage: {
+      createClient: () => ({
+        files: {
+          createReadUrl: mocks.createReadUrl,
+          delete: mocks.deleteFile,
+        },
+      }),
+    } as never,
+  })
   vi.clearAllMocks()
   mocks.resolveEnabledTenant.mockResolvedValue({
     data: { id: 'tenant_1' },

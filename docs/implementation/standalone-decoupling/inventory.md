@@ -5,15 +5,15 @@ JSON records each path/symbol, line locations, source digest, classification, ow
 
 | Class | Meaning | Records | Runtime records |
 | --- | --- | ---: | ---: |
-| A | Product domain | 1137 | 1079 |
-| B | Hosted provider | 806 | 804 |
-| C | Generic provider contract | 25 | 25 |
-| D | Branding | 1392 | 1375 |
-| E | Environment | 47 | 19 |
-| F | Fixture | 1957 | 0 |
-| G | Documentation/history | 663 | 0 |
-| H | Wire/persisted identity | 81 | 81 |
-| I | Extraction artifact | 328 | 316 |
+| A | Product domain | 1218 | 1160 |
+| B | Hosted provider | 18 | 16 |
+| C | Generic provider contract | 15 | 15 |
+| D | Branding | 1485 | 1468 |
+| E | Environment | 34 | 12 |
+| F | Fixture | 1620 | 0 |
+| G | Documentation/history | 725 | 0 |
+| H | Wire/persisted identity | 65 | 65 |
+| I | Extraction artifact | 329 | 317 |
 
 ## Scope and limits
 

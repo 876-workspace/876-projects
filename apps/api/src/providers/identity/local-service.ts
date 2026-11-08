@@ -7,7 +7,7 @@ import {
   SERVICE_TOKEN_HEADER,
   type ServicePrincipal,
 } from '@876/projects/shared/core/service-auth/claims'
-import type { ScopedServiceAuthenticator } from '../core/service-auth/scoped.js'
+import type { ProviderServiceAuthenticator as ServiceAuthenticator } from '@876/projects/providers'
 
 const issuer = 'projects-local-service'
 const principal = (organizationId: string | null): ServicePrincipal => ({
@@ -79,7 +79,7 @@ export async function exchangeLocalServiceToken(
 }
 
 /** Local tokens have a distinct issuer and type and never accept hosted credentials. */
-export const localServiceAuthenticator: ScopedServiceAuthenticator = {
+export const localServiceAuthenticator: ServiceAuthenticator = {
   async authenticate(header) {
     const configured = process.env.LOCAL_SERVICE_KEY
     const supplied = header(API_KEY_HEADER)

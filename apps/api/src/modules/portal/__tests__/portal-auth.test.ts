@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
-} from '../../../providers/core/service-auth/fake.js'
+} from '../../../test/fake-service-auth.js'
 
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 

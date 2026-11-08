@@ -1,27 +1,23 @@
-import { create876PlatformClient } from '../core/platform/index.js'
-import { create876WorkspaceServiceClient } from '../workspace/service.js'
-import { sendClientRequest } from '@876/projects/shared/core/client/index'
+import { localPlatformClient, localWorkspaceClient } from './local-clients.js'
 import {
   API_KEY_HEADER,
   SERVICE_TOKEN_HEADER,
 } from '@876/projects/shared/core/service-auth/claims'
-import type { IdentityProvider } from './types.js'
+import type { IdentityProvider } from '@876/projects/providers'
 import { localIdentityRepository as repository } from './local.repository.js'
 import { verifyLocalSession } from './local-auth.js'
 import { LOCAL_APP_ID, localDirectoryFetch } from './local-directory.js'
 import { localCredential } from '../local-result.js'
-import { exchangeLocalServiceToken } from './local-service.js'
+import {
+  exchangeLocalServiceToken,
+  localServiceAuthenticator,
+} from './local-service.js'
 import {
   createLocalHostWorkspaceClient,
   createLocalHostAccountClient,
   localHostPlatformClient,
 } from './local-host.js'
 
-const options = () => ({
-  baseUrl: 'http://projects.local',
-  credential: localCredential,
-  fetch: localDirectoryFetch,
-})
 export const identityLocal: IdentityProvider = {
   appSlug: '876-projects',
   // Local authentication is exposed by /local/auth, not the hosted cookie bridge.
@@ -38,18 +34,15 @@ export const identityLocal: IdentityProvider = {
     ),
   exchangeProjectsServiceToken: exchangeLocalServiceToken,
   createHostPlatformClient: () =>
-    localHostPlatformClient(
-      create876PlatformClient(options()),
-      create876WorkspaceServiceClient(options())
-    ),
+    localHostPlatformClient(localPlatformClient, localWorkspaceClient),
   createHostWorkspaceClient: createLocalHostWorkspaceClient,
   createHostAccountClient: createLocalHostAccountClient,
+  serviceAuthenticator: localServiceAuthenticator,
   serviceCredential: () => localCredential,
   apiKeyHeader: API_KEY_HEADER,
   serviceTokenHeader: SERVICE_TOKEN_HEADER,
-  createPlatformClient: () => create876PlatformClient(options()),
-  createWorkspaceClient: () => create876WorkspaceServiceClient(options()),
-  sendClientRequest: (_transport, init) => sendClientRequest(options(), init),
+  createPlatformClient: () => localPlatformClient,
+  createWorkspaceClient: () => localWorkspaceClient,
   verifySessionToken: verifyLocalSession,
   async resolveSessionAccess({ token, userId, organizationId }) {
     const verified = await verifyLocalSession(token)

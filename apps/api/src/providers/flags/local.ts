@@ -1,5 +1,5 @@
 import type { TeamFlag } from '@876/projects/teams'
-import type { FlagsProvider } from './types.js'
+import type { FlagsProvider } from '@876/projects/providers'
 import { localIdentityRepository } from '../identity/local.repository.js'
 
 async function evaluateTeamFlags(organizationId: string): Promise<Set<TeamFlag>> {

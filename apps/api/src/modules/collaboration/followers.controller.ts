@@ -7,7 +7,7 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { canReadIssueForRequest } from '../issues/issue-team-authorization.js'
 import { TeamOperationError } from '../teams/index.js'
 import {

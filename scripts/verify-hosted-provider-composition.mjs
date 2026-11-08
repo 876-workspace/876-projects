@@ -3,8 +3,9 @@
  * Hosted API provider composition proof (M1).
  *
  * Builds the API server with a private hosted provider entry substituted for
- * the bundled hosted-compose module, then verifies the private marker string
- * is present in the built bundle and absent from the community build.
+ * the empty hosted-compose slot, then verifies the private marker string is
+ * present in the built bundle and absent from the community build, and that
+ * the community build bundles no 876 providers (the slot throws).
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -27,21 +28,25 @@ const run = (env) =>
     maxBuffer: 64 * 1024 * 1024,
   })
 
-function grepOutput() {
+function grepOutput(needle = marker) {
   if (!existsSync(outDir)) return false
   for (const name of readdirSync(outDir)) {
     const path = join(outDir, name)
     if (!name.endsWith('.js')) continue
-    if (statSync(path).isFile() && readFileSync(path, 'utf8').includes(marker))
+    if (statSync(path).isFile() && readFileSync(path, 'utf8').includes(needle))
       return true
   }
   return false
 }
 
-console.log('Community API build (bundled providers)...')
+console.log('Community API build (no bundled providers)...')
 run({ PROJECTS_PROVIDERS_ENTRY: '' })
 if (grepOutput()) throw new Error('Marker leaked into the community API build.')
-console.log('Community API build is clean of the private marker.')
+if (!grepOutput('876 providers are not installed in this build.'))
+  throw new Error('Community API build does not carry the empty provider slot.')
+console.log(
+  'Community API build is clean of the private marker and bundles no 876 providers.'
+)
 
 console.log('Hosted API build (private providers aliased in)...')
 run({ PROJECTS_PROVIDERS_ENTRY: fixture })

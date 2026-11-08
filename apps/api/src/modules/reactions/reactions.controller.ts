@@ -8,7 +8,7 @@ import {
   organizationParamsSchema,
   toggleReactionBodySchema,
 } from './reactions.schemas.js'
-import { SessionIdentityUnavailable } from '../../platform/session-verifier.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { canReadIssueForRequest } from '../issues/issue-team-authorization.js'
 import { TeamOperationError } from '../teams/index.js'
 import * as service from './reactions.service.js'

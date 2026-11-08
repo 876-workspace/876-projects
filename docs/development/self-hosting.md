@@ -38,8 +38,8 @@ LOCAL_ORGANIZATION_ID=org_local
 
 Generate secrets with `openssl rand -hex 32`. Keep credentials server-side.
 `API_URL`, OAuth/JWKS settings, `API_876_SECRET_KEY`, and Billing/Work/Storage
-service URLs are unnecessary for API capabilities selected as local. They remain
-required when selecting their corresponding hosted providers. Other optional
+service URLs are not used by Community. Selecting `876` for any provider
+selector fails at startup because no 876 providers are bundled. Other optional
 integrations, such as GitHub and AI vendors, need their own credentials if used.
 
 The web app also needs `IDENTITY_PROVIDER=local`, `PROJECTS_API_URL` and the same server-only `LOCAL_SERVICE_KEY` in its root environment. Open `/login` and use the bootstrap email, password and organization identifier.

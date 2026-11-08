@@ -2,14 +2,14 @@ import {
   resolveSecureFieldProvider,
   type SealedValue,
   type SecureFieldProvider,
-} from '../providers/core/crypto/secure-field.js'
+} from './secure-field-crypto.js'
 
 export {
   SecureFieldError,
   type SealedValue,
   type SecureFieldContext,
   type SecureFieldProvider,
-} from '../providers/core/crypto/secure-field.js'
+} from './secure-field-crypto.js'
 
 export function automationWebhookContext(params: {
   tenantId: string
@@ -27,7 +27,6 @@ let cachedProvider: SecureFieldProvider | null = null
 export function getAutomationSecureFieldProvider(): SecureFieldProvider {
   if (!cachedProvider) {
     cachedProvider = resolveSecureFieldProvider({
-      vaultEnabled: false,
       secureFieldKey: process.env.SECURE_FIELD_KEY,
     })
   }

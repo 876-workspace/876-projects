@@ -1,7 +1,7 @@
 import express from 'express'
 import request from 'supertest'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { identity876 } from '../../providers/identity/876.js'
+import { identityLocal } from '../../providers/identity/local.js'
 import { setProvidersForTest } from '../../providers/index.js'
 import { createAuthRouter } from './auth.routes.js'
 
@@ -18,7 +18,7 @@ describe('identity provider auth bridge', () => {
         },
       })
     )
-    setProvidersForTest({ identity: { ...identity876, proxyAuth } })
+    setProvidersForTest({ identity: { ...identityLocal, proxyAuth } })
     const app = express().use('/auth', createAuthRouter())
     const response = await request(app)
       .post('/auth/login?returnTo=%2F')
@@ -38,7 +38,7 @@ describe('identity provider auth bridge', () => {
 
   it('rejects encoded separators before calling the provider', async () => {
     const proxyAuth = vi.fn()
-    setProvidersForTest({ identity: { ...identity876, proxyAuth } })
+    setProvidersForTest({ identity: { ...identityLocal, proxyAuth } })
     const response = await request(
       express().use('/auth', createAuthRouter())
     ).get('/auth/login%2F..')

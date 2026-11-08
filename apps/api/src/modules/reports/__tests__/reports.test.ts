@@ -282,9 +282,6 @@ vi.mock('../../calendar/calendar.repository.js', () => calendarRepo)
 vi.mock('../../time/time.repository.js', () => timeRepo)
 vi.mock('../../finance/finance.repository.js', () => financeRepo)
 vi.mock('../reports.repository.js', () => repository)
-vi.mock('../../../providers/billing/service.js', () => ({
-  create876BillingServiceClient: vi.fn(),
-}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
