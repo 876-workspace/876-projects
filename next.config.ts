@@ -81,8 +81,10 @@ const nextConfig: NextConfig = {
     ]
   },
   transpilePackages: ['@876/projects'],
-  // `next dev` runs Turbopack, which ignores the webpack hook below. Both
-  // bundlers substitute the same reviewed module so dev and build agree.
+  // `pnpm dev:web` and `pnpm build` run webpack, which resolves the `.js`
+  // import specifiers used in source (extensionAlias below). The Turbopack
+  // alias is kept for anyone running `next dev --turbopack`, but Turbopack does
+  // not map `.js` to `.ts`, so it is not a supported development path.
   turbopack: hostedExtensionsEntry
     ? {
         resolveAlias: {

@@ -23,7 +23,7 @@
     "check:architecture": "node scripts/check-api-workspace.mjs",
     "check:attribution": "node scripts/check-ai-attribution.mjs",
     "hooks:install": "node scripts/install-git-hooks.mjs",
-    "dev:web": "pnpm --filter @876/projects build && pnpm brand-assets && pnpm build:sw && next dev --turbopack --port 3008",
+    "dev:web": "pnpm --filter @876/projects build && pnpm brand-assets && pnpm build:sw && next dev --webpack --port 3008",
     "dev:api": "pnpm --filter @876/projects-api dev",
     "dev:mcp": "pnpm --filter @876/projects-mcp dev",
     "build:api": "pnpm --filter @876/projects-api build",
