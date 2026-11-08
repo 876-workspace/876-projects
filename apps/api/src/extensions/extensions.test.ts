@@ -12,6 +12,7 @@ const helpers: ExtensionRouterHelpers = {
       res.status(401).json({ data: null, error: { code: 'unauthenticated' } })
   },
   authorizeProjectsScope: vi.fn(),
+  requireModules: vi.fn(),
   createRouter: () => Router({ mergeParams: true }),
 }
 

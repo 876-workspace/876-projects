@@ -1,5 +1,6 @@
 import type { RequestHandler, Router } from 'express'
 import type { GuidanceEntry } from '@876/projects/guidance'
+import type { requireModules } from '../http/module-access.js'
 import type { authorizeProjectsScope } from '../http/scoped-auth.js'
 
 /**
@@ -23,6 +24,8 @@ export type ExtensionRouterHelpers = {
   requireInternalKey: RequestHandler
   /** Checks a service scope on the request after authentication. */
   authorizeProjectsScope: typeof authorizeProjectsScope
+  /** Requires the organization to have every named module enabled and entitled. */
+  requireModules: typeof requireModules
   /**
    * Creates a router that can read `:organizationId`. Use it instead of
    * importing Express, so the extension never carries its own copy.
