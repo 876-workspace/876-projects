@@ -9,6 +9,7 @@ import {
 function runDoctor(deps: DoctorDeps) {
   return runDoctorImplementation({
     probeAuthorizationRoute: async () => 'projects/harness-session-not-found',
+    fetchMinClientContract: async () => null,
     ...deps,
   })
 }
@@ -19,6 +20,35 @@ const configuredEnv = {
 }
 
 describe('runDoctor', () => {
+  it('flags a stale MCP build when the API requires a newer contract', async () => {
+    const result = await runDoctor({
+      env: configuredEnv,
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({ ok: true }),
+      fetchMinClientContract: async () => 999,
+    })
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('stale MCP build')
+    expect(result.summary).toContain('876-projects-mcp')
+    expect(result.checks.find((c) => c.name === 'mcp build')?.detail).toContain(
+      'revision'
+    )
+  })
+  it('flags a stale MCP build when built revision differs from origin/main', async () => {
+    const result = await runDoctor({
+      env: { ...configuredEnv, PROJECTS_MCP_BUILD_REVISION: 'cec0cb44' },
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({ ok: true }),
+      fetchOriginMainRevision: async () => 'eb5f9fa1',
+    })
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('stale MCP build')
+    expect(result.summary).toContain('cec0cb44')
+    expect(result.summary).toContain('eb5f9fa1')
+    expect(result.checks.find((c) => c.name === 'mcp build')?.status).toBe(
+      'failed'
+    )
+  })
   it('rejects a reachable API that lacks the authorization route', async () => {
     const result = await runDoctor({
       env: configuredEnv,

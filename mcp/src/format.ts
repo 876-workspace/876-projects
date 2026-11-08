@@ -1,4 +1,9 @@
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
+import {
+  CLIENT_OUTDATED_ERROR_CODE,
+  MCP_OUTDATED_CAUSE,
+  MCP_UPDATE_INSTRUCTION,
+} from '@876/projects/client-compat'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { CompletionBlocker } from '@876/projects/contracts'
 import { z } from 'zod'
@@ -72,6 +77,12 @@ export function withToolErrorBoundary<Args>(
     try {
       return await handler(args)
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return toolError(
+          CLIENT_OUTDATED_ERROR_CODE,
+          `${MCP_OUTDATED_CAUSE} ${MCP_UPDATE_INSTRUCTION}`
+        )
+      }
       return toolError(
         'internal/tool-error',
         error instanceof Error ? error.message : String(error)
@@ -752,12 +763,20 @@ export function toolError(
     | string,
   message?: string
 ): CallToolResult {
-  const code = typeof error === 'string' ? error : error.code
+  const rawCode = typeof error === 'string' ? error : error.code
   const detail = typeof error === 'string' ? (message ?? error) : error.message
-  const isUnexpected = code === 'internal/tool-error'
+  const isUnexpected = rawCode === 'internal/tool-error'
+  const isInvalidResponse = rawCode === 'projects/invalid-response'
+  const isClientOutdated =
+    rawCode === CLIENT_OUTDATED_ERROR_CODE || isInvalidResponse
+  const code = isClientOutdated ? CLIENT_OUTDATED_ERROR_CODE : rawCode
   const publicMessage = isUnexpected
     ? 'The Projects MCP tool failed unexpectedly. Check the server logs for details.'
-    : detail
+    : isInvalidResponse
+      ? `${MCP_OUTDATED_CAUSE} ${detail} ${MCP_UPDATE_INSTRUCTION}`
+      : isClientOutdated && !detail.includes(MCP_OUTDATED_CAUSE)
+        ? `${MCP_OUTDATED_CAUSE} ${detail}`
+        : detail
   const routeDetails =
     typeof error !== 'string' && code === 'projects/not-found'
       ? z

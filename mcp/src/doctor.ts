@@ -3,6 +3,13 @@ import { execFile } from 'node:child_process'
 import { createProjectsOperatorClient } from '@876/projects/operator'
 import { createProjectsServiceCredential } from '@876/projects/service'
 
+import {
+  MCP_UPDATE_INSTRUCTION,
+  PROJECTS_CLIENT_CONTRACT,
+  evaluateClientCompatibility,
+} from '@876/projects/client-compat'
+
+import { mcpBuildRevision } from './build-info.js'
 import { ConfigError, hasWriteScope, validateConfig } from './config.js'
 
 export type DoctorStatus =
@@ -40,6 +47,10 @@ export type DoctorResult = {
 export type DoctorDeps = {
   env: Record<string, string | undefined>
   probeAuthorizationRoute?: () => Promise<string | null>
+  /** Minimum client contract the API serves (from `/health`), or null if unknown. */
+  fetchMinClientContract?: (apiUrl: string) => Promise<number | null>
+  /** Checkout's `origin/main` revision, or null if unavailable. */
+  fetchOriginMainRevision?: () => Promise<string | null>
   pnpmVersion?: () => Promise<string | null>
   retrieveTenant?: (
     apiUrl: string,
@@ -53,6 +64,42 @@ export type DoctorDeps = {
         authFailed: boolean
       }
   >
+}
+
+function defaultFetchOriginMainRevision(
+  env: Record<string, string | undefined>
+): Promise<string | null> {
+  const dir =
+    env.PROJECTS_MCP_SOURCE?.trim() ||
+    env.PROJECTS_MCP_CHECKOUT?.trim() ||
+    env.PROJECTS_MCP_DIR?.trim() ||
+    process.cwd()
+  return new Promise((resolve) => {
+    execFile(
+      'git',
+      ['-C', dir, 'rev-parse', '--short=12', 'origin/main'],
+      { timeout: 5000 },
+      (error, stdout) => {
+        if (error) resolve(null)
+        else resolve(stdout.trim() || null)
+      }
+    )
+  })
+}
+
+function revisionsMatch(built: string, target: string): boolean {
+  const cleanBuilt = built
+    .trim()
+    .replace(/-dirty$/, '')
+    .toLowerCase()
+  const cleanTarget = target
+    .trim()
+    .replace(/-dirty$/, '')
+    .toLowerCase()
+  if (!cleanBuilt || !cleanTarget) return false
+  return (
+    cleanBuilt.startsWith(cleanTarget) || cleanTarget.startsWith(cleanBuilt)
+  )
 }
 
 function defaultPnpmVersion(): Promise<string | null> {
@@ -101,6 +148,26 @@ async function defaultRetrieveTenant(
       normalized.includes('unauthenticated') ||
       normalized.includes('forbidden') ||
       normalized.includes('not-configured'),
+  }
+}
+
+async function defaultFetchMinClientContract(
+  apiUrl: string
+): Promise<number | null> {
+  try {
+    const response = await fetch(`${apiUrl.replace(/\/$/, '')}/health`, {
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!response.ok) return null
+    const body: unknown = await response.json()
+    if (typeof body !== 'object' || body === null || !('data' in body))
+      return null
+    const data = body.data
+    if (typeof data !== 'object' || data === null) return null
+    const min = 'minClientContract' in data ? data.minClientContract : null
+    return typeof min === 'number' && Number.isInteger(min) ? min : null
+  } catch {
+    return null
   }
 }
 
@@ -163,6 +230,63 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     }
   }
   checks.push({ name: 'config', status: 'ok' })
+
+  const revision =
+    deps.env.PROJECTS_MCP_BUILD_REVISION?.trim() || mcpBuildRevision()
+  const originMain = await (
+    deps.fetchOriginMainRevision ??
+    (() => defaultFetchOriginMainRevision(deps.env))
+  )().catch(() => null)
+  const behindOriginMain =
+    revision !== 'dev' &&
+    originMain !== null &&
+    !revisionsMatch(revision, originMain)
+  checks.push({
+    name: 'mcp build',
+    status: behindOriginMain ? 'failed' : 'ok',
+    detail: behindOriginMain
+      ? `revision ${revision} differs from origin/main (${originMain}), client contract ${PROJECTS_CLIENT_CONTRACT}`
+      : `revision ${revision}, client contract ${PROJECTS_CLIENT_CONTRACT}`,
+  })
+  if (behindOriginMain) {
+    return {
+      checks,
+      ready: false,
+      summary: `not ready: stale MCP build (revision ${revision} != origin/main ${originMain}). ${MCP_UPDATE_INSTRUCTION}`,
+    }
+  }
+  const minContract = await (
+    deps.fetchMinClientContract ?? defaultFetchMinClientContract
+  )(config.apiUrl).catch(() => null)
+  if (minContract === null) {
+    checks.push({
+      name: 'client compatibility',
+      status: 'skipped',
+      detail: 'API does not report a minimum client contract',
+    })
+  } else {
+    const compatibility = evaluateClientCompatibility(
+      {
+        contract: PROJECTS_CLIENT_CONTRACT,
+        name: 'projects-mcp',
+        revision,
+      },
+      minContract
+    )
+    if (compatibility.status === 'unsupported') {
+      checks.push({
+        name: 'client compatibility',
+        status: 'failed',
+        detail: compatibility.message,
+      })
+      return {
+        checks,
+        ready: false,
+        summary: `not ready: stale MCP build. ${compatibility.message}`,
+      }
+    }
+    checks.push({ name: 'client compatibility', status: 'ok' })
+  }
 
   const retrieveTenant =
     deps.retrieveTenant ??
