@@ -56,12 +56,13 @@ function get<K extends Key>(key: K): ProviderMap[K] {
   const existing = resolved.get(key)
   if (existing) return existing as ProviderMap[K]
   const selected = providerSelections()[key]
-  const provider =
+  const provider = (
     selected === '876'
       ? defaults()[key]
       : key === 'storage' && selected === 's3'
         ? storageS3
         : locals()[key]
+  ) as ProviderMap[K]
   resolved.set(key, provider)
   return provider
 }
