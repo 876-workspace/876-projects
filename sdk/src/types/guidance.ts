@@ -158,6 +158,8 @@ const guidanceResponseApplicabilitySchema = z
     harnesses: z.array(z.string()).default([]),
     recoveryOnly: z.boolean().default(false),
     paths: z.array(z.string()).default([]),
+    tools: z.array(z.string()).default([]),
+    errorCodes: z.array(z.string()).default([]),
   })
   .loose()
 const guidanceResponseCardSchema = z
