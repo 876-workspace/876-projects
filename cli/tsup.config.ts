@@ -19,7 +19,9 @@ function buildCommit(): string {
 
 export default defineConfig({
   entry: ['src/cli.ts', 'src/index.ts'],
-  dts: true,
+  // `pnpm agent-tools:build` sets AGENT_TOOLS_DTS=0: the declaration step needs
+  // over 2 GB and the CLI bundle's types are only needed when publishing.
+  dts: process.env.AGENT_TOOLS_DTS !== '0',
   outDir: 'dist',
   format: ['esm'],
   target: 'node22',

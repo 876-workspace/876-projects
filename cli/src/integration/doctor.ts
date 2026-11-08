@@ -1,5 +1,10 @@
 import { readFile, stat } from 'node:fs/promises'
+import {
+  formatBuildProvenance,
+  type BuildCurrency,
+} from '@876/projects/agent-tools/build-provenance'
 import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
+import type { AgentToolsBuilds } from '../build-currency.js'
 
 import type { HostEnvironment } from '../env.js'
 import {
@@ -35,7 +40,9 @@ const epochSeconds = () => Math.floor(Date.now() / 1000)
 export async function runDoctor(
   env: HostEnvironment,
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
-  now: () => number = epochSeconds
+  now: () => number = epochSeconds,
+  /** Build currency to report; `eight76 doctor` passes it, `connect` does not. */
+  builds: AgentToolsBuilds | null = null
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = []
   const file = await readCredentialsFile(env.homeDir)
@@ -113,6 +120,17 @@ export async function runDoctor(
           }`,
     })
   }
+  if (builds) {
+    for (const [name, currency] of [
+      ['cli build provenance', builds.cli],
+      ['mcp build provenance', builds.mcp],
+    ] as const)
+      checks.push({
+        name,
+        ok: isBuildOk(currency),
+        detail: formatBuildProvenance(currency),
+      })
+  }
   const detected = await detectTargets(env)
   if (detected.length === 0)
     checks.push({ name: 'harnesses', ok: false, detail: 'none detected' })
@@ -173,6 +191,11 @@ export async function runDoctor(
       })
     }
   }
+}
+
+/** Current and installed-package builds pass; stale or missing ones need `agent-tools:build`. */
+function isBuildOk(currency: BuildCurrency): boolean {
+  return currency.status === 'current' || currency.status === 'unknown'
 }
 
 export const renderCheck = (c: DoctorCheck) =>

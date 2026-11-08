@@ -366,6 +366,52 @@ describe('delivery formatters expose ids', () => {
   })
 })
 
+describe('execution report formatters', () => {
+  const header =
+    '[final] implementation Phase report (success) (ID: exrep_1, seq 2)'
+  const base = {
+    id: 'exrep_1',
+    sequence: 2,
+    kind: 'implementation',
+    status: 'final',
+    result: 'success',
+    title: 'Phase report',
+    summary: 'Built the thing.',
+  }
+
+  it('prints the summary and full body of a full report', async () => {
+    const { formatExecutionReport } = await import('./format.js')
+    const text = formatExecutionReport({
+      ...base,
+      bodyMarkdown: '## Changes\n\n- one\n- two',
+    } as unknown as Parameters<typeof formatExecutionReport>[0])
+
+    expect(text).toBe(
+      `${header}\n\nBuilt the thing.\n\n## Changes\n\n- one\n- two`
+    )
+  })
+
+  it('keeps summaries and list entries to one header line each', async () => {
+    const { formatExecutionReport, formatExecutionReportList } =
+      await import('./format.js')
+    const summary = { ...base, issueIdentifier: 'PROJ-1' }
+    const second = { ...base, id: 'exrep_2', sequence: 3, title: 'Second' }
+
+    expect(
+      formatExecutionReport(
+        summary as unknown as Parameters<typeof formatExecutionReport>[0]
+      )
+    ).toBe(header)
+    expect(
+      formatExecutionReportList({
+        data: [summary, second],
+      } as unknown as Parameters<typeof formatExecutionReportList>[0])
+    ).toBe(
+      `${header}\n[final] implementation Second (success) (ID: exrep_2, seq 3)`
+    )
+  })
+})
+
 describe('intake evidence formatters', () => {
   const sampleDiscussion: Discussion = {
     object: 'projects.discussion',

@@ -1,5 +1,6 @@
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
+import { staleCliBuildWarning } from './build-currency.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
   buildDelegatedHarnessCommand,
@@ -1041,6 +1042,15 @@ export async function runCli(
 
 const isMain = process.argv[1]?.endsWith('/cli.js') ?? false
 if (isMain) {
+  // Hooks and the internal supervisors stay silent; every other command warns
+  // once when this build predates the sources.
+  const [first, second] = process.argv.slice(2)
+  const internal =
+    first === 'hook' || (first === 'agent' && second?.startsWith('__'))
+  if (!internal) {
+    const warning = staleCliBuildWarning()
+    if (warning) console.error(warning)
+  }
   const out: CliOutput = { log: (message: string) => console.log(message) }
   void runCli(process.argv.slice(2), hostEnvironmentFromProcess(), out).then(
     (code) => {

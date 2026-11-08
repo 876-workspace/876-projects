@@ -51,6 +51,17 @@ into each harness's native config, back up before the first write, refuse
 unparseable configs, and support `--dry-run` and `--force` (rewrite
 mismatched entries).
 
+## Build and install
+
+`eight76`, the hooks and the MCP server run prebuilt bundles; nothing compiles
+at runtime. Build both from the repository root with `pnpm agent-tools:build`
+(DTS off, bounded heap, `dist/build-info.json` written), and install the
+wrappers with `scripts/agent-tools/install.sh`. `eight76 doctor` reports each
+bundle's provenance and whether it is `current` or `stale`; non-hook commands
+print one stderr warning for a stale CLI build. Hooks never build, never print
+build messages and never deny a tool call. See
+[../scripts/agent-tools/README.md](../scripts/agent-tools/README.md).
+
 ## Delegated launch
 
 ```bash

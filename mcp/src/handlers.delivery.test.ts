@@ -955,6 +955,10 @@ describe('delivery handlers', () => {
     })
     expect(retrieveSpy).toHaveBeenCalledWith('org_test_123', 'agexrpt_1')
     expect(textOf(result)).toContain('agexrpt_1')
+    expect(textOf(result)).toContain(
+      'Implemented inventory tracking and tests.'
+    )
+    expect(textOf(result)).toContain('## Completed\n- API contracts')
   })
 
   it('execution_report_submit creates a first-class report', async () => {

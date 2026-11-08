@@ -35,8 +35,22 @@ import {
 /** Hard ceiling for any hook invocation. Harness timeouts are larger. */
 export const HOOK_TIMEOUT_MS = 8000
 
-/** Guard common direct delegate commands before any session or network work. */
-export function delegationDenial(payload: unknown): string | null {
+/** A delegate harness CLI that a Bash command starts directly. */
+export interface DelegateLaunch {
+  /** Launch-profile id of the harness (`codex`, `claude`, `cursor`, …). */
+  harness: string
+  /**
+   * The simple command that starts it, from the harness binary onward, with
+   * shell quoting removed. Not redacted: callers must redact before storing.
+   */
+  command: string
+}
+
+/**
+ * Which delegate harness a PreToolUse Bash payload starts, or null. Detection
+ * only: no hook denies a tool call, and Phase 03 records the launch intent.
+ */
+export function detectDelegateLaunch(payload: unknown): DelegateLaunch | null {
   if (!payload || typeof payload !== 'object') return null
   const input = payload as {
     tool_name?: unknown
@@ -48,8 +62,6 @@ export function delegationDenial(payload: unknown): string | null {
   )
     return null
   return launchesDelegate(input.tool_input.command)
-    ? 'Launch delegated workers with eight76 agent run <harness> ... -- <harness command>; details: guidance_get("projects/workflows").'
-    : null
 }
 
 const WRAPPERS = new Set([
@@ -68,15 +80,17 @@ const WRAPPERS = new Set([
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash'])
 
 // Only the program each simple command runs is checked, so quoted text that
-// merely mentions a delegate CLI (grep, echo, commit messages) is allowed.
+// merely mentions a delegate CLI (grep, echo, commit messages) is not a launch.
 // Every simple command is checked on its own: a tracked launch elsewhere in
-// the same Bash invocation does not authorize an unrelated raw launch.
-function launchesDelegate(source: string, depth = 0): boolean {
-  if (depth > 4) return false
+// the same Bash invocation does not hide an unrelated raw launch.
+function launchesDelegate(source: string, depth = 0): DelegateLaunch | null {
+  if (depth > 4) return null
   const { commands, substitutions } = splitShell(source)
-  if (substitutions.some((inner) => launchesDelegate(inner, depth + 1)))
-    return true
-  return commands.some((rawWords) => {
+  for (const inner of substitutions) {
+    const found = launchesDelegate(inner, depth + 1)
+    if (found) return found
+  }
+  for (const rawWords of commands) {
     const words = withoutRedirections(rawWords)
     let i = 0
     const skipOptions = () => {
@@ -95,15 +109,18 @@ function launchesDelegate(source: string, depth = 0): boolean {
     }
     const name = basename(words[i] ?? '')
     const args = words.slice(i + 1)
-    if (name === 'eight76') return false
+    if (name === 'eight76') continue
     if (SHELLS.has(name)) {
       const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg))
-      return flag >= 0 && launchesDelegate(args[flag + 1] ?? '', depth + 1)
+      const found =
+        flag >= 0 ? launchesDelegate(args[flag + 1] ?? '', depth + 1) : null
+      if (found) return found
+      continue
     }
-    const profile = Object.values(HARNESS_LAUNCH_PROFILES).find((entry) =>
-      entry.binaries.includes(name)
-    )
-    if (!profile) return false
+    const profiles = Object.entries(HARNESS_LAUNCH_PROFILES)
+    const match = profiles.find(([, entry]) => entry.binaries.includes(name))
+    if (!match) continue
+    const [harness, profile] = match
     const { help, version, readOnly } = profile.probes
     const sameArgs = (probe: readonly string[]) =>
       probe.length === args.length &&
@@ -113,10 +130,12 @@ function launchesDelegate(source: string, depth = 0): boolean {
     const subcommandProbe = (probe: readonly string[]) =>
       !probe[0]!.startsWith('-') &&
       probe.every((arg, index) => arg === args[index])
-    return ![help, version, ...readOnly].some(
+    const isProbe = [help, version, ...readOnly].some(
       (probe) => sameArgs(probe) || subcommandProbe(probe)
     )
-  })
+    if (!isProbe) return { harness, command: words.slice(i).join(' ') }
+  }
+  return null
 }
 
 const REDIRECTION = /^(?:\d*|&)(?:>>?&?|<&?|<>)(.*)$/
@@ -983,17 +1002,6 @@ export async function runHook(
       payload = stdin.trim() ? JSON.parse(stdin) : {}
     } catch {
       return ''
-    }
-    if (harness === 'claude-code' && eventName === 'PreToolUse') {
-      const reason = delegationDenial(payload)
-      if (reason)
-        return JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason: reason,
-          },
-        })
     }
     const event = normalizeHookPayload(harness, eventName, payload)
     if (event.kind === 'ignore') return ''

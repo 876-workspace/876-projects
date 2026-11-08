@@ -26,6 +26,8 @@ generated code when an exhibit cannot represent the mechanism.
 
 Use `eight76 login --org <id> --project <key>` and `eight76 setup` to configure a harness. Login stores credentials in `~/.config/876/credentials.json`. Hooks synchronize native todos and use the saved project when project environment variables are absent.
 
+Harnesses launch the prebuilt server through the `876-projects-mcp` wrapper, which never compiles: build it from the repository root with `pnpm agent-tools:build` and install the wrapper with `scripts/agent-tools/install.sh` (see [../scripts/agent-tools/README.md](../scripts/agent-tools/README.md)). The server logs one stderr line at startup when its build is stale, and the doctor reports `build provenance`.
+
 Run `pnpm --filter @876/projects-mcp mcp` to build and serve, `typecheck` to check types and `test` to run tests. Transcript capture remains available through `876-projects-capture`.
 
 ## Environment

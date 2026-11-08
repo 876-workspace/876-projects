@@ -20,6 +20,31 @@ const configuredEnv = {
 }
 
 describe('runDoctor', () => {
+  it('reports build provenance and currency without changing readiness', async () => {
+    const info = {
+      package: 'mcp' as const,
+      commit: '06e5664dedc1c0c9cbe33e4c79038591afcf69f8',
+      dirty: false,
+      sourceHash: '1a3cfb4661c828d91373ba091761a982016baa9b',
+      builtAt: '2026-11-08T19:20:00.000Z',
+    }
+    for (const status of ['current', 'stale'] as const) {
+      const result = await runDoctor({
+        env: configuredEnv,
+        pnpmVersion: async () => '10.0.0',
+        retrieveTenant: async () => ({ ok: true }),
+        fetchOriginMainRevision: async () => null,
+        buildCurrency: () => ({ status, info }),
+      })
+      const check = result.checks.find((c) => c.name === 'build provenance')
+      expect(check?.status).toBe(status)
+      expect(check?.detail).toContain('commit 06e5664')
+      expect(check?.detail?.includes('agent-tools:build')).toBe(
+        status === 'stale'
+      )
+      expect(result.ready).toBe(true)
+    }
+  })
   it('flags a stale MCP build when the API requires a newer contract', async () => {
     const result = await runDoctor({
       env: configuredEnv,

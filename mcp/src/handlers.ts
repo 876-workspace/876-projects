@@ -65,6 +65,7 @@ import {
   formatCustomRecord,
   formatExecution,
   formatExecutionReport,
+  formatExecutionReportLine,
   formatExecutionReportList,
   formatCustomRecordList,
   formatCycle,
@@ -3634,7 +3635,7 @@ export async function handleExecutionReportSubmit(
     )
   )
   if (created.error !== null) return toolError(created.error)
-  return toolSuccess(formatExecutionReport(created.data), {
+  return toolSuccess(formatExecutionReportLine(created.data), {
     report: created.data,
   })
 }

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { delegationDenial, runHook } from './integration/hook-run.js'
+import { detectDelegateLaunch, runHook } from './integration/hook-run.js'
 import { mergeHooks } from './integration/hook-config.js'
 import { harnessIdentity, workerPrompt } from './launch.js'
 
-describe('tracked delegation', () => {
+describe('delegate launch detection', () => {
   it.each([
     'codex exec task',
     'opencode run task',
@@ -17,12 +17,30 @@ describe('tracked delegation', () => {
     '(cd x && codex exec task)',
     'echo $(codex exec task)',
     '/usr/local/bin/codex exec task',
-  ])('denies %s', (command) => {
+  ])('detects %s', (command) => {
     expect(
-      delegationDenial({ tool_name: 'Bash', tool_input: { command } })
-    ).toContain('eight76 agent run')
+      detectDelegateLaunch({ tool_name: 'Bash', tool_input: { command } })
+    ).not.toBeNull()
   })
-  it('allows probes and tracked commands but detects a separate raw command', () => {
+  it.each([
+    ['codex exec task', 'codex'],
+    ['nohup codex exec task', 'codex'],
+    ['nohup claude -p task', 'claude'],
+    ['agy task', 'agy'],
+    ['opencode run task', 'opencode'],
+    ['/usr/local/bin/codex exec task', 'codex'],
+    ['bash -c "codex exec task"', 'codex'],
+    ['echo $(cursor-agent -p task)', 'cursor'],
+  ])('names the harness and command of %s', (command, harness) => {
+    const found = detectDelegateLaunch({
+      tool_name: 'Bash',
+      tool_input: { command },
+    })
+    expect(found?.harness).toBe(harness)
+    expect(found?.command).toMatch(/^\S*[\w-]+ /)
+    expect(found?.command).toContain('task')
+  })
+  it('ignores probes and tracked commands but detects a separate raw command', () => {
     const payload = (command: string) => ({
       tool_name: 'Bash',
       tool_input: { command },
@@ -35,25 +53,27 @@ describe('tracked delegation', () => {
       'pgrep -f "bin/codex exec"',
       'timeout 60 eight76 agent run codex --issue PROJ-1 -- codex exec task',
     ])
-      expect(delegationDenial(payload(command))).toBeNull()
+      expect(detectDelegateLaunch(payload(command))).toBeNull()
     expect(
-      delegationDenial(payload('timeout 60 codex exec task'))
+      detectDelegateLaunch(payload('timeout 60 codex exec task'))
     ).not.toBeNull()
     expect(
-      delegationDenial(payload('echo "$(codex exec task)"'))
+      detectDelegateLaunch(payload('echo "$(codex exec task)"'))
     ).not.toBeNull()
-    expect(delegationDenial(payload('codex --version'))).toBeNull()
-    expect(delegationDenial(payload('codex exec --help'))).toBeNull()
+    expect(detectDelegateLaunch(payload('codex --version'))).toBeNull()
+    expect(detectDelegateLaunch(payload('codex exec --help'))).toBeNull()
     expect(
-      delegationDenial(payload('eight76 agent run codex -- codex exec task'))
+      detectDelegateLaunch(
+        payload('eight76 agent run codex -- codex exec task')
+      )
     ).toBeNull()
     expect(
-      delegationDenial(
+      detectDelegateLaunch(
         payload('eight76 agent run codex -- codex exec task; agy task')
       )
     ).not.toBeNull()
     expect(
-      delegationDenial({
+      detectDelegateLaunch({
         tool_name: 'Read',
         tool_input: { command: 'agy task' },
       })
@@ -61,8 +81,8 @@ describe('tracked delegation', () => {
   })
 
   it('ignores redirections and lets read-only subcommands take arguments', () => {
-    const deny = (command: string) =>
-      delegationDenial({ tool_name: 'Bash', tool_input: { command } })
+    const detect = (command: string) =>
+      detectDelegateLaunch({ tool_name: 'Bash', tool_input: { command } })
     for (const command of [
       'opencode models 2>&1 | grep -i glm',
       'opencode --version 2>&1 | head -2',
@@ -74,7 +94,7 @@ describe('tracked delegation', () => {
       'codex --version 2>/dev/null',
       'claude mcp list 2>&1',
     ])
-      expect(deny(command)).toBeNull()
+      expect(detect(command)).toBeNull()
     for (const command of [
       'opencode run task 2>&1 | tee out',
       'opencode run task >/dev/null',
@@ -86,15 +106,15 @@ describe('tracked delegation', () => {
       'opencode bogus 2>&1',
       'opencode --version task',
     ])
-      expect(deny(command)).toContain('eight76 agent run')
+      expect(detect(command)).not.toBeNull()
     expect(
-      deny('eight76 agent run opencode -- opencode run task 2>&1')
+      detect('eight76 agent run opencode -- opencode run task 2>&1')
     ).toBeNull()
   })
 
   it('treats quoted arguments and heredoc bodies as data, while checking expansions and later commands', () => {
-    const deny = (command: string) =>
-      delegationDenial({ tool_name: 'Bash', tool_input: { command } })
+    const detect = (command: string) =>
+      detectDelegateLaunch({ tool_name: 'Bash', tool_input: { command } })
     for (const command of [
       "gh pr create --body-file - <<'EOF'\ncommand-code --list-models\nEOF",
       'gh pr create --body "command-code --list-models; codex exec task"',
@@ -104,24 +124,27 @@ describe('tracked delegation', () => {
       'cat <<EOF\ncommand-code --list-models\nEOF',
       "cat <<-'EOF'\n\tagy task\n\tEOF",
     ])
-      expect(deny(command)).toBeNull()
-    expect(deny('cat <<EOF\n$(codex exec task)\nEOF')).not.toBeNull()
-    expect(deny("cat <<'EOF'\n$(codex exec task)\nEOF")).toBeNull()
-    expect(deny("cat <<'EOF'\nagy task\nEOF\ncodex exec task")).not.toBeNull()
+      expect(detect(command)).toBeNull()
+    expect(detect('cat <<EOF\n$(codex exec task)\nEOF')).not.toBeNull()
+    expect(detect("cat <<'EOF'\n$(codex exec task)\nEOF")).toBeNull()
+    expect(detect("cat <<'EOF'\nagy task\nEOF\ncodex exec task")).not.toBeNull()
   })
-  it('returns Claude denial without relying on Projects access and installs the hook', async () => {
+  it.each([
+    'codex exec task',
+    'nohup claude -p task',
+    'agy task',
+    'eight76 agent run codex -- codex exec task',
+    'ls',
+  ])('never decides a Claude PreToolUse Bash call: %s', async (command) => {
     const output = await runHook(
       'claude-code',
       'PreToolUse',
-      JSON.stringify({
-        tool_name: 'Bash',
-        tool_input: { command: 'codex exec task' },
-      }),
+      JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
       { homeDir: '/unused', env: {}, api: null }
     )
-    expect(JSON.parse(output).hookSpecificOutput.permissionDecision).toBe(
-      'deny'
-    )
+    expect(output).toBe('')
+  })
+  it('keeps the PreToolUse Bash matcher installed', () => {
     const entry = (matcher: string) => ({
       matcher,
       hooks: [
@@ -132,7 +155,7 @@ describe('tracked delegation', () => {
         },
       ],
     })
-    // Bash is the guard; Agent|Task only records the sub-agent launch.
+    // Bash records launch intents; Agent|Task records the sub-agent launch.
     expect(mergeHooks('claude-code', {}, ['eight76']).PreToolUse).toEqual([
       entry('Bash'),
       entry('Agent|Task'),

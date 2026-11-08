@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import type { HarnessId } from '../harness.js'
-import { delegationDenial } from '../integration/hook-run.js'
+import { detectDelegateLaunch } from '../integration/hook-run.js'
 import {
   buildHarnessCommand,
   buildDelegatedHarnessCommand,
@@ -66,13 +66,13 @@ describe('catalog headless commands', () => {
     ['command-code', '--list-models', "-p 'Fix auth'"],
     ['muse', 'config status', "exec 'Fix auth'"],
   ])(
-    'allows %s read-only probes but denies agent starts',
+    'ignores %s read-only probes but detects agent starts',
     (binary, probe, launch) => {
-      const deny = (command: string) =>
-        delegationDenial({ tool_name: 'Bash', tool_input: { command } })
-      expect(deny(`${binary} ${probe}`)).toBeNull()
-      expect(deny(`${binary} ${launch}`)).not.toBeNull()
-      expect(deny(`${binary} ${launch} --help`)).not.toBeNull()
+      const detect = (command: string) =>
+        detectDelegateLaunch({ tool_name: 'Bash', tool_input: { command } })
+      expect(detect(`${binary} ${probe}`)).toBeNull()
+      expect(detect(`${binary} ${launch}`)).not.toBeNull()
+      expect(detect(`${binary} ${launch} --help`)).not.toBeNull()
     }
   )
   it.each(commands)(
@@ -93,18 +93,23 @@ describe('catalog headless commands', () => {
   )
 
   it.each(commands)(
-    'guards raw %s launches and allows tracked commands and probes',
+    'detects raw %s launches and ignores tracked commands and probes',
     (id, command) => {
-      const deny = (text: string) =>
-        delegationDenial({ tool_name: 'Bash', tool_input: { command: text } })
+      const detect = (text: string) =>
+        detectDelegateLaunch({
+          tool_name: 'Bash',
+          tool_input: { command: text },
+        })
       const native = command.map((arg) => `'${arg}'`).join(' ')
-      expect(deny(native)).toContain('eight76 agent run')
-      expect(deny(`eight76 agent run ${id} -- ${native}`)).toBeNull()
-      expect(deny(`${command[0]} --help`)).toBeNull()
-      expect(deny(`${command[0]} --version`)).toBeNull()
-      expect(deny(`eight76 agent run ${id} -- ${native}; ${native}`)).toContain(
-        'eight76 agent run'
-      )
+      expect(detect(native)).toMatchObject({ harness: id })
+      expect(detect(`eight76 agent run ${id} -- ${native}`)).toBeNull()
+      expect(detect(`${command[0]} --help`)).toBeNull()
+      expect(detect(`${command[0]} --version`)).toBeNull()
+      expect(
+        detect(`eight76 agent run ${id} -- ${native}; ${native}`)
+      ).toMatchObject({
+        harness: id,
+      })
     }
   )
 

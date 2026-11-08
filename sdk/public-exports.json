@@ -67,6 +67,7 @@
   ],
   "nodeUtilities": [
     "./agent-session-state",
+    "./agent-tools/build-provenance",
     "./doc-generators",
     "./fingerprints",
     "./guidance/digest",

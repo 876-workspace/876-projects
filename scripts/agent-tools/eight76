@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Run the prebuilt 876 Projects CLI. This wrapper never builds: harness hooks
+# have a 10 s budget, so the hook path runs the existing build or does nothing.
+# Refresh the build with the repo's agent-tools build script; `eight76 doctor`
+# reports whether the build is current.
+set -uo pipefail
+
+# install.sh replaces the placeholder below with the checkout it installed
+# from; run straight from the repo, the checkout is found from this file.
+recorded='@REPO_DIR@'
+if [[ "$recorded" == @*@ ]]; then
+  recorded="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)"
+fi
+repo="${PROJECTS_REPO_DIR:-$recorded}"
+entry="$repo/cli/dist/cli.js"
+
+if [[ "${1:-}" == hook ]]; then
+  # A missing build or a slow API must never block the harness: fail open.
+  [[ -f "$entry" ]] || exit 0
+  timeout -k 1 8 node "$entry" "$@"
+  rc=$?
+  [[ $rc -eq 124 || $rc -eq 137 ]] && exit 0
+  exit $rc
+fi
+
+if [[ ! -f "$entry" ]]; then
+  echo "eight76: no build at $entry; run: pnpm --dir $repo agent-tools:build" >&2
+  exit 1
+fi
+exec node "$entry" "$@"

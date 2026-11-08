@@ -19,6 +19,7 @@
     "clean": "rm -rf .next .turbo",
     "test:issues-browser": "vitest run --config vitest.issues-browser.config.ts",
     "check:instructions": "node scripts/check-instructions.mjs",
+    "agent-tools:build": "node scripts/agent-tools/build.mjs",
     "verify:extension-slots": "node scripts/verify-extension-slots.mjs",
     "check:architecture": "node scripts/check-api-workspace.mjs",
     "check:attribution": "node scripts/check-ai-attribution.mjs",

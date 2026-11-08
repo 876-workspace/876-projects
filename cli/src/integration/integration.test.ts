@@ -815,6 +815,45 @@ describe('doctor', () => {
       after.filter((c) => c.name.startsWith('codex')).every((c) => c.ok)
     ).toBe(true)
   })
+
+  it('reports CLI and MCP build provenance and fails stale or missing builds', async () => {
+    const h = home()
+    const fetchMock = (async () =>
+      new Response('', { status: 200 })) as unknown as typeof fetch
+    const info = {
+      package: 'cli' as const,
+      commit: '06e5664dedc1c0c9cbe33e4c79038591afcf69f8',
+      dirty: false,
+      sourceHash: '1a3cfb4661c828d91373ba091761a982016baa9b',
+      builtAt: '2026-11-08T19:20:00.000Z',
+    }
+    const checks = await runDoctor(envFor(h), fetchMock, undefined, {
+      repoDir: '/repo',
+      cli: { status: 'stale', info },
+      mcp: { status: 'missing' },
+    })
+    const build = (name: string) => checks.find((c) => c.name === name)
+    expect(build('cli build provenance')).toEqual({
+      name: 'cli build provenance',
+      ok: false,
+      detail:
+        'stale — run pnpm agent-tools:build (commit 06e5664, source 1a3cfb4661c8, built 2026-11-08T19:20:00.000Z)',
+    })
+    expect(build('mcp build provenance')).toMatchObject({
+      ok: false,
+      detail: 'missing',
+    })
+    const current = await runDoctor(envFor(h), fetchMock, undefined, {
+      repoDir: '/repo',
+      cli: { status: 'current', info },
+      mcp: { status: 'unknown' },
+    })
+    expect(
+      current
+        .filter((c) => c.name.endsWith('build provenance'))
+        .map((c) => c.ok)
+    ).toEqual([true, true])
+  })
 })
 
 describe('default project', () => {

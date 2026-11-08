@@ -41,6 +41,10 @@ At plan time no UI file referenced dispatch/prepare/delegate SDK methods (`grep`
 
 Remove/replace mentions in `docs/**`, READMEs, `scripts/**` (e.g. `scripts/claude/allow-orchestrator-auto-mode.sh` already updated in Phase 07; check others), `.agents/**` guidance that mention removed commands/tools. Historical docs under `docs/history/` stay as they are.
 
+### Leftover advice from the old launcher (from Phase 01 review)
+
+`cli/src/api-version.ts` (`inspectMcpBuildCurrency`) and `eight76 mcp doctor` still recommend `PROJECTS_MCP_REFRESH=1 876-projects-mcp --doctor`, which belonged to the rebuilding wrapper. Replace it with `pnpm --dir <repo> agent-tools:build` and remove any `PROJECTS_MCP_REFRESH` handling.
+
 ## Method
 
 1. Inventory first: `grep -rn` each removed symbol/tool/route across `cli mcp sdk apps/api src scripts docs .agents` and record the list in the report.
