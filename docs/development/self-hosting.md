@@ -154,6 +154,49 @@ the issuer URL, client credentials and redirect URI matter to Projects):
 - **Keycloak**: the issuer is `https://<host>/realms/<realm>`; create a
   confidential client with standard flow.
 
+## Run with Docker Compose
+
+`docker-compose.yml` runs PostgreSQL, a one-shot migration, the API and the web app
+from the repository's `Dockerfile` (`--target api` and `--target web`). Everything is
+configured through environment variables in a `.env` file next to the compose file;
+the compose file contains no secret values and refuses to start while a required one
+is unset.
+
+Required:
+
+| Variable            | Meaning                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD` | Password for the bundled PostgreSQL (database `projects`, user `projects`).         |
+| `LOCAL_AUTH_SECRET` | At least 32 random bytes (`openssl rand -hex 32`). Signs sessions and storage URLs. |
+| `LOCAL_SERVICE_KEY` | A separate 32-byte secret shared by the web app and the API.                        |
+
+Optional (defaults in parentheses): `PROJECTS_PUBLIC_URL` (`http://localhost:3008`) and
+`PROJECTS_API_PUBLIC_URL` (`http://localhost:4030`) must be the browser-facing origins
+when you put the stack behind a domain; they are compiled into the web build, so
+rebuild the web image after changing them. `AUTH_PROVIDER` (`local`) with the
+`OIDC_*` variables enables OpenID Connect sign-in. `STORAGE_PROVIDER` (`local`, files
+on the `storage-data` volume) can be `s3` with the `S3_*` variables.
+
+First run:
+
+```sh
+openssl rand -hex 16   # POSTGRES_PASSWORD
+openssl rand -hex 32   # LOCAL_AUTH_SECRET, then again for LOCAL_SERVICE_KEY
+docker compose up -d --build
+docker compose run --rm -e LOCAL_ADMIN_EMAIL=you@example.org \
+  -e LOCAL_ADMIN_PASSWORD='a password of 12+ characters' \
+  api pnpm --filter @876/projects-api local:seed-admin
+```
+
+Then open `http://localhost:3008`, sign in with that email, that password and the
+organization identifier `org_local` (or `LOCAL_ORGANIZATION_ID` if you set it).
+
+Upgrade: pull the new source, run `docker compose up -d --build`; the `migrate` service
+applies new migrations before the API starts. Back up the `postgres-data` volume
+(`docker compose exec postgres pg_dump -U projects projects > backup.sql`) and the
+`storage-data` volume (or your S3 bucket) before every upgrade. The images keep the
+workspace dependencies, so they are large; they are not yet published to a registry.
+
 ## Manage local access and flags
 
 Local identity currently has operator-managed database records rather than a

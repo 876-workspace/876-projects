@@ -1,0 +1,34 @@
+name: Self-host smoke
+
+# Needs no repository secrets: it validates the compose file with throwaway values
+# and checks that both images build.
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - docker-compose.yml
+      - .github/workflows/self-host-smoke.yml
+      - package.json
+      - pnpm-lock.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose with throwaway values
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "LOCAL_AUTH_SECRET=$(openssl rand -hex 32)"
+            echo "LOCAL_SERVICE_KEY=$(openssl rand -hex 32)"
+          } > .env
+          docker compose config --quiet
+      - name: Build the API image
+        run: docker build --target api -t projects-api:smoke .
+      - name: Build the web image
+        run: docker build --target web -t projects-web:smoke .

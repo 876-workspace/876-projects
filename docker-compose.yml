@@ -1,0 +1,106 @@
+# Projects Community self-hosting. Copy .env.example (root) and apps/api/.env.example
+# values into a single .env next to this file; see docs/development/self-hosting.md.
+# Secrets have no defaults: compose refuses to start until they are set.
+x-api-environment: &api-environment
+  PROJECTS_DATABASE_URL: postgresql://projects:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/projects
+  PROJECTS_DIRECT_DATABASE_URL: postgresql://projects:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/projects
+  IDENTITY_PROVIDER: local
+  ENTITLEMENTS_PROVIDER: local
+  FLAGS_PROVIDER: local
+  BILLING_PROVIDER: local
+  WORK_PROVIDER: local
+  TIME_PROVIDER: local
+  AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+  STORAGE_PROVIDER: ${STORAGE_PROVIDER:-local}
+  LOCAL_AUTH_SECRET: ${LOCAL_AUTH_SECRET:?Set LOCAL_AUTH_SECRET to at least 32 random bytes}
+  LOCAL_SERVICE_KEY: ${LOCAL_SERVICE_KEY:?Set LOCAL_SERVICE_KEY to a separate 32-byte secret}
+  LOCAL_STORAGE_DIR: /data/storage
+  LOCAL_STORAGE_URL: ${PROJECTS_API_PUBLIC_URL:-http://localhost:4030}
+  PROJECTS_PUBLIC_URL: ${PROJECTS_PUBLIC_URL:-http://localhost:3008}
+  PROJECTS_WEB_URL: ${PROJECTS_PUBLIC_URL:-http://localhost:3008}
+  OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+  OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+  OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+  OIDC_DEFAULT_ORGANIZATION_ID: ${OIDC_DEFAULT_ORGANIZATION_ID:-}
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_REGION: ${S3_REGION:-}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: projects
+      POSTGRES_DB: projects
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U projects -d projects']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: applies migrations, then exits. api and web wait for it.
+  migrate:
+    build:
+      context: .
+      target: api
+    command: ['pnpm', 'db:deploy']
+    environment: *api-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    environment: *api-environment
+    ports:
+      - '4030:4030'
+    volumes:
+      - storage-data:/data/storage
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        NEXT_PUBLIC_PROJECTS_API_URL: ${PROJECTS_API_PUBLIC_URL:-http://localhost:4030}
+        NEXT_PUBLIC_PROJECTS_URL: ${PROJECTS_PUBLIC_URL:-http://localhost:3008}
+    restart: unless-stopped
+    environment:
+      IDENTITY_PROVIDER: local
+      AUTH_PROVIDER: ${AUTH_PROVIDER:-local}
+      PROJECTS_API_URL: http://api:4030
+      PROJECTS_PUBLIC_URL: ${PROJECTS_PUBLIC_URL:-http://localhost:3008}
+      LOCAL_SERVICE_KEY: ${LOCAL_SERVICE_KEY:?Set LOCAL_SERVICE_KEY to a separate 32-byte secret}
+    ports:
+      - '3008:3008'
+    depends_on:
+      - api
+
+  # Optional S3-compatible storage for testing STORAGE_PROVIDER=s3. Uncomment, create
+  # the bucket, and set the S3_* variables (S3_ENDPOINT=http://minio:9000, S3_FORCE_PATH_STYLE=true).
+  # minio:
+  #   image: minio/minio
+  #   command: server /data --console-address ":9001"
+  #   environment:
+  #     MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:?}
+  #     MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:?}
+  #   volumes:
+  #     - minio-data:/data
+
+volumes:
+  postgres-data:
+  storage-data:
+  # minio-data:
