@@ -9,10 +9,14 @@ import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 const repository = vi.hoisted(() => ({
   list: vi.fn(),
   candidates: vi.fn(),
+  retrieveExact: vi.fn(),
   retrieveRevision: vi.fn(),
   wasPublished: vi.fn(),
   published: vi.fn(),
+  publishedVersion: vi.fn().mockResolvedValue(0),
   create: vi.fn(),
+  draft: vi.fn(),
+  release: vi.fn(),
   projectBelongsToTenant: vi.fn(),
   teamBelongsToTenant: vi.fn(),
   leadTeamId: vi.fn(),
@@ -144,6 +148,7 @@ describe('tenant-aware guidance reads', () => {
 })
 
 describe('tenant-aware guidance creation', () => {
+  const actor = { actorId: 'actor' }
   const organizationOwned = {
     organizationId: 'org_a',
     ownerType: 'organization',
@@ -154,7 +159,7 @@ describe('tenant-aware guidance creation', () => {
     const result = await service.create(
       'org_a',
       input({ scopeType: 'project', scopeId: 'prj_x', ...organizationOwned }),
-      'actor'
+      actor
     )
     expect(result).toMatchObject({ code: 'projects/guidance-scope-invalid' })
     expect(repository.create).not.toHaveBeenCalled()
@@ -167,7 +172,7 @@ describe('tenant-aware guidance creation', () => {
         scopeId: 'org_b',
         organizationId: 'org_b',
       }),
-      'actor'
+      actor
     )
     expect(result).toMatchObject({ code: 'projects/guidance-scope-invalid' })
   })
@@ -180,7 +185,7 @@ describe('tenant-aware guidance creation', () => {
         organizationId: 'org_b',
         ownerType: 'system',
       }),
-      'actor'
+      actor
     )
     expect(repository.create.mock.calls[0]![0]).toMatchObject(organizationOwned)
   })
@@ -193,13 +198,39 @@ describe('tenant-aware guidance creation', () => {
         scopeId: 'prj_1',
         ...organizationOwned,
       }),
-      'actor'
+      actor
     )
     expect(result).toMatchObject({ kind: 'skill', scopeId: 'prj_1' })
   })
   it('reports a duplicate scope and slug', async () => {
     repository.create.mockRejectedValue({ code: 'P2002' })
-    const result = await service.create('org_a', input({}), 'actor')
+    const result = await service.create('org_a', input({}), actor)
     expect(result).toMatchObject({ code: 'projects/guidance-release-invalid' })
+  })
+  it('isolates system and organization edits by exact scope', async () => {
+    repository.retrieveExact.mockResolvedValueOnce(row('sys_art'))
+    repository.draft.mockResolvedValueOnce({
+      revision: { id: 'rev_1', revision: 1 },
+      drift: false,
+    })
+    await service.draft(
+      'org_a',
+      'rules/api',
+      { scopeType: 'system', scopeId: null },
+      { bodyMarkdown: '# System edit', changeSummary: 'sys' },
+      actor
+    )
+    expect(repository.retrieveExact).toHaveBeenCalledWith(
+      'org_a',
+      'rules/api',
+      'system',
+      null
+    )
+    expect(repository.draft).toHaveBeenCalledWith(
+      'sys_art',
+      { bodyMarkdown: '# System edit', changeSummary: 'sys' },
+      actor,
+      'console'
+    )
   })
 })

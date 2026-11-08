@@ -13,6 +13,47 @@ import {
   guidanceRevisionFingerprint,
 } from '@876/projects/guidance/digest'
 
+/** Who performed a guidance write: the calling service and, when verified, the human operator. */
+export type GuidanceActor = {
+  actorId: string
+  serviceAppId?: string | null
+  operatorId?: string | null
+  operatorName?: string | null
+}
+export const serviceActor = (actorId: string): GuidanceActor => ({
+  actorId,
+  serviceAppId: actorId,
+})
+const auditActor = (actor: GuidanceActor) => ({
+  actorId: actor.actorId,
+  serviceAppId: actor.serviceAppId ?? actor.actorId,
+  operatorId: actor.operatorId ?? null,
+  operatorName: actor.operatorName ?? null,
+})
+
+/** Publication scope of an artifact: platform guidance counts as `system`. */
+const versionKey = (organizationId: string | null) =>
+  organizationId === null ? 'system' : `organization:${organizationId}`
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0]
+async function bumpVersion(tx: Tx, organizationId: string | null, at: bigint) {
+  await tx.guidanceVersion.upsert({
+    where: { scopeKey: versionKey(organizationId) },
+    create: { scopeKey: versionKey(organizationId), version: 1, updatedAt: at },
+    update: { version: { increment: 1 }, updatedAt: at },
+  })
+}
+
+/** Published-version signal: platform plus organization counters; it only increases. */
+export async function publishedVersion(organizationId: string) {
+  const rows = await prisma.guidanceVersion.findMany({
+    where: {
+      scopeKey: { in: [versionKey(null), versionKey(organizationId)] },
+    },
+  })
+  return rows.reduce((sum, row) => sum + row.version, 0)
+}
+
 function artifact(
   row: Awaited<ReturnType<typeof prisma.guidanceArtifact.findFirstOrThrow>>
 ) {
@@ -63,7 +104,10 @@ export async function retrieveExact(
     where: {
       slug,
       scopeKey: guidanceScopeKey(scopeType, scopeId),
-      ...visibleWhere(organizationId),
+      // A system-scope address never reaches organization guidance with the same slug.
+      ...(scopeType === 'system'
+        ? { organizationId: null }
+        : visibleWhere(organizationId)),
     },
   })
   return row ? artifact(row) : null
@@ -170,7 +214,10 @@ export async function published(
   })
 }
 
-export async function create(input: GuidanceArtifactInput, actorId: string) {
+export async function create(
+  input: GuidanceArtifactInput,
+  actor: GuidanceActor
+) {
   const at = BigInt(Math.floor(Date.now() / 1000))
   return prisma.$transaction(async (tx) => {
     const row = await tx.guidanceArtifact.create({
@@ -180,7 +227,7 @@ export async function create(input: GuidanceArtifactInput, actorId: string) {
         scopeKey: guidanceScopeKey(input.scopeType, input.scopeId),
         sourceSyncedAt:
           input.sourceSyncedAt === null ? null : BigInt(input.sourceSyncedAt),
-        managedBy: actorId === 'system-seed' ? 'seed' : 'console',
+        managedBy: actor.actorId === 'system-seed' ? 'seed' : 'console',
         createdAt: at,
         updatedAt: at,
       },
@@ -190,7 +237,7 @@ export async function create(input: GuidanceArtifactInput, actorId: string) {
         id: randomUUID(),
         guidanceId: row.id,
         action: 'created',
-        actorId,
+        ...auditActor(actor),
         createdAt: at,
       },
     })
@@ -201,7 +248,7 @@ export async function create(input: GuidanceArtifactInput, actorId: string) {
 export async function draft(
   guidanceId: string,
   input: GuidanceRevisionInput,
-  actorId: string,
+  actor: GuidanceActor,
   source: 'seed' | 'console' | 'api'
 ) {
   const at = BigInt(Math.floor(Date.now() / 1000))
@@ -232,7 +279,8 @@ export async function draft(
         revision: (previous?.revision ?? 0) + 1,
         checksum: guidanceBodyDigest(input.bodyMarkdown),
         source,
-        createdByUserId: source === 'seed' ? null : actorId,
+        createdByUserId:
+          source === 'seed' ? null : (actor.operatorId ?? actor.actorId),
         createdAt: at,
       },
     })
@@ -249,7 +297,7 @@ export async function draft(
         guidanceId,
         revisionId: row.id,
         action: 'drafted',
-        actorId,
+        ...auditActor(actor),
         createdAt: at,
       },
     })
@@ -261,7 +309,7 @@ export async function release(
   guidanceId: string,
   revisionId: string | null,
   action: 'publish-canary' | 'promote-stable' | 'rollback' | 'retire',
-  actorId: string,
+  actor: GuidanceActor,
   expectedRevisionId: string | null
 ) {
   return prisma.$transaction(async (tx) => {
@@ -271,6 +319,18 @@ export async function release(
     })
     const current =
       action === 'publish-canary' ? a.canaryRevisionId : a.stableRevisionId
+    // No-op requests change nothing: retiring an already retired artifact, or asking for
+    // the revision that is already live while expecting exactly that. They succeed without a
+    // second version bump or audit entry. A stale expectation (including a retry that still
+    // carries the pre-write pointer) conflicts instead of masquerading as success.
+    const applied =
+      action === 'retire'
+        ? a.status === 'retired'
+        : revisionId !== null &&
+          current === revisionId &&
+          expectedRevisionId === revisionId &&
+          a.status === 'published'
+    if (applied) return { artifact: artifact(a), replayed: true as const }
     if (current !== expectedRevisionId) return { error: 'conflict' as const }
     if (action === 'retire' && a.protected)
       return { error: 'protected' as const }
@@ -311,11 +371,12 @@ export async function release(
         guidanceId,
         revisionId,
         action,
-        actorId,
+        ...auditActor(actor),
         createdAt: at,
       },
     })
-    return { artifact: artifact(row) }
+    await bumpVersion(tx, row.organizationId, at)
+    return { artifact: artifact(row), replayed: false as const }
   })
 }
 export async function audit(guidanceId: string) {

@@ -52,16 +52,29 @@ model GuidanceRevision {
 }
 
 model GuidanceAudit {
-  id         String           @id
-  guidanceId String           @map("guidance_id")
-  revisionId String?          @map("revision_id")
-  action     String
-  actorId    String           @map("actor_id")
-  createdAt  BigInt           @map("created_at")
-  artifact   GuidanceArtifact @relation(fields: [guidanceId], references: [id])
+  id           String           @id
+  guidanceId   String           @map("guidance_id")
+  revisionId   String?          @map("revision_id")
+  action       String
+  actorId      String           @map("actor_id")
+  serviceAppId String?          @map("service_app_id")
+  // Verified human operator behind the calling service; null for service-only actions.
+  operatorId   String?          @map("operator_id")
+  operatorName String?          @map("operator_name")
+  createdAt    BigInt           @map("created_at")
+  artifact     GuidanceArtifact @relation(fields: [guidanceId], references: [id])
 
   @@index([guidanceId, createdAt])
   @@map("guidance_audits")
+}
+
+/// Monotonic publication counter per publication scope ("system" or "organization:<id>").
+model GuidanceVersion {
+  scopeKey  String @id @map("scope_key")
+  version   Int    @default(0)
+  updatedAt BigInt @map("updated_at")
+
+  @@map("guidance_versions")
 }
 
 model GuidanceExposure {

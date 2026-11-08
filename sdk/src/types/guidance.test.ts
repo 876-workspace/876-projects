@@ -407,12 +407,32 @@ describe('guidance response contract (PROJ-174)', () => {
     }
   })
 
+  it('types troubleshooting applicability on responses and defaults it to empty', () => {
+    const parsed = guidanceRevisionSchema.parse({
+      ...revision,
+      applicability: {
+        ...revision.applicability,
+        tools: ['issue_create'],
+        errorCodes: ['projects/invalid-request'],
+      },
+    })
+    expect(parsed.applicability.tools).toEqual(['issue_create'])
+    expect(parsed.applicability.errorCodes).toEqual([
+      'projects/invalid-request',
+    ])
+    expect(guidanceRevisionSchema.parse(revision).applicability).toMatchObject({
+      tools: [],
+      errorCodes: [],
+    })
+  })
+
   it('still rejects structurally invalid responses', () => {
     expect(
       guidanceArtifactSchema.safeParse({ ...artifact, status: 'bogus' }).success
     ).toBe(false)
     expect(
-      guidanceRevisionSchema.safeParse({ ...revision, checksum: 'nope' }).success
+      guidanceRevisionSchema.safeParse({ ...revision, checksum: 'nope' })
+        .success
     ).toBe(false)
   })
 

@@ -26,6 +26,9 @@ import {
 import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
 import * as repository from './guidance.repository.js'
+import { sourcedGuidance } from './guidance.sources.js'
+
+type GuidanceActor = repository.GuidanceActor
 
 type GuidanceScope = {
   scopeType: GuidanceArtifact['scopeType']
@@ -41,6 +44,18 @@ const selectedRevisionId = (
     : artifact.stableRevisionId
 
 export const list = repository.list
+
+/** Published-version signal for the guidance visible to an organization. */
+export async function version(
+  organizationId: string,
+  channel: 'stable' | 'canary' = 'stable'
+) {
+  return {
+    object: 'guidance-version' as const,
+    channel,
+    version: await repository.publishedVersion(organizationId),
+  }
+}
 
 export async function scopesFor(
   tenantId: string,
@@ -138,7 +153,10 @@ export async function resolve(
       ? await repository.runProjectId(tenant.data.id, input.runId)
       : undefined)
   const result = resolveGuidance(
-    await repository.published(input.channel, organizationId),
+    [
+      ...(await repository.published(input.channel, organizationId)),
+      ...(await sourcedGuidance({ organizationId, channel: input.channel })),
+    ],
     input,
     await scopesFor(tenant.data.id, organizationId, {
       projectId,
@@ -146,6 +164,7 @@ export async function resolve(
       teamIds: input.teamIds,
     })
   )
+  result.version = await repository.publishedVersion(organizationId)
   if (context) {
     result.compliance.tasks =
       context.data.taskCounts.total > 0 ? 'present' : 'missing'
@@ -255,7 +274,7 @@ const scopeInvalid = (reason: string) =>
 export async function create(
   organizationId: string,
   input: GuidanceArtifactInput,
-  actorId: string
+  actor: GuidanceActor
 ) {
   if (
     input.slug === 'projects-core' &&
@@ -268,7 +287,7 @@ export async function create(
   if (platform) {
     if (input.organizationId !== null || input.ownerType !== 'system')
       return scopeInvalid('Platform guidance has no organization owner')
-    return createUnique(input, actorId)
+    return createUnique(input, actor)
   }
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant.error
@@ -293,13 +312,16 @@ export async function create(
       ownerType: 'organization',
       ownerId: organizationId,
     }),
-    actorId
+    actor
   )
 }
 
-async function createUnique(input: GuidanceArtifactInput, actorId: string) {
+async function createUnique(
+  input: GuidanceArtifactInput,
+  actor: GuidanceActor
+) {
   try {
-    return await repository.create(input, actorId)
+    return await repository.create(input, actor)
   } catch (error) {
     if ((error as { code?: string }).code === 'P2002')
       return getError('projects/guidance-release-invalid', {
@@ -314,7 +336,7 @@ export async function draft(
   slug: string,
   scope: GuidanceScope,
   input: GuidanceRevisionInput,
-  actorId: string
+  actor: GuidanceActor
 ) {
   const artifact = await repository.retrieveExact(
     organizationId,
@@ -331,7 +353,7 @@ export async function draft(
       ))
   )
     return getError('projects/guidance-core-protected')
-  return repository.draft(artifact.id, input, actorId, 'console')
+  return repository.draft(artifact.id, input, actor, 'console')
 }
 export async function release(
   organizationId: string,
@@ -342,7 +364,7 @@ export async function release(
     revisionId: string | null
     expectedRevisionId: string | null
   },
-  actorId: string
+  actor: GuidanceActor
 ) {
   const artifact = await repository.retrieveExact(
     organizationId,
@@ -355,7 +377,7 @@ export async function release(
     artifact.id,
     input.revisionId,
     input.action,
-    actorId,
+    actor,
     input.expectedRevisionId
   )
   return result.error
@@ -372,7 +394,11 @@ export async function syncSeed() {
         entry.artifact.slug,
         entry.artifact.scopeType,
         entry.artifact.scopeId
-      )) ?? (await repository.create(entry.artifact, 'system-seed'))
+      )) ??
+      (await repository.create(
+        entry.artifact,
+        repository.serviceActor('system-seed')
+      ))
     const existing = await repository.revisions(artifact.id)
     const changed =
       !existing[0] ||
@@ -385,7 +411,7 @@ export async function syncSeed() {
     const result = await repository.draft(
       artifact.id,
       entry.revision,
-      'system-seed',
+      repository.serviceActor('system-seed'),
       'seed'
     )
     if (
@@ -398,7 +424,7 @@ export async function syncSeed() {
           artifact.id,
           result.revision.id,
           'publish-canary',
-          'system-seed',
+          repository.serviceActor('system-seed'),
           artifact.canaryRevisionId
         )
         if (canary.error)
@@ -409,7 +435,7 @@ export async function syncSeed() {
           artifact.id,
           result.revision.id,
           'promote-stable',
-          'system-seed',
+          repository.serviceActor('system-seed'),
           artifact.stableRevisionId
         )
         if (stable.error)

@@ -47,3 +47,25 @@ export async function authorizeProjectsScope(
   if (decision.ok) agentSessionActivity(req, undefined, () => {})
   return decision
 }
+
+export async function authorizeAnyProjectsScope(
+  req: Request,
+  scopes: readonly string[]
+): Promise<ServiceAuthDecision> {
+  let last: ServiceAuthDecision = { ok: false, reason: 'unauthenticated' }
+  for (const scope of scopes) {
+    const decision = await getServiceAuthenticator().authorize(
+      readHeader(req),
+      {
+        scope,
+        organizationId: null,
+      }
+    )
+    if (decision.ok) {
+      agentSessionActivity(req, undefined, () => {})
+      return decision
+    }
+    last = decision
+  }
+  return last
+}

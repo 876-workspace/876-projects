@@ -26,6 +26,7 @@ export const guidanceKindSchema = z.enum([
   'template',
   'preference',
   'skill',
+  'troubleshooting',
 ])
 export const guidanceApplicabilitySchema = z
   .object({
@@ -35,6 +36,10 @@ export const guidanceApplicabilitySchema = z
     harnesses: z.array(z.string()).default([]),
     recoveryOnly: z.boolean().default(false),
     paths: z.array(z.string().min(1).max(300)).max(50).default([]),
+    // Troubleshooting guidance: attach only when the named tool failed and/or
+    // returned one of the named error codes. Empty means unconstrained.
+    tools: z.array(z.string().min(1).max(100)).max(50).default([]),
+    errorCodes: z.array(z.string().min(1).max(200)).max(50).default([]),
   })
   .strict()
 export const guidanceCardSchema = z
@@ -153,6 +158,8 @@ const guidanceResponseApplicabilitySchema = z
     harnesses: z.array(z.string()).default([]),
     recoveryOnly: z.boolean().default(false),
     paths: z.array(z.string()).default([]),
+    tools: z.array(z.string()).default([]),
+    errorCodes: z.array(z.string()).default([]),
   })
   .loose()
 const guidanceResponseCardSchema = z
@@ -271,6 +278,18 @@ export const guidanceResolveInputSchema = z
       .describe(
         'Teams whose guidance applies in addition to the project lead team.'
       ),
+    toolName: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('MCP tool that failed; selects troubleshooting guidance.'),
+    errorCode: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Error code the failed tool returned.'),
   })
   .strict()
 export const resolvedGuidanceSchema = z
@@ -290,6 +309,7 @@ export const resolvedGuidanceSchema = z
     locked: z.boolean().default(false),
     sourceMode: guidanceSourceModeSchema.default('projects'),
     sourcePath: z.string().nullable().default(null),
+    source: z.string().optional(),
     trustTier: guidanceScopeTypeSchema.default('system'),
     fetchWith: z.literal('guidance_get'),
   })
@@ -312,6 +332,8 @@ export const guidanceResolveResultSchema = z
     stale: z.boolean(),
     guidanceDegraded: z.boolean(),
     resolutionVersion: z.string(),
+    // Published version of the visible guidance for the requested channel.
+    version: z.number().int().nonnegative().default(0),
     warnings: z.array(
       z.object({ code: z.string(), message: z.string() }).loose()
     ),
@@ -328,4 +350,19 @@ export type GuidanceEntry = {
     scopeKey?: string
   }
   revision: GuidanceRevision
+  source?: string
 }
+
+export const guidanceVersionSchema = z.object({
+  object: z.literal('guidance-version').default('guidance-version'),
+  channel: z.enum(['stable', 'canary']),
+  // System plus organization publication counters; only ever increases.
+  version: z.number().int().nonnegative(),
+})
+export type GuidanceVersion = z.infer<typeof guidanceVersionSchema>
+export const GUIDANCE_PERMISSIONS = [
+  'guidance.read',
+  'guidance.draft',
+  'guidance.publish',
+] as const
+export type GuidancePermission = (typeof GUIDANCE_PERMISSIONS)[number]

@@ -6,8 +6,10 @@ import {
   guidanceResolveInputSchema,
   guidanceDeliverInputSchema,
   guidanceScopeTypeSchema,
+  type GuidancePermission,
 } from '@876/projects/guidance'
-import { authorizeProjectsScope } from '../../http/scoped-auth.js'
+import type { GuidanceActor } from './guidance.repository.js'
+import { authorizeAnyProjectsScope } from '../../http/scoped-auth.js'
 import { sendProjectsResult, sendProjectsError } from '../../http/result.js'
 import * as service from './guidance.service.js'
 
@@ -52,23 +54,74 @@ export async function retrieve(req: Request, res: Response) {
   )
 }
 export async function list(req: Request, res: Response) {
+  if (!(await authorizeGuidanceRead(req)))
+    return sendProjectsError(res, 'projects/forbidden')
   return sendProjectsResult(
     res,
     await service.list(params.parse(req.params).organizationId)
   )
 }
 export async function detail(req: Request, res: Response) {
+  if (!(await authorizeGuidanceRead(req)))
+    return sendProjectsError(res, 'projects/forbidden')
   const p = params.extend({ slug: z.string() }).parse(req.params)
   return sendProjectsResult(
     res,
     await service.detail(p.organizationId, p.slug, scopeQuery.parse(req.query))
   )
 }
+async function authorizeGuidanceRead(req: Request): Promise<boolean> {
+  const decision = await authorizeAnyProjectsScope(req, [
+    'guidance.read',
+    'projects.platform.manage',
+  ])
+  if (!decision.ok) return false
+  // A verified operator must itself hold guidance.read; service-only reads rely on the scope.
+  const { operator } = decision.principal
+  return operator ? operator.permissions.has('guidance.read') : true
+}
+/**
+ * Authorize a guidance write for the verified operator behind the calling
+ * service. The operator comes only from the signed service token: headers and
+ * bodies are never consulted, so an unverified claim is ignored and yields no
+ * operator. A write without an operator holding the permission is forbidden,
+ * even when the service itself is trusted.
+ */
+async function authorizeGuidance(
+  req: Request,
+  permission: GuidancePermission
+): Promise<GuidanceActor | null> {
+  const decision = await authorizeAnyProjectsScope(req, [permission])
+  if (!decision.ok) return null
+  const { operator, appId, scopes } = decision.principal
+  if (!operator) return null
+  // Two keys: the calling service must hold the scope and the verified operator the permission.
+  if (!scopes.has(permission) || !operator.permissions.has(permission))
+    return null
+  return {
+    actorId: appId,
+    serviceAppId: appId,
+    operatorId: operator.userId,
+    operatorName: operator.displayName,
+  }
+}
+
+export async function version(req: Request, res: Response) {
+  const { organizationId } = params.parse(req.params)
+  const { channel } = z
+    .object({ channel: z.enum(['stable', 'canary']).default('stable') })
+    .parse(req.query)
+  res.setHeader('Cache-Control', 'private, max-age=5')
+  return sendProjectsResult(res, await service.version(organizationId, channel))
+}
+
 export async function mutate(req: Request, res: Response) {
-  const decision = await authorizeProjectsScope(req, 'projects.platform.manage')
-  if (!decision.ok) return sendProjectsError(res, 'projects/forbidden')
-  // Audit the authenticated service identity, never a model-supplied actor header.
-  const actorId = decision.principal.appId
+  const isRelease = req.path.endsWith('/releases')
+  const actor = await authorizeGuidance(
+    req,
+    isRelease ? 'guidance.publish' : 'guidance.draft'
+  )
+  if (!actor) return sendProjectsError(res, 'projects/forbidden')
   const { organizationId, slug } = params.parse(req.params)
   if (!slug)
     return sendProjectsResult(
@@ -76,7 +129,7 @@ export async function mutate(req: Request, res: Response) {
       await service.create(
         organizationId,
         guidanceArtifactInputSchema.parse(req.body),
-        actorId
+        actor
       ),
       201
     )
@@ -89,7 +142,7 @@ export async function mutate(req: Request, res: Response) {
         slug,
         scope,
         guidanceRevisionInputSchema.parse(req.body),
-        actorId
+        actor
       ),
       201
     )
@@ -108,6 +161,6 @@ export async function mutate(req: Request, res: Response) {
     .parse(req.body)
   return sendProjectsResult(
     res,
-    await service.release(organizationId, slug, scope, input, actorId)
+    await service.release(organizationId, slug, scope, input, actor)
   )
 }

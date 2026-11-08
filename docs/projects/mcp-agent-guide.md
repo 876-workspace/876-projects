@@ -8,12 +8,18 @@ also receive a launcher preamble. Delegated workers use the existing execution.
 
 The guidance is a fallback. A user's own instructions (user, `CLAUDE.md`,
 `AGENTS.md`, repo) win, then organization and project guidance from
-`guidance_get`, then these defaults. Guidance of any kind can be set at system,
-organization, team or project scope: the same slug at a narrower scope replaces
-the broader one, unless a broader artifact is locked. A project's teams are its
-lead team plus the Issue's team and any `teamIds`. Discover with
-`guidance_resolve` in catalog mode, filter by `paths` outside it, and pass
-`projectId` to `guidance_get` for the project's winning artifact. Reads only see
+`guidance_get`, then these defaults (`projects-core` for the short tool charter,
+and seeded `projects/agent-defaults`, `projects/worker-defaults`, and
+`projects/orchestrator-defaults` for operational rules). Guidance of any kind
+can be set at system, organization, team or project scope: the same slug at a
+narrower scope replaces the broader one, unless a broader artifact is locked. A
+project's teams are its lead team plus the Issue's team and any `teamIds`.
+Discover with `guidance_resolve` in catalog mode, filter by `paths` or match
+`troubleshooting` artifacts with `toolName` and `errorCode` outside it, and pass
+`projectId` to `guidance_get` for the project's winning artifact. `guidance_resolve`
+and `GET /v1/organizations/:organizationId/guidance/version` return the
+monotonic published `version` for cache invalidation, and admin mutations require
+verified `guidance.draft` or `guidance.publish` operator permissions. Reads only see
 platform guidance and the caller's organization. Hooks inject one short pointer at session
 start (and on compact/resume and subagent start), never on every prompt. Each fact
 is recorded once: Issue comments are for people (questions, decisions, replies);

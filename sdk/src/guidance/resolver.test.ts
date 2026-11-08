@@ -42,12 +42,15 @@ describe('published guidance resolution', () => {
     expect(result.required).toEqual([])
     expect(result.optional.map((g) => g.slug).sort()).toEqual([
       'projects-core',
+      'projects/agent-defaults',
       'projects/cards/delegation',
       'projects/cards/finish',
       'projects/cards/planning',
       'projects/cards/where-work-goes',
+      'projects/orchestrator-defaults',
       'projects/planning-exhibits',
       'projects/progressive-docs',
+      'projects/worker-defaults',
       'projects/workflows',
     ])
     expect(result.recommended.map((g) => g.slug)).toEqual([
@@ -276,5 +279,53 @@ describe('scoped guidance resolution', () => {
     expect(selectGuidanceWinner([orgRule('b', 'org_b').artifact], scopes)).toBe(
       null
     )
+  })
+  it('matches troubleshooting guidance by toolName and errorCode', () => {
+    const troubleshooting = entry(
+      'ts_1',
+      { slug: 'troubleshooting/issue-create', kind: 'troubleshooting' },
+      {
+        tools: ['issue_create'],
+        errorCodes: ['projects/invalid-request'],
+      }
+    )
+    expect(
+      resolveGuidance([troubleshooting], parsed(), org).recommended
+    ).toEqual([])
+    expect(
+      resolveGuidance(
+        [troubleshooting],
+        parsed({
+          toolName: 'issue_get',
+          errorCode: 'projects/invalid-request',
+        }),
+        org
+      ).recommended
+    ).toEqual([])
+    expect(
+      resolveGuidance(
+        [troubleshooting],
+        parsed({
+          toolName: 'issue_create',
+          errorCode: 'projects/invalid-request',
+        }),
+        org
+      ).recommended.map((g) => g.slug)
+    ).toEqual(['troubleshooting/issue-create'])
+  })
+  it('labels extension-sourced entries and never allows mandatory enforcement', () => {
+    const base = entry('labs_1', { slug: 'labs/model-announce', kind: 'guide' })
+    const sourced = {
+      ...base,
+      revision: { ...base.revision, enforcement: 'mandatory' as const },
+      source: 'labs',
+    }
+    const result = resolveGuidance([sourced], parsed(), org)
+    expect(result.required).toEqual([])
+    expect(result.recommended[0]).toMatchObject({
+      slug: 'labs/model-announce',
+      source: 'labs',
+      enforcement: 'recommended',
+    })
   })
 })
