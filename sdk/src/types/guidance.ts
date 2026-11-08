@@ -141,18 +141,47 @@ export const guidanceArtifactInputSchema =
 export function guidanceScopeKey(scopeType: string, scopeId: string | null) {
   return `${scopeType}:${scopeId ?? '*'}`
 }
-export const guidanceRevisionSchema = guidanceRevisionInputSchema.extend({
+/**
+ * Response parsing is tolerant of additive fields: a client built before the
+ * API gained a field must keep working (PROJ-174: scoped guidance added
+ * `organizationId`, `scopeKey`, `locked` and `sourceMode`, and every strict
+ * response schema in older MCP builds rejected them as
+ * `projects/invalid-response`). Request inputs stay strict. Enum values are
+ * still validated: an unknown `kind` or scope is a contract change that the
+ * client-contract check reports instead.
+ */
+const guidanceResponseApplicabilitySchema = z
+  .object({
+    workIntents: z.array(z.string()).default([]),
+    roles: z.array(z.string()).default([]),
+    executionPatterns: z.array(z.string()).default([]),
+    harnesses: z.array(z.string()).default([]),
+    recoveryOnly: z.boolean().default(false),
+    paths: z.array(z.string()).default([]),
+  })
+  .loose()
+const guidanceResponseCardSchema = z
+  .object({
+    summary: z.string().min(1),
+    rules: z.array(z.string()).default([]),
+  })
+  .loose()
+export const guidanceRevisionSchema = guidanceRevisionInputSchema
+  .extend({
+    applicability: guidanceResponseApplicabilitySchema,
+    card: guidanceResponseCardSchema,
+    id: z.string(),
+    guidanceId: z.string(),
+    revision: z.number().int().positive(),
+    checksum: z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    source: z.enum(['seed', 'console', 'api']),
+    createdByUserId: z.string().nullable(),
+    createdAt: z.number(),
+  })
+  .loose()
+const guidanceArtifactObjectSchema = guidanceArtifactInputObjectSchema.extend({
   id: z.string(),
-  guidanceId: z.string(),
-  revision: z.number().int().positive(),
-  checksum: z.string().regex(/^sha256:[a-f0-9]{64}$/),
-  source: z.enum(['seed', 'console', 'api']),
-  createdByUserId: z.string().nullable(),
-  createdAt: z.number(),
-})
-export const guidanceArtifactSchema = guidanceArtifactInputObjectSchema.extend({
-  id: z.string(),
-  scopeKey: z.string(),
+  scopeKey: z.string().default('system:*'),
   status: z.enum(['draft', 'published', 'retired']),
   managedBy: z.enum(['seed', 'console']),
   stableRevisionId: z.string().nullable(),
@@ -160,6 +189,7 @@ export const guidanceArtifactSchema = guidanceArtifactInputObjectSchema.extend({
   createdAt: z.number(),
   updatedAt: z.number(),
 })
+export const guidanceArtifactSchema = guidanceArtifactObjectSchema.loose()
 export const guidanceResolveInputSchema = z
   .object({
     mode: z
@@ -260,46 +290,53 @@ export const guidanceResolveInputSchema = z
       .describe('Error code the failed tool returned.'),
   })
   .strict()
-export const resolvedGuidanceSchema = z.object({
-  slug: z.string(),
-  name: z.string(),
-  description: z.string().default(''),
-  kind: guidanceKindSchema,
-  guidanceId: z.string(),
-  revisionId: z.string(),
-  revision: z.number(),
-  digest: z.string(),
-  enforcement: guidanceEnforcementSchema,
-  card: guidanceCardSchema,
-  scopeType: guidanceScopeTypeSchema,
-  scopeId: z.string().nullable().default(null),
-  locked: z.boolean().default(false),
-  sourceMode: guidanceSourceModeSchema.default('projects'),
-  sourcePath: z.string().nullable().default(null),
-  source: z.string().optional(),
-  trustTier: guidanceScopeTypeSchema,
-  fetchWith: z.literal('guidance_get'),
-})
-export const guidanceResolveResultSchema = z.object({
-  compliance: z
-    .object({
-      tasks: z.enum(['present', 'missing', 'unknown']),
-      evidence: z.enum(['ready', 'pending', 'unknown']),
-    })
-    .default({ tasks: 'unknown', evidence: 'unknown' }),
-  required: z.array(resolvedGuidanceSchema),
-  recommended: z.array(resolvedGuidanceSchema),
-  optional: z.array(resolvedGuidanceSchema),
-  coreVersion: z.number(),
-  repoContract: guidanceResolveInputSchema.shape.repoContract,
-  harnessUnknown: z.boolean(),
-  stale: z.boolean(),
-  guidanceDegraded: z.boolean(),
-  resolutionVersion: z.string(),
-  // Published version of the visible guidance for the requested channel.
-  version: z.number().int().nonnegative().default(0),
-  warnings: z.array(z.object({ code: z.string(), message: z.string() })),
-})
+export const resolvedGuidanceSchema = z
+  .object({
+    slug: z.string(),
+    name: z.string(),
+    description: z.string().default(''),
+    kind: guidanceKindSchema,
+    guidanceId: z.string(),
+    revisionId: z.string(),
+    revision: z.number(),
+    digest: z.string(),
+    enforcement: guidanceEnforcementSchema,
+    card: guidanceResponseCardSchema,
+    scopeType: guidanceScopeTypeSchema.default('system'),
+    scopeId: z.string().nullable().default(null),
+    locked: z.boolean().default(false),
+    sourceMode: guidanceSourceModeSchema.default('projects'),
+    sourcePath: z.string().nullable().default(null),
+    source: z.string().optional(),
+    trustTier: guidanceScopeTypeSchema.default('system'),
+    fetchWith: z.literal('guidance_get'),
+  })
+  .loose()
+export const guidanceResolveResultSchema = z
+  .object({
+    compliance: z
+      .object({
+        tasks: z.enum(['present', 'missing', 'unknown']),
+        evidence: z.enum(['ready', 'pending', 'unknown']),
+      })
+      .loose()
+      .default({ tasks: 'unknown', evidence: 'unknown' }),
+    required: z.array(resolvedGuidanceSchema),
+    recommended: z.array(resolvedGuidanceSchema),
+    optional: z.array(resolvedGuidanceSchema),
+    coreVersion: z.number(),
+    repoContract: guidanceResolveInputSchema.shape.repoContract,
+    harnessUnknown: z.boolean(),
+    stale: z.boolean(),
+    guidanceDegraded: z.boolean(),
+    resolutionVersion: z.string(),
+    // Published version of the visible guidance for the requested channel.
+    version: z.number().int().nonnegative().default(0),
+    warnings: z.array(
+      z.object({ code: z.string(), message: z.string() }).loose()
+    ),
+  })
+  .loose()
 export type GuidanceArtifact = z.infer<typeof guidanceArtifactSchema>
 export type GuidanceRevision = z.infer<typeof guidanceRevisionSchema>
 export type GuidanceRevisionInput = z.infer<typeof guidanceRevisionInputSchema>
@@ -307,7 +344,9 @@ export type GuidanceArtifactInput = z.infer<typeof guidanceArtifactInputSchema>
 export type GuidanceResolveInput = z.infer<typeof guidanceResolveInputSchema>
 export type GuidanceResolveResult = z.infer<typeof guidanceResolveResultSchema>
 export type GuidanceEntry = {
-  artifact: Omit<GuidanceArtifact, 'scopeKey'> & { scopeKey?: string }
+  artifact: Omit<z.infer<typeof guidanceArtifactObjectSchema>, 'scopeKey'> & {
+    scopeKey?: string
+  }
   revision: GuidanceRevision
   source?: string
 }

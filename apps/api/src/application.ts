@@ -5,8 +5,13 @@ import helmet from 'helmet'
 import { createAuthRouter } from './modules/host-services/auth.routes.js'
 
 import { errorHandler, notFoundHandler } from './http/error-handler.js'
+import { clientCompatibility } from './http/middleware/client-compatibility.js'
 import { requestContext } from './http/middleware/request-context.js'
 import { buildRoutes } from './http/routes.js'
+import {
+  MIN_SUPPORTED_CLIENT_CONTRACT,
+  PROJECTS_CLIENT_CONTRACT,
+} from '@876/projects/client-compat'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createLocalStorageRouter } from './modules/local-access/index.js'
 import { trustedProxyHops } from './configuration/http.js'
@@ -49,6 +54,7 @@ export function createApp(
   app.use(express.urlencoded({ extended: true, limit: '1mb' }))
   app.use(compression({ threshold: 1024 }))
   app.use(requestContext)
+  app.use(clientCompatibility())
   app.get('/health', (_req, res) =>
     res.json({
       data: {
@@ -56,6 +62,8 @@ export function createApp(
         service: 'projects-api',
         commit:
           process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null,
+        clientContract: PROJECTS_CLIENT_CONTRACT,
+        minClientContract: MIN_SUPPORTED_CLIENT_CONTRACT,
       },
     })
   )

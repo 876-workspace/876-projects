@@ -82,6 +82,12 @@
       "import": "./dist/guidance/digest.js",
       "default": "./dist/guidance/digest.js"
     },
+    "./client-compat": {
+      "projects-source": "./src/client-compat.ts",
+      "types": "./dist/client-compat.d.ts",
+      "import": "./dist/client-compat.js",
+      "default": "./dist/client-compat.js"
+    },
     "./guidance": {
       "projects-source": "./src/guidance/index.ts",
       "types": "./dist/guidance/index.d.ts",

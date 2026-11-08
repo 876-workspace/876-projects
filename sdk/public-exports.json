@@ -11,6 +11,7 @@
     "./ai-runtime",
     "./auth",
     "./branch-name",
+    "./client-compat",
     "./code",
     "./contracts",
     "./delivery-brief",

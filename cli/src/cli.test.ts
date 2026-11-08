@@ -285,4 +285,34 @@ describe('eight76 mcp', () => {
     expect(typeof parsed.runtime.version).toBe('string')
     expect(typeof parsed.runtime.commit).toBe('string')
   })
+
+  it('warns in eight76 mcp doctor when built MCP revision lags origin/main', async () => {
+    const env = await emptyEnv()
+    const checkout = join(env.homeDir, '.cache', '876-projects-mcp', 'checkout')
+    const mcpDir = join(checkout, 'mcp')
+    await mkdir(join(mcpDir, 'dist'), { recursive: true })
+    await writeFile(
+      join(mcpDir, 'package.json'),
+      '{"name":"@876/projects-mcp"}'
+    )
+    await writeFile(join(mcpDir, 'dist', '.build-revision'), 'cec0cb44\n')
+    const { execFileSync } = await import('node:child_process')
+    execFileSync('git', ['init', '-b', 'main'], { cwd: checkout })
+    execFileSync('git', ['config', 'user.email', 'test@876.test'], {
+      cwd: checkout,
+    })
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: checkout })
+    execFileSync('git', ['add', '.'], { cwd: checkout })
+    execFileSync('git', ['commit', '-m', 'init'], { cwd: checkout })
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], {
+      cwd: checkout,
+    })
+
+    const textOut = collector()
+    expect(await runCli(['mcp', 'doctor'], env, textOut)).toBe(1)
+    const output = textOut.lines.join('\n')
+    expect(output).toContain('cec0cb44')
+    expect(output).toContain('[STALE]')
+    expect(output).toContain('Warning:')
+  })
 })

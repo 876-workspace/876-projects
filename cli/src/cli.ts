@@ -1,4 +1,5 @@
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import { inspectMcpBuildCurrency } from './api-version.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
   buildDelegatedHarnessCommand,
@@ -194,26 +195,59 @@ async function commandDoctor(
       detection.projectsMcp === 'unreadable'
   )
   const provenance = agentRuntimeProvenance()
+  const creds = await readCredentials(env.homeDir).catch(() => null)
+  const apiBaseUrl =
+    process.env.PROJECTS_API_URL?.trim() || creds?.projectsApiUrl || null
+  const buildCurrency = await inspectMcpBuildCurrency({
+    homeDir: env.homeDir,
+    env: process.env,
+    apiBaseUrl,
+  })
+  const hasProblems = problems.length > 0 || buildCurrency.stale
   if (json) {
     out.log(
       JSON.stringify(
         {
           runtime: provenance,
           canonical: CANONICAL_PROJECTS_MCP,
+          mcpBuild: buildCurrency,
           detections,
-          problems: problems.map((detection) => detection.id),
-          recommendation: problems.length > 0 ? 'eight76 mcp sync' : null,
+          problems: [
+            ...problems.map((detection) => detection.id),
+            ...(buildCurrency.stale ? ['mcp-build-stale'] : []),
+          ],
+          warning: buildCurrency.warning,
+          recommendation:
+            problems.length > 0
+              ? 'eight76 mcp sync'
+              : buildCurrency.stale
+                ? 'PROJECTS_MCP_REFRESH=1 876-projects-mcp --doctor'
+                : null,
         },
         null,
         2
       )
     )
-    return problems.length > 0 ? 1 : 0
+    return hasProblems ? 1 : 0
   }
   out.log('876 Projects MCP Doctor')
   out.log(
     `Procedures verified: ${provenance.name}@${provenance.version} (commit ${provenance.commit})`
   )
+  if (buildCurrency.builtRevision || buildCurrency.stale) {
+    out.log(
+      `MCP build: revision ${buildCurrency.builtRevision ?? 'unknown'}${
+        buildCurrency.originMain ? ` (origin/main ${buildCurrency.originMain})` : ''
+      }${
+        buildCurrency.minClientContract !== null
+          ? ` (API min contract ${buildCurrency.minClientContract})`
+          : ''
+      } [${buildCurrency.stale ? 'STALE' : 'ok'}]`
+    )
+  }
+  if (buildCurrency.warning) {
+    out.log(`Warning: ${buildCurrency.warning}`)
+  }
   out.log('')
   out.log(
     `Canonical server: ${CANONICAL_PROJECTS_MCP.name} (${CANONICAL_PROJECTS_MCP.transport}: ${CANONICAL_PROJECTS_MCP.command} ${CANONICAL_PROJECTS_MCP.args.join(' ')})`
@@ -233,6 +267,11 @@ async function commandDoctor(
   if (problems.length > 0) {
     out.log('Recommended action:')
     out.log('eight76 mcp sync')
+    return 1
+  }
+  if (buildCurrency.stale) {
+    out.log('Recommended action:')
+    out.log('PROJECTS_MCP_REFRESH=1 876-projects-mcp --doctor')
     return 1
   }
   out.log('All installed harnesses have Projects MCP registered.')
