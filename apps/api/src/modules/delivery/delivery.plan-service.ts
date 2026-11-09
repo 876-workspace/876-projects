@@ -397,6 +397,31 @@ async function resolveBriefStep(
   return { data: { id: step.id }, error: null }
 }
 
+export async function assertBriefParent(
+  tenantId: string,
+  runId: string,
+  briefId: string | null,
+  parentBriefId: string
+) {
+  if (briefId !== null && parentBriefId === briefId) {
+    return getError('projects/brief-parent-invalid')
+  }
+  const parent = await repository.retrieveBrief(tenantId, parentBriefId)
+  if (!parent || parent.runId !== runId) {
+    return getError('projects/brief-parent-invalid')
+  }
+  if (briefId !== null) {
+    const chain = await repository.retrieveBriefParentChain(
+      tenantId,
+      parentBriefId
+    )
+    if (chain.includes(briefId)) {
+      return getError('projects/brief-parent-invalid')
+    }
+  }
+  return null
+}
+
 export async function createBrief(
   organizationId: string,
   runId: string,
@@ -475,6 +500,15 @@ export async function createBrief(
       error: getError('projects/brief-lineage-invalid'),
     }
   }
+  if (body.parentBriefId) {
+    const parentError = await assertBriefParent(
+      tenantId,
+      run.data.id,
+      null,
+      body.parentBriefId
+    )
+    if (parentError !== null) return { data: null, error: parentError }
+  }
   const row = await repository.createBrief({
     kind: body.kind ?? 'implementation',
     id: generateId('brief'),
@@ -498,6 +532,9 @@ export async function createBrief(
       body.recommendedCapability ??
       (body.kind ? (briefCapabilities[body.kind] ?? null) : null),
     position: body.position ?? existing.length,
+    size: body.size ?? null,
+    parentBriefId: body.parentBriefId ?? null,
+    parentSections: body.parentSections ?? [],
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -594,12 +631,45 @@ export async function updateBrief(
       body.bodyMarkdown !== existing.bodyMarkdown) ||
     (body.objective !== undefined && body.objective !== existing.objective) ||
     (body.scopePaths !== undefined &&
-      JSON.stringify(body.scopePaths) !== JSON.stringify(existing.scopePaths))
+      JSON.stringify(body.scopePaths) !==
+        JSON.stringify(existing.scopePaths)) ||
+    (body.size !== undefined && body.size !== (existing.size ?? null)) ||
+    (body.parentBriefId !== undefined &&
+      body.parentBriefId !== (existing.parentBriefId ?? null)) ||
+    (body.parentSections !== undefined &&
+      JSON.stringify(body.parentSections) !==
+        JSON.stringify(existing.parentSections ?? []))
   if (started && contentChanged)
     return {
       data: null,
       error: getError('projects/brief-immutable'),
     }
+  const effectiveParentBriefId =
+    body.parentBriefId !== undefined
+      ? body.parentBriefId
+      : (existing.parentBriefId ?? null)
+  const effectiveParentSections =
+    body.parentSections !== undefined
+      ? body.parentSections
+      : (existing.parentSections ?? [])
+  if (effectiveParentSections.length > 0 && !effectiveParentBriefId) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'parentSections',
+        description: 'parentSections require parentBriefId.',
+      }),
+    }
+  }
+  if (body.parentBriefId !== undefined && body.parentBriefId !== null) {
+    const parentError = await assertBriefParent(
+      tenantId,
+      run.data.id,
+      existing.id,
+      body.parentBriefId
+    )
+    if (parentError !== null) return { data: null, error: parentError }
+  }
   if (body.stepId !== undefined) {
     const step = await resolveBriefStep(tenantId, run.data.id, body.stepId)
     if (step.error !== null) return step
@@ -621,6 +691,13 @@ export async function updateBrief(
       ? { recommendedCapability: body.recommendedCapability }
       : {}),
     ...(body.position !== undefined ? { position: body.position } : {}),
+    ...(body.size !== undefined ? { size: body.size } : {}),
+    ...(body.parentBriefId !== undefined
+      ? { parentBriefId: body.parentBriefId }
+      : {}),
+    ...(body.parentSections !== undefined
+      ? { parentSections: body.parentSections }
+      : {}),
     ...(body.status === 'dispatched' && existing.status !== 'dispatched'
       ? { issuedAt: now() }
       : {}),

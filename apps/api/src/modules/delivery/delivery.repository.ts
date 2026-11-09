@@ -730,6 +730,31 @@ export async function retrieveBrief(
   return row as BriefRow | null
 }
 
+export async function retrieveBriefParentChain(
+  tenantId: string,
+  briefId: string,
+  maxDepth = 10
+): Promise<string[]> {
+  const chain: string[] = []
+  let currentId: string | null = briefId
+  while (currentId && chain.length < maxDepth) {
+    const brief: { parentBriefId: string | null } | null =
+      await prisma.brief.findFirst({
+        where: { id: currentId, tenantId },
+        select: { parentBriefId: true },
+      })
+    if (!brief || !brief.parentBriefId) {
+      break
+    }
+    if (chain.includes(brief.parentBriefId)) {
+      break
+    }
+    chain.push(brief.parentBriefId)
+    currentId = brief.parentBriefId
+  }
+  return chain
+}
+
 export async function listBriefExecutions(
   tenantId: string,
   briefId: string
@@ -819,6 +844,9 @@ export async function createBrief(params: {
   forbiddenPaths: string[]
   recommendedCapability: string | null
   position: number
+  size?: string | null
+  parentBriefId?: string | null
+  parentSections?: string[]
   createdAt: bigint
   updatedAt: bigint
 }): Promise<BriefRow> {
@@ -952,6 +980,9 @@ export async function updateBrief(
     forbiddenPaths?: string[]
     recommendedCapability?: string | null
     position?: number
+    size?: string | null
+    parentBriefId?: string | null
+    parentSections?: string[]
     issuedAt?: bigint | null
     closedAt?: bigint | null
     updatedAt: bigint

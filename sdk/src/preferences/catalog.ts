@@ -382,3 +382,14 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     }),
   ]),
 ]
+
+/** The typed preference catalog (plan §9.2). Lives here so definitions.ts does not import this file. */
+export const preferenceDefinitions: readonly PreferenceDefinition[] =
+  PREFERENCE_CATALOG
+
+export function findPreferenceDefinition(
+  key: string,
+  definitions: readonly PreferenceDefinition[] = preferenceDefinitions
+): PreferenceDefinition | undefined {
+  return definitions.find((definition) => definition.key === key)
+}

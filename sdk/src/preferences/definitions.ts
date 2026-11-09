@@ -1,7 +1,6 @@
 import type { z } from 'zod'
 import type { AgentFeatures } from '../agent-configuration.js'
 import type { PreferenceScopeType } from '../types/preferences.js'
-import { PREFERENCE_CATALOG } from './catalog.js'
 
 export type PreferenceGroup =
   'planning' | 'writing' | 'delegation' | 'usage' | 'live-view'
@@ -33,15 +32,4 @@ export function definePreference<S extends z.ZodType>(
   definition: PreferenceDefinition<S>
 ): PreferenceDefinition<S> {
   return definition
-}
-
-/** The typed preference catalog (plan §9.2). */
-export const preferenceDefinitions: readonly PreferenceDefinition[] =
-  PREFERENCE_CATALOG
-
-export function findPreferenceDefinition(
-  key: string,
-  definitions: readonly PreferenceDefinition[] = preferenceDefinitions
-): PreferenceDefinition | undefined {
-  return definitions.find((definition) => definition.key === key)
 }

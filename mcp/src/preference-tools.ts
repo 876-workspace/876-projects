@@ -4,6 +4,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import {
   findPreferenceDefinition,
+  PREFERENCE_CATALOG,
   resolvedPreferenceSchema,
   type ResolvedPreference,
 } from '@876/projects/preferences'
@@ -18,7 +19,10 @@ export function settingsLine(
 ): string {
   const items: string[] = []
   for (const preference of preferences) {
-    const definition = findPreferenceDefinition(preference.key)
+    const definition = findPreferenceDefinition(
+      preference.key,
+      PREFERENCE_CATALOG
+    )
     if (
       !definition?.agentVisible ||
       !definition.agentLabel ||

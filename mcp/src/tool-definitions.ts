@@ -29,6 +29,7 @@ import { withToolErrorBoundary } from './format.js'
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaDelete,
+  handleCodeAttributionGet,
   handleAcceptanceCriteriaGet,
   handleAcceptanceCriteriaList,
   handleAcceptanceCriteriaUpdate,
@@ -326,6 +327,8 @@ import {
   workItemTypesListSchema,
   workspaceGetOutputSchema,
   workspaceGetSchema,
+  codeAttributionGetSchema,
+  codeAttributionGetOutputSchema,
 } from './schemas.js'
 
 const READ_ONLY_ANNOTATIONS = {
@@ -1100,7 +1103,7 @@ export function registerProjectTools(
     'runs_create',
     {
       description:
-        'Start a Run for an issue. executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines/changes. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
+        'Start a Run for an issue. Give it a title that says its outcome, never "Run 1". executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines or changes. Repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
       inputSchema: runsCreateSchema,
       outputSchema: runOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1359,7 +1362,7 @@ export function registerProjectTools(
     'briefs_create',
     {
       description:
-        'Create a bounded worker Brief with an optional kind (defaults to implementation), scope, forbidden paths and predecessor lineage. Pass only its id to the delegate, which pulls brief_context. Executed instructions and kind are immutable; create a successor when they change. Requires projects:write.',
+        'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls brief_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.',
       inputSchema: briefsCreateSchema,
       outputSchema: briefOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1385,7 +1388,7 @@ export function registerProjectTools(
     'briefs_update',
     {
       description:
-        'Update a Brief, including its kind before execution starts. Requires the projects:write scope.',
+        'Update a Brief, including its kind and size before execution starts. Requires the projects:write scope.',
       inputSchema: briefsUpdateSchema,
       outputSchema: briefOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1819,6 +1822,21 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleAcceptanceCriteriaDelete(client, config, args)
+    )
+  )
+
+  // 74. code_attribution_get
+  server.registerTool(
+    'code_attribution_get',
+    {
+      description:
+        "Show which agent sessions changed a file or which files an agent session changed: harness, model, Brief, Run and commit for each change. Pass path (with repository) for a file's history, or execution for one session's changes.",
+      inputSchema: codeAttributionGetSchema,
+      outputSchema: codeAttributionGetOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCodeAttributionGet(client, config, args)
     )
   )
 }

@@ -16,6 +16,7 @@ import {
   decisionHistorySchema,
   decisionImpactSchema,
   decisionCheckSchema,
+  briefSchema,
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
   PROJECT_HEALTHS,
@@ -568,5 +569,54 @@ describe('decision schemas (04d)', () => {
       })
       expect(parsed.code).toBe(code)
     }
+  })
+
+  it('validates briefSchema with size, parentBriefId, and parentSections', () => {
+    const parsed = briefSchema.parse({
+      object: 'projects.brief',
+      id: 'impbrf_1',
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      stepId: null,
+      key: 'test-brief',
+      title: 'Test Brief',
+      bodyMarkdown: '# Test',
+      objective: null,
+      status: 'draft',
+      scopePaths: ['src/'],
+      forbiddenPaths: [],
+      recommendedCapability: null,
+      position: 0,
+      size: 'small',
+      parentBriefId: 'impbrf_parent',
+      parentSections: ['Contracts', 'Implementation'],
+      createdAt: 1000,
+      updatedAt: 1000,
+    })
+    expect(parsed.size).toBe('small')
+    expect(parsed.parentBriefId).toBe('impbrf_parent')
+    expect(parsed.parentSections).toEqual(['Contracts', 'Implementation'])
+
+    const defaulted = briefSchema.parse({
+      object: 'projects.brief',
+      id: 'impbrf_2',
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      stepId: null,
+      key: 'test-brief-2',
+      title: 'Test Brief 2',
+      bodyMarkdown: '# Test',
+      objective: null,
+      status: 'draft',
+      scopePaths: [],
+      forbiddenPaths: [],
+      recommendedCapability: null,
+      position: 1,
+      createdAt: 1000,
+      updatedAt: 1000,
+    })
+    expect(defaulted.size).toBeNull()
+    expect(defaulted.parentBriefId).toBeNull()
+    expect(defaulted.parentSections).toEqual([])
   })
 })

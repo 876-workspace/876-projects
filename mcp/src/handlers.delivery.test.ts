@@ -15,7 +15,12 @@ import type {
   Verification,
 } from '@876/projects/contracts'
 import { formatBrief } from '@876/projects/delivery-brief'
-import { executionCreateSchema, runsCompleteSchema } from './schemas.js'
+import {
+  briefsCreateSchema,
+  briefsUpdateSchema,
+  executionCreateSchema,
+  runsCompleteSchema,
+} from './schemas.js'
 import { registerProjectTools } from './tool-definitions.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -158,6 +163,9 @@ describe('delivery handlers', () => {
     forbiddenPaths: ['apps/console'],
     recommendedCapability: null,
     position: 0,
+    size: null,
+    parentBriefId: null,
+    parentSections: [],
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -683,6 +691,83 @@ describe('delivery handlers', () => {
       bodyMarkdown: 'Write the Prisma schema.',
       objective: 'Ship the schema.',
     })
+  })
+
+  it('briefs_create and briefs_update pass size, parentBriefId, and parentSections through', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.briefs, 'create')
+      .mockResolvedValueOnce({ data: mockBrief, error: null })
+    await handleBriefsCreate(client, config, {
+      run: 'imprun_1',
+      key: 'child-brief',
+      title: 'Child brief',
+      bodyMarkdown: 'Implement child.',
+      size: 'small',
+      parentBriefId: 'impbrf_parent',
+      parentSections: ['Contracts', 'Schema'],
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      key: 'child-brief',
+      title: 'Child brief',
+      bodyMarkdown: 'Implement child.',
+      size: 'small',
+      parentBriefId: 'impbrf_parent',
+      parentSections: ['Contracts', 'Schema'],
+    })
+
+    const updateSpy = vi
+      .spyOn(client.delivery.briefs, 'update')
+      .mockResolvedValueOnce({ data: mockBrief, error: null })
+    await handleBriefsUpdate(client, config, {
+      brief: 'impbrf_1',
+      size: 'medium',
+      parentBriefId: 'impbrf_parent_2',
+      parentSections: ['Overview'],
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+      size: 'medium',
+      parentBriefId: 'impbrf_parent_2',
+      parentSections: ['Overview'],
+    })
+  })
+
+  it('briefs tool descriptions and parameter descriptions match tools.md §Phase 05', () => {
+    const calls: Array<{ name: string; def: { description: string } }> = []
+    const fakeServer = {
+      registerTool: (name: string, def: { description: string }) => {
+        calls.push({ name, def })
+      },
+    }
+    registerProjectTools(fakeServer as unknown as McpServer, client, config)
+    const createTool = calls.find((c) => c.name === 'briefs_create')
+    const updateTool = calls.find((c) => c.name === 'briefs_update')
+
+    expect(createTool?.def.description).toBe(
+      'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls brief_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.'
+    )
+    expect(updateTool?.def.description).toBe(
+      'Update a Brief, including its kind and size before execution starts. Requires the projects:write scope.'
+    )
+
+    expect(briefsCreateSchema.shape.size.description).toBe(
+      'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+    )
+    expect(briefsCreateSchema.shape.parentBriefId.description).toBe(
+      'The larger Brief this Brief implements part of.'
+    )
+    expect(briefsCreateSchema.shape.parentSections.description).toBe(
+      'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+    )
+
+    expect(briefsUpdateSchema.shape.size.description).toBe(
+      'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+    )
+    expect(briefsUpdateSchema.shape.parentBriefId.description).toBe(
+      'The larger Brief this Brief implements part of.'
+    )
+    expect(briefsUpdateSchema.shape.parentSections.description).toBe(
+      'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+    )
   })
 
   it('brief_context output stays within 12000 chars for a large fixture', async () => {

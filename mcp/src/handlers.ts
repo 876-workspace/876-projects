@@ -81,6 +81,8 @@ import {
   formatHealthReport,
   formatBrief,
   formatBriefList,
+  formatAttributionByPath,
+  formatAttributionByExecution,
   formatDecision,
   formatDecisionList,
   formatDecisionReferences,
@@ -221,6 +223,7 @@ import {
   acceptanceCriteriaGetSchema,
   acceptanceCriteriaUpdateSchema,
   acceptanceCriteriaDeleteSchema,
+  codeAttributionGetSchema,
   developmentPolicyGetSchema,
   developmentPolicyAdoptV2Schema,
   developmentPolicyUpdateSchema,
@@ -3981,4 +3984,44 @@ export async function handleAcceptanceCriteriaDelete(
   return toolSuccess(`Deleted criterion ${result.data.id}.`, {
     criterion: result.data,
   })
+}
+
+export async function handleCodeAttributionGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = codeAttributionGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+
+  if (parsed.data.execution) {
+    const result = await client.delivery.attribution.get(
+      config.organizationId,
+      { executionId: parsed.data.execution }
+    )
+    if (result.error !== null) return toolError(result.error)
+    if (!('execution' in result.data)) {
+      return toolError(
+        'projects/invalid-attribution-result',
+        'Expected execution attribution result'
+      )
+    }
+    const text = formatAttributionByExecution(result.data)
+    return toolSuccess(text, result.data)
+  }
+
+  const result = await client.delivery.attribution.get(config.organizationId, {
+    repositoryId: parsed.data.repository!,
+    path: parsed.data.path!,
+    ...(parsed.data.limit !== undefined ? { limit: parsed.data.limit } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  if (!('items' in result.data)) {
+    return toolError(
+      'projects/invalid-attribution-result',
+      'Expected path attribution items'
+    )
+  }
+  const text = formatAttributionByPath(parsed.data.path!, result.data.items)
+  return toolSuccess(text, result.data)
 }

@@ -966,7 +966,9 @@ describe('dependencies', () => {
 
 describe('decisions', () => {
   it('requires supersededById when superseding', async () => {
-    repository.retrieveDecision.mockResolvedValue(decisionRow())
+    repository.retrieveDecision.mockResolvedValue(
+      decisionRow({ status: 'accepted' })
+    )
     repository.retrieveRun.mockResolvedValue(runRow())
     const result = await planService.updateDecision('org_1', 'impdec_1', {
       status: 'superseded',

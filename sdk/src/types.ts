@@ -20,6 +20,8 @@ import {
   reportContractSchema,
   type BriefKind,
 } from './brief-kind.js'
+import { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
+export { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
 import { resolvedGuidanceSchema } from './types/guidance.js'
 export {
   reportFindingSchema,
@@ -4653,6 +4655,9 @@ export const briefSchema = z.object({
   forbiddenPaths: z.array(z.string()),
   recommendedCapability: z.string().nullable(),
   position: z.number(),
+  size: briefSizeSchema.nullable().default(null),
+  parentBriefId: z.string().nullable().default(null),
+  parentSections: z.array(z.string()).default([]),
   createdAt: z.number(),
   updatedAt: z.number(),
   /** Advisory scope overlaps; only returned by create and update. */
@@ -4678,6 +4683,9 @@ export type CreateBriefInput = {
   forbiddenPaths?: string[]
   recommendedCapability?: string | null
   position?: number
+  size?: BriefSize | null
+  parentBriefId?: string | null
+  parentSections?: string[]
   executionId?: string | null
 }
 export type UpdateBriefInput = {
@@ -4691,6 +4699,9 @@ export type UpdateBriefInput = {
   forbiddenPaths?: string[]
   recommendedCapability?: string | null
   position?: number
+  size?: BriefSize | null
+  parentBriefId?: string | null
+  parentSections?: string[]
   executionId?: string | null
 }
 

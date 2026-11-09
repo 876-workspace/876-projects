@@ -358,6 +358,10 @@ export const PROJECTS_ERRORS = {
     message: 'The Run could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/run-title-required': {
+    message: 'Give the Run a title that says what it delivers.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/run-plan-revision-conflict': {
     message: 'The Run is pinned to a different plan revision.',
     httpStatus: 409 as HttpStatusCode,
@@ -377,6 +381,11 @@ export const PROJECTS_ERRORS = {
   'projects/brief-immutable': {
     message: 'An executed brief cannot change its assigned instructions.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-parent-invalid': {
+    message:
+      'The parent Brief must belong to the same Run and cannot be this Brief or one of its children.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',

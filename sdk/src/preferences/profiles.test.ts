@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findPreferenceDefinition } from './definitions.js'
+import { findPreferenceDefinition } from './catalog.js'
 import { findPreferenceProfile, PREFERENCE_PROFILES } from './profiles.js'
 
 describe('PREFERENCE_PROFILES', () => {

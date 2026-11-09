@@ -188,6 +188,10 @@ export type BriefRow = {
   forbiddenPaths: string[]
   recommendedCapability: string | null
   position: number
+  size?: string | null
+  parentBriefId?: string | null
+  parentSections?: string[]
+  snapshot?: unknown
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -447,6 +451,9 @@ export type SerializedBrief = {
   forbiddenPaths: string[]
   recommendedCapability: string | null
   position: number
+  size: 'small' | 'medium' | 'large' | null
+  parentBriefId: string | null
+  parentSections: string[]
   createdAt: number
   updatedAt: number
 }
@@ -704,6 +711,9 @@ export function serializeBrief(row: BriefRow): SerializedBrief {
     forbiddenPaths: [...row.forbiddenPaths],
     recommendedCapability: row.recommendedCapability,
     position: row.position,
+    size: (row.size as SerializedBrief['size']) ?? null,
+    parentBriefId: row.parentBriefId ?? null,
+    parentSections: row.parentSections ? [...row.parentSections] : [],
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

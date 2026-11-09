@@ -2222,7 +2222,14 @@ export const runsCreateSchema = z
         'Explicitly supersede an abandoned Run on this Issue; fresh runtime presence prevents supersession.'
       ),
     ref: deliveryRunRef('The issue ID or identifier that owns the run.'),
-    title: z.string().trim().min(1).max(300).describe('Run title.'),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .describe(
+        'What the Run delivers, in plain words; shown wherever the Run appears.'
+      ),
     strategy: deliveryStatusField(
       deliveryRunStrategies,
       'Execution strategy for the run.'
@@ -3033,6 +3040,27 @@ export const briefsCreateSchema = z
       .optional()
       .describe('Suggested harness capability for dispatch.'),
     position: deliveryPositionField('Zero-based dispatch position.'),
+    size: z
+      .enum(['small', 'medium', 'large'])
+      .nullable()
+      .optional()
+      .describe(
+        'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+      ),
+    parentBriefId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('The larger Brief this Brief implements part of.'),
+    parentSections: z
+      .array(z.string().trim().min(1).max(200))
+      .max(20)
+      .optional()
+      .describe(
+        'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+      ),
     executionId: deliveryExecutionField,
   })
   .strict()
@@ -3078,6 +3106,27 @@ export const briefsUpdateSchema = z
       .optional()
       .describe('New recommended capability, or null to clear it.'),
     position: deliveryPositionField('New zero-based dispatch position.'),
+    size: z
+      .enum(['small', 'medium', 'large'])
+      .nullable()
+      .optional()
+      .describe(
+        'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+      ),
+    parentBriefId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('The larger Brief this Brief implements part of.'),
+    parentSections: z
+      .array(z.string().trim().min(1).max(200))
+      .max(20)
+      .optional()
+      .describe(
+        'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+      ),
     executionId: deliveryExecutionField,
   })
   .strict()
@@ -4116,6 +4165,53 @@ export const acceptanceCriterionDeletedOutputSchema = z.object({
   criterion: deletedPayloadSchema,
 })
 
+export const codeAttributionGetSchema = z
+  .strictObject({
+    repository: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Repository id; required with path.'),
+    path: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe('File path relative to the repository root.'),
+    execution: z.string().trim().min(1).optional().describe('Execution id.'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Maximum entries; default 50.'),
+  })
+  .refine(
+    (args) => {
+      const isPath = Boolean(args.repository && args.path && !args.execution)
+      const isExec = Boolean(args.execution && !args.repository && !args.path)
+      return isPath || isExec
+    },
+    {
+      message:
+        'Query must specify either execution, or both repository and path.',
+    }
+  )
+
+export const codeAttributionGetOutputSchema = z.object({
+  items: z.array(z.record(z.string(), z.unknown())).optional(),
+  execution: z.record(z.string(), z.unknown()).optional(),
+  brief: z.record(z.string(), z.unknown()).nullable().optional(),
+  run: z.record(z.string(), z.unknown()).nullable().optional(),
+  change: z.record(z.string(), z.unknown()).nullable().optional(),
+  truncated: z.boolean().optional(),
+  paths: z.array(z.record(z.string(), z.unknown())).optional(),
+  commits: z.array(z.record(z.string(), z.unknown())).optional(),
+})
+
 export type RepositoriesListArgs = z.infer<typeof repositoriesListSchema>
 export type RepositoriesCreateArgs = z.infer<typeof repositoriesCreateSchema>
 export type RepositoriesGetArgs = z.infer<typeof repositoriesGetSchema>
@@ -4170,3 +4266,4 @@ export type AcceptanceCriteriaUpdateArgs = z.infer<
 export type AcceptanceCriteriaDeleteArgs = z.infer<
   typeof acceptanceCriteriaDeleteSchema
 >
+export type CodeAttributionGetArgs = z.infer<typeof codeAttributionGetSchema>

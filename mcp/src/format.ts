@@ -1088,3 +1088,153 @@ export function formatAcceptanceCriterionList(
   if (list.data.length === 0) return '0 acceptance criteria found.'
   return list.data.map(formatAcceptanceCriterion).join('\n')
 }
+
+function formatAttributionUtcDate(seconds: number): string {
+  const d = new Date(Math.floor(seconds) * 1000)
+  return d.toISOString().slice(0, 16).replace('T', ' ')
+}
+
+export type AttributionCommit = {
+  sha: string
+  committedAt: number
+}
+
+export type AttributionPathItem = {
+  kind: 'execution' | 'commit'
+  observedAt: number
+  status: string
+  path: string
+  execution?: {
+    id: string
+    role: string
+    harnessKey: string | null
+    modelKey: string | null
+    rawModelIdentifier?: string | null
+    reasoningEffort: string | null
+    briefId: string | null
+    runId: string
+    startedAt?: number | null
+    endedAt?: number | null
+  } | null
+  brief?: {
+    id: string
+    key: string
+    title: string
+  } | null
+  run?: {
+    id: string
+    title: string
+  } | null
+  commit?: AttributionCommit
+  commits?: AttributionCommit[]
+}
+
+export type ExecutionAttributionResult = {
+  execution: {
+    id: string
+    role: string
+    harnessKey: string | null
+    modelKey: string | null
+    rawModelIdentifier?: string | null
+    reasoningEffort: string | null
+    briefId: string | null
+    runId: string
+    startedAt?: number | null
+    endedAt?: number | null
+  }
+  brief?: {
+    id: string
+    key: string
+    title: string
+  } | null
+  run?: {
+    id: string
+    title: string
+  } | null
+  change?: {
+    id: string
+    repositoryId: string
+    baseRevision: string | null
+    observedAt: number
+    truncated: boolean
+  } | null
+  truncated?: boolean
+  paths: Array<{
+    path: string
+    status: string
+  }>
+  commits: AttributionCommit[]
+}
+
+export function formatAttributionByPath(
+  path: string,
+  items: AttributionPathItem[]
+): string {
+  if (!items || items.length === 0) {
+    return `No recorded agent changes for ${path}.`
+  }
+
+  const lines = items.map((item) => {
+    const date = formatAttributionUtcDate(
+      item.commit?.committedAt ?? item.observedAt
+    )
+    const runTitle = item.run?.title ?? 'unknown'
+
+    if (item.kind === 'commit' || !item.execution) {
+      const shortSha = item.commit?.sha.slice(0, 7) ?? 'unknown'
+      return `${date} commit ${shortSha} in Run "${runTitle}": ${item.status} ${item.path}`
+    }
+
+    const harness = item.execution.harnessKey?.trim() || 'unknown'
+    const model =
+      item.execution.modelKey?.trim() ||
+      item.execution.rawModelIdentifier?.trim() ||
+      'unknown'
+    const effortPart = item.execution.reasoningEffort?.trim()
+      ? ` (${item.execution.reasoningEffort.trim()})`
+      : ''
+    const briefPart = item.brief?.key?.trim()
+      ? ` on Brief ${item.brief.key.trim()}`
+      : ''
+    const commitsSuffix =
+      item.commits && item.commits.length > 0
+        ? ` → commits ${item.commits.map((c) => c.sha.slice(0, 7)).join(', ')}`
+        : ''
+
+    return `${date} ${harness}/${model}${effortPart}${briefPart} in Run "${runTitle}": ${item.status} ${item.path}${commitsSuffix}`
+  })
+
+  return lines.join('\n')
+}
+
+export function formatAttributionByExecution(
+  result: ExecutionAttributionResult
+): string {
+  const harness = result.execution.harnessKey?.trim() || 'unknown'
+  const model =
+    result.execution.modelKey?.trim() ||
+    result.execution.rawModelIdentifier?.trim() ||
+    'unknown'
+  const effortPart = result.execution.reasoningEffort?.trim()
+    ? ` (${result.execution.reasoningEffort.trim()})`
+    : ''
+  const count = result.paths.length
+  const isTruncated = Boolean(result.truncated || result.change?.truncated)
+  const truncated = isTruncated ? ' (list truncated)' : ''
+
+  const lines = [
+    `${harness}/${model}${effortPart} changed ${count} files${truncated}:`,
+  ]
+
+  for (const p of result.paths) {
+    lines.push(`- ${p.status} ${p.path}`)
+  }
+
+  if (result.commits && result.commits.length > 0) {
+    lines.push(
+      `Commits: ${result.commits.map((c) => c.sha.slice(0, 7)).join(', ')}`
+    )
+  }
+
+  return lines.join('\n')
+}
