@@ -120,6 +120,48 @@ describe('notice-appender', () => {
       )
     })
 
+    it('delivers a notice once when another channel already marked it seen', async () => {
+      // Incident replay row 18: a shared store both the hook and this appender claim from.
+      const unseen = new Map([['n1', sampleNotice('n1', 100)]])
+      const client = {
+        delivery: {
+          executions: {
+            notices: {
+              list: vi.fn(async () => ({
+                data: {
+                  object: 'list',
+                  data: [...unseen.values()],
+                  has_more: false,
+                  total_count: unseen.size,
+                },
+                error: null,
+              })),
+              seen: vi.fn(
+                async (_org: string, _id: string, body: { ids: string[] }) => ({
+                  data: {
+                    seen: body.ids.filter((id) => unseen.delete(id)),
+                    count: 1,
+                  },
+                  error: null,
+                })
+              ),
+            },
+          },
+        },
+      } as unknown as ProjectsOperatorClient
+      const appender = createNoticeAppender(client, baseConfig, {
+        now: () => 100_000,
+      })
+      const first = await appender.decorate('delegation_status', {
+        content: [{ type: 'text', text: 'a' }],
+      })
+      const second = await appender.decorate('delegation_status', {
+        content: [{ type: 'text', text: 'b' }],
+      })
+      expect(first.content).toHaveLength(2)
+      expect(second.content).toHaveLength(1)
+    })
+
     it('respects the 15 s debounce for ordinary tools', async () => {
       let currentTime = 100_000
       const now = () => currentTime
