@@ -1,0 +1,240 @@
+import { describe, expect, it } from 'vitest'
+import {
+  DOCUMENT_TEMPLATES,
+  REPORT_TEMPLATE_BY_BRIEF_KIND,
+  findTemplate,
+  renderTemplateBody,
+  evaluateReport,
+} from './contracts.js'
+import { reportContract, type BriefKind } from '../brief-kind.js'
+
+describe('contracts', () => {
+  it('template keys are unique, and every template has at least one required section', () => {
+    const keys = DOCUMENT_TEMPLATES.map((t) => t.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const template of DOCUMENT_TEMPLATES) {
+      const required = template.sections.filter((s) => s.use === 'required')
+      expect(required.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('every conditional section has when', () => {
+    for (const template of DOCUMENT_TEMPLATES) {
+      for (const section of template.sections) {
+        if (section.use === 'conditional') {
+          expect(section.when).toBeDefined()
+          expect(typeof section.when).toBe('string')
+          expect(section.when!.length).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
+
+  it('REPORT_TEMPLATE_BY_BRIEF_KIND covers all seven Brief kinds, and each value is a template key', () => {
+    const kinds: BriefKind[] = [
+      'research',
+      'design',
+      'plan',
+      'implementation',
+      'review',
+      'verification',
+      'other',
+    ]
+    const templateKeys = new Set(DOCUMENT_TEMPLATES.map((t) => t.key))
+    for (const kind of kinds) {
+      const templateKey = REPORT_TEMPLATE_BY_BRIEF_KIND[kind]
+      expect(templateKey).toBeDefined()
+      expect(templateKeys.has(templateKey)).toBe(true)
+    }
+  })
+
+  it("renderTemplateBody(findTemplate('decision')!) equals an exact expected string", () => {
+    const expected = `# Decision
+
+A Decision records one choice: why it was needed, what was chosen, why, what was rejected and what follows from it. Cite it instead of repeating it.
+
+Sections, in order. Use headings that fit the work; the information must be there.
+
+- **Status** (required): Proposed, accepted, rejected or superseded, with who decided and when.
+- **Context** (required): The problem, evidence and constraints that made a choice necessary.
+- **Decision** (required): What was chosen, stated so it can be checked.
+- **Rationale** (required): Why this option over the others.
+- **Alternatives considered** (recommended): Each rejected option and why it was rejected.
+- **Consequences** (recommended): What changes because of this choice, including costs and limits.
+- **Verification** (optional): How to check that the work follows this Decision.
+- **Related resources** (optional): Plans, Briefs, Issues, docs and code this Decision governs.`
+
+    expect(renderTemplateBody(findTemplate('decision')!)).toBe(expected)
+  })
+
+  it('evaluateReport for implementation with Outcome / Work performed / Changes / Verification / Not done and observed verification rows returns []', () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete. The contract and evaluator are fully implemented.
+
+## Work performed
+Added contracts and evaluator in SDK.
+
+## Changes
+- sdk/src/guidance/contracts.ts: added.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | passed (observed) |
+
+## Not done
+none.
+`
+    expect(evaluateReport(markdown, 'implementation')).toEqual([])
+  })
+
+  it('synonyms work: Summary / Work / Files by group / Verify / Remaining work returns []', () => {
+    const markdown = `# Implementation report
+
+## Summary
+Complete.
+
+## Work
+All done.
+
+## Files by group
+- file.ts: added.
+
+## Verify
+| Command | Result |
+| --- | --- |
+| pnpm test | observed |
+
+## Remaining work
+none.
+`
+    expect(evaluateReport(markdown, 'implementation')).toEqual([])
+  })
+
+  it('a missing Not done gives exactly one missing-required finding with text "Missing: Not done."', () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Done.
+
+## Changes
+- file.ts: added.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | observed |
+`
+    const findings = evaluateReport(markdown, 'implementation')
+    expect(findings).toEqual([
+      {
+        code: 'missing-required',
+        sectionKey: 'not-done',
+        text: 'Missing: Not done.',
+      },
+    ])
+  })
+
+  it('an unknown extra heading gives no finding', () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Done.
+
+## Changes
+- file.ts: added.
+
+## Route audit
+All routes clean.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | observed |
+
+## Not done
+none.
+`
+    expect(evaluateReport(markdown, 'implementation')).toEqual([])
+  })
+
+  it('a verification section with only a header row gives verification-empty', () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Done.
+
+## Changes
+- file.ts: added.
+
+## Verification
+| Command | Result |
+| --- | --- |
+
+## Not done
+none.
+`
+    const findings = evaluateReport(markdown, 'implementation')
+    expect(findings).toEqual([
+      {
+        code: 'verification-empty',
+        sectionKey: 'verification',
+        text: 'Verification lists no checks. Name each check you ran, or say none were run and why.',
+      },
+    ])
+  })
+
+  it('a row without a marker gives verification-unmarked', () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Done.
+
+## Changes
+- file.ts: added.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | passed |
+
+## Not done
+none.
+`
+    const findings = evaluateReport(markdown, 'implementation')
+    expect(findings).toEqual([
+      {
+        code: 'verification-unmarked',
+        sectionKey: 'verification',
+        text: 'Verification lists a check without "observed", "not run" or "could not run here".',
+      },
+    ])
+  })
+
+  it('kind: "recovery" returns []', () => {
+    const markdown = `# Some report
+## Missing everything
+`
+    expect(evaluateReport(markdown, 'recovery')).toEqual([])
+  })
+
+  it('reportContract("research") has template: "report-research" and artifactType: "research-sources"', () => {
+    const contract = reportContract('research')
+    expect(contract.template).toBe('report-research')
+    expect(contract.artifactType).toBe('research-sources')
+  })
+})

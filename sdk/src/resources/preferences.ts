@@ -3,6 +3,7 @@ import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
 import {
+  preferenceScopeTypeSchema,
   preferenceValueSchema,
   resolvedPreferenceSchema,
   type PreferenceContext,
@@ -10,12 +11,28 @@ import {
   type PreferenceWriteInput,
 } from '../types/preferences.js'
 
+const preferenceDefinitionSummarySchema = z.object({
+  key: z.string(),
+  description: z.string(),
+  scopes: z.array(preferenceScopeTypeSchema),
+  group: z.string(),
+  label: z.string(),
+  enforced: z.boolean(),
+  agentVisible: z.boolean(),
+  agentLabel: z.string().nullable(),
+  requiresFeature: z.string().nullable(),
+  default: z.unknown(),
+  jsonSchema: z.record(z.string(), z.unknown()).nullable(),
+})
+
 export function createPreferencesResource(runtime: Runtime) {
   const root = (org: string) =>
     `/v1/organizations/${encodeURIComponent(org)}/preferences`
   const query = (context: PreferenceContext) => ({
     projectId: context.projectId,
+    userId: context.userId,
     teamIds: context.teamIds?.length ? context.teamIds.join(',') : undefined,
+    keys: context.keys?.length ? context.keys.join(',') : undefined,
   })
   return {
     list(
@@ -54,7 +71,7 @@ export function createPreferencesResource(runtime: Runtime) {
     set(
       org: string,
       key: string,
-      input: PreferenceWriteInput,
+      input: PreferenceWriteInput & { projectId?: string },
       options: RequestOptions = {}
     ) {
       return request(
@@ -83,6 +100,17 @@ export function createPreferencesResource(runtime: Runtime) {
           signal: options.signal,
         },
         z.object({ cleared: z.boolean() })
+      )
+    },
+    definitions(org: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org)}/definitions`,
+          signal: options.signal,
+        },
+        z.array(preferenceDefinitionSummarySchema)
       )
     },
   }

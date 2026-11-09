@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  contractSectionSchema,
+  reportSectionsForKind,
+} from './guidance/contracts.js'
 
 export const briefKindSchema = z.enum([
   'research',
@@ -29,7 +33,8 @@ export const RECOVERY_REPORT_CONTRACT_DESCRIPTION =
 
 export const reportContractSchema = z.object({
   kind: z.union([briefKindSchema, z.literal('recovery')]),
-  requiredSections: z.array(z.string()),
+  template: z.string(),
+  sections: z.array(contractSectionSchema),
   artifactType: z.literal('research-sources').nullable(),
   description: z.string().optional(),
 })
@@ -37,19 +42,11 @@ export const reportContractSchema = z.object({
 export function reportContract(
   kind: BriefKind | 'recovery' = 'implementation'
 ) {
-  const sections: Record<BriefKind | 'recovery', string[]> = {
-    research: ['Findings', 'Sources', 'Unverified', 'Recommendation'],
-    design: ['Design', 'Alternatives', 'Tradeoffs', 'Recommendation'],
-    plan: ['Objective', 'Steps', 'Dependencies', 'Verification'],
-    implementation: ['Changes', 'Verification', 'Remaining risks'],
-    review: ['Findings', 'Severity', 'Recommendation'],
-    verification: ['Checks', 'Evidence', 'Result'],
-    other: ['Findings', 'Result'],
-    recovery: ['Exit', 'Changes', 'Checks', 'Next action'],
-  }
+  const { template, sections } = reportSectionsForKind(kind)
   return {
     kind,
-    requiredSections: sections[kind],
+    template,
+    sections: sections.map((s) => ({ ...s, synonyms: [...s.synonyms] })),
     artifactType: kind === 'research' ? ('research-sources' as const) : null,
     ...(kind === 'recovery'
       ? { description: RECOVERY_REPORT_CONTRACT_DESCRIPTION }

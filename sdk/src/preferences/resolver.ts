@@ -11,15 +11,17 @@ export interface PreferenceResolveContext {
   projectId?: string | undefined
   /** Ordered by precedence: the project's lead team first. */
   teamIds?: readonly string[] | undefined
+  /** Personal values apply only to this user. */
+  userId?: string | undefined
 }
 
 type Override = Pick<
   PreferenceValue,
-  'key' | 'scopeType' | 'scopeId' | 'value' | 'locked'
+  'key' | 'scopeType' | 'scopeId' | 'value' | 'locked' | 'revision'
 >
 
 /**
- * Pure effective-value computation: project > team > organization > default.
+ * Pure effective-value computation: user > project > team > organization > default.
  * A locked value at a broader scope wins over any narrower value; when several
  * broader values are locked the broadest (organization over team) wins.
  * Rows that do not apply to the context are ignored.
@@ -40,6 +42,8 @@ export function resolvePreference(
       if (row.scopeId !== context.organizationId) continue
     } else if (row.scopeType === 'team') {
       if (!teamIds.includes(row.scopeId)) continue
+    } else if (row.scopeType === 'user') {
+      if (!context.userId || row.scopeId !== context.userId) continue
     } else if (!context.projectId || row.scopeId !== context.projectId) {
       continue
     }
@@ -68,6 +72,8 @@ export function resolvePreference(
       source: 'default',
       sourceScopeId: null,
       lockedBy: null,
+      revision: null,
+      enforced: definition.enforced,
     }
   }
   const overrodeNarrower =
@@ -84,6 +90,8 @@ export function resolvePreference(
     source: winner.scopeType satisfies PreferenceScopeType,
     sourceScopeId: winner.scopeId,
     lockedBy: overrodeNarrower ? winner.scopeType : null,
+    revision: winner.revision,
+    enforced: definition.enforced,
   }
 }
 

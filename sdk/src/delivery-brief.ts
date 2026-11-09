@@ -328,7 +328,22 @@ export function formatBrief(input: BriefInput): string {
     '## Report Contract',
     '',
     `- Expected report kind: ${focus?.kind ?? 'implementation'}.`,
-    `- Required sections: ${reportContract(focus?.kind).requiredSections.join('; ')}.`,
+    ...(() => {
+      const contract = reportContract(focus?.kind)
+      const required = contract.sections
+        .filter((s) => s.use === 'required')
+        .map((s) => s.heading)
+      const conditional = contract.sections
+        .filter((s) => s.use === 'conditional')
+        .map((s) => s.heading)
+      return [
+        `- Report sections (required): ${required.join('; ')}.`,
+        ...(conditional.length
+          ? [`- Add when relevant: ${conditional.join('; ')}.`]
+          : []),
+        '- Use headings that fit the work; the information must be there.',
+      ]
+    })(),
     ...(focus?.kind === 'research'
       ? [
           '- Submit sources in artifactMetadata: { sources: [{ url, title, claim, verified: boolean }] }, with artifactType: "research-sources". Use HTTP(S) URLs and mark verification truthfully.',

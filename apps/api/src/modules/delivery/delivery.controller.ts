@@ -645,9 +645,16 @@ export async function deleteBrief(req: Request, res: Response) {
 
 export async function getBriefContext(req: Request, res: Response) {
   const params = briefParamsSchema.parse(req.params)
+  const query = z
+    .object({ executionId: z.string().min(1).optional() })
+    .parse(req.query)
   return sendProjectsResult(
     res,
-    await contextService.getBriefContext(params.organizationId, params.briefId)
+    await contextService.getBriefContext(
+      params.organizationId,
+      params.briefId,
+      query
+    )
   )
 }
 

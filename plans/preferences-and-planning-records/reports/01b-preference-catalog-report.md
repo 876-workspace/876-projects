@@ -81,3 +81,27 @@ Verdict: accepted
 Fixes: none
 Checks: `pnpm exec vitest run` (sdk) — 1661 passed, 1 failed (`publication.test.ts`, export policy missing agent-lineage/delegations/delivery-capabilities/notices/route-health; fails on clean tree too, pre-existing from agent delegation) — observed; text lines compared to brief/guidance source — equal
 Notes for later briefs: `publication.test.ts` failure needs `public-exports.json` update (unowned; raise in a later brief or by orchestrator)
+
+## Code review (Sonnet)
+
+Scope reviewed: 01a (Prisma model, migration, preference types), 01b (catalog, resolver), 02a (model guidance contracts and resolver), 03a (contracts, evaluator, brief-kind, delivery-brief).
+
+Findings, no defects in shipped logic:
+
+- Migration SQL matches the brief exactly; constraint name `preference_values_scope_type_check` matches the original migration; indexes and defaults are correct; no later migration sorts after it except `20261109130000_decision_records`.
+- `catalog.ts` and the template data in `contracts.ts` are byte-identical to the brief and `templates.md`; finding texts match.
+- Resolver precedence, locks, revision and `enforced` are correct. A broader lock beats a narrower value, including user; `lockedBy` is only set when a narrower row was overridden.
+- `modelGuideMatch` checks model, then family (exact or trailing `*` prefix), then developer. `targetGuidance` orders harness guides, then developer, family, model. Capability-off drops model guides in every mode.
+
+Fixes:
+
+- `resolver.ts` doc comment omitted the `user` scope; now reads `user > project > team > organization > default`.
+- Added resolver tests: stored value failing its schema is ignored; user rows ignored when the definition disallows `user`; locked project row beats a user row; locked user row with nothing narrower; `enforced` flag passes through.
+- Added guidance tests: family without `*` matches exactly; model level wins over family and developer; catalog mode keeps unmatched model guides (no `modelMatch`) when the capability is on.
+- Added a `formatBrief` test for the new report-section lines (no test covered them) and the removal of "Required sections:".
+
+Left:
+
+- `sdk/src/types/agent-sessions.test.ts` builds its expected recovery contract from `RECOVERY_REPORT_SECTIONS`, which is partly tautological; a literal would be stronger but is out of the listed scope.
+- `sortModelGuides` ranks an item with no `modelMatch` as developer (catalog mode only); harmless.
+- `src/publication.test.ts` fails on a clean tree (ignored as instructed). Full `vitest run` in sdk: 1 failed (that file), all others pass.

@@ -1,12 +1,14 @@
 import { Router } from 'express'
-import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './preferences.controller.js'
 
 export function createPreferencesRouter() {
   const router = Router({ mergeParams: true })
-  router.get('/preferences', requireInternalKey, controller.list)
-  router.get('/preferences/:key', requireInternalKey, controller.retrieve)
-  router.put('/preferences/:key', requireInternalKey, controller.set)
-  router.delete('/preferences/:key', requireInternalKey, controller.clear)
+  const guard = requireInternalKeyOrSession({})
+  router.get('/preferences', guard, controller.list)
+  router.get('/preferences/definitions', guard, controller.definitions)
+  router.get('/preferences/:key', guard, controller.retrieve)
+  router.put('/preferences/:key', guard, controller.set)
+  router.delete('/preferences/:key', guard, controller.clear)
   return router
 }

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   comments: vi.fn(),
   docs: vi.fn(),
   attempts: vi.fn(async () => []),
+  modelGuidance: vi.fn(),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant' }),
@@ -78,6 +79,9 @@ vi.mock('../delivery.serializers.js', () => ({
   serializeRunDependency: (row: unknown) => row,
   serializeAcceptanceCriterion: (row: unknown) => row,
   serializeVerification: (row: unknown) => row,
+}))
+vi.mock('../../guidance/guidance.service.js', () => ({
+  modelGuidanceForExecution: mocks.modelGuidance,
 }))
 const { getBriefContext } = await import('../delivery.context-service.js')
 
@@ -147,7 +151,7 @@ describe('delegate pull context', () => {
       },
       reportContract: {
         kind: 'implementation',
-        requiredSections: ['Changes', 'Verification', 'Remaining risks'],
+        template: 'report-implementation',
       },
     })
     expect(result.data?.markdown).toContain('Use the documented pull contract.')
@@ -188,5 +192,50 @@ describe('delegate pull context', () => {
         finishedAt: 150,
       },
     ])
+  })
+})
+
+describe('brief context model guidance', () => {
+  const card = (slug: string) => ({
+    slug,
+    card: { summary: `Summary of ${slug}`, rules: ['Rule one', 'Rule two'] },
+  })
+  beforeEach(() => {
+    mocks.docs.mockResolvedValue({ requirements: [], omitted: 0 })
+    mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
+    mocks.predecessor.mockResolvedValue(null)
+    mocks.modelGuidance.mockReset()
+  })
+  it('appends the model guidance block when an execution is named', async () => {
+    mocks.modelGuidance.mockResolvedValue({
+      model: 'gemini-3.8-flash-high',
+      guidance: [card('models/google'), card('models/gemini')],
+    })
+    const result = await getBriefContext('org', 'brief', {
+      executionId: 'exe_1',
+    })
+    expect(mocks.modelGuidance).toHaveBeenCalledWith('org', {
+      executionId: 'exe_1',
+      projectId: 'project',
+      workIntent: 'implementation',
+    })
+    expect(result.data?.modelGuidance).toHaveLength(2)
+    expect(result.data?.markdown).toMatch(
+      /\n\n## Guidance for your model \(gemini-3\.8-flash-high\)\n\n- Summary of models\/google\n {2}- Rule one\n {2}- Rule two\n- Summary of models\/gemini\n {2}- Rule one\n {2}- Rule two\n\nRead the full text with guidance_get\("models\/google"\) if you need it\.\nRead the full text with guidance_get\("models\/gemini"\) if you need it\.$/
+    )
+  })
+  it('changes nothing without an execution or without guides', async () => {
+    const plain = await getBriefContext('org', 'brief')
+    expect(mocks.modelGuidance).not.toHaveBeenCalled()
+    expect(plain.data).not.toHaveProperty('modelGuidance')
+    mocks.modelGuidance.mockResolvedValue({ model: null, guidance: [] })
+    const empty = await getBriefContext('org', 'brief', { executionId: 'e' })
+    expect(empty.data).not.toHaveProperty('modelGuidance')
+    expect(empty.data?.markdown).toBe(plain.data?.markdown)
+  })
+  it('still returns the context when model guidance finds nothing', async () => {
+    mocks.modelGuidance.mockResolvedValue({ model: null, guidance: [] })
+    const result = await getBriefContext('org', 'brief', { executionId: 'e' })
+    expect(result.error).toBeNull()
   })
 })

@@ -20,6 +20,7 @@ import {
   reportContractSchema,
   type BriefKind,
 } from './brief-kind.js'
+import { resolvedGuidanceSchema } from './types/guidance.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
 import type { IssueFilter } from './issue-filters.js'
 import {
@@ -5530,6 +5531,7 @@ export const briefContextSchema = z.object({
     .nullable()
     .optional(),
   reportContract: reportContractSchema.optional(),
+  modelGuidance: z.array(resolvedGuidanceSchema).optional(),
   attempts: z.array(briefAttemptSummarySchema).optional(),
   object: z.literal('projects.brief-context'),
   issue: issueSchema,

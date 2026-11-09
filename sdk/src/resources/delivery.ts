@@ -746,13 +746,17 @@ export function createDeliveryResource(
     context(
       organizationId: string,
       briefId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { executionId?: string } = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context`,
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context${
+            options.executionId
+              ? `?executionId=${encodeURIComponent(options.executionId)}`
+              : ''
+          }`,
           signal: options.signal,
         },
         briefContextSchema

@@ -1,0 +1,353 @@
+import { z } from 'zod'
+import { definePreference, type PreferenceDefinition } from './definitions.js'
+
+const words = (value: string) => value.replaceAll('-', ' ')
+const onOff = (value: boolean) => (value ? 'on' : 'off')
+
+export const modelSelectorSchema = z
+  .strictObject({
+    harness: z.string().trim().min(1).max(100).optional(),
+    model: z.string().trim().min(1).max(200).optional(),
+    family: z.string().trim().min(1).max(200).optional(),
+  })
+  .refine((s) => Boolean(s.harness || s.model || s.family), {
+    message: 'Name a harness, model or family.',
+  })
+export type ModelSelector = z.infer<typeof modelSelectorSchema>
+
+export function formatModelSelector(selector: ModelSelector): string {
+  return [selector.harness, selector.family ?? selector.model]
+    .filter(Boolean)
+    .join('/')
+}
+const selectors = (list: readonly ModelSelector[]) =>
+  list.length ? list.map(formatModelSelector).join(', ') : 'none'
+
+export const briefSizeSchema = z.enum(['small', 'medium', 'large'])
+export type BriefSize = z.infer<typeof briefSizeSchema>
+
+const detailLevel = z.enum(['adaptive', 'detailed', 'exhaustive'])
+const workIntents = z.enum([
+  'research',
+  'planning',
+  'implementation',
+  'review',
+  'verification',
+  'documentation',
+])
+const repoFolder = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((v) => !v.startsWith('/') && !v.split('/').includes('..'), {
+    message: 'Use a path inside the repository.',
+  })
+
+export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  definePreference({
+    key: 'planning.repoStorage',
+    group: 'planning',
+    label: 'Plans in the repository',
+    description:
+      'Whether agents may write plans, briefs, decisions and reports into the repository. Ask: agents ask first. During work: allowed on the work branch, removed later in a separate pull request. Permanent: kept in the repository. Never: only in 876.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['ask', 'during-work', 'permanent', 'never']),
+    default: 'ask',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'plans in repo',
+    display: words,
+  }),
+  definePreference({
+    key: 'planning.repoFolder',
+    group: 'planning',
+    label: 'Planning folder',
+    description:
+      'Folder for planning files when they are kept in the repository. Each delivery gets its own subfolder.',
+    scopes: ['organization', 'team', 'project'],
+    schema: repoFolder,
+    default: 'plans',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'planning.recordsIn876',
+    group: 'planning',
+    label: 'Plans and briefs in 876',
+    description:
+      'Whether agents record plans, briefs, decisions and reports in 876 Projects.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['always', 'when-reachable', 'never']),
+    default: 'when-reachable',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'records in 876',
+    display: words,
+  }),
+  definePreference({
+    key: 'planning.phaseNumbering',
+    group: 'planning',
+    label: 'Phase numbering',
+    description:
+      'How planning files are numbered: 01, 02 (numeric) or A, B (alphabetic).',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['numeric', 'alphabetic']),
+    default: 'numeric',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'planning.useGoals',
+    group: 'planning',
+    label: 'Use Goals',
+    description: 'Whether agents group Issues under Goals in this project.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.boolean(),
+    default: true,
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'goals',
+    display: onOff,
+    requiresFeature: 'goals',
+  }),
+  definePreference({
+    key: 'planning.useCycles',
+    group: 'planning',
+    label: 'Use Cycles',
+    description: 'Whether agents schedule work into Cycles in this project.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.boolean(),
+    default: true,
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'cycles',
+    display: onOff,
+    requiresFeature: 'cycles',
+  }),
+  definePreference({
+    key: 'planning.useMilestones',
+    group: 'planning',
+    label: 'Use milestones',
+    description: 'Whether agents use milestones in this project.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.boolean(),
+    default: false,
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'milestones',
+    display: onOff,
+  }),
+  definePreference({
+    key: 'writing.style',
+    group: 'writing',
+    label: 'Writing style',
+    description:
+      'How agents write titles, descriptions, plans and docs. Model discretion: the agent writes naturally within the required structure. Custom: follow the writing-style guidance.',
+    scopes: ['organization', 'team', 'project', 'user'],
+    schema: z.enum(['model-discretion', 'concise', 'detailed', 'custom']),
+    default: 'model-discretion',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'writing',
+    display: words,
+  }),
+  definePreference({
+    key: 'plans.detailLevel',
+    group: 'writing',
+    label: 'Plan detail',
+    description: 'How much detail plans carry.',
+    scopes: ['organization', 'team', 'project'],
+    schema: detailLevel,
+    default: 'detailed',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'plans',
+    display: words,
+  }),
+  definePreference({
+    key: 'briefs.detailLevel',
+    group: 'writing',
+    label: 'Brief detail',
+    description:
+      'How much detail worker briefs carry. Small briefs are always exhaustive.',
+    scopes: ['organization', 'team', 'project'],
+    schema: detailLevel,
+    default: 'detailed',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'briefs',
+    display: words,
+  }),
+  definePreference({
+    key: 'briefs.requireGoal',
+    group: 'writing',
+    label: 'Briefs start with a one-sentence objective',
+    description:
+      'Every implementation brief starts with a one-sentence objective section.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.boolean(),
+    default: true,
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'reports.style',
+    group: 'writing',
+    label: 'Report structure',
+    description:
+      'Adaptive: the agent chooses headings; the required information must be present. Structured: use the suggested headings. Strict: use exactly the configured headings.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['adaptive', 'structured', 'strict']),
+    default: 'adaptive',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'reports',
+    display: words,
+  }),
+  definePreference({
+    key: 'delegation.models.allowed',
+    group: 'delegation',
+    label: 'Models allowed',
+    description:
+      'Models that may work on this project. Empty means every model. A denied model is never used, even when allowed.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.array(modelSelectorSchema).max(50),
+    default: [],
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'models allowed',
+    display: (list) => (list.length ? selectors(list) : 'all'),
+  }),
+  definePreference({
+    key: 'delegation.models.denied',
+    group: 'delegation',
+    label: 'Models denied',
+    description: 'Models that never work on this project.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.array(modelSelectorSchema).max(50),
+    default: [],
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'models denied',
+    display: selectors,
+  }),
+  definePreference({
+    key: 'delegation.briefSizeLimits',
+    group: 'delegation',
+    label: 'Largest brief per model',
+    description:
+      'The largest brief size each model may take. Models not listed take any size.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z
+      .array(
+        z.strictObject({
+          selector: modelSelectorSchema,
+          maxSize: briefSizeSchema,
+        })
+      )
+      .max(50),
+    default: [{ selector: { family: 'gemini-3.8-flash' }, maxSize: 'small' }],
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'delegation.maxDepth',
+    group: 'delegation',
+    label: 'Delegation depth',
+    description: 'How many levels of workers may delegate further.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.number().int().min(1).max(5),
+    default: 2,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'delegation.maxConcurrentWorkers',
+    group: 'delegation',
+    label: 'Workers at once',
+    description:
+      'How many workers 876 runs at the same time for one orchestrator.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.number().int().min(1).max(20),
+    default: 3,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'delegation.autoFallback',
+    group: 'delegation',
+    label: 'Automatic fallback',
+    description:
+      'When a model route hits its quota during a delegation without an explicit target, try the next healthy route once, or never.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['once', 'never']),
+    default: 'once',
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'usage.tracking',
+    group: 'usage',
+    label: 'Usage tracking',
+    description:
+      'Whether 876 reads token usage from agent session history. Off means no usage is recorded or shown.',
+    scopes: ['organization', 'project', 'user'],
+    schema: z.enum(['on', 'off']),
+    default: 'on',
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'usage.caution',
+    group: 'usage',
+    label: 'Usage caution',
+    description:
+      'Careful: fewer parallel workers, cheaper routes first, no automatic fallback onto paid API routes.',
+    scopes: ['organization', 'project', 'user'],
+    schema: z.enum(['normal', 'careful']),
+    default: 'normal',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'usage',
+    display: words,
+  }),
+  definePreference({
+    key: 'usage.budget',
+    group: 'usage',
+    label: 'Usage budget',
+    description:
+      'A monthly budget for estimated usage. Estimates use public model prices and are not a bill.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z
+      .strictObject({
+        period: z.literal('month'),
+        amount: z.number().positive(),
+        currency: z.string().regex(/^[A-Z]{3}$/),
+        warnAtPercent: z.array(z.number().int().min(1).max(100)).max(5),
+        mode: z.enum(['warn', 'block-delegation']),
+      })
+      .nullable(),
+    default: null,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'liveView.include',
+    group: 'live-view',
+    label: 'Live view shows',
+    description: 'Which kinds of agent sessions the live view shows.',
+    scopes: ['organization', 'project', 'user'],
+    schema: z.array(workIntents).min(1),
+    default: [
+      'research',
+      'planning',
+      'implementation',
+      'review',
+      'verification',
+      'documentation',
+    ],
+    enforced: false,
+    agentVisible: false,
+  }),
+]

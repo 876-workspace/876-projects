@@ -116,6 +116,15 @@ describe('formatBrief provenance', () => {
 })
 
 describe('formatBrief', () => {
+  it('lists report sections by use and no longer prints fixed section names', () => {
+    const markdown = formatBrief(briefInput())
+    expect(markdown).toContain('- Report sections (required): ')
+    expect(markdown).toContain('- Add when relevant: ')
+    expect(markdown).toContain(
+      '- Use headings that fit the work; the information must be there.'
+    )
+    expect(markdown).not.toContain('Required sections:')
+  })
   it('renders every required section', () => {
     const markdown = formatBrief(briefInput())
     for (const section of [

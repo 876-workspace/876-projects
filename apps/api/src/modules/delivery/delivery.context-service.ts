@@ -12,6 +12,7 @@ import * as comments from '../comments/index.js'
 import * as reports from './delivery.report-repository.js'
 import { reportContract } from '@876/projects/contracts'
 import * as tenants from '../tenants/index.js'
+import { modelGuidanceForExecution } from '../guidance/guidance.service.js'
 import { gateChecks } from './delivery.completion.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -124,6 +125,10 @@ export type BriefContextPayload = {
   phase?: BriefPhaseContext
   /** Docs requirements predicted from the Brief's scope paths. */
   docs: docs.BriefDocs
+  /** Model guides for the caller's model; present only with Model guidance on. */
+  modelGuidance?: Awaited<
+    ReturnType<typeof modelGuidanceForExecution>
+  >['guidance']
   markdown: string
 }
 
@@ -581,9 +586,43 @@ export async function getRunContext(
   }
 }
 
+const workIntentByBriefKind = {
+  research: 'investigation',
+  design: 'planning',
+  plan: 'planning',
+  implementation: 'implementation',
+  review: 'review',
+  verification: 'verification',
+  other: 'implementation',
+} as const
+
+function formatModelGuidance(
+  model: string | null,
+  guidance: Awaited<ReturnType<typeof modelGuidanceForExecution>>['guidance']
+) {
+  return [
+    `## Guidance for your model (${model})`,
+    guidance
+      .map((item) =>
+        [
+          `- ${item.card.summary}`,
+          ...item.card.rules.map((rule) => `  - ${rule}`),
+        ].join('\n')
+      )
+      .join('\n'),
+    guidance
+      .map(
+        (item) =>
+          `Read the full text with guidance_get("${item.slug}") if you need it.`
+      )
+      .join('\n'),
+  ].join('\n\n')
+}
+
 export async function getBriefContext(
   organizationId: string,
-  briefId: string
+  briefId: string,
+  options: { executionId?: string } = {}
 ): Promise<ServiceResult<BriefContextPayload>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -717,6 +756,17 @@ export async function getBriefContext(
     })),
   })
 
+  const modelGuides = options.executionId
+    ? await modelGuidanceForExecution(organizationId, {
+        executionId: options.executionId,
+        projectId: run.data.projectId,
+        workIntent:
+          workIntentByBriefKind[
+            serializedBrief.kind as keyof typeof workIntentByBriefKind
+          ] ?? 'implementation',
+      })
+    : null
+
   return {
     data: {
       object: 'projects.brief-context',
@@ -734,6 +784,9 @@ export async function getBriefContext(
       checks: briefChecks,
       ...(phase ? { phase } : {}),
       docs: briefDocs,
+      ...(modelGuides?.guidance.length
+        ? { modelGuidance: modelGuides.guidance }
+        : {}),
       markdown: [
         phase ? formatPhaseSection(phase).slice(0, 6000) : '',
         predecessorReport
@@ -754,7 +807,12 @@ export async function getBriefContext(
       ]
         .filter(Boolean)
         .join('\n\n')
-        .slice(0, 12000),
+        .slice(0, 12000)
+        .concat(
+          modelGuides?.guidance.length
+            ? `\n\n${formatModelGuidance(modelGuides.model, modelGuides.guidance)}`
+            : ''
+        ),
     },
     error: null,
   }

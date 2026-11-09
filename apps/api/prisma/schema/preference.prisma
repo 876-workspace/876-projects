@@ -1,19 +1,41 @@
-/// Scoped overrides for typed preferences. Definitions live in code
+/// Scoped overrides for typed preferences (organization, team, project or user).
 /// (`sdk/src/preferences`); an absent row means the value is inherited.
 /// `organizationId` is the opaque organization id, not a Tenant relation.
 model PreferenceValue {
-  id             String @id
-  organizationId String @map("organization_id")
+  id             String  @id
+  organizationId String  @map("organization_id")
   key            String
-  scopeType      String @map("scope_type")
-  scopeId        String @map("scope_id")
+  scopeType      String  @map("scope_type")
+  scopeId        String  @map("scope_id")
   value          Json
   locked         Boolean @default(false)
+  revision       Int     @default(1)
   updatedBy      String? @map("updated_by")
-  createdAt      BigInt @map("created_at")
-  updatedAt      BigInt @map("updated_at")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
 
   @@unique([organizationId, key, scopeType, scopeId])
   @@index([organizationId, scopeType, scopeId])
   @@map("preference_values")
+}
+
+/// One row per preference set or clear, written in the same transaction.
+model PreferenceAudit {
+  id             String  @id
+  organizationId String  @map("organization_id")
+  key            String
+  scopeType      String  @map("scope_type")
+  scopeId        String  @map("scope_id")
+  action         String
+  previousValue  Json?   @map("previous_value")
+  value          Json?
+  locked         Boolean @default(false)
+  revision       Int
+  actorUserId    String? @map("actor_user_id")
+  actorAppId     String? @map("actor_app_id")
+  createdAt      BigInt  @map("created_at")
+
+  @@index([organizationId, key, createdAt])
+  @@index([organizationId, scopeType, scopeId])
+  @@map("preference_audits")
 }

@@ -88,6 +88,7 @@ describe('provider registry', () => {
       transcriptUpload: false,
       remoteContinue: false,
       cloudRunners: false,
+      modelGuidance: false,
       traceRetentionDays: null,
     })
     setProvidersForTest({
@@ -97,6 +98,7 @@ describe('provider registry', () => {
             transcriptUpload: true,
             remoteContinue: true,
             cloudRunners: true,
+            modelGuidance: false,
             traceRetentionDays: 90,
           }
         },

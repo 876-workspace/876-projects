@@ -32,6 +32,7 @@ const off: RuntimeCapabilities = {
   transcriptUpload: false,
   remoteContinue: false,
   cloudRunners: false,
+  modelGuidance: false,
   traceRetentionDays: null,
 }
 const entry = {

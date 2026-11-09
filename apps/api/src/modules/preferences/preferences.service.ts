@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import {
   preferenceDefinitions,
   findPreferenceDefinition,
@@ -5,13 +6,38 @@ import {
   type PreferenceContext,
   type PreferenceDefinition,
   type PreferenceDeleteInput,
+  type PreferenceScopeType,
   type PreferenceWriteInput,
 } from '@876/projects/preferences'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { getError } from '../../http/errors.js'
+import { bumpGuidanceVersion } from '../guidance/guidance.repository.js'
 import * as repository from './preferences.repository.js'
 
 type Definitions = readonly PreferenceDefinition[]
+
+export type PreferenceActor = {
+  userId: string | null
+  permissions: readonly string[]
+  appId: string | null
+}
+
+/** Personal rows belong to their user; every other scope needs `settings.edit` (service callers are trusted). */
+function mayWrite(
+  actor: PreferenceActor,
+  scopeType: PreferenceScopeType,
+  scopeId: string
+) {
+  if (scopeType === 'user')
+    return actor.userId !== null && actor.userId === scopeId
+  return actor.userId === null || actor.permissions.includes('settings.edit')
+}
+
+function mayRead(actor: PreferenceActor, userId: string | undefined) {
+  return (
+    userId === undefined || actor.userId === null || actor.userId === userId
+  )
+}
 
 async function resolveContext(
   organizationId: string,
@@ -29,44 +55,104 @@ async function resolveContext(
   }
   return {
     error: null,
-    context: { organizationId, projectId: context.projectId, teamIds },
+    context: {
+      organizationId,
+      projectId: context.projectId,
+      teamIds,
+      userId: context.userId,
+    },
   }
 }
 
 export async function list(
   organizationId: string,
   context: PreferenceContext,
+  actor: PreferenceActor,
   definitions: Definitions = preferenceDefinitions
 ) {
+  if (!mayRead(actor, context.userId))
+    return getError('projects/preference-forbidden')
+  const selected = context.keys
+    ? context.keys.map((key) => findPreferenceDefinition(key, definitions))
+    : definitions
+  if (selected.some((d) => d === undefined))
+    return getError('projects/preference-unknown')
+  const chosen = selected as Definitions
   const resolved = await resolveContext(organizationId, context)
   if (resolved.error) return resolved.error
-  if (definitions.length === 0) return []
+  if (chosen.length === 0) return []
   const rows = await repository.listValues(
     organizationId,
-    definitions.map((d) => d.key)
+    chosen.map((d) => d.key),
+    { excludeUserIdsOtherThan: context.userId ?? null }
   )
-  return definitions.map((d) => resolvePreference(d, rows, resolved.context))
+  return chosen.map((d) => resolvePreference(d, rows, resolved.context))
 }
 
 export async function retrieve(
   organizationId: string,
   key: string,
   context: PreferenceContext,
+  actor: PreferenceActor,
   definitions: Definitions = preferenceDefinitions
 ) {
   const definition = findPreferenceDefinition(key, definitions)
   if (!definition) return getError('projects/preference-unknown')
+  if (!mayRead(actor, context.userId))
+    return getError('projects/preference-forbidden')
   const resolved = await resolveContext(organizationId, context)
   if (resolved.error) return resolved.error
-  const rows = await repository.listValues(organizationId, [key])
+  const rows = await repository.listValues(organizationId, [key], {
+    excludeUserIdsOtherThan: context.userId ?? null,
+  })
   return resolvePreference(definition, rows, resolved.context)
 }
+
+/** A locked row at a broader scope blocks writes at the narrower scope. */
+async function assertNotLocked(
+  organizationId: string,
+  tenantId: string,
+  key: string,
+  input: PreferenceWriteInput & { projectId?: string }
+) {
+  if (input.scopeType === 'organization') return null
+  const ancestors: Array<{ scopeType: PreferenceScopeType; scopeId: string }> =
+    [{ scopeType: 'organization', scopeId: organizationId }]
+  const projectId =
+    input.scopeType === 'project' ? input.scopeId : input.projectId
+  if (input.scopeType !== 'team' && projectId) {
+    const lead = await repository.leadTeamId(tenantId, projectId)
+    if (lead) ancestors.push({ scopeType: 'team', scopeId: lead })
+  }
+  const rows = await repository.listValues(organizationId, [key], {
+    excludeUserIdsOtherThan: null,
+  })
+  const hit = rows.find(
+    (row) =>
+      row.locked &&
+      ancestors.some(
+        (a) => a.scopeType === row.scopeType && a.scopeId === row.scopeId
+      )
+  )
+  return hit
+    ? getError('projects/preference-locked', {
+        params: { lockedBy: hit.scopeType },
+        details: { lockedBy: hit.scopeType },
+      })
+    : null
+}
+
+const conflict = (revision: number) =>
+  getError('projects/preference-revision-conflict', {
+    params: { revision },
+    details: { revision },
+  })
 
 export async function set(
   organizationId: string,
   key: string,
-  input: PreferenceWriteInput,
-  actorId: string | null,
+  input: PreferenceWriteInput & { projectId?: string },
+  actor: PreferenceActor,
   definitions: Definitions = preferenceDefinitions
 ) {
   const definition = findPreferenceDefinition(key, definitions)
@@ -84,31 +170,115 @@ export async function set(
       !(await repository.projectInTenant(tenant.data.id, input.scopeId)))
   )
     return getError('projects/preference-scope-invalid')
+  if (!mayWrite(actor, input.scopeType, input.scopeId))
+    return getError('projects/preference-forbidden')
+  if (
+    input.locked &&
+    input.scopeType !== 'organization' &&
+    input.scopeType !== 'team'
+  )
+    return getError('projects/preference-scope-invalid')
   const parsed = definition.schema.safeParse(input.value)
   if (!parsed.success)
     return getError('projects/preference-value-invalid', {
       description: parsed.error.message,
     })
-  return repository.upsertValue({
+  const locked = await assertNotLocked(
+    organizationId,
+    tenant.data.id,
+    key,
+    input
+  )
+  if (locked) return locked
+  const result = await repository.upsertValue({
     organizationId,
     key,
     scopeType: input.scopeType,
     scopeId: input.scopeId,
     value: parsed.data,
     locked: input.locked ?? false,
-    updatedBy: actorId,
+    updatedBy: actor.userId,
+    expectedRevision: input.expectedRevision,
+    actorUserId: actor.userId,
+    actorAppId: actor.appId,
   })
+  if (result.conflict) return conflict(result.revision)
+  await bumpGuidanceVersion(organizationId)
+  return result.value
 }
 
 export async function clear(
   organizationId: string,
   key: string,
   input: PreferenceDeleteInput,
+  actor: PreferenceActor,
   definitions: Definitions = preferenceDefinitions
 ) {
   if (!findPreferenceDefinition(key, definitions))
     return getError('projects/preference-unknown')
-  return {
-    cleared: await repository.removeValue({ organizationId, key, ...input }),
+  if (!mayWrite(actor, input.scopeType, input.scopeId))
+    return getError('projects/preference-forbidden')
+  const result = await repository.removeValue({
+    organizationId,
+    key,
+    ...input,
+    actorUserId: actor.userId,
+    actorAppId: actor.appId,
+  })
+  if (result.conflict) return conflict(result.revision)
+  if (result.cleared) await bumpGuidanceVersion(organizationId)
+  return { cleared: result.cleared }
+}
+
+function jsonSchemaOf(definition: PreferenceDefinition) {
+  try {
+    return z.toJSONSchema(definition.schema) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+export function definitions(source: Definitions = preferenceDefinitions) {
+  return source.map((d) => ({
+    key: d.key,
+    description: d.description,
+    scopes: d.scopes,
+    group: d.group,
+    label: d.label,
+    enforced: d.enforced,
+    agentVisible: d.agentVisible,
+    agentLabel: d.agentLabel ?? null,
+    requiresFeature: d.requiresFeature ?? null,
+    default: d.default,
+    jsonSchema: jsonSchemaOf(d),
+  }))
+}
+
+/** Agent-visible settings for `guidance_resolve`; never throws, never includes personal rows. */
+export async function agentPreferences(
+  organizationId: string,
+  projectId: string | undefined,
+  source: Definitions = preferenceDefinitions
+) {
+  try {
+    const visible = source.filter((d) => d.agentVisible)
+    if (visible.length === 0) return []
+    const teamIds: string[] = []
+    if (projectId) {
+      const tenant = await resolveEnabledTenant(organizationId)
+      if (tenant.error) return []
+      const lead = await repository.leadTeamId(tenant.data.id, projectId)
+      if (lead) teamIds.push(lead)
+    }
+    const rows = await repository.listValues(
+      organizationId,
+      visible.map((d) => d.key),
+      { excludeUserIdsOtherThan: null }
+    )
+    return visible.map((d) =>
+      resolvePreference(d, rows, { organizationId, projectId, teamIds })
+    )
+  } catch {
+    return []
   }
 }

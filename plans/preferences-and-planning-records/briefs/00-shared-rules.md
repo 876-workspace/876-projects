@@ -34,6 +34,7 @@ Read this file completely before your brief. Your brief wins where it is more sp
 - Scope: edit only the files your brief lists, plus tests next to them. If you must touch anything else, keep it minimal and list it under "Out-of-scope edits" with the reason.
 - Formatting: `pnpm exec prettier --write <file> [<file>…]` on files you changed only. Never run a formatter, `eslint --fix` or a codemod on a directory or the repository.
 - Lint changed files only: `pnpm exec eslint <file> [<file>…]`.
+- **Databases**: never run `prisma migrate deploy`, `migrate dev`, `db push` or any command that writes to a database unless your brief names the exact local URL. Set both `PROJECTS_DATABASE_URL` and `PROJECTS_DIRECT_DATABASE_URL` to the loopback test database in that command, because `apps/api/.env` points at a remote database.
 - Do not touch `~/.local/bin/*`, `~/.claude*/settings*.json`, `~/.codex/*`, any harness configuration, `.env*` files, production services, Netlify or DNS.
 - Do not read other agents' logs or transcripts. Do not run long-lived servers in the foreground.
 

@@ -4,6 +4,7 @@ export const runtimeCapabilitiesSchema = z.object({
   transcriptUpload: z.boolean(),
   remoteContinue: z.boolean(),
   cloudRunners: z.boolean(),
+  modelGuidance: z.boolean(),
   traceRetentionDays: z.number().nullable(),
 })
 

@@ -6,12 +6,16 @@ import {
   guidanceResolveInputSchema,
   applyCardFeatures,
   selectDeliverableCards,
+  sortModelGuides,
+  targetGuidance,
+  type GuidanceModelIdentity,
   type GuidanceArtifact,
   type GuidanceDeliverInput,
   type GuidanceArtifactInput,
   type GuidanceResolveInput,
   type GuidanceRevisionInput,
   type GuidanceScopes,
+  type GuidanceResolveResult,
 } from '@876/projects/guidance'
 import {
   guidanceBodyDigest,
@@ -25,7 +29,10 @@ import {
 } from '../delivery/index.js'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
+import { providers } from '../../providers/index.js'
+import { resolveCatalogModel } from '../ai-catalog/index.js'
 import * as repository from './guidance.repository.js'
+import { agentPreferences } from '../preferences/index.js'
 import { sourcedGuidance } from './guidance.sources.js'
 
 type GuidanceActor = repository.GuidanceActor
@@ -44,6 +51,47 @@ const selectedRevisionId = (
     : artifact.stableRevisionId
 
 export const list = repository.list
+
+/** Model guidance is a Cloud capability; a provider error counts as off. */
+async function modelGuidanceEnabled(organizationId: string) {
+  try {
+    return (await providers.runtimeFeatures.getCapabilities(organizationId))
+      .modelGuidance
+  } catch {
+    return false
+  }
+}
+
+async function modelIdentity(
+  tenantId: string,
+  source: {
+    modelKey?: string | null
+    rawModelIdentifier?: string | null
+    harnessKey?: string | null
+  },
+  modelGuidance: boolean
+): Promise<GuidanceModelIdentity> {
+  if (!modelGuidance || !(source.rawModelIdentifier || source.modelKey))
+    return {
+      modelKey: null,
+      modelFamily: null,
+      modelDeveloper: null,
+      modelGuidance,
+    }
+  const resolved = await resolveCatalogModel({
+    tenantId,
+    modelKey: source.modelKey ?? null,
+    rawModelIdentifier: source.rawModelIdentifier ?? null,
+    harnessKey: source.harnessKey ?? null,
+    recordObservation: false,
+  })
+  return {
+    modelKey: resolved.canonicalModelKey,
+    modelFamily: resolved.modelFamily,
+    modelDeveloper: resolved.modelDeveloperOrgKey,
+    modelGuidance,
+  }
+}
 
 /** Published-version signal for the guidance visible to an organization. */
 export async function version(
@@ -152,19 +200,72 @@ export async function resolve(
     (input.runId
       ? await repository.runProjectId(tenant.data.id, input.runId)
       : undefined)
-  const result = resolveGuidance(
-    [
-      ...(await repository.published(input.channel, organizationId)),
-      ...(await sourcedGuidance({ organizationId, channel: input.channel })),
-    ],
-    input,
-    await scopesFor(tenant.data.id, organizationId, {
-      projectId,
-      issueId: input.issueId,
-      teamIds: input.teamIds,
-    })
-  )
+  const modelGuidance = await modelGuidanceEnabled(organizationId)
+  const callerIdentity = execution
+    ? await modelIdentity(tenant.data.id, execution.data, modelGuidance)
+    : input.model
+      ? await modelIdentity(
+          tenant.data.id,
+          { rawModelIdentifier: input.model, harnessKey: input.harnessKey },
+          modelGuidance
+        )
+      : undefined
+  const entries = [
+    ...(await repository.published(input.channel, organizationId)),
+    ...(await sourcedGuidance({ organizationId, channel: input.channel })),
+  ]
+  const scopes = await scopesFor(tenant.data.id, organizationId, {
+    projectId,
+    issueId: input.issueId,
+    teamIds: input.teamIds,
+  })
+  const result = resolveGuidance(entries, input, scopes, callerIdentity)
+  if (input.targets?.length) {
+    for (const target of input.targets) {
+      const identity = await modelIdentity(
+        tenant.data.id,
+        { rawModelIdentifier: target.model, harnessKey: target.harness },
+        modelGuidance
+      )
+      const unresolved =
+        Boolean(target.model) &&
+        modelGuidance &&
+        identity.modelKey === null &&
+        identity.modelFamily === null &&
+        identity.modelDeveloper === null
+      if (unresolved)
+        result.warnings.push({
+          code: 'MODEL_UNRESOLVED',
+          message: `Model ${target.model} is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.`,
+        })
+      result.targets.push({
+        input: target,
+        resolved: unresolved
+          ? null
+          : {
+              harnessKey: target.harness ?? null,
+              modelKey: identity.modelKey,
+              modelFamily: identity.modelFamily,
+            },
+        guidance: targetGuidance(
+          resolveGuidance(
+            entries,
+            {
+              ...input,
+              harnessKey: target.harness,
+              role: 'worker',
+              mode: 'resolve',
+              targets: undefined,
+            },
+            scopes,
+            identity
+          )
+        ),
+      })
+    }
+  }
   result.version = await repository.publishedVersion(organizationId)
+  result.preferences = await agentPreferences(organizationId, projectId)
   if (context) {
     result.compliance.tasks =
       context.data.taskCounts.total > 0 ? 'present' : 'missing'
@@ -196,6 +297,69 @@ export async function resolve(
     )
   }
   return result
+}
+/**
+ * Model guides for the model running an Execution, for `brief_context`.
+ * Never throws; returns nothing when Model guidance is off or the model is unknown.
+ */
+export async function modelGuidanceForExecution(
+  organizationId: string,
+  input: {
+    executionId: string
+    projectId: string
+    workIntent: GuidanceResolveInput['workIntent']
+  }
+): Promise<{
+  model: string | null
+  guidance: GuidanceResolveResult['required']
+}> {
+  const empty = { model: null, guidance: [] }
+  try {
+    const tenant = await resolveEnabledTenant(organizationId)
+    if (tenant.error) return empty
+    if (!(await modelGuidanceEnabled(organizationId))) return empty
+    const execution = await retrieveExecution(organizationId, input.executionId)
+    if (execution.error) return empty
+    const identity = await modelIdentity(tenant.data.id, execution.data, true)
+    if (
+      identity.modelKey === null &&
+      identity.modelFamily === null &&
+      identity.modelDeveloper === null
+    )
+      return empty
+    const resolveInput = guidanceResolveInputSchema.parse({
+      workIntent: input.workIntent,
+      role: 'worker',
+      harnessKey: execution.data.harnessKey ?? undefined,
+      projectId: input.projectId,
+      channel: 'stable',
+    })
+    const result = resolveGuidance(
+      [
+        ...(await repository.published(resolveInput.channel, organizationId)),
+        ...(await sourcedGuidance({
+          organizationId,
+          channel: resolveInput.channel,
+        })),
+      ],
+      resolveInput,
+      await scopesFor(tenant.data.id, organizationId, {
+        projectId: input.projectId,
+      }),
+      identity
+    )
+    return {
+      model:
+        identity.modelKey ?? identity.modelFamily ?? identity.modelDeveloper,
+      guidance: sortModelGuides(
+        [...result.required, ...result.recommended, ...result.optional].filter(
+          (item) => item.kind === 'model-guide'
+        )
+      ),
+    }
+  } catch {
+    return empty
+  }
 }
 /**
  * Pick the card a tool result should carry. Each card is claimed atomically per
@@ -268,6 +432,10 @@ export async function detail(
   }
 }
 
+const modelGuidanceUnavailable = () =>
+  getError('projects/capability-unavailable', {
+    params: { capability: 'Model guidance' },
+  })
 const scopeInvalid = (reason: string) =>
   getError('projects/guidance-scope-invalid', { details: { reason } })
 
@@ -276,6 +444,11 @@ export async function create(
   input: GuidanceArtifactInput,
   actor: GuidanceActor
 ) {
+  if (
+    input.kind === 'model-guide' &&
+    !(await modelGuidanceEnabled(organizationId))
+  )
+    return modelGuidanceUnavailable()
   if (
     input.slug === 'projects-core' &&
     (!input.protected || input.kind !== 'core')
@@ -345,6 +518,17 @@ export async function draft(
     scope.scopeId
   )
   if (!artifact) return getError('projects/guidance-not-found')
+  if (artifact.kind === 'model-guide') {
+    if (!(await modelGuidanceEnabled(organizationId)))
+      return modelGuidanceUnavailable()
+    const a = input.applicability
+    if (
+      a.modelDevelopers.length === 0 &&
+      a.modelFamilies.length === 0 &&
+      a.models.length === 0
+    )
+      return getError('projects/model-guide-applicability-required')
+  }
   if (
     artifact.protected &&
     (input.enforcement !== 'mandatory' ||

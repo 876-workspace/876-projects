@@ -218,6 +218,25 @@ export const PROJECTS_ERRORS = {
     message: 'Preference value does not match the definition schema.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/preference-revision-conflict': {
+    message:
+      'This setting changed since you read it (now revision {revision}). Read it again and reapply your change.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/preference-forbidden': {
+    message:
+      'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/preference-locked': {
+    message:
+      'This setting is locked by the {lockedBy} and cannot be changed at a narrower scope.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/preference-profile-unknown': {
+    message: 'Settings profile {profile} does not exist.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/guidance-not-found': {
     message: 'Published guidance or revision was not found.',
     httpStatus: 404 as HttpStatusCode,
@@ -467,6 +486,11 @@ export const PROJECTS_ERRORS = {
   'projects/capability-unavailable': {
     message: '{capability} is not available in this edition of 876 Projects.',
     httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/model-guide-applicability-required': {
+    message:
+      'A model guide must name at least one model developer, model family or model in its applicability.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/execution-parent-cycle': {
     message: 'Execution parent relationships cannot contain cycles.',

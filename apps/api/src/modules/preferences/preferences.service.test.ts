@@ -2,18 +2,53 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { definePreference } from '@876/projects/preferences'
 
-const store: Array<Record<string, unknown>> = []
+type Row = Record<string, unknown> & { revision: number }
+const store: Row[] = []
+const audits: Array<Record<string, unknown>> = []
+const bump = vi.hoisted(() => vi.fn())
+const listValues = vi.hoisted(() => vi.fn())
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: async () => ({ data: { id: 'tenant1' }, error: null }),
 }))
+vi.mock('../guidance/guidance.repository.js', () => ({
+  bumpGuidanceVersion: bump,
+}))
 vi.mock('./preferences.repository.js', () => ({
-  listValues: async () => store,
+  listValues,
   leadTeamId: async () => 'lead',
   upsertValue: async (input: Record<string, unknown>) => {
-    store.push(input)
-    return input
+    const existing = store.find(
+      (r) =>
+        r.key === input.key &&
+        r.scopeType === input.scopeType &&
+        r.scopeId === input.scopeId
+    )
+    const current = existing?.revision ?? 0
+    if (
+      input.expectedRevision !== undefined &&
+      input.expectedRevision !== current
+    )
+      return { conflict: true, revision: current }
+    const value = { ...input, revision: current + 1 } as Row
+    if (existing) store.splice(store.indexOf(existing), 1)
+    store.push(value)
+    audits.push({ action: 'set', revision: value.revision })
+    return { conflict: false, value }
   },
-  removeValue: async () => true,
+  removeValue: async (input: Record<string, unknown>) => {
+    const existing = store.find(
+      (r) => r.key === input.key && r.scopeId === input.scopeId
+    )
+    if (!existing) return { conflict: false, cleared: false }
+    if (
+      input.expectedRevision !== undefined &&
+      input.expectedRevision !== existing.revision
+    )
+      return { conflict: true, revision: existing.revision }
+    store.splice(store.indexOf(existing), 1)
+    audits.push({ action: 'clear' })
+    return { conflict: false, cleared: true }
+  },
   teamInTenant: async (_t: string, id: string) => id === 'team_in',
   projectInTenant: async (_t: string, id: string) => id === 'prj_in',
 }))
@@ -25,38 +60,74 @@ const defs = [
   definePreference({
     key: 'test.mode',
     description: 'Test-only.',
-    scopes: ['organization', 'project'],
+    scopes: ['organization', 'team', 'project', 'user'],
     schema: z.enum(['a', 'b']),
     default: 'a',
+    group: 'writing',
+    label: 'Test mode',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'test.visible',
+    description: 'Test-only.',
+    scopes: ['organization'],
+    schema: z.string(),
+    default: 'x',
+    group: 'writing',
+    label: 'Visible',
+    enforced: false,
+    agentVisible: true,
+    agentLabel: 'visible',
+    display: (v) => String(v),
   }),
 ]
-const isError = (v: unknown): v is { code: string } =>
+const isError = (v: unknown): v is { code: string; details?: unknown } =>
   !!v && typeof v === 'object' && 'code' in v
+const service_ = { userId: null, permissions: [], appId: 'service' }
+const member = (userId: string, permissions: string[] = []) => ({
+  userId,
+  permissions,
+  appId: null,
+})
+const org = (value: unknown, scopeType = 'organization', scopeId = 'o1') => ({
+  scopeType: scopeType as 'organization',
+  scopeId,
+  value,
+})
 
 describe('preferences service', () => {
   beforeEach(() => {
     store.length = 0
+    audits.length = 0
+    bump.mockReset()
+    listValues.mockImplementation(
+      async (
+        _o: string,
+        _k: unknown,
+        scope?: { excludeUserIdsOtherThan?: string | null }
+      ) =>
+        store.filter(
+          (r) =>
+            scope?.excludeUserIdsOtherThan === undefined ||
+            r.scopeType !== 'user' ||
+            r.scopeId === scope.excludeUserIdsOtherThan
+        )
+    )
   })
-  it('ships an empty catalog', async () => {
-    expect(preferenceDefinitions).toHaveLength(0)
-    expect(await service.list('o1', {})).toEqual([])
+  it('ships the catalog', () => {
+    expect(preferenceDefinitions).toHaveLength(22)
   })
   it('rejects unknown keys', async () => {
-    const r = await service.set(
-      'o1',
-      'nope',
-      { scopeType: 'organization', scopeId: 'o1', value: 'a' },
-      'actor',
-      defs
-    )
+    const r = await service.set('o1', 'nope', org('a'), service_, defs)
     expect(isError(r) && r.code).toBe('projects/preference-unknown')
   })
   it('rejects disallowed scopes and invalid values', async () => {
     const scope = await service.set(
       'o1',
-      'test.mode',
-      { scopeType: 'team', scopeId: 't1', value: 'a' },
-      'actor',
+      'test.visible',
+      org('a', 'team', 'team_in'),
+      service_,
       defs
     )
     expect(isError(scope) && scope.code).toBe(
@@ -65,8 +136,8 @@ describe('preferences service', () => {
     const value = await service.set(
       'o1',
       'test.mode',
-      { scopeType: 'organization', scopeId: 'o1', value: 'zzz' },
-      'actor',
+      org('zzz'),
+      service_,
       defs
     )
     expect(isError(value) && value.code).toBe(
@@ -78,32 +149,202 @@ describe('preferences service', () => {
     const r = await service.set(
       'o1',
       'test.mode',
-      { scopeType: 'organization', scopeId: 'o2', value: 'a' },
-      'actor',
+      org('a', 'organization', 'o2'),
+      service_,
       defs
     )
     expect(isError(r) && r.code).toBe('projects/preference-scope-invalid')
-  })
-  it('stores a valid value and resolves it', async () => {
-    await service.set(
-      'o1',
-      'test.mode',
-      { scopeType: 'organization', scopeId: 'o1', value: 'b' },
-      'actor',
-      defs
-    )
-    const r = await service.retrieve('o1', 'test.mode', {}, defs)
-    expect(r).toMatchObject({ value: 'b', source: 'organization' })
   })
   it('rejects a project scope outside the tenant', async () => {
     const r = await service.set(
       'o1',
       'test.mode',
-      { scopeType: 'project', scopeId: 'prj_other', value: 'b' },
-      null,
+      org('b', 'project', 'prj_other'),
+      service_,
       defs
     )
     expect(isError(r) && r.code).toBe('projects/preference-scope-invalid')
     expect(store).toHaveLength(0)
+  })
+  it('stores a valid value and resolves it', async () => {
+    await service.set('o1', 'test.mode', org('b'), service_, defs)
+    const r = await service.retrieve('o1', 'test.mode', {}, service_, defs)
+    expect(r).toMatchObject({ value: 'b', source: 'organization' })
+  })
+  it('lets a user set their own value but not another user’s', async () => {
+    const own = await service.set(
+      'o1',
+      'test.mode',
+      org('b', 'user', 'u1'),
+      member('u1'),
+      defs
+    )
+    expect(isError(own)).toBe(false)
+    const other = await service.set(
+      'o1',
+      'test.mode',
+      org('b', 'user', 'u2'),
+      member('u1', ['settings.edit']),
+      defs
+    )
+    expect(isError(other) && other.code).toBe('projects/preference-forbidden')
+    const service_user = await service.set(
+      'o1',
+      'test.mode',
+      org('b', 'user', 'u2'),
+      service_,
+      defs
+    )
+    expect(isError(service_user) && service_user.code).toBe(
+      'projects/preference-forbidden'
+    )
+  })
+  it('requires settings.edit for organization scope unless a service calls', async () => {
+    const denied = await service.set(
+      'o1',
+      'test.mode',
+      org('b'),
+      member('u1'),
+      defs
+    )
+    expect(isError(denied) && denied.code).toBe('projects/preference-forbidden')
+    for (const actor of [member('u1', ['settings.edit']), service_]) {
+      const ok = await service.set('o1', 'test.mode', org('b'), actor, defs)
+      expect(isError(ok)).toBe(false)
+    }
+  })
+  it('checks expectedRevision', async () => {
+    const first = await service.set(
+      'o1',
+      'test.mode',
+      { ...org('a'), expectedRevision: 0 },
+      service_,
+      defs
+    )
+    expect(isError(first)).toBe(false)
+    await service.set('o1', 'test.mode', org('b'), service_, defs)
+    const stale = await service.set(
+      'o1',
+      'test.mode',
+      { ...org('a'), expectedRevision: 1 },
+      service_,
+      defs
+    )
+    expect(isError(stale) && stale.code).toBe(
+      'projects/preference-revision-conflict'
+    )
+    expect(isError(stale) && stale.details).toEqual({ revision: 2 })
+  })
+  it('rejects a narrower write under a locked organization row', async () => {
+    store.push({
+      key: 'test.mode',
+      scopeType: 'organization',
+      scopeId: 'o1',
+      locked: true,
+      value: 'a',
+      revision: 1,
+    })
+    const r = await service.set(
+      'o1',
+      'test.mode',
+      org('b', 'project', 'prj_in'),
+      service_,
+      defs
+    )
+    expect(isError(r) && r.code).toBe('projects/preference-locked')
+    expect(isError(r) && r.details).toEqual({ lockedBy: 'organization' })
+    const u = await service.set(
+      'o1',
+      'test.mode',
+      org('b', 'user', 'u1'),
+      member('u1'),
+      defs
+    )
+    expect(isError(u) && u.code).toBe('projects/preference-locked')
+  })
+  it('allows locked only on organization or team', async () => {
+    const r = await service.set(
+      'o1',
+      'test.mode',
+      { ...org('b', 'project', 'prj_in'), locked: true },
+      service_,
+      defs
+    )
+    expect(isError(r) && r.code).toBe('projects/preference-scope-invalid')
+  })
+  it('bumps the guidance version and audits each change once', async () => {
+    await service.set('o1', 'test.mode', org('b'), service_, defs)
+    expect(bump).toHaveBeenCalledTimes(1)
+    expect(audits).toHaveLength(1)
+    await service.clear(
+      'o1',
+      'test.mode',
+      { scopeType: 'organization', scopeId: 'o1' },
+      service_,
+      defs
+    )
+    expect(bump).toHaveBeenCalledTimes(2)
+    expect(audits.map((a) => a.action)).toEqual(['set', 'clear'])
+    await service.clear(
+      'o1',
+      'test.mode',
+      { scopeType: 'organization', scopeId: 'o1' },
+      service_,
+      defs
+    )
+    expect(bump).toHaveBeenCalledTimes(2)
+  })
+  it('forbids reading another user’s settings and hides user rows otherwise', async () => {
+    store.push({
+      key: 'test.mode',
+      scopeType: 'user',
+      scopeId: 'u1',
+      locked: false,
+      value: 'b',
+      revision: 1,
+    })
+    const forbidden = await service.list(
+      'o1',
+      { userId: 'u1' },
+      member('u2'),
+      defs
+    )
+    expect(isError(forbidden) && forbidden.code).toBe(
+      'projects/preference-forbidden'
+    )
+    const anon = await service.retrieve(
+      'o1',
+      'test.mode',
+      {},
+      member('u1'),
+      defs
+    )
+    expect(anon).toMatchObject({ source: 'default', value: 'a' })
+    const own = await service.retrieve(
+      'o1',
+      'test.mode',
+      { userId: 'u1' },
+      member('u1'),
+      defs
+    )
+    expect(own).toMatchObject({ source: 'user', value: 'b' })
+  })
+  it('rejects unknown keys in a keyed list', async () => {
+    const r = await service.list('o1', { keys: ['nope'] }, service_, defs)
+    expect(isError(r) && r.code).toBe('projects/preference-unknown')
+  })
+  it('returns only agent-visible preferences, and [] on failure', async () => {
+    const r = await service.agentPreferences('o1', undefined, defs)
+    expect(r.map((p) => p.key)).toEqual(['test.visible'])
+    listValues.mockRejectedValueOnce(new Error('db'))
+    expect(await service.agentPreferences('o1', undefined, defs)).toEqual([])
+  })
+  it('lists the definitions with a JSON schema', () => {
+    const all = service.definitions()
+    expect(all).toHaveLength(22)
+    for (const d of all)
+      expect(d.jsonSchema === null || typeof d.jsonSchema === 'object').toBe(
+        true
+      )
   })
 })
