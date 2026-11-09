@@ -36,6 +36,7 @@ export default defineConfig({
       'src/modules/delivery/__tests__/delivery.managed-delegations.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.notices.integration.test.ts',
       'src/modules/delivery/delivery.decision-migration.integration.test.ts',
+      'src/modules/delivery/delivery.attribution-migration.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {
