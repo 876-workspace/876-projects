@@ -8,6 +8,7 @@ import {
 } from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
+import { syncDecisionMentions } from './delivery.decision-references.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
@@ -520,6 +521,20 @@ export async function createBrief(
     row,
     predecessor ? [predecessor.id] : []
   )
+  await syncDecisionMentions(
+    tenantId,
+    {
+      targetType: 'brief',
+      targetId: row.id,
+      projectId: run.data.projectId,
+      planId: run.data.planId ?? null,
+      markdown: row.bodyMarkdown,
+    },
+    {
+      userId: null,
+      executionId: body.executionId ?? null,
+    }
+  )
   return { data: { ...serializeBrief(row), warnings }, error: null }
 }
 
@@ -634,6 +649,25 @@ export async function updateBrief(
     row,
     [row.id]
   )
+  if (
+    body.bodyMarkdown !== undefined &&
+    body.bodyMarkdown !== existing.bodyMarkdown
+  ) {
+    await syncDecisionMentions(
+      tenantId,
+      {
+        targetType: 'brief',
+        targetId: row.id,
+        projectId: run.data.projectId,
+        planId: run.data.planId ?? null,
+        markdown: row.bodyMarkdown,
+      },
+      {
+        userId: null,
+        executionId: body.executionId ?? null,
+      }
+    )
+  }
   return { data: { ...serializeBrief(row), warnings }, error: null }
 }
 

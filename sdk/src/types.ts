@@ -4825,6 +4825,69 @@ export type UpdateDecisionInput = {
   executionId?: string | null
 }
 
+export const decisionTargetTypeSchema = z.enum([
+  'plan',
+  'phase',
+  'brief',
+  'issue',
+  'goal',
+  'doc',
+  'software-entity',
+  'code-path',
+  'pull-request',
+  'decision',
+  'execution',
+  'report',
+])
+export const decisionRelationSchema = z.enum([
+  'governs',
+  'implements',
+  'documents',
+  'supports',
+  'conflicts-with',
+])
+export const decisionReferenceInputSchema = z.strictObject({
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string().trim().min(1).max(1000),
+  targetBlockId: z.string().trim().max(200).optional(),
+  relation: decisionRelationSchema,
+  pinRevision: z.boolean().optional(),
+})
+export const decisionReferenceRemoveSchema = z.strictObject({
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string().trim().min(1).max(1000),
+  relation: decisionRelationSchema,
+})
+export const decisionReferenceSchema = z.object({
+  object: z.literal('projects.decision-reference'),
+  id: z.string(),
+  decisionId: z.string(),
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string(),
+  targetBlockId: z.string(),
+  relation: decisionRelationSchema,
+  pinnedRevision: z.number().int().nullable(),
+  provenance: z.enum(['native', 'imported', 'parsed']),
+  createdAt: z.number(),
+})
+export const decisionReferencesSchema = z.object({
+  references: z.array(decisionReferenceSchema),
+  referencedBy: z.array(decisionReferenceSchema),
+})
+export const appliedDecisionSchema = z.object({
+  reference: decisionReferenceSchema,
+  decision: decisionSchema,
+})
+export type DecisionReference = z.infer<typeof decisionReferenceSchema>
+export type DecisionReferenceInput = z.infer<
+  typeof decisionReferenceInputSchema
+>
+export type DecisionReferenceRemove = z.infer<
+  typeof decisionReferenceRemoveSchema
+>
+export type DecisionReferences = z.infer<typeof decisionReferencesSchema>
+export type AppliedDecision = z.infer<typeof appliedDecisionSchema>
+
 export const executionSchema = z.object({
   taskId: z.string().nullable().optional(),
   object: z.literal('projects.execution'),

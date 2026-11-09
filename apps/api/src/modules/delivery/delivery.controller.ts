@@ -6,7 +6,13 @@ import {
 import type { Request, Response } from 'express'
 import { isOperatorRead } from '../../http/authority.js'
 import { z } from 'zod'
-import { workflowTemplateSchema } from '@876/projects/contracts'
+import {
+  workflowTemplateSchema,
+  decisionReferenceInputSchema,
+  decisionReferenceRemoveSchema,
+  decisionTargetTypeSchema,
+  decisionRelationSchema,
+} from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
 import {
@@ -36,6 +42,7 @@ import * as policyService from './delivery.policy-service.js'
 import * as managedDelegationService from './delivery.managed-delegation-service.js'
 import * as routeHealthService from './delivery.route-health-service.js'
 import * as noticeService from './delivery.notice-service.js'
+import * as decisionReferencesService from './delivery.decision-references.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -882,6 +889,59 @@ export async function updateDecision(req: Request, res: Response) {
         actorUserId: actorUserId(req, res),
       }
     )
+  )
+}
+
+const updateDecisionReferencesBodySchema = z.strictObject({
+  add: z.array(decisionReferenceInputSchema).max(50).optional(),
+  remove: z.array(decisionReferenceRemoveSchema).max(50).optional(),
+  executionId: z.string().trim().min(1).max(200).nullable().optional(),
+})
+
+const listTargetDecisionReferencesQuerySchema = z.object({
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string().trim().min(1).max(1000),
+  relation: decisionRelationSchema.optional(),
+})
+
+export async function updateDecisionReferences(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  const body = updateDecisionReferencesBodySchema.parse(req.body)
+  const actor = {
+    userId: actorUserId(req, res),
+    executionId: body.executionId ?? null,
+  }
+  return sendProjectsResult(
+    res,
+    await decisionReferencesService.updateDecisionReferences(
+      params.organizationId,
+      params.decisionId,
+      body,
+      actor
+    )
+  )
+}
+
+export async function listDecisionReferences(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionReferencesService.listForDecision(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function listTargetDecisionReferences(
+  req: Request,
+  res: Response
+) {
+  const params = orgParamsSchema.parse(req.params)
+  const query = listTargetDecisionReferencesQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await decisionReferencesService.listForTarget(params.organizationId, query)
   )
 }
 

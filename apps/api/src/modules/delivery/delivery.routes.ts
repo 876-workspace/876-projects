@@ -377,6 +377,21 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.updateDecision
   )
+  router.get(
+    '/delivery/decisions/:decisionId/references',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDecisionReferences
+  )
+  router.patch(
+    '/delivery/decisions/:decisionId/references',
+    [requireInternalKey, requireModules('delivery')],
+    controller.updateDecisionReferences
+  )
+  router.get(
+    '/delivery/decision-references',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listTargetDecisionReferences
+  )
 
   router.get(
     '/delivery/runs/:runId/executions',

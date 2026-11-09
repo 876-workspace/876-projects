@@ -160,6 +160,12 @@
       "import": "./dist/contracts.js",
       "default": "./dist/contracts.js"
     },
+    "./decision-mentions": {
+      "projects-source": "./src/decision-mentions.ts",
+      "types": "./dist/decision-mentions.d.ts",
+      "import": "./dist/decision-mentions.js",
+      "default": "./dist/decision-mentions.js"
+    },
     "./delegations": {
       "projects-source": "./src/delegations.ts",
       "types": "./dist/delegations.d.ts",

@@ -3,7 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { disconnectDb, prisma } from '../../db/index.js'
-import { createDecision } from './delivery.repository.js'
+import {
+  createDecision,
+  upsertDecisionReference,
+} from './delivery.repository.js'
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'decision records database migration',
@@ -298,6 +301,41 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         .map((r) => r.number)
         .sort((a, b) => (a ?? 0) - (b ?? 0))
       expect(numbers).toEqual([1, 2, 3, 4, 5])
+    })
+
+    it('upserting the same reference twice keeps one row', async () => {
+      const decId = `impdec_ref_${suffix}`
+      await prisma.decision.create({
+        data: {
+          id: decId,
+          tenantId,
+          projectId,
+          planId: planA,
+          title: 'Reference Dedup Decision',
+          decisionMarkdown: 'Decide once',
+          createdAt: at,
+          updatedAt: at,
+        },
+      })
+      const refRow = {
+        tenantId,
+        decisionId: decId,
+        targetType: 'brief',
+        targetId: `brief_${suffix}`,
+        targetBlockId: '',
+        relation: 'governs',
+        pinnedRevision: 1,
+        provenance: 'native',
+        createdAt: at,
+      }
+      await upsertDecisionReference(refRow)
+      await upsertDecisionReference({ ...refRow, pinnedRevision: 2 })
+
+      const rows = await prisma.decisionReference.findMany({
+        where: { tenantId, decisionId: decId },
+      })
+      expect(rows).toHaveLength(1)
+      expect(rows[0].pinnedRevision).toBe(2)
     })
   }
 )

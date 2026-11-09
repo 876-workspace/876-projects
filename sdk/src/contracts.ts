@@ -153,6 +153,13 @@ export {
   decisionListSchema,
   decisionInboxItemSchema,
   decisionInboxListSchema,
+  decisionTargetTypeSchema,
+  decisionRelationSchema,
+  decisionReferenceInputSchema,
+  decisionReferenceRemoveSchema,
+  decisionReferenceSchema,
+  decisionReferencesSchema,
+  appliedDecisionSchema,
   executionSchema,
   executionListSchema,
   delegationTokenIssueSchema,
@@ -748,7 +755,14 @@ export type {
   ReasoningEffort,
   CanonicalReasoningEffort,
 } from './delivery-enums.js'
-export type { CompleteRunInput } from './types.js'
+export type {
+  CompleteRunInput,
+  DecisionReference,
+  DecisionReferenceInput,
+  DecisionReferenceRemove,
+  DecisionReferences,
+  AppliedDecision,
+} from './types.js'
 export * from './run-finalization-snapshot.js'
 export * from './run-outcome.js'
 export * from './ids.js'
