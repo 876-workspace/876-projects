@@ -115,6 +115,8 @@ export interface AgentSession {
     provider: string
     authority: string
     accessMode: string | null
+    /** Daemon-written facts such as `resume` and `transcriptPath`. */
+    metadata?: Record<string, unknown> | null
   } | null
   processStatus?: RuntimeStatus | null
   processHeartbeatAt?: string | null

@@ -96,6 +96,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
         provider: z.string(),
         authority: z.string(),
         accessMode: z.string().nullable(),
+        metadata: z.record(z.string(), z.unknown()).nullable().optional(),
       })
       .nullable()
       .optional(),

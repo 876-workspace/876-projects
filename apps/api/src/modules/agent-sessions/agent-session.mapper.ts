@@ -38,6 +38,7 @@ export const sessionInclude = {
       runtimeStatus: true,
       heartbeatAt: true,
       runtimeUpdatedAt: true,
+      metadata: true,
     },
   },
   assignedTasks: { orderBy: { position: 'asc' as const } },
@@ -241,6 +242,12 @@ export function mapSession(
           provider: row.runtimeBinding.provider,
           authority: row.runtimeBinding.authority,
           accessMode: row.runtimeBinding.accessMode,
+          metadata:
+            row.runtimeBinding.metadata &&
+            typeof row.runtimeBinding.metadata === 'object' &&
+            !Array.isArray(row.runtimeBinding.metadata)
+              ? (row.runtimeBinding.metadata as Record<string, unknown>)
+              : null,
         }
       : null,
     processStatus,
