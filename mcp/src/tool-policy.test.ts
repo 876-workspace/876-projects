@@ -77,7 +77,7 @@ describe('MCP_TOOL_POLICY structure', () => {
         entry.capability
       )
       if (entry.profiles.length === 0) {
-        expect(tool).toBe('preferences_resolve')
+        expect(['preferences_resolve', 'decision_history']).toContain(tool)
         continue
       }
       expect(entry.profiles.length).toBeGreaterThan(0)

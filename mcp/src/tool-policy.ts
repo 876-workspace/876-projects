@@ -311,6 +311,9 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   briefs_list: withAgent(orchestratorRead('run.read')),
   briefs_get: withAgent(orchestratorRead('run.read')),
   decisions_get: orchestratorRead('run.read'),
+  decision_references_list: withAgent(orchestratorRead('run.read')),
+  decision_history: read('run.read', []),
+  decision_impact_get: orchestratorRead('run.read'),
   execution_report_get: withAgent(read('run.read')),
   issue_development_links: orchestratorRead('issue.read'),
   acceptance_criteria_list: orchestratorRead('issue.read'),
@@ -408,6 +411,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   run_workflow_apply: orchestratorWrite('execution.delegate'),
   execution_report_promote: orchestratorWrite('documentation.manage'),
   decisions_update: withAgent(
+    orchestratorWrite(
+      'decision.manage',
+      'args.decision identifies the mutated decision'
+    )
+  ),
+  decision_references_update: withAgent(
     orchestratorWrite(
       'decision.manage',
       'args.decision identifies the mutated decision'

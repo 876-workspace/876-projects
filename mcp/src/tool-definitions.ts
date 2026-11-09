@@ -81,6 +81,10 @@ import {
   handleDecisionsGet,
   handleDecisionsList,
   handleDecisionsUpdate,
+  handleDecisionReferencesUpdate,
+  handleDecisionReferencesList,
+  handleDecisionHistory,
+  handleDecisionImpactGet,
   handleRunHandoff,
   handleRunsComplete,
   handleRunsCreate,
@@ -229,6 +233,14 @@ import {
   decisionsListSchema,
   decisionsUpdateSchema,
   decisionOutputSchema,
+  decisionReferencesUpdateSchema,
+  decisionReferencesOutputSchema,
+  decisionReferencesListSchema,
+  decisionReferencesListOutputSchema,
+  decisionHistorySchema,
+  decisionHistoryOutputSchema,
+  decisionImpactGetSchema,
+  decisionImpactOutputSchema,
   runHandoffOutputSchema,
   runHandoffSchema,
   runsCompleteSchema,
@@ -1415,7 +1427,7 @@ export function registerProjectTools(
     'decisions_list',
     {
       description:
-        'List Decisions with their rationale recorded for a Run, or scoped to a Plan or Plan phase. Provide run, plan or phase.',
+        'List Decisions for a Run, a Plan, a Plan phase or a whole project. Provide run, plan, phase or project; filter project lists by status.',
       inputSchema: decisionsListSchema,
       outputSchema: decisionsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1428,7 +1440,7 @@ export function registerProjectTools(
     'decisions_create',
     {
       description:
-        'Record a decision for a Run, or for a Plan or Plan phase when no run is given (phase wins over plan). Provide run, plan or phase. Requires the projects:write scope.',
+        "Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. Decisions in a Plan are numbered D01, D02, … in order. Agents propose; whether an agent may accept depends on the project's decision approval setting. Link the Decision to what it governs with references. Requires the projects:write scope.",
       inputSchema: decisionsCreateSchema,
       outputSchema: decisionOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1441,7 +1453,7 @@ export function registerProjectTools(
     'decisions_get',
     {
       description:
-        'Retrieve one implementation decision with its status and rationale.',
+        'Retrieve one Decision with its status, rationale, alternatives, consequences, current revision, and what it references and is referenced by.',
       inputSchema: decisionsGetSchema,
       outputSchema: decisionOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1454,12 +1466,70 @@ export function registerProjectTools(
     'decisions_update',
     {
       description:
-        'Update an implementation decision. Superseding requires supersededById pointing at another decision in the same run. Requires the projects:write scope.',
+        "Update a Decision. Editing its text creates a new revision; changing the choice itself should supersede it instead: create the new Decision, then set supersededById here. Accepting or rejecting follows the project's decision approval setting. Requires the projects:write scope.",
       inputSchema: decisionsUpdateSchema,
       outputSchema: decisionOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleDecisionsUpdate(client, config, args))
+  )
+
+  // 63a. decision_references_update
+  server.registerTool(
+    'decision_references_update',
+    {
+      description:
+        'Add or remove links between a Decision and what it governs: Plans, phases, Briefs, Issues, Goals, doc pages, software entities, code paths (repository and path glob), pull requests or other Decisions. A link records how they relate: governs, implements, documents, supports or conflicts-with. Requires the projects:write scope.',
+      inputSchema: decisionReferencesUpdateSchema,
+      outputSchema: decisionReferencesOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDecisionReferencesUpdate(client, config, args)
+    )
+  )
+
+  // 63b. decision_references_list
+  server.registerTool(
+    'decision_references_list',
+    {
+      description:
+        'List links of one Decision, or find the Decisions that apply to a record or file. Pass decision to see what it governs; pass targetType and targetId (for example a doc page, an Issue, or code-path "<repository id>:<path>") to see which Decisions apply to it.',
+      inputSchema: decisionReferencesListSchema,
+      outputSchema: decisionReferencesListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDecisionReferencesList(client, config, args)
+    )
+  )
+
+  // 63c. decision_history
+  server.registerTool(
+    'decision_history',
+    {
+      description:
+        'List the revisions of a Decision with who changed it, when and why, and the supersede chain before and after it.',
+      inputSchema: decisionHistorySchema,
+      outputSchema: decisionHistoryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleDecisionHistory(client, config, args))
+  )
+
+  // 63d. decision_impact_get
+  server.registerTool(
+    'decision_impact_get',
+    {
+      description:
+        'List what may need review because of a Decision: linked doc pages, open Briefs, Issues, software entities, code paths and Decisions that conflict with it. Nothing is changed. Use it before superseding or rejecting an accepted Decision.',
+      inputSchema: decisionImpactGetSchema,
+      outputSchema: decisionImpactOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDecisionImpactGet(client, config, args)
+    )
   )
 
   // 64. execution_create

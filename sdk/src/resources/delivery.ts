@@ -96,6 +96,11 @@ import {
   decisionListSchema,
   decisionInboxListSchema,
   decisionSchema,
+  decisionReferencesSchema,
+  appliedDecisionSchema,
+  decisionHistorySchema,
+  decisionImpactSchema,
+  decisionCheckSchema,
   runDependencyListSchema,
   runDependencySchema,
   runHandoffSchema,
@@ -127,6 +132,8 @@ import {
   type CreateDecisionInput,
   type ListProjectDecisionsInput,
   type CreateScopedDecisionInput,
+  type DecisionReferenceInput,
+  type DecisionReferenceRemove,
   type CreateRunDependencyInput,
   type CreateIssuePlanInput,
   type CreateRunInput,
@@ -1027,6 +1034,131 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         decisionSchema
+      )
+    },
+    byNumber(
+      organizationId: string,
+      planId: string,
+      number: number | string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions/by-number/${encodeURIComponent(String(number))}`,
+          signal: options.signal,
+        },
+        decisionSchema
+      )
+    },
+    references: {
+      update(
+        organizationId: string,
+        decisionId: string,
+        input: {
+          add?: DecisionReferenceInput[]
+          remove?: DecisionReferenceRemove[]
+          executionId?: string | null
+        },
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PATCH',
+            path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/references`,
+            body: input,
+            signal: options.signal,
+          },
+          decisionReferencesSchema
+        )
+      },
+      list(
+        organizationId: string,
+        decisionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/references`,
+            signal: options.signal,
+          },
+          decisionReferencesSchema
+        )
+      },
+      forTarget(
+        organizationId: string,
+        query: {
+          targetType: string
+          targetId: string
+          relation?: string
+        },
+        options: RequestOptions = {}
+      ) {
+        const queryParams = new URLSearchParams({
+          targetType: query.targetType,
+          targetId: query.targetId,
+        })
+        if (query.relation) {
+          queryParams.set('relation', query.relation)
+        }
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/decision-references?${queryParams.toString()}`,
+            signal: options.signal,
+          },
+          z.array(appliedDecisionSchema)
+        )
+      },
+    },
+    history(
+      organizationId: string,
+      decisionId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/revisions`,
+          signal: options.signal,
+        },
+        decisionHistorySchema
+      )
+    },
+    impact(
+      organizationId: string,
+      decisionId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/impact`,
+          signal: options.signal,
+        },
+        decisionImpactSchema
+      )
+    },
+    checks(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions/checks`,
+          signal: options.signal,
+        },
+        z.array(decisionCheckSchema)
       )
     },
   }
