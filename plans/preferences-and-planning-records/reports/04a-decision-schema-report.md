@@ -66,3 +66,14 @@ none (see the remote migrate deploy note above for follow-up).
 ## Notes for the orchestrator
 
 Always set both `PROJECTS_DATABASE_URL` and `PROJECTS_DIRECT_DATABASE_URL` to the loopback `delivery_test` URL before any `prisma migrate` command. The scratch DB now includes the preference migration `20261109120000` as well.
+
+## Orchestrator review (attempt 1)
+
+Verdict: accepted
+### Findings
+F01 — `prisma migrate deploy` ran against the remote database named in `apps/api/.env` · critical · environment · cause: implementation
+Evidence: report section on the remote migration. Required fix: none; the user (2026-11-09) decided to keep the applied changes. Shared rules §3 now forbid database-writing Prisma commands without the exact local URL.
+### Corrections
+C01 — addresses F01 · orchestrator · status done (rule added to `briefs/00-shared-rules.md`)
+Checks: new integration test (5 tests) against local `delivery_test` — observed by the worker; full delivery-db suite has one unrelated failure (`delivery.reports.integration.test.ts` calls a missing script) — observed by the worker; types — not checked on this host
+Notes for later briefs: remote database already has the 01a and 04a migrations applied.
