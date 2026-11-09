@@ -29,8 +29,24 @@ type Override = Pick<
 export function resolvePreference(
   definition: PreferenceDefinition,
   overrides: readonly Override[],
-  context: PreferenceResolveContext
+  context: PreferenceResolveContext,
+  editionLocks: readonly { key: string; value: unknown }[] = []
 ): ResolvedPreference {
+  const lock = editionLocks.find(
+    (l) =>
+      l.key === definition.key && definition.schema.safeParse(l.value).success
+  )
+  if (lock) {
+    return {
+      key: definition.key,
+      value: lock.value,
+      source: 'edition',
+      sourceScopeId: null,
+      lockedBy: 'edition',
+      revision: null,
+      enforced: definition.enforced,
+    }
+  }
   const teamIds = context.teamIds ?? []
   const applicable: Override[] = []
   for (const row of overrides) {
@@ -98,9 +114,10 @@ export function resolvePreference(
 export function resolvePreferences(
   definitions: readonly PreferenceDefinition[],
   overrides: readonly Override[],
-  context: PreferenceResolveContext
+  context: PreferenceResolveContext,
+  editionLocks: readonly { key: string; value: unknown }[] = []
 ): ResolvedPreference[] {
   return definitions.map((definition) =>
-    resolvePreference(definition, overrides, context)
+    resolvePreference(definition, overrides, context, editionLocks)
   )
 }

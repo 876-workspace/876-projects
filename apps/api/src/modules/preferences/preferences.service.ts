@@ -9,11 +9,13 @@ import {
   type PreferenceDeleteInput,
   type PreferenceScopeType,
   type PreferenceWriteInput,
+  type ResolvedPreference,
 } from '@876/projects/preferences'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { bumpGuidanceVersion } from '../guidance/guidance.repository.js'
+import { providers } from '../../providers/index.js'
 import * as repository from './preferences.repository.js'
 
 type Definitions = readonly PreferenceDefinition[]
@@ -66,6 +68,16 @@ async function resolveContext(
   }
 }
 
+async function loadLocks(
+  organizationId: string
+): Promise<readonly { key: string; value: unknown }[]> {
+  try {
+    return await providers.preferencePolicy.locks(organizationId)
+  } catch {
+    return []
+  }
+}
+
 export async function list(
   organizationId: string,
   context: PreferenceContext,
@@ -83,12 +95,13 @@ export async function list(
   const resolved = await resolveContext(organizationId, context)
   if (resolved.error) return resolved.error
   if (chosen.length === 0) return []
+  const locks = await loadLocks(organizationId)
   const rows = await repository.listValues(
     organizationId,
     chosen.map((d) => d.key),
     { excludeUserIdsOtherThan: context.userId ?? null }
   )
-  return chosen.map((d) => resolvePreference(d, rows, resolved.context))
+  return chosen.map((d) => resolvePreference(d, rows, resolved.context, locks))
 }
 
 export async function retrieve(
@@ -104,10 +117,11 @@ export async function retrieve(
     return getError('projects/preference-forbidden')
   const resolved = await resolveContext(organizationId, context)
   if (resolved.error) return resolved.error
+  const locks = await loadLocks(organizationId)
   const rows = await repository.listValues(organizationId, [key], {
     excludeUserIdsOtherThan: context.userId ?? null,
   })
-  return resolvePreference(definition, rows, resolved.context)
+  return resolvePreference(definition, rows, resolved.context, locks)
 }
 
 /** A locked row at a broader scope blocks writes at the narrower scope. */
@@ -185,6 +199,17 @@ export async function set(
     return getError('projects/preference-value-invalid', {
       description: parsed.error.message,
     })
+  const locks = await loadLocks(organizationId)
+  if (
+    locks.some(
+      (l) => l.key === key && definition.schema.safeParse(l.value).success
+    )
+  ) {
+    return getError('projects/preference-locked', {
+      params: { lockedBy: 'edition' },
+      details: { lockedBy: 'edition' },
+    })
+  }
   const locked = await assertNotLocked(
     organizationId,
     tenant.data.id,
@@ -216,10 +241,21 @@ export async function clear(
   actor: PreferenceActor,
   definitions: Definitions = preferenceDefinitions
 ) {
-  if (!findPreferenceDefinition(key, definitions))
-    return getError('projects/preference-unknown')
+  const definition = findPreferenceDefinition(key, definitions)
+  if (!definition) return getError('projects/preference-unknown')
   if (!mayWrite(actor, input.scopeType, input.scopeId))
     return getError('projects/preference-forbidden')
+  const locks = await loadLocks(organizationId)
+  if (
+    locks.some(
+      (l) => l.key === key && definition.schema.safeParse(l.value).success
+    )
+  ) {
+    return getError('projects/preference-locked', {
+      params: { lockedBy: 'edition' },
+      details: { lockedBy: 'edition' },
+    })
+  }
   const result = await repository.removeValue({
     organizationId,
     key,
@@ -265,6 +301,7 @@ export async function agentPreferences(
   try {
     const visible = source.filter((d) => d.agentVisible)
     if (visible.length === 0) return []
+    const locks = await loadLocks(organizationId)
     const teamIds: string[] = []
     if (projectId) {
       const tenant = await resolveEnabledTenant(organizationId)
@@ -278,7 +315,36 @@ export async function agentPreferences(
       { excludeUserIdsOtherThan: null }
     )
     return visible.map((d) =>
-      resolvePreference(d, rows, { organizationId, projectId, teamIds })
+      resolvePreference(d, rows, { organizationId, projectId, teamIds }, locks)
+    )
+  } catch {
+    return []
+  }
+}
+
+export async function resolveForProject(
+  organizationId: string,
+  projectId: string,
+  keys: readonly string[],
+  source: Definitions = preferenceDefinitions
+): Promise<ResolvedPreference[]> {
+  try {
+    const selected = keys
+      .map((k) => findPreferenceDefinition(k, source))
+      .filter((d): d is PreferenceDefinition => d !== undefined)
+    if (selected.length === 0) return []
+    const locks = await loadLocks(organizationId)
+    const tenant = await resolveEnabledTenant(organizationId)
+    if (tenant.error) return []
+    const lead = await repository.leadTeamId(tenant.data.id, projectId)
+    const teamIds = lead ? [lead] : []
+    const rows = await repository.listValues(
+      organizationId,
+      selected.map((d) => d.key),
+      { excludeUserIdsOtherThan: null }
+    )
+    return selected.map((d) =>
+      resolvePreference(d, rows, { organizationId, projectId, teamIds }, locks)
     )
   } catch {
     return []

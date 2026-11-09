@@ -38,7 +38,9 @@ export const preferenceSourceSchema = z.enum([
   'team',
   'project',
   'user',
+  'edition',
 ])
+export type PreferenceSource = z.infer<typeof preferenceSourceSchema>
 
 export const resolvedPreferenceSchema = z.object({
   key: z.string(),
@@ -46,7 +48,9 @@ export const resolvedPreferenceSchema = z.object({
   source: preferenceSourceSchema,
   sourceScopeId: z.string().nullable(),
   /** True when a broader locked value overrode a narrower one. */
-  lockedBy: preferenceScopeTypeSchema.nullable(),
+  lockedBy: z
+    .union([preferenceScopeTypeSchema, z.literal('edition')])
+    .nullable(),
   /** Revision of the winning stored value; null when the default applies. */
   revision: z.number().int().positive().nullable(),
   enforced: z.boolean(),

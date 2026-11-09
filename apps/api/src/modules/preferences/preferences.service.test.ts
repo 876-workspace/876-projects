@@ -55,6 +55,7 @@ vi.mock('./preferences.repository.js', () => ({
 
 import * as service from './preferences.service.js'
 import { preferenceDefinitions } from '@876/projects/preferences'
+import { setProvidersForTest } from '../../providers/index.js'
 
 const defs = [
   definePreference({
@@ -98,6 +99,7 @@ const org = (value: unknown, scopeType = 'organization', scopeId = 'o1') => ({
 
 describe('preferences service', () => {
   beforeEach(() => {
+    setProvidersForTest()
     store.length = 0
     audits.length = 0
     bump.mockReset()
@@ -388,6 +390,149 @@ describe('preferences service', () => {
     it('standard profile returns empty applied and skipped', async () => {
       const result = await service.applyProfile('o1', 'standard')
       expect(result).toEqual({ applied: [], skipped: [] })
+    })
+  })
+
+  describe('edition locks', () => {
+    it('list reports source: "edition"', async () => {
+      setProvidersForTest({
+        preferencePolicy: {
+          profileFor: vi.fn().mockResolvedValue('standard'),
+          locks: vi.fn().mockResolvedValue([{ key: 'test.mode', value: 'b' }]),
+        },
+      })
+      const results = await service.list('o1', {}, service_, defs)
+      expect(Array.isArray(results)).toBe(true)
+      const found = (results as Array<Record<string, unknown>>).find(
+        (p) => p.key === 'test.mode'
+      )
+      expect(found).toMatchObject({
+        source: 'edition',
+        value: 'b',
+        lockedBy: 'edition',
+        revision: null,
+      })
+    })
+
+    it('set on a locked key is refused with lockedBy: "edition"', async () => {
+      setProvidersForTest({
+        preferencePolicy: {
+          profileFor: vi.fn().mockResolvedValue('standard'),
+          locks: vi.fn().mockResolvedValue([{ key: 'test.mode', value: 'b' }]),
+        },
+      })
+      const result = await service.set(
+        'o1',
+        'test.mode',
+        org('a'),
+        service_,
+        defs
+      )
+      expect(isError(result)).toBe(true)
+      if (isError(result)) {
+        expect(result.code).toBe('projects/preference-locked')
+        expect(result.details).toEqual({ lockedBy: 'edition' })
+      }
+    })
+
+    it('clear on a locked key is refused with lockedBy: "edition"', async () => {
+      setProvidersForTest({
+        preferencePolicy: {
+          profileFor: vi.fn().mockResolvedValue('standard'),
+          locks: vi.fn().mockResolvedValue([{ key: 'test.mode', value: 'b' }]),
+        },
+      })
+      const result = await service.clear(
+        'o1',
+        'test.mode',
+        { scopeType: 'organization', scopeId: 'o1' },
+        service_,
+        defs
+      )
+      expect(isError(result)).toBe(true)
+      if (isError(result)) {
+        expect(result.code).toBe('projects/preference-locked')
+        expect(result.details).toEqual({ lockedBy: 'edition' })
+      }
+    })
+
+    it('a provider error is treated as no locks', async () => {
+      setProvidersForTest({
+        preferencePolicy: {
+          profileFor: vi.fn().mockResolvedValue('standard'),
+          locks: vi.fn().mockRejectedValue(new Error('locks unavailable')),
+        },
+      })
+      const listRes = await service.list('o1', {}, service_, defs)
+      expect(Array.isArray(listRes)).toBe(true)
+      const found = (listRes as Array<Record<string, unknown>>).find(
+        (p) => p.key === 'test.mode'
+      )
+      expect(found).toMatchObject({
+        source: 'default',
+        value: 'a',
+        lockedBy: null,
+      })
+
+      const setRes = await service.set(
+        'o1',
+        'test.mode',
+        org('b'),
+        service_,
+        defs
+      )
+      expect(isError(setRes)).toBe(false)
+      expect(setRes).toMatchObject({
+        value: 'b',
+        scopeType: 'organization',
+      })
+    })
+
+    it('retrieve, agentPreferences and resolveForProject respect edition locks', async () => {
+      setProvidersForTest({
+        preferencePolicy: {
+          profileFor: vi.fn().mockResolvedValue('standard'),
+          locks: vi.fn().mockResolvedValue([
+            { key: 'test.mode', value: 'b' },
+            { key: 'test.visible', value: 'edition_visible' },
+          ]),
+        },
+      })
+      const retrieved = await service.retrieve(
+        'o1',
+        'test.mode',
+        {},
+        service_,
+        defs
+      )
+      expect(retrieved).toMatchObject({
+        source: 'edition',
+        value: 'b',
+        lockedBy: 'edition',
+      })
+
+      const agent = await service.agentPreferences('o1', undefined, defs)
+      expect(agent).toHaveLength(1)
+      expect(agent[0]).toMatchObject({
+        key: 'test.visible',
+        source: 'edition',
+        value: 'edition_visible',
+        lockedBy: 'edition',
+      })
+
+      const proj = await service.resolveForProject(
+        'o1',
+        'prj_in',
+        ['test.mode'],
+        defs
+      )
+      expect(proj).toHaveLength(1)
+      expect(proj[0]).toMatchObject({
+        key: 'test.mode',
+        source: 'edition',
+        value: 'b',
+        lockedBy: 'edition',
+      })
     })
   })
 })

@@ -227,4 +227,29 @@ describe('resolvePreference', () => {
       resolvePreference(enforced, [row('user', 'u1', 'c')], ctx).enforced
     ).toBe(true)
   })
+  it('an edition lock beats a locked organization row and a user row', () => {
+    const rows = [row('organization', 'o1', 'b', true), row('user', 'u1', 'c')]
+    const editionLocks = [{ key: 'test.mode', value: 'a' }]
+    expect(resolvePreference(def, rows, ctx, editionLocks)).toMatchObject({
+      key: 'test.mode',
+      value: 'a',
+      source: 'edition',
+      sourceScopeId: null,
+      lockedBy: 'edition',
+      revision: null,
+      enforced: false,
+    })
+  })
+  it('an invalid lock value is ignored', () => {
+    const rows = [row('organization', 'o1', 'b', true), row('user', 'u1', 'c')]
+    const editionLocks = [{ key: 'test.mode', value: 'invalid_value' }]
+    expect(resolvePreference(def, rows, ctx, editionLocks)).toMatchObject({
+      source: 'organization',
+      sourceScopeId: 'o1',
+      value: 'b',
+      lockedBy: 'organization',
+      revision: 1,
+      enforced: false,
+    })
+  })
 })
