@@ -53,7 +53,7 @@ You may change only: `cli/src/daemon/engine.ts` (`finalize` only), `cli/src/daem
      - then name-status lines `M\tpath`, `A\tpath`, `D\tpath`, mapped to `modified`, `added`, `deleted`.
    - Also run `git remote get-url origin` (optional).
    - Call `api.projects.delivery.attribution.recordCommit(api.organizationId, runId, { sha, parentSha, committedAt, remoteUrl, paths })`.
-   - Print the exact §11 line, and return 0 on success, 1 on failure. With no stored credentials (`api` null), print `Could not record commit {shortSha}: not logged in to 876 Projects` and return 1. This line is agent-facing; add it to §11.
+   - Print the exact §11 line, and return 0 on success, 1 on failure. With no stored credentials (`api` null), print `Could not record commit {shortSha}: not logged in to 876 Projects` and return 1. (already in §11).
 7. `cli.ts`: `if (group === 'commits')`, with subcommand `record` → `recordCommitCommand(rest, { cwd: process.cwd(), api: await resolveDelegationApi(homeDir), print: console.log })`. Add one help line following the existing help format: `commits record [<sha>] --run <runId>   Record a commit's files for attribution`.
 8. `cli/README.md`: add a short `eight76 commits record` section with the usage line and one sentence ("Records the files a commit touched, so 876 can show which agent changed them.").
 

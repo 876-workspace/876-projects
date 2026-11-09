@@ -80,7 +80,7 @@ export const AGENT_FEATURES = [
 - `buildWorkerPreamble` gains `options: { harness?: string; goal?: 'allow' | 'ask' | 'disable'; allowedFeatures: string[] }`.
   - For harness `codex` with `goal === 'allow'` and a Brief objective, the first line is the §5 goal line.
   - With `'ask'`, the start result gets the §5 note in `warnings`.
-  - The final prompt passes through `removeTriggerWords`; removed words add the warning `Removed a feature keyword that is not allowed here: {word}.` (add this text to `runtime-text.md` §5).
+  - The final prompt passes through `removeTriggerWords`; removed words add the warning in `runtime-text.md` §14.
 - Goal verification at exit, for Codex Executions: find the rollout path from the runtime-binding artifacts and scan it. A `create_goal` tool call or an `event_msg` goal type gives `created`; a readable file with neither gives `missing`; no file gives `unknown`. Store it in the runtime-binding metadata as `goal`. `DelegationStatus` gains `goal?: 'created' | 'missing' | 'unknown'`, and `formatDelegationStatusLines` prints `goal: {value}` for Codex children (§5).
 - Never pass `--ephemeral` to Codex in launch profiles. Check `HARNESS_LAUNCH_PROFILES` and the Codex harness adapter, and remove it if present.
 

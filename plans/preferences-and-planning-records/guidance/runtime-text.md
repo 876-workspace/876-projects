@@ -177,3 +177,15 @@ When a binding Decision was superseded after the snapshot, the line ends with ` 
 
 - Too many files: `Too many files in {dir} (more than 500).`
 - Export refusing to overwrite: `exists: {path}` (one line per file, exit code 3).
+
+## 13. Decisions in docs_check (Phase 10)
+
+After the existing `docs_check` lines:
+
+- One line per path with governing Decisions: `Decisions for {path}: {labels joined with ", "}`. Each label is `{planKey}/{displayId} {title} [{status}]`, or `{displayId} {title} [{status}]` without a plan key.
+- One line per stale page: `Possibly stale because a Decision changed: {title} ({pageId}). Review it against {labels joined with ", "}.`
+
+## 14. Delegation policy lines (Phase 06)
+
+- Daemon, no allowed route (failure code `route-unavailable`): `No allowed model route for this Brief. Allowed: {list}.` `{list}` is the allowed selectors formatted with `formatModelSelector`, joined with ", ", or `all except denied` when the allow list is empty.
+- Prompt trigger-word removal (one start-result warning per removed word): `Removed a feature keyword that is not allowed here: {word}.`

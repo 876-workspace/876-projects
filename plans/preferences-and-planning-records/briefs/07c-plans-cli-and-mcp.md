@@ -24,7 +24,7 @@ You may change only: `cli/src/plans.ts` (new) and its test, `cli/src/cli.ts` (di
 
 ## Steps
 
-1. **`readFolder(dir)`** (in `cli/src/plans.ts`): walk `dir` recursively, skipping `tools/`, `node_modules`, dot-folders and files over 500 KB. Read `.md` and `.json` files as `{ path: <relative, forward slashes>, content }`. Cap at 500 files; if exceeded, fail with `Too many files in {dir} (more than 500).` (agent-facing CLI text; add it to `runtime-text.md` §7).
+1. **`readFolder(dir)`** (in `cli/src/plans.ts`): walk `dir` recursively, skipping `tools/`, `node_modules`, dot-folders and files over 500 KB. Read `.md` and `.json` files as `{ path: <relative, forward slashes>, content }`. Cap at 500 files; if exceeded, fail with `Too many files in {dir} (more than 500).` (already in `runtime-text.md` §7, "Planning folder CLI extras").
 2. **`eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]`**:
    1. Read the folder. `folder` = the base name of `<folder>`. `lastImportedAt` = `manifest.json`'s `importedAt` if present.
    2. Call `planImports.create`.
@@ -42,7 +42,7 @@ You may change only: `cli/src/plans.ts` (new) and its test, `cli/src/cli.ts` (di
    - Write `briefs/<key>.md` for each Brief of the Plan's Run, adding front matter `size`, `parent` (parent key) and `parentSections` when set.
    - Write `decisions/D<nn>-<kebab title>.md` with front matter `{ id: Dnn, status, date: <decidedAt or createdAt as YYYY-MM-DD> }` and sections `# Dnn: <title>`, `## Status`, `## Context`, `## Decision`, `## Rationale`, `## Alternatives considered` (as a list), `## Consequences`, `## Verification`. Omit empty sections except Status, Context, Decision and Rationale.
    - Write `manifest.json`.
-   - Never overwrite an existing file unless `--force` is passed. Without it, print `exists: {path}` for each skipped file and exit 3. Add `exists: {path}` to `runtime-text.md` §7.
+   - Never overwrite an existing file unless `--force` is passed. Without it, print `exists: {path}` for each skipped file and exit 3.
    - Kebab title: lowercase, non-alphanumerics → `-`, trimmed, at most 60 characters.
 4. **CLI dispatch** and help lines, following the existing format:
    - `plans import <folder> --project <id|key> [--issue <key>] [--dry-run]   Import a planning folder into 876`

@@ -16,7 +16,7 @@ Every Codex worker that 876 launches is told to create a goal for its Brief's ob
 - Codex rollout format: JSONL `{ type, payload }`. Tool calls are `type: 'response_item'` with `payload.type` in `function_call | custom_tool_call` and `payload.name`. Events are `type: 'event_msg'` with `payload.type`.
 - `DelegationStatus` (SDK; `grep -n "delegationStatusSchema" sdk/src -r`) and `formatDelegationStatusLines` (`mcp/src/delegate-tools.ts` ~74). Find where runtime-binding metadata reaches the status (`runtime.metadata` was exposed on sessions in agent-delegation Phase 09).
 - Launch profiles: `HARNESS_LAUNCH_PROFILES` (`sdk/src/ai-catalog/seed/harnesses/launch-profiles.ts`) and `cli/src/harnesses/*codex*`.
-- Texts: `guidance/runtime-text.md` §5 (goal line, ask note, status line) and the removal warning added by 06b's parent brief: `Removed a feature keyword that is not allowed here: {word}.`. If that line is not yet in §5, write `TODO(guidance)` and report it.
+- Texts: `guidance/runtime-text.md` §5 (goal line, ask note, status line) and §14 (the trigger-word removal warning). Both are already written; do not edit `runtime-text.md`.
 
 ## Scope
 
