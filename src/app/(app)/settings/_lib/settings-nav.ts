@@ -36,6 +36,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         keywords: ['inbox', 'alerts', 'mentions'],
         requires: { module: 'projects', permission: 'projects.view' },
       },
+      {
+        label: 'Agents',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/personal-agents',
+        keywords: ['ai', 'models', 'features', 'usage'],
+        requires: { module: 'projects', permission: 'projects.view' },
+      },
     ],
   },
   {
@@ -175,6 +183,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         availability: 'available',
         href: '/settings/modules',
         requires: { permission: 'settings.view' },
+      },
+      {
+        label: 'Agents & planning',
+        icon: 'categories',
+        availability: 'available',
+        href: '/settings/agents',
+        keywords: ['ai', 'plans', 'briefs', 'models', 'budget'],
+        requires: { module: 'projects', permission: 'settings.view' },
       },
       {
         label: 'Users',

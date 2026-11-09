@@ -1,0 +1,85 @@
+import { Suspense } from 'react'
+import { canAccess } from '@/lib/auth/access-context'
+import {
+  requireAppAccess,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
+import { projects } from '@/lib/clients/projects'
+import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { PreferenceForm } from '@/features/preferences/preference-form'
+
+export const metadata = { title: 'Agents & planning' }
+
+export default async function AgentsSettingsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ error?: string }>
+}) {
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'settings.view',
+  })
+  const { orgId } = await requireProjectsContext()
+  const { error } = (await searchParams) ?? {}
+  const canEdit = canAccess(access, 'settings.edit')
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <ProjectsPageHeader
+        title="Agents & planning"
+        description="How agents plan, write, delegate and use AI in this organization. Your own instructions and repository instructions always come first."
+      />
+      {error ? (
+        <ProjectsNotice
+          title="Preference could not be saved"
+          description={error}
+        />
+      ) : null}
+      <Suspense fallback={null}>
+        <AgentsSettingsData orgId={orgId} canEdit={canEdit} />
+      </Suspense>
+    </div>
+  )
+}
+
+async function AgentsSettingsData({
+  orgId,
+  canEdit,
+}: {
+  orgId: string
+  canEdit: boolean
+}) {
+  const [defsResult, valsResult] = await Promise.all([
+    projects.preferences.definitions(orgId),
+    projects.preferences.list(orgId),
+  ])
+
+  if (defsResult.error) {
+    return (
+      <ProjectsNotice
+        title="Settings could not be loaded"
+        description={defsResult.error.message}
+      />
+    )
+  }
+
+  if (valsResult.error) {
+    return (
+      <ProjectsNotice
+        title="Settings could not be loaded"
+        description={valsResult.error.message}
+      />
+    )
+  }
+
+  return (
+    <PreferenceForm
+      definitions={defsResult.data}
+      values={valsResult.data}
+      scope={{ type: 'organization', id: orgId }}
+      canEdit={canEdit}
+      returnTo="/settings/agents"
+    />
+  )
+}

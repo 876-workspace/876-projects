@@ -67,6 +67,7 @@ describe('settings navigation registry', () => {
 
     expect(available).toEqual([
       '/settings/notifications',
+      '/settings/personal-agents',
       '/settings/github',
       '/settings/work-item-types',
       '/settings/workflow-states',
@@ -82,6 +83,7 @@ describe('settings navigation registry', () => {
       '/settings/docs-teamspaces',
       '/settings/automation',
       '/settings/modules',
+      '/settings/agents',
       '/settings/users',
       '/settings/capacity',
       '/settings/integrations',

@@ -11,7 +11,7 @@ import {
   type PreferenceWriteInput,
 } from '../types/preferences.js'
 
-const preferenceDefinitionSummarySchema = z.object({
+export const preferenceDefinitionSummarySchema = z.object({
   key: z.string(),
   description: z.string(),
   scopes: z.array(preferenceScopeTypeSchema),
@@ -24,6 +24,14 @@ const preferenceDefinitionSummarySchema = z.object({
   default: z.unknown(),
   jsonSchema: z.record(z.string(), z.unknown()).nullable(),
 })
+export type PreferenceDefinitionSummary = z.infer<
+  typeof preferenceDefinitionSummarySchema
+>
+
+export interface PreferenceActorOptions extends RequestOptions {
+  actorUserId?: string
+  actorPermissions?: string[]
+}
 
 export function createPreferencesResource(runtime: Runtime) {
   const root = (org: string) =>
@@ -72,14 +80,20 @@ export function createPreferencesResource(runtime: Runtime) {
       org: string,
       key: string,
       input: PreferenceWriteInput & { projectId?: string },
-      options: RequestOptions = {}
+      options: PreferenceActorOptions = {}
     ) {
+      const headers: Record<string, string> = {}
+      if (options.actorUserId) headers['x-actor-user-id'] = options.actorUserId
+      if (options.actorPermissions && options.actorPermissions.length > 0) {
+        headers['x-actor-permissions'] = options.actorPermissions.join(',')
+      }
       return request(
         runtime,
         {
           method: 'PUT',
           path: `${root(org)}/${encodeURIComponent(key)}`,
           body: input,
+          headers: Object.keys(headers).length > 0 ? headers : undefined,
           signal: options.signal,
         },
         preferenceValueSchema
@@ -89,14 +103,20 @@ export function createPreferencesResource(runtime: Runtime) {
       org: string,
       key: string,
       input: PreferenceDeleteInput,
-      options: RequestOptions = {}
+      options: PreferenceActorOptions = {}
     ) {
+      const headers: Record<string, string> = {}
+      if (options.actorUserId) headers['x-actor-user-id'] = options.actorUserId
+      if (options.actorPermissions && options.actorPermissions.length > 0) {
+        headers['x-actor-permissions'] = options.actorPermissions.join(',')
+      }
       return request(
         runtime,
         {
           method: 'DELETE',
           path: `${root(org)}/${encodeURIComponent(key)}`,
           query: input,
+          headers: Object.keys(headers).length > 0 ? headers : undefined,
           signal: options.signal,
         },
         z.object({ cleared: z.boolean() })
