@@ -7,6 +7,7 @@ import {
   createProjectsServiceCredential,
   type AgentSession,
   type ExecutionReport,
+  type RuntimeCapabilities,
 } from '@876/projects'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -23,6 +24,13 @@ const WRITE_TIMEOUT_MS = 15_000
 /** Errors worth retrying: no network, throttling and server faults. */
 const TRANSIENT = /^(?:network\/|.*(?:internal|unavailable|timeout|rate))/
 
+/** A command the hosted command channel sends to this daemon's host. */
+export type DaemonCommand = {
+  id: string
+  kind: 'resume'
+  executionId: string
+}
+
 export type BriefScope = {
   scopePaths: readonly string[]
   forbiddenPaths: readonly string[]
@@ -34,6 +42,18 @@ export type DaemonApi = {
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
   deliver(op: QueuedOp): Promise<Delivery>
+  /** Edition capabilities; null when the API is unreachable or too old. */
+  capabilities?(): Promise<RuntimeCapabilities | null>
+  /** The organization's `transcriptCapture` feature flag. */
+  transcriptCaptureEnabled?(): Promise<boolean>
+  /** The project's transcript capture policy (`off`, `metadata-only`, …). */
+  capturePolicy?(projectId: string): Promise<string | null>
+  /** Long-polls the hosted command channel (only when `remoteContinue`). */
+  commands?(
+    hostId: string,
+    signal: AbortSignal
+  ): Promise<DaemonCommand[] | null>
+  ackCommand?(commandId: string): Promise<boolean>
 }
 
 export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
@@ -47,6 +67,42 @@ export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
     },
     async briefScope(briefId) {
       return (await http.brief(briefId, read())).data
+    },
+    async capabilities() {
+      return (
+        await http.get<RuntimeCapabilities>(
+          '/delivery/runtime-capabilities',
+          read()
+        )
+      ).data
+    },
+    async transcriptCaptureEnabled() {
+      const result = await http.get<{
+        features?: { transcriptCapture?: boolean }
+      }>('/agent-configuration', read())
+      return result.data?.features?.transcriptCapture === true
+    },
+    async capturePolicy(projectId) {
+      const result = await http.get<{ transcriptCapture?: string }>(
+        `/delivery/agent-artifacts/projects/${encodeURIComponent(projectId)}/policy`,
+        read()
+      )
+      return result.data?.transcriptCapture ?? null
+    },
+    async commands(hostId, signal) {
+      const result = await http.get<{ data: DaemonCommand[] }>(
+        `/delivery/daemon/commands?hostId=${encodeURIComponent(hostId)}`,
+        signal
+      )
+      return result.data?.data ?? null
+    },
+    async ackCommand(commandId) {
+      const result = await http.post(
+        `/delivery/daemon/commands/${encodeURIComponent(commandId)}/ack`,
+        {},
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      return !result.error
     },
     async deliver(op) {
       const path =

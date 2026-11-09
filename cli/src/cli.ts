@@ -36,6 +36,8 @@ import {
 import { ensureDaemon } from '@876/projects/agent-daemon'
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
 import type { DelegationRole } from '@876/projects'
+import { commandResume } from './daemon/resume-command.js'
+import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
 import { daemonEntryOf } from './daemon/hook.js'
 import { buildNativeWorkerCommand } from './native-worker-command.js'
@@ -327,7 +329,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -337,6 +339,9 @@ function usage(out: CliOutput): number {
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 profiles <list|add|remove|check>')
+  out.log(
+    '       eight76 t3 connect --url <environment url> --pairing-code <code>'
+  )
   out.log(
     '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
@@ -426,8 +431,17 @@ export async function commandProfiles(
     const minMemoryMbRaw = flagValue(rest, '--min-memory-mb')
     const maxRuntimeMsRaw = flagValue(rest, '--max-runtime-ms')
 
-    if (!harness || !model) {
-      out.log('Error: --harness and --model are required.')
+    const runtime = flagValue(rest, '--runtime')
+    const environmentUrl = flagValue(rest, '--environment-url')
+    const providerInstanceId = flagValue(rest, '--provider-instance')
+    const workspaceStrategy = flagValue(rest, '--workspace-strategy')
+    const isT3 = runtime === 't3'
+    if (isT3 ? !environmentUrl : !harness || !model) {
+      out.log(
+        isT3
+          ? 'Error: --environment-url is required for --runtime t3.'
+          : 'Error: --harness and --model are required.'
+      )
       return 1
     }
 
@@ -449,8 +463,15 @@ export async function commandProfiles(
     const profileArgs = argsRaw ? argsRaw.split(' ').filter(Boolean) : undefined
 
     const entry: LaunchProfileEntry = {
-      harness: harness as HarnessId,
-      model,
+      harness: (harness ?? 't3') as HarnessId,
+      model: model ?? 'default',
+      ...(isT3 ? { runtime: 't3' as const, environmentUrl } : {}),
+      ...(providerInstanceId ? { providerInstanceId } : {}),
+      ...(workspaceStrategy === 'worktree' ||
+      workspaceStrategy === 'existing_worktree' ||
+      workspaceStrategy === 'root'
+        ? { workspaceStrategy }
+        : {}),
       ...(effort ? { effort } : {}),
       ...(account ? { account } : {}),
       ...(access === 'standard' || access === 'trusted' ? { access } : {}),
@@ -803,6 +824,45 @@ export async function runCli(
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
     )
+  }
+  if (group === 'resume')
+    return commandResume(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  if (group === 't3') {
+    if (command !== 'connect') {
+      out.log(
+        'Usage: eight76 t3 connect --url <environment url> --pairing-code <code>'
+      )
+      return 1
+    }
+    const args = rest.filter((a): a is string => a !== undefined)
+    const url = flagValue(args, '--url')
+    const pairingCode = flagValue(args, '--pairing-code')
+    if (!url || !pairingCode) {
+      out.log(
+        'Usage: eight76 t3 connect --url <environment url> --pairing-code <code>'
+      )
+      return 1
+    }
+    try {
+      const { expiresAt } = await connectT3({
+        homeDir: env.homeDir,
+        environmentUrl: url,
+        pairingCode,
+      })
+      out.log(
+        `Connected to T3 Code at ${url}. The token expires ${new Date(expiresAt * 1000).toISOString()}; T3 cannot refresh it, so pair again then.`
+      )
+      return 0
+    } catch (error) {
+      out.log(
+        `Could not connect to T3 Code at ${url}: ${error instanceof Error ? error.message : String(error)}`
+      )
+      return 1
+    }
   }
   if (group === 'delegate') {
     return commandDelegate(

@@ -9,18 +9,29 @@ import {
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 
-export const launchProfileEntrySchema = z.strictObject({
-  harness: z.string().min(1) as z.ZodType<HarnessId>,
-  account: z.string().trim().min(1).optional(),
-  model: z.string().trim().min(1),
-  effort: z.string().trim().min(1).optional(),
-  access: z.enum(['standard', 'trusted']).optional(),
-  env: z.record(z.string().min(1), z.string()).optional(),
-  args: z.array(z.string()).optional(),
-  minMemoryMb: z.number().int().positive().optional(),
-  authCheck: z.array(z.string()).optional(),
-  maxRuntimeMs: z.number().int().positive().optional(),
-})
+export const launchProfileEntrySchema = z
+  .strictObject({
+    runtime: z.enum(['process', 't3']).optional(),
+    environmentUrl: z.string().trim().url().optional(),
+    providerInstanceId: z.string().trim().min(1).optional(),
+    workspaceStrategy: z
+      .enum(['worktree', 'existing_worktree', 'root'])
+      .optional(),
+    harness: z.string().min(1) as z.ZodType<HarnessId>,
+    account: z.string().trim().min(1).optional(),
+    model: z.string().trim().min(1),
+    effort: z.string().trim().min(1).optional(),
+    access: z.enum(['standard', 'trusted']).optional(),
+    env: z.record(z.string().min(1), z.string()).optional(),
+    args: z.array(z.string()).optional(),
+    minMemoryMb: z.number().int().positive().optional(),
+    authCheck: z.array(z.string()).optional(),
+    maxRuntimeMs: z.number().int().positive().optional(),
+  })
+  .refine((entry) => entry.runtime !== 't3' || entry.environmentUrl, {
+    message: 'A t3 profile needs environmentUrl.',
+    path: ['environmentUrl'],
+  })
 export type LaunchProfileEntry = z.infer<typeof launchProfileEntrySchema>
 
 export const launchProfilesConfigSchema = z.strictObject({

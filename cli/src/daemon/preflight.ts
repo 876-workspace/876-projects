@@ -440,6 +440,8 @@ export async function runPreflight(
   options: RunPreflightOptions
 ): Promise<PreflightResult> {
   const profile = options.profile
+  // T3 profiles launch no local harness; T3 credentials are checked at launch.
+  if (profile.runtime === 't3') return { ok: true }
   const profileName = options.profileName ?? profile.harness
   const cwd = options.cwd ?? process.cwd()
   const host = options.env ?? hostEnvironmentFromProcess()

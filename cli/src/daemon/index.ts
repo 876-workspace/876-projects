@@ -12,7 +12,10 @@ import {
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
+import { startCommandChannel, resumeLauncher } from './command-channel.js'
+import { createSessionArtifacts } from './session-artifacts.js'
 import { Engine, type EngineOptions } from './engine.js'
+import { cancelT3Delegation } from './runtimes/t3.js'
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
@@ -126,6 +129,10 @@ export async function runDaemon(
     outbox,
     api,
     log: (message) => void log(message),
+    sessionArtifacts: createSessionArtifacts({
+      homeDir: options.homeDir,
+      api,
+    }),
     timing: options.timing,
     readMeminfo: options.readMeminfo,
     onManagedExit: async (entry, classification, outputTail) => {
@@ -141,8 +148,20 @@ export async function runDaemon(
     },
   })
   let finish!: () => void
+  const commandChannel = startCommandChannel({
+    api,
+    hostId,
+    log: (message) => void log(message),
+    launchResume: resumeLauncher(async (executionId) => {
+      const session = await api()?.session(executionId)
+      const resume = session?.runtime?.metadata?.resume as
+        { cwd: string; command: string[] } | undefined
+      return resume ? { ...resume, parent: session?.parentId } : null
+    }),
+  })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   const stop = async () => {
+    commandChannel.stop()
     running.stop()
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await rm(paths.socket, { force: true })
@@ -192,7 +211,9 @@ export async function runDaemon(
       })
     },
     cancel: async (params) => ({
-      cancelled: await running.cancel(params.executionId, params.reason),
+      cancelled:
+        (await running.cancel(params.executionId, params.reason)) ||
+        (await cancelT3Delegation(params.executionId)),
     }),
     children: async (params) => ({
       children: await running.childrenOf(params),

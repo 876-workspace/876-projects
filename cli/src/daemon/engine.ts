@@ -9,7 +9,7 @@ import type {
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { parseNativeRef, removePidEntry } from '@876/projects/agent-lineage'
 
-import type { ExecutionReport } from '@876/projects'
+import type { AgentSession, ExecutionReport } from '@876/projects'
 
 import {
   ADMISSION_RECHECK_MS,
@@ -89,6 +89,11 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  /** Resume and transcript facts for the terminal runtime update. */
+  sessionArtifacts?: (
+    entry: Entry,
+    session: AgentSession | null
+  ) => Promise<Record<string, unknown> | null>
   onManagedExit?: (
     entry: Entry,
     classification: ExitClassification,
@@ -663,6 +668,9 @@ export class Engine {
           }
         )
       }
+      const artifacts = await this.options
+        .sessionArtifacts?.(entry, session)
+        .catch(() => null)
       await outbox.enqueue(
         `ru:${executionId}:${classification.runtimeStatus}`,
         executionId,
@@ -675,6 +683,9 @@ export class Engine {
             endReason: classification.endReason,
             endDetail: classification.endDetail,
             scopeViolations: [...scope.outsideScope, ...scope.forbidden],
+            ...(artifacts && Object.keys(artifacts).length > 0
+              ? { metadata: artifacts }
+              : {}),
           },
         }
       )

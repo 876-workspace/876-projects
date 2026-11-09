@@ -45,6 +45,7 @@ import {
   type TargetSpec,
 } from './profiles.js'
 import { parseQuotaReset } from './quota.js'
+import { startT3Delegation } from './runtimes/t3.js'
 
 const DEFAULT_TTL_SECONDS = 7200
 
@@ -252,6 +253,47 @@ export async function startDelegation(
     )
   }
   const { profileName, profile, suspended } = resolved
+
+  if (profile.runtime === 't3') {
+    // T3 owns the thread: no local process, preflight or delegation token.
+    const [first, ...rest] = buildWorkerPreamble({
+      brief,
+      cwd,
+      continuationNote: execution.continuationNote,
+    }).split('\n')
+    const started = await startT3Delegation({
+      executionId,
+      organizationId,
+      projects,
+      homeDir: options.homeDir,
+      environmentUrl: profile.environmentUrl!,
+      prompt: [first, `876 brief: ${brief.id}`, ...rest].join('\n'),
+      providerInstanceId: profile.providerInstanceId,
+      model: profile.model === 'default' ? undefined : profile.model,
+      workspaceStrategy: profile.workspaceStrategy,
+      parentExecutionId: execution.parentExecutionId,
+      now: options.now ? () => options.now!() * 1000 : undefined,
+      log: options.log,
+    })
+    if (!started.ok)
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          profile: profileName,
+          ...(started.code ? { code: started.code } : {}),
+          error: started.error,
+        },
+        started.endReason
+      )
+    return {
+      ok: true,
+      executionId,
+      profile: profileName,
+      state: 'running',
+      warnings,
+    }
+  }
 
   const suspendedRoutes = (
     await projects.delivery.routeHealth.list(organizationId, { active: true })
