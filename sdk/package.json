@@ -118,6 +118,12 @@
       "import": "./dist/preferences/index.js",
       "default": "./dist/preferences/index.js"
     },
+    "./agent-features": {
+      "projects-source": "./src/agent-features.ts",
+      "types": "./dist/agent-features.d.ts",
+      "import": "./dist/agent-features.js",
+      "default": "./dist/agent-features.js"
+    },
     "./document-quality": {
       "projects-source": "./src/document-quality.ts",
       "types": "./dist/document-quality.d.ts",

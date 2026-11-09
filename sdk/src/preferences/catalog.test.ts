@@ -56,6 +56,12 @@ describe('PREFERENCE_CATALOG', () => {
       'usage.caution',
       'usage.budget',
       'liveView.include',
+      'agents.feature.codex-goals',
+      'agents.feature.codex-goals.personal',
+      'agents.feature.claude-workflow',
+      'agents.feature.claude-workflow.personal',
+      'agents.feature.claude-cloud-review',
+      'agents.feature.claude-cloud-review.personal',
     ]
     expect(PREFERENCE_CATALOG.map((d) => d.key)).toEqual(expected)
   })

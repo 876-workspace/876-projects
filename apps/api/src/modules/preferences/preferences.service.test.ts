@@ -116,7 +116,7 @@ describe('preferences service', () => {
     )
   })
   it('ships the catalog', () => {
-    expect(preferenceDefinitions).toHaveLength(22)
+    expect(preferenceDefinitions).toHaveLength(28)
   })
   it('rejects unknown keys', async () => {
     const r = await service.set('o1', 'nope', org('a'), service_, defs)
@@ -341,7 +341,7 @@ describe('preferences service', () => {
   })
   it('lists the definitions with a JSON schema', () => {
     const all = service.definitions()
-    expect(all).toHaveLength(22)
+    expect(all).toHaveLength(28)
     for (const d of all)
       expect(d.jsonSchema === null || typeof d.jsonSchema === 'object').toBe(
         true

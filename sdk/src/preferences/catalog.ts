@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  AGENT_FEATURES,
+  featurePersonalKey,
+  featurePolicyKey,
+} from '../agent-features.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 const words = (value: string) => value.replaceAll('-', ' ')
@@ -350,4 +355,30 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     enforced: false,
     agentVisible: false,
   }),
+  ...AGENT_FEATURES.flatMap((feature) => [
+    definePreference({
+      key: featurePolicyKey(feature.key),
+      group: 'delegation',
+      label: feature.label,
+      description: `${feature.description} Allow: agents may use it. Ask: agents ask first. Disable: agents never use it.`,
+      scopes: ['organization', 'team', 'project'],
+      schema: z.enum(['allow', 'ask', 'disable']),
+      default: feature.defaultPolicy,
+      enforced: true,
+      agentVisible: true,
+      agentLabel: feature.label.toLowerCase(),
+      display: (value) => value,
+    }),
+    definePreference({
+      key: featurePersonalKey(feature.key),
+      group: 'delegation',
+      label: `${feature.label} (personal)`,
+      description: `Your own choice for ${feature.label}, within what your organization allows. Inherit: follow the organization.`,
+      scopes: ['user'],
+      schema: z.enum(['inherit', 'allow', 'ask', 'disable']),
+      default: 'inherit',
+      enforced: true,
+      agentVisible: false,
+    }),
+  ]),
 ]

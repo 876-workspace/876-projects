@@ -35,6 +35,7 @@
     "./portal",
     "./post-display-title",
     "./preferences",
+    "./agent-features",
     "./product",
     "./project-execution",
     "./project-identity",
