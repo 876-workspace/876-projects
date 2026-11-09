@@ -1270,6 +1270,52 @@ export async function updateDecision(
   return row as DecisionRow
 }
 
+export type DecisionRevisionRow = {
+  id: string
+  tenantId: string
+  decisionId: string
+  revision: number
+  title: string
+  decisionMarkdown: string
+  rationaleMarkdown: string
+  contextMarkdown: string
+  alternatives: unknown
+  consequencesMarkdown: string
+  verificationMarkdown: string
+  note: string | null
+  createdByUserId: string | null
+  createdByExecutionId: string | null
+  createdAt: bigint
+}
+
+export async function listDecisionRevisions(
+  tenantId: string,
+  decisionId: string
+): Promise<DecisionRevisionRow[]> {
+  const rows = await prisma.decisionRevision.findMany({
+    where: { tenantId, decisionId },
+    orderBy: { revision: 'desc' },
+  })
+  return rows as DecisionRevisionRow[]
+}
+
+export async function listProjectDecisionsWithReferences(
+  tenantId: string,
+  projectId: string
+): Promise<(DecisionRow & { references: DecisionReferenceRow[] })[]> {
+  const rows = await prisma.decision.findMany({
+    where: { tenantId, projectId },
+    include: {
+      references: true,
+      plan: {
+        select: { key: true },
+      },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows as (DecisionRow & { references: DecisionReferenceRow[] })[]
+}
+
 export type DecisionReferenceRow = {
   id: string
   tenantId: string

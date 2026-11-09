@@ -12,6 +12,10 @@ import {
   projectMemberSchema,
   projectSchema,
   tenantSchema,
+  decisionRevisionSchema,
+  decisionHistorySchema,
+  decisionImpactSchema,
+  decisionCheckSchema,
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
   PROJECT_HEALTHS,
@@ -422,5 +426,147 @@ describe('labelSchema groups', () => {
   it('keeps group membership', () => {
     const parsed = labelSchema.parse({ ...base, parentId: 'lbl_g' })
     expect(parsed.parentId).toBe('lbl_g')
+  })
+})
+
+describe('decision schemas (04d)', () => {
+  const sampleRevision = {
+    object: 'projects.decision-revision' as const,
+    id: 'rev_1',
+    decisionId: 'dec_1',
+    revision: 1,
+    title: 'Use PostgreSQL',
+    decisionMarkdown: 'We use PostgreSQL.',
+    rationaleMarkdown: 'Because it is reliable.',
+    contextMarkdown: 'Storage discussion.',
+    alternatives: [{ option: 'MySQL', reason: 'Less feature rich' }],
+    consequencesMarkdown: 'Good relational model.',
+    verificationMarkdown: 'Ran test suite.',
+    note: 'Initial revision',
+    createdByUserId: 'usr_1',
+    createdByExecutionId: null,
+    createdAt: 1700000000,
+  }
+
+  const sampleDecision = {
+    object: 'projects.decision' as const,
+    id: 'dec_1',
+    tenantId: 'ten_abc',
+    runId: null,
+    planId: 'plan_1',
+    phaseId: null,
+    stepId: null,
+    title: 'Use PostgreSQL',
+    kind: 'decision' as const,
+    createdByUserId: 'usr_1',
+    createdByExecutionId: null,
+    decisionMarkdown: 'We use PostgreSQL.',
+    rationaleMarkdown: 'Because it is reliable.',
+    status: 'accepted' as const,
+    supersededById: null,
+    projectId: 'prj_1',
+    number: 1,
+    displayId: 'D01',
+    planKey: 'PLAN-A',
+    contextMarkdown: '',
+    alternatives: [],
+    consequencesMarkdown: '',
+    verificationMarkdown: '',
+    decidedAt: 1700000000,
+    decidedByUserId: 'usr_1',
+    decidedByExecutionId: null,
+    provenance: 'native' as const,
+    sourceRef: null,
+    currentRevision: 1,
+    createdAt: 1700000000,
+    updatedAt: 1700000000,
+  }
+
+  it('validates decisionRevisionSchema', () => {
+    const parsed = decisionRevisionSchema.parse(sampleRevision)
+    expect(parsed.id).toBe('rev_1')
+    expect(parsed.revision).toBe(1)
+  })
+
+  it('validates decisionHistorySchema', () => {
+    const parsed = decisionHistorySchema.parse({
+      revisions: [sampleRevision],
+      supersedes: [],
+      supersededBy: sampleDecision,
+    })
+    expect(parsed.revisions.length).toBe(1)
+    expect(parsed.supersededBy?.id).toBe('dec_1')
+  })
+
+  it('validates decisionImpactSchema', () => {
+    const parsed = decisionImpactSchema.parse({
+      decisionId: 'dec_1',
+      docs: [
+        {
+          type: 'doc',
+          id: 'doc_1',
+          label: 'Storage Guide',
+          status: 'active',
+          relation: 'governs',
+        },
+      ],
+      briefs: [],
+      issues: [
+        {
+          type: 'issue',
+          id: 'iss_1',
+          label: 'ENG-1 Database setup',
+          status: 'in-progress',
+          relation: 'implements',
+        },
+      ],
+      goals: [],
+      plans: [],
+      phases: [],
+      softwareEntities: [],
+      codePaths: [
+        {
+          type: 'code-path',
+          id: 'repo_1:src/db.ts',
+          label: 'src/db.ts',
+          status: null,
+          relation: 'implements',
+        },
+      ],
+      pullRequests: [],
+      conflicts: [
+        {
+          type: 'decision',
+          id: 'dec_2',
+          label: 'Use MySQL',
+          status: 'accepted',
+          relation: 'conflicts-with',
+        },
+      ],
+    })
+    expect(parsed.decisionId).toBe('dec_1')
+    expect(parsed.docs.length).toBe(1)
+    expect(parsed.issues.length).toBe(1)
+    expect(parsed.codePaths.length).toBe(1)
+    expect(parsed.conflicts.length).toBe(1)
+  })
+
+  it('validates decisionCheckSchema', () => {
+    const codes = [
+      'conflicting-accepted',
+      'supersede-chain-broken',
+      'superseded-without-successor',
+      'dangling-reference',
+      'duplicate-source',
+    ] as const
+
+    for (const code of codes) {
+      const parsed = decisionCheckSchema.parse({
+        code,
+        decisionId: 'dec_1',
+        detail: `Detail for ${code}`,
+      })
+      expect(parsed.code).toBe(code)
+    }
   })
 })

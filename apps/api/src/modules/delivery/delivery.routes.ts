@@ -363,6 +363,11 @@ export function createDeliveryRouter(): Router {
     controller.claimPlanCoordinator
   )
   router.get(
+    '/delivery/projects/:projectId/decisions/checks',
+    [requireInternalKey, requireModules('delivery')],
+    controller.decisionChecks
+  )
+  router.get(
     '/delivery/projects/:projectId/decisions',
     [requireInternalKey, requireModules('delivery')],
     controller.listProjectDecisions
@@ -376,6 +381,16 @@ export function createDeliveryRouter(): Router {
     '/delivery/decisions/:decisionId',
     [requireInternalKey, requireModules('delivery')],
     controller.updateDecision
+  )
+  router.get(
+    '/delivery/decisions/:decisionId/revisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.decisionHistory
+  )
+  router.get(
+    '/delivery/decisions/:decisionId/impact',
+    [requireInternalKey, requireModules('delivery')],
+    controller.decisionImpact
   )
   router.get(
     '/delivery/decisions/:decisionId/references',

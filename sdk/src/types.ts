@@ -4888,6 +4888,69 @@ export type DecisionReferenceRemove = z.infer<
 export type DecisionReferences = z.infer<typeof decisionReferencesSchema>
 export type AppliedDecision = z.infer<typeof appliedDecisionSchema>
 
+export const decisionRevisionSchema = z.object({
+  object: z.literal('projects.decision-revision'),
+  id: z.string(),
+  decisionId: z.string(),
+  revision: z.number().int(),
+  title: z.string(),
+  decisionMarkdown: z.string(),
+  rationaleMarkdown: z.string(),
+  contextMarkdown: z.string(),
+  alternatives: decisionAlternativesSchema,
+  consequencesMarkdown: z.string(),
+  verificationMarkdown: z.string(),
+  note: z.string().nullable(),
+  createdByUserId: z.string().nullable(),
+  createdByExecutionId: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type DecisionRevision = z.infer<typeof decisionRevisionSchema>
+
+export const decisionHistorySchema = z.object({
+  revisions: z.array(decisionRevisionSchema),
+  supersedes: z.array(decisionSchema),
+  supersededBy: decisionSchema.nullable(),
+})
+export type DecisionHistory = z.infer<typeof decisionHistorySchema>
+
+const impactItem = z.object({
+  type: decisionTargetTypeSchema,
+  id: z.string(),
+  label: z.string(),
+  status: z.string().nullable(),
+  relation: decisionRelationSchema,
+})
+export type ImpactItem = z.infer<typeof impactItem>
+
+export const decisionImpactSchema = z.object({
+  decisionId: z.string(),
+  docs: z.array(impactItem),
+  briefs: z.array(impactItem),
+  issues: z.array(impactItem),
+  goals: z.array(impactItem),
+  plans: z.array(impactItem),
+  phases: z.array(impactItem),
+  softwareEntities: z.array(impactItem),
+  codePaths: z.array(impactItem),
+  pullRequests: z.array(impactItem),
+  conflicts: z.array(impactItem),
+})
+export type DecisionImpact = z.infer<typeof decisionImpactSchema>
+
+export const decisionCheckSchema = z.object({
+  code: z.enum([
+    'conflicting-accepted',
+    'supersede-chain-broken',
+    'superseded-without-successor',
+    'dangling-reference',
+    'duplicate-source',
+  ]),
+  decisionId: z.string(),
+  detail: z.string(),
+})
+export type DecisionCheck = z.infer<typeof decisionCheckSchema>
+
 export const executionSchema = z.object({
   taskId: z.string().nullable().optional(),
   object: z.literal('projects.execution'),

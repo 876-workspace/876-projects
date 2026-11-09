@@ -43,6 +43,7 @@ import * as managedDelegationService from './delivery.managed-delegation-service
 import * as routeHealthService from './delivery.route-health-service.js'
 import * as noticeService from './delivery.notice-service.js'
 import * as decisionReferencesService from './delivery.decision-references.js'
+import * as decisionInsightsService from './delivery.decision-insights.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -942,6 +943,39 @@ export async function listTargetDecisionReferences(
   return sendProjectsResult(
     res,
     await decisionReferencesService.listForTarget(params.organizationId, query)
+  )
+}
+
+export async function decisionHistory(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionInsightsService.decisionHistory(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function decisionImpact(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionInsightsService.decisionImpact(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function decisionChecks(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionInsightsService.decisionChecks(
+      params.organizationId,
+      params.projectId
+    )
   )
 }
 
