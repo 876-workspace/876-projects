@@ -15,7 +15,7 @@
 plans/preferences-and-planning-records/
 ├── plan.md            ← this file: architecture, contracts, decisions index, phases
 ├── runbook.md         ← who runs what, in which order, what runs in parallel, launch prompts, review protocol, status
-├── decisions/         ← D01–D18, one file per decision (index in §4)
+├── decisions/         ← D01–D19, one file per decision (index in §4)
 ├── guidance/          ← every agent-facing text of this run, written by the orchestrator (Phase 00, D17)
 ├── briefs/            ← 00-shared-rules.md, phase briefs NN-slug.md, child briefs NNa-slug.md
 ├── reports/           ← <brief file stem>-report.md, written by workers (and 00 by the orchestrator)
@@ -116,6 +116,7 @@ The user supplied four Codex documents. They agree with this plan on the main sh
 | [D15](decisions/D15-model-guidance-is-cloud-only.md)                   | Model-specific guidance is a Cloud feature behind the `modelGuidance` runtime capability. Community reports it off and refuses it.                                 |
 | [D16](decisions/D16-run-structure-and-attribution.md)                  | One delivery = Plan + Run; phases = PlanPhases/RunSteps; assignments = Briefs; every agent session = Execution with model identity; files = per-Execution changes. |
 | [D17](decisions/D17-orchestrator-writes-agent-text-runbooks-naming.md) | The orchestrator writes all agent-facing text. Every delegated run has a runbook and shared rules. File and display naming is fixed.                               |
+| [D19](decisions/D19-reviews-findings-corrections.md) | Execution Reviews, Review Findings and Corrections (typed RunTask) record and measure the quality of agent work with no extra AI usage. |
 | [D18](decisions/D18-edition-feature-map.md)                            | One typed edition feature map (shared / community-only / cloud-only) is the source agents and code read; a test keeps it honest.                                   |
 
 ## 5. Principles
@@ -394,6 +395,7 @@ Every phase has a phase brief (`briefs/NN-slug.md`, the source of truth for desi
 | 10  | `10-decisions-docs-software.md`    | Decisions ↔ Progressive Docs staleness and `docs_check`; software entity governing decisions (D14)                                                                                                                   | 3    | 04             | M    | written before Wave 3                                                                       |
 | 12  | `12-ui.md`                         | Settings pages from definitions; decision chips, hover cards, blocks, record page, log, backlinks, impact view; outlines; S/M/L badges; live view filter; Run titles in UI                                           | 3    | 01, 04, 05, 09 | L    | written before Wave 3                                                                       |
 | 16  | `16-profiles-and-edition-locks.md` | Preference profiles applied at organization creation, the `edition` lock source (`preferenceDefaults` provider capability), and the `preferenceDefinitions` extension slot for Cloud modules (moved out of Phase 01) | 3    | 01             | M    | written before Wave 3                                                                       |
+| 17  | `17-reviews-findings-corrections.md` | Execution Reviews, Review Findings, Corrections as typed RunTasks, remediation history, `execution_review_submit`, importer support, model-quality queries, UI, guidance suggestions (D19) | 4 | 04, 05, 08, 09, 12 | L | 17a–17h, written before Wave 4 |
 | 15  | (orchestrator)                     | Install-check of every agent-facing text, docs (`docs/architecture/projects-preferences.md`, domain model, MCP agent guide), final report, Cloud follow-up spec                                                      | 3    | all            | M    | —                                                                                           |
 
 Numbering is by subject, not order of execution; waves give the order (runbook §2).

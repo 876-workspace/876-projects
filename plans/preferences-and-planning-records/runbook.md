@@ -74,6 +74,8 @@ One writer per working tree at a time. Run the briefs of a wave in this order; e
 | 11 | 12c | Gemini | |
 | 12 | 15 | orchestrator | docs, install check, final report, Cloud follow-up spec |
 
+**Wave 4** (Phase 17, D19; child briefs written by the orchestrator right before the wave): 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h, all Gemini on any agy account, one writer at a time. Reviews of each use the findings format in §4.
+
 Sonnet briefs overall: 01c, 02b, 04a, 06b, 08a, 12b.
 
 ## 3. Launch
@@ -114,12 +116,17 @@ For every report (the watcher in §6 announces it):
    - small → fix them yourself;
    - non-critical but not small → agy fixer continuation;
    - critical (security, edition boundary, data, wrong contract) → Sonnet subagent continuation.
-5. Append to the report:
+5. Record every defect as a finding **before** any fix is delegated. Fixes are delegated to Gemini (any agy account) only against a recorded finding and its required fix; a Sonnet subagent takes a fix only for a critical finding. Append to the report:
 
 ```markdown
 ## Orchestrator review (attempt N)
 
 Verdict: accepted | accepted with fixes | needs continuation
+### Findings
+F01 — title · severity (critical|major|minor|suggestion) · category · cause (implementation|brief_ambiguity|environment|preexisting|review_error|unknown)
+Evidence: file:line or command. Required fix: …
+### Corrections
+C01 — addresses F01 · worker (harness/model/effort) · status planned|done|verified
 Fixes: …
 Checks: command — result — observed
 Notes for later briefs: …
@@ -179,6 +186,15 @@ Notes for later briefs: …
 | 12b | Sonnet |  |  |  |  |  |
 | 12c | agy2 |  |  |  |  |  |
 | 15 | orchestrator |  |  |  |  |  |
+
+| 17a | agy |  |  |  |  |  |
+| 17b | agy |  |  |  |  |  |
+| 17c | agy |  |  |  |  |  |
+| 17d | agy |  |  |  |  |  |
+| 17e | agy |  |  |  |  |  |
+| 17f | agy |  |  |  |  |  |
+| 17g | agy |  |  |  |  |  |
+| 17h | agy |  |  |  |  |  |
 
 Add one row per further attempt (fixes are new attempts on the same brief).
 

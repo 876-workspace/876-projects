@@ -23,6 +23,7 @@ Several guides can apply to one model, and agents receive all of them, broad to 
   - `Copy every text marked agent-facing exactly, character for character.`
   - `If a file or function the Brief names does not exist or differs, stop that step and report it; do not invent a replacement.`
   - `Run the Brief's tests before you report, and report each as observed or not run.`
+  - `Test every branch you add: error paths, omitted optional arguments, filtered-out items and ordering. Assert exact values, never only that something is present, and never build an expected value from the constant under test.`
 
 Body (Markdown), shown by `guidance_get`:
 
@@ -36,6 +37,7 @@ You are fast and capable on well-specified, bounded work. Follow the Brief liter
 - Copy every text marked agent-facing exactly, character for character.
 - If a file or function the Brief names does not exist or differs, stop that step and report it; do not invent a replacement.
 - Run the Brief's tests before you report, and report each as observed or not run.
+- Test every branch you add: error paths, omitted optional arguments, filtered-out items and ordering. Assert exact values, never only that something is present, and never build an expected value from the constant under test.
 
 For orchestrators: give Gemini Flash small Briefs. Name every file and function, give exact code shapes and text, and end every step with a command that proves it done.
 ```
