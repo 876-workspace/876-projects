@@ -1,0 +1,215 @@
+import type { RuntimeCapabilities } from '../delivery-capabilities.js'
+
+export type EditionAvailability = 'shared' | 'community-only' | 'cloud-only'
+
+export type EditionGate =
+  | { kind: 'none'; note?: string }
+  | { kind: 'module'; module: string }
+  | {
+      kind: 'capability'
+      capability: Exclude<keyof RuntimeCapabilities, 'traceRetentionDays'>
+    }
+  | { kind: 'provider'; provider: string; value: string; note?: string }
+
+export type EditionFeature = {
+  key: string
+  availability: EditionAvailability
+  gate: EditionGate
+  owner: string
+  summary: string
+}
+
+/** Single source for edition placement (D18). Keep equal to docs/architecture/editions-feature-map.md. */
+export const EDITION_FEATURES: readonly EditionFeature[] = [
+  {
+    key: 'work-tracking',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/issues',
+    summary:
+      'Projects, Issues, Teams, Goals, Cycles, Calendar, Initiatives, Triage, Custom Data.',
+  },
+  {
+    key: 'delivery',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'delivery' },
+    owner: 'apps/api/src/modules/delivery',
+    summary:
+      'Plans, Runs, Briefs, Executions, Reports, Decisions, delegation and the agent daemon.',
+  },
+  {
+    key: 'guidance',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/guidance',
+    summary: 'Versioned server guidance with scopes, locks, canary and stable.',
+  },
+  {
+    key: 'harness-guidance',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/guidance',
+    summary:
+      'Guidance targeted at a harness (harness-guide), including the Codex goal block.',
+  },
+  {
+    key: 'preferences',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/preferences',
+    summary: 'Typed organization, team, project and personal settings.',
+  },
+  {
+    key: 'documentation',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary: 'Progressive Docs.',
+  },
+  {
+    key: 'reports',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'reports' },
+    owner: 'apps/api/src/modules/reports',
+    summary: 'Non-financial reports.',
+  },
+  {
+    key: 'automation',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'automation' },
+    owner: 'apps/api/src/modules/automation',
+    summary: 'Workflow automation and notifications.',
+  },
+  {
+    key: 'integrations',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'integrations' },
+    owner: 'apps/api/src/modules/integration',
+    summary: 'GitHub and other integrations.',
+  },
+  {
+    key: 'local-resume',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'cli/src/daemon/resume.ts',
+    summary:
+      'eight76 resume from runtime-binding metadata on the same machine.',
+  },
+  {
+    key: 'model-guidance',
+    availability: 'cloud-only',
+    gate: { kind: 'capability', capability: 'modelGuidance' },
+    owner: 'apps/api/src/modules/guidance',
+    summary:
+      'Guidance targeted at a model or model family (model-guide), managed in Console.',
+  },
+  {
+    key: 'transcript-upload',
+    availability: 'cloud-only',
+    gate: { kind: 'capability', capability: 'transcriptUpload' },
+    owner: 'apps/api/src/modules/agent-capture',
+    summary: 'Uploading agent session transcripts.',
+  },
+  {
+    key: 'remote-continue',
+    availability: 'cloud-only',
+    gate: { kind: 'capability', capability: 'remoteContinue' },
+    owner: 'cli/src/daemon/command-channel.ts',
+    summary:
+      'Continuing a session from the web through the daemon command channel.',
+  },
+  {
+    key: 'cloud-runners',
+    availability: 'cloud-only',
+    gate: { kind: 'capability', capability: 'cloudRunners' },
+    owner: '876 monorepo',
+    summary: 'Agents running on 876 infrastructure.',
+  },
+  {
+    key: 'time-tracking',
+    availability: 'cloud-only',
+    gate: { kind: 'module', module: 'time-tracking' },
+    owner:
+      '876 monorepo (packages/projects-time); Community code still present until editions Phase 12',
+    summary: 'Time entries and timesheets.',
+  },
+  {
+    key: 'project-finance',
+    availability: 'cloud-only',
+    gate: { kind: 'module', module: 'project-finance' },
+    owner:
+      '876 monorepo (packages/projects-finance); Community code still present until editions Phase 12',
+    summary: 'Budgets, rates, project billing, budget variance.',
+  },
+  {
+    key: 'client-portal',
+    availability: 'cloud-only',
+    gate: { kind: 'module', module: 'client-portal' },
+    owner:
+      '876 monorepo (packages/projects-portal); Community code still present until editions Phase 12',
+    summary: 'Client grants and the /portal surface.',
+  },
+  {
+    key: 'console-administration',
+    availability: 'cloud-only',
+    gate: { kind: 'provider', provider: 'identity', value: '876' },
+    owner: '876 monorepo (apps/console)',
+    summary: 'Console app administration, including Server Guidance.',
+  },
+  {
+    key: 'labs',
+    availability: 'cloud-only',
+    gate: { kind: 'none', note: 'hosted guidanceSources entry' },
+    owner: '876 monorepo',
+    summary: 'Opt-in announcements through the guidance sources slot.',
+  },
+  {
+    key: 'local-identity',
+    availability: 'community-only',
+    gate: { kind: 'provider', provider: 'identity', value: 'local' },
+    owner: 'apps/api/src/providers/identity/local.ts',
+    summary: 'Built-in users and sign-in for self-hosting.',
+  },
+  {
+    key: 'oidc-sign-in',
+    availability: 'community-only',
+    gate: {
+      kind: 'provider',
+      provider: 'identity',
+      value: 'local',
+      note: 'with OIDC settings',
+    },
+    owner: 'apps/api/src/providers/identity/oidc.ts',
+    summary: 'Sign-in through an external OpenID Connect provider.',
+  },
+  {
+    key: 'disk-storage',
+    availability: 'community-only',
+    gate: { kind: 'provider', provider: 'storage', value: 'local' },
+    owner: 'apps/api/src/providers/storage',
+    summary: "File storage on the server's disk.",
+  },
+  {
+    key: 'self-host-packaging',
+    availability: 'community-only',
+    gate: { kind: 'none' },
+    owner: 'deploy/, PR #108',
+    summary: 'Docker images and Compose stack.',
+  },
+]
+
+/** The doc's gate column text for a gate. */
+export function formatEditionGate(gate: EditionGate): string {
+  switch (gate.kind) {
+    case 'none':
+      return gate.note ? `none (${gate.note})` : 'none'
+    case 'module':
+      return `module ${gate.module}`
+    case 'capability':
+      return `capability ${gate.capability}`
+    case 'provider':
+      return gate.note
+        ? `provider ${gate.provider}=${gate.value} ${gate.note}`
+        : `provider ${gate.provider}=${gate.value}`
+  }
+}

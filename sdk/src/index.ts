@@ -136,6 +136,7 @@ export {
   briefListSchema,
   runDependencySchema,
   runDependencyListSchema,
+  decisionAlternativesSchema,
   decisionSchema,
   decisionListSchema,
   decisionInboxItemSchema,
@@ -797,3 +798,4 @@ export * from './docs-rules.js'
 export * from './docs-requirements.js'
 export * from './types/docs-units.js'
 export * from './types/docs-init.js'
+export * from './product/editions.js'
