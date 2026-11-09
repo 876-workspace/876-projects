@@ -47,6 +47,7 @@ import {
   type PreflightCode,
   type PreflightResult,
 } from './daemon/preflight.js'
+import { commandGuidance } from './guidance-archive.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -329,7 +330,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3|guidance>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -344,6 +345,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+  )
+  out.log(
+    "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
   )
   return 2
 }
@@ -866,6 +870,13 @@ export async function runCli(
   }
   if (group === 'delegate') {
     return commandDelegate(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'guidance') {
+    return commandGuidance(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)

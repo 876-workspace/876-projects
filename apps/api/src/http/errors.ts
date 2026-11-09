@@ -255,6 +255,11 @@ export const PROJECTS_ERRORS = {
       'The protected Core must remain mandatory with universal applicability.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/guidance-mirrored-not-publishable': {
+    message:
+      'Mirrored repository instructions are archived, not delivered; the repository files are the source.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/capture-not-found': {
     message: 'The capture could not be found.',
     httpStatus: 404 as HttpStatusCode,

@@ -88,7 +88,7 @@ export const guidanceArtifactInputObjectSchema = z
   .object({
     slug: z
       .string()
-      .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
+      .regex(/^[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/)
       .max(160),
     name: z.string().min(1).max(200),
     description: z.string().max(1000),
@@ -421,3 +421,48 @@ export const GUIDANCE_PERMISSIONS = [
   'guidance.publish',
 ] as const
 export type GuidancePermission = (typeof GUIDANCE_PERMISSIONS)[number]
+
+export const instructionArchiveFileSchema = z
+  .object({
+    path: z.string().min(1).max(1024),
+    content: z.string().max(131072),
+  })
+  .strict()
+
+export const instructionArchiveInputSchema = z
+  .object({
+    repositoryId: z.string().min(1).optional(),
+    remoteUrl: z.string().min(1).max(2000).optional(),
+    revision: z.string().min(7).max(64),
+    files: z.array(instructionArchiveFileSchema).max(300),
+  })
+  .strict()
+
+export const instructionArchiveSkippedSchema = z
+  .object({
+    path: z.string(),
+    reason: z.string(),
+  })
+  .loose()
+
+export const instructionArchiveResultSchema = z
+  .object({
+    archived: z.number().int().nonnegative(),
+    updated: z.number().int().nonnegative(),
+    unchanged: z.number().int().nonnegative(),
+    skipped: z.array(instructionArchiveSkippedSchema),
+  })
+  .loose()
+
+export type InstructionArchiveFile = z.infer<
+  typeof instructionArchiveFileSchema
+>
+export type InstructionArchiveInput = z.infer<
+  typeof instructionArchiveInputSchema
+>
+export type InstructionArchiveSkipped = z.infer<
+  typeof instructionArchiveSkippedSchema
+>
+export type InstructionArchiveResult = z.infer<
+  typeof instructionArchiveResultSchema
+>

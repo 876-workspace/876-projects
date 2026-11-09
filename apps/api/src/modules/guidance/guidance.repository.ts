@@ -445,3 +445,29 @@ export async function runProjectId(tenantId: string, runId: string) {
   })
   return run?.projectId
 }
+
+export async function updateSource(
+  id: string,
+  data: {
+    sourceRevision?: string | null
+    sourceChecksum?: string | null
+    sourceSyncedAt?: number | bigint | null
+    sourceRepositoryId?: string | null
+    sourcePath?: string | null
+  }
+) {
+  const at = BigInt(Math.floor(Date.now() / 1000))
+  return prisma.guidanceArtifact.update({
+    where: { id },
+    data: {
+      ...data,
+      sourceSyncedAt:
+        data.sourceSyncedAt !== undefined
+          ? data.sourceSyncedAt === null
+            ? null
+            : BigInt(data.sourceSyncedAt)
+          : undefined,
+      updatedAt: at,
+    },
+  })
+}

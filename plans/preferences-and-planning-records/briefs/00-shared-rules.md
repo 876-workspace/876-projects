@@ -40,6 +40,8 @@ Read this file completely before your brief. Your brief wins where it is more sp
 
 ## 4. Host limits (7 GB RAM, shared with other sessions)
 
+**Run `tsc` only in `mcp`. Never run `tsc`, `pnpm typecheck` or `pnpm exec tsc` in the repository root, `sdk` or `apps/api`: one run used 1.6 GB and took the host to 700 MB free (2026-11-09).**
+
 - **Never** run `tsc --noEmit` for the web root, `apps/api` or `sdk`. It is killed for lack of memory and can take down the user's tunnel. Write "types not checked on this host" for those packages, then re-read your changes for `null`/`undefined` mismatches, BigInt vs number, and missing `await`.
 - Allowed typechecks, one at a time:
   - MCP: `cd /root/projects/876-projects/mcp && NODE_OPTIONS=--max-old-space-size=2400 node ../node_modules/typescript/bin/tsc --noEmit`

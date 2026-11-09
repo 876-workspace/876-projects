@@ -557,6 +557,9 @@ export async function release(
     scope.scopeId
   )
   if (!artifact) return getError('projects/guidance-not-found')
+  if (artifact.sourceMode === 'mirrored') {
+    return getError('projects/guidance-mirrored-not-publishable')
+  }
   const result = await repository.release(
     artifact.id,
     input.revisionId,

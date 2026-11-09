@@ -7,10 +7,12 @@ import {
   guidanceRevisionSchema,
   guidanceResolveResultSchema,
   guidanceVersionSchema,
+  instructionArchiveResultSchema,
   type GuidanceResolveInput,
   type GuidanceArtifact,
   type GuidanceArtifactInput,
   type GuidanceRevisionInput,
+  type InstructionArchiveInput,
 } from '../types/guidance.js'
 import {
   guidanceDeliverResultSchema,
@@ -99,6 +101,23 @@ export function createGuidanceResource(runtime: Runtime) {
           signal: options.signal,
         },
         guidanceVersionSchema
+      )
+    },
+    archiveInstructions(
+      org: string,
+      projectId: string,
+      body: InstructionArchiveInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/guidance/instruction-archive/${encodeURIComponent(projectId)}`,
+          body,
+          signal: options.signal,
+        },
+        instructionArchiveResultSchema
       )
     },
   }

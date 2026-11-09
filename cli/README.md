@@ -16,6 +16,7 @@ eight76 mcp sync
 eight76 mcp ensure codex
 eight76 resume <executionId> [--print]
 eight76 t3 connect --url <environment url> --pairing-code <code>
+eight76 guidance import-repo --project <id|key> [--repo <path>]
 ```
 
 `connect` is the one-step setup: it discovers the authorization server at
@@ -219,6 +220,12 @@ const detections = await discoverHarnesses(hostEnvironmentFromProcess())
 
 `CANONICAL_PROJECTS_MCP` is the 876-owned source of truth for the Projects
 MCP registration; adapters translate it into each harness's native format.
+
+## Instruction archive
+
+`eight76 guidance import-repo --project <id|key> [--repo <path>]`
+
+Archives the repository's `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, and `.agents/rules/**` / `.agents/skills/**` markdown files in 876 as project-scope guidance mirrored from git `HEAD`. Mirrored guidance is archived for reference and never delivered to agents. Files containing secrets or exceeding 128 KiB are skipped locally.
 
 ## Supported harnesses
 
