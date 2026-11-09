@@ -1444,7 +1444,8 @@ export async function deleteParsedReferencesExcept(
   tenantId: string,
   targetType: string,
   targetId: string,
-  keepDecisionIds: string[]
+  keepDecisionIds: string[],
+  relation?: string
 ) {
   return prisma.decisionReference.deleteMany({
     where: {
@@ -1453,6 +1454,7 @@ export async function deleteParsedReferencesExcept(
       targetId,
       provenance: 'parsed',
       decisionId: { notIn: keepDecisionIds },
+      ...(relation ? { relation } : {}),
     },
   })
 }

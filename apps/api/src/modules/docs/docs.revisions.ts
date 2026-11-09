@@ -18,6 +18,7 @@ import * as tenants from '../tenants/index.js'
 import * as software from '../software/index.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
+import { syncDecisionMentions } from '../delivery/delivery.decision-references.js'
 
 /**
  * M9 draft-until-merge: Docs written during implementation stay draft until
@@ -223,6 +224,10 @@ export async function publishDraft(
     publicationRevision?: string | null
     source?: DocsSourceEvidence
     sourceId?: string
+  },
+  actor?: {
+    userId: string | null
+    executionId: string | null
   }
 ) {
   const scope = await resolveScope(organizationId, projectRef)
@@ -288,6 +293,36 @@ export async function publishDraft(
         page.page.id
       )
   }
+
+  const markdown = published.sections
+    .map((s) => s.bodyMarkdown ?? '')
+    .join('\n\n')
+
+  const effectiveActor = actor ?? {
+    userId:
+      found.revision.draftedByKind === 'user'
+        ? found.revision.draftedById
+        : null,
+    executionId:
+      found.revision.executionId ??
+      (found.revision.draftedByKind === 'execution'
+        ? found.revision.draftedById
+        : null),
+  }
+
+  await syncDecisionMentions(
+    tenant.id,
+    {
+      targetType: 'doc',
+      targetId: found.revision.pageId,
+      projectId: project.id,
+      planId: null,
+      markdown,
+      relation: 'documents',
+    },
+    effectiveActor
+  )
+
   return { data: serializeRevision(published.revision), error: null }
 }
 

@@ -18,6 +18,12 @@ const mocks = vi.hoisted(() => ({
   assertRunMutable: vi.fn(),
   emitDeliveryEvent: vi.fn(),
   retrieveDecisionApproval: vi.fn(),
+  markDecisionDocsStale: vi.fn(),
+}))
+
+vi.mock('../delivery.decision-references.js', () => ({
+  markDecisionDocsStale: mocks.markDecisionDocsStale,
+  syncDecisionMentions: vi.fn(),
 }))
 
 vi.mock('../delivery.repository.js', () => ({
@@ -106,6 +112,7 @@ describe('decision service (04b)', () => {
     mocks.validateScopedExecution.mockResolvedValue(null)
     mocks.assertRunMutable.mockReturnValue(null)
     mocks.retrieveDecisionApproval.mockResolvedValue(null)
+    mocks.markDecisionDocsStale.mockResolvedValue(0)
 
     mocks.createDecision.mockImplementation(async (params) => {
       const inScope = decisions.filter((d) =>
@@ -538,5 +545,61 @@ describe('decision service (04b)', () => {
     const byD99 = await retrieveDecisionByNumber('org_1', 'plan_A', 'D99')
     expect(byD99.error?.code).toBe('projects/decision-number-unknown')
     expect(byD99.error?.message).toBe('Plan plan_A has no Decision D99.')
+  })
+
+  it('9. staleness: text revision marks linked docs; status proposed->accepted does not; superseded and rejected mark docs (10a)', async () => {
+    const created = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      { title: 'Decision Stale Test', decisionMarkdown: 'Initial Markdown' }
+    )
+    const id = created.data!.id
+
+    mocks.markDecisionDocsStale.mockClear()
+
+    // Status change from proposed to accepted: does NOT mark docs stale
+    const accepted = await updateDecision('org_1', id, { status: 'accepted' })
+    expect(accepted.error).toBeNull()
+    expect(mocks.markDecisionDocsStale).not.toHaveBeenCalled()
+
+    // Text revision on accepted decision: DOES mark docs stale
+    const revised = await updateDecision('org_1', id, {
+      decisionMarkdown: 'Updated Markdown Content',
+    })
+    expect(revised.error).toBeNull()
+    expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', id)
+
+    mocks.markDecisionDocsStale.mockClear()
+
+    // Target decision for superseding
+    const target = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      { title: 'Successor Decision', decisionMarkdown: 'New Way' }
+    )
+    const targetId = target.data!.id
+
+    // Superseding an accepted decision: DOES mark docs stale
+    const superseded = await updateDecision('org_1', id, {
+      status: 'superseded',
+      supersededById: targetId,
+    })
+    expect(superseded.error).toBeNull()
+    expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', id)
+
+    mocks.markDecisionDocsStale.mockClear()
+
+    // Rejecting a proposed decision: DOES mark docs stale
+    const toReject = await createScopedDecision(
+      'org_1',
+      { planId: 'plan_A' },
+      { title: 'Decision To Reject', decisionMarkdown: 'Reject Me' }
+    )
+    const rejectId = toReject.data!.id
+    const rejected = await updateDecision('org_1', rejectId, {
+      status: 'rejected',
+    })
+    expect(rejected.error).toBeNull()
+    expect(mocks.markDecisionDocsStale).toHaveBeenCalledWith('ten_1', rejectId)
   })
 })

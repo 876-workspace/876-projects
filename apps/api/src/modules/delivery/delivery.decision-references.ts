@@ -1,5 +1,6 @@
 import { getLogger } from '../../platform/logger.js'
 import { getError } from '../../http/errors.js'
+import { prisma } from '../../db/index.js'
 import { matchesGuidancePath } from '@876/projects/guidance'
 import { parseDecisionMentions } from '@876/projects/decision-mentions'
 import type {
@@ -228,11 +229,12 @@ export async function listForTarget(
 export async function syncDecisionMentions(
   tenantId: string,
   source: {
-    targetType: 'brief' | 'plan'
+    targetType: 'brief' | 'plan' | 'doc'
     targetId: string
     projectId: string
     planId: string | null
     markdown: string
+    relation?: 'governs' | 'documents'
   },
   actor?: {
     userId: string | null
@@ -240,6 +242,7 @@ export async function syncDecisionMentions(
   }
 ): Promise<void> {
   try {
+    const relation = source.relation ?? 'governs'
     const mentions = parseDecisionMentions(source.markdown)
     const resolvedDecisionIds: string[] = []
 
@@ -286,7 +289,7 @@ export async function syncDecisionMentions(
         targetType: source.targetType,
         targetId: source.targetId,
         targetBlockId: '',
-        relation: 'governs',
+        relation,
         provenance: 'parsed',
         createdByUserId: actor?.userId ?? null,
         createdByExecutionId: actor?.executionId ?? null,
@@ -297,9 +300,39 @@ export async function syncDecisionMentions(
       tenantId,
       source.targetType,
       source.targetId,
-      resolvedDecisionIds
+      resolvedDecisionIds,
+      relation
     )
   } catch (error) {
     log.warn('Failed to sync decision mentions', { error })
+  }
+}
+
+export async function markDecisionDocsStale(
+  tenantId: string,
+  decisionId: string
+): Promise<number> {
+  try {
+    const references = await repository.listDecisionReferences(
+      tenantId,
+      decisionId
+    )
+    const docRefs = references.filter((ref) => ref.targetType === 'doc')
+    let total = 0
+    for (const ref of docRefs) {
+      const result = await prisma.docsSection.updateMany({
+        where: {
+          tenantId,
+          pageId: ref.targetId,
+          ...(ref.targetBlockId ? { key: ref.targetBlockId } : {}),
+        },
+        data: { possiblyStale: true },
+      })
+      total += result.count
+    }
+    return total
+  } catch (error) {
+    log.warn('Failed to mark decision docs stale', { error, decisionId })
+    return 0
   }
 }

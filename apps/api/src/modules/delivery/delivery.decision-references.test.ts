@@ -12,6 +12,15 @@ const mocks = vi.hoisted(() => ({
   listReferencesToTarget: vi.fn(),
   listCodePathReferences: vi.fn(),
   deleteParsedReferencesExcept: vi.fn(),
+  docsSectionUpdateMany: vi.fn(),
+}))
+
+vi.mock('../../db/index.js', () => ({
+  prisma: {
+    docsSection: {
+      updateMany: mocks.docsSectionUpdateMany,
+    },
+  },
 }))
 
 vi.mock('./delivery.service.js', () => ({
@@ -36,6 +45,7 @@ const {
   listForDecision,
   listForTarget,
   syncDecisionMentions,
+  markDecisionDocsStale,
 } = await import('./delivery.decision-references.js')
 
 describe('delivery.decision-references service (04c)', () => {
@@ -111,6 +121,7 @@ describe('delivery.decision-references service (04c)', () => {
     )
     mocks.deleteDecisionReferences.mockResolvedValue({ count: 1 })
     mocks.deleteParsedReferencesExcept.mockResolvedValue({ count: 0 })
+    mocks.docsSectionUpdateMany.mockResolvedValue({ count: 1 })
   })
 
   it('adds a governs link to a Brief', async () => {
@@ -369,7 +380,8 @@ describe('delivery.decision-references service (04c)', () => {
       tenantId,
       'brief',
       'brief_1',
-      ['dec_1', 'dec_2']
+      ['dec_1', 'dec_2'],
+      'governs'
     )
 
     // Swallows a repository error
@@ -385,5 +397,121 @@ describe('delivery.decision-references service (04c)', () => {
         markdown,
       })
     ).resolves.not.toThrow()
+  })
+
+  it('markDecisionDocsStale marks all sections of page when no block, or specific section when targetBlockId set', async () => {
+    mocks.listDecisionReferences.mockResolvedValueOnce([
+      mockRefRow('ref_1', {
+        targetType: 'doc',
+        targetId: 'page_P',
+        targetBlockId: '',
+      }),
+    ])
+    mocks.docsSectionUpdateMany.mockResolvedValueOnce({ count: 3 })
+
+    const total1 = await markDecisionDocsStale(tenantId, 'dec_1')
+    expect(total1).toBe(3)
+    expect(mocks.docsSectionUpdateMany).toHaveBeenCalledWith({
+      where: { tenantId, pageId: 'page_P' },
+      data: { possiblyStale: true },
+    })
+
+    mocks.docsSectionUpdateMany.mockClear()
+    mocks.listDecisionReferences.mockResolvedValueOnce([
+      mockRefRow('ref_2', {
+        targetType: 'doc',
+        targetId: 'page_P',
+        targetBlockId: 'api',
+      }),
+    ])
+    mocks.docsSectionUpdateMany.mockResolvedValueOnce({ count: 1 })
+
+    const total2 = await markDecisionDocsStale(tenantId, 'dec_1')
+    expect(total2).toBe(1)
+    expect(mocks.docsSectionUpdateMany).toHaveBeenCalledWith({
+      where: { tenantId, pageId: 'page_P', key: 'api' },
+      data: { possiblyStale: true },
+    })
+  })
+
+  it('markDecisionDocsStale swallows a repository error and returns 0', async () => {
+    mocks.listDecisionReferences.mockRejectedValueOnce(
+      new Error('DB failure loading references')
+    )
+    const result1 = await markDecisionDocsStale(tenantId, 'dec_1')
+    expect(result1).toBe(0)
+
+    mocks.listDecisionReferences.mockResolvedValueOnce([
+      mockRefRow('ref_1', { targetType: 'doc', targetId: 'page_P' }),
+    ])
+    mocks.docsSectionUpdateMany.mockRejectedValueOnce(
+      new Error('DB failure updating sections')
+    )
+    const result2 = await markDecisionDocsStale(tenantId, 'dec_1')
+    expect(result2).toBe(0)
+  })
+
+  it('syncDecisionMentions with relation documents adds parsed documents reference and subsequent sync without mention removes only documents relation', async () => {
+    mocks.findPlanByKey.mockResolvedValueOnce({ id: 'plan_pk' })
+    mocks.retrieveDecisionByNumber.mockResolvedValueOnce(
+      mockDecision('dec_doc_1', { number: 1, planId: 'plan_pk' })
+    )
+
+    await syncDecisionMentions(
+      tenantId,
+      {
+        targetType: 'doc',
+        targetId: 'page_1',
+        projectId,
+        planId: null,
+        markdown: 'Mentions [[decision:PLANKEY/D01]] in doc.',
+        relation: 'documents',
+      },
+      { userId: null, executionId: 'exec_1' }
+    )
+
+    expect(mocks.upsertDecisionReference).toHaveBeenCalledWith({
+      tenantId,
+      decisionId: 'dec_doc_1',
+      targetType: 'doc',
+      targetId: 'page_1',
+      targetBlockId: '',
+      relation: 'documents',
+      provenance: 'parsed',
+      createdByUserId: null,
+      createdByExecutionId: 'exec_1',
+    })
+    expect(mocks.deleteParsedReferencesExcept).toHaveBeenCalledWith(
+      tenantId,
+      'doc',
+      'page_1',
+      ['dec_doc_1'],
+      'documents'
+    )
+
+    mocks.upsertDecisionReference.mockClear()
+    mocks.deleteParsedReferencesExcept.mockClear()
+
+    await syncDecisionMentions(
+      tenantId,
+      {
+        targetType: 'doc',
+        targetId: 'page_1',
+        projectId,
+        planId: null,
+        markdown: 'No mentions anymore.',
+        relation: 'documents',
+      },
+      { userId: null, executionId: 'exec_1' }
+    )
+
+    expect(mocks.upsertDecisionReference).not.toHaveBeenCalled()
+    expect(mocks.deleteParsedReferencesExcept).toHaveBeenCalledWith(
+      tenantId,
+      'doc',
+      'page_1',
+      [],
+      'documents'
+    )
   })
 })

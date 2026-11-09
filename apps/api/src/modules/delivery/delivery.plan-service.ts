@@ -8,7 +8,10 @@ import {
 } from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import * as repository from './delivery.repository.js'
-import { syncDecisionMentions } from './delivery.decision-references.js'
+import {
+  syncDecisionMentions,
+  markDecisionDocsStale,
+} from './delivery.decision-references.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import { resolveDecisionScope } from './delivery.decision-scope.js'
 import {
@@ -1167,6 +1170,15 @@ export async function updateDecision(
       ...resolveEventActor({ executionId: body.executionId }),
       metadata: { fromStatus: existing.status, toStatus: row.status },
     })
+
+  const statusChangedToStale =
+    body.status !== undefined &&
+    body.status !== existing.status &&
+    (body.status === 'superseded' || body.status === 'rejected')
+  if (statusChangedToStale || revision) {
+    await markDecisionDocsStale(tenantId, row.id)
+  }
+
   return { data: serializeDecision(row), error: null }
 }
 
