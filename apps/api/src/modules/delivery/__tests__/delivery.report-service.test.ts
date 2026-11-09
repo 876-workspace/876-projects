@@ -142,18 +142,40 @@ describe('execution report domain', () => {
     store.briefKind = 'research'
     const result = await create({ status: 'final', result: 'completed' })
     expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({ kind: 'research', sourcing: 'unsourced', verifiedSourceCount: 0, unverifiedSourceCount: 0 })
+    expect(result.data).toMatchObject({
+      kind: 'research',
+      sourcing: 'unsourced',
+      verifiedSourceCount: 0,
+      unverifiedSourceCount: 0,
+    })
   })
 
   it('validates research sources on submit and counts verified assertions', async () => {
     store.briefKind = 'research'
-    const malformed = await create({ artifactType: 'research-sources', artifactMetadata: { sources: [{ url: 'bad', verified: 'yes' }] } })
+    const malformed = await create({
+      artifactType: 'research-sources',
+      artifactMetadata: { sources: [{ url: 'bad', verified: 'yes' }] },
+    })
     expect(malformed.error?.code).toBe('projects/invalid-request')
     expect(rows).toHaveLength(0)
-    const source = { url: 'https://example.com/research', title: 'Reference', claim: 'A bounded claim', verified: true }
-    const result = await create({ artifactType: 'research-sources', artifactMetadata: { sources: [source, { ...source, verified: false }] } })
+    const source = {
+      url: 'https://example.com/research',
+      title: 'Reference',
+      claim: 'A bounded claim',
+      verified: true,
+    }
+    const result = await create({
+      artifactType: 'research-sources',
+      artifactMetadata: { sources: [source, { ...source, verified: false }] },
+    })
     expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({ kind: 'research', sourcing: 'sourced', verifiedSourceCount: 1, unverifiedSourceCount: 1, artifactMetadata: { sources: [source, { ...source, verified: false }] } })
+    expect(result.data).toMatchObject({
+      kind: 'research',
+      sourcing: 'sourced',
+      verifiedSourceCount: 1,
+      unverifiedSourceCount: 1,
+      artifactMetadata: { sources: [source, { ...source, verified: false }] },
+    })
   })
   it('enforces final result inside the service independently of HTTP validation', async () => {
     const result = await service.createExecutionReport('org_1', 'agex_1', {
@@ -488,5 +510,82 @@ describe('report request validation', () => {
     { bodyMarkdown: 'Report', sourceRef: 'x'.repeat(301) },
   ])('bounds report content and source references', (input) => {
     expect(createExecutionReportBodySchema.safeParse(input).success).toBe(false)
+  })
+})
+
+describe('report contract findings on submit', () => {
+  it('returns a missing-required finding when an implementation report lacks Not done, while still creating the report', async () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Implemented features.
+
+## Changes
+- file.ts: added.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | passed (observed) |
+`
+    const result = await create({
+      bodyMarkdown: markdown,
+      status: 'partial',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('partial')
+    expect(result.data?.findings).toEqual([
+      {
+        code: 'missing-required',
+        sectionKey: 'not-done',
+        text: 'Missing: Not done.',
+      },
+    ])
+    expect(rows).toHaveLength(1)
+    expect(rows[0]!.status).toBe('partial')
+  })
+
+  it('returns findings: [] for a complete implementation report', async () => {
+    const markdown = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Implemented features.
+
+## Changes
+- file.ts: added.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | passed (observed) |
+
+## Not done
+none.
+`
+    const result = await create({
+      bodyMarkdown: markdown,
+      status: 'final',
+      result: 'completed',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.findings).toEqual([])
+  })
+
+  it('returns findings: [] for a recovery report', async () => {
+    const result = await create({
+      kind: 'recovery',
+      bodyMarkdown: 'Worker crashed before completion.',
+      status: 'final',
+      result: 'failed',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.kind).toBe('recovery')
+    expect(result.data?.findings).toEqual([])
   })
 })

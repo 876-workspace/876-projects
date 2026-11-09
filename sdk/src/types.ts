@@ -21,6 +21,10 @@ import {
   type BriefKind,
 } from './brief-kind.js'
 import { resolvedGuidanceSchema } from './types/guidance.js'
+export {
+  reportFindingSchema,
+  type ReportFinding,
+} from './guidance/contracts.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
 import type { IssueFilter } from './issue-filters.js'
 import {

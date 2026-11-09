@@ -2,7 +2,9 @@ import type {
   ExecutionReport,
   ExecutionReportSummary,
   ExecutionReportKind,
+  BriefKind,
 } from '@876/projects/contracts'
+import { evaluateReport, type ReportFinding } from '@876/projects/guidance'
 import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -39,6 +41,18 @@ export function defaultReportKind(role: string): ExecutionReportKind {
       return 'verification'
     default:
       return 'general'
+  }
+}
+
+function evaluateReportFindings(
+  bodyMarkdown: string,
+  kind: string
+): ReportFinding[] {
+  if (kind === 'recovery') return []
+  try {
+    return evaluateReport(bodyMarkdown, kind as BriefKind)
+  } catch {
+    return []
   }
 }
 
@@ -165,11 +179,12 @@ export async function createExecutionReport(
   }
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
+  let kind: ExecutionReportKind | undefined
   const result = await repository.withReportWrite(
     tenant.data.id,
     executionId,
     async (store) => {
-      const kind =
+      kind =
         body.kind ??
         (store.briefKind
           ? briefKindSchema.parse(store.briefKind)
@@ -193,7 +208,16 @@ export async function createExecutionReport(
         if (existing)
           return sameSubmission(existing, body, kind) ||
             (existing.kind === 'recovery' && kind === 'recovery')
-            ? { data: serializeExecutionReport(existing), error: null }
+            ? {
+                data: {
+                  ...serializeExecutionReport(existing),
+                  findings: evaluateReportFindings(
+                    existing.bodyMarkdown,
+                    existing.kind
+                  ),
+                },
+                error: null,
+              }
             : {
                 data: null,
                 error: getError('projects/execution-report-source-conflict'),
@@ -211,7 +235,16 @@ export async function createExecutionReport(
       const legacy = await preserveLegacyExecutionReport(store)
       if (body.sourceRef && legacy?.sourceRef === body.sourceRef) {
         return sameSubmission(legacy, body, kind)
-          ? { data: serializeExecutionReport(legacy), error: null }
+          ? {
+              data: {
+                ...serializeExecutionReport(legacy),
+                findings: evaluateReportFindings(
+                  legacy.bodyMarkdown,
+                  legacy.kind
+                ),
+              },
+              error: null,
+            }
           : {
               data: null,
               error: getError('projects/execution-report-source-conflict'),
@@ -292,7 +325,13 @@ export async function createExecutionReport(
           txClient: store.txClient,
         })
       }
-      return { data: serializeExecutionReport(row), error: null }
+      return {
+        data: {
+          ...serializeExecutionReport(row),
+          findings: evaluateReportFindings(body.bodyMarkdown, kind!),
+        },
+        error: null,
+      }
     }
   )
   return (
@@ -349,7 +388,13 @@ export async function finalizeExecutionReport(
           (body.bodyMarkdown === undefined ||
             row.bodyMarkdown === body.bodyMarkdown)
         return identical
-          ? { data: serializeExecutionReport(row), error: null }
+          ? {
+              data: {
+                ...serializeExecutionReport(row),
+                findings: evaluateReportFindings(row.bodyMarkdown, row.kind),
+              },
+              error: null,
+            }
           : { data: null, error: getError('projects/execution-report-final') }
       }
       if (row.status !== 'partial')
@@ -378,7 +423,13 @@ export async function finalizeExecutionReport(
         metadata: { sequence: final.sequence, result: final.result },
         occurredAt: timestamp,
       })
-      return { data: serializeExecutionReport(final), error: null }
+      return {
+        data: {
+          ...serializeExecutionReport(final),
+          findings: evaluateReportFindings(final.bodyMarkdown, final.kind),
+        },
+        error: null,
+      }
     }
   )
   return (

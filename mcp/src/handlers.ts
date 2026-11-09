@@ -3564,7 +3564,11 @@ export async function handleExecutionReportSubmit(
     )
   )
   if (created.error !== null) return toolError(created.error)
-  return toolSuccess(formatExecutionReportLine(created.data), {
+  let text = formatExecutionReportLine(created.data)
+  if (created.data.findings?.length) {
+    text += `\n\nReport check (does not block): ${created.data.findings.map((f) => f.text).join(' ')}`
+  }
+  return toolSuccess(text, {
     report: created.data,
   })
 }

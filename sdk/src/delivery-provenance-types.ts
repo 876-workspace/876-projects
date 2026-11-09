@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { reportFindingSchema } from './guidance/contracts.js'
 import { projectIdentitySchema } from './project-identity.js'
 import { trackingWarningSchema, workIntentSchema } from './work-intake.js'
 
@@ -71,6 +72,7 @@ export const executionReportSchema = z.object({
   supersedesReportId: z.string().nullable(),
   submittedAt: z.number(),
   finalizedAt: z.number().nullable(),
+  findings: z.array(reportFindingSchema).optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })

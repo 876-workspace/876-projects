@@ -1230,6 +1230,51 @@ describe('delivery handlers', () => {
       sourceRef: 'codex-run-123:final',
     })
     expect(textOf(result)).toContain('agexrpt_1')
+    expect(textOf(result)).not.toContain('Report check (does not block):')
+  })
+
+  it('execution_report_submit appends findings paragraph when findings are returned', async () => {
+    const reportWithFindings: ExecutionReport = {
+      ...mockReport,
+      findings: [
+        {
+          code: 'missing-required',
+          sectionKey: 'not-done',
+          text: 'Missing: Not done.',
+        },
+      ],
+    }
+    vi.spyOn(
+      client.delivery.executions.reports,
+      'create'
+    ).mockResolvedValueOnce({
+      data: reportWithFindings,
+      error: null,
+    })
+    const result = await handleExecutionReportSubmit(client, config, {
+      execution: 'agex_1',
+      bodyMarkdown: '## Summary\nDone',
+      status: 'final',
+      result: 'completed',
+    })
+    expect(textOf(result)).toContain(
+      '\n\nReport check (does not block): Missing: Not done.'
+    )
+  })
+
+  it('execution_report_submit tool description matches tools.md contract', () => {
+    const calls: Array<{ name: string; def: { description: string } }> = []
+    const fakeServer = {
+      registerTool: (name: string, def: { description: string }) => {
+        calls.push({ name, def })
+      },
+    }
+    registerProjectTools(fakeServer as unknown as McpServer, client, config)
+    const tool = calls.find((c) => c.name === 'execution_report_submit')
+    expect(tool).toBeDefined()
+    expect(tool?.def.description).toBe(
+      'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before session_end. The report follows the report contract from brief_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.'
+    )
   })
 
   it('verification_create records the check', async () => {
