@@ -44,6 +44,7 @@ import * as routeHealthService from './delivery.route-health-service.js'
 import * as noticeService from './delivery.notice-service.js'
 import * as decisionReferencesService from './delivery.decision-references.js'
 import * as decisionInsightsService from './delivery.decision-insights.js'
+import * as attributionService from './delivery.attribution.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -1535,4 +1536,39 @@ export async function getRuntimeCapabilities(req: Request, res: Response) {
     params.organizationId
   )
   return sendProjectsResult(res, { data: capabilities, error: null })
+}
+
+export async function recordExecutionChange(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const body = attributionService.recordExecutionChangeBodySchema.parse(
+    req.body
+  )
+  const result = await attributionService.recordExecutionChange(
+    params.organizationId,
+    params.executionId,
+    body
+  )
+  const status = result.data?.recorded ? 201 : 200
+  return sendProjectsResult(res, result, status)
+}
+
+export async function recordCommit(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const body = attributionService.recordCommitBodySchema.parse(req.body)
+  const result = await attributionService.recordCommit(
+    params.organizationId,
+    params.runId,
+    body
+  )
+  return sendProjectsResult(res, result, 201)
+}
+
+export async function getAttribution(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = attributionService.attributionQuerySchema.parse(req.query)
+  const result = await attributionService.getAttribution(
+    params.organizationId,
+    query
+  )
+  return sendProjectsResult(res, result)
 }

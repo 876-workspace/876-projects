@@ -220,6 +220,50 @@ export function runInTransaction<T>(
   return repository.withTransaction(fn)
 }
 
+export function findTransactionRepositoryChange(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  sourceRef: string
+) {
+  return repository.findTransactionRepositoryChange(tx, tenantId, sourceRef)
+}
+
+export function confirmRepositoryChangeObservation(
+  tx: Prisma.TransactionClient,
+  id: string,
+  observedAt: bigint
+) {
+  return repository.confirmRepositoryChangeObservation(tx, id, observedAt)
+}
+
+export function createRepositoryChangeWithPaths(
+  tx: Prisma.TransactionClient,
+  change: Prisma.RepositoryChangeUncheckedCreateInput,
+  paths: Array<
+    Omit<Prisma.RepositoryChangedPathUncheckedCreateInput, 'changeId'>
+  >
+) {
+  return repository.createRepositoryChangeWithPaths(tx, change, paths)
+}
+
+export function replaceRepositoryChangePaths(
+  tx: Prisma.TransactionClient,
+  id: string,
+  changeUpdate: {
+    baseRevision?: string | null
+    observedAt: bigint
+    truncated: boolean
+    repositoryId?: string
+    runId?: string
+    executionId?: string | null
+  },
+  paths: Array<
+    Omit<Prisma.RepositoryChangedPathUncheckedCreateInput, 'changeId'>
+  >
+) {
+  return repository.replaceRepositoryChangePaths(tx, id, changeUpdate, paths)
+}
+
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 

@@ -580,5 +580,21 @@ export function createDeliveryRouter(): Router {
     controller.deleteCriterion
   )
 
+  router.post(
+    '/delivery/executions/:executionId/changes',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordExecutionChange
+  )
+  router.post(
+    '/delivery/runs/:runId/commits',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordCommit
+  )
+  router.get(
+    '/delivery/attribution',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getAttribution
+  )
+
   return router
 }

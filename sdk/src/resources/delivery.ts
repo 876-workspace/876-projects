@@ -155,6 +155,12 @@ import {
   type UpdateRepositoryInput,
   type UpdateVerificationInput,
   runtimeCapabilitiesSchema,
+  attributionSchema,
+  commitRecordSchema,
+  executionChangeResultSchema,
+  type GetAttributionQuery,
+  type RecordCommitInput,
+  type RecordExecutionChangeInput,
 } from '../types.js'
 
 function joinFilter(value: string | string[]): string {
@@ -2751,6 +2757,61 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           runTaskDeletedSchema
+        )
+      },
+    },
+    attribution: {
+      recordExecutionChange(
+        organizationId: string,
+        executionId: string,
+        body: RecordExecutionChangeInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/changes`,
+            body,
+            signal: options.signal,
+          },
+          executionChangeResultSchema
+        )
+      },
+      recordCommit(
+        organizationId: string,
+        runId: string,
+        body: RecordCommitInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/commits`,
+            body,
+            signal: options.signal,
+          },
+          commitRecordSchema
+        )
+      },
+      get(
+        organizationId: string,
+        query: GetAttributionQuery,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/attribution`,
+            query: query as Record<
+              string,
+              string | number | boolean | undefined
+            >,
+            signal: options.signal,
+          },
+          attributionSchema
         )
       },
     },

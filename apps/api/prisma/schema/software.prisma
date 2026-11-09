@@ -152,6 +152,7 @@ model RepositoryChange {
   repositoryId  String  @map("repository_id")
   source        String
   runId         String? @map("run_id")
+  executionId   String? @map("execution_id")
   baseRevision  String? @map("base_revision")
   headRevision  String? @map("head_revision")
   sourceRef     String  @map("source_ref")
@@ -165,6 +166,7 @@ model RepositoryChange {
 
   @@unique([tenantId, sourceRef])
   @@index([tenantId, repositoryId, observedAt])
+  @@index([tenantId, executionId])
   @@map("projects_repository_changes")
 }
 

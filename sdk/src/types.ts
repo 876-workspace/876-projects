@@ -5725,3 +5725,147 @@ export const runHandoffSchema = z.object({
   markdown: z.string(),
 })
 export type RunHandoff = z.infer<typeof runHandoffSchema>
+
+export const executionChangeResultSchema = z.object({
+  recorded: z.boolean(),
+  changeId: z.string().optional(),
+})
+export type ExecutionChangeResult = z.infer<typeof executionChangeResultSchema>
+
+export const commitRecordSchema = z.object({
+  id: z.string(),
+  repositoryId: z.string(),
+  runId: z.string().nullable().optional(),
+  sha: z.string(),
+  headRevision: z.string().optional(),
+  parentSha: z.string().nullable().optional(),
+  baseRevision: z.string().nullable().optional(),
+  committedAt: z.number().int(),
+  observedAt: z.number().int().optional(),
+  pathCount: z.number().int().optional(),
+})
+export type CommitRecord = z.infer<typeof commitRecordSchema>
+
+export const executionAttributionIdentitySchema = z.object({
+  id: z.string(),
+  role: z.string(),
+  harnessKey: z.string().nullable(),
+  modelKey: z.string().nullable(),
+  rawModelIdentifier: z.string().nullable(),
+  reasoningEffort: z.string().nullable(),
+  briefId: z.string().nullable(),
+  runId: z.string(),
+  startedAt: z.number().int().nullable(),
+  endedAt: z.number().int().nullable(),
+})
+export type ExecutionAttributionIdentity = z.infer<
+  typeof executionAttributionIdentitySchema
+>
+
+export const briefAttributionIdentitySchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  title: z.string(),
+})
+export type BriefAttributionIdentity = z.infer<
+  typeof briefAttributionIdentitySchema
+>
+
+export const runAttributionIdentitySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+})
+export type RunAttributionIdentity = z.infer<
+  typeof runAttributionIdentitySchema
+>
+
+export const commitAttributionItemSchema = z.object({
+  sha: z.string(),
+  committedAt: z.number().int(),
+})
+export type CommitAttributionItem = z.infer<typeof commitAttributionItemSchema>
+
+export const pathAttributionItemSchema = z.object({
+  kind: z.enum(['execution', 'commit']),
+  observedAt: z.number().int(),
+  status: z.string(),
+  path: z.string(),
+  execution: executionAttributionIdentitySchema.optional(),
+  brief: briefAttributionIdentitySchema.nullable().optional(),
+  run: runAttributionIdentitySchema.nullable().optional(),
+  commit: commitAttributionItemSchema.optional(),
+  commits: z.array(commitAttributionItemSchema).optional(),
+})
+export type PathAttributionItem = z.infer<typeof pathAttributionItemSchema>
+
+export const pathAttributionResultSchema = z.object({
+  items: z.array(pathAttributionItemSchema),
+})
+export type PathAttributionResult = z.infer<typeof pathAttributionResultSchema>
+
+export const executionAttributionResultSchema = z.object({
+  execution: executionAttributionIdentitySchema,
+  brief: briefAttributionIdentitySchema.nullable().optional(),
+  run: runAttributionIdentitySchema.nullable().optional(),
+  change: z
+    .object({
+      id: z.string(),
+      repositoryId: z.string(),
+      baseRevision: z.string().nullable(),
+      observedAt: z.number().int(),
+      truncated: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  truncated: z.boolean().optional(),
+  paths: z.array(
+    z.object({
+      path: z.string(),
+      status: z.string(),
+    })
+  ),
+  commits: z.array(commitAttributionItemSchema),
+})
+export type ExecutionAttributionResult = z.infer<
+  typeof executionAttributionResultSchema
+>
+
+export const attributionSchema = z.union([
+  pathAttributionResultSchema,
+  executionAttributionResultSchema,
+])
+export type Attribution = z.infer<typeof attributionSchema>
+
+export type RecordExecutionChangeInput = {
+  repositoryId?: string
+  remoteUrl?: string
+  baseRevision?: string | null
+  truncated?: boolean
+  paths: Array<{
+    path: string
+    status: 'added' | 'modified' | 'deleted' | 'renamed'
+  }>
+}
+
+export type RecordCommitInput = {
+  repositoryId?: string
+  remoteUrl?: string
+  sha: string
+  parentSha?: string | null
+  committedAt: number
+  paths: Array<{
+    path: string
+    oldPath?: string | null
+    status: 'added' | 'modified' | 'deleted' | 'renamed'
+  }>
+}
+
+export type GetAttributionQuery =
+  | {
+      repositoryId: string
+      path: string
+      limit?: number
+    }
+  | {
+      executionId: string
+    }
