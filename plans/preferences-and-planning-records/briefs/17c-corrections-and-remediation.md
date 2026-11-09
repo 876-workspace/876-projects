@@ -30,7 +30,7 @@ You may change only: `sdk/src/work-structure.ts` and its test, the files from 17
    - `open → addressed`: requires `executionId` or `correctionTaskId`; appends a remediation with outcome `addressed`;
    - `addressed → verified`: requires `verificationId` or a non-empty `note` (`projects/finding-verification-required`); appends a remediation with outcome `verified`;
    - `addressed → open` (fix did not hold): appends outcome `unsuccessful`;
-   - `open | addressed → dismissed`: requires a non-empty `note`; the reviewer may be the same actor;
+   - `open | addressed → dismissed`: requires a non-empty `note` and a `dismissReason` (`review_error | out_of_scope | accepted_risk | duplicate`); the reviewer may be the same actor;
    - every other move → `projects/finding-invalid-transition` with `{from}` and `{to}` filled.
    Each move updates `status` and `updatedAt` in one transaction with its remediation row.
 4. A direct link without a task: `updateFinding` with `executionId` and no `correctionTaskId` is valid.

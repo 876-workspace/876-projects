@@ -111,7 +111,7 @@ For every report (the watcher in §6 announces it):
 
 1. Read the report. Run `git status` and `git diff --stat`, then read the diff of the brief's scope. Check for edits outside scope. Do not read worker logs or transcripts.
 2. Check agent-facing text against `guidance/` character for character. Any invented instruction text is a defect.
-3. Run the brief's "Done when" commands yourself (host limits in shared rules §4). Record each as command, result, observed / not run.
+3. Run the brief's "Done when" commands yourself (host limits in shared rules §4), **and the whole test suite of every package whose files the brief touched** (for example the full `mcp` suite and the delivery module of `apps/api`), not only the brief's own tests: briefs have broken existing tests elsewhere (stale tool counts, changed errors). Record each as command, result, observed / not run.
 4. Defects:
    - small → fix them yourself;
    - non-critical but not small → agy fixer continuation;

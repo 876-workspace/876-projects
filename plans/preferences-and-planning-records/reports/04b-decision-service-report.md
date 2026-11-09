@@ -89,3 +89,10 @@ Verdict: accepted
 ### Findings
 none. Error messages equal `guidance/errors.md`; `actorUserId` from `x-actor-user-id` follows the existing controller pattern; supersede rules (same project, different, proposed or accepted target) match D06.
 Checks: `vitest run delivery.decision-service.test.ts delivery.plan-http.test.ts` (api) — 11 passed — observed; `vitest run -c vitest.delivery-db.config.ts delivery.decision-migration.integration.test.ts` against loopback `delivery_test` — 6 passed — observed; `vitest run src/types` (sdk) — 64 passed — observed; API types — not checked on this host
+
+## Orchestrator review (attempt 2)
+
+### Findings
+F02 — `apps/api/src/modules/delivery/__tests__/delivery.test.ts` "requires supersededById when superseding" still expects `projects/invalid-request`, but 04b made `proposed → superseded` fail with `projects/decision-transition-invalid` first · minor · missing-test · cause: implementation (existing test not updated). Evidence: test output. Required fix: accept the Decision first, then assert the supersede error.
+### Corrections
+C02 — addresses F02 · agy3 / claude-sonnet-5-5 / low · planned
