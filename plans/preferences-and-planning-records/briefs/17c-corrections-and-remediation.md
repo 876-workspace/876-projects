@@ -4,7 +4,7 @@ Size: M. Worker: Gemini (any agy account). Index: `briefs/17-reviews-findings-co
 
 ## Goal
 
-A Correction is a `RunTask` with `taskClass: 'correction'` that addresses findings. Findings move `open → addressed → verified` or `open → dismissed`, with every attempt kept in `FindingRemediation`. A correction task never counts as ordinary work progress by accident.
+A corrective Execution is bound to its Correction (D20), and an ExecutionReport can be classified from that binding. A Correction is a `RunTask` with `taskClass: 'correction'` that addresses findings. Findings move `open → addressed → verified` or `open → dismissed`, with every attempt kept in `FindingRemediation`. A correction task never counts as ordinary work progress by accident.
 
 ## Decisions that apply
 
@@ -35,7 +35,14 @@ You may change only: `sdk/src/work-structure.ts` and its test, the files from 17
    Each move updates `status` and `updatedAt` in one transaction with its remediation row.
 4. A direct link without a task: `updateFinding` with `executionId` and no `correctionTaskId` is valid.
 5. Routes: `POST /corrections` and `PATCH /review-findings/:id`. SDK resource: `reviews.corrections.create`, `reviews.findings.update`.
-6. Derived view: `listFindings` returns each finding with its remediations (ordered by `createdAt`) so UI and MCP read history without a second call.
+6. **Binding a corrective Execution (D20).** Add `bindExecutionToCorrection(organizationId, actor, { executionId, correctionTaskId })` in `reviews.service.ts`, called by `handleBriefContext`'s join (17d) when the worker passes `correction`:
+   - validate: the task exists in the tenant, has `taskClass: 'correction'`, and its Issue equals the Execution's Issue (use the Brief's Issue); otherwise `projects/invalid-request`;
+   - set `Execution.taskId` and create a `RunTaskAttempt` (next `attemptNumber`) through the existing creator named in 17a §13; do not add a table or a second assignment path;
+   - for each finding of the Correction still `open` or `addressed`, insert a `FindingRemediation` with `outcome: 'attempted'`, the `executionId` and the `correctionTaskId`;
+   - idempotent: binding the same Execution to the same task twice changes nothing.
+   A Correction with no bound Execution is valid.
+7. **Classifying a Report (D20).** Add `classifyReport(organizationId, reportId)` returning `{ work: 'implementation' | 'corrective' | 'review', executionId, role, model: { modelKey, harnessKey, reasoningEffort }, correctionTaskId: string | null, findingIds: string[], sourceExecutionIds: string[], briefId: string | null }`: `corrective` when the Execution's `taskId` is a `correction` task, `review` when the role is `reviewer`, else `implementation`. `sourceExecutionIds` are the `executionId`s of the Correction's findings. Never read `bodyMarkdown`. Route `GET /reports/:reportId/work`; SDK `reviews.reports.work`.
+8. Derived view: `listFindings` returns each finding with its remediations (ordered by `createdAt`) so UI and MCP read history without a second call.
 
 ## Tests to write
 
@@ -47,6 +54,11 @@ You may change only: `sdk/src/work-structure.ts` and its test, the files from 17
 6. Completing the correction task (status `completed`) leaves findings `open`.
 7. A `correction` task is counted as work by readiness and projection (one assertion in each existing test file you touched).
 8. Creating a correction does not call the delegation service (spy or import test, as in 17b).
+9. Two Corrections C1 (F1) and C2 (F2) on one Brief; Execution E1 bound to C1 gets remediations for F1 only; E2 bound to C2 for F2 only.
+10. Binding is idempotent; binding to a non-correction task or to a task of another Issue is rejected.
+11. `classifyReport`: a report of an ordinary Execution gives `implementation`; of a bound Execution gives `corrective` with the Correction id, finding ids and `sourceExecutionIds`; of a `reviewer` Execution gives `review`. The corrective model (Sonnet) differs from the source model (Gemini) and both are returned correctly.
+12. Two failed attempts and one successful one on the same Correction keep three Executions, three Reports and three remediation sets; the finding stays `open` or `addressed` until a verification marks it `verified`.
+13. A corrective Report with result `completed` does not change any finding status.
 
 ## Done when
 

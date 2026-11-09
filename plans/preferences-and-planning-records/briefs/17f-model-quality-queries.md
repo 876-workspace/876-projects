@@ -26,13 +26,13 @@ You may change only: `apps/api/src/modules/reviews/reviews.quality.ts` (new) and
 
 1. Definitions (write them as code comments above each function; they are the contract):
    - **Reviewed Execution**: an Execution with at least one `ExecutionReview` where `verdict` is not `inconclusive`.
-   - **First attempt of a Brief**: the Execution with the lowest attempt number on that Brief (17a §5).
+   - **First attempt of a Brief**: the Execution with the lowest attempt number on that Brief (17a §5) whose `taskId` is not a `correction` task. An Execution bound to a Correction (the `classifyReport` rule, D20) is **corrective**, never a first attempt, and never counted as a first-pass sample. `reviewer` Executions are counted under their own role.
    - **First-pass accepted**: the first attempt's first review has verdict `accepted` and no finding with `cause` `implementation` and severity `critical|major` in that review.
    - **Findings per reviewed Execution**: findings across its reviews divided by reviewed Executions.
    - **Rework**: Executions on the same Brief after the first, plus Correction tasks.
    - **Repair success**: for remediations by a correcting Execution, findings that reached `verified` divided by findings that were `addressed` or `unsuccessful` by it.
 2. `computeModelQuality(tenantId, filter)` where `filter = { since?, until?, project?, briefSize?, briefKind?, harness?, model?, effort?, role: 'originating' | 'correcting' }`. Group rows by `(modelKey, modelFamily, harnessKey, effort)`. Return per group: `executions`, `reviewed`, `unreviewed`, `reviewCoverage` (reviewed/executions), `firstPassAccepted`, `firstPassRate` (null when no first attempts were reviewed), `findings`, `findingsBySeverity`, `findingsByCategory`, `reworkExecutions`, `repairAttempts`, `repairVerified`, `repairRate` (null when no repair attempts), `usage: { measured: boolean, inputTokens, outputTokens, calculatedCost }` split into `firstAttempt` and `corrections`, each null when no observation exists.
-3. Originating role groups by the model of the reviewed Execution; correcting role groups by the model of the Execution that appears in a remediation. A finding whose `cause` is not `implementation` is excluded from `findings` of the originating model and counted under `excludedFindings: { brief_ambiguity, environment, preexisting, review_error, unknown }`. Attribution `unknown` is counted in `excludedFindings.unknown`.
+3. The response also returns `byWork: { implementation, corrective, review }` counts of Executions per model group, so a corrective attempt is counted once, as corrective. Originating role groups by the model of the reviewed Execution; correcting role groups by the model of the Execution that appears in a remediation. A finding whose `cause` is not `implementation` is excluded from `findings` of the originating model and counted under `excludedFindings: { brief_ambiguity, environment, preexisting, review_error, unknown }`. Attribution `unknown` is counted in `excludedFindings.unknown`.
 4. Every group has `sampleSize` (reviewed Executions). The response has a top-level `notes` array: `"Unreviewed work is unknown, not successful."` and `"Costs are estimates from the usage ledger, not bills."` and, when a group has `reviewed < 5`, `"Small samples: do not rank models on them."`.
 5. Route `GET /reviews/quality?…` and MCP `review_quality` (read tool, orchestrator and full profiles). The MCP description is: `Per model, effort and harness: reviewed work, first-pass acceptance, findings, rework, repair success and measured usage, with sample sizes. Unreviewed work is shown as unknown.` Parameter texts are the field names.
 6. Privacy: the query returns no account identifiers and no user ids; a personal-subscription execution contributes only totals.
@@ -46,7 +46,9 @@ You may change only: `apps/api/src/modules/reviews/reviews.quality.ts` (new) and
 4. Usage: observations for the first attempt and the correction are reported separately; an Execution without observations yields `usage: null`, not zero.
 5. Filters by `briefSize`, `harness`, `effort` and date window.
 6. `notes` contains the small-sample line when `reviewed < 5`.
-7. No result field contains `account`, `userId` or the hashed account reference.
+7. One Execution bound to a Correction is counted as `corrective` and not as a first attempt; a reviewer Execution is counted as `review`.
+8. Findings addressed by a corrective Execution are attributed to the correcting model for repair statistics and to the source model for defect statistics, never both for the same role.
+9. No result field contains `account`, `userId` or the hashed account reference.
 
 ## Done when
 

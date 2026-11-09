@@ -32,6 +32,9 @@ C01 — addresses F01 · Sonnet low · status verified
 - Verdict mapping: `accepted` and `accepted with fixes` → `accepted`; `needs continuation` and `changes requested` → `changes_requested`; `blocked` → `blocked`; anything else → `inconclusive`.
 - Severity words: `critical|major|minor|suggestion`. Categories: use the eleven categories (a hyphenated lower-case match; unknown words → `maintainability` plus a problem line). `cause:` words as in the schema; missing → `unknown`.
 
+- Optional lines (D20), read when present under a finding or correction: `Source execution:`, `Correction task:`, `Corrective attempt:`, `Revision:`, `Expected:`, `Related report:`, `Verification:`. `Revision:` becomes `revision` evidence; `Expected:` is appended to the finding description under `Expected:`; `Source execution:` and `Corrective attempt:` are resolved to Execution ids by `sourceRef` or id.
+- Unresolvable or ambiguous identity (two candidate Executions, an unknown task): stage the item with a problem line; never pick one.
+
 ## Scope
 
 You may change only: `sdk/src/planning-folder-review.ts` (new, pure parser) and its test, `sdk/src/planning-folder.ts` (one call that attaches `reviews` to each parsed report), `apps/api/src/modules/delivery/delivery.plan-import.ts` (the report branch, one new kind `review`), `apps/api/src/modules/reviews/**` (an import entry point reusing the service), and tests.
@@ -55,7 +58,9 @@ You may change only: `sdk/src/planning-folder-review.ts` (new, pure parser) and 
 4. Importer: this run's own `reports/01d-preference-mcp-report.md` (read it from disk) imports one review with two findings, statuses `verified`; a second import reports `unchanged` for the review.
 5. Importer: an open `major` finding with verdict `accepted` imports as `changes_requested` with a problem.
 6. Importer: report with unknown Execution stages its reviews; nothing is written.
-7. Changed review text on re-import → `conflict`, database unchanged.
+7. Optional lines: a report with `Source execution:` and `Revision:` imports those onto the finding; an unknown execution reference stages the finding and imports nothing for it; an ambiguous one is listed in `problems`.
+8. Old reports without the optional lines import exactly as before.
+9. Changed review text on re-import → `conflict`, database unchanged.
 
 ## Done when
 

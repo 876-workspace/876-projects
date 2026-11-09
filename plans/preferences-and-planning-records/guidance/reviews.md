@@ -23,12 +23,13 @@ Parameter descriptions:
 | `sourceRef` | `Your own stable id for this review, so a retry does not create a second one.` |
 | `findings` | `One entry per distinct problem. Leave it empty when you found none.` |
 | `findings[].title` | `Short name for the problem.` |
-| `findings[].description` | `What is wrong and what the Brief required instead.` |
+| `findings[].description` | `What you observed, what the Brief required instead, and the change needed. Name the file and lines when you know them.` |
 | `findings[].category` | `incorrect-implementation, missing-requirement, missing-test, regression, security, contract-violation, scope-violation, missing-docs, wrong-assumption, environment, maintainability.` |
 | `findings[].severity` | `critical, major, minor or suggestion. critical and major must be resolved or dismissed before an accepted verdict.` |
 | `findings[].cause` | `implementation, brief_ambiguity, environment, preexisting, review_error or unknown. Say unknown when you cannot tell; do not blame the model by default.` |
 | `findings[].attribution` | `confirmed, probable or unknown.` |
-| `findings[].evidence` | `File and lines, a revision, a failed verification, an acceptance criterion or a Decision. Only what you observed.` |
+| `findings[].evidence` | `File and lines, a revision or diff, a failed verification, an acceptance criterion or a Decision. Only what you observed; leave a revision out when you do not know it.` |
+| `findings[].requirement` | `The acceptance criterion or Brief sentence the work failed to meet.` |
 
 ## MCP tool: `review_findings_list`
 
@@ -46,6 +47,55 @@ Description:
 Update one finding: mark it addressed with the Execution or Verification that corrected it, verified once you confirmed the fix, or dismissed with a reason. Verified needs a Verification record or your own note on what you ran. Requires projects:write.
 ```
 
+## MCP tool: `correction_create`
+
+Description:
+
+```text
+Create a Correction for one or more open findings of an Execution: the work a corrective attempt must do. Describe it using the sections in the Correction standard. Creating a Correction never launches a worker. To have a worker take it, put the Correction id in that worker's prompt next to the Brief id. Requires projects:write.
+```
+
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `findings` | `The findings this Correction addresses, by id.` |
+| `title` | `Short name for the corrective work.` |
+| `description` | `Follow the Correction standard: original requirement, actual implementation, defect, source evidence, expected behavior, required correction, verification.` |
+
+## `brief_context` parameter `correction`
+
+```text
+The Correction you were asked to carry out, when your prompt names one next to the Brief. Without it you receive no correction context.
+```
+
+## Correction standard
+
+Used in the `description` of `correction_create` and rendered in the Correction block. Headings exact:
+
+```markdown
+### Original requirement
+What the Brief asked for, quoted or cited by section.
+
+### Actual implementation
+What the work did, with file paths and revision.
+
+### Defect
+Exactly why it does not meet the requirement.
+
+### Source evidence
+Files, line ranges, revisions, failed checks, and code excerpts you already read.
+
+### Expected behavior
+What correct behavior looks like, including the edge cases that matter.
+
+### Required correction
+What must change and what must stay unchanged.
+
+### Verification
+The checks that must pass before a finding can be marked verified.
+```
+
 ## Errors
 
 | Code | Message |
@@ -58,22 +108,22 @@ Update one finding: mark it addressed with the Execution or Verification that co
 
 ## Brief context block for a Correction
 
-Added to `brief_context` only when the Brief has an open Correction. Heading and sentences exact:
+Added to `brief_context` only when the joined Execution is assigned to a Correction (the `correction` parameter). Heading and sentences exact:
 
 ```markdown
 ## Correction
 
 This is a correction of earlier work on this Brief. Fix only the findings below; the Brief's scope and rules are unchanged.
 
-{findings, one per block: "F01 (major, missing-test): title", then the description and the evidence}
+{findings, one per block: "F01 (major, missing-test): title", then the description, the requirement and the evidence}
 
-Required: {correction.description}
+{correction.description}
 When done, report each finding as addressed with the check you ran.
 ```
 
 ## Review section of a report (repository fallback)
 
-Section names the importer reads, under `## Orchestrator review (attempt N)`: `### Findings` and `### Corrections`. A finding line: `F01 — <title> · <severity> · <category> · cause: <cause>`, then `Evidence:` and `Required fix:` lines. A correction line: `C01 — addresses F01[, F02] · <worker> · status planned|done|verified`.
+Section names the importer reads, under `## Orchestrator review (attempt N)`: `### Findings` and `### Corrections`. A finding line: `F01 — <title> · <severity> · <category> · cause: <cause>`, then `Evidence:` and `Required fix:` lines. A correction line: `C01 — addresses F01[, F02] · <worker> · status planned|done|verified`. Optional lines under a finding or correction: `Source execution:`, `Correction task:`, `Corrective attempt:`, `Revision:`, `Expected:`, `Related report:`, `Verification:`.
 
 ## Guidance suggestion (Phase 17h)
 

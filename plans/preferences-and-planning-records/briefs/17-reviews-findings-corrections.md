@@ -9,6 +9,7 @@ Wave 4. Depends on Phases 04, 05, 08, 09 and 12 (accepted). Design and vocabular
 ## Decisions that apply
 
 - **D19**: Brief = assignment, Execution = attempt, Review assesses an Execution, Finding is one problem, a Correction is a typed `RunTask` (`taskClass: correction`), Verification proves resolution. No Fix entity, no Fix phase, no extra AI review.
+- **D20**: a corrective Execution is bound to its Correction (`Execution.taskId`, `RunTaskAttempt`); `brief_context` returns only the assigned Correction; Reports are classified by that binding; Findings carry evidence by reference; Community stores no source code; Cloud follows up with rich Fix Briefs and typed Fix Reports.
 - **D16**: a fix inside the original scope is another Execution attempt on the same Brief.
 - **D08, D13**: findings and corrections use information contracts; the corrective Brief context carries only the original Brief, the Correction and its findings.
 
@@ -24,11 +25,13 @@ Wave 4. Depends on Phases 04, 05, 08, 09 and 12 (accepted). Design and vocabular
 | 17f   | `17f-model-quality-queries.md`        | First-pass acceptance, rework, repair success, usage per originating and correcting model, with sample sizes | Gemini |
 | 17g   | `17g-review-ui.md`                    | Review panel, Finding and Correction views, `[[finding:…]]` references, quality summary                       | Gemini |
 | 17h   | `17h-finding-patterns-and-guidance.md`| Recurring-finding summaries and evidence-linked guidance suggestions (never auto-published), docs            | Gemini |
+| 17i   | `17i-correction-evidence-handoff.md`  | Shared-contract tests for D20, the `CorrectionHandoff` SDK helper, the Cloud handoff document                | Gemini |
 
-Order: 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h. Any agy account or model may take any of them.
+Order: 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h → 17i. Any agy account or model may take any of them.
 
 ## Done when (phase)
 
 1. The acceptance replay of D19 works: Gemini's Execution is reviewed with two findings, one Correction addresses both, Sonnet's attempt corrects them, verification closes them, and the queries show Gemini as originating model and Sonnet as correcting model with usage where measured.
 2. No code path launches an agent or calls a model when a review, finding or Correction is recorded (a test asserts `delegate` is never invoked).
-3. Importing `plans/preferences-and-planning-records` yields this run's reviews and findings without inventing execution identity.
+3. Two Corrections on one Brief: a worker bound to one receives only that Correction; an ordinary worker receives none; a Report is classified as implementation, corrective or review from structure alone; the original and correcting models are attributed separately.
+4. Importing `plans/preferences-and-planning-records` yields this run's reviews and findings without inventing execution identity.

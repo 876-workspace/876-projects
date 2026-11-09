@@ -31,13 +31,17 @@ Answer each question with the file path, the exported name and one line of evide
 11. Error registry: how `apps/api/src/http/errors.ts` declares a code (copy one existing entry).
 12. Latest migration folder name under `apps/api/prisma/migrations/` so 17b can pick a later timestamp.
 
+13. Assignment (D20): where `brief_context` joins an Execution to a Brief (`handleBriefContext`, `briefs.attempt`, `brief-attempts.ts`), what sets `Execution.taskId`, and how a `RunTaskAttempt` is created for an Execution. Name the function 17c will extend to bind an Execution to a `correction` task.
+14. Provenance (Phase 09): the fields `RepositoryChange` records per Execution (`executionId`, `baseRevision`, `headRevision`, changed paths) and the attribution read (`getAttribution` in `delivery.attribution.ts`); which of them can be null.
+15. Report to work: the chain ExecutionReport → Execution (`role`, `taskId`, `briefId`, `modelKey`, `harnessKey`, `reasoningEffort`) → RunTask (`taskClass`); confirm it can be read without parsing `bodyMarkdown`.
+
 ## Output
 
-The map has one section per question, a table "Name used in briefs 17b-17h → real name", and a list "Briefs that must change before they start" (any name that differs). Do not edit those briefs; the orchestrator does.
+The map has one section per question (15 of them), a table "Name used in briefs 17b-17h → real name", and a list "Briefs that must change before they start" (any name that differs). Do not edit those briefs; the orchestrator does.
 
 ## Done when
 
-- `research/17a-review-domain-map.md` has all 12 sections, each with a path and an exported name or "not found".
+- `research/17a-review-domain-map.md` has all 15 sections, each with a path and an exported name or "not found".
 - `git status` shows only the map and the report.
 
 ## Not in this brief
