@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
+  featureFilterApplies,
   guidanceResolveInputSchema,
   guidanceResolveResultSchema,
   guidanceArtifactSchema,
@@ -163,8 +164,9 @@ export function registerGuidanceTools(
     withToolErrorBoundary(async (input) => {
       const resolved = await resolveAssignmentGuidance(client, config, input)
       const applies = (card: (typeof resolved.required)[number]) =>
-        guidanceCardEnabled(card.slug, getFeatures()) &&
-        !mentionsDisabledFeature(JSON.stringify(card), getFeatures())
+        !featureFilterApplies(card.kind) ||
+        (guidanceCardEnabled(card.slug, getFeatures()) &&
+          !mentionsDisabledFeature(JSON.stringify(card), getFeatures()))
       const result = {
         ...resolved,
         required: resolved.required.filter(applies),
@@ -228,6 +230,7 @@ export function registerGuidanceTools(
         cached.revision.revision === input.revision
       ) {
         if (
+          featureFilterApplies(cached.artifact.kind) &&
           mentionsDisabledFeature(cached.revision.bodyMarkdown, getFeatures())
         )
           return toolError(
@@ -244,7 +247,10 @@ export function registerGuidanceTools(
       )
       if (response.error) return toolError(response.error)
       const body = response.data
-      if (mentionsDisabledFeature(body.revision.bodyMarkdown, getFeatures()))
+      if (
+        featureFilterApplies(body.artifact.kind) &&
+        mentionsDisabledFeature(body.revision.bodyMarkdown, getFeatures())
+      )
         return toolError(
           'projects/guidance-unavailable',
           'Guidance is unavailable for the enabled features.'
@@ -292,7 +298,10 @@ export function registerGuidanceResources(
     )
     if (response.error) throw new Error(response.error.message)
     const body = response.data.revision
-    if (mentionsDisabledFeature(body.bodyMarkdown, getFeatures()))
+    if (
+      featureFilterApplies(response.data.artifact.kind) &&
+      mentionsDisabledFeature(body.bodyMarkdown, getFeatures())
+    )
       throw new Error('Guidance is unavailable for the enabled features.')
     if (guidanceBodyDigest(body.bodyMarkdown) !== body.checksum)
       throw new Error('Guidance integrity violation')

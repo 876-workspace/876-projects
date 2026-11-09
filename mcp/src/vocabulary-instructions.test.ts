@@ -75,7 +75,9 @@ describe('vocabulary resource (agents-docs v2)', () => {
       'You own commits, branches, pushes and merges'
     )
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Retry on the same Brief')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Write a Plan for the delivery')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'Write the Plan so that someone with none of your context'
+    )
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('eight76 agent run')
     const workflows = systemGuidanceSeed.find(
       (entry) => entry.artifact.slug === 'projects/workflows'

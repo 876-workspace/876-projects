@@ -15,6 +15,7 @@ import {
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import { issueDevelopmentLinksOutputSchema } from './schemas.js'
 import { clearGuidanceCaches, targetLines } from './guidance-tools.js'
+import { DEFAULT_FEATURES } from './feature-policy.js'
 
 describe('guidance protocol and populated contracts', () => {
   const directories: string[] = []
@@ -515,6 +516,104 @@ describe('guidance protocol and populated contracts', () => {
       expect(briefContextTool!.description).toBe(
         'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements, earlier attempts, the report contract and any guidance for your model) and records you as an attempt on the Brief. Call it first.'
       )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('keeps harness-guide cards mentioning goal when goals are disabled, while filtering rule cards mentioning goal', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator, {
+      initial: { ...DEFAULT_FEATURES, goals: false },
+      onChange: () => {},
+    })
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-feature-filter', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/guidance/version')) {
+        return new Response(
+          JSON.stringify({
+            data: { object: 'guidance-version', channel: 'stable', version: 1 },
+            error: null,
+          }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [
+              {
+                slug: 'harnesses/codex/goal',
+                name: 'Codex goal for every Brief',
+                description: 'Goal guide for Codex',
+                kind: 'harness-guide',
+                guidanceId: 'gdnc_hg_1',
+                revisionId: 'gdrv_hg_1',
+                revision: 1,
+                digest:
+                  'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+                enforcement: 'recommended',
+                card: {
+                  summary: 'Codex goal guide for every Brief',
+                  rules: ['Call create_goal for the objective'],
+                },
+                scopeType: 'system',
+                scopeId: null,
+                trustTier: 'system',
+                fetchWith: 'guidance_get',
+              },
+              {
+                slug: 'rules/goal-setting',
+                name: 'Goal setting rule',
+                description: 'Rule mentioning goal',
+                kind: 'rule',
+                guidanceId: 'gdnc_rule_1',
+                revisionId: 'gdrv_rule_1',
+                revision: 1,
+                digest:
+                  'sha256:2222222222222222222222222222222222222222222222222222222222222222',
+                enforcement: 'recommended',
+                card: {
+                  summary: 'Set a goal for everything',
+                  rules: ['Every goal needs acceptance criteria'],
+                },
+                scopeType: 'system',
+                scopeId: null,
+                trustTier: 'system',
+                fetchWith: 'guidance_get',
+              },
+            ],
+            optional: [],
+            preferences: [],
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    })
+    try {
+      const tool = await client.callTool({
+        name: 'guidance_resolve',
+        arguments: { mode: 'catalog' },
+      })
+      expect(tool.isError).not.toBe(true)
+      const text = (tool.content[0] as { text: string }).text
+      expect(text).toContain('harnesses/codex/goal')
+      expect(text).not.toContain('rules/goal-setting')
     } finally {
       await client.close()
       await server.close()

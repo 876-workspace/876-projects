@@ -12,6 +12,7 @@ import {
   guidanceArtifactInputSchema,
   guidanceRevisionInputSchema,
 } from '../types/guidance.js'
+import { DOCUMENT_TEMPLATES, renderTemplateBody } from './contracts.js'
 
 export const deliveryLifecycleContract =
   'Record verification and results before ending a session. Finish with session_end, including outcome, summary and changedPaths.'
@@ -450,11 +451,66 @@ const preferences = [
   {
     slug: 'preferences/phase-naming',
     name: 'Phase naming',
-    summary: 'Name plan phases "Phase 1", "Phase 2", and so on.',
+    summary:
+      'Name plan phases "Phase 1", "Phase 2", and so on; child Briefs of a phase are "Phase 1a", "Phase 1b".',
     rules: [
-      'Display names for phases are "Phase 1", "Phase 2", …',
-      'Never use M1, A1 or similar identifiers as display names.',
+      'Display names for phases are "Phase 1", "Phase 2", …; child Briefs add a letter: "Phase 1a".',
+      'Never use M1, A1, AA1, MA1 or similar identifiers as display names.',
+      'In a planning folder, phase files are NN-slug.md (two digits), child Brief files NNa-slug.md, reports <brief file name>-report.md and decisions Dnn-slug.md.',
     ],
+  },
+  {
+    slug: 'preferences/titles',
+    name: 'Titles',
+    summary:
+      'Titles say the outcome in plain words, in sentence case, without ticket keys or prefixes.',
+    rules: [
+      'Start with what will be true when the work is done, for example "Workers receive guidance for their model".',
+      'Use sentence case and no trailing period.',
+      'Do not put issue keys, phase numbers, model names or tags in titles; they are shown separately.',
+      'Name Runs after their outcome, never "Run 1".',
+    ],
+  },
+  {
+    slug: 'preferences/writing-style',
+    name: 'Writing style',
+    summary:
+      'Write plainly and precisely: short sentences, concrete names, no filler. The reader may be a person or a less capable model.',
+    rules: [
+      'Prefer exact names (files, functions, fields, commands) over descriptions of them.',
+      'State each fact once, where it belongs, and link to it elsewhere.',
+      'Mark anything not verified as unverified.',
+      'Omit sections that do not apply instead of filling them.',
+    ],
+  },
+  {
+    slug: 'preferences/brief-detail',
+    name: 'Plan and Brief detail',
+    summary:
+      'Plans and Briefs carry every design choice, contract, decision and answered question, so a worker never has to rediscover or guess them.',
+    rules: [
+      'A Plan lets someone with none of your context carry out the delivery.',
+      'Record each choice as a Decision and cite it in every Brief it binds.',
+      'Small Briefs are for less capable models: name every file and function, give exact code shapes and text, and end every step with a command that proves it done.',
+      'Never leave a design question open in a Brief; answer it or move it out of the Brief.',
+    ],
+  },
+]
+
+const harnessGuides = [
+  {
+    slug: 'harnesses/codex/goal',
+    name: 'Codex goal for every Brief',
+    summary:
+      "When Codex works on a Brief, it first creates a Codex goal for the Brief's objective, so it keeps working until the objective is met or truly blocked.",
+    rules: [
+      'Orchestrators: give every Brief for Codex a one-sentence objective under the heading Goal, and start the worker prompt with the Codex goal line.',
+      "Codex workers: before any other work, call create_goal with the Brief's objective as the goal objective.",
+      'Do not create a goal for planning-only work, and do not run Codex with --ephemeral when it must keep a goal.',
+      'When the objective is met, mark the goal complete with update_goal; mark it blocked only after the blocker repeats.',
+    ],
+    harnesses: ['codex'],
+    workIntents: ['implementation', 'verification', 'review', 'documentation'],
   },
 ]
 
@@ -539,6 +595,40 @@ export const systemGuidanceSeed = [
       enforcement: 'recommended',
       applicability: guidanceApplicabilitySchema.parse({}),
       changeSummary: 'Publish organization default preference',
+    }),
+  })),
+  ...harnessGuides.map((guide) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: guide.slug,
+      name: guide.name,
+      description: guide.summary,
+      kind: 'harness-guide',
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: [guide.summary, ...guide.rules].join('\n\n'),
+      card: { summary: guide.summary, rules: guide.rules },
+      enforcement: 'recommended',
+      applicability: guidanceApplicabilitySchema.parse({
+        harnesses: guide.harnesses,
+        workIntents: guide.workIntents,
+      }),
+      changeSummary: 'Publish the Codex goal harness guide',
+    }),
+  })),
+  ...DOCUMENT_TEMPLATES.map((template) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: `templates/${template.key}`,
+      name: template.name,
+      description: template.summary,
+      kind: 'template',
+      scopeType: 'organization',
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: renderTemplateBody(template),
+      card: { summary: template.summary, rules: [] },
+      enforcement: 'recommended',
+      applicability: guidanceApplicabilitySchema.parse({}),
+      changeSummary: 'Publish document template',
     }),
   })),
 ]

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { systemGuidanceSeed } from './seed.js'
+import { DOCUMENT_TEMPLATES } from './contracts.js'
+import {
+  ORCHESTRATOR_INSTRUCTIONS,
+  WORKER_INSTRUCTIONS,
+} from './agent-instructions.js'
 
 describe('contextual guidance seed', () => {
   it('publishes representation guidance without overriding planning rules', () => {
@@ -58,5 +63,103 @@ describe('contextual guidance seed', () => {
             .split(/\s+/).length <= 120
       )
     ).toBe(true)
+  })
+  it('contains every templates/<key> slug for all 13 templates with kind template', () => {
+    expect(DOCUMENT_TEMPLATES).toHaveLength(13)
+    for (const template of DOCUMENT_TEMPLATES) {
+      const entry = systemGuidanceSeed.find(
+        (e) => e.artifact.slug === `templates/${template.key}`
+      )
+      expect(entry).toBeDefined()
+      expect(entry?.artifact.kind).toBe('template')
+      expect(entry?.artifact.name).toBe(template.name)
+      expect(entry?.artifact.description).toBe(template.summary)
+      expect(entry?.revision.card.summary).toBe(template.summary)
+    }
+  })
+  it('contains harnesses/codex/goal with kind harness-guide and codex applicability', () => {
+    const entry = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'harnesses/codex/goal'
+    )
+    expect(entry).toBeDefined()
+    expect(entry?.artifact.kind).toBe('harness-guide')
+    expect(entry?.revision.applicability.harnesses).toEqual(['codex'])
+    expect(entry?.revision.card.summary).toBe(
+      "When Codex works on a Brief, it first creates a Codex goal for the Brief's objective, so it keeps working until the objective is met or truly blocked."
+    )
+  })
+  it('contains the four preferences/* slugs with exact summaries', () => {
+    const expected = [
+      {
+        slug: 'preferences/phase-naming',
+        summary:
+          'Name plan phases "Phase 1", "Phase 2", and so on; child Briefs of a phase are "Phase 1a", "Phase 1b".',
+      },
+      {
+        slug: 'preferences/titles',
+        summary:
+          'Titles say the outcome in plain words, in sentence case, without ticket keys or prefixes.',
+      },
+      {
+        slug: 'preferences/writing-style',
+        summary:
+          'Write plainly and precisely: short sentences, concrete names, no filler. The reader may be a person or a less capable model.',
+      },
+      {
+        slug: 'preferences/brief-detail',
+        summary:
+          'Plans and Briefs carry every design choice, contract, decision and answered question, so a worker never has to rediscover or guess them.',
+      },
+    ]
+    for (const pref of expected) {
+      const entry = systemGuidanceSeed.find(
+        (e) => e.artifact.slug === pref.slug
+      )
+      expect(entry).toBeDefined()
+      expect(entry?.artifact.kind).toBe('preference')
+      expect(entry?.revision.card.summary).toBe(pref.summary)
+    }
+  })
+  it('orchestrator-defaults and worker-defaults bodies equal the instruction constants', () => {
+    const orch = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/orchestrator-defaults'
+    )
+    const worker = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/worker-defaults'
+    )
+    expect(orch?.revision.bodyMarkdown).toBe(ORCHESTRATOR_INSTRUCTIONS)
+    expect(worker?.revision.bodyMarkdown).toBe(WORKER_INSTRUCTIONS)
+  })
+  it('ORCHESTRATOR_INSTRUCTIONS contains the runbook and shared rules sentence', () => {
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'Every delegated delivery has a runbook and shared rules.'
+    )
+  })
+  it('every card in systemGuidanceSeed is within 120 words', () => {
+    for (const entry of systemGuidanceSeed) {
+      const words = [entry.revision.card.summary, ...entry.revision.card.rules]
+        .join(' ')
+        .split(/\s+/)
+        .filter(Boolean)
+      expect(
+        words.length,
+        `card for ${entry.artifact.slug} exceeds 120 words (${words.length})`
+      ).toBeLessThanOrEqual(120)
+    }
+  })
+  it('no seeded text contains a trigger word', () => {
+    const trigger = new RegExp(
+      ['ultra' + 'code', 'ultra' + 'think'].join('|'),
+      'i'
+    )
+    for (const entry of systemGuidanceSeed) {
+      expect(entry.artifact.name).not.toMatch(trigger)
+      expect(entry.artifact.description).not.toMatch(trigger)
+      expect(entry.revision.bodyMarkdown).not.toMatch(trigger)
+      expect(entry.revision.card.summary).not.toMatch(trigger)
+      for (const rule of entry.revision.card.rules) {
+        expect(rule).not.toMatch(trigger)
+      }
+    }
   })
 })

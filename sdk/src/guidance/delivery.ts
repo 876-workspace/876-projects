@@ -74,6 +74,16 @@ export function filterFeatureInstructions(
     .join(' ')
 }
 
+/** Kinds that describe documents, harnesses or models, not 876 features: never text-filtered. */
+export const FEATURE_FILTER_EXEMPT_KINDS: readonly string[] = [
+  'template',
+  'harness-guide',
+  'model-guide',
+]
+export function featureFilterApplies(kind: string): boolean {
+  return !FEATURE_FILTER_EXEMPT_KINDS.includes(kind)
+}
+
 export const guidanceDeliveredCardSchema = z.object({
   slug: z.string(),
   revisionId: z.string(),

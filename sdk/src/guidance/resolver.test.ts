@@ -57,8 +57,25 @@ describe('published guidance resolution', () => {
       'projects/worker-defaults',
       'projects/workflows',
     ])
-    expect(result.recommended.map((g) => g.slug)).toEqual([
+    expect(result.recommended.map((g) => g.slug).sort()).toEqual([
+      'harnesses/codex/goal',
+      'preferences/brief-detail',
       'preferences/phase-naming',
+      'preferences/titles',
+      'preferences/writing-style',
+      'templates/brief',
+      'templates/brief-small',
+      'templates/decision',
+      'templates/plan',
+      'templates/report-design',
+      'templates/report-implementation',
+      'templates/report-orchestration',
+      'templates/report-plan',
+      'templates/report-research',
+      'templates/report-review',
+      'templates/report-verification',
+      'templates/runbook',
+      'templates/shared-rules',
     ])
     expect(result.warnings).toEqual([])
   })
@@ -123,7 +140,7 @@ describe('published guidance resolution', () => {
     const input = guidanceResolveInputSchema.parse({ harnessKey: 'codex' })
     const winner = (scopes: Parameters<typeof resolveGuidance>[2]) =>
       resolveGuidance(all, input, scopes)
-        .recommended.filter((g) => g.kind === 'preference')
+        .recommended.filter((g) => g.slug === 'preferences/phase-naming')
         .map((g) => g.guidanceId)
     expect(winner({})).toEqual([base.artifact.id])
     expect(winner({ organizationId: 'org_b', projectId: 'proj_b' })).toEqual([
@@ -134,7 +151,7 @@ describe('published guidance resolution', () => {
       'proj-a',
     ])
     const def = resolveGuidance(entries, input).recommended.find(
-      (g) => g.kind === 'preference'
+      (g) => g.slug === 'preferences/phase-naming'
     )!
     expect(def.card.rules.join(' ')).toContain('Phase 1')
     expect(def.card.rules.join(' ')).toContain('M1')

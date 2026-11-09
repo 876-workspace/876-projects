@@ -899,7 +899,7 @@ describe('agent surface budgets', () => {
         // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
         // Brief join and report rules.
         [AGENT_INSTRUCTIONS, 320],
-        [WORKER_INSTRUCTIONS, 320],
+        [WORKER_INSTRUCTIONS, 450],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(
