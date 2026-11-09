@@ -160,6 +160,18 @@
       "import": "./dist/contracts.js",
       "default": "./dist/contracts.js"
     },
+    "./delegations": {
+      "projects-source": "./src/delegations.ts",
+      "types": "./dist/delegations.d.ts",
+      "import": "./dist/delegations.js",
+      "default": "./dist/delegations.js"
+    },
+    "./route-health": {
+      "projects-source": "./src/route-health.ts",
+      "types": "./dist/route-health.d.ts",
+      "import": "./dist/route-health.js",
+      "default": "./dist/route-health.js"
+    },
     "./runtime/display-state": {
       "projects-source": "./src/runtime/display-state.ts",
       "types": "./dist/runtime/display-state.d.ts",

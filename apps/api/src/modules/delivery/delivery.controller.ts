@@ -43,6 +43,8 @@ import * as phaseService from './delivery.phase-service.js'
 import * as workContextService from './delivery.work-context-service.js'
 import * as planDocService from './delivery.plan-doc-service.js'
 import * as policyService from './delivery.policy-service.js'
+import * as managedDelegationService from './delivery.managed-delegation-service.js'
+import * as routeHealthService from './delivery.route-health-service.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -64,6 +66,10 @@ import {
   createCriterionBodySchema,
   createDecisionBodySchema,
   createScopedDecisionBodySchema,
+  createDelegationBodySchema,
+  listDelegationsQuerySchema,
+  upsertRouteHealthBodySchema,
+  listRouteHealthQueryParamsSchema,
   phaseBriefsQuerySchema,
   workContextQuerySchema,
   orgParamsSchema,
@@ -1381,5 +1387,96 @@ export async function deleteCriterion(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.deleteCriterion(params.organizationId, params.criterionId)
+  )
+}
+
+export async function createDelegation(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = createDelegationBodySchema.parse(req.body)
+  const principal = res.locals.projectsDelegation as
+    | {
+        executionId?: string
+        claims?: { runId?: string; scopeRole?: 'worker' | 'orchestrator' }
+      }
+    | undefined
+  const callerPrincipal = principal?.executionId
+    ? {
+        executionId: principal.executionId,
+        runId: principal.claims?.runId ?? '',
+        role: principal.claims?.scopeRole ?? 'orchestrator',
+      }
+    : null
+  return sendProjectsResult(
+    res,
+    await managedDelegationService.createDelegation(
+      params.organizationId,
+      body,
+      callerPrincipal
+    ),
+    201
+  )
+}
+
+export async function listDelegations(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const query = listDelegationsQuerySchema.parse(req.query)
+  const principal = res.locals.projectsDelegation as
+    | {
+        executionId?: string
+        claims?: { runId?: string; scopeRole?: 'worker' | 'orchestrator' }
+      }
+    | undefined
+  const callerPrincipal = principal?.executionId
+    ? {
+        executionId: principal.executionId,
+        runId: principal.claims?.runId ?? '',
+        role: principal.claims?.scopeRole ?? 'orchestrator',
+      }
+    : null
+  return sendProjectsList(
+    res,
+    await managedDelegationService.listDelegations(
+      params.organizationId,
+      params.executionId,
+      query,
+      callerPrincipal
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/executions/${params.executionId}/delegations`
+  )
+}
+
+export async function upsertRouteHealth(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const body = upsertRouteHealthBodySchema.parse(req.body)
+  const principal = res.locals.projectsDelegation as
+    | {
+        executionId?: string
+        claims?: { runId?: string; scopeRole?: 'worker' | 'orchestrator' }
+      }
+    | undefined
+  const callerPrincipal = principal?.executionId
+    ? {
+        executionId: principal.executionId,
+        runId: principal.claims?.runId ?? '',
+        role: principal.claims?.scopeRole ?? 'orchestrator',
+      }
+    : null
+  return sendProjectsResult(
+    res,
+    await routeHealthService.upsertRouteHealth(
+      params.organizationId,
+      body,
+      callerPrincipal
+    )
+  )
+}
+
+export async function listRouteHealth(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listRouteHealthQueryParamsSchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await routeHealthService.listRouteHealth(params.organizationId, query),
+    `/v1/organizations/${params.organizationId}/delivery/route-health`
   )
 }

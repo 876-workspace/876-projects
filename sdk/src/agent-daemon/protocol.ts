@@ -57,6 +57,23 @@ export type LaunchParams = {
   minMemoryMb?: number
   profile?: string
 }
+/** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
+export type DelegationStartResult =
+  | {
+      ok: true
+      executionId: string
+      profile: string
+      state: DaemonEntryPhase
+      warnings: string[]
+    }
+  | {
+      ok: false
+      executionId: string
+      profile?: string
+      code?: string
+      error: string
+      details?: Record<string, unknown>
+    }
 export type DaemonEntryPhase = 'queued' | 'running' | 'exited' | 'finalized'
 
 /** One process the daemon watches or manages. */
@@ -116,6 +133,16 @@ export type DaemonMethods = {
       state: DaemonEntryPhase
       warnings: string[]
     }
+  }
+  /** Starts a queued delegation Execution: profile, preflight, launch. */
+  'delegation.start': {
+    params: {
+      executionId: string
+      cwd?: string
+      install?: boolean
+      maxRuntimeMs?: number
+    }
+    result: DelegationStartResult
   }
   cancel: {
     params: { executionId: string; reason?: string }

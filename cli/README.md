@@ -95,6 +95,54 @@ report=<reportId|none>`, and exits 0, or 2 on timeout. The daemon is a separate
 bundle (`dist/daemon.js`) so its idle memory stays below 80 MB; hooks start it
 with `ensureDaemon` from `@876/projects/agent-daemon`.
 
+## Delegation and launch profiles
+
+### `eight76 delegate`
+
+Delegate a task or Brief to a background worker managed by the 876 daemon. 876 creates or reuses the Brief, runs preflight checks without calling a model, selects a healthy route, launches the worker, and tracks its lifecycle.
+
+```bash
+eight76 delegate --task <text>|--brief <id> \
+  [--role implementer|researcher|reviewer|verifier|planner|documenter] \
+  [--profile <name> | --harness <harness> --model <model> [--effort <effort>]] \
+  [--cwd <path>] \
+  [--scope <glob>…] [--forbid <glob>…] \
+  [--after <id>…] \
+  [--max-runtime <ms>] \
+  [--wait [--timeout <ms>]] \
+  [--install] \
+  [--json]
+```
+
+- `--task <text>`: Prompt / task instructions for the worker. Creates a new Brief when `--brief` is omitted.
+- `--brief <id>`: Existing Brief ID to (re)attempt.
+- `--role`: Delegation role (defaults to `implementer`), determining routing order.
+- `--profile`: Named launch profile from `~/.876/profiles.json`.
+- `--harness`, `--model`, `--effort`: Direct route override.
+- `--cwd`: Working directory (defaults to current directory).
+- `--scope`, `--forbid`: Allowed and forbidden file paths / globs.
+- `--after`: Child task IDs that must complete before this worker starts.
+- `--max-runtime`: Hard cap in milliseconds on total process runtime.
+- `--wait`: Block until completion or timeout (default 600,000 ms, max 1,800,000 ms).
+- `--install`: Run `pnpm install --frozen-lockfile` if dependencies are missing.
+- `--json`: Output structured JSON.
+
+### `eight76 profiles`
+
+Manage host-local launch profiles configured in `~/.876/profiles.json`.
+
+```bash
+eight76 profiles list [--json]
+eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted]
+eight76 profiles remove <name>
+eight76 profiles check [<name>] [--json]
+```
+
+- `list`: Show all configured profiles.
+- `add`: Add or update a profile entry with harness, model, and optional environment/flags.
+- `remove`: Delete a profile.
+- `check`: Run preflight checks on one or all profiles without invoking models.
+
 ## Build and install
 
 `eight76`, the hooks and the MCP server run prebuilt bundles; nothing compiles
@@ -155,6 +203,38 @@ routing requires `--prompt` instead of an explicit command.
 Tracked launches need the same environment as the Projects MCP:
 `PROJECTS_API_URL`, `PROJECTS_ORGANIZATION_ID`, `API_876_SECRET_KEY`
 (or `PROJECTS_INTERNAL_KEY`), and `API_URL` for service-token exchange.
+
+## Launch profiles
+
+Host-local launch profiles configure model, harness, access permissions, environment overrides, and auth checks for delegated workers in `~/.876/profiles.json` (permissions `0600`).
+
+```bash
+# List launch profiles
+eight76 profiles list [--json]
+
+# Add a launch profile
+eight76 profiles add fast --harness agy --model gemini-3.8-flash-high --access standard
+eight76 profiles add deep --harness claude --model claude-3-7-sonnet --effort high --access standard
+
+# Verify preflight requirements without launching
+eight76 profiles check fast
+eight76 profiles check
+
+# Remove a launch profile
+eight76 profiles remove fast
+```
+
+### Preflight checks
+
+Preflight validates prerequisites before launching a delegated worker without invoking paid model APIs:
+
+- Workspace existence and dependency installation (`package.json` with `node_modules`)
+- Route health and active suspension status (`route-suspended`)
+- Harness binary installation and version compatibility (`harness-unavailable`)
+- Model validation against harness listing commands and the AI catalog (`invalid-model`)
+- Access mode compatibility (`standard` vs `trusted`) (`access-unsupported`)
+- Authentication verification via profile `authCheck` commands (`auth-required`)
+- Projects MCP server responsiveness (`mcp-unavailable`)
 
 ## Library
 

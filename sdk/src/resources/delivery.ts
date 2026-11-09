@@ -63,6 +63,14 @@ import {
   delegationAccessRequestSchema,
   type CreateDelegationAccessRequestInput,
   type PrepareDelegationInput,
+  delegationStatusSchema,
+  delegationStatusListSchema,
+  type CreateDelegationInput,
+  type ListDelegationsQuery,
+  agentRouteHealthSchema,
+  agentRouteHealthListSchema,
+  type UpsertRouteHealthInput,
+  type ListRouteHealthQuery,
   dispatchItemSchema,
   dispatchAttemptSchema,
   dispatchProfileSchema,
@@ -1557,6 +1565,85 @@ export function createDeliveryResource(
     dependencies,
     decisions,
     executions,
+    delegations: {
+      create(
+        organizationId: string,
+        input: CreateDelegationInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/delegations`,
+            body: input,
+            signal: options.signal,
+          },
+          delegationStatusSchema
+        )
+      },
+      list(
+        organizationId: string,
+        parentExecutionId: string,
+        query: ListDelegationsQuery & RequestOptions = {}
+      ) {
+        const { signal, ...rest } = query
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(parentExecutionId)}/delegations`,
+            query: rest.taskId ? { taskId: rest.taskId } : undefined,
+            signal,
+          },
+          delegationStatusListSchema
+        )
+      },
+    },
+    routeHealth: {
+      upsert(
+        organizationId: string,
+        input: UpsertRouteHealthInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/route-health`,
+            body: input,
+            signal: options.signal,
+          },
+          agentRouteHealthSchema
+        )
+      },
+      list(
+        organizationId: string,
+        query: ListRouteHealthQuery & RequestOptions = {}
+      ) {
+        const { signal, ...rest } = query
+        const active =
+          rest.active === undefined
+            ? true
+            : rest.active === true ||
+              rest.active === '1' ||
+              rest.active === 'true'
+        const harness = rest.harness
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/route-health`,
+            query: {
+              active: active ? '1' : '0',
+              ...(harness ? { harness } : {}),
+            },
+            signal,
+          },
+          agentRouteHealthListSchema
+        )
+      },
+    },
     delegation: {
       prepare(
         organizationId: string,

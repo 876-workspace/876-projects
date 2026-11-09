@@ -1,0 +1,709 @@
+import { fileURLToPath } from 'node:url'
+import { z } from 'zod'
+import type { McpServer } from '@modelcontextprotocol/server'
+import { ensureDaemon, type DaemonClient } from '@876/projects/agent-daemon'
+import type { Brief, DelegationRole, DelegationStatus } from '@876/projects'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import {
+  buildNativeWorkerCommand,
+  daemonEntryOf,
+  hostEnvironmentFromProcess,
+  type HostEnvironment,
+} from '@876/agent-runtime'
+
+import {
+  callerIdentityError,
+  effectiveCallerExecutionId,
+} from './authorization.js'
+import { getRequestSession } from './agent-session-tools.js'
+import type { Config } from './config.js'
+import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+
+const annotations = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+}
+
+/** Daemon preflight codes, each an agent-visible code of `guidance/errors.md`. */
+export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
+  'route-suspended': 'projects/route-suspended',
+  'invalid-model': 'projects/invalid-model',
+  'harness-unavailable': 'projects/harness-unavailable',
+  'auth-required': 'projects/auth-required',
+  'access-unsupported': 'projects/access-unsupported',
+  'workspace-missing': 'projects/workspace-missing',
+  'workspace-not-installed': 'projects/workspace-not-installed',
+  'mcp-unavailable': 'projects/mcp-unavailable',
+  'profile-not-found': 'projects/profile-not-found',
+  'no-healthy-route': 'projects/no-healthy-route',
+  'not-process-owner': 'projects/not-process-owner',
+}
+
+/** Codes the daemon sends that are not preflight codes map to the generic one. */
+export function mapDaemonPreflightCode(code?: string): string {
+  return (
+    (code && DAEMON_PREFLIGHT_TO_PROJECTS_CODE[code]) ??
+    'projects/invalid-request'
+  )
+}
+
+export function resolveCallerExecutionId(config: Config): string | null {
+  return effectiveCallerExecutionId(config) || getRequestSession() || null
+}
+
+/** A client for the running daemon, starting one the way the hooks do. */
+export async function defaultGetDaemonClient(
+  env: HostEnvironment
+): Promise<DaemonClient | null> {
+  let cliEntry: string
+  try {
+    cliEntry = fileURLToPath(import.meta.resolve('@876/agent-runtime/cli'))
+  } catch {
+    return null
+  }
+  return ensureDaemon({
+    homeDir: env.homeDir,
+    daemonEntry: daemonEntryOf(cliEntry),
+    env: process.env,
+    startTimeoutMs: 3000,
+  })
+}
+
+export function formatDelegationStatusLines(child: DelegationStatus): string {
+  const route =
+    child.profile ??
+    (child.harness && child.model
+      ? `${child.harness}/${child.model}`
+      : (child.harness ?? '-'))
+  const briefKey = child.briefId ?? '-'
+  const elapsed = '-'
+  const summary = child.summary ?? '-'
+  const line1 = `${child.taskId}  ${child.status}  ${route}  Brief ${briefKey}  ${elapsed}  ${summary}`
+
+  let reportStr = 'none'
+  if (child.reportId) {
+    const synth = child.isSyntheticReport ? ', synthetic' : ''
+    const repStatus = child.reportStatus
+      ? ` (${child.reportStatus}${synth})`
+      : ''
+    reportStr = `${child.reportId}${repStatus}`
+  }
+
+  let reviewStr = 'not reviewed'
+  if (child.accepted === true) {
+    reviewStr = 'accepted'
+  } else if (child.accepted === false) {
+    reviewStr = 'rejected'
+  }
+
+  let nextStepStr = 'wait'
+  if (child.hasPendingQuestion) {
+    nextStepStr = 'answer question'
+  } else if (child.accepted === true) {
+    nextStepStr = 'none'
+  } else if (
+    child.status === 'starting' ||
+    child.status === 'running' ||
+    child.status === 'queued'
+  ) {
+    nextStepStr = 'wait'
+  } else if (child.status === 'startup_failed') {
+    nextStepStr = `fix environment: ${child.latestTerminalReason ?? 'unknown'}`
+  } else if (child.isSyntheticReport) {
+    nextStepStr = 'review recovery report and diff'
+  } else if (child.reportStatus === 'final' || child.reportId) {
+    nextStepStr = 'review report'
+  }
+
+  const line2 = `  report: ${reportStr}   review: ${reviewStr}   next: ${nextStepStr}`
+  return `${line1}\n${line2}`
+}
+
+const TERMINAL_STATUSES = new Set([
+  'completed',
+  'partial',
+  'failed',
+  'cancelled',
+  'startup_failed',
+  'lost',
+])
+const DAEMON_TERMINAL_RUNTIME = new Set([
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+])
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Waits for one child (taskId) or for the next child that becomes terminal
+ * after the call (no taskId). Children already terminal when the call
+ * starts never satisfy an any-wait. Returns null when there is nothing to wait
+ * for: the task is unknown, or no child is running.
+ */
+export async function waitForDelegationTerminal(options: {
+  daemonClient: DaemonClient | null
+  client: ProjectsOperatorClient
+  organizationId: string
+  parentExecutionId: string
+  /** Omit to wait for the next of all children. */
+  taskId?: string
+  timeoutMs: number
+}): Promise<DelegationStatus | null> {
+  const {
+    daemonClient,
+    client,
+    organizationId,
+    parentExecutionId,
+    taskId,
+    timeoutMs,
+  } = options
+  const started = Date.now()
+
+  const list = async (query: { taskId?: string }) => {
+    const res = await client.delivery.delegations.list(
+      organizationId,
+      parentExecutionId,
+      query
+    )
+    if (res.error) throw new Error(res.error.message)
+    return res.data?.data ?? []
+  }
+
+  const initial = await list({ taskId })
+  if (initial.length === 0) return null
+  const specific = Boolean(taskId)
+  const baseline = new Set(
+    specific
+      ? []
+      : initial
+          .filter((item) => TERMINAL_STATUSES.has(item.status))
+          .map((item) => item.taskId)
+  )
+  const finished = (items: DelegationStatus[]) =>
+    items.find(
+      (item) => TERMINAL_STATUSES.has(item.status) && !baseline.has(item.taskId)
+    )
+  const first = finished(initial)
+  if (first) return { ...first, waitTimedOut: false }
+  if (!specific && initial.every((item) => baseline.has(item.taskId)))
+    return null
+
+  while (Date.now() - started < timeoutMs) {
+    const slice = Math.min(5000, timeoutMs - (Date.now() - started))
+
+    if (daemonClient) {
+      try {
+        const { event } = await daemonClient.call(
+          'events.next',
+          {
+            timeoutMs: slice,
+            ...(taskId ? { executionId: taskId } : { parentExecutionId }),
+          },
+          slice + 2000
+        )
+        if (
+          event?.runtimeStatus &&
+          DAEMON_TERMINAL_RUNTIME.has(event.runtimeStatus)
+        ) {
+          const done = finished(
+            await list({ taskId: event.executionId ?? taskId })
+          )
+          if (done) return { ...done, waitTimedOut: false }
+        }
+      } catch {
+        // The API poll below still decides; do not spin on a broken daemon.
+        await pause(Math.min(1000, slice))
+      }
+    } else {
+      await pause(slice)
+    }
+
+    const done = finished(await list({ taskId }))
+    if (done) return { ...done, waitTimedOut: false }
+  }
+
+  const items = await list({ taskId })
+  const current =
+    items.find((item) => !TERMINAL_STATUSES.has(item.status)) ?? items[0]
+  return current ? { ...current, waitTimedOut: true } : null
+}
+
+export type DelegateToolsOptions = {
+  getDaemonClient?: () => Promise<DaemonClient | null>
+}
+
+export function registerDelegateTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config,
+  options: DelegateToolsOptions = {}
+) {
+  const host = hostEnvironmentFromProcess()
+  const getDaemonClient =
+    options.getDaemonClient ?? (() => defaultGetDaemonClient(host))
+
+  server.registerTool(
+    'delegate',
+    {
+      description:
+        'Hand work to another agent. 876 creates or reuses the Brief, checks the environment without calling a model, picks a healthy model route, launches the worker, watches its process and files a recovery report if the worker leaves none. Returns at once (mode async) or when the child finishes (mode wait).',
+      inputSchema: z.object({
+        task: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100000)
+          .optional()
+          .describe(
+            'What the worker should achieve, in full. Becomes the Brief when brief is omitted.'
+          ),
+        brief: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe(
+            'Existing Brief id to work on. For a retry, add continuationNote.'
+          ),
+        title: z
+          .string()
+          .trim()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe('Short Brief title; defaults to the start of task.'),
+        role: z
+          .enum([
+            'implementer',
+            'researcher',
+            'reviewer',
+            'verifier',
+            'planner',
+            'documenter',
+          ])
+          .default('implementer')
+          .describe(
+            'implementer (default), researcher, reviewer, verifier, planner or documenter. Selects the routing order.'
+          ),
+        target: z
+          .object({
+            profile: z.string().trim().min(1).max(100).optional(),
+            harness: z.string().trim().min(1).max(100).optional(),
+            model: z.string().trim().min(1).max(200).optional(),
+            effort: z.string().trim().min(1).max(50).optional(),
+          })
+          .optional()
+          .describe(
+            'Optional route: a profile name, or harness with model and effort. Omit to use the first healthy route for the role.'
+          ),
+        cwd: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe('Working directory for the worker; defaults to yours.'),
+        issue: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Issue key or id the new Brief's work belongs to."),
+        scopePaths: z
+          .array(z.string().trim().min(1).max(500))
+          .max(200)
+          .optional()
+          .describe('Globs the worker may edit.'),
+        forbiddenPaths: z
+          .array(z.string().trim().min(1).max(500))
+          .max(200)
+          .optional()
+          .describe('Globs the worker must not edit.'),
+        after: z
+          .array(z.string().trim().min(1))
+          .max(100)
+          .optional()
+          .describe(
+            'Child task ids that must finish before this worker starts.'
+          ),
+        mode: z
+          .enum(['async', 'wait'])
+          .default('async')
+          .describe(
+            'async (default) returns immediately; wait returns when the child finishes or timeoutMs passes.'
+          ),
+        timeoutMs: z
+          .number()
+          .int()
+          .min(1)
+          .max(1800000)
+          .default(600000)
+          .describe(
+            'Wait limit for mode wait (default 600000, max 1800000). A timeout never cancels the child.'
+          ),
+        maxRuntimeMs: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe(
+            "Hard limit on the worker's total runtime; 876 stops it when exceeded."
+          ),
+        continuationNote: z
+          .string()
+          .trim()
+          .min(1)
+          .max(10000)
+          .optional()
+          .describe('For a retry: what is done, what is left, what to avoid.'),
+        install: z
+          .boolean()
+          .default(false)
+          .describe(
+            "Run the project's frozen dependency install first when dependencies are missing."
+          ),
+        clientRequestId: z
+          .string()
+          .trim()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe(
+            'Idempotency key; repeating a request with it returns the same child.'
+          ),
+      }),
+      outputSchema: z.object({}).passthrough(),
+      annotations,
+    },
+    withToolErrorBoundary(async (input) => {
+      const parentExecutionId = resolveCallerExecutionId(config)
+      if (!parentExecutionId) {
+        return callerIdentityError()
+      }
+
+      if (!input.task && !input.brief) {
+        return toolError(
+          'projects/invalid-request',
+          'Provide task or brief when creating a delegation.'
+        )
+      }
+
+      const createRes = await client.delivery.delegations.create(
+        config.organizationId,
+        {
+          parentExecutionId,
+          task: input.task,
+          briefId: input.brief,
+          title: input.title,
+          role: input.role as DelegationRole | undefined,
+          issue: input.issue,
+          scopePaths: input.scopePaths,
+          forbiddenPaths: input.forbiddenPaths,
+          target: input.target,
+          after: input.after,
+          continuationNote: input.continuationNote,
+          clientRequestId: input.clientRequestId,
+        }
+      )
+
+      if (createRes.error) {
+        return toolError(createRes.error)
+      }
+      const created = createRes.data
+
+      let briefKey = created.briefId ?? 'unknown'
+      let briefRecord: Brief | null = null
+      if (created.briefId) {
+        const briefRes = await client.delivery.briefs.retrieve(
+          config.organizationId,
+          created.briefId
+        )
+        briefRecord = briefRes.data ?? null
+        if (briefRecord?.key) briefKey = briefRecord.key
+      }
+
+      const daemonClient = await getDaemonClient()
+      if (!daemonClient) {
+        const nativeCommand = await buildNativeWorkerCommand({
+          env: host,
+          brief: {
+            id: created.briefId ?? '',
+            key: briefKey,
+            title: briefRecord?.title ?? briefKey,
+            objective: briefRecord?.objective ?? null,
+            scopePaths: briefRecord?.scopePaths ?? input.scopePaths ?? [],
+            forbiddenPaths:
+              briefRecord?.forbiddenPaths ?? input.forbiddenPaths ?? [],
+          },
+          cwd: input.cwd ?? process.cwd(),
+          continuationNote: input.continuationNote,
+          parentExecutionId,
+          taskId: created.taskId,
+          target: input.target,
+          routed: created,
+        })
+        if (!nativeCommand) {
+          return toolError(
+            'projects/profile-not-found',
+            'No launch profile on this machine to build a worker command from. Add one with eight76 profiles add.'
+          )
+        }
+        const summary = [
+          `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
+          nativeCommand,
+          `It joins the Brief when it calls brief_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+        ].join('\n')
+
+        const resultStatus: DelegationStatus = {
+          ...created,
+          status: 'queued',
+          summary,
+        }
+        return toolSuccess(summary, resultStatus)
+      }
+
+      let startResult
+      try {
+        startResult = await daemonClient.call('delegation.start', {
+          executionId: created.executionId,
+          cwd: input.cwd,
+          install: input.install,
+          maxRuntimeMs: input.maxRuntimeMs,
+        })
+      } catch (err) {
+        return toolError(
+          'projects/daemon-error',
+          err instanceof Error ? err.message : String(err)
+        )
+      }
+
+      if (!startResult.ok) {
+        const code = mapDaemonPreflightCode(startResult.code)
+        return toolError(code, startResult.error)
+      }
+
+      const profile = startResult.profile
+      const harness = created.harness ?? input.target?.harness ?? profile
+      const model = created.model ?? input.target?.model ?? 'default'
+
+      const summary =
+        startResult.state === 'running'
+          ? `Started ${profile} (${harness}, ${model}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check delegation_status before reporting its state.`
+          : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
+
+      let currentStatus: DelegationStatus = {
+        ...created,
+        status: startResult.state === 'running' ? 'starting' : 'queued',
+        workState: startResult.state === 'running' ? 'working' : 'none',
+        profile,
+        summary,
+      }
+
+      if (input.mode === 'wait') {
+        currentStatus =
+          (await waitForDelegationTerminal({
+            daemonClient,
+            client,
+            organizationId: config.organizationId,
+            parentExecutionId,
+            taskId: created.taskId,
+            timeoutMs: input.timeoutMs,
+          })) ?? currentStatus
+      }
+
+      return toolSuccess(currentStatus.summary ?? summary, currentStatus)
+    })
+  )
+
+  server.registerTool(
+    'delegation_status',
+    {
+      description:
+        'Show your delegated children, or one of them, with process status, work result, review state, report and the next step.',
+      inputSchema: z.object({
+        taskId: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe('Child task (Execution) id. Omit for all your children.'),
+      }),
+      outputSchema: z.object({}).passthrough(),
+      annotations: { ...annotations, readOnlyHint: true, idempotentHint: true },
+    },
+    withToolErrorBoundary(async (input) => {
+      const parentExecutionId = resolveCallerExecutionId(config)
+      if (!parentExecutionId) {
+        return callerIdentityError()
+      }
+
+      const listRes = await client.delivery.delegations.list(
+        config.organizationId,
+        parentExecutionId,
+        { taskId: input.taskId }
+      )
+      if (listRes.error) {
+        return toolError(listRes.error)
+      }
+
+      const items = listRes.data?.data ?? []
+      if (items.length === 0) {
+        return toolSuccess('No delegated children found.', { delegations: [] })
+      }
+
+      const lines = items.map((item) => formatDelegationStatusLines(item))
+      return toolSuccess(lines.join('\n\n'), { delegations: items })
+    })
+  )
+
+  server.registerTool(
+    'delegation_wait',
+    {
+      description:
+        'Block until a child finishes, or until timeoutMs passes. A timeout never cancels the child.',
+      inputSchema: z.object({
+        taskId: z
+          .string()
+          .trim()
+          .min(1)
+          .optional()
+          .describe('Child task id to wait for.'),
+        any: z
+          .boolean()
+          .default(false)
+          .describe('Return when any of your children finishes.'),
+        timeoutMs: z
+          .number()
+          .int()
+          .min(1)
+          .max(1800000)
+          .default(600000)
+          .describe('Default 600000, max 1800000.'),
+      }),
+      outputSchema: z.object({}).passthrough(),
+      annotations: { ...annotations, readOnlyHint: true },
+    },
+    withToolErrorBoundary(async (input) => {
+      const parentExecutionId = resolveCallerExecutionId(config)
+      if (!parentExecutionId) {
+        return callerIdentityError()
+      }
+
+      const daemonClient = await getDaemonClient()
+      const status = await waitForDelegationTerminal({
+        daemonClient,
+        client,
+        organizationId: config.organizationId,
+        parentExecutionId,
+        taskId: input.any ? undefined : input.taskId,
+        timeoutMs: input.timeoutMs,
+      })
+      if (!status) {
+        return input.taskId && !input.any
+          ? toolError(
+              'projects/execution-not-found',
+              `Task ${input.taskId} is not one of your delegated children.`
+            )
+          : toolSuccess('No running delegated children to wait for.', {
+              delegations: [],
+            })
+      }
+
+      const formatted = formatDelegationStatusLines(status)
+      return toolSuccess(formatted, status)
+    })
+  )
+
+  server.registerTool(
+    'delegation_cancel',
+    {
+      description:
+        'Stop a worker that 876 launched. A worker you launched yourself, or one T3 Code runs, must be stopped where it runs.',
+      inputSchema: z.object({
+        taskId: z.string().trim().min(1).describe('Child task id.'),
+        reason: z
+          .string()
+          .trim()
+          .min(1)
+          .max(1000)
+          .optional()
+          .describe('Why it is stopped; recorded on the child.'),
+      }),
+      outputSchema: z.object({}).passthrough(),
+      annotations: { ...annotations, destructiveHint: true },
+    },
+    withToolErrorBoundary(async (input) => {
+      const { taskId, reason } = input
+
+      let authority: string | null = null
+
+      try {
+        const sessionRes = await client.agentSessions.retrieve(
+          config.organizationId,
+          taskId
+        )
+        if (sessionRes.data) {
+          authority =
+            sessionRes.data.runtime?.authority ??
+            sessionRes.data.processAuthority ??
+            null
+        }
+      } catch {
+        // ignore
+      }
+
+      const daemonClient = await getDaemonClient()
+      if (!authority && daemonClient) {
+        try {
+          const statusRes = await daemonClient.call('status', {})
+          const proc = statusRes.processes.find((p) => p.executionId === taskId)
+          if (proc) {
+            authority = proc.managed ? 'projects' : 'observed'
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      if (authority && authority !== 'projects') {
+        return toolError(
+          'projects/not-process-owner',
+          `876 did not start this worker (${authority}), so it cannot stop it. Stop it where it runs (its terminal, T3 Code or its harness).`
+        )
+      }
+
+      if (!daemonClient) {
+        return toolError(
+          'projects/daemon-unreachable',
+          'The daemon is not running, so nothing can be cancelled.'
+        )
+      }
+
+      try {
+        const cancelRes = await daemonClient.call('cancel', {
+          executionId: taskId,
+          reason,
+        })
+        if (cancelRes.cancelled) {
+          return toolSuccess(`Cancelled task ${taskId}.`, {
+            cancelled: true,
+            taskId,
+          })
+        }
+        return toolSuccess(`Task ${taskId} is not running.`, {
+          cancelled: false,
+          taskId,
+        })
+      } catch (err) {
+        return toolError(
+          'projects/daemon-error',
+          err instanceof Error ? err.message : String(err)
+        )
+      }
+    })
+  )
+}

@@ -63,3 +63,9 @@ export type {
   CredentialFile,
 } from './integration/credentials.js'
 export { createConnectServiceCredential } from './integration/credentials.js'
+export { daemonEntryOf } from './daemon/hook.js'
+export { buildNativeWorkerCommand } from './native-worker-command.js'
+export type {
+  NativeWorkerCommandInput,
+  NativeWorkerTarget,
+} from './native-worker-command.js'

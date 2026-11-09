@@ -51,6 +51,24 @@ import {
   commandDaemon,
   commandWait,
 } from './daemon/commands.js'
+import {
+  addProfile,
+  readProfilesConfig,
+  removeProfile,
+  type LaunchProfileEntry,
+} from './daemon/profiles.js'
+import { ensureDaemon } from '@876/projects/agent-daemon'
+import { resolveAncestorEntry } from '@876/projects/agent-lineage'
+import type { DelegationRole } from '@876/projects'
+import { resolveDelegationApi } from './daemon/delegations.js'
+import { daemonEntryOf } from './daemon/hook.js'
+import { buildNativeWorkerCommand } from './native-worker-command.js'
+import {
+  PREFLIGHT_ERROR_CODES,
+  runPreflight,
+  type PreflightCode,
+  type PreflightResult,
+} from './daemon/preflight.js'
 
 async function resolveHostRoute(
   env: HostEnvironment,
@@ -363,7 +381,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|agent|daemon|wait|children|cancel>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|agent|daemon|wait|children|cancel|profiles|delegate>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -379,6 +397,10 @@ function usage(out: CliOutput): number {
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
+  out.log('       eight76 profiles <list|add|remove|check>')
+  out.log(
+    '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+  )
   return 2
 }
 
@@ -979,6 +1001,419 @@ async function commandAgentRun(
   return outcome.ok ? 0 : 1
 }
 
+export async function commandProfiles(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const [subcommand, ...rest] = args
+  if (!subcommand || subcommand === '--help' || subcommand === '-h') {
+    out.log('Usage: eight76 profiles list [--json]')
+    out.log(
+      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted]'
+    )
+    out.log('       eight76 profiles remove <name>')
+    out.log('       eight76 profiles check [<name>] [--json]')
+    return subcommand ? 0 : 2
+  }
+
+  if (subcommand === 'list') {
+    const config = await readProfilesConfig(env)
+    if (rest.includes('--json')) {
+      out.log(JSON.stringify(config, null, 2))
+      return 0
+    }
+    const names = Object.keys(config.profiles)
+    if (names.length === 0) {
+      out.log(
+        'No launch profiles configured in ~/.876/profiles.json. Add one with eight76 profiles add.'
+      )
+      return 0
+    }
+    for (const name of names) {
+      const p = config.profiles[name]!
+      out.log(`Profile: ${name}`)
+      out.log(`  Harness: ${p.harness}`)
+      out.log(`  Model: ${p.model}`)
+      if (p.account) out.log(`  Account: ${p.account}`)
+      if (p.effort) out.log(`  Effort: ${p.effort}`)
+      if (p.access) out.log(`  Access: ${p.access}`)
+      if (p.minMemoryMb) out.log(`  Min Memory: ${p.minMemoryMb} MB`)
+      if (p.maxRuntimeMs) out.log(`  Max Runtime: ${p.maxRuntimeMs} ms`)
+      if (p.authCheck?.length) out.log(`  Auth Check: ${p.authCheck.join(' ')}`)
+      if (p.args?.length) out.log(`  Args: ${p.args.join(' ')}`)
+      if (p.env && Object.keys(p.env).length > 0) {
+        out.log(
+          `  Env: ${Object.entries(p.env)
+            .map(([k, v]) => `${k}=${v}`)
+            .join(' ')}`
+        )
+      }
+    }
+    return 0
+  }
+
+  if (subcommand === 'add') {
+    const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
+    if (!name) {
+      out.log(
+        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted]'
+      )
+      return 1
+    }
+
+    const harness = flagValue(rest, '--harness')
+    const model = flagValue(rest, '--model')
+    const effort = flagValue(rest, '--effort')
+    const account = flagValue(rest, '--account')
+    const access = flagValue(rest, '--access')
+    const minMemoryMbRaw = flagValue(rest, '--min-memory-mb')
+    const maxRuntimeMsRaw = flagValue(rest, '--max-runtime-ms')
+
+    if (!harness || !model) {
+      out.log('Error: --harness and --model are required.')
+      return 1
+    }
+
+    const envFlags = flagValues(rest, '--env')
+    const envEntries: Record<string, string> = {}
+    for (const pair of envFlags) {
+      const eqIdx = pair.indexOf('=')
+      if (eqIdx > 0) {
+        envEntries[pair.slice(0, eqIdx)] = pair.slice(eqIdx + 1)
+      }
+    }
+
+    const authCheckRaw = flagValue(rest, '--auth-check')
+    const authCheck = authCheckRaw
+      ? authCheckRaw.split(' ').filter(Boolean)
+      : undefined
+
+    const argsRaw = flagValue(rest, '--args')
+    const profileArgs = argsRaw ? argsRaw.split(' ').filter(Boolean) : undefined
+
+    const entry: LaunchProfileEntry = {
+      harness: harness as HarnessId,
+      model,
+      ...(effort ? { effort } : {}),
+      ...(account ? { account } : {}),
+      ...(access === 'standard' || access === 'trusted' ? { access } : {}),
+      ...(Object.keys(envEntries).length > 0 ? { env: envEntries } : {}),
+      ...(authCheck ? { authCheck } : {}),
+      ...(profileArgs ? { args: profileArgs } : {}),
+      ...(minMemoryMbRaw ? { minMemoryMb: parseInt(minMemoryMbRaw, 10) } : {}),
+      ...(maxRuntimeMsRaw
+        ? { maxRuntimeMs: parseInt(maxRuntimeMsRaw, 10) }
+        : {}),
+    }
+
+    try {
+      const warnings = await addProfile(env, name, entry)
+      for (const w of warnings) {
+        out.log(w)
+      }
+      out.log(`Profile "${name}" added.`)
+      return 0
+    } catch (error) {
+      out.log(
+        `Failed to add profile "${name}": ${error instanceof Error ? error.message : String(error)}`
+      )
+      return 1
+    }
+  }
+
+  if (subcommand === 'remove') {
+    const name = rest[0]
+    if (!name || name.startsWith('--')) {
+      out.log('Usage: eight76 profiles remove <name>')
+      return 1
+    }
+    const removed = await removeProfile(env, name)
+    if (!removed) {
+      out.log(`No profile named "${name}" found.`)
+      return 1
+    }
+    out.log(`Profile "${name}" removed.`)
+    return 0
+  }
+
+  if (subcommand === 'check') {
+    const isJson = rest.includes('--json')
+    const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
+    const config = await readProfilesConfig(env)
+
+    if (name) {
+      const profile = config.profiles[name]
+      if (!profile) {
+        const available = Object.keys(config.profiles).join(', ') || 'none'
+        out.log(
+          `No launch profile named "${name}" on this machine. Available: ${available}. Add one with eight76 profiles add.`
+        )
+        return 1
+      }
+      const result = await runPreflight({
+        profile,
+        profileName: name,
+        env,
+      })
+      if (isJson) {
+        out.log(JSON.stringify(result, null, 2))
+      } else {
+        if (result.ok) {
+          out.log(`Profile "${name}": OK`)
+        } else {
+          out.log(
+            `Profile "${name}": FAILED [${result.code}] - ${result.message}`
+          )
+        }
+      }
+      return result.ok ? 0 : 1
+    }
+
+    const names = Object.keys(config.profiles)
+    if (names.length === 0) {
+      if (isJson) {
+        out.log(JSON.stringify({}, null, 2))
+      } else {
+        out.log('No launch profiles configured.')
+      }
+      return 0
+    }
+
+    let anyFailed = false
+    const results: Record<string, PreflightResult> = {}
+    for (const pName of names) {
+      const pEntry = config.profiles[pName]!
+      const res = await runPreflight({
+        profile: pEntry,
+        profileName: pName,
+        env,
+      })
+      results[pName] = res
+      if (!res.ok) anyFailed = true
+      if (!isJson) {
+        if (res.ok) {
+          out.log(`Profile "${pName}": OK`)
+        } else {
+          out.log(`Profile "${pName}": FAILED [${res.code}] - ${res.message}`)
+        }
+      }
+    }
+    if (isJson) {
+      out.log(JSON.stringify(results, null, 2))
+    }
+    return anyFailed ? 1 : 0
+  }
+
+  out.log(`Unknown profiles command: ${subcommand}`)
+  out.log('Usage: eight76 profiles <list|add|remove|check>')
+  return 1
+}
+
+export async function commandDelegate(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  const task = flagValue(args, '--task')
+  const brief = flagValue(args, '--brief')
+  if (!task && !brief) {
+    out.log(
+      'Usage: eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    )
+    return 2
+  }
+
+  const role = flagValue(args, '--role') as DelegationRole | undefined
+  const profile = flagValue(args, '--profile')
+  const harness = flagValue(args, '--harness')
+  const model = flagValue(args, '--model')
+  const effort = flagValue(args, '--effort')
+  const cwd = flagValue(args, '--cwd') ?? process.cwd()
+  const scopePaths = flagValues(args, '--scope')
+  const forbiddenPaths = flagValues(args, '--forbid')
+  const after = flagValues(args, '--after')
+  const maxRuntimeRaw = flagValue(args, '--max-runtime')
+  const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
+  const wait = args.includes('--wait')
+  const timeoutRaw = flagValue(args, '--timeout')
+  const timeoutMs = timeoutRaw ? parseInt(timeoutRaw, 10) : 600000
+  const install = args.includes('--install')
+  const json = args.includes('--json')
+
+  const api = await resolveDelegationApi(env.homeDir)
+  if (!api) {
+    out.log('No credentials: run eight76 login or connect first.')
+    return 1
+  }
+
+  const parentExecutionId =
+    flagValue(args, '--parent') ??
+    process.env.PROJECTS_EXECUTION_ID ??
+    (await resolveAncestorEntry(env.homeDir))?.executionId
+  if (!parentExecutionId) {
+    out.log(
+      'No calling execution found: pass --parent <executionId> or set PROJECTS_EXECUTION_ID.'
+    )
+    return 2
+  }
+
+  const target =
+    profile || harness || model || effort
+      ? {
+          ...(profile ? { profile } : {}),
+          ...(harness ? { harness } : {}),
+          ...(model ? { model } : {}),
+          ...(effort ? { effort } : {}),
+        }
+      : undefined
+
+  const createdRes = await api.projects.delivery.delegations.create(
+    api.organizationId,
+    {
+      parentExecutionId,
+      task,
+      briefId: brief,
+      role,
+      target,
+      scopePaths: scopePaths.length ? scopePaths : undefined,
+      forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
+      after: after.length ? after : undefined,
+    }
+  )
+
+  if (createdRes.error) {
+    out.log(`Error: ${createdRes.error.message}`)
+    return 1
+  }
+  const created = createdRes.data
+
+  let briefKey = created.briefId ?? 'unknown'
+  let briefRecord:
+    | Awaited<ReturnType<typeof api.projects.delivery.briefs.retrieve>>['data']
+    | null = null
+  if (created.briefId) {
+    const briefRes = await api.projects.delivery.briefs.retrieve(
+      api.organizationId,
+      created.briefId
+    )
+    briefRecord = briefRes.data ?? null
+    if (briefRecord?.key) briefKey = briefRecord.key
+  }
+
+  const client = await ensureDaemon({
+    homeDir: env.homeDir,
+    daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+    env: process.env,
+    startTimeoutMs: 3000,
+  })
+
+  if (!client) {
+    const command = await buildNativeWorkerCommand({
+      env,
+      brief: {
+        id: created.briefId ?? '',
+        key: briefKey,
+        title: briefRecord?.title ?? briefKey,
+        objective: briefRecord?.objective ?? null,
+        scopePaths: briefRecord?.scopePaths ?? scopePaths,
+        forbiddenPaths: briefRecord?.forbiddenPaths ?? forbiddenPaths,
+      },
+      cwd,
+      parentExecutionId,
+      taskId: created.taskId,
+      target,
+      routed: created,
+    })
+    if (!command) {
+      out.log(
+        'No launch profile found on this machine to build a worker command from. Add one with eight76 profiles add.'
+      )
+      return 1
+    }
+    const summary = [
+      `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
+      command,
+      `It joins the Brief when it calls brief_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+    ].join('\n')
+
+    if (json) {
+      out.log(
+        JSON.stringify({ ...created, status: 'queued', summary }, null, 2)
+      )
+    } else {
+      out.log(summary)
+    }
+    return 0
+  }
+
+  let startResult
+  try {
+    startResult = await client.call('delegation.start', {
+      executionId: created.executionId,
+      cwd,
+      install,
+      maxRuntimeMs,
+    })
+  } catch (err) {
+    out.log(
+      `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`
+    )
+    return 1
+  }
+
+  if (!startResult.ok) {
+    const code =
+      (startResult.code &&
+        PREFLIGHT_ERROR_CODES[startResult.code as PreflightCode]) ??
+      startResult.code ??
+      'projects/startup-failed'
+    if (json) {
+      out.log(
+        JSON.stringify({ ok: false, code, error: startResult.error }, null, 2)
+      )
+    } else {
+      out.log(`Error [${code}]: ${startResult.error}`)
+    }
+    return 1
+  }
+
+  if (wait) {
+    return commandWait(env, out, [
+      created.executionId,
+      '--timeout',
+      String(timeoutMs),
+      ...(json ? ['--json'] : []),
+    ])
+  }
+
+  const pName = startResult.profile
+  const hName = created.harness ?? target?.harness ?? pName
+  const mName = created.model ?? target?.model ?? 'default'
+  const summary =
+    startResult.state === 'running'
+      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check delegation_status before reporting its state.`
+      : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
+
+  if (json) {
+    out.log(
+      JSON.stringify(
+        {
+          ...created,
+          status: startResult.state === 'running' ? 'starting' : 'queued',
+          profile: pName,
+          summary,
+        },
+        null,
+        2
+      )
+    )
+  } else {
+    out.log(summary)
+  }
+  return 0
+}
+
 export async function runCli(
   argv: string[],
   env: HostEnvironment,
@@ -1005,6 +1440,20 @@ export async function runCli(
       : group === 'children'
         ? commandChildren(env, out, args)
         : commandCancel(env, out, args)
+  }
+  if (group === 'profiles') {
+    return commandProfiles(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'delegate') {
+    return commandDelegate(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   }
   if (group === 'agent' && command === 'run')
     return commandAgentRun(env, out, rest)

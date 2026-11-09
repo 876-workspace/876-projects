@@ -274,6 +274,10 @@ it('exposes organization routing settings through the Projects client', async ()
   const policy = {
     harnessOrder: ['codex'],
     modelsByHarness: { codex: 'model-key' },
+    profilesByRole: {
+      implementer: ['agy-sonnet', 'agy-argon'],
+      researcher: ['agy-flash'],
+    },
   }
   const read = vi
     .spyOn(operator.agentConfiguration, 'routing')
@@ -291,11 +295,13 @@ it('exposes organization routing settings through the Projects client', async ()
   const client = new Client({ name: 'test', version: '1' })
   await client.connect(clientTransport)
   try {
-    expect(
-      (await client.callTool({ name: 'agent_routing_get', arguments: {} }))
-        .isError
-    ).not.toBe(true)
+    const getRes = await client.callTool({
+      name: 'agent_routing_get',
+      arguments: {},
+    })
+    expect(getRes.isError).not.toBe(true)
     expect(read).toHaveBeenCalledWith(config.organizationId)
+    expect(JSON.stringify(getRes)).toContain('agy-sonnet')
     expect(
       (
         await client.callTool({
@@ -308,5 +314,104 @@ it('exposes organization routing settings through the Projects client', async ()
   } finally {
     await client.close()
     await server.close()
+  }
+})
+
+it('exposes route_health_list in agent and orchestrator profiles and passes harness filter', async () => {
+  const { client: operator } = createClient()
+  const listRouteHealth = vi
+    .spyOn(operator.delivery.routeHealth, 'list')
+    .mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            id: 'arth_1',
+            tenantId: 'tnt_1',
+            scopeKey: 'agy|*|claude-sonnet-4-6',
+            harnessKey: 'agy',
+            account: null,
+            model: 'claude-sonnet-4-6',
+            status: 'suspended',
+            reason: 'quota',
+            resetAt: 1762641300,
+            detail: 'Individual quota reached',
+            observedAt: 1762637700,
+            observedByExecutionId: 'agex_1',
+            createdAt: 1762637700,
+            updatedAt: 1762637700,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+        url: '/v1/organizations/org_test_123/delivery/route-health',
+      },
+      error: null,
+    })
+
+  const server = buildProjectsMcpServer(
+    {
+      ...config,
+      profile: 'agent',
+    },
+    operator
+  )
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'test', version: '1' })
+  await client.connect(clientTransport)
+  try {
+    const tools = (await client.listTools()).tools
+    const routeHealthTool = tools.find(
+      (tool) => tool.name === 'route_health_list'
+    )
+    expect(routeHealthTool).toBeDefined()
+    expect(routeHealthTool?.description).toBe(
+      'List suspended model routes (quota, login, invalid model) with their reset times, and routes restored in the last 24 hours.'
+    )
+
+    const result = await client.callTool({
+      name: 'route_health_list',
+      arguments: { harness: 'agy' },
+    })
+    expect(result.isError).not.toBe(true)
+    expect(listRouteHealth).toHaveBeenCalledWith(config.organizationId, {
+      active: true,
+      harness: 'agy',
+    })
+    expect(JSON.stringify(result)).toContain('agy|*|claude-sonnet-4-6')
+  } finally {
+    await client.close()
+    await server.close()
+  }
+
+  const orchServer = buildProjectsMcpServer(
+    {
+      ...config,
+      profile: 'orchestrator',
+      principal: {
+        role: 'orchestrator',
+        scopeVersion: 2,
+        grant: { executionId: 'parent', runId: 'run', issueIds: ['issue'] },
+        capabilities: null,
+        expiresAt: 9999999999,
+      },
+    },
+    operator
+  )
+  const [orchClientTransport, orchServerTransport] =
+    InMemoryTransport.createLinkedPair()
+  await orchServer.connect(orchServerTransport)
+  const orchClient = new Client({ name: 'test-orch', version: '1' })
+  await orchClient.connect(orchClientTransport)
+  try {
+    const orchTools = (await orchClient.listTools()).tools.map(
+      (tool) => tool.name
+    )
+    expect(orchTools).toContain('route_health_list')
+  } finally {
+    await orchClient.close()
+    await orchServer.close()
   }
 })

@@ -706,4 +706,138 @@ describe('delegated hook session authority', () => {
       await authorizeWorkerRequest({ ...input, params: { issueRef: 'issue' } })
     ).toBe(false)
   })
+
+  it('authorizes POST /delivery/delegations and GET /delivery/executions/:executionId/delegations for the parent execution', async () => {
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    const postAllowed = await authorizeWorkerRequest({
+      organizationId: 'org',
+      token: 'pjdt_test',
+      method: 'POST',
+      route: '/delivery/delegations',
+      body: { parentExecutionId: 'worker', task: 'Implement something' },
+    })
+    expect(postAllowed).toBe(true)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    const postRejectedOtherParent = await authorizeWorkerRequest({
+      organizationId: 'org',
+      token: 'pjdt_test',
+      method: 'POST',
+      route: '/delivery/delegations',
+      body: { parentExecutionId: 'other_worker', task: 'Implement something' },
+    })
+    expect(postRejectedOtherParent).toBe(false)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    const getAllowed = await authorizeWorkerRequest({
+      organizationId: 'org',
+      token: 'pjdt_test',
+      method: 'GET',
+      route: '/delivery/executions/:executionId/delegations',
+      params: { executionId: 'worker' },
+      body: {},
+    })
+    expect(getAllowed).toBe(true)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    const getRejectedOther = await authorizeWorkerRequest({
+      organizationId: 'org',
+      token: 'pjdt_test',
+      method: 'GET',
+      route: '/delivery/executions/:executionId/delegations',
+      params: { executionId: 'other_worker' },
+      body: {},
+    })
+    expect(getRejectedOther).toBe(false)
+  })
+
+  it('authorizes GET and POST /delivery/route-health for scoped tokens', async () => {
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'GET',
+        route: '/delivery/route-health',
+        params: {},
+        body: {},
+      })
+    ).toBe(true)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/route-health',
+        params: {},
+        body: {
+          harnessKey: 'codex',
+          status: 'suspended',
+          reason: 'quota',
+          observedByExecutionId: 'worker',
+        },
+      })
+    ).toBe(true)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        scopeRole: 'orchestrator',
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/route-health',
+        params: {},
+        body: {
+          harnessKey: 'codex',
+          status: 'suspended',
+          reason: 'quota',
+          observedByExecutionId: 'other_worker',
+        },
+      })
+    ).toBe(false)
+  })
 })

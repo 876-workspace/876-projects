@@ -384,6 +384,10 @@ export const PROJECTS_ERRORS = {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/execution-parent-not-found': {
+    message: 'The parent execution could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/harness-session-not-found': {
     message: 'The harness session could not be found.',
     httpStatus: 404 as HttpStatusCode,

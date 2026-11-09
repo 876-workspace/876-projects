@@ -3,6 +3,8 @@ import {
   AGENT_SESSION_OUTCOMES,
   RUNTIME_STATUSES,
   RUNTIME_AUTHORITIES,
+  upsertRouteHealthInputSchema,
+  listRouteHealthQuerySchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -93,10 +95,12 @@ export const decisionStatusSchema = z.enum(DECISION_STATUSES)
 
 export const EXECUTION_ROLES = [
   'orchestrator',
+  'planner',
   'implementer',
   'reviewer',
   'researcher',
   'verifier',
+  'documenter',
 ] as const
 export const executionRoleSchema = z.enum(EXECUTION_ROLES)
 
@@ -1075,6 +1079,57 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   identity: briefAttemptIdentitySchema.optional(),
 })
 
+export const DELEGATION_ROLES = [
+  'implementer',
+  'researcher',
+  'reviewer',
+  'verifier',
+  'planner',
+  'documenter',
+] as const
+export const delegationRoleSchema = z.enum(DELEGATION_ROLES)
+
+export const delegationTargetBodySchema = z.strictObject({
+  profile: requiredText(100).optional(),
+  harness: requiredText(100).optional(),
+  model: requiredText(200).optional(),
+  effort: requiredText(50).optional(),
+})
+
+export const createDelegationBodySchema = z
+  .strictObject({
+    parentExecutionId: requiredText(200),
+    task: z.string().trim().min(1).max(100000).optional(),
+    briefId: requiredText(200).optional(),
+    title: requiredText(300).optional(),
+    role: delegationRoleSchema.optional(),
+    runId: requiredText(200).optional(),
+    issue: requiredText(200).optional(),
+    scopePaths: z.array(requiredText(500)).max(200).optional(),
+    forbiddenPaths: z.array(requiredText(500)).max(200).optional(),
+    target: delegationTargetBodySchema.optional(),
+    after: z.array(requiredText(200)).max(100).optional(),
+    continuationNote: z.string().trim().min(1).max(10000).optional(),
+    clientRequestId: requiredText(200).optional(),
+  })
+  .refine((data) => Boolean(data.task || data.briefId), {
+    message: 'Provide task or briefId when creating a delegation.',
+    path: ['task'],
+  })
+
+export const listDelegationsQuerySchema = z.strictObject({
+  taskId: requiredText(200).optional(),
+})
+
+export const upsertRouteHealthBodySchema = upsertRouteHealthInputSchema
+export const listRouteHealthQueryParamsSchema = listRouteHealthQuerySchema
+
+export type CreateDelegationBody = z.infer<typeof createDelegationBodySchema>
+export type ListDelegationsQuery = z.infer<typeof listDelegationsQuerySchema>
+export type UpsertRouteHealthBody = z.infer<typeof upsertRouteHealthBodySchema>
+export type ListRouteHealthQueryParams = z.infer<
+  typeof listRouteHealthQueryParamsSchema
+>
 export type JoinBriefAttemptBody = z.infer<typeof joinBriefAttemptBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>

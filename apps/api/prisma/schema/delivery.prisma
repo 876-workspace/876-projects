@@ -487,8 +487,9 @@ model Execution {
   usage              ExecutionUsage?
   delegationTokens   DelegationToken[]
   delegationClaims   DelegationClaim[]
-  runtimeBinding     ExecutionRuntimeBinding?
-  launchProvenance   ExecutionLaunchProvenance?
+  runtimeBinding       ExecutionRuntimeBinding?
+  launchProvenance     ExecutionLaunchProvenance?
+  observedRouteHealths AgentRouteHealth[]        @relation("ExecutionObservedRouteHealth")
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -1025,4 +1026,30 @@ model AgentTraceArtifact {
   @@index([tenantId, executionId])
   @@index([tenantId, captureStatus, updatedAt])
   @@map("projects_agent_trace_artifacts")
+}
+
+model AgentRouteHealth {
+  id                    String  @id
+  tenantId              String  @map("tenant_id")
+  scopeKey              String  @map("scope_key")
+  harnessKey            String  @map("harness_key")
+  account               String?
+  model                 String?
+  status                String
+  reason                String?
+  resetAt               BigInt? @map("reset_at")
+  detail                String?
+  observedAt            BigInt  @map("observed_at")
+  observedByExecutionId String? @map("observed_by_execution_id")
+  createdAt             BigInt  @map("created_at")
+  updatedAt             BigInt  @map("updated_at")
+
+  tenant              Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  observedByExecution Execution? @relation("ExecutionObservedRouteHealth", fields: [observedByExecutionId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, scopeKey])
+  @@index([tenantId, status, resetAt])
+  @@index([tenantId, harnessKey])
+  @@index([observedByExecutionId])
+  @@map("projects_agent_route_health")
 }

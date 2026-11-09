@@ -160,6 +160,40 @@ independent verification by Projects. Zero sources are accepted and shown as
 report to create or update an internal Docs draft with its sources and report link.
 Publish through the existing Docs review/publication path.
 
+## Managed delegation tools
+
+Phase 05 introduces managed delegation: `delegate`, `delegation_status`, `delegation_wait`, and `delegation_cancel`. These tools allow an agent to delegate work to another agent, ensuring the local agent daemon validates the environment, picks a healthy route, launches the worker, monitors its process, and writes recovery reports on ungraceful termination.
+
+### Tool Overview
+
+- `delegate`: Hand work to another agent. Creates or reuses a Brief, runs preflight checks without calling a model, selects a healthy route, launches the worker, watches its process, and files a recovery report if the worker leaves none. In mode `async` (default), returns immediately with status (`starting` or `queued`); in mode `wait`, waits like `delegation_wait`.
+- `delegation_status`: Show delegated children (or one child specified by `taskId`), returning process status, work result, review state, report, and next action step.
+- `delegation_wait`: Block until a child finishes (terminal state), or until `timeoutMs` passes (default 600,000 ms, max 1,800,000 ms). A timeout sets `waitTimedOut: true` and never cancels the child.
+- `delegation_cancel`: Stop a worker that 876 launched. Non-owned workers (with authority `observed` or `external`) are refused with `projects/not-process-owner`.
+
+### T3 Code `delegate_task` field mapping table
+
+To keep agents fluent across platforms, the parameters of `delegate` mirror T3 Code's `delegate_task` contract:
+
+| T3 Code `delegate_task` parameter | 876 Projects `delegate` parameter | Purpose / Behavior                                                                              |
+| --------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `task`                            | `task`                            | Task instructions; becomes the Brief body when `brief` is omitted.                              |
+| `brief`                           | `brief`                           | Existing Brief ID to (re)attempt.                                                               |
+| `title`                           | `title`                           | Short Brief title (defaults to start of task).                                                  |
+| `role`                            | `role`                            | Delegation role (`implementer`, `researcher`, `reviewer`, `verifier`, `planner`, `documenter`). |
+| `target`                          | `target`                          | Route override: profile name, or `{ harness, model, effort }`.                                  |
+| `cwd`                             | `cwd`                             | Working directory for the child worker.                                                         |
+| `issue`                           | `issue`                           | Associated Issue key or ID for the new Brief.                                                   |
+| `scope_paths`                     | `scopePaths`                      | File globs the worker is authorized to edit.                                                    |
+| `forbidden_paths`                 | `forbiddenPaths`                  | File globs the worker must not edit.                                                            |
+| `after`                           | `after`                           | Child task IDs that must complete before this worker starts.                                    |
+| `mode`                            | `mode`                            | `async` (default, returns immediately) or `wait` (blocks until completion/timeout).             |
+| `timeout_ms`                      | `timeoutMs`                       | Wait limit for `mode: wait` (default 600,000 ms, max 1,800,000 ms).                             |
+| `max_runtime_ms`                  | `maxRuntimeMs`                    | Hard cap on child process total runtime; killed when exceeded.                                  |
+| `continuation_note`               | `continuationNote`                | Context for re-attempts on the same Brief.                                                      |
+| `install`                         | `install`                         | Opt-in to run `pnpm install --frozen-lockfile` if dependencies are missing.                     |
+| `client_request_id`               | `clientRequestId`                 | Idempotency key returning the same child on retry.                                              |
+
 ## MCP build currency and client compatibility
 
 The MCP server stamps its git commit at build time (`mcp/tsup.config.ts` and `dist/.build-revision`) and sends `x-projects-client: projects-mcp/0.1.0+<sha>`, `x-projects-client-revision`, and `x-projects-client-contract` on every API request through the SDK transport. When the API is configured with a minimum supported client contract or revision (`PROJECTS_MIN_CLIENT_CONTRACT` / `PROJECTS_MIN_CLIENT_REVISION`), requests from older clients receive HTTP 426 (`projects/client-outdated`) with `{ minimum, received }`; requests without client headers are never blocked. The MCP server maps both `projects/client-outdated` and response schema-parse failures (`projects/invalid-response`) to an actionable tool error (`This MCP build is older than the Projects API; rebuild or update.`).

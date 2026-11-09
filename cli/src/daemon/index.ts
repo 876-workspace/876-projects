@@ -5,6 +5,13 @@ import { dirname } from 'node:path'
 import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
+import {
+  handleDelegationExit,
+  resolveDelegationApi,
+  startDelegation,
+  type DelegationApi,
+  type DelegationContext,
+} from './delegations.js'
 import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
@@ -45,6 +52,10 @@ export type RunDaemonOptions = {
   version: string
   /** Defaults to the stored credentials; tests inject a fake. */
   api?: () => DaemonApi | null
+  /** Defaults to the stored credentials; tests inject fakes. */
+  delegationApi?: DelegationApi
+  /** Preflight probes for managed delegations; tests inject fakes. */
+  probes?: DelegationContext['probes']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
 }
@@ -94,6 +105,16 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
+  const delegationApi = async () =>
+    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const delegationContext = (api: DelegationApi) => ({
+    api,
+    engine: running,
+    homeDir: options.homeDir,
+    env: options.env,
+    probes: options.probes,
+    log: (message: string) => void log(message),
+  })
   const running = new Engine({
     homeDir: options.homeDir,
     paths,
@@ -105,6 +126,17 @@ export async function runDaemon(
     log: (message) => void log(message),
     timing: options.timing,
     readMeminfo: options.readMeminfo,
+    onManagedExit: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return
+      const api = await delegationApi()
+      if (api)
+        await handleDelegationExit({
+          ...delegationContext(api),
+          executionId: entry.executionId,
+          classification,
+          outputTail,
+        })
+    },
   })
   let finish!: () => void
   const stopped = new Promise<void>((resolve) => (finish = resolve))
@@ -139,6 +171,23 @@ export async function runDaemon(
           'launch needs executionId, command and cwd.'
         )
       return running.launch(params)
+    },
+    'delegation.start': async (params) => {
+      if (!params.executionId)
+        throw new RequestError(
+          'bad-request',
+          'delegation.start needs executionId.'
+        )
+      const api = await delegationApi()
+      if (!api)
+        throw new RequestError('no-credentials', 'No Projects credentials.')
+      return startDelegation({
+        ...delegationContext(api),
+        executionId: params.executionId,
+        cwd: params.cwd,
+        install: params.install,
+        maxRuntimeMs: params.maxRuntimeMs,
+      })
     },
     cancel: async (params) => ({
       cancelled: await running.cancel(params.executionId, params.reason),

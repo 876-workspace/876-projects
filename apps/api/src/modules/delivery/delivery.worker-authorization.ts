@@ -283,6 +283,33 @@ async function authorizeGrantedWorkerRequest(
       typeof input.body.issueId === 'string' &&
       scope.canWriteIssue(input.body.issueId)
     )
+  if (route === 'POST /delivery/delegations')
+    return (
+      (orchestrator || allowed('execution.delegate')) &&
+      input.body?.parentExecutionId === grant.executionId
+    )
+  if (route === 'GET /delivery/executions/:executionId/delegations')
+    return (
+      (orchestrator ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'GET /delivery/route-health')
+    return (
+      allowed('projects.read') ||
+      allowed('run.read') ||
+      allowed('execution.self.read') ||
+      allowed('execution.delegate')
+    )
+  if (route === 'POST /delivery/route-health')
+    return (
+      (orchestrator ||
+        allowed('execution.delegate') ||
+        allowed('execution.self.write')) &&
+      (input.body?.observedByExecutionId === undefined ||
+        input.body?.observedByExecutionId === grant.executionId)
+    )
   if (orchestrator && route === 'POST /delivery/runs/:runId/briefs')
     return (
       allowed('execution.delegate') &&

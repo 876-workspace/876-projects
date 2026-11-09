@@ -35,3 +35,66 @@ export function sortBriefAttempts<
     return a.id.localeCompare(b.id)
   })
 }
+
+export type DerivedBriefKind =
+  'research' | 'review' | 'verification' | 'plan' | 'other' | 'implementation'
+
+export function roleForBriefKind(kind: string | null | undefined): string {
+  switch (kind) {
+    case 'research':
+      return 'researcher'
+    case 'review':
+      return 'reviewer'
+    case 'verification':
+      return 'verifier'
+    case 'plan':
+      return 'planner'
+    case 'implementation':
+    default:
+      return 'implementer'
+  }
+}
+
+export function briefKindForRole(
+  role: string | null | undefined
+): DerivedBriefKind {
+  switch (role) {
+    case 'researcher':
+      return 'research'
+    case 'reviewer':
+      return 'review'
+    case 'verifier':
+      return 'verification'
+    case 'planner':
+      return 'plan'
+    case 'documenter':
+      return 'other'
+    case 'implementer':
+    default:
+      return 'implementation'
+  }
+}
+
+export function isBriefClosedForAttempts(brief: {
+  status: string
+  closedAt: bigint | number | null
+}): boolean {
+  return (
+    brief.closedAt !== null ||
+    ['completed', 'superseded', 'canceled', 'cancelled'].includes(brief.status)
+  )
+}
+
+export function resolveLatestBriefAttemptId<
+  T extends {
+    id: string
+    createdAt: bigint
+    continuationOfExecutionId?: string | null
+  },
+>(attempts: readonly T[], excludeExecutionId?: string | null): string | null {
+  const ordered = sortBriefAttempts([...attempts])
+  const filtered = excludeExecutionId
+    ? ordered.filter((item) => item.id !== excludeExecutionId)
+    : ordered
+  return filtered.at(-1)?.id ?? null
+}

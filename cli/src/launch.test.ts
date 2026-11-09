@@ -9,10 +9,10 @@ import {
   defaultSpawn,
   forwardCodexMcpEnv,
   launchAgent,
-  probeHarnessVersion,
   runLaunchPreflight,
   type SpawnFn,
 } from './launch.js'
+import { probeHarnessVersion } from './daemon/preflight.js'
 import { buildChildEnv, CHILD_SCOPED_VARS } from './daemon/child-env.js'
 import type { LaunchProjectsClient } from './projects.js'
 import { canonicalEntry } from './registration.js'

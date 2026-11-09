@@ -1,0 +1,421 @@
+import {
+  toDelegationStatus,
+  type DelegationStatus,
+} from '@876/projects/contracts'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { getError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import { attributeExecutionRuntime } from '../ai-catalog/index.js'
+import {
+  briefKindForRole,
+  isBriefClosedForAttempts,
+  resolveLatestBriefAttemptId,
+  roleForBriefKind,
+} from './brief-attempts.js'
+import { resolveDelegationDepth } from './delivery.execution-service.js'
+import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import * as repository from './delivery.repository.js'
+import { resolveIssue } from '../issues/index.js'
+import type {
+  CreateDelegationBody,
+  ListDelegationsQuery,
+} from './delivery.schemas.js'
+import {
+  assertRunMutable,
+  resolveEnabledTenant,
+  resolveRun,
+  type ServiceResult,
+} from './delivery.service.js'
+
+function now(): bigint {
+  return BigInt(Math.floor(Date.now() / 1000))
+}
+
+export interface DelegationCallerPrincipal {
+  executionId: string
+  runId: string
+  role: 'worker' | 'orchestrator'
+}
+
+export function defaultBriefTitleFromTask(task: string): string {
+  const singleLine = task.trim().replace(/\s+/g, ' ')
+  return singleLine.slice(0, 80).trim() || 'Delegated task'
+}
+
+export function firstSentenceOfTask(task: string): string {
+  const normalized = task.trim().replace(/\s+/g, ' ')
+  const match = normalized.match(/^(.+?[.!?])(?:\s|$)/)
+  const sentence = match ? match[1]! : normalized
+  return sentence.slice(0, 500).trim()
+}
+
+export function buildDelegationBriefKey(
+  title: string,
+  briefId: string
+): string {
+  const baseSlug = title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48)
+    .replace(/-+$/g, '')
+  const suffix = briefId
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '')
+    .slice(-10)
+  return `${baseSlug || 'delegation'}-${suffix || 'brief'}`
+}
+
+function isSourceRefConflict(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  )
+}
+
+function toStatusFromSnapshot(
+  snapshot: repository.DelegationSnapshotRow
+): DelegationStatus {
+  return toDelegationStatus(
+    snapshot,
+    snapshot.runtimeBinding,
+    snapshot.reports,
+    snapshot.pendingAccessRequests
+  )
+}
+
+export async function createDelegation(
+  organizationId: string,
+  body: CreateDelegationBody,
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<DelegationStatus>> {
+  if (
+    callerPrincipal &&
+    callerPrincipal.executionId !== body.parentExecutionId
+  ) {
+    return { data: null, error: getError('projects/forbidden') }
+  }
+
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) {
+    return { data: null, error: tenantResolution.error }
+  }
+  const tenantId = tenantResolution.data.id
+
+  const parent = await repository.retrieveExecution(
+    tenantId,
+    body.parentExecutionId
+  )
+  if (!parent) {
+    return {
+      data: null,
+      error: getError('projects/execution-parent-not-found'),
+    }
+  }
+
+  const sourceRef = body.clientRequestId
+    ? `delegation:${parent.id}:${body.clientRequestId}`
+    : null
+  if (sourceRef) {
+    const existing = await repository.findDelegationSnapshotBySourceRef(
+      tenantId,
+      sourceRef
+    )
+    if (existing) {
+      if (existing.parentExecutionId !== parent.id) {
+        return {
+          data: null,
+          error: getError('projects/execution-source-conflict'),
+        }
+      }
+      return { data: toStatusFromSnapshot(existing), error: null }
+    }
+  }
+
+  const resolvedIssue = body.issue
+    ? await resolveIssue(tenantId, body.issue)
+    : null
+  if (body.issue && !resolvedIssue) {
+    return { data: null, error: getError('projects/issue-not-found') }
+  }
+
+  const timestamp = now()
+  let targetRun: repository.RunRow
+  let briefId: string
+  let briefTitle: string
+  let briefStepId: string | null = null
+  let role: string
+  let continuationOfExecutionId: string | null = null
+  let newBrief:
+    | NonNullable<
+        Parameters<typeof repository.createManagedDelegation>[0]['newBrief']
+      >
+    | undefined
+  let updateBrief:
+    | NonNullable<
+        Parameters<typeof repository.createManagedDelegation>[0]['updateBrief']
+      >
+    | undefined
+
+  if (body.briefId) {
+    const brief = await repository.retrieveBrief(tenantId, body.briefId)
+    if (!brief) {
+      return { data: null, error: getError('projects/brief-not-found') }
+    }
+    if (body.runId && body.runId !== brief.runId) {
+      return {
+        data: null,
+        error: getError('projects/execution-brief-run-mismatch', {
+          params: {
+            briefKey: brief.key,
+            briefRunId: brief.runId,
+            runId: body.runId,
+          },
+        }),
+      }
+    }
+    if (isBriefClosedForAttempts(brief)) {
+      return {
+        data: null,
+        error: getError('projects/brief-closed', {
+          params: { briefKey: brief.key, status: brief.status },
+        }),
+      }
+    }
+
+    const run = await resolveRun(tenantId, brief.runId)
+    if (run.error !== null) return run
+    targetRun = run.data
+
+    const immutable = assertRunMutable(targetRun)
+    if (immutable !== null) return { data: null, error: immutable }
+
+    const priorAttempts = await repository.listBriefExecutions(
+      tenantId,
+      brief.id
+    )
+    continuationOfExecutionId = resolveLatestBriefAttemptId(priorAttempts)
+    briefId = brief.id
+    briefTitle = brief.title
+    briefStepId = brief.stepId
+    role = body.role ?? roleForBriefKind(brief.kind)
+
+    if (brief.status === 'draft' || brief.issuedAt === null) {
+      updateBrief = {
+        id: brief.id,
+        status: brief.status === 'draft' ? 'ready' : brief.status,
+        issuedAt: brief.issuedAt ?? timestamp,
+        updatedAt: timestamp,
+      }
+    }
+  } else {
+    const taskText = body.task?.trim()
+    if (!taskText) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'task',
+          description: 'Provide task or briefId when creating a delegation.',
+        }),
+      }
+    }
+
+    if (body.runId) {
+      const run = await resolveRun(tenantId, body.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    } else if (resolvedIssue) {
+      const issueRuns = await repository.listRunsByIssue(
+        tenantId,
+        resolvedIssue.id
+      )
+      const openRun = issueRuns.find(
+        (candidate) => !isTerminalRunStatus(candidate.status)
+      )
+      if (openRun) {
+        targetRun = openRun
+      } else {
+        const run = await resolveRun(tenantId, parent.runId)
+        if (run.error !== null) return run
+        targetRun = run.data
+      }
+    } else {
+      const run = await resolveRun(tenantId, parent.runId)
+      if (run.error !== null) return run
+      targetRun = run.data
+    }
+
+    const immutable = assertRunMutable(targetRun)
+    if (immutable !== null) return { data: null, error: immutable }
+
+    briefId = generateId('brief')
+    briefTitle = body.title?.trim() || defaultBriefTitleFromTask(taskText)
+    role = body.role ?? 'implementer'
+    newBrief = {
+      id: briefId,
+      key: buildDelegationBriefKey(briefTitle, briefId),
+      kind: briefKindForRole(role),
+      title: briefTitle,
+      bodyMarkdown: taskText,
+      objective: firstSentenceOfTask(taskText),
+      scopePaths: body.scopePaths ?? [],
+      forbiddenPaths: body.forbiddenPaths ?? [],
+      authorExecutionId: parent.id,
+      issuedAt: timestamp,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      eventId: generateId('deliveryEvent'),
+    }
+  }
+
+  const executionId = generateId('execution')
+  const ancestry = await resolveDelegationDepth(
+    tenantId,
+    targetRun.id,
+    executionId,
+    parent.id
+  )
+  if ('error' in ancestry) return { data: null, error: ancestry.error }
+  if (ancestry.depth > (targetRun.delegationMaxDepth ?? 2)) {
+    return { data: null, error: getError('projects/execution-max-depth') }
+  }
+
+  const requestedHarness = body.target?.harness ?? null
+  const requestedModel = body.target?.model ?? null
+  const requestedEffort = body.target?.effort ?? null
+  const requestedProfile = body.target?.profile ?? null
+
+  const attribution = await attributeExecutionRuntime(tenantId, {
+    harnessKey: requestedHarness,
+    harnessVersion: null,
+    routeKey: null,
+    rawProfile: requestedProfile,
+    modelKey: null,
+    rawModelIdentifier: requestedModel,
+    reasoningEffort: null,
+    rawReasoningEffort: requestedEffort,
+    modelProviderKey: null,
+    gatewayProviderKey: null,
+  })
+
+  const bindingMetadata: Prisma.InputJsonObject | null =
+    requestedProfile || (body.after && body.after.length > 0)
+      ? {
+          ...(requestedProfile ? { profile: requestedProfile } : {}),
+          ...(body.after && body.after.length > 0 ? { after: body.after } : {}),
+        }
+      : null
+
+  let snapshot: repository.DelegationSnapshotRow | null
+  try {
+    snapshot = await repository.createManagedDelegation({
+      tenantId,
+      runId: targetRun.id,
+      ...(newBrief ? { newBrief } : {}),
+      ...(updateBrief ? { updateBrief } : {}),
+      execution: {
+        id: executionId,
+        assignedIssueId: resolvedIssue?.id ?? targetRun.issueId,
+        stepId: briefStepId,
+        briefId,
+        parentExecutionId: parent.id,
+        delegationDepth: ancestry.depth,
+        sourceRef,
+        sessionTitle: briefTitle,
+        continuationOfExecutionId,
+        continuationNote: body.continuationNote ?? null,
+        role,
+        harnessKey: attribution.harnessKey ?? requestedHarness,
+        rawProfile: requestedProfile,
+        modelKey: attribution.modelKey,
+        rawModelIdentifier: requestedModel,
+        reasoningEffort: attribution.reasoningEffort,
+        rawReasoningEffort: requestedEffort,
+        reasoningCanonical: attribution.reasoningCanonical,
+        canonicalModelKey: attribution.canonicalModelKey,
+        modelFamily: attribution.modelFamily,
+        modelDeveloperOrgKey: attribution.modelDeveloperOrgKey,
+        harnessOrgKey: attribution.harnessOrgKey,
+        controllerHarnessKey: attribution.controllerHarnessKey,
+        runtimeConfiguration: attribution.runtimeConfiguration,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      },
+      launchProvenance: {
+        launchSource: 'delegation',
+        requestedHarness,
+        resolvedHarness: attribution.harnessKey,
+        requestedModel,
+        resolvedModel: attribution.modelKey,
+        requestedEffort,
+        resolvedEffort: attribution.reasoningCanonical ?? null,
+        requestedAccess: null,
+        resolvedAccess: null,
+      },
+      runtimeBinding: {
+        provider: '876-daemon',
+        authority: 'projects',
+        runtimeStatus: 'pending',
+        harness: requestedHarness,
+        model: requestedModel,
+        reasoningEffort: requestedEffort,
+        metadata: bindingMetadata,
+        runtimeUpdatedAt: timestamp,
+      },
+      eventId: generateId('deliveryEvent'),
+    })
+  } catch (error) {
+    if (sourceRef && isSourceRefConflict(error)) {
+      const existing = await repository.findDelegationSnapshotBySourceRef(
+        tenantId,
+        sourceRef
+      )
+      if (existing && existing.parentExecutionId === parent.id) {
+        return { data: toStatusFromSnapshot(existing), error: null }
+      }
+      return {
+        data: null,
+        error: getError('projects/execution-source-conflict'),
+      }
+    }
+    throw error
+  }
+
+  if (!snapshot) {
+    return { data: null, error: getError('projects/run-immutable') }
+  }
+
+  return { data: toStatusFromSnapshot(snapshot), error: null }
+}
+
+export async function listDelegations(
+  organizationId: string,
+  parentExecutionId: string,
+  query: ListDelegationsQuery = {},
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<DelegationStatus[]>> {
+  if (callerPrincipal && callerPrincipal.executionId !== parentExecutionId) {
+    return { data: null, error: getError('projects/forbidden') }
+  }
+
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) {
+    return { data: null, error: tenantResolution.error }
+  }
+  const tenantId = tenantResolution.data.id
+
+  const parent = await repository.retrieveExecution(tenantId, parentExecutionId)
+  if (!parent) {
+    return { data: null, error: getError('projects/execution-not-found') }
+  }
+
+  const rows = await repository.listDelegationSnapshotsByParent(
+    tenantId,
+    parent.id,
+    query.taskId
+  )
+  return {
+    data: rows.map(toStatusFromSnapshot),
+    error: null,
+  }
+}

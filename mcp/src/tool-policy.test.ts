@@ -18,6 +18,7 @@ import {
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { registerProjectTools } from './tool-definitions.js'
 import { registerAgentSessionTools } from './agent-session-tools.js'
+import { registerDelegateTools } from './delegate-tools.js'
 
 function testConfig(): Config {
   return {
@@ -57,6 +58,11 @@ function captureRegistrations(
     {} as ProjectsOperatorClient,
     testConfig(),
     () => undefined
+  )
+  registerDelegateTools(
+    forToolProfile(stub as unknown as McpServer, profile),
+    {} as ProjectsOperatorClient,
+    testConfig()
   )
   return recorded
 }

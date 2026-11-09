@@ -7,7 +7,11 @@ export {
   authorizedActionSchema,
   taskClassSchema,
 } from './work-structure.js'
-export type { AuthorizedAction, StepKindV3, TaskClass } from './work-structure.js'
+export type {
+  AuthorizedAction,
+  StepKindV3,
+  TaskClass,
+} from './work-structure.js'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -86,6 +90,7 @@ export const EXECUTION_ROLES = [
   'reviewer',
   'researcher',
   'verifier',
+  'documenter',
 ] as const
 export const executionRoleSchema = z.enum(EXECUTION_ROLES)
 /**

@@ -102,6 +102,21 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'policy.manage',
     'Organization routing policy'
   ),
+  route_health_list: read('projects.read', ['agent', 'orchestrator']),
+  delegate: withAgent(
+    workerWriteUnscoped(
+      'execution.delegate',
+      'creates or reuses a brief and starts a delegated execution'
+    )
+  ),
+  delegation_status: withAgent(read('execution.self.read')),
+  delegation_wait: withAgent(read('execution.self.read')),
+  delegation_cancel: withAgent(
+    workerWrite(
+      'execution.delegate',
+      'args.taskId must identify a child execution launched by the caller'
+    )
+  ),
   access_request: {
     access: 'write',
     capability: 'execution.self.read',
@@ -199,8 +214,13 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   development_policy_get: read('projects.read'),
   issue_get: withAgent(read('issue.read', MINIMAL_PROFILES)),
   issue_comments: read('issue.read'),
-  // Joining is idempotent; read authority keeps assignment retrieval fail-open.
-  brief_context: withAgent(read('run.read', MINIMAL_PROFILES)),
+  // Joining records an attempt (a write) but only needs read authority, so
+  // assignment retrieval stays fail-open for workers with read-only grants.
+  brief_context: withAgent({
+    ...read('run.read', MINIMAL_PROFILES),
+    access: 'write',
+    resource: 'Brief',
+  }),
   issue_plan_get: read('run.read'),
   run_steps_list: read('run.read', MINIMAL_PROFILES),
   decisions_list: read('run.read', MINIMAL_PROFILES),
@@ -455,6 +475,10 @@ export function workerPolicyTools(): string[] {
     'phase_note_add',
     'phase_notes_list',
     'phase_docs_draft',
+    'delegate',
+    'delegation_status',
+    'delegation_wait',
+    'delegation_cancel',
   ]
 }
 

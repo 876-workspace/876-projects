@@ -1,0 +1,535 @@
+import {
+  createProjectsClient,
+  delegationRoleSchema,
+  type Brief,
+  type ProjectsClient,
+} from '@876/projects'
+import type { DelegationStartResult } from '@876/projects/agent-daemon'
+import type { AgentEndReason } from '@876/projects/agent-end-reason'
+import {
+  HARNESS_LAUNCH_PROFILES,
+  type HarnessLaunchProfile,
+} from '@876/projects/ai-catalog/seed'
+import { sanitizeRouteHealthDetail } from '@876/projects/route-health'
+
+import type { DelegationSpec } from '../delegation.js'
+import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
+import { buildDelegatedHarnessCommand } from '../harnesses/command.js'
+import { startDelegationRefresh } from '../launch.js'
+import {
+  createLaunchProjectsClient,
+  type LaunchProjectsClient,
+} from '../projects.js'
+import { buildOtlpEnv, describeHarnessTelemetry } from '../telemetry.js'
+import { resolveDaemonCredentials } from './api.js'
+import { buildChildEnv } from './child-env.js'
+import type { ExitClassification } from './classify.js'
+import type { Engine } from './engine.js'
+import {
+  runPreflight,
+  runWorkspaceInstall,
+  type PreflightCode,
+  type PreflightResult,
+  type RunPreflightOptions,
+} from './preflight.js'
+import {
+  ProfileResolutionError,
+  resolveProfileWithSdk,
+  type LaunchProfileEntry,
+  type TargetSpec,
+} from './profiles.js'
+import { parseQuotaReset } from './quota.js'
+
+const DEFAULT_TTL_SECONDS = 7200
+
+/** Marks the single automatic retry so it never falls back again. */
+const FALLBACK_NOTE_PREFIX = 'fallback after'
+
+/** Project calls the daemon makes for managed delegations. */
+export type DelegationApi = {
+  organizationId: string
+  projects: ProjectsClient
+  launch: LaunchProjectsClient
+}
+
+/** Stored credentials as SDK clients; null when nobody is logged in. */
+export async function resolveDelegationApi(
+  homeDir: string
+): Promise<DelegationApi | null> {
+  const credentials = await resolveDaemonCredentials(homeDir)
+  if (!credentials) return null
+  const { baseUrl, organizationId, credential } = credentials
+  return {
+    organizationId,
+    projects: createProjectsClient({ baseUrl, credential }),
+    launch: createLaunchProjectsClient(
+      { baseUrl, organizationId, secretKey: '', apiUrl: undefined },
+      { credential }
+    ),
+  }
+}
+
+export type WorkerPreambleParams = {
+  brief: Pick<
+    Brief,
+    'key' | 'title' | 'id' | 'objective' | 'scopePaths' | 'forbiddenPaths'
+  >
+  cwd: string
+  continuationNote?: string | null
+}
+
+/** The worker preamble of `guidance/runtime-text.md` §2. */
+export function buildWorkerPreamble({
+  brief,
+  cwd,
+  continuationNote,
+}: WorkerPreambleParams): string {
+  const scope = brief.scopePaths.length
+    ? brief.scopePaths.join(', ')
+    : 'as the Brief says'
+  const forbidden = brief.forbiddenPaths.length
+    ? brief.forbiddenPaths.join(', ')
+    : 'nothing listed'
+  return [
+    `You are a delegated worker for 876 Projects on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
+    `First call the 876-projects tool brief_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
+    `Objective: ${brief.objective || 'as the Brief says'}`,
+    `Scope: ${scope}. Do not edit: ${forbidden}.`,
+    `Work in ${cwd}. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.`,
+    ...(continuationNote
+      ? [
+          `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,
+        ]
+      : []),
+    'Before you stop for any reason, call execution_report_submit (status final, or partial naming the blocker), then session_end.',
+    'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
+  ].join('\n')
+}
+
+type ActiveDelegation = {
+  profileName: string
+  profile: LaunchProfileEntry
+  cwd: string
+  hasExplicitTarget: boolean
+  tokenId: string
+  observerCredentialId: string | null
+  stopRefresh: () => Promise<void>
+}
+
+/** Delegations launched by this daemon process, by Execution id. */
+const active = new Map<string, ActiveDelegation>()
+
+export type DelegationContext = {
+  api: DelegationApi
+  engine: Engine
+  homeDir: string
+  env?: Record<string, string | undefined>
+  /** Unix seconds; tests pin it. */
+  now?: () => number
+  log?: (message: string) => void
+  /** Preflight probes; tests replace the real harness and MCP checks. */
+  probes?: RunPreflightOptions['probes']
+}
+
+export type StartDelegationOptions = DelegationContext & {
+  executionId: string
+  cwd?: string
+  install?: boolean
+  /** Hard runtime limit; overrides the profile's. */
+  maxRuntimeMs?: number
+}
+
+const nowSeconds = () => Math.floor(Date.now() / 1000)
+
+function hostEnvironment(context: DelegationContext): HostEnvironment {
+  return {
+    ...hostEnvironmentFromProcess(context.env ?? process.env),
+    homeDir: context.homeDir,
+  }
+}
+
+const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
+  code === 'auth-required'
+    ? 'auth'
+    : code === 'access-unsupported'
+      ? 'permission-denied'
+      : 'crashed'
+
+/**
+ * Starts a queued delegation Execution: resolves the launch profile, runs
+ * preflight, issues the delegation token, wires telemetry (warnings only),
+ * builds the command with the worker preamble and launches it through the
+ * daemon engine. Failures before launch are recorded as `startup_failed`.
+ */
+export async function startDelegation(
+  options: StartDelegationOptions
+): Promise<DelegationStartResult> {
+  const { api, engine, executionId } = options
+  const { organizationId, projects, launch } = api
+  const cwd = options.cwd ?? process.cwd()
+  const now = options.now?.() ?? nowSeconds()
+  const host = hostEnvironment(options)
+  const warnings: string[] = []
+
+  const failStartup = async (
+    result: Extract<DelegationStartResult, { ok: false }>,
+    endReason: AgentEndReason
+  ): Promise<DelegationStartResult> => {
+    await projects.delivery.delegation.runtimeUpdate(
+      organizationId,
+      executionId,
+      {
+        runtimeStatus: 'startup_failed',
+        endReason,
+        endDetail: result.error,
+      }
+    )
+    return result
+  }
+
+  const executionResult = await projects.delivery.executions.retrieve(
+    organizationId,
+    executionId
+  )
+  if (executionResult.error)
+    return {
+      ok: false,
+      executionId,
+      error: executionResult.error.message,
+    }
+  const execution = executionResult.data
+  const briefResult = execution.briefId
+    ? await projects.delivery.briefs.retrieve(organizationId, execution.briefId)
+    : null
+  if (!briefResult || briefResult.error)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        error: briefResult
+          ? `Brief ${execution.briefId} could not be read: ${briefResult.error.message}`
+          : `Execution ${executionId} has no Brief.`,
+      },
+      'crashed'
+    )
+  const brief = briefResult.data
+
+  const target: TargetSpec = {
+    profile: execution.rawProfile ?? undefined,
+    harness: (execution.harnessKey ?? undefined) as TargetSpec['harness'],
+    model: execution.rawModelIdentifier ?? undefined,
+    effort: execution.rawReasoningEffort ?? undefined,
+  }
+  const hasExplicitTarget = Boolean(
+    target.profile || target.harness || target.model
+  )
+  const routing = await projects.agentConfiguration.routing(organizationId)
+
+  let resolved
+  try {
+    resolved = await resolveProfileWithSdk(host, projects, organizationId, {
+      target: hasExplicitTarget ? target : undefined,
+      role: execution.role ?? undefined,
+      policy: routing.data?.policy,
+      now,
+    })
+  } catch (error) {
+    if (!(error instanceof ProfileResolutionError)) throw error
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        code: error.code,
+        error: error.message,
+      },
+      'crashed'
+    )
+  }
+  const { profileName, profile, suspended } = resolved
+
+  const suspendedRoutes = (
+    await projects.delivery.routeHealth.list(organizationId, { active: true })
+  ).data?.data
+  const preflightOptions: RunPreflightOptions = {
+    profile,
+    profileName,
+    cwd,
+    env: host,
+    suspendedRoutes: suspendedRoutes ?? [],
+    nextHealthyProfile: suspended?.nextProfile,
+    now,
+    probes: options.probes,
+  }
+  let preflight: PreflightResult = await runPreflight(preflightOptions)
+  if (
+    !preflight.ok &&
+    preflight.code === 'workspace-not-installed' &&
+    options.install &&
+    (await runWorkspaceInstall(cwd)).ok
+  )
+    preflight = await runPreflight(preflightOptions)
+  if (!preflight.ok)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        profile: profileName,
+        code: preflight.code,
+        error: preflight.message ?? 'Preflight failed.',
+        details: preflight.details,
+      },
+      endReasonFor(preflight.code)
+    )
+  if (preflight.warning) warnings.push(preflight.warning)
+
+  const maxRuntimeMs = options.maxRuntimeMs ?? profile.maxRuntimeMs
+  const ttlSeconds = maxRuntimeMs
+    ? Math.ceil(maxRuntimeMs / 1000)
+    : DEFAULT_TTL_SECONDS
+  const issued = await launch.issueDelegationToken(executionId, {
+    ttlSeconds,
+    createdByExecutionId: execution.parentExecutionId ?? undefined,
+  })
+  if (issued.error || !issued.data)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        profile: profileName,
+        error: `delegation token issuance failed: ${issued.error}`,
+      },
+      'crashed'
+    )
+  const token = issued.data
+  const stopRefresh = execution.parentExecutionId
+    ? startDelegationRefresh(
+        launch,
+        token.id,
+        execution.parentExecutionId,
+        ttlSeconds,
+        token.expiresAt,
+        warnings
+      )
+    : async () => {}
+
+  const spec: DelegationSpec = {
+    taskId: execution.taskId ?? executionId,
+    briefId: brief.id,
+    harness: profile.harness,
+    model: profile.model,
+    effort: profile.effort,
+    role: execution.role ?? undefined,
+    access: profile.access ?? 'standard',
+    cwd,
+    timeoutMs: maxRuntimeMs,
+  }
+  const command = buildDelegatedHarnessCommand(
+    spec,
+    buildWorkerPreamble({
+      brief,
+      cwd,
+      continuationNote: execution.continuationNote,
+    })
+  )
+  if (profile.args?.length) {
+    const launchProfile: HarnessLaunchProfile =
+      HARNESS_LAUNCH_PROFILES[profile.harness]
+    command.splice(
+      command.length - (launchProfile.prompt.kind === 'flag' ? 2 : 1),
+      0,
+      ...profile.args
+    )
+  }
+
+  let observerEnv: Record<string, string> = {}
+  let observerCredentialId: string | null = null
+  if (describeHarnessTelemetry(profile.harness).method === 'otlp-env') {
+    const sessionFlag = command.indexOf('--session-id')
+    const externalSessionId =
+      sessionFlag > 0 ? (command[sessionFlag + 1] ?? null) : null
+    if (!externalSessionId)
+      warnings.push(
+        'telemetry unavailable: native session identity is not known before launch'
+      )
+    else {
+      const registered = await launch.registerObserver({
+        executionId,
+        adapterInstanceId: executionId,
+        projectId: execution.assignedIssueId ?? null,
+        externalSessionId,
+        harnessKey: profile.harness,
+      })
+      const minted =
+        registered.error || !registered.data
+          ? null
+          : await launch.mintObserverCredential(registered.data.id, {
+              ttlSeconds,
+            })
+      if (registered.error || !registered.data || !minted)
+        warnings.push(`telemetry unavailable: ${registered.error}`)
+      else if (minted.error || !minted.data)
+        warnings.push(`telemetry unavailable: ${minted.error}`)
+      else {
+        observerCredentialId = minted.data.id
+        observerEnv = {
+          PROJECTS_OBSERVER_ID: registered.data.id,
+          PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
+          PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
+          ...buildOtlpEnv(launch.runtimeOtlpEndpoint(), minted.data.token),
+        }
+      }
+    }
+  }
+
+  const childEnv = buildChildEnv(
+    options.env ?? process.env,
+    {
+      ...observerEnv,
+      PROJECTS_EXECUTION_ID: executionId,
+      PROJECTS_DELEGATION_TOKEN: token.token,
+      PROJECTS_RUN_ID: execution.runId,
+      PROJECTS_BRIEF_ID: brief.id,
+      ...(execution.assignedIssueId
+        ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
+        : {}),
+      INIT_CWD: cwd,
+    },
+    profile.env ?? {}
+  )
+  active.set(executionId, {
+    profileName,
+    profile,
+    cwd,
+    hasExplicitTarget,
+    tokenId: token.id,
+    observerCredentialId,
+    stopRefresh,
+  })
+  if (childEnv.error) {
+    await settleDelegation(api, executionId)
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        profile: profileName,
+        error: childEnv.error,
+      },
+      'crashed'
+    )
+  }
+
+  const launched = await engine.launch({
+    executionId,
+    parentExecutionId: execution.parentExecutionId ?? undefined,
+    briefId: brief.id,
+    command,
+    env: childEnv.env,
+    cwd,
+    maxRuntimeMs,
+    minMemoryMb: profile.minMemoryMb,
+    profile: profileName,
+  })
+  return {
+    ok: true,
+    executionId,
+    profile: profileName,
+    state: launched.state,
+    warnings: [...warnings, ...launched.warnings],
+  }
+}
+
+/** Stops token renewal and revokes the credentials issued for a launch. */
+async function settleDelegation(
+  api: DelegationApi,
+  executionId: string
+): Promise<ActiveDelegation | undefined> {
+  const delegation = active.get(executionId)
+  if (!delegation) return undefined
+  active.delete(executionId)
+  await delegation.stopRefresh()
+  await api.launch.revokeDelegationToken(delegation.tokenId)
+  if (delegation.observerCredentialId)
+    await api.launch.revokeObserverCredential(delegation.observerCredentialId)
+  return delegation
+}
+
+export type HandleDelegationExitOptions = DelegationContext & {
+  executionId: string
+  classification: ExitClassification
+  outputTail: string
+}
+
+/**
+ * A managed delegation ended. Usage-limit and auth exits suspend the route;
+ * a delegation without an explicit target then gets exactly one automatic
+ * fallback attempt on the same Brief. Other failures only release credentials.
+ */
+export async function handleDelegationExit(
+  options: HandleDelegationExitOptions
+): Promise<void> {
+  const { api, executionId, classification } = options
+  const delegation = await settleDelegation(api, executionId)
+  const { endReason } = classification
+  if (!delegation || (endReason !== 'usage-limit' && endReason !== 'auth'))
+    return
+
+  const reason = endReason === 'usage-limit' ? 'quota' : 'auth'
+  const { profileName, profile } = delegation
+  const resetAt = parseQuotaReset(
+    options.outputTail,
+    options.now?.() ?? nowSeconds()
+  )
+  await api.projects.delivery.routeHealth.upsert(api.organizationId, {
+    harnessKey: profile.harness,
+    account: profile.account ?? null,
+    model: profile.model,
+    status: 'suspended',
+    reason,
+    resetAt,
+    detail: sanitizeRouteHealthDetail(
+      classification.endDetail ?? options.outputTail
+    ),
+    observedByExecutionId: executionId,
+  })
+  if (delegation.hasExplicitTarget) return
+
+  const failed = await api.projects.delivery.executions.retrieve(
+    api.organizationId,
+    executionId
+  )
+  if (failed.error) throw new Error(failed.error.message)
+  const { parentExecutionId, briefId, role, continuationNote } = failed.data
+  if (
+    !parentExecutionId ||
+    !briefId ||
+    continuationNote?.startsWith(FALLBACK_NOTE_PREFIX)
+  )
+    return
+
+  const delegationRole = delegationRoleSchema.safeParse(role)
+  const created = await api.projects.delivery.delegations.create(
+    api.organizationId,
+    {
+      parentExecutionId,
+      briefId,
+      ...(delegationRole.success ? { role: delegationRole.data } : {}),
+      continuationNote: `${FALLBACK_NOTE_PREFIX} ${reason} on ${profileName}`,
+    }
+  )
+  if (created.error) throw new Error(created.error.message)
+  const started = await startDelegation({
+    api,
+    engine: options.engine,
+    homeDir: options.homeDir,
+    env: options.env,
+    now: options.now,
+    log: options.log,
+    probes: options.probes,
+    executionId: created.data.executionId,
+    cwd: delegation.cwd,
+  })
+  if (!started.ok)
+    options.log?.(
+      `fallback ${created.data.executionId} did not start: ${started.error}`
+    )
+}

@@ -16,11 +16,7 @@ import {
   terminationText,
   type WorkerEnd,
 } from './end-reason.js'
-import {
-  PROJECTS_MCP_SERVER_NAME,
-  resolveMcpLaunch,
-  type McpLaunch,
-} from './canonical.js'
+import { PROJECTS_MCP_SERVER_NAME } from './canonical.js'
 import type { HostEnvironment } from './env.js'
 import type { HarnessId } from './harness.js'
 import type { DelegationSpec } from './delegation.js'
@@ -39,11 +35,12 @@ import { buildChildEnv } from './daemon/child-env.js'
  */
 export const DEFAULT_STARTUP_TIMEOUT_MS = 240_000
 
-/**
- * Upper bound for the preflight check that the Projects MCP server starts. The
- * launcher script may wait on a rebuild first, so a short bound fails healthy servers.
- */
-export const MCP_START_PROBE_TIMEOUT_MS = 90_000
+import {
+  probeHarnessVersion,
+  probeProjectsMcp,
+  type ProbeMcpFn,
+  type ProbeVersionFn,
+} from './daemon/preflight.js'
 
 /** Max characters of worker output kept for failure messages. */
 export const OUTPUT_TAIL_CHARS = 1500
@@ -67,182 +64,6 @@ export type PreflightResult = {
   harnessVersion: string | null
   steps: PreflightStep[]
   ensured: boolean
-}
-
-/** Best-effort harness version probe; null means no version CLI (cline). */
-export const HARNESS_VERSION_COMMANDS = Object.fromEntries(
-  Object.entries(HARNESS_LAUNCH_PROFILES).map(([id, profile]) => [
-    id,
-    [profile.binaries[0]!, ...profile.probes.version],
-  ])
-) as Record<HarnessId, string[]>
-
-export type ProbeMcpFn = (host: HostEnvironment) => Promise<string | null>
-
-export type ProbeVersionFn = (
-  harnessId: HarnessId,
-  host: HostEnvironment
-) => Promise<string | null>
-
-const VERSION_PATTERN = /(\d+\.\d+\.\d+[^\s]*)/
-
-export async function probeHarnessVersion(
-  harnessId: HarnessId,
-  host: HostEnvironment
-): Promise<string | null> {
-  const command = HARNESS_VERSION_COMMANDS[harnessId]
-  if (!command) return null
-  const path = [
-    ...host.pathDirs,
-    ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-  ]
-    .filter(Boolean)
-    .join(host.pathSeparator)
-  let child: ReturnType<typeof nodeSpawn>
-  try {
-    child = nodeSpawn(command[0], command.slice(1), {
-      env: { ...process.env, PATH: path },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-  } catch {
-    return null
-  }
-  if (!child || typeof child.on !== 'function') return null
-  try {
-    const output = await new Promise<string | null>((resolve) => {
-      let stdout = ''
-      let settled = false
-      const done = (value: string | null) => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        resolve(value)
-      }
-      const timer = setTimeout(() => {
-        try {
-          child.kill('SIGKILL')
-        } catch {
-          // Already gone; the exit handler settles below.
-        }
-        done(null)
-      }, 5000)
-      timer.unref?.()
-      child.stdout?.on('data', (chunk) => {
-        stdout += String(chunk)
-      })
-      child.on('error', () => done(null))
-      child.on('exit', () => done(stdout))
-    })
-    if (!output) return null
-    return VERSION_PATTERN.exec(output)?.[1] ?? null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Start the configured Projects MCP server and complete an MCP `initialize`
- * handshake within a short bound. Returns null on success or a message naming
- * the failure. The server and its process group are always terminated.
- */
-export async function probeProjectsMcp(
-  host: HostEnvironment,
-  options: { timeoutMs?: number; launch?: McpLaunch } = {}
-): Promise<string | null> {
-  if (process.env.EIGHT76_SKIP_MCP_START_PROBE === '1') return null
-  const timeoutMs = options.timeoutMs ?? MCP_START_PROBE_TIMEOUT_MS
-  const launch = options.launch ?? resolveMcpLaunch()
-  const path = [
-    ...host.pathDirs,
-    ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-  ]
-    .filter(Boolean)
-    .join(host.pathSeparator)
-  let child: ReturnType<typeof nodeSpawn>
-  try {
-    child = nodeSpawn(launch.command, launch.args, {
-      env: { ...process.env, PATH: path },
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: process.platform !== 'win32',
-    })
-  } catch (error) {
-    return `Projects MCP failed to start: ${error instanceof Error ? error.message : String(error)}`
-  }
-  return await new Promise<string | null>((resolvePromise) => {
-    let stdout = ''
-    let stderr = ''
-    let settled = false
-    const stop = () => {
-      const pid = child.pid
-      for (const signal of ['SIGTERM', 'SIGKILL'] as const) {
-        try {
-          if (pid && process.platform !== 'win32') process.kill(-pid, signal)
-          else child.kill(signal)
-        } catch {
-          // already gone
-        }
-      }
-    }
-    const done = (value: string | null) => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      stop()
-      resolvePromise(value)
-    }
-    const detail = () => {
-      const tail = redactSecrets(stderr.trim()).slice(-500)
-      return tail ? `: ${tail}` : ''
-    }
-    const command = [launch.command, ...launch.args].join(' ')
-    const timer = setTimeout(
-      () =>
-        done(
-          `Projects MCP (${command}) did not answer the initialize handshake within ${timeoutMs}ms${detail()}`
-        ),
-      timeoutMs
-    )
-    timer.unref?.()
-    child.stderr?.on('data', (chunk) => {
-      stderr = (stderr + String(chunk)).slice(-4000)
-    })
-    child.stdout?.on('data', (chunk) => {
-      stdout += String(chunk)
-      for (const line of stdout.split('\n')) {
-        try {
-          const message = JSON.parse(line) as { id?: unknown; result?: unknown }
-          if (message.id === 1 && message.result) return done(null)
-          if (message.id === 1)
-            return done(
-              `Projects MCP (${command}) rejected initialize${detail()}`
-            )
-        } catch {
-          // partial or non-JSON line
-        }
-      }
-    })
-    child.stdin?.on('error', () => {})
-    child.on('error', (error) =>
-      done(`Projects MCP (${command}) failed to start: ${error.message}`)
-    )
-    child.on('exit', (code, signal) =>
-      done(
-        `Projects MCP (${command}) exited before answering (${signal ? `signal ${signal}` : `code ${code}`})${detail()}`
-      )
-    )
-    child.stdin?.write(
-      JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'initialize',
-        params: {
-          protocolVersion: '2024-11-05',
-          capabilities: {},
-          clientInfo: { name: '876-preflight', version: '0' },
-        },
-      }) + '\n'
-    )
-  })
 }
 
 export async function runLaunchPreflight(

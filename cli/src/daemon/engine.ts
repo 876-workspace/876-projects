@@ -89,6 +89,11 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  onManagedExit?: (
+    entry: Entry,
+    classification: ExitClassification,
+    outputTail: string
+  ) => Promise<void>
 }
 
 type Waiter = {
@@ -707,6 +712,15 @@ export class Engine {
     this.finalizing.delete(entry.id)
     this.notify(this.state.entries[entry.id]!)
     void this.admitQueued()
+    if (entry.managed && this.options.onManagedExit) {
+      await this.options
+        .onManagedExit(entry, classification, outputTail ?? '')
+        .catch((error) => {
+          this.options.log(
+            `warning: onManagedExit failed for ${entry.id}: ${error instanceof Error ? error.message : String(error)}`
+          )
+        })
+    }
   }
 
   /** Records the id of a delivered recovery report. */

@@ -419,6 +419,26 @@ export function createDeliveryRouter(): Router {
     controller.createAccessRequest
   )
   router.post(
+    '/delivery/delegations',
+    [requireInternalKey, requireModules('delivery')],
+    controller.createDelegation
+  )
+  router.get(
+    '/delivery/executions/:executionId/delegations',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDelegations
+  )
+  router.post(
+    '/delivery/route-health',
+    [requireInternalKey, requireModules('delivery')],
+    controller.upsertRouteHealth
+  )
+  router.get(
+    '/delivery/route-health',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listRouteHealth
+  )
+  router.post(
     '/delivery/runs/:runId/delegation-prepare',
     [
       requireInternalKey,

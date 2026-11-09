@@ -12,6 +12,10 @@ import {
   getRequestSession,
   adoptPidSession,
 } from './agent-session-tools.js'
+import {
+  registerDelegateTools,
+  type DelegateToolsOptions,
+} from './delegate-tools.js'
 import { mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
@@ -91,7 +95,8 @@ export function buildProjectsMcpServer(
   featureOptions?: {
     initial: AgentFeatures
     onChange: (update: (features: AgentFeatures) => void) => void
-  }
+  },
+  delegateOptions?: DelegateToolsOptions
 ): McpServer {
   const client = customClient ?? buildProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
@@ -163,6 +168,7 @@ export function buildProjectsMcpServer(
     },
     () => features
   )
+  registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
 
   return server

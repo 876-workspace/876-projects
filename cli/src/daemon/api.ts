@@ -8,6 +8,7 @@ import {
   type AgentSession,
   type ExecutionReport,
 } from '@876/projects'
+import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import {
   createConnectServiceCredential,
@@ -77,34 +78,41 @@ export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
   }
 }
 
+export type DaemonCredentials = {
+  baseUrl: string
+  organizationId: string
+  credential: ServiceCredential
+}
+
 /** Credentials as the hooks resolve them: platform key, then connect session. */
-export async function resolveDaemonApi(
+export async function resolveDaemonCredentials(
   homeDir: string
-): Promise<DaemonApi | null> {
+): Promise<DaemonCredentials | null> {
   const stored = await readCredentials(homeDir)
   if (stored)
-    return createDaemonApi(
-      createDaemonHttpApi({
+    return {
+      baseUrl: stored.projectsApiUrl,
+      organizationId: stored.organizationId,
+      credential: createProjectsServiceCredential({
+        secretKey: stored.apiKey,
         baseUrl: stored.projectsApiUrl,
-        organizationId: stored.organizationId,
-        credential: createProjectsServiceCredential({
-          secretKey: stored.apiKey,
-          baseUrl: stored.projectsApiUrl,
-        }),
-      })
-    )
+      }),
+    }
   const connect = await readConnectAccessToken(homeDir).catch(() => null)
   const organizationId = connect?.session.organizationId
   if (!connect || !organizationId) return null
-  return createDaemonApi(
-    createDaemonHttpApi({
-      baseUrl: connect.session.projectsApiUrl ?? connect.session.origin,
-      organizationId,
-      credential: createConnectServiceCredential(() =>
-        readConnectAccessToken(homeDir).then(
-          (read) => read?.accessToken ?? null
-        )
-      ),
-    })
-  )
+  return {
+    baseUrl: connect.session.projectsApiUrl ?? connect.session.origin,
+    organizationId,
+    credential: createConnectServiceCredential(() =>
+      readConnectAccessToken(homeDir).then((read) => read?.accessToken ?? null)
+    ),
+  }
+}
+
+export async function resolveDaemonApi(
+  homeDir: string
+): Promise<DaemonApi | null> {
+  const credentials = await resolveDaemonCredentials(homeDir)
+  return credentials ? createDaemonApi(createDaemonHttpApi(credentials)) : null
 }

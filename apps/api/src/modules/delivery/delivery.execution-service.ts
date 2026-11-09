@@ -25,6 +25,11 @@ import {
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { normalizeExecutionRole } from '@876/projects/contracts'
+import {
+  isBriefClosedForAttempts,
+  resolveLatestBriefAttemptId,
+  roleForBriefKind,
+} from './brief-attempts.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -1232,30 +1237,6 @@ export async function updateCheck(
   return { data: serializeVerification(row), error: null }
 }
 
-function roleForBriefKind(kind: string | null | undefined): string {
-  switch (kind) {
-    case 'research':
-      return 'researcher'
-    case 'review':
-      return 'reviewer'
-    case 'verification':
-      return 'verifier'
-    case 'implementation':
-    default:
-      return 'implementer'
-  }
-}
-
-function isBriefClosedForAttempts(brief: {
-  status: string
-  closedAt: bigint | number | null
-}): boolean {
-  return (
-    brief.closedAt !== null ||
-    ['completed', 'superseded', 'canceled', 'cancelled'].includes(brief.status)
-  )
-}
-
 export async function joinBriefAttempt(
   organizationId: string,
   briefId: string,
@@ -1350,8 +1331,10 @@ export async function joinBriefAttempt(
       continuationOfExecutionId = prior.id
     }
   } else {
-    continuationOfExecutionId =
-      priorAttempts.filter((item) => item.id !== caller?.id).at(-1)?.id ?? null
+    continuationOfExecutionId = resolveLatestBriefAttemptId(
+      priorAttempts,
+      caller?.id
+    )
   }
 
   const timestamp = now()

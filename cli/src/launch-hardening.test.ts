@@ -9,8 +9,8 @@ import {
   defaultSpawn,
   exitCause,
   OUTPUT_TAIL_CHARS,
-  probeProjectsMcp,
 } from './launch.js'
+import { probeProjectsMcp } from './daemon/preflight.js'
 import { redactSecrets } from './daemon/redact.js'
 
 const host = { pathDirs: [], pathSeparator: ':' } as unknown as HostEnvironment

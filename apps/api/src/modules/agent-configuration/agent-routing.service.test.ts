@@ -38,6 +38,7 @@ describe('organization agent routing', () => {
       policy: {
         harnessOrder: ['codex'],
         modelsByHarness: { codex: 'preferred-model' },
+        profilesByRole: {},
       },
       resolvedModels: { codex: 'native-model' },
     })
@@ -77,9 +78,31 @@ describe('organization agent routing', () => {
         await updateRouting('org', {
           harnessOrder: ['codex'],
           modelsByHarness: { codex: 'preferred-model' },
+          profilesByRole: {
+            implementer: ['agy-sonnet', 'agy-argon'],
+            researcher: ['agy-flash'],
+          },
         })
-      ).error
-    ).toBeNull()
+      ).data
+    ).toEqual({
+      harnessOrder: ['codex'],
+      modelsByHarness: { codex: 'preferred-model' },
+      profilesByRole: {
+        implementer: ['agy-sonnet', 'agy-argon'],
+        researcher: ['agy-flash'],
+      },
+    })
+    expect(
+      (
+        await updateRouting('org', {
+          harnessOrder: ['codex'],
+          modelsByHarness: {},
+          profilesByRole: {
+            implementer: Array.from({ length: 21 }, (_, idx) => `p_${idx}`),
+          },
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
   })
   it('does not infer a tenant or silently accept malformed stored policy', async () => {
     mocks.tenant
