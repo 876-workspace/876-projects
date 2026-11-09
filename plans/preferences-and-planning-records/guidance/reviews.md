@@ -132,3 +132,28 @@ Text shown when a pattern repeats; the numbers fill in:
 ```text
 This kind of finding ({category}) was confirmed {count} times on {model family} in {briefs} Briefs. Consider adding a rule to its model guidance. Supporting findings: {ids}.
 ```
+
+## MCP tool: `review_machine_scan`
+
+Description:
+
+```text
+Check one Execution against recorded facts and add findings for what fails: failed verifications, and changed files outside the Brief's scope or inside its forbidden paths. No model is called. A failing check is a possible defect, not a confirmed one; confirm or dismiss it in your own review. Requires projects:write.
+```
+
+## MCP tool: `escaped_defect_record`
+
+Description:
+
+```text
+Record a defect found after the work was accepted: link the bug Issue to the Execution that introduced it. It adds one finding marked escaped to that Execution. Say unknown when you cannot tell which Execution introduced it. Requires projects:write.
+```
+
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `issue` | `The bug Issue that revealed the defect.` |
+| `execution` | `The Execution that introduced it, when you know it.` |
+| `title` | `Short name for the defect.` |
+| `description` | `What went wrong and what the Brief required instead.` |

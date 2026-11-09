@@ -74,7 +74,7 @@ One writer per working tree at a time. Run the briefs of a wave in this order; e
 | 11 | 12c | Gemini | |
 | 12 | 15 | orchestrator | docs, install check, final report, Cloud follow-up spec |
 
-**Wave 4** (Phase 17, D19; child briefs written by the orchestrator right before the wave): 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h → 17i, all Gemini on any agy account, one writer at a time. Reviews of each use the findings format in §4.
+**Wave 4** (Phase 17, D19; child briefs written by the orchestrator right before the wave): 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h → 17j → 17k → 17i, all Gemini on any agy account, one writer at a time. Reviews of each use the findings format in §4.
 
 Sonnet briefs overall: 01c, 02b, 04a, 06b, 08a, 12b.
 
@@ -195,6 +195,8 @@ Notes for later briefs: …
 | 17f | agy |  |  |  |  |  |
 | 17g | agy |  |  |  |  |  |
 | 17h | agy |  |  |  |  |  |
+| 17j | agy |  |  |  |  |  |
+| 17k | agy |  |  |  |  |  |
 | 17i | agy |  |  |  |  |  |
 
 Add one row per further attempt (fixes are new attempts on the same brief).

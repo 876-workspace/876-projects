@@ -28,6 +28,8 @@ export const briefSnapshotSchema = z.object({
   takenAt: z.number(),
   preferences: z.array(resolvedPreferenceSchema),
   decisions: z.array(z.object({ id: z.string(), displayId: z.string().nullable(), revision: z.number().int() })),
+  /** Guidance revisions delivered to the Execution when it joined (D20 follow-up: lets quality be compared before and after a guidance change). Empty on the Brief snapshot, filled on the Execution copy. */
+  guidance: z.array(z.object({ slug: z.string(), revisionId: z.string(), kind: z.string() })).default([]),
 })
 export type BriefSnapshot = z.infer<typeof briefSnapshotSchema>
 ```
@@ -39,14 +41,14 @@ export type BriefSnapshot = z.infer<typeof briefSnapshotSchema>
    - `takenAt` = now in seconds.
    - Never throws: on any error, return `{ takenAt, preferences: [], decisions: [] }`.
 4. In `createBrief`: after the Brief is created **and** after the 04c mention sync ran (references exist), take the snapshot and store it with `repository.updateBrief`. In `updateBrief`: when the Brief has no Execution, re-take it after the update and the mention sync.
-5. In `joinBriefAttempt`: when it creates a new Execution, set `briefSnapshot` from `brief.snapshot` (null when absent), either in the same create call (pass it through the repository) or in an update right after.
+5. In `joinBriefAttempt`: when it creates a new Execution, set `briefSnapshot` from `brief.snapshot` (null when absent), either in the same create call (pass it through the repository) or in an update right after. Then fill `guidance` on that Execution copy: `deliveredGuidance(organizationId, executionId)` (new, in `delivery.brief-snapshot.ts`) resolves the harness and model guidance that applies to the Execution through the same guidance functions `brief_context` uses (`modelGuidanceForExecution` from 02b and the harness-guide resolution), returns `{ slug, revisionId, kind }[]`, never throws and returns `[]` on error or when model guidance is unavailable (Community).
 6. In `getBriefContext`: add `snapshot: briefRow.snapshot ? briefSnapshotSchema.catch(null).parse(briefRow.snapshot) : null` to the payload.
 
 ## Tests to write
 
 1. `takeBriefSnapshot` lists a referenced Decision and an accepted phase Decision at their revisions, skips a proposed phase Decision, includes the four preference keys, and returns empty arrays on a repository error.
 2. Create stores a snapshot. Update without an Execution re-takes it. Update with an Execution does not, because the immutability rule rejects instruction edits and status changes do not re-snapshot.
-3. A join that creates an Execution copies the snapshot. A join that reuses an Execution does not touch it.
+3. A join that creates an Execution copies the snapshot and fills `guidance` with the delivered harness and model guidance revisions (an empty list when none apply or the capability is off). A join that reuses an Execution does not touch it.
 4. Brief context returns the snapshot.
 
 ## Done when

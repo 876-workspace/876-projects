@@ -25,9 +25,11 @@ Wave 4. Depends on Phases 04, 05, 08, 09 and 12 (accepted). Design and vocabular
 | 17f   | `17f-model-quality-queries.md`        | First-pass acceptance, rework, repair success, usage per originating and correcting model, with sample sizes | Gemini |
 | 17g   | `17g-review-ui.md`                    | Review panel, Finding and Correction views, `[[finding:…]]` references, quality summary                       | Gemini |
 | 17h   | `17h-finding-patterns-and-guidance.md`| Recurring-finding summaries and evidence-linked guidance suggestions (never auto-published), docs            | Gemini |
+| 17j   | `17j-machine-findings.md`             | Failed verifications and out-of-scope changes become `machine` findings (deterministic, no AI)                | Gemini |
+| 17k   | `17k-escaped-defects-and-guidance-tracking.md` | Escaped defects linked to the introducing Execution, escape rate, quality split by delivered guidance revision | Gemini |
 | 17i   | `17i-correction-evidence-handoff.md`  | Shared-contract tests for D20, the `CorrectionHandoff` SDK helper, the Cloud handoff document                | Gemini |
 
-Order: 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h → 17i. Any agy account or model may take any of them.
+Order: 17a → 17b → 17c → 17d → 17e → 17f → 17g → 17h → 17j → 17k → 17i (17i last, because it documents and tests everything). Any agy account or model may take any of them.
 
 ## Done when (phase)
 
