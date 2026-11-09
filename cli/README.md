@@ -229,11 +229,12 @@ Setup installs its named `eight76` hook group in `~/.gemini/config/hooks.json`.
 SessionStart injects the existing execution ID; PreInvocation and Stop observe
 model identity. Antigravity has no documented native todo, child lifecycle,
 compaction or conversation-end hook: use `session_update` and `session_end`;
-tracked launches supply the worker protocol and reconcile process termination.
+managed delegations (`eight76 delegate`) supply the worker protocol and reconcile
+process termination.
 `GEMINI.md` remains supported alongside `AGENTS.md`.
 
 ```bash
 eight76 setup --dry-run
 eight76 delegate --task "Implement the assigned issue" \
-  --harness agy --model <model> --effort high --issue <issueId>
+  --harness agy --model <model> --effort high
 ```

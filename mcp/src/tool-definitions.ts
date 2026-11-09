@@ -37,9 +37,6 @@ import {
   handleDevelopmentPolicyUpdate,
   handleExecutionContext,
   handleExecutionCreate,
-  handleExecutionDelegate,
-  handleDelegationTokenCreate,
-  handleDelegationTokenRevoke,
   handleExecutionReport,
   handleExecutionReportGet,
   handleExecutionReportSubmit,
@@ -147,12 +144,7 @@ import {
   executionContextOutputSchema,
   executionContextSchema,
   executionCreateSchema,
-  executionDelegateSchema,
   executionOutputSchema,
-  delegationTokenCreateOutputSchema,
-  delegationTokenCreateSchema,
-  delegationTokenRevokeOutputSchema,
-  delegationTokenRevokeSchema,
   executionReportGetSchema,
   executionReportOutputSchema,
   executionReportSchema,
@@ -1492,48 +1484,6 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleExecutionContext(client, config, args)
-    )
-  )
-
-  server.registerTool(
-    'execution_delegate',
-    {
-      description:
-        'Delegate a child execution of the calling execution. The child inherits the parent run; the parent must equal the authenticated caller, delegation depth is bounded, and assigned step/brief must belong to the granted run. Requires the projects:write scope.',
-      inputSchema: executionDelegateSchema,
-      outputSchema: executionOutputSchema,
-      annotations: CREATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleExecutionDelegate(client, config, args)
-    )
-  )
-
-  server.registerTool(
-    'delegation_token_create',
-    {
-      description:
-        'Issue a short-lived delegation token credentialing a worker execution. The token binds run/project/issue scope and an optional capability subset; the raw token is returned once and only its hash is stored. Requires the projects:write scope.',
-      inputSchema: delegationTokenCreateSchema,
-      outputSchema: delegationTokenCreateOutputSchema,
-      annotations: CREATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleDelegationTokenCreate(client, config, args)
-    )
-  )
-
-  server.registerTool(
-    'delegation_token_revoke',
-    {
-      description:
-        'Revoke a delegation token by ID. Revoked tokens fail verification immediately. Requires the projects:write scope.',
-      inputSchema: delegationTokenRevokeSchema,
-      outputSchema: delegationTokenRevokeOutputSchema,
-      annotations: UPDATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleDelegationTokenRevoke(client, config, args)
     )
   )
 

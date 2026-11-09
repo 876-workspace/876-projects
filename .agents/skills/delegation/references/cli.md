@@ -4,17 +4,16 @@ Historical harness/model availability and quota observations below are reference
 snapshots, not current entitlements. Verify the installed CLI's help and available
 models before invoking it. Current user/harness delegation and model instructions
 take precedence throughout this document; no section authorizes delegation itself.
-The catalog owns launcher profiles, including Command Code and Muse. Launch with
-`eight76 agent run <harness> --run <runId> --parent-execution <session> --issue <id> --task <id>`
-and either `--prompt "Work on the assigned issue"` or `-- <native command>`.
-`--task` links the launched child execution to the parent orchestrator's task.
+Managed workers start with the `delegate` MCP tool or `eight76 delegate`; the 876
+daemon launches and watches them, and host-local launch profiles live in
+`~/.876/profiles.json`. The native commands below are for launching a harness
+yourself: put `876 brief: <id>` in its prompt so 876 can attach it to the Brief.
 In `session_update`, task `issueId` identifies its issue and `workerExecutionIds`
 links direct child executions; only orchestrators may set worker links. Omit
 `workerExecutionIds` to preserve existing links, or pass `[]` to detach them.
 `eight76 mcp discover --json` reports installed harnesses. Profiles for absent CLIs
 remain unverified; check their help before use. Harnesses without a verified MCP
-file encoder provide launcher process tracking and need independently configured
-Projects access for worker reporting. IDE/web surfaces without profiles cannot launch.
+file encoder need independently configured Projects access for worker reporting. IDE/web surfaces without profiles cannot launch.
 
 Read this before spawning any sub-agent or driving any external CLI (Codex,
 Cline, `opencode`, Command Code, `agy`, Muse Code) for a delegated chunk of work.
@@ -77,18 +76,18 @@ Rules:
 
 ## Available tooling — verified 2026-09-14, do not re-probe
 
-| Tool                    | Command                                                                                                                                                                                             | Notes                                                                                                                                                                                                                                                                        |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Cline**               | `eight76 agent run cline --run <runId> --parent-execution <session> --issue <id> -- cline -c <dir> -m <model> --thinking xhigh -t <secs> "<prompt>"`                                                | Free pool #1. Headless act mode, auto-approve. **Reads a lot** — see "Briefing the free tier".                                                                                                                                                                               |
-| **opencode**            | `eight76 agent run opencode --run <runId> --parent-execution <session> --issue <id> -- opencode run -m <model>#max --auto "<prompt>"`                                                     | Free pool #2. An invalid flag exits 1 with no changes (`--variant` was removed; use `model#variant`) — check the diff.                                                                                                                                                                                      |
-| **Command Code**        | `eight76 agent run command-code --run <runId> --parent-execution <session> --issue <id> -- command-code -p --yolo --skip-onboarding -m <model> --effort max --max-turns <n> "<prompt>"`             | Prepaid; DeepSeek V4.1 Flash is the workhorse. `--effort low\|medium\|high`, `--output-format json` for an NDJSON stream. `--list-models` shows ~70 models.                                                                                                                  |
-| **Codex**               | `eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> -- codex exec -m gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "<prompt>"` | Models (2026-09-22): `gpt-6-sol` (default), `gpt-6-luna` (cheaper). `gpt-6-terra` is rejected on the ChatGPT plan. **All `gpt-5.x` models are out of date — never use them.** **`gpt-6-astra` only when the user explicitly asks** (see below). Always pass `-m` and effort. |
-| **Muse Code** (Meta)    | `muse exec --trust-workspace`                                                                                                                                                                       | Cannot run commands in this container — see its section.                                                                                                                                                                                                                     |
-| **agy** (Antigravity)   | `agy`                                                                                                                                                                                               | **Gemini out as of 2026-09-14.**                                                                                                                                                                                                                                             |
-| **Cloudflare Wrangler** | `pnpm dlx wrangler`                                                                                                                                                                                 | authenticated (legacy; apps deploy on Vercel now)                                                                                                                                                                                                                            |
-| **GitHub CLI**          | `gh`                                                                                                                                                                                                | authenticated as `876-workspace`                                                                                                                                                                                                                                             |
-| **Sentry**              | `sentry`                                                                                                                                                                                            | authenticated, org `efesto`. Never `sentry-cli` (unauthenticated).                                                                                                                                                                                                           |
-| **Docker**              | —                                                                                                                                                                                                   | unavailable                                                                                                                                                                                                                                                                  |
+| Tool                    | Command                                                                                                          | Notes                                                                                                                                                                                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Cline**               | `cline -c <dir> -m <model> --thinking xhigh -t <secs> "<prompt>"`                                                | Free pool #1. Headless act mode, auto-approve. **Reads a lot** — see "Briefing the free tier".                                                                                                                                                                               |
+| **opencode**            | `opencode run -m <model>#max --auto "<prompt>"`                                                                  | Free pool #2. An invalid flag exits 1 with no changes (`--variant` was removed; use `model#variant`) — check the diff.                                                                                                                                                       |
+| **Command Code**        | `command-code -p --yolo --skip-onboarding -m <model> --effort max --max-turns <n> "<prompt>"`                    | Prepaid; DeepSeek V4.1 Flash is the workhorse. `--effort low\|medium\|high`, `--output-format json` for an NDJSON stream. `--list-models` shows ~70 models.                                                                                                                  |
+| **Codex**               | `codex exec -m gpt-6-sol -c model_reasoning_effort=medium --dangerously-bypass-approvals-and-sandbox "<prompt>"` | Models (2026-09-22): `gpt-6-sol` (default), `gpt-6-luna` (cheaper). `gpt-6-terra` is rejected on the ChatGPT plan. **All `gpt-5.x` models are out of date — never use them.** **`gpt-6-astra` only when the user explicitly asks** (see below). Always pass `-m` and effort. |
+| **Muse Code** (Meta)    | `muse exec --trust-workspace`                                                                                    | Cannot run commands in this container — see its section.                                                                                                                                                                                                                     |
+| **agy** (Antigravity)   | `agy`                                                                                                            | **Gemini out as of 2026-09-14.**                                                                                                                                                                                                                                             |
+| **Cloudflare Wrangler** | `pnpm dlx wrangler`                                                                                              | authenticated (legacy; apps deploy on Vercel now)                                                                                                                                                                                                                            |
+| **GitHub CLI**          | `gh`                                                                                                             | authenticated as `876-workspace`                                                                                                                                                                                                                                             |
+| **Sentry**              | `sentry`                                                                                                         | authenticated, org `efesto`. Never `sentry-cli` (unauthenticated).                                                                                                                                                                                                           |
+| **Docker**              | —                                                                                                                | unavailable                                                                                                                                                                                                                                                                  |
 
 **MCP servers**: repo `.mcp.json` configures Sentry over HTTP.
 
@@ -176,11 +175,11 @@ so it sits beside the free pools as a first choice for cheap and medium work,
 reviews, and fix passes.
 
 ```bash
-eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> -- codex exec -p muse --dangerously-bypass-approvals-and-sandbox "Work on the assigned issue" < /dev/null > /dev/null 2>&1
+codex exec -p muse --dangerously-bypass-approvals-and-sandbox "Work on the assigned issue" < /dev/null > /dev/null 2>&1
 ```
 
 - `-p muse` selects the profile; do not also pass `-m`, which overrides it.
-- Probe: `eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> -- codex exec -p muse --dangerously-bypass-approvals-and-sandbox "Reply with exactly OK" < /dev/null`
+- Probe: `codex exec -p muse --dangerously-bypass-approvals-and-sandbox "Reply with exactly OK" < /dev/null`
   (verified 2026-09-14; an unrelated Cloudflare MCP auth error line is noise).
 - Same rules as any Codex run: exit 0 proves nothing — judge by the diff and report.
 
@@ -193,7 +192,7 @@ and an `openrouter` profile in `~/.codex/openrouter.config.toml`
 beside the Cline/opencode free pools for cheap work.
 
 ```bash
-eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> -- codex exec -p openrouter -m <vendor/model:free> --dangerously-bypass-approvals-and-sandbox "Work on the assigned issue" < /dev/null > /dev/null 2>&1
+codex exec -p openrouter -m <vendor/model:free> --dangerously-bypass-approvals-and-sandbox "Work on the assigned issue" < /dev/null > /dev/null 2>&1
 ```
 
 - `OPENROUTER_API_KEY` must be exported (root `.env`, `~/.bashrc`/`~/.zshrc`);
@@ -205,7 +204,7 @@ eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> 
   List them: `curl -s https://openrouter.ai/api/v1/models | jq -r '.data[].id' | grep ':free$'`.
 - "Model metadata not found" is a harmless warning. Free models have
   per-day request limits — rotate on a 429 like the other free pools.
-- Probe: `eight76 agent run codex --run <runId> --parent-execution <session> --issue <id> -- codex exec -p openrouter --dangerously-bypass-approvals-and-sandbox "Reply with exactly OK" < /dev/null`.
+- Probe: `codex exec -p openrouter --dangerously-bypass-approvals-and-sandbox "Reply with exactly OK" < /dev/null`.
 
 ## Codex — the tier for tougher work
 
@@ -255,7 +254,7 @@ Gemini experience and is not true of the whole tool. Measured 2026-09-06:
 costs nothing and needs no agent turn:
 
 ```bash
-eight76 agent run agy --run <runId> --parent-execution <session> --issue <id> -- agy --output-format json --print-timeout 60s -p "/quota"
+agy --output-format json --print-timeout 60s -p "/quota"
 ```
 
 An exhausted bucket does not fail loudly. It returns `"status":"ERROR"` with
@@ -280,7 +279,7 @@ the result unread is not delegation.
 ### Invocation
 
 ```bash
-eight76 agent run agy --run <runId> --parent-execution <session> --issue <id> -- agy --model=gemini-3.1-pro-high \
+agy --model=gemini-3.1-pro-high \
     --print-timeout 50m \
     --output-format stream-json \
     --dangerously-skip-permissions \
@@ -376,7 +375,7 @@ draft that has never been executed, and read them as carefully as the module.
 ### Invocation
 
 ```bash
-cd src/server && eight76 agent run muse --run <runId> --parent-execution <session> --issue <id> -- muse exec \
+cd src/server && muse exec \
   --trust-workspace \
   --reasoning-effort high \
   "Work on the assigned issue"
@@ -567,7 +566,7 @@ whole subtree. For the free tier the brief must do the reading for it:
 ## Cline — free pool #1
 
 ```bash
-eight76 agent run cline --run <runId> --parent-execution <session> --issue <id> -- cline -c <repository-root> -m <model> --thinking xhigh -t 3600 "Work on the assigned issue" < /dev/null > /dev/null 2>&1
+cline -c <repository-root> -m <model> --thinking xhigh -t 3600 "Work on the assigned issue" < /dev/null > /dev/null 2>&1
 ```
 
 - **Always `--thinking xhigh`** (the maximum; verified 2026-09-14). If a model rejects
@@ -600,7 +599,7 @@ read `run_result.finishReason` / `text`. A limit shows as an error result.
 ## opencode — free pool #2
 
 ```bash
-eight76 agent run opencode --run <runId> --parent-execution <session> --issue <id> -- opencode run -m opencode/<model>#max --auto "Work on the assigned issue" < /dev/null > /dev/null 2>&1
+opencode run -m opencode/<model>#max --auto "Work on the assigned issue" < /dev/null > /dev/null 2>&1
 ```
 
 Free models (2026-09-14): `opencode/muse-spark-1.3-contributor-free`,
@@ -617,7 +616,7 @@ List live: `opencode models | grep -i free`.
 ## Command Code — prepaid pool, use it up
 
 ```bash
-eight76 agent run command-code --run <runId> --parent-execution <session> --issue <id> -- command-code -p --yolo --skip-onboarding -m deepseek/deepseek-v4.1-flash --effort max --max-turns 150 "Work on the assigned issue" < /dev/null > /dev/null 2>&1
+command-code -p --yolo --skip-onboarding -m deepseek/deepseek-v4.1-flash --effort max --max-turns 150 "Work on the assigned issue" < /dev/null > /dev/null 2>&1
 ```
 
 - The user pays $1/month for **extremely generous DeepSeek V4.1 Flash** usage.
@@ -632,7 +631,7 @@ eight76 agent run command-code --run <runId> --parent-execution <session> --issu
 - **Always `--effort max`.** DeepSeek V4.1 Flash supports `low|high|max`
   (`xhigh` is rejected); if another model rejects `max`, use its highest level.
 - Never use `-w/--worktree` (no worktrees for delegates).
-- Probe: `eight76 agent run command-code --run <runId> --parent-execution <session> --issue <id> -- command-code -p "Reply with OK" -m <model> --max-turns 1 --skip-onboarding < /dev/null`.
+- Probe: `command-code -p "Reply with OK" -m <model> --max-turns 1 --skip-onboarding < /dev/null`.
 
 ## Delegate reports and output
 
@@ -687,7 +686,7 @@ exec`), for CI polling, and for a long-lived dev server — things that are not
   turn that launches it.** Not on request — automatically, every time.
 
   ```bash
-  # Immediately after the tracked `eight76 agent run …` background launch.
+  # Immediately after the background launch.
   # Note the bracket in "cod[e]x": the monitor's own command line contains the
   # pattern, so a literal "bin/codex" matches the monitor itself and it reports
   # "still running" forever, long after the run has exited. This is not

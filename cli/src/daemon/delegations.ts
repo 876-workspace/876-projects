@@ -15,10 +15,12 @@ import {
   sanitizeRouteHealthDetail,
 } from '@876/projects/route-health'
 
-import type { DelegationSpec } from '../delegation.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import { buildDelegatedHarnessCommand } from '../harnesses/command.js'
-import { startDelegationRefresh } from '../launch.js'
+import {
+  buildDelegatedHarnessCommand,
+  forwardCodexMcpEnv,
+  type DelegationSpec,
+} from '../harnesses/command.js'
 import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
@@ -27,6 +29,7 @@ import { buildOtlpEnv, describeHarnessTelemetry } from '../telemetry.js'
 import { resolveDaemonCredentials } from './api.js'
 import { buildChildEnv } from './child-env.js'
 import type { ExitClassification } from './classify.js'
+import { startDelegationRefresh } from './credential-refresh.js'
 import type { Engine } from './engine.js'
 import {
   runPreflight,
@@ -66,7 +69,7 @@ export async function resolveDelegationApi(
     organizationId,
     projects: createProjectsClient({ baseUrl, credential }),
     launch: createLaunchProjectsClient(
-      { baseUrl, organizationId, secretKey: '', apiUrl: undefined },
+      { baseUrl, organizationId },
       { credential }
     ),
   }
@@ -384,19 +387,20 @@ export async function startDelegation(
     }
   }
 
+  const injection: Record<string, string> = {
+    ...observerEnv,
+    PROJECTS_EXECUTION_ID: executionId,
+    PROJECTS_DELEGATION_TOKEN: token.token,
+    PROJECTS_RUN_ID: execution.runId,
+    PROJECTS_BRIEF_ID: brief.id,
+    ...(execution.assignedIssueId
+      ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
+      : {}),
+    INIT_CWD: cwd,
+  }
   const childEnv = buildChildEnv(
     options.env ?? process.env,
-    {
-      ...observerEnv,
-      PROJECTS_EXECUTION_ID: executionId,
-      PROJECTS_DELEGATION_TOKEN: token.token,
-      PROJECTS_RUN_ID: execution.runId,
-      PROJECTS_BRIEF_ID: brief.id,
-      ...(execution.assignedIssueId
-        ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
-        : {}),
-      INIT_CWD: cwd,
-    },
+    injection,
     profile.env ?? {}
   )
   active.set(executionId, {
@@ -425,7 +429,7 @@ export async function startDelegation(
     executionId,
     parentExecutionId: execution.parentExecutionId ?? undefined,
     briefId: brief.id,
-    command,
+    command: forwardCodexMcpEnv(command, Object.keys(injection)),
     env: childEnv.env,
     cwd,
     maxRuntimeMs,

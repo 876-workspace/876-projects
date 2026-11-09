@@ -7,16 +7,6 @@ export const PROJECTS_ERRORS = {
       'This client is older than the Projects API supports. Update it and restart the harness.',
     httpStatus: 426 as HttpStatusCode,
   },
-  'projects/delegation-mcp-unavailable': {
-    message:
-      'MCP_UNAVAILABLE: the selected host cannot deliver Projects credentials.',
-    httpStatus: 422 as HttpStatusCode,
-  },
-  'agent-sessions/unfinished-dispatch': {
-    message:
-      'Resolve queued, running, or blocked dispatch items before completing this session.',
-    httpStatus: 409 as HttpStatusCode,
-  },
   'agent-sessions/unfinished-children': {
     message: 'Unfinished child executions require acknowledgement.',
     httpStatus: 409 as HttpStatusCode,

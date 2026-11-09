@@ -14,7 +14,6 @@ import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { HostEnvironment } from '../env.js'
 import { detectTargets, setupTarget } from '../integration/setup.js'
 import { registrationStatus } from '../registration.js'
-import { runLaunchPreflight } from '../launch.js'
 import { syncHarness } from '../sync.js'
 import { HARNESS_ADAPTERS } from './adapters.js'
 
@@ -73,19 +72,6 @@ describe('catalog harness detection and setup', () => {
           mcp: 'n/a',
           hooks: 'n/a',
           files: [],
-        })
-        const preflight = await runLaunchPreflight(env, adapter.id, {
-          probeVersion: async () => null,
-        })
-        expect(preflight).toMatchObject({
-          ok: true,
-          ensured: false,
-          steps: expect.arrayContaining([
-            expect.objectContaining({
-              name: 'projects-mcp',
-              detail: expect.stringContaining('process execution only'),
-            }),
-          ]),
         })
       }
     }

@@ -175,7 +175,6 @@ describe('policy and registration consistency', () => {
       'execution.self.write'
     )
     expect(tools).not.toContain('execution_create')
-    expect(tools).not.toContain('delegation_token_create')
   })
   it('registers every policy tool on the full surface', () => {
     const registered = new Set(
@@ -199,7 +198,7 @@ describe('policy and registration consistency', () => {
       (tool) => tool.name
     )
     expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
-    expect(MINIMAL_WORKER_TOOLS.size).toBe(25)
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(24)
   })
 
   it('agrees with registration annotations on access mode', () => {

@@ -1,7 +1,4 @@
-import {
-  formatEndReason,
-  type AgentEndReason,
-} from '@876/projects/agent-end-reason'
+import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import { sanitizeActivityText } from '@876/projects/agent-activity'
 import type { AgentSessionOutcome } from '@876/projects/contracts'
 
@@ -178,6 +175,3 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
     detail: 'The worker exited without filing a report.',
   }
 }
-
-export const terminationText = (end: WorkerEnd): string | null =>
-  end.reason ? formatEndReason(end.reason, end.detail) : null

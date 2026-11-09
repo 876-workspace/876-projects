@@ -137,8 +137,6 @@ export const ENTITY_PREFIXES = {
   execution: 'agex_',
   delegationToken: 'delt_',
   delegationAccessRequest: 'dlar_',
-  dispatchItem: 'dqi_',
-  dispatchAttempt: 'dqa_',
   executionReport: 'agexrpt_',
   deliveryEvent: 'delevt_',
   verification: 'verchk_',

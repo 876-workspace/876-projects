@@ -88,27 +88,7 @@ export async function request<T>(
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  return requestInternal(runtime, init, dataSchema, true)
-}
-
-/** For bearer claims exchanged at an explicitly public endpoint. */
-export async function requestPublic<T>(
-  runtime: Runtime,
-  init: ClientRequestInit,
-  dataSchema: z.ZodType<T>
-): Promise<Result<T>> {
-  return requestInternal(runtime, init, dataSchema, false)
-}
-
-async function requestInternal<T>(
-  runtime: Runtime,
-  init: ClientRequestInit,
-  dataSchema: z.ZodType<T>,
-  authenticated: boolean
-): Promise<Result<T>> {
-  const credential = authenticated
-    ? await credentialHeaders(runtime)
-    : { data: {}, error: null }
+  const credential = await credentialHeaders(runtime)
   if (!credential || credential.error !== null)
     return {
       data: null,

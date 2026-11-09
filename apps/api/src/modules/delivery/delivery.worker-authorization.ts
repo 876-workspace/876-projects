@@ -217,10 +217,7 @@ async function authorizeGrantedWorkerRequest(
       scope.canWriteIssue(request.data.issueId)
     )
   }
-  if (
-    route === 'GET /delivery/agent-sessions/:sessionId' ||
-    route === 'GET /delivery/agent-sessions/:sessionId/orchestration-status'
-  ) {
+  if (route === 'GET /delivery/agent-sessions/:sessionId') {
     if (
       !allowed('execution.self.read') ||
       typeof input.params.sessionId !== 'string'
@@ -275,14 +272,6 @@ async function authorizeGrantedWorkerRequest(
       typeof input.body.issueId === 'string' &&
       scope.canWriteIssue(input.body.issueId)
     )
-  if (orchestrator && route === 'POST /delivery/runs/:runId/delegation-prepare')
-    return (
-      allowed('execution.delegate') &&
-      input.params.runId === grant.runId &&
-      input.body.parentExecutionId === grant.executionId &&
-      typeof input.body.issueId === 'string' &&
-      scope.canWriteIssue(input.body.issueId)
-    )
   if (route === 'POST /delivery/delegations')
     return (
       (orchestrator || allowed('execution.delegate')) &&
@@ -330,35 +319,6 @@ async function authorizeGrantedWorkerRequest(
       allowed('execution.delegate') &&
       input.params.runId === grant.runId &&
       input.body.executionId === grant.executionId
-    )
-  if (orchestrator && route === 'POST /delivery/runs/:runId/dispatch/items')
-    return (
-      allowed('execution.delegate') &&
-      input.params.runId === grant.runId &&
-      input.body.parentExecutionId === grant.executionId &&
-      typeof input.body.issueId === 'string' &&
-      scope.canWriteIssue(input.body.issueId)
-    )
-  if (orchestrator && route === 'GET /delivery/runs/:runId/dispatch/items')
-    return (
-      allowed('run.read') &&
-      input.params.runId === grant.runId &&
-      input.query?.parentExecutionId === grant.executionId
-    )
-  if (
-    orchestrator &&
-    [
-      'POST /delivery/runs/:runId/dispatch/supervisor',
-      'POST /delivery/runs/:runId/dispatch/claim',
-      'POST /delivery/runs/:runId/dispatch/items/:itemId/heartbeat',
-      'POST /delivery/runs/:runId/dispatch/items/:itemId/finish',
-      'POST /delivery/runs/:runId/dispatch/items/:itemId/retry',
-    ].includes(route)
-  )
-    return (
-      allowed('execution.delegate') &&
-      input.params.runId === grant.runId &&
-      input.body.parentExecutionId === grant.executionId
     )
   if (
     orchestrator &&

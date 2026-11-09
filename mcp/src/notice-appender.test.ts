@@ -46,11 +46,10 @@ describe('notice-appender', () => {
   })
 
   describe('shouldForceNoticeCheck', () => {
-    it('forces check for delegate*, orchestration_status, and session_*', () => {
+    it('forces check for delegate*, delegation_*, and session*', () => {
       expect(shouldForceNoticeCheck('delegate')).toBe(true)
       expect(shouldForceNoticeCheck('delegation_status')).toBe(true)
       expect(shouldForceNoticeCheck('delegation_wait')).toBe(true)
-      expect(shouldForceNoticeCheck('orchestration_status')).toBe(true)
       expect(shouldForceNoticeCheck('session_start')).toBe(true)
       expect(shouldForceNoticeCheck('session_update')).toBe(true)
       expect(shouldForceNoticeCheck('session_end')).toBe(true)

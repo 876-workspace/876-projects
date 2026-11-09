@@ -196,68 +196,6 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
-  it('returns orchestration status for the calling session', async () => {
-    vi.stubEnv('PROJECTS_EXECUTION_ID', '')
-    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', '')
-    const s = await setup()
-    setCurrentSession('root')
-    const children = [
-      {
-        executionId: 'child',
-        issue: 'PRJ-1',
-        state: 'ended',
-        stage: 'blocked',
-        outcome: 'failed',
-        reportResult: 'partial',
-        summary: 'Denied',
-        lastActivityAgeSeconds: 10,
-        attention: true,
-      },
-    ]
-    const status = vi
-      .spyOn(s.operator.agentSessions, 'orchestrationStatus')
-      .mockResolvedValue({ data: children, error: null })
-    vi.spyOn(s.operator.delivery.dispatch, 'list').mockResolvedValue({
-      data: [
-        {
-          id: 'blocked-item',
-          issueId: 'issue',
-          state: 'blocked',
-          previousSummary: 'Harness unavailable',
-        },
-        {
-          id: 'queued-item',
-          issueId: 'issue',
-          state: 'queued',
-          previousSummary: null,
-        },
-      ],
-      error: null,
-    } as never)
-    try {
-      const result = await s.client.callTool({
-        name: 'orchestration_status',
-        arguments: {},
-      })
-      expect(result.structuredContent).toEqual({
-        children,
-        dispatch: {
-          queued: 1,
-          running: 0,
-          blocked: [
-            {
-              itemId: 'blocked-item',
-              issueId: 'issue',
-              summary: 'Harness unavailable',
-            },
-          ],
-        },
-      })
-      expect(status).toHaveBeenCalledWith(config.organizationId, 'root')
-    } finally {
-      await s.close()
-    }
-  })
   it('forwards task issue and worker execution links', async () => {
     const s = await setup()
     const update = vi.spyOn(s.operator.agentSessions, 'update')
@@ -926,12 +864,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 53 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 52 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(53)
+      expect(tools).toHaveLength(52)
       const chars = tools.reduce(
         (n, t) =>
           n +

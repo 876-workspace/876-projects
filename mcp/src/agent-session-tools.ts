@@ -169,7 +169,6 @@ export const sessionSchemas = {
     limit: z.number().int().min(1).max(100).optional(),
     startingAfter: text.optional(),
   }),
-  orchestration_status: z.object({}),
 }
 export function registerAgentSessionTools(
   server: McpServer,
@@ -230,8 +229,6 @@ export function registerAgentSessionTools(
           session_end:
             'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
           sessions_list: 'List current session activity as a compact tree.',
-          orchestration_status:
-            'Show the current session’s direct children and attention signals.',
         }[name],
         inputSchema: lenientSchema(
           z.object(
@@ -247,8 +244,7 @@ export function registerAgentSessionTools(
         ),
         outputSchema: z.object({}).passthrough(),
         annotations: {
-          readOnlyHint:
-            name === 'sessions_list' || name === 'orchestration_status',
+          readOnlyHint: name === 'sessions_list',
           destructiveHint: false,
           idempotentHint: name !== 'session_start',
           openWorldHint: false,
@@ -260,63 +256,6 @@ export function registerAgentSessionTools(
           z.infer<typeof sessionSchemas.session_update> &
           z.infer<typeof sessionSchemas.session_end> &
           z.infer<typeof sessionSchemas.sessions_list>
-        if (name === 'orchestration_status') {
-          const id =
-            config.principal?.grant.executionId ||
-            process.env.PROJECTS_CALLER_EXECUTION_ID ||
-            process.env.PROJECTS_EXECUTION_ID ||
-            getCurrentSession()
-          if (!id)
-            return toolError(
-              'projects/invalid-request',
-              'No calling session is bound'
-            )
-          const result = await client.agentSessions.orchestrationStatus(org, id)
-          if (result.error) return toolError(result.error)
-          // The queue can be blocked before a child is created, so child
-          // status alone cannot expose every item that needs attention.
-          let dispatch:
-            | {
-                queued: number
-                running: number
-                blocked: {
-                  itemId: string
-                  issueId: string
-                  summary: string | null
-                }[]
-              }
-            | undefined
-          try {
-            const session = await client.agentSessions.retrieve(org, id)
-            if (!session.error) {
-              const queue = await client.delivery.dispatch.list(
-                org,
-                session.data.runId,
-                id
-              )
-              if (!queue.error)
-                dispatch = {
-                  queued: queue.data.filter((item) => item.state === 'queued')
-                    .length,
-                  running: queue.data.filter((item) => item.state === 'running')
-                    .length,
-                  blocked: queue.data
-                    .filter((item) => item.state === 'blocked')
-                    .map((item) => ({
-                      itemId: item.id,
-                      issueId: item.issueId,
-                      summary: item.previousSummary,
-                    })),
-                }
-            }
-          } catch {
-            /* Child status remains usable if queue access is unavailable. */
-          }
-          return toolSuccess('Direct child status.', {
-            children: result.data,
-            ...(dispatch ? { dispatch } : { dispatchUnavailable: true }),
-          })
-        }
         if (name === 'session_start') {
           if (
             config.principal &&

@@ -4,7 +4,7 @@ Repository instructions provide a short pointer to 876 Projects. The MCP
 server supplies the current workflow instructions and on-demand guidance; the
 repository does not duplicate that workflow. `eight76 setup` installs native
 hooks or the OpenCode plugin to point the harness to the server. Codex workers
-also receive a launcher preamble. Delegated workers use the existing execution.
+also receive a worker preamble when `delegate` starts them. Delegated workers use the existing execution.
 
 The guidance is a fallback. A user's own instructions (user, `CLAUDE.md`,
 `AGENTS.md`, repo) win, then organization and project guidance from
@@ -70,13 +70,13 @@ Hook inventory before the reliability fix:
 
 Installed mappings (contracts checked 2026-10-25):
 
-| Harness                                                       | Identity and prompt                                                                                                   | Todos                                                     | Native children and end                                                             |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                             |
-| Codex                                                         | Launcher preamble and server instructions                                                                             | Explicit `session_update`                                 | Launcher lifecycle and explicit `session_end`                                       |
-| [Gemini CLI](https://geminicli.com/docs/hooks/reference/)     | SessionStart and BeforeAgent inject server guidance from `~/.gemini/settings.json`                                    | AfterTool events                                          | SessionEnd                                                                          |
-| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                       |
-| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                          | Explicit `session_update`; no documented native todo tool | Launcher lifecycle and explicit `session_end`; no native child/end/compaction hooks |
+| Harness                                                       | Identity and prompt                                                                                                   | Todos                                                     | Native children and end                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                           |
+| Codex                                                         | Worker preamble (from `delegate`) and server instructions                                                             | Explicit `session_update`                                 | Daemon lifecycle and explicit `session_end`                                       |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/)     | SessionStart and BeforeAgent inject server guidance from `~/.gemini/settings.json`                                    | AfterTool events                                          | SessionEnd                                                                        |
+| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                     |
+| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                          | Explicit `session_update`; no documented native todo tool | Daemon lifecycle and explicit `session_end`; no native child/end/compaction hooks |
 
 The CLI probes the harness binary's version at startup. Missing identity remains
 unknown: native children do not inherit the root's model or effort. Claude's
@@ -99,7 +99,7 @@ eight76 delegate --task "Implement the assigned change" \
 
 The child's installed hooks bind `PROJECTS_EXECUTION_ID` (or attach through `PROJECTS_PARENT_SESSION`
 or process ancestry), publish its identity, and synchronize its todos. Retries reuse the same Brief
-as sequential attempts on that Brief (`POST /delivery/briefs/:briefId/attempts`). The launcher
+as sequential attempts on that Brief (`POST /delivery/briefs/:briefId/attempts`). The agent daemon
 observes process termination and reconciles the actual outcome; ungraceful exits receive a synthetic
 recovery report. For full architecture and lifecycle details, see
 `docs/architecture/agent-delegation.md`.
@@ -240,7 +240,7 @@ startup, and when a route is suspended or restored (`GET
 
 - **MCP.** The next tool result of a session with a current Execution gets one block, `876
 notices:` with at most five lines and a `(+n more: call delegation_status)` line. The check
-  runs at most every 15 seconds, and always after `delegate*`, `orchestration_status` and `session*`
+  runs at most every 15 seconds, and always after `delegate*` and `session*`
   calls. Errors and the tool's own output are never changed.
 - **Claude Code hooks.** A session that delegates (open sub-agents, or a delegation in the last
   24 hours) gets the same block as `additionalContext` after tool calls and with the next user

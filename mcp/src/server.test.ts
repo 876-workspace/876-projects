@@ -75,7 +75,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(208)
+    expect(toolsRes.tools.length).toBe(195)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'delegate',
@@ -85,16 +85,6 @@ describe('server', () => {
         'access_request',
         'access_request_get',
         'access_grant',
-        'orchestration_status',
-        'delegation_prepare',
-        'delegation_bind',
-        'delegation_runtime_update',
-        'worker_delegate',
-        'dispatch_enqueue',
-        'dispatch_list',
-        'dispatch_retry',
-        'dispatch_start',
-        'dispatch_config',
         'agent_routing_get',
         'agent_routing_config',
         'route_health_list',
@@ -118,9 +108,6 @@ describe('server', () => {
         'execution_timeline_get',
         'execution_turns_list',
         'execution_create',
-        'execution_delegate',
-        'delegation_token_create',
-        'delegation_token_revoke',
         'execution_report',
         'execution_report_get',
         'execution_report_submit',
@@ -517,8 +504,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(208)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(208)
+    expect(toolsRes.tools.length).toBe(195)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(195)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

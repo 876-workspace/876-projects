@@ -3,15 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { HostEnvironment } from './env.js'
-import {
-  DEFAULT_STARTUP_TIMEOUT_MS,
-  defaultSpawn,
-  exitCause,
-  OUTPUT_TAIL_CHARS,
-} from './launch.js'
-import { probeProjectsMcp } from './daemon/preflight.js'
-import { redactSecrets } from './daemon/redact.js'
+import type { HostEnvironment } from '../env.js'
+import { probeProjectsMcp } from './preflight.js'
 
 const host = { pathDirs: [], pathSeparator: ':' } as unknown as HostEnvironment
 let dir: string
@@ -31,12 +24,6 @@ async function script(
   await writeFile(file, body)
   return { command: process.execPath, args: [file] }
 }
-
-describe('startup timeout default', () => {
-  it('is one named constant of at least the observed-working 240s', () => {
-    expect(DEFAULT_STARTUP_TIMEOUT_MS).toBeGreaterThanOrEqual(240_000)
-  })
-})
 
 describe('probeProjectsMcp', () => {
   it('passes when the server answers initialize', async () => {
@@ -76,42 +63,5 @@ describe('probeProjectsMcp', () => {
       timeoutMs: 2000,
     })
     expect(error).toContain('failed to start')
-  })
-})
-
-describe('worker exit diagnostics', () => {
-  it('redacts known secrets and token patterns', () => {
-    const text = redactSecrets(
-      'auth Bearer abcdefghijklmnop and PROJECTS_DELEGATION_TOKEN=s3cretvalue1 raw s3cretvalue1',
-      ['s3cretvalue1']
-    )
-    expect(text).not.toContain('s3cretvalue1')
-    expect(text).not.toContain('abcdefghijklmnop')
-  })
-
-  it('bounds the tail and names the exit cause', () => {
-    const cause = exitCause(
-      {
-        exitCode: 3,
-        signal: null,
-        timedOut: false,
-        outputTail: 'x'.repeat(OUTPUT_TAIL_CHARS * 3) + 'END tok=hidden123',
-      },
-      undefined,
-      ['hidden123']
-    )
-    expect(cause).toContain('exit code 3')
-    expect(cause).toContain('END')
-    expect(cause).not.toContain('hidden123')
-    expect(cause.length).toBeLessThan(OUTPUT_TAIL_CHARS + 100)
-  })
-
-  it('defaultSpawn captures a bounded tail when asked', async () => {
-    const result = await defaultSpawn(
-      [process.execPath, '-e', "console.error('boom-line')"],
-      { env: { PATH: process.env.PATH ?? '' }, captureOutput: true }
-    )
-    expect(result.exitCode).toBe(0)
-    expect(result.outputTail).toContain('boom-line')
   })
 })

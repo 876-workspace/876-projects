@@ -44,3 +44,11 @@ export function staleCliBuildWarning(
     ? `eight76: this build is stale (sources changed since it was built); run: ${buildCommandFor(repoDir)}`
     : null
 }
+
+/** Command that rebuilds the CLI and MCP bundles; a generic form when the repository cannot be located. */
+export function agentToolsBuildCommand(
+  moduleUrl: string = import.meta.url
+): string {
+  const cliDir = packageDirOf(moduleUrl)
+  return cliDir ? buildCommandFor(dirname(cliDir)) : 'pnpm agent-tools:build'
+}

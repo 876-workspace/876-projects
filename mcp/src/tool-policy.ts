@@ -133,33 +133,6 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'execution.delegate',
     'Direct child access request'
   ),
-  delegation_prepare: orchestratorWrite(
-    'execution.delegate',
-    'Caller Run, task, Brief and issue'
-  ),
-  delegation_bind: orchestratorWrite(
-    'execution.delegate',
-    'Direct child execution'
-  ),
-  delegation_runtime_update: orchestratorWrite(
-    'execution.delegate',
-    'Direct child execution'
-  ),
-  worker_delegate: orchestratorWrite(
-    'execution.delegate',
-    'Caller Run, task, Brief and issue'
-  ),
-  dispatch_enqueue: orchestratorWrite(
-    'execution.delegate',
-    'Caller Run, task, Brief and issue'
-  ),
-  dispatch_list: orchestratorRead('run.read'),
-  dispatch_retry: orchestratorWrite(
-    'execution.delegate',
-    'Blocked item owned by the caller'
-  ),
-  dispatch_start: orchestratorWrite('execution.delegate', 'Caller Run'),
-  dispatch_config: orchestratorWrite('run.update', 'Caller Run'),
   session_start: {
     access: 'write',
     capability: 'session.start',
@@ -184,7 +157,6 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'orchestrator',
     'minimal',
   ]),
-  orchestration_status: read('execution.self.read', ['agent', 'orchestrator']),
   docs_check: {
     access: 'write',
     capability: 'documentation.read',
@@ -297,11 +269,6 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   execution_update: workerWrite(
     'execution.self.write',
     'args.execution must equal the authenticated caller execution',
-    MINIMAL_PROFILES
-  ),
-  execution_delegate: workerWrite(
-    'execution.delegate',
-    'args.parentExecutionId must equal the caller; child inherits the parent run within delegation depth and grant scope',
     MINIMAL_PROFILES
   ),
   execution_report_submit: withAgent(
@@ -445,14 +412,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     )
   ),
   development_policy_update: orchestratorWrite('policy.manage'),
-  // Execution creation is orchestrator-only; workers delegate children of
-  // themselves via execution_delegate instead.
+  // Execution creation is orchestrator-only.
   execution_create: orchestratorWrite('execution.create'),
-  delegation_token_create: orchestratorWrite(
-    'execution.manage',
-    'args.execution identifies the credentialed execution'
-  ),
-  delegation_token_revoke: orchestratorWrite('execution.manage'),
   software_entity_upsert: orchestratorWrite(
     'software.manage',
     'args Ref identifies the upserted software entity'

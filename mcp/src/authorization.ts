@@ -109,15 +109,6 @@ export function callerIdentityError(): ToolResult {
   })
 }
 
-/** Denies delegation where the claimed parent is not the caller itself. */
-export function notOwnParentError(): ToolResult {
-  return toolError({
-    code: 'auth/forbidden-capability',
-    message:
-      'parentExecutionId must equal the calling execution: delegation may only create children of the caller itself.',
-  })
-}
-
 function missingResourceError(
   capability: AgentCapability,
   dimension: keyof AgentResourceRef

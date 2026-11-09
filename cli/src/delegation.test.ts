@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { detectDelegateLaunch, runHook } from './integration/hook-run.js'
 import { mergeHooks } from './integration/hook-config.js'
-import { harnessIdentity, workerPrompt } from './launch.js'
 
 describe('delegate launch detection', () => {
   it.each([
@@ -51,7 +50,7 @@ describe('delegate launch detection', () => {
       'git commit -m "document opencode run and agy usage"',
       "t 'codex exec -m x' # quoted argument to another command",
       'pgrep -f "bin/codex exec"',
-      'timeout 60 eight76 agent run codex --issue PROJ-1 -- codex exec task',
+      'timeout 60 eight76 delegate codex --issue PROJ-1 -- codex exec task',
     ])
       expect(detectDelegateLaunch(payload(command))).toBeNull()
     expect(
@@ -63,13 +62,11 @@ describe('delegate launch detection', () => {
     expect(detectDelegateLaunch(payload('codex --version'))).toBeNull()
     expect(detectDelegateLaunch(payload('codex exec --help'))).toBeNull()
     expect(
-      detectDelegateLaunch(
-        payload('eight76 agent run codex -- codex exec task')
-      )
+      detectDelegateLaunch(payload('eight76 delegate codex -- codex exec task'))
     ).toBeNull()
     expect(
       detectDelegateLaunch(
-        payload('eight76 agent run codex -- codex exec task; agy task')
+        payload('eight76 delegate codex -- codex exec task; agy task')
       )
     ).not.toBeNull()
     expect(
@@ -108,7 +105,7 @@ describe('delegate launch detection', () => {
     ])
       expect(detect(command)).not.toBeNull()
     expect(
-      detect('eight76 agent run opencode -- opencode run task 2>&1')
+      detect('eight76 delegate opencode -- opencode run task 2>&1')
     ).toBeNull()
   })
 
@@ -133,7 +130,7 @@ describe('delegate launch detection', () => {
     'codex exec task',
     'nohup claude -p task',
     'agy task',
-    'eight76 agent run codex -- codex exec task',
+    'eight76 delegate codex -- codex exec task',
     'ls',
   ])('never decides a Claude PreToolUse Bash call: %s', async (command) => {
     const output = await runHook(
@@ -160,31 +157,5 @@ describe('delegate launch detection', () => {
       entry('Bash'),
       entry('Agent|Task'),
     ])
-  })
-  it('points workers to server instructions and the assigned issue', () => {
-    const prompt = workerPrompt('PROJ-42', 'Do the work')
-    expect(prompt).toContain('876 Projects MCP server')
-    expect(prompt).toContain('PROJECTS_EXECUTION_ID')
-    expect(prompt).toContain('issue PROJ-42 with comments')
-    expect(prompt.endsWith('Do the work')).toBe(true)
-  })
-  it.each([
-    [
-      ['codex', 'exec', '-m', 'model-a', '-c', 'model_reasoning_effort=high'],
-      'model-a',
-      'high',
-    ],
-    [['opencode', 'run', '--model=model-b#max'], 'model-b', 'max'],
-    [['cline', '-m', 'model-c', '--thinking=xhigh'], 'model-c', 'xhigh'],
-    [
-      ['command-code', '--model', 'model-d', '--effort', 'max'],
-      'model-d',
-      'max',
-    ],
-  ])('records command identity', (command, model, effort) => {
-    expect(harnessIdentity(command)).toEqual({
-      rawModelIdentifier: model,
-      rawReasoningEffort: effort,
-    })
   })
 })

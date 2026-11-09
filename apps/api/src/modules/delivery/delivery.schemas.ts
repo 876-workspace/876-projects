@@ -291,28 +291,6 @@ export type CreateAccessRequestBody = z.infer<
 export type DecideAccessRequestBody = z.infer<
   typeof decideAccessRequestBodySchema
 >
-export const prepareDelegationBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
-  taskId: z.string().trim().min(1),
-  briefId: z.string().trim().min(1),
-  issueId: z.string().trim().min(1),
-  sourceRef: z.string().trim().min(1).max(300),
-  sessionTitle: z.string().trim().min(1).max(200).optional(),
-  role: executionRoleSchema,
-  harness: z.string().trim().min(1).max(100),
-  model: z.string().trim().min(1).max(200).optional(),
-  requestedHarness: z.string().trim().min(1).max(100).optional(),
-  requestedModel: z.string().trim().min(1).max(200).optional(),
-  effort: z.string().trim().min(1).max(100).optional(),
-  access: z.enum(['standard', 'trusted']),
-  hostSupportsMcp: z.boolean(),
-  capabilities: z.array(z.string().trim().min(1)).max(60).optional(),
-})
-export type PrepareDelegationBody = z.infer<typeof prepareDelegationBodySchema>
-export const exchangeDelegationClaimBodySchema = z.strictObject({
-  claim: z.string().trim().min(1).max(500),
-})
-
 export const verifyDelegationTokenBodySchema = z.strictObject({
   token: z.string().trim().min(1).max(500),
 })

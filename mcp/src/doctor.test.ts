@@ -54,7 +54,7 @@ describe('runDoctor', () => {
     })
     expect(result.ready).toBe(false)
     expect(result.summary).toContain('stale MCP build')
-    expect(result.summary).toContain('876-projects-mcp')
+    expect(result.summary).toContain('agent-tools:build')
     expect(result.checks.find((c) => c.name === 'mcp build')?.detail).toContain(
       'revision'
     )

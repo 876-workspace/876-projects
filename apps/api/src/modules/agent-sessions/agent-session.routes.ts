@@ -8,11 +8,6 @@ export function createAgentSessionRouter(): Router {
   router.post('/delivery/agent-sessions', auth, controller.start)
   router.get('/delivery/agent-sessions', auth, controller.list)
   router.get('/delivery/agent-sessions/:sessionId', auth, controller.retrieve)
-  router.get(
-    '/delivery/agent-sessions/:sessionId/orchestration-status',
-    auth,
-    controller.orchestrationStatus
-  )
   router.post(
     '/delivery/agent-sessions/:sessionId/update',
     auth,

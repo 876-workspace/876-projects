@@ -1075,53 +1075,6 @@ export async function retrieve(organizationId: string, id: string) {
   return result
 }
 
-export async function orchestrationStatus(organizationId: string, id: string) {
-  const result = await retrieve(organizationId, id)
-  if (result.error) return result
-  const timestamp = Date.now()
-  return {
-    data: (result.data.children ?? []).map((child) => {
-      const ageSeconds = Math.max(
-        0,
-        Math.floor(
-          (timestamp - Date.parse(child.lastActivityAt ?? child.startedAt)) /
-            1000
-        )
-      )
-      return {
-        executionId: child.id,
-        issue: child.issueKey ?? child.issueId,
-        state: child.state,
-        stage: child.stage,
-        outcome: child.outcome,
-        reportResult: child.report?.result ?? null,
-        summary: child.report?.summary ?? child.summary,
-        accessRequests: child.accessRequests ?? [],
-        lastActivityAgeSeconds: ageSeconds,
-        processStatus: child.processStatus ?? null,
-        processHeartbeatAt: child.processHeartbeatAt ?? null,
-        processAuthority: child.processAuthority ?? null,
-        briefId: child.briefId ?? null,
-        attempt: child.attempt ?? null,
-        nativeRef: child.nativeRef ?? null,
-        attention:
-          child.stage === 'blocked' ||
-          child.outcome === 'failed' ||
-          child.outcome === 'handed_off' ||
-          child.report?.status === 'partial' ||
-          (child.accessRequests ?? []).some(
-            (request) => request.status === 'pending'
-          ) ||
-          child.report?.result === 'partial' ||
-          child.report?.result === 'failed' ||
-          (child.state === 'ended' &&
-            (!child.report || child.report.status !== 'final')) ||
-          (child.state !== 'ended' && ageSeconds >= 900),
-      }
-    }),
-    error: null,
-  }
-}
 export function update(
   organizationId: string,
   id: string,
@@ -1179,19 +1132,6 @@ export async function end(
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
     if (input.outcome === 'completed' && row.role === 'orchestrator') {
-      const dispatchItems = await tx.runDispatchItem.findMany({
-        where: {
-          tenantId,
-          runId: row.runId,
-          parentExecutionId: id,
-          state: { in: ['queued', 'running', 'blocked'] },
-        },
-        select: { id: true, issueId: true, state: true, previousSummary: true },
-      })
-      if (dispatchItems.length)
-        fail('agent-sessions/unfinished-dispatch', {
-          details: { items: dispatchItems },
-        })
       const unfinished = unfinishedChildren(
         await mapped(tx, tenantId, id, row.runId)
       )

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { startDelegationRefresh } from './launch.js'
-import type { LaunchProjectsClient } from './projects.js'
+import { startDelegationRefresh } from './credential-refresh.js'
+import type { LaunchProjectsClient } from '../projects.js'
 
-describe('delegation credential refresh', () => {
+describe('startDelegationRefresh', () => {
   afterEach(() => vi.useRealTimers())
   it('refreshes before expiry and stops when the worker ends', async () => {
     vi.useFakeTimers()

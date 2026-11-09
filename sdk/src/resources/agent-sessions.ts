@@ -194,51 +194,6 @@ export function createAgentSessionsResource(runtime: Runtime) {
         sessionSchema
       )
     },
-    orchestrationStatus(
-      organizationId: string,
-      id: string,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${path(organizationId, id)}/orchestration-status`,
-          ...options,
-        },
-        z.array(
-          z.object({
-            executionId: z.string(),
-            issue: z.string(),
-            state: z.string(),
-            stage: z.string(),
-            outcome: z.string().nullable(),
-            reportResult: z.string().nullable(),
-            summary: z.string().nullable(),
-            processStatus: z.enum(RUNTIME_STATUSES).nullable().optional(),
-            processHeartbeatAt: z.string().nullable().optional(),
-            processAuthority: z.enum(RUNTIME_AUTHORITIES).nullable().optional(),
-            briefId: z.string().nullable().optional(),
-            attempt: z.number().int().positive().nullable().optional(),
-            nativeRef: z.string().nullable().optional(),
-            accessRequests: z
-              .array(
-                z.object({
-                  id: z.string(),
-                  executionId: z.string(),
-                  issueId: z.string(),
-                  capability: z.string(),
-                  reason: z.string(),
-                  status: z.string(),
-                })
-              )
-              .optional(),
-            lastActivityAgeSeconds: z.number(),
-            attention: z.boolean(),
-          })
-        )
-      )
-    },
     update(
       organizationId: string,
       id: string,

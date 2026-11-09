@@ -22,9 +22,6 @@ import {
 import {
   handleExecutionContext,
   handleExecutionCreate,
-  handleExecutionDelegate,
-  handleDelegationTokenCreate,
-  handleDelegationTokenRevoke,
   handleExecutionReportSubmit,
   handleExecutionUpdate,
   handleDecisionsCreate,
@@ -420,121 +417,6 @@ describe('worker resource scoping', () => {
     })
     expect(errorCode(denied)).toContain('auth/missing-caller-identity')
     expect(update).not.toHaveBeenCalled()
-  })
-
-  it('lets a worker delegate children of its own execution only', async () => {
-    grantEnv()
-    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: mockExecution({ runId: 'run_own', delegationDepth: 1 }),
-      error: null,
-    })
-    const create = vi
-      .spyOn(client.delivery.executions, 'create')
-      .mockResolvedValue({
-        data: mockExecution({ id: 'exec_child', runId: 'run_own' }),
-        error: null,
-      })
-
-    const allowed = await handleExecutionDelegate(client, workerConfig, {
-      parentExecutionId: 'exec_own',
-      role: 'implementer',
-    })
-    expect(errorCode(allowed)).not.toContain('auth/')
-    expect(create).toHaveBeenCalledWith(
-      'org_test_123',
-      'run_own',
-      expect.objectContaining({
-        parentExecutionId: 'exec_own',
-        role: 'implementer',
-      })
-    )
-
-    const foreignParent = await handleExecutionDelegate(client, workerConfig, {
-      parentExecutionId: 'exec_other',
-      role: 'implementer',
-    })
-    expect(errorCode(foreignParent)).toContain('auth/forbidden-capability')
-    expect(create).toHaveBeenCalledTimes(1)
-  })
-
-  it('denies delegation without caller identity or beyond max depth', async () => {
-    vi.stubEnv(WORKER_RUN_ENV, 'run_own')
-    const create = vi.spyOn(client.delivery.executions, 'create')
-
-    const noIdentity = await handleExecutionDelegate(client, workerConfig, {
-      parentExecutionId: 'exec_own',
-      role: 'implementer',
-    })
-    expect(errorCode(noIdentity)).toContain('auth/missing-caller-identity')
-    expect(create).not.toHaveBeenCalled()
-
-    grantEnv()
-    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: mockExecution({ runId: 'run_own', delegationDepth: 4 }),
-      error: null,
-    })
-    const tooDeep = await handleExecutionDelegate(client, workerConfig, {
-      parentExecutionId: 'exec_own',
-      role: 'implementer',
-    })
-    expect(errorCode(tooDeep)).toContain('projects/execution-max-depth')
-    expect(create).not.toHaveBeenCalled()
-  })
-
-  it('confines delegated children to the granted run scope', async () => {
-    grantEnv()
-    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: mockExecution({ runId: 'run_other', delegationDepth: 0 }),
-      error: null,
-    })
-    const create = vi.spyOn(client.delivery.executions, 'create')
-
-    const wrongRun = await handleExecutionDelegate(client, workerConfig, {
-      parentExecutionId: 'exec_own',
-      role: 'implementer',
-    })
-    expect(errorCode(wrongRun)).toContain('auth/forbidden-capability')
-    expect(create).not.toHaveBeenCalled()
-
-    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: mockExecution({ runId: 'run_own', delegationDepth: 0 }),
-      error: null,
-    })
-    vi.spyOn(client.delivery.steps, 'retrieve').mockResolvedValue({
-      data: mockStep({ runId: 'run_other' }),
-      error: null,
-    })
-    const wrongStep = await handleExecutionDelegate(client, workerConfig, {
-      parentExecutionId: 'exec_own',
-      role: 'implementer',
-      stepId: 'stp_1',
-    })
-    expect(errorCode(wrongStep)).toContain('auth/forbidden-capability')
-    expect(create).not.toHaveBeenCalled()
-  })
-
-  it('denies token minting to workers even when self-targeted', async () => {
-    grantEnv()
-    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
-      data: mockExecution({ runId: 'run_own', delegationDepth: 0 }),
-      error: null,
-    })
-    const issue = vi.spyOn(client.delivery.delegation, 'issue')
-    const revoke = vi.spyOn(client.delivery.delegation, 'revoke')
-
-    const denied = await handleDelegationTokenCreate(client, workerConfig, {
-      execution: 'exec_own',
-    })
-    expect(errorCode(denied)).toContain('auth/forbidden-capability')
-    expect(issue).not.toHaveBeenCalled()
-
-    const revokeDenied = await handleDelegationTokenRevoke(
-      client,
-      workerConfig,
-      { tokenId: 'delt_1' }
-    )
-    expect(errorCode(revokeDenied)).toContain('auth/forbidden-capability')
-    expect(revoke).not.toHaveBeenCalled()
   })
 
   it('denies execution creation to workers', async () => {

@@ -71,5 +71,5 @@ it('detects when a built MCP revision lags checkout origin/main or API minClient
   expect(result.stale).toBe(true)
   expect(result.warning).toContain('cec0cb44')
   expect(result.warning).toContain(head)
-  expect(result.warning).toContain('876-projects-mcp')
+  expect(result.warning).toContain('agent-tools:build')
 })

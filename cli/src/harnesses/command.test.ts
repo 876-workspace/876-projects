@@ -7,6 +7,8 @@ import {
   buildHarnessCommand,
   buildDelegatedHarnessCommand,
   extractHarnessIdentity,
+  forwardCodexMcpEnv,
+  type DelegationSpec,
   injectWorkerPrompt,
 } from './command.js'
 
@@ -102,11 +104,11 @@ describe('catalog headless commands', () => {
         })
       const native = command.map((arg) => `'${arg}'`).join(' ')
       expect(detect(native)).toMatchObject({ harness: id })
-      expect(detect(`eight76 agent run ${id} -- ${native}`)).toBeNull()
+      expect(detect(`eight76 delegate ${id} -- ${native}`)).toBeNull()
       expect(detect(`${command[0]} --help`)).toBeNull()
       expect(detect(`${command[0]} --version`)).toBeNull()
       expect(
-        detect(`eight76 agent run ${id} -- ${native}; ${native}`)
+        detect(`eight76 delegate ${id} -- ${native}; ${native}`)
       ).toMatchObject({
         harness: id,
       })
@@ -230,5 +232,95 @@ describe('catalog headless commands', () => {
     expect(
       injectWorkerPrompt(['codex', 'exec', 'exec'], (p) => `Worker: ${p}`)
     ).toEqual(['codex', 'exec', 'Worker: exec'])
+  })
+})
+
+describe('forwardCodexMcpEnv', () => {
+  it('names the worker variables in the Codex MCP server env_vars', () => {
+    expect(
+      forwardCodexMcpEnv(
+        ['codex', 'exec', '--model', 'gpt-5', 'work'],
+        ['PROJECTS_DELEGATION_TOKEN', 'PROJECTS_EXECUTION_ID', 'INIT_CWD']
+      )
+    ).toEqual([
+      'codex',
+      '-c',
+      'mcp_servers.876-projects.env_vars=["PROJECTS_DELEGATION_TOKEN","PROJECTS_EXECUTION_ID","INIT_CWD"]',
+      'exec',
+      '--model',
+      'gpt-5',
+      'work',
+    ])
+  })
+
+  it('leaves other harnesses and empty lists unchanged', () => {
+    expect(forwardCodexMcpEnv(['claude', '-p', 'x'], ['A'])).toEqual([
+      'claude',
+      '-p',
+      'x',
+    ])
+    expect(forwardCodexMcpEnv(['codex', 'exec'], [])).toEqual(['codex', 'exec'])
+  })
+})
+
+function spec(overrides: Partial<DelegationSpec> = {}): DelegationSpec {
+  return {
+    taskId: 'task_1',
+    briefId: 'brief_1',
+    harness: 'codex',
+    access: 'standard',
+    ...overrides,
+  }
+}
+
+describe('structured delegation commands', () => {
+  it('translates Codex model, effort and trusted access', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({ model: 'gpt-5', effort: 'high', access: 'trusted' }),
+        'work'
+      )
+    ).toEqual([
+      'codex',
+      'exec',
+      '--model',
+      'gpt-5',
+      '-c',
+      'model_reasoning_effort="high"',
+      '--dangerously-bypass-approvals-and-sandbox',
+      'work',
+    ])
+  })
+
+  it('translates Claude settings', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({
+          harness: 'claude',
+          model: 'sonnet',
+          effort: 'low',
+          access: 'trusted',
+        }),
+        'work'
+      )
+    ).toEqual([
+      'claude',
+      '-p',
+      '--model',
+      'sonnet',
+      '--effort',
+      'low',
+      '--dangerously-skip-permissions',
+      'work',
+    ])
+  })
+
+  it('rejects trusted access where it cannot be represented', () => {
+    expect(() =>
+      buildDelegatedHarnessCommand(
+        spec({ harness: 'opencode', access: 'trusted' }),
+        'work'
+      )
+    ).toThrow(expect.objectContaining({ code: 'ACCESS_MODE_UNSUPPORTED' }))
   })
 })

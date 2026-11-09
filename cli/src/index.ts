@@ -21,23 +21,8 @@ export type {
   SyncSummary,
 } from './sync.js'
 export { buildChildEnv } from './daemon/child-env.js'
-export { defaultSpawn, launchAgent, runLaunchPreflight } from './launch.js'
+export { createLaunchProjectsClient } from './projects.js'
 export type {
-  LaunchOutcome,
-  LaunchRequest,
-  PreflightResult,
-  PreflightStep,
-  SpawnFn,
-  SpawnResult,
-  TrackedLaunch,
-} from './launch.js'
-export {
-  createLaunchProjectsClient,
-  resolveLaunchProjectsConfig,
-} from './projects.js'
-export type {
-  LaunchExecutionInput,
-  LaunchExecutionUpdate,
   LaunchProjectsClient,
   LaunchProjectsConfig,
   LaunchTokenInput,
@@ -56,7 +41,6 @@ export {
   type TokenSet,
 } from './integration/connect-oauth.js'
 export { readConnectAccessToken } from './integration/credentials.js'
-export { commandAgentDelegate, commandAgentDispatch } from './cli.js'
 export type {
   ConnectSession,
   ConnectTokens,

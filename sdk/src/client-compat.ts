@@ -50,7 +50,7 @@ export type ClientCompatibility =
     }
 
 export const MCP_UPDATE_INSTRUCTION =
-  'Restart the harness so the 876-projects-mcp launcher rebuilds from a clean origin/main checkout, or run `eight76 mcp sync`. Do not point PROJECTS_MCP_DIR at a feature branch.'
+  'Rebuild the agent tools from a clean origin/main checkout with `pnpm --dir <repo> agent-tools:build`, then restart the harness. Do not point PROJECTS_MCP_DIR at a feature branch.'
 
 export function clientOutdatedMessage(input: {
   name?: string | undefined

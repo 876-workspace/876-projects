@@ -12,11 +12,7 @@ export const NOTICE_CHECK_INTERVAL_MS = 15_000
 export const NOTICE_FETCH_TIMEOUT_MS = 1_500
 
 export function shouldForceNoticeCheck(toolName: string): boolean {
-  return (
-    toolName.startsWith('delegat') ||
-    toolName === 'orchestration_status' ||
-    toolName.startsWith('session')
-  )
+  return toolName.startsWith('delegat') || toolName.startsWith('session')
 }
 
 export type ToolResult = {

@@ -1,5 +1,5 @@
 import { chmodSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -226,6 +226,10 @@ describe('managed delegations through the daemon', () => {
     await writeFile(
       harness,
       `const args = process.argv.slice(2)
+require('node:fs').writeFileSync(
+  ${JSON.stringify(join(work, 'launch.json'))},
+  JSON.stringify({ args, env: process.env })
+)
 if (args.includes('gpt-5.4')) {
   console.error('RESOURCE_EXHAUSTED (429): Individual quota reached for model gpt-5.4. Resets in 160h28m')
   process.exit(1)
@@ -341,6 +345,42 @@ console.log('ran ' + args.join(' '))
     })
     expect(event).not.toBeNull()
     expect(fake.created).toHaveLength(0)
+  }, 20_000)
+
+  it('forwards the worker credentials to the Codex MCP server', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'slow' }])
+    const client = await startDaemon(fake)
+
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    const { event } = await client.call('events.next', {
+      executionId: 'exec_initial',
+      timeoutMs: 5000,
+    })
+    expect(event).not.toBeNull()
+
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[]; env: Record<string, string> }
+    expect(launched.args.slice(0, 2)).toEqual([
+      '-c',
+      expect.stringMatching(/^mcp_servers\.876-projects\.env_vars=\[/),
+    ])
+    const forwarded = JSON.parse(launched.args[1]!.split('=')[1]!) as string[]
+    expect(forwarded).toEqual(
+      expect.arrayContaining([
+        'PROJECTS_DELEGATION_TOKEN',
+        'PROJECTS_EXECUTION_ID',
+        'PROJECTS_RUN_ID',
+        'PROJECTS_BRIEF_ID',
+        'INIT_CWD',
+      ])
+    )
+    for (const name of forwarded) expect(launched.env[name]).toBeDefined()
+    expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
+    expect(launched.args[2]).toBe('exec')
   }, 20_000)
 
   it('does not suspend or fall back on other failures', async () => {

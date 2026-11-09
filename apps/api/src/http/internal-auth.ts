@@ -125,7 +125,6 @@ export async function requireInternalKey(
                       route.endsWith('/reports')
                     ? 'delivery.self.create'
                     : route.includes('delegation') ||
-                        route.includes('/dispatch/') ||
                         route.includes('/runtime-binding') ||
                         route.includes('/runtime-update')
                       ? 'execution.delegate'

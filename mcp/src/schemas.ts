@@ -76,7 +76,6 @@ import {
   developmentTrackingPolicySchema as developmentTrackingPolicyPayloadSchema,
   executionReportSummarySchema as executionReportSummaryPayloadSchema,
   executionSchema as executionPayloadSchema,
-  delegationTokenSchema as delegationTokenPayloadSchema,
   deletedSchema as deletedPayloadSchema,
   briefContextSchema as briefContextPayloadSchema,
   briefSchema as briefPayloadSchema,
@@ -3292,36 +3291,6 @@ export const executionCreateSchema = z
     startedAt: timestampSchema.describe('Execution start time.'),
   })
   .strict()
-export const executionDelegateSchema = z
-  .object({
-    parentExecutionId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe(
-        'The calling execution, which becomes the parent. Must equal the authenticated caller; the child inherits the parent run.'
-      ),
-    role: deliveryExecutionRoles.describe(
-      'Agent role for the child execution.'
-    ),
-    sourceRef: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .optional()
-      .describe(
-        'Idempotency reference for this delegation. Repeating a delegate with the same sourceRef returns the existing execution.'
-      ),
-    stepId: deliveryStepIdField('Step the child execution works on.'),
-    briefId: deliveryStepIdField('Brief the child execution implements.'),
-    harnessSessionId: deliveryStepIdField(
-      'Harness session the child execution runs in.'
-    ),
-    harnessKey: deliveryHarnessField('Harness key, such as codex-cli.'),
-    harnessVersion: deliveryHarnessField('Harness version.'),
-  })
-  .strict()
 export const executionUpdateSchema = z
   .object({
     execution: deliveryRunRef('The agent execution ID.'),
@@ -3899,53 +3868,6 @@ export const executionContextSchema = z
     ).optional(),
   })
   .strict()
-export const delegationTokenCreateSchema = z
-  .object({
-    execution: deliveryRunRef('The worker execution to credential.'),
-    ttlSeconds: z
-      .number()
-      .int()
-      .min(60)
-      .max(86400)
-      .optional()
-      .describe('Token lifetime in seconds (default 4h, max 24h).'),
-    capabilities: z
-      .array(z.string().trim().min(1).max(120))
-      .max(60)
-      .optional()
-      .describe(
-        'Capability subset to grant. Must stay inside the worker set; omit for the full worker set.'
-      ),
-    createdByExecutionId: deliveryStepIdField(
-      'Issuing execution for audit, when known.'
-    ),
-    sourceRef: z
-      .string()
-      .trim()
-      .min(1)
-      .max(300)
-      .nullable()
-      .optional()
-      .describe(
-        'Idempotency reference. A repeated reference rotates the previous token instead of minting a duplicate.'
-      ),
-  })
-  .strict()
-export const delegationTokenCreateOutputSchema = z.object({
-  token: delegationTokenPayloadSchema,
-})
-export const delegationTokenRevokeSchema = z
-  .object({
-    tokenId: z
-      .string()
-      .trim()
-      .min(1)
-      .describe('The delegation token ID (delt_...) to revoke.'),
-  })
-  .strict()
-export const delegationTokenRevokeOutputSchema = z.object({
-  revoked: z.boolean(),
-})
 export const executionContextOutputSchema = z.object({
   context: z.object({
     execution: executionPayloadSchema,

@@ -448,60 +448,6 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.listRouteHealth
   )
-  router.post(
-    '/delivery/runs/:runId/delegation-prepare',
-    [
-      requireInternalKey,
-      requireModules('delivery'),
-      delegationRateLimit('issue'),
-    ],
-    controller.prepareDelegation
-  )
-  router.post(
-    '/delivery/delegation-claims/exchange',
-    [delegationRateLimit('verify'), requireModules('delivery')],
-    controller.exchangeDelegationClaim
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items',
-    [requireInternalKey, requireModules('delivery')],
-    controller.enqueueDispatch
-  )
-  router.get(
-    '/delivery/runs/:runId/dispatch/items',
-    [requireInternalKey, requireModules('delivery')],
-    controller.listDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/config',
-    [requireInternalKey, requireModules('delivery')],
-    controller.configureDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/claim',
-    [requireInternalKey, requireModules('delivery')],
-    controller.claimDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/supervisor',
-    [requireInternalKey, requireModules('delivery')],
-    controller.leaseDispatchSupervisor
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items/:itemId/heartbeat',
-    [requireInternalKey, requireModules('delivery')],
-    controller.heartbeatDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items/:itemId/finish',
-    [requireInternalKey, requireModules('delivery')],
-    controller.finishDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items/:itemId/retry',
-    [requireInternalKey, requireModules('delivery')],
-    controller.retryDispatch
-  )
   router.get(
     '/delivery/access-requests/:requestId',
     [

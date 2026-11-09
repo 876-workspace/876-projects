@@ -3,10 +3,11 @@ import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
-  MCP_UPDATE_INSTRUCTION,
   PROJECTS_CLIENT_CONTRACT,
   evaluateClientCompatibility,
 } from '@876/projects/client-compat'
+
+import { agentToolsBuildCommand } from './build-currency.js'
 
 export interface ApiHealthMetadata {
   commit: string | null
@@ -226,7 +227,7 @@ export async function inspectMcpBuildCurrency(options: {
   }
   const stale = warnings.length > 0
   const warning = stale
-    ? `${warnings.join(' ')} ${MCP_UPDATE_INSTRUCTION}`
+    ? `${warnings.join(' ')} Rebuild the agent tools with: ${agentToolsBuildCommand()}`
     : null
   return {
     mcpDir,
