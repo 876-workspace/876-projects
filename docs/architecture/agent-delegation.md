@@ -240,6 +240,29 @@ capabilities advertised by the server (`GET /delivery/runtime-capabilities`):
   Community edition resolves all capabilities to local fallbacks; Projects Cloud
   activates managed capabilities without requiring different CLI client binaries.
 
+What the daemon does with them (`cli/src/daemon/session-artifacts.ts`,
+`command-channel.ts`, `resume.ts`):
+
+- Capabilities are cached 10 minutes. When a session ends, the daemon adds
+  `resume` and `transcriptPath` to the terminal runtime update's metadata
+  (path only, never content). It hands the transcript to the existing capture
+  path (`876-projects-capture`, which reads, redacts and uploads) only when
+  `transcriptUpload`, the organization's `transcriptCapture` feature and a
+  project policy of `redacted` or `raw-restricted` all hold. Community never
+  uploads content.
+- `resume` is `{ harness, nativeSessionId, cwd, command }`: `claude --resume
+<id>`, `codex resume <id>`, `cursor-agent --resume <id>`. Other harnesses
+  record `resumeUnavailable` instead of a guess. `eight76 resume <executionId>
+[--print]` reads it from the session (`runtime.metadata`), checks the cwd and
+  runs or prints the command with `PROJECTS_PARENT_SESSION` set to the original
+  parent.
+- Command channel (contract; the API side belongs to Projects Cloud): with
+  `remoteContinue` on, the daemon polls
+  `GET /delivery/daemon/commands?hostId=<host>` for `{ id, kind: 'resume',
+executionId }`, starts the recorded resume command detached and acknowledges
+  with `POST /delivery/daemon/commands/:id/ack`. A command it could not start is
+  not acknowledged.
+
 ## 10. T3 Code compatibility
 
 - `delegate` input fields mirror T3 Code's `delegate_task` specification (`task`,
@@ -247,8 +270,23 @@ capabilities advertised by the server (`GET /delivery/runtime-capabilities`):
   `after`, `mode`, `timeoutMs`, `maxRuntimeMs`, `install`, `clientRequestId`).
 - Inside T3 Code threads, workers calling `brief_context` automatically join the
   876 Brief and attach their Execution to 876 tracking.
-- An optional daemon runtime adapter bridges external T3 executions, recording
-  them under `authority: 'external'` and avoiding duplicate local launches.
+- A launch profile `{ runtime: "t3", environmentUrl, providerInstanceId?, model?,
+workspaceStrategy? }` (`eight76 profiles add <name> --runtime t3 --environment-url <url>`)
+  routes the delegation to the daemon's T3 runtime adapter
+  (`cli/src/daemon/runtimes/t3.ts`). It launches a T3 thread with the worker
+  preamble plus `876 brief: <briefId>`, binds the Execution as
+  `authority: 'external'`, `provider: 't3'` with `threadRef`/`runRef`, long-polls
+  `t3_thread_wait` (at most 10 minutes per call) with heartbeats, and maps
+  `completed` → `completed`, `failed`/`rolled_back` → `crashed`,
+  `interrupted`/`cancelled` → `canceled`. `delegation_cancel` calls
+  `t3_thread_interrupt`. No local process, preflight or delegation token is used.
+- `eight76 t3 connect --url <url> --pairing-code <code>` pairs once. T3 tokens
+  expire after 30 days and have no refresh, so an expired or missing token fails
+  the launch with `projects/t3-not-connected`. T3 cannot pass env or MCP servers
+  to a thread; the worker's Brief claim is the only link back to 876.
+- The adapter's observation state is in daemon memory: a daemon restart stops
+  observing and cancelling live T3 threads, which the server then reconciles by
+  heartbeat staleness.
 
 ## 11. Decisions summary
 

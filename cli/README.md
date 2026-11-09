@@ -14,6 +14,8 @@ eight76 doctor
 eight76 mcp discover
 eight76 mcp sync
 eight76 mcp ensure codex
+eight76 resume <executionId> [--print]
+eight76 t3 connect --url <environment url> --pairing-code <code>
 ```
 
 `connect` is the one-step setup: it discovers the authorization server at
