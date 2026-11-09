@@ -99,7 +99,7 @@ Notes for later briefs: …
 | Brief | Worker                                       | Attempt | Started (UTC) | Ended (UTC) | Verdict                                                  | Commit          |
 | ----- | -------------------------------------------- | ------- | ------------- | ----------- | -------------------------------------------------------- | --------------- |
 | 00    | orchestrator (claude-code / Opus 5.5 / high) | 1       | 2026-11-09    | 2026-11-09  | complete (see `reports/00-orchestrator-setup-report.md`) | phase 00 commit |
-| 01a   | agy2                                         |         |               |             |                                                          |                 |
+| 01a   | agy2                                         | 1       | 2026-11-09 16:02 | 2026-11-09 16:05 | accepted                                           | phase 01 commit |
 | 01b   | agy2                                         |         |               |             |                                                          |                 |
 | 01c   | Sonnet                                       |         |               |             |                                                          |                 |
 | 01d   | agy2                                         |         |               |             |                                                          |                 |

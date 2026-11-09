@@ -68,3 +68,10 @@ none
 ## Notes for the orchestrator
 
 `sdk/src/preferences/resolver.ts` is expected to have type errors against `resolvedPreferenceSchema` (`revision`, `enforced`) until brief 01b updates the resolver implementation.
+
+## Orchestrator review (attempt 1)
+
+Verdict: accepted
+Fixes: none
+Checks: `pnpm exec vitest run src/types/preferences.test.ts` (sdk) — 4 passed — observed; diff read against brief scope — in scope
+Notes for later briefs: resolver type errors expected until 01b.

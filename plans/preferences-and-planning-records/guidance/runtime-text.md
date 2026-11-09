@@ -189,3 +189,9 @@ After the existing `docs_check` lines:
 
 - Daemon, no allowed route (failure code `route-unavailable`): `No allowed model route for this Brief. Allowed: {list}.` `{list}` is the allowed selectors formatted with `formatModelSelector`, joined with ", ", or `all except denied` when the allow list is empty.
 - Prompt trigger-word removal (one start-result warning per removed word): `Removed a feature keyword that is not allowed here: {word}.`
+
+## 15. usage_summary text (Phase 08)
+
+- First line: `Usage {since} to {until} by {groupBy} (estimated cost at public prices, not a bill):`
+- One line per group: `- {key}: {input} in / {output} out tokens ({cached} cached), about {cost} {currency}`. `{cost}` has 2 decimals; when no price is known, the line ends with `cost unknown` instead of `about {cost} {currency}`.
+- When limits exist: a line `Limits:`, then one line per reading: `- {harness} {windowKind}{ (model)}: {usedPercent}% used{, resets {YYYY-MM-DD HH:MM} UTC}`.
