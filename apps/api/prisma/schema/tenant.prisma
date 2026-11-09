@@ -151,6 +151,8 @@ model Tenant {
   agentTraceArtifacts             AgentTraceArtifact[]
   agentRouteHealths               AgentRouteHealth[]
   executionNotices                ExecutionNotice[]
+  decisionRevisions               DecisionRevision[]
+  decisionReferences              DecisionReference[]
   runTaskAttempts                 RunTaskAttempt[]
 
   externalWorkItems    ExternalWorkItemLink[]

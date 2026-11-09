@@ -134,6 +134,8 @@ export const ENTITY_PREFIXES = {
   brief: 'impbrf_',
   runDependency: 'impdep_',
   decision: 'impdec_',
+  decisionRevision: 'impdecrev_',
+  decisionReference: 'impdecref_',
   execution: 'agex_',
   delegationToken: 'delt_',
   delegationAccessRequest: 'dlar_',

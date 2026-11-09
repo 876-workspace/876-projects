@@ -366,6 +366,7 @@ model RunDependency {
   @@map("projects_run_dependencies")
 }
 
+/// number is unique per plan_id (or per project_id when plan_id is null); enforced by partial unique indexes in migration 20261109130000_decision_records.
 model Decision {
   id                   String  @id
   tenantId             String  @map("tenant_id")
@@ -381,21 +382,86 @@ model Decision {
   rationaleMarkdown    String  @default("") @map("rationale_markdown")
   status               String  @default("proposed")
   supersededById       String? @map("superseded_by_id")
+  projectId            String? @map("project_id")
+  number               Int?
+  contextMarkdown      String  @default("") @map("context_markdown")
+  alternatives         Json    @default("[]")
+  consequencesMarkdown String  @default("") @map("consequences_markdown")
+  verificationMarkdown String  @default("") @map("verification_markdown")
+  decidedAt            BigInt? @map("decided_at")
+  decidedByUserId      String? @map("decided_by_user_id")
+  decidedByExecutionId String? @map("decided_by_execution_id")
+  provenance           String  @default("native")
+  sourceRef            String? @map("source_ref")
+  currentRevision      Int     @default(1) @map("current_revision")
   createdAt            BigInt  @map("created_at")
   updatedAt            BigInt  @map("updated_at")
 
-  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run          Run?       @relation(fields: [runId], references: [id], onDelete: Cascade)
-  plan         Plan?      @relation(fields: [planId], references: [id], onDelete: SetNull)
-  phase        PlanPhase? @relation(fields: [phaseId], references: [id], onDelete: SetNull)
-  step         RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  supersededBy Decision?  @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
-  supersedes   Decision[] @relation("DecisionSupersede")
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  run          Run?                @relation(fields: [runId], references: [id], onDelete: Cascade)
+  plan         Plan?               @relation(fields: [planId], references: [id], onDelete: SetNull)
+  phase        PlanPhase?          @relation(fields: [phaseId], references: [id], onDelete: SetNull)
+  step         RunStep?            @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  supersededBy Decision?           @relation("DecisionSupersede", fields: [supersededById], references: [id], onDelete: SetNull)
+  supersedes   Decision[]          @relation("DecisionSupersede")
+  revisions    DecisionRevision[]
+  references   DecisionReference[]
 
   @@index([tenantId, runId])
   @@index([tenantId, planId])
   @@index([tenantId, phaseId])
+  @@index([tenantId, projectId, status])
   @@map("projects_decisions")
+}
+
+/// Text history of a Decision. Revision 1 is the original text.
+model DecisionRevision {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  decisionId           String  @map("decision_id")
+  revision             Int
+  title                String
+  decisionMarkdown     String  @map("decision_markdown")
+  rationaleMarkdown    String  @map("rationale_markdown")
+  contextMarkdown      String  @map("context_markdown")
+  alternatives         Json
+  consequencesMarkdown String  @map("consequences_markdown")
+  verificationMarkdown String  @map("verification_markdown")
+  note                 String?
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, revision])
+  @@index([tenantId, decisionId])
+  @@map("projects_decision_revisions")
+}
+
+/// A link from a Decision to what it governs or relates to. Targets are
+/// referenced by opaque id (no foreign key), so links can point at any record.
+model DecisionReference {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  decisionId           String  @map("decision_id")
+  targetType           String  @map("target_type")
+  targetId             String  @map("target_id")
+  targetBlockId        String  @default("") @map("target_block_id")
+  relation             String
+  pinnedRevision       Int?    @map("pinned_revision")
+  provenance           String  @default("native")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  decision Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@unique([decisionId, targetType, targetId, targetBlockId, relation])
+  @@index([tenantId, targetType, targetId])
+  @@map("projects_decision_references")
 }
 
 model Execution {
