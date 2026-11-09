@@ -35,6 +35,7 @@
     "./portal",
     "./post-display-title",
     "./preferences",
+    "./planning-folder",
     "./agent-features",
     "./product",
     "./project-execution",
