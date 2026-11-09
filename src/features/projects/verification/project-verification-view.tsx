@@ -1,23 +1,19 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
 import type {
   ProjectVerificationData,
   VerificationTraceRow,
 } from '@876/projects'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
 import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import {
-  TracesToSection,
-  type TraceLinkItem,
-} from '@/features/projects/traces/traces-to-section'
+import { TracesToSection } from '@/features/projects/traces/traces-to-section'
+import { runLabel } from '@/features/delivery/lib/run-label'
 import { ExternalLink, GitCommitVertical } from '@/components/ui/icons'
 
 export type ProjectVerificationViewProps = {
@@ -184,7 +180,11 @@ export function ProjectVerificationView({
                               {
                                 id: row.run.id,
                                 kind: 'run' as const,
-                                label: `Run #${row.run.number}`,
+                                label: runLabel({
+                                  issueIdentifier: row.issue?.identifier,
+                                  title: row.run.title,
+                                  number: row.run.number,
+                                }),
                                 href: `/runs/${encodeURIComponent(row.run.id)}`,
                               },
                             ]

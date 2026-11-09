@@ -23,11 +23,23 @@ export default async function Page({
     permission: 'delivery.view',
     feature: AGENTS_FLAG,
   })
-  const { orgId } = await requireProjectsContext()
-  const result = await projects.agentSessions.list(orgId, {
-    state: 'live',
-    limit: 50,
-  })
+  const { orgId, userId } = await requireProjectsContext()
+  const [result, preferencesResult] = await Promise.all([
+    projects.agentSessions.list(orgId, {
+      state: 'live',
+      limit: 50,
+    }),
+    projects.preferences.list(orgId, {
+      userId,
+      keys: ['liveView.include'],
+    }),
+  ])
+  const liveViewPref = preferencesResult.data?.find(
+    (item) => item.key === 'liveView.include'
+  )
+  const liveViewInclude = Array.isArray(liveViewPref?.value)
+    ? (liveViewPref.value as string[])
+    : undefined
   return (
     <div className="projects-page pb-20">
       <ProjectsPageHeader
@@ -39,6 +51,7 @@ export default async function Page({
         initialSessions={result.data?.sessions ?? []}
         initialError={Boolean(result.error)}
         generatedAt={serverTime()}
+        liveViewInclude={liveViewInclude}
       />
     </div>
   )

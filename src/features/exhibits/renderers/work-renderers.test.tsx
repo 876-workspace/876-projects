@@ -284,12 +284,16 @@ describe('Work-aware exhibits renderers', () => {
       )
 
       await waitFor(() => {
-        expect(screen.getByText(/Run #7/)).toBeInTheDocument()
+        expect(
+          screen.getByText(/Implement export jobs · attempt 7/)
+        ).toBeInTheDocument()
       })
       expect(screen.getByText('Define schema')).toBeInTheDocument()
       expect(screen.getByText('Implement runner')).toBeInTheDocument()
       expect(screen.getByText(/Execution exec_1/)).toBeInTheDocument()
-      const link = screen.getByRole('link', { name: /Run #7/i })
+      const link = screen.getByRole('link', {
+        name: /Implement export jobs · attempt 7/i,
+      })
       expect(link).toHaveAttribute('href', '/delivery/runs/run_42')
 
       // Confirms no transcripts are present

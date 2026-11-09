@@ -159,7 +159,9 @@ describe('ProjectVerificationView', () => {
 
     // Trace elements
     expect(screen.getAllByText('AUTH-101').length).toBeGreaterThan(0)
-    expect(screen.getAllByText(/Run #12/).length).toBeGreaterThan(0)
+    expect(
+      screen.getAllByText(/AUTH-101 · Run 12 · attempt 12/).length
+    ).toBeGreaterThan(0)
     expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(
       0
     )

@@ -17,6 +17,7 @@ import { termLabel } from '@876/projects/vocabulary'
 import { ActivityTimeline } from './activity-timeline.js'
 import { ExecutionTree } from './execution-tree.js'
 import { RunSummary } from './run-summary.js'
+import { BriefSizeBadge } from '../brief-size-badge.js'
 import {
   TracesToSection,
   type TraceLinkItem,
@@ -567,8 +568,11 @@ export function RunBriefsPanel({
               {data.data.map((brief) => (
                 <ProjectsCard key={brief.id}>
                   <details>
-                    <summary className="text-fg text-small cursor-pointer font-medium">
-                      {brief.title} · {brief.status}
+                    <summary className="text-fg text-small flex cursor-pointer items-center gap-2 font-medium">
+                      <BriefSizeBadge size={brief.size} />
+                      <span>
+                        {brief.title} · {brief.status}
+                      </span>
                     </summary>
                     <Markdown content={brief.bodyMarkdown} />
                   </details>
@@ -723,7 +727,7 @@ export function RunVerificationPanel({
                         .evidenceProvenance === 'external' ||
                       (check as { kind?: string }).kind === 'github-checks' ||
                       check.name.toLowerCase().includes('github') ? (
-                        <span className="bg-surface-muted text-fg-muted ml-2 rounded px-1.5 py-0.5 text-tiny font-medium">
+                        <span className="bg-surface-muted text-fg-muted text-tiny ml-2 rounded px-1.5 py-0.5 font-medium">
                           GitHub evidence
                         </span>
                       ) : null}
@@ -822,21 +826,27 @@ export function RunDevelopmentPanel({
                   title="Run provenance"
                   detail="Repository, branch, pull requests, checks, and merge state for this run."
                 />
-                <div className="border-line bg-surface-muted/30 grid gap-3 rounded-md border p-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                <div className="border-line bg-surface-muted/30 grid gap-3 rounded-md border p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                   <div>
-                    <span className="text-fg-muted text-tiny block">Repository</span>
+                    <span className="text-fg-muted text-tiny block">
+                      Repository
+                    </span>
                     <span className="text-fg font-medium">
                       {repoName ?? 'Not recorded'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-fg-muted text-tiny block">Branch</span>
+                    <span className="text-fg-muted text-tiny block">
+                      Branch
+                    </span>
                     <span className="text-fg font-medium">
                       {branchName ?? 'Not recorded'}
                     </span>
                   </div>
                   <div>
-                    <span className="text-fg-muted text-tiny block">Pull requests</span>
+                    <span className="text-fg-muted text-tiny block">
+                      Pull requests
+                    </span>
                     <div className="flex flex-col gap-1">
                       {prLinks.length ? (
                         prLinks.map((pr) => {
@@ -855,23 +865,32 @@ export function RunDevelopmentPanel({
                               </span>
                             </a>
                           ) : (
-                            <span key={pr.id} className="text-fg-muted min-h-[44px] flex items-center">
+                            <span
+                              key={pr.id}
+                              className="text-fg-muted flex min-h-[44px] items-center"
+                            >
                               {pr.label ?? `#${pr.externalId}`}
                             </span>
                           )
                         })
                       ) : (
-                        <span className="text-fg-muted min-h-[44px] flex items-center">None</span>
+                        <span className="text-fg-muted flex min-h-[44px] items-center">
+                          None
+                        </span>
                       )}
                     </div>
                   </div>
                   <div>
-                    <span className="text-fg-muted text-tiny block">Checks & Merge</span>
-                    <span className="text-fg font-medium block">
+                    <span className="text-fg-muted text-tiny block">
+                      Checks & Merge
+                    </span>
+                    <span className="text-fg block font-medium">
                       {checksSummary ?? 'No checks'}
                     </span>
                     {mergeStatus ? (
-                      <span className="text-fg-muted text-tiny block">{mergeStatus}</span>
+                      <span className="text-fg-muted text-tiny block">
+                        {mergeStatus}
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -884,7 +903,10 @@ export function RunDevelopmentPanel({
                   {runLinks.map((link) => {
                     const href = safeDevelopmentUrl(link.url)
                     return (
-                      <li key={link.id} className="flex min-h-[44px] items-center gap-2">
+                      <li
+                        key={link.id}
+                        className="flex min-h-[44px] items-center gap-2"
+                      >
                         {href ? (
                           <a
                             className={linkClass}

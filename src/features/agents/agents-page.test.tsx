@@ -699,3 +699,58 @@ it('replaces the legacy harness · key title with the work itself', () => {
     'Fix the live card'
   )
 })
+
+it('hides a reviewer session when review is excluded, always shows orchestrators, and shows the note', () => {
+  const orchestratorSession: AgentSession = {
+    ...session,
+    id: 'orch_1',
+    rootId: 'orch_1',
+    parentId: null,
+    title: 'Orchestrator Task',
+    identity: {
+      ...session.identity,
+      role: 'orchestrator',
+    },
+  }
+  const reviewerSession: AgentSession = {
+    ...session,
+    id: 'rev_1',
+    rootId: 'rev_1',
+    parentId: null,
+    title: 'Reviewer Task',
+    identity: {
+      ...session.identity,
+      role: 'reviewer',
+    },
+  }
+
+  const { unmount } = render(
+    <AgentsPage
+      initialSessions={[orchestratorSession, reviewerSession]}
+      generatedAt={START}
+      liveViewInclude={['planning']}
+    />
+  )
+
+  expect(screen.queryByText('Reviewer Task')).toBeNull()
+  expect(screen.getByText('Orchestrator Task')).toBeInTheDocument()
+  const noteLink = screen.getByRole('link', {
+    name: 'Some sessions are hidden by your live view settings.',
+  })
+  expect(noteLink).toBeInTheDocument()
+  expect(noteLink).toHaveAttribute('href', '/settings/personal-agents')
+  unmount()
+
+  render(
+    <AgentsPage
+      initialSessions={[orchestratorSession, reviewerSession]}
+      generatedAt={START}
+      liveViewInclude={['planning', 'review']}
+    />
+  )
+  expect(screen.getByText('Reviewer Task')).toBeInTheDocument()
+  expect(screen.getByText('Orchestrator Task')).toBeInTheDocument()
+  expect(
+    screen.queryByText('Some sessions are hidden by your live view settings.')
+  ).toBeNull()
+})

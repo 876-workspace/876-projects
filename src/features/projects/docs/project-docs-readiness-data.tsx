@@ -5,6 +5,7 @@ import {
   TracesToSection,
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
+import { runLabel } from '@/features/delivery/lib/run-label'
 
 function isScopeMissing(code: string | undefined) {
   return (
@@ -95,7 +96,11 @@ export async function DocsPageProvenanceData({
     items.push({
       id: provenance.run.id,
       kind: 'run',
-      label: `Run #${provenance.run.number}`,
+      label: runLabel({
+        issueIdentifier: provenance.issue?.identifier,
+        title: provenance.run.title,
+        number: provenance.run.number,
+      }),
       meta: provenance.run.title,
       href: `/runs/${encodeURIComponent(provenance.run.id)}`,
     })

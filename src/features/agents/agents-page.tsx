@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
 import { type AgentSession } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -29,7 +30,13 @@ export function agentSessionsQuery(filters: AgentFilters) {
 const pollInterval = () => 30_000
 export const AgentSessionRow = AgentPresenceCard
 
-function SessionDetails({ session, now }: { session: AgentSession; now: number }) {
+function SessionDetails({
+  session,
+  now,
+}: {
+  session: AgentSession
+  now: number
+}) {
   const owner = toPresenceExecution(session, now)
   return (
     <section aria-label="Selected agent session" className="space-y-3">
@@ -53,16 +60,69 @@ function SessionDetails({ session, now }: { session: AgentSession; now: number }
   )
 }
 
+export const ROLE_TO_INTENT: Record<string, string> = {
+  researcher: 'research',
+  planner: 'planning',
+  implementer: 'implementation',
+  reviewer: 'review',
+  verifier: 'verification',
+  documenter: 'documentation',
+}
+
+export function isSessionRoleIncluded(
+  role: string | null | undefined,
+  include?: string[] | null
+): boolean {
+  if (!include) return true
+  if (role === 'orchestrator') return true
+  if (!role) return true
+  const intent = ROLE_TO_INTENT[role]
+  if (!intent) return true
+  return include.includes(intent)
+}
+
+function filterSessionTree(
+  session: AgentSession,
+  include?: string[] | null
+): AgentSession | null {
+  if (!isSessionRoleIncluded(session.identity?.role, include)) {
+    return null
+  }
+  if (!session.children?.length) {
+    return session
+  }
+  const filteredChildren = session.children
+    .map((child) => filterSessionTree(child, include))
+    .filter((child): child is AgentSession => child !== null)
+  return {
+    ...session,
+    children: filteredChildren,
+  }
+}
+
+function countSessions(sessions: AgentSession[]): number {
+  let count = 0
+  for (const session of sessions) {
+    count += 1
+    if (session.children?.length) {
+      count += countSessions(session.children)
+    }
+  }
+  return count
+}
+
 export function AgentsPage({
   initialSessions,
   initialSelectedId,
   initialError = false,
   generatedAt,
+  liveViewInclude,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
   initialError?: boolean
   generatedAt: number
+  liveViewInclude?: string[]
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -126,8 +186,10 @@ export function AgentsPage({
       })
     return () => controller.abort()
   }, [selectedId, live.data])
-  const roots = live.data
-    .filter((session) => session.parentId === null && session.rootId === session.id)
+  const eligibleRoots = live.data
+    .filter(
+      (session) => session.parentId === null && session.rootId === session.id
+    )
     .filter(
       (session) => filters.state !== 'live' || isLiveSession(session, live.now)
     )
@@ -136,6 +198,14 @@ export function AgentsPage({
         Date.parse(b.lastActivityAt ?? b.startedAt) -
         Date.parse(a.lastActivityAt ?? a.startedAt)
     )
+  const roots = liveViewInclude
+    ? eligibleRoots
+        .map((session) => filterSessionTree(session, liveViewInclude))
+        .filter((session): session is AgentSession => session !== null)
+    : eligibleRoots
+  const hasHiddenSessions = liveViewInclude
+    ? countSessions(eligibleRoots) > countSessions(roots)
+    : false
   const update = (key: keyof AgentFilters, value: string) => {
     setSelectedId(null)
     setDetail(null)
@@ -182,6 +252,16 @@ export function AgentsPage({
               : 'Showing the last available sessions.'
           }
         />
+      ) : null}
+      {hasHiddenSessions ? (
+        <p className="text-fg-muted text-sm">
+          <Link
+            href="/settings/personal-agents"
+            className="text-fg focus-visible:outline-info hover:underline focus-visible:outline-2"
+          >
+            Some sessions are hidden by your live view settings.
+          </Link>
+        </p>
       ) : null}
       {roots.length ? (
         <ul className="space-y-3">
