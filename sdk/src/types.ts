@@ -4783,7 +4783,7 @@ export const decisionInboxListSchema = createListSchema(decisionInboxItemSchema)
 export type DecisionInboxList = z.infer<typeof decisionInboxListSchema>
 export type ListProjectDecisionsInput = {
   /** Defaults to `['proposed']`. */
-  status?: z.infer<typeof decisionStatusSchema>[]
+  status?: z.infer<typeof decisionStatusSchema>[] | string[]
 }
 export type CreateDecisionInput = {
   title: string
@@ -4801,6 +4801,7 @@ export type CreateDecisionInput = {
   provenance?: 'native' | 'imported'
   sourceRef?: string
   executionId?: string | null
+  references?: DecisionReferenceInput[]
 }
 /** Decision owned by a Plan or phase, with no Run (and so no step). */
 export type CreateScopedDecisionInput = Omit<

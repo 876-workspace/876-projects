@@ -160,6 +160,10 @@ export {
   decisionReferenceSchema,
   decisionReferencesSchema,
   appliedDecisionSchema,
+  decisionRevisionSchema,
+  decisionHistorySchema,
+  decisionImpactSchema,
+  decisionCheckSchema,
   executionSchema,
   executionListSchema,
   delegationTokenIssueSchema,
@@ -762,6 +766,10 @@ export type {
   DecisionReferenceRemove,
   DecisionReferences,
   AppliedDecision,
+  DecisionRevision,
+  DecisionHistory,
+  DecisionImpact,
+  DecisionCheck,
 } from './types.js'
 export * from './run-finalization-snapshot.js'
 export * from './run-outcome.js'
