@@ -428,6 +428,16 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.listDelegations
   )
+  router.get(
+    '/delivery/executions/:executionId/notices',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listExecutionNotices
+  )
+  router.post(
+    '/delivery/executions/:executionId/notices/seen',
+    [requireInternalKey, requireModules('delivery')],
+    controller.markExecutionNoticesSeen
+  )
   router.post(
     '/delivery/route-health',
     [requireInternalKey, requireModules('delivery')],

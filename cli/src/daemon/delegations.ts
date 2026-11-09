@@ -10,7 +10,10 @@ import {
   HARNESS_LAUNCH_PROFILES,
   type HarnessLaunchProfile,
 } from '@876/projects/ai-catalog/seed'
-import { sanitizeRouteHealthDetail } from '@876/projects/route-health'
+import {
+  buildRouteHealthScopeKey,
+  sanitizeRouteHealthDetail,
+} from '@876/projects/route-health'
 
 import type { DelegationSpec } from '../delegation.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
@@ -490,6 +493,17 @@ export async function handleDelegationExit(
       classification.endDetail ?? options.outputTail
     ),
     observedByExecutionId: executionId,
+  })
+  const route = buildRouteHealthScopeKey({
+    harnessKey: profile.harness,
+    account: profile.account ?? null,
+    model: profile.model,
+  })
+  options.engine.recordRouteEvent({
+    scopeKey: route,
+    status: 'suspended',
+    reason,
+    resetAt: resetAt != null ? Number(resetAt) : null,
   })
   if (delegation.hasExplicitTarget) return
 

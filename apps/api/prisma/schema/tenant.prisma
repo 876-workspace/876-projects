@@ -150,6 +150,7 @@ model Tenant {
   agentTranscriptSegments         AgentTranscriptSegment[]
   agentTraceArtifacts             AgentTraceArtifact[]
   agentRouteHealths               AgentRouteHealth[]
+  executionNotices                ExecutionNotice[]
   runTaskAttempts                 RunTaskAttempt[]
 
   externalWorkItems    ExternalWorkItemLink[]

@@ -72,6 +72,12 @@ function mockApi() {
     async isOpen(id) {
       return open.has(id)
     },
+    async unseenNotices() {
+      return []
+    },
+    async markNoticesSeen() {
+      return []
+    },
     async end(id, input) {
       open.delete(id)
       calls.push(['end', id, input])
@@ -508,6 +514,8 @@ describe('never blocks', () => {
       start: () => Promise.reject(new Error('boom')),
       update: () => Promise.reject(new Error('boom')),
       isOpen: () => Promise.reject(new Error('boom')),
+      unseenNotices: () => Promise.reject(new Error('boom')),
+      markNoticesSeen: () => Promise.reject(new Error('boom')),
       end: () => Promise.reject(new Error('boom')),
       connected: () => Promise.reject(new Error('boom')),
       recover: () => Promise.reject(new Error('boom')),
@@ -684,7 +692,7 @@ describe('setup', () => {
     const snapshot = read(settings, 'utf8')
     const parsed = JSON.parse(snapshot)
     expect(parsed.theme).toBe('dark')
-    expect(parsed.hooks.PostToolUse).toHaveLength(3)
+    expect(parsed.hooks.PostToolUse).toHaveLength(4)
     expect(parsed.hooks.SubagentStart).toBeDefined()
     expect(
       JSON.parse(read(join(h, '.claude.json'), 'utf8')).mcpServers.other
@@ -694,7 +702,7 @@ describe('setup', () => {
     expect(read(settings, 'utf8')).toBe(snapshot)
     // switching invocation replaces our entries instead of duplicating them
     await setupTarget(target, env, { cli: ['npx', '-y', 'eight76'], launch })
-    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(3)
+    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(4)
   })
   it('writes codex toml, opencode plugin, cursor, agy and cline entries idempotently', async () => {
     const h = home()
@@ -1622,7 +1630,7 @@ describe('sub-agent visibility', () => {
       ['Bash', false],
       ['Agent|Task', false],
     ])
-    expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true])
+    expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
   })
 })
 

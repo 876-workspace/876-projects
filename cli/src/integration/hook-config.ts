@@ -28,6 +28,16 @@ export function isOurHookCommand(command: unknown, harness: HookHarness) {
   )
 }
 
+/**
+ * Event names of the notice-only entries (no matcher: every tool). A distinct
+ * name keeps them apart from the bookkeeping entries of the same harness event.
+ */
+const NOTICES_ARG = {
+  PostToolUse: 'PostToolUseNotices',
+  postToolUse: 'postToolUseNotices',
+  AfterTool: 'AfterToolNotices',
+}
+
 const TODO_MATCHER_CLAUDE =
   'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start'
 const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__session_start'
@@ -49,7 +59,7 @@ interface Spec {
 const ACTIVITY_MATCHER_CLAUDE =
   'Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|WebFetch|WebSearch|Agent|Task'
 
-type MatcherEntry = { matcher?: string; async?: boolean }
+type MatcherEntry = { matcher?: string; async?: boolean; arg?: string }
 const MATCHERS: Partial<
   Record<HookHarness, Record<string, MatcherEntry | MatcherEntry[]>>
 > = {
@@ -58,13 +68,22 @@ const MATCHERS: Partial<
     // records the launch description that SubagentStart does not carry.
     PreToolUse: [{ matcher: 'Bash' }, { matcher: 'Agent|Task' }],
     SessionStart: { matcher: 'startup|resume|clear|compact' },
+    // The last entry is synchronous so its additionalContext reaches Claude;
+    // it matches every tool and returns at once for sessions that do not delegate.
     PostToolUse: [
       { matcher: TODO_MATCHER_CLAUDE },
       { matcher: ACTIVITY_MATCHER_CLAUDE, async: true },
+      { arg: NOTICES_ARG.PostToolUse },
     ],
   },
   codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
-  cursor: { postToolUse: { matcher: 'TodoWrite|MCP:.*session_start' } },
+  cursor: {
+    postToolUse: [
+      { matcher: 'TodoWrite|MCP:.*session_start' },
+      { arg: NOTICES_ARG.postToolUse },
+    ],
+  },
+  gemini: { AfterTool: [{}, { arg: NOTICES_ARG.AfterTool }] },
 }
 type Hooks = Record<string, unknown[]>
 

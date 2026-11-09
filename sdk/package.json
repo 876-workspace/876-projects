@@ -172,6 +172,12 @@
       "import": "./dist/route-health.js",
       "default": "./dist/route-health.js"
     },
+    "./notices": {
+      "projects-source": "./src/notices.ts",
+      "types": "./dist/notices.d.ts",
+      "import": "./dist/notices.js",
+      "default": "./dist/notices.js"
+    },
     "./runtime/display-state": {
       "projects-source": "./src/runtime/display-state.ts",
       "types": "./dist/runtime/display-state.d.ts",

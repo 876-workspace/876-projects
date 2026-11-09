@@ -45,6 +45,7 @@ import * as planDocService from './delivery.plan-doc-service.js'
 import * as policyService from './delivery.policy-service.js'
 import * as managedDelegationService from './delivery.managed-delegation-service.js'
 import * as routeHealthService from './delivery.route-health-service.js'
+import * as noticeService from './delivery.notice-service.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -68,6 +69,8 @@ import {
   createScopedDecisionBodySchema,
   createDelegationBodySchema,
   listDelegationsQuerySchema,
+  listNoticesQuerySchema,
+  markNoticesSeenBodySchema,
   upsertRouteHealthBodySchema,
   listRouteHealthQueryParamsSchema,
   phaseBriefsQuerySchema,
@@ -1478,5 +1481,60 @@ export async function listRouteHealth(req: Request, res: Response) {
     res,
     await routeHealthService.listRouteHealth(params.organizationId, query),
     `/v1/organizations/${params.organizationId}/delivery/route-health`
+  )
+}
+
+export async function listExecutionNotices(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const query = listNoticesQuerySchema.parse(req.query)
+  const principal = res.locals.projectsDelegation as
+    | {
+        executionId?: string
+        claims?: { runId?: string; scopeRole?: 'worker' | 'orchestrator' }
+      }
+    | undefined
+  const callerPrincipal = principal?.executionId
+    ? {
+        executionId: principal.executionId,
+        runId: principal.claims?.runId ?? '',
+        role: principal.claims?.scopeRole ?? 'orchestrator',
+      }
+    : null
+  return sendProjectsList(
+    res,
+    await noticeService.listExecutionNotices(
+      params.organizationId,
+      params.executionId,
+      query,
+      callerPrincipal
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/executions/${params.executionId}/notices`
+  )
+}
+
+export async function markExecutionNoticesSeen(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const body = markNoticesSeenBodySchema.parse(req.body)
+  const principal = res.locals.projectsDelegation as
+    | {
+        executionId?: string
+        claims?: { runId?: string; scopeRole?: 'worker' | 'orchestrator' }
+      }
+    | undefined
+  const callerPrincipal = principal?.executionId
+    ? {
+        executionId: principal.executionId,
+        runId: principal.claims?.runId ?? '',
+        role: principal.claims?.scopeRole ?? 'orchestrator',
+      }
+    : null
+  return sendProjectsResult(
+    res,
+    await noticeService.markExecutionNoticesSeen(
+      params.organizationId,
+      params.executionId,
+      body.ids,
+      callerPrincipal
+    )
   )
 }

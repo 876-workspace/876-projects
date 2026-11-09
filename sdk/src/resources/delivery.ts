@@ -3,6 +3,12 @@ import {
   workContextSchema,
   type ClaimPlanCoordinatorInput,
 } from '../work-context.js'
+import {
+  executionNoticeListSchema,
+  markNoticesSeenResultSchema,
+  type ListNoticesQuery,
+  type MarkNoticesSeenInput,
+} from '../notices.js'
 import { request, requestPublic } from '../request.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
@@ -1152,6 +1158,56 @@ export function createDeliveryResource(
         },
         executionSchema
       )
+    },
+    notices: {
+      list(
+        organizationId: string,
+        executionId: string,
+        query: ListNoticesQuery & RequestOptions = {}
+      ) {
+        const queryParams = new URLSearchParams()
+        if (query.unseen !== undefined) {
+          queryParams.set(
+            'unseen',
+            query.unseen === true ||
+              query.unseen === 1 ||
+              query.unseen === '1' ||
+              query.unseen === 'true'
+              ? '1'
+              : '0'
+          )
+        }
+        if (query.limit !== undefined) {
+          queryParams.set('limit', String(query.limit))
+        }
+        const qs = queryParams.toString()
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/notices${qs ? `?${qs}` : ''}`,
+            signal: query.signal,
+          },
+          executionNoticeListSchema
+        )
+      },
+      seen(
+        organizationId: string,
+        executionId: string,
+        input: MarkNoticesSeenInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/notices/seen`,
+            body: input,
+            signal: options.signal,
+          },
+          markNoticesSeenResultSchema
+        )
+      },
     },
   }
 

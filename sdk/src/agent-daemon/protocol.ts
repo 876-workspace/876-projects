@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { ExecutionNotice } from '../notices.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
 
 export const DAEMON_PROTOCOL = 1
@@ -95,15 +96,22 @@ export type DaemonEvent = {
   seq: number
   executionId: string | null
   parentExecutionId: string | null
-  runtimeStatus: RuntimeStatus
+  runtimeStatus: RuntimeStatus | 'suspended' | 'restored' | 'healthy'
   endReason: AgentEndReason | null
   reportId: string | null
+  route?: {
+    scopeKey: string
+    status: 'suspended' | 'restored' | 'healthy'
+    reason?: string | null
+    resetAt?: number | null
+  } | null
 }
 export type EventsNextParams = {
   parentExecutionId?: string
   executionId?: string
   after?: number
   timeoutMs: number
+  any?: boolean
 }
 
 export type DaemonMethods = {
@@ -155,6 +163,14 @@ export type DaemonMethods = {
   'events.next': {
     params: EventsNextParams
     result: { event: DaemonEvent | null }
+  }
+  'notices.unseen': {
+    params: { executionId: string }
+    result: { notices: ExecutionNotice[] }
+  }
+  'notices.seen': {
+    params: { executionId: string; ids: string[] }
+    result: { seen: string[]; count: number }
   }
   shutdown: { params: Record<string, never>; result: { stopping: true } }
 }

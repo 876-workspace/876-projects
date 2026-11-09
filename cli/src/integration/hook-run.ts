@@ -23,6 +23,13 @@ import {
   watchWithDaemon,
 } from '../daemon/hook.js'
 import { GUIDANCE_NUDGE } from './hook-config.js'
+import {
+  STOP_NOTICE_LEAD,
+  TERMINAL_NOTICE_KINDS,
+  delegatingUntil,
+  isDelegating,
+  noticeBlock,
+} from './hook-notices.js'
 import type { AgentActivityKind } from '@876/projects/agent-activity'
 import { deriveToolActivity, planActivity } from './hook-activity.js'
 import {
@@ -40,6 +47,7 @@ import {
   isSessionStartTool,
   applyTaskTool,
   isAgentTool,
+  isDelegateTool,
   mapNativeTodos,
   normalizeHookPayload,
   type HookEvent,
@@ -395,16 +403,79 @@ export function contextOutput(
       ? harness === 'gemini'
         ? 'BeforeAgent'
         : 'UserPromptSubmit'
-      : event === 'subagent-start'
-        ? 'SubagentStart'
-        : event === 'pre-compact'
-          ? 'PreCompact'
-          : event === 'post-compact'
-            ? 'PostCompact'
-            : 'SessionStart'
+      : event === 'tool'
+        ? harness === 'gemini'
+          ? 'AfterTool'
+          : 'PostToolUse'
+        : event === 'identity'
+          ? 'Stop'
+          : event === 'subagent-start'
+            ? 'SubagentStart'
+            : event === 'pre-compact'
+              ? 'PreCompact'
+              : event === 'post-compact'
+                ? 'PostCompact'
+                : 'SessionStart'
   return JSON.stringify({
     hookSpecificOutput: { hookEventName, additionalContext: line },
   })
+}
+
+/**
+ * Harnesses whose hook contract documents context injection per trigger
+ * (docs/architecture/harness-capture-contracts.md, "Notice injection").
+ */
+const NOTICE_HARNESSES = {
+  tool: ['claude-code', 'gemini', 'cursor'],
+  prompt: ['claude-code', 'gemini'],
+  stop: ['claude-code'],
+} as const satisfies Record<string, readonly HookHarness[]>
+
+/**
+ * Unseen notices as hook context, or '' (no network) when the session is not
+ * delegating. Stop carries only terminal notices behind the Stop lead line.
+ */
+async function noticeContext(
+  harness: HookHarness,
+  trigger: keyof typeof NOTICE_HARNESSES,
+  state: SessionState,
+  deps: HookDeps,
+  api: () => Promise<HookSessionApi | null>
+): Promise<string> {
+  if (!(NOTICE_HARNESSES[trigger] as readonly string[]).includes(harness))
+    return ''
+  if (!state.sessionId || !isDelegating(state)) return ''
+  const block = await noticeBlock({
+    homeDir: deps.homeDir,
+    env: deps.env,
+    executionId: state.sessionId,
+    api,
+    ...(trigger === 'stop' ? { kinds: TERMINAL_NOTICE_KINDS } : {}),
+  })
+  if (!block) return ''
+  return trigger === 'stop'
+    ? contextOutput(harness, 'identity', `${STOP_NOTICE_LEAD}\n${block}`)
+    : contextOutput(harness, trigger === 'tool' ? 'tool' : 'prompt', block)
+}
+
+/** The notice-only tool hook: reads local state first and stays offline unless delegating. */
+async function handleNotices(
+  harness: HookHarness,
+  event: Extract<HookEvent, { kind: 'notices' }>,
+  deps: HookDeps
+): Promise<string> {
+  if (event.agentId) return ''
+  const state = await readState(deps.homeDir, event.nativeId)
+  if (!state?.sessionId) return ''
+  // `delegate` is the signal that starts the window; its own result has no notices yet.
+  if (isDelegateTool(event.toolName))
+    Object.assign(
+      state,
+      await updateState(deps.homeDir, event.nativeId, state, (latest) => {
+        latest.delegating = delegatingUntil()
+      })
+    )
+  return noticeContext(harness, 'tool', state, deps, () => resolveApi(deps))
 }
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
@@ -468,6 +539,7 @@ async function handle(
   api: HookSessionApi | null
 ): Promise<string> {
   if (event.kind === 'ignore') return ''
+  if (event.kind === 'notices') return handleNotices(harness, event, deps)
   const { homeDir } = deps
   const harnessPid = await findHarnessPid(harness)
   const ownRef = formatNativeRef({ harness, nativeSessionId: event.nativeId })
@@ -765,6 +837,7 @@ async function handle(
                   title = `${harness} worker${intent.description ? `: ${intent.description}` : ''}`
                   intent.matched = true
                 }
+                latest.delegating = delegatingUntil()
               }
             )
         }
@@ -809,7 +882,8 @@ async function handle(
     }
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
-      // Guidance is injected at session start only; prompts just count as activity.
+      // Guidance is injected at session start only; prompts count as activity
+      // and carry unseen notices when the session delegates.
       if (state.sessionId && api)
         await touch(
           state.sessionId,
@@ -820,7 +894,9 @@ async function handle(
           },
           true
         )
-      return ''
+      return noticeContext(harness, 'prompt', state, deps, () =>
+        Promise.resolve(api)
+      )
     }
     case 'identity': {
       if (event.agentId) {
@@ -837,6 +913,13 @@ async function handle(
         return ''
       }
       // Stop fires every turn: refresh from the transcript, write only on change.
+      // A Stop that a Stop hook already continued never gets notices again.
+      const stopNotices = () =>
+        event.stop && !event.stop.hookActive
+          ? noticeContext(harness, 'stop', state, deps, () =>
+              Promise.resolve(api)
+            )
+          : Promise.resolve('')
       const model = event.model ?? (await transcriptModel(event.transcriptPath))
       const changed =
         (model !== undefined && model !== state.model) ||
@@ -855,7 +938,7 @@ async function handle(
             },
             true
           )
-        return ''
+        return stopNotices()
       }
       if (model) state.model = model
       if (event.effort) state.effort = event.effort
@@ -866,7 +949,7 @@ async function handle(
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
         })
-      return ''
+      return stopNotices()
     }
     case 'pre-compact':
     case 'post-compact':
@@ -898,6 +981,7 @@ async function handle(
       const launch = detectDelegateLaunch(event.payload)
       if (!launch) return ''
       await commit((latest) => {
+        latest.delegating = delegatingUntil()
         latest.launches = [
           ...(latest.launches ?? []).filter(
             (entry) =>
@@ -1195,9 +1279,12 @@ export async function runHook(
           )
         }
       }
-      // Launch bookkeeping is local only; it never waits for credentials.
+      // Launch bookkeeping and the notice-only hook read local state first and
+      // never wait for credentials; notices resolve the API only when needed.
       const api =
-        event.kind === 'agent-launch' || event.kind === 'delegate-launch'
+        event.kind === 'agent-launch' ||
+        event.kind === 'delegate-launch' ||
+        event.kind === 'notices'
           ? null
           : await resolveApi(deps)
       return handle(harness, event, deps, api)

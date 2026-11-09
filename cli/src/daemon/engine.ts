@@ -98,6 +98,8 @@ export type EngineOptions = {
 
 type Waiter = {
   filter: (entry: Entry) => boolean
+  any?: boolean
+  after?: number
   resolve: (event: DaemonEvent | null) => void
   timer: ReturnType<typeof setTimeout>
 }
@@ -124,6 +126,7 @@ export class Engine {
   private readonly finalizing = new Set<string>()
   private readonly queuedReason = new Map<string, string>()
   private waiters: Waiter[] = []
+  private routeEvents: DaemonEvent[] = []
   private busy = false
 
   constructor(private readonly options: EngineOptions) {
@@ -511,12 +514,23 @@ export class Engine {
     if (
       !entry.startupUnconfirmed &&
       now - (entry.spawnedAt ?? now) >= this.timing.startupWindowMs
-    )
+    ) {
       await this.record({
         type: 'startup.unconfirmed',
         id: entry.id,
         patch: { startupUnconfirmed: true },
       })
+      if (entry.executionId) {
+        await this.options.outbox.enqueue(
+          `ru:${entry.executionId}:unconfirmed`,
+          entry.executionId,
+          {
+            kind: 'runtime-update',
+            body: { metadata: { startupUnconfirmed: true } },
+          }
+        )
+      }
+    }
   }
 
   // --- exit and finalization ---------------------------------------------
@@ -811,6 +825,39 @@ export class Engine {
     })
   }
 
+  recordRouteEvent(params: {
+    scopeKey: string
+    status: 'suspended' | 'restored' | 'healthy'
+    reason?: string | null
+    resetAt?: number | null
+  }): DaemonEvent {
+    const seq = ++this.state.eventSeq
+    const event: DaemonEvent = {
+      seq,
+      executionId: null,
+      parentExecutionId: null,
+      runtimeStatus: params.status === 'suspended' ? 'suspended' : 'running',
+      endReason: null,
+      reportId: null,
+      route: {
+        scopeKey: params.scopeKey,
+        status: params.status,
+        reason: params.reason ?? null,
+        resetAt: params.resetAt ?? null,
+      },
+    }
+    this.routeEvents.push(event)
+    this.waiters = this.waiters.filter((waiter) => {
+      if (!waiter.any || (waiter.after !== undefined && seq <= waiter.after)) {
+        return true
+      }
+      clearTimeout(waiter.timer)
+      waiter.resolve(event)
+      return false
+    })
+    return event
+  }
+
   /**
    * The next terminal event after `after`. Without `after`, a parent-wide wait
    * continues from the last event it returned in this daemon run.
@@ -834,13 +881,21 @@ export class Engine {
         this.consumed.set(cursorKey, event.seq)
       return event
     }
-    const ready = this.entries()
+    const readyEntries = this.entries()
       .filter(matches)
-      .sort((a, b) => a.seq! - b.seq!)[0]
-    if (ready) return Promise.resolve(advance(this.eventOf(ready)))
+      .map((e) => this.eventOf(e))
+    const readyRoutes = params.any
+      ? this.routeEvents.filter((e) => e.seq > after)
+      : []
+    const ready = [...readyEntries, ...readyRoutes].sort(
+      (a, b) => a.seq - b.seq
+    )[0]
+    if (ready) return Promise.resolve(advance(ready))
     return new Promise((resolve) => {
       const waiter: Waiter = {
         filter: matches,
+        any: Boolean(params.any),
+        after,
         resolve: (event) => resolve(advance(event)),
         timer: setTimeout(() => {
           this.waiters = this.waiters.filter((item) => item !== waiter)

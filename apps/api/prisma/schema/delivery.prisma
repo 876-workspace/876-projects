@@ -490,6 +490,8 @@ model Execution {
   runtimeBinding       ExecutionRuntimeBinding?
   launchProvenance     ExecutionLaunchProvenance?
   observedRouteHealths AgentRouteHealth[]        @relation("ExecutionObservedRouteHealth")
+  receivedNotices      ExecutionNotice[]         @relation("ExecutionReceivedNotices")
+  subjectNotices       ExecutionNotice[]         @relation("ExecutionSubjectNotices")
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -1052,4 +1054,25 @@ model AgentRouteHealth {
   @@index([tenantId, harnessKey])
   @@index([observedByExecutionId])
   @@map("projects_agent_route_health")
+}
+
+model ExecutionNotice {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  recipientExecutionId String  @map("recipient_execution_id")
+  subjectExecutionId   String? @map("subject_execution_id")
+  kind                 String
+  summary              String  @db.VarChar(300)
+  payload              Json    @default("{}")
+  dedupeKey            String  @map("dedupe_key")
+  createdAt            BigInt  @map("created_at")
+  seenAt               BigInt? @map("seen_at")
+
+  tenant             Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipientExecution Execution  @relation("ExecutionReceivedNotices", fields: [recipientExecutionId], references: [id], onDelete: Cascade)
+  subjectExecution   Execution? @relation("ExecutionSubjectNotices", fields: [subjectExecutionId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, recipientExecutionId, seenAt])
+  @@map("projects_execution_notices")
 }

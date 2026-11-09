@@ -1,4 +1,5 @@
 import { resolvePlanById } from '../plans/index.js'
+import { getLogger } from '../../platform/logger.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
@@ -3117,5 +3118,169 @@ export async function listRouteHealth(
       { updatedAt: 'desc' },
       { scopeKey: 'asc' },
     ],
+  })
+}
+
+export type ExecutionNoticeRow = Prisma.ExecutionNoticeGetPayload<
+  Record<string, never>
+>
+
+export type CreateExecutionNoticeParams = {
+  id: string
+  tenantId: string
+  recipientExecutionId: string
+  subjectExecutionId?: string | null
+  kind: string
+  summary: string
+  payload?: Prisma.InputJsonValue
+  dedupeKey: string
+  createdAt: bigint
+}
+
+export async function createExecutionNotice(
+  params: CreateExecutionNoticeParams,
+  txClient?: Prisma.TransactionClient
+): Promise<ExecutionNoticeRow | null> {
+  const client = txClient ?? prisma
+  // ON CONFLICT DO NOTHING: a duplicate must not abort a surrounding
+  // transaction (a caught unique violation would).
+  const write = async (): Promise<ExecutionNoticeRow | null> => {
+    const created = await client.executionNotice.createMany({
+      data: [
+        {
+          id: params.id,
+          tenantId: params.tenantId,
+          recipientExecutionId: params.recipientExecutionId,
+          subjectExecutionId: params.subjectExecutionId ?? null,
+          kind: params.kind,
+          summary: params.summary.slice(0, 300),
+          payload: (params.payload ?? {}) as Prisma.InputJsonObject,
+          dedupeKey: params.dedupeKey,
+          createdAt: params.createdAt,
+        },
+      ],
+      skipDuplicates: true,
+    })
+    if (created.count === 0) return null
+    return client.executionNotice.findUnique({ where: { id: params.id } })
+  }
+  if (txClient) return write()
+  // Notices are derived; outside a transaction a failure must not fail the
+  // transition that produced it.
+  try {
+    return await write()
+  } catch (error) {
+    getLogger('delivery-notices').warn(
+      { error, kind: params.kind, dedupeKey: params.dedupeKey },
+      'execution notice write failed'
+    )
+    return null
+  }
+}
+
+export async function listExecutionNotices(params: {
+  tenantId: string
+  recipientExecutionId: string
+  unseen?: boolean
+  limit?: number
+}): Promise<ExecutionNoticeRow[]> {
+  return prisma.executionNotice.findMany({
+    where: {
+      tenantId: params.tenantId,
+      recipientExecutionId: params.recipientExecutionId,
+      ...(params.unseen ? { seenAt: null } : {}),
+    },
+    orderBy: { createdAt: 'asc' },
+    take: params.limit ?? 20,
+  })
+}
+
+export async function markExecutionNoticesSeen(params: {
+  tenantId: string
+  recipientExecutionId: string
+  ids: string[]
+  seenAt: bigint
+}): Promise<{ seen: string[]; count: number }> {
+  const matching = await prisma.executionNotice.findMany({
+    where: {
+      tenantId: params.tenantId,
+      recipientExecutionId: params.recipientExecutionId,
+      id: { in: params.ids },
+      seenAt: null,
+    },
+    select: { id: true },
+  })
+  const matchingIds = matching.map((n) => n.id)
+  if (matchingIds.length > 0) {
+    await prisma.executionNotice.updateMany({
+      where: {
+        tenantId: params.tenantId,
+        recipientExecutionId: params.recipientExecutionId,
+        id: { in: matchingIds },
+      },
+      data: {
+        seenAt: params.seenAt,
+      },
+    })
+  }
+  return { seen: matchingIds, count: matchingIds.length }
+}
+
+export async function findOpenParentExecutionIds(params: {
+  tenantId: string
+  sinceCreatedAt: bigint
+  limit?: number
+}): Promise<string[]> {
+  const openParents = await prisma.execution.findMany({
+    where: {
+      tenantId: params.tenantId,
+      finishedAt: null,
+      children: {
+        some: {
+          tenantId: params.tenantId,
+          createdAt: { gte: params.sinceCreatedAt },
+        },
+      },
+    },
+    select: { id: true },
+    take: params.limit ?? 50,
+  })
+  return openParents.map((e) => e.id)
+}
+
+export async function findRouteHealthByScopeKey(
+  tenantId: string,
+  scopeKey: string
+): Promise<AgentRouteHealthRow | null> {
+  return prisma.agentRouteHealth.findUnique({
+    where: {
+      tenantId_scopeKey: {
+        tenantId,
+        scopeKey,
+      },
+    },
+  })
+}
+
+export async function retrieveExecutionWithContext(
+  tenantId: string,
+  id: string
+) {
+  return prisma.execution.findFirst({
+    where: { id, tenantId },
+    include: {
+      runtimeBinding: true,
+      brief: { select: { key: true, title: true } },
+    },
+  })
+}
+
+export async function retrieveLatestReport(
+  tenantId: string,
+  executionId: string
+): Promise<ExecutionReportRow | null> {
+  return prisma.executionReport.findFirst({
+    where: { tenantId, executionId },
+    orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
   })
 }

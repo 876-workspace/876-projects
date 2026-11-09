@@ -23,6 +23,7 @@ import type {
   FinalizeExecutionReportBody,
   ListExecutionReportsQuery,
 } from './delivery.schemas.js'
+import { produceChildReportNotice } from './delivery.notice-service.js'
 
 export function defaultReportKind(role: string): ExecutionReportKind {
   switch (role) {
@@ -282,6 +283,15 @@ export async function createExecutionReport(
           metadata: { supersededBySequence: row.sequence },
           occurredAt: timestamp,
         })
+      if (store.execution.parentExecutionId) {
+        await produceChildReportNotice({
+          tenantId: tenant.data.id,
+          execution: store.execution,
+          report: row,
+          timestamp,
+          txClient: store.txClient,
+        })
+      }
       return { data: serializeExecutionReport(row), error: null }
     }
   )

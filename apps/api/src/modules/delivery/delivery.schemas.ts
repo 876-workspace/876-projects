@@ -1121,11 +1121,31 @@ export const listDelegationsQuerySchema = z.strictObject({
   taskId: requiredText(200).optional(),
 })
 
+export const listNoticesQuerySchema = z.strictObject({
+  unseen: z
+    .union([
+      z.literal('1'),
+      z.literal('0'),
+      z.literal('true'),
+      z.literal('false'),
+      z.coerce.number(),
+      z.boolean(),
+    ])
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
+export const markNoticesSeenBodySchema = z.strictObject({
+  ids: z.array(requiredText(200)).min(1),
+})
+
 export const upsertRouteHealthBodySchema = upsertRouteHealthInputSchema
 export const listRouteHealthQueryParamsSchema = listRouteHealthQuerySchema
 
 export type CreateDelegationBody = z.infer<typeof createDelegationBodySchema>
 export type ListDelegationsQuery = z.infer<typeof listDelegationsQuerySchema>
+export type ListNoticesQuery = z.infer<typeof listNoticesQuerySchema>
+export type MarkNoticesSeenBody = z.infer<typeof markNoticesSeenBodySchema>
 export type UpsertRouteHealthBody = z.infer<typeof upsertRouteHealthBodySchema>
 export type ListRouteHealthQueryParams = z.infer<
   typeof listRouteHealthQueryParamsSchema

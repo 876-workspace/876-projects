@@ -1,0 +1,627 @@
+import type { Prisma } from '../../db/generated/prisma/index.js'
+import { getError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  fromDbUnixSeconds,
+  nowUnixSeconds,
+  nullableFromDbUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
+import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
+import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
+import * as repository from './delivery.repository.js'
+import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+
+export function formatResetTime(
+  resetAt: bigint | number | null | undefined
+): string | null {
+  if (resetAt === null || resetAt === undefined) return null
+  const seconds = typeof resetAt === 'bigint' ? Number(resetAt) : resetAt
+  const d = new Date(seconds * 1000)
+  const hours = String(d.getUTCHours()).padStart(2, '0')
+  const minutes = String(d.getUTCMinutes()).padStart(2, '0')
+  return `${hours}:${minutes} UTC`
+}
+
+export function buildChildSubject(params: {
+  harness?: string | null
+  model?: string | null
+  briefKey?: string | null
+  taskId?: string | null
+  executionId: string
+}): string {
+  const harness = params.harness?.trim() || 'worker'
+  const model = params.model?.trim() || 'unknown'
+  const briefKey = params.briefKey?.trim()
+  const taskId = params.taskId?.trim() || params.executionId
+
+  if (briefKey && briefKey !== 'unknown') {
+    return `${harness}/${model} worker on Brief ${briefKey} (${taskId})`
+  }
+  return `${harness}/${model} worker (${taskId})`
+}
+
+export function buildRouteSubject(scopeKey: string): string {
+  return `route ${scopeKey}`
+}
+
+export function serializeExecutionNotice(
+  row: repository.ExecutionNoticeRow
+): ExecutionNotice {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    recipientExecutionId: row.recipientExecutionId,
+    subjectExecutionId: row.subjectExecutionId,
+    kind: row.kind,
+    summary: row.summary,
+    payload: (row.payload as Record<string, unknown>) ?? {},
+    dedupeKey: row.dedupeKey,
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    seenAt: nullableFromDbUnixSeconds(row.seenAt),
+  }
+}
+
+export async function produceChildConnectedNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  const text = 'connected and working.'
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: params.execution.id,
+    kind: 'child.connected',
+    summary,
+    payload: {
+      childExecutionId: params.execution.id,
+      runtimeStatus: 'connected',
+    },
+    dedupeKey: `connected:${params.execution.id}`,
+    createdAt,
+  })
+}
+
+export async function produceChildExitedNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  status: 'exited' | 'startup_failed' | 'cancelled'
+  causeText?: string | null
+  fixText?: string | null
+  reasonText?: string | null
+  report?: {
+    id: string
+    status: string
+    result?: string | null
+  } | null
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  let text = ''
+  if (params.status === 'startup_failed') {
+    const cause = params.causeText || 'startup error'
+    const fix = params.fixText ? ` ${params.fixText}` : ''
+    text = `failed to start (${cause}). Nothing ran.${fix}`
+  } else if (params.status === 'cancelled') {
+    const reason = params.reasonText || params.causeText || 'cancelled'
+    text = `was stopped (${reason}).`
+  } else {
+    // exited
+    if (params.report && params.report.status === 'final') {
+      const result = params.report.result || 'completed'
+      text = `finished: ${result}. Report ${params.report.id}. Review it and the diff before accepting.`
+    } else {
+      const cause = params.causeText || 'exited'
+      const reportPhrase = params.report
+        ? `Report ${params.report.id} (${params.report.status}).`
+        : 'Recovery report (synthetic; no checks observed).'
+      text = `exited without finishing (${cause}). ${reportPhrase} Review it and decide: accept after verification, finish yourself, or re-delegate the same Brief.`
+    }
+  }
+
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: params.execution.id,
+    kind: 'child.exited',
+    summary,
+    payload: {
+      childExecutionId: params.execution.id,
+      status: params.status,
+      causeText: params.causeText ?? null,
+      reportId: params.report?.id ?? null,
+    },
+    dedupeKey: `terminal:${params.execution.id}`,
+    createdAt,
+  })
+}
+
+export async function produceChildLostNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  recoveryReportId: string
+  minutes?: number
+  timestamp?: bigint
+  txClient?: Prisma.TransactionClient
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  const minutes = params.minutes ?? 10
+  const text = `stopped responding ${minutes} min ago and is marked lost. Recovery report ${params.recoveryReportId}. Inspect the working tree before re-delegating.`
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice(
+    {
+      id: generateId('executionNotice'),
+      tenantId: params.tenantId,
+      recipientExecutionId: parentExecutionId,
+      subjectExecutionId: params.execution.id,
+      kind: 'child.lost',
+      summary,
+      payload: {
+        childExecutionId: params.execution.id,
+        reportId: params.recoveryReportId,
+        minutes,
+      },
+      dedupeKey: `terminal:${params.execution.id}`,
+      createdAt,
+    },
+    params.txClient
+  )
+}
+
+export async function produceChildReportNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  report: {
+    id: string
+    status: string
+    summary?: string | null
+    title?: string | null
+  }
+  timestamp?: bigint
+  txClient?: Prisma.TransactionClient
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  const reportSummary = params.report.summary || params.report.title || ''
+  const text = `filed a ${params.report.status} report ${params.report.id}: ${reportSummary}`
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice(
+    {
+      id: generateId('executionNotice'),
+      tenantId: params.tenantId,
+      recipientExecutionId: parentExecutionId,
+      subjectExecutionId: params.execution.id,
+      kind: 'child.report',
+      summary,
+      payload: {
+        childExecutionId: params.execution.id,
+        reportId: params.report.id,
+        status: params.report.status,
+      },
+      dedupeKey: `report:${params.report.id}`,
+      createdAt,
+    },
+    params.txClient
+  )
+}
+
+export async function produceChildQuestionNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  request: {
+    id: string
+    capability: string
+    reason: string
+  }
+  issueKey: string
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  const text = `requests ${params.request.capability} on ${params.issueKey}: ${params.request.reason}. Grant it with access_grant or decline.`
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: params.execution.id,
+    kind: 'child.question',
+    summary,
+    payload: {
+      childExecutionId: params.execution.id,
+      requestId: params.request.id,
+      capability: params.request.capability,
+      issueKey: params.issueKey,
+      reason: params.request.reason,
+    },
+    dedupeKey: `question:${params.request.id}`,
+    createdAt,
+  })
+}
+
+export async function produceChildUnconfirmedNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  minutes?: number
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  const minutes = params.minutes ?? 4
+  const text = `has not connected to 876 after ${minutes} min. It may be working without 876 tools; check delegation_status before relying on it.`
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: params.execution.id,
+    kind: 'child.unconfirmed',
+    summary,
+    payload: {
+      childExecutionId: params.execution.id,
+      minutes,
+    },
+    dedupeKey: `unconfirmed:${params.execution.id}`,
+    createdAt,
+  })
+}
+
+export async function produceScopeViolationNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  scopeViolations: string[]
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId || params.scopeViolations.length === 0) return null
+
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+
+  const paths = params.scopeViolations.slice(0, 3).join(', ')
+  const remaining = params.scopeViolations.length - 3
+  const suffix = remaining > 0 ? ` (+${remaining} more)` : ''
+  const text = `changed files outside its scope: ${paths}${suffix}. Nothing was reverted; review them before accepting.`
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: params.execution.id,
+    kind: 'scope.violation',
+    summary,
+    payload: {
+      childExecutionId: params.execution.id,
+      scopeViolations: params.scopeViolations,
+    },
+    dedupeKey: `scope:${params.execution.id}`,
+    createdAt,
+  })
+}
+
+export async function produceRouteHealthNotices(params: {
+  tenantId: string
+  scopeKey: string
+  harnessKey: string
+  account?: string | null
+  model?: string | null
+  status: 'suspended' | 'healthy'
+  reason?: string | null
+  resetAt?: bigint | null
+  timestamp?: bigint
+}): Promise<number> {
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+  const recipients = await repository.findOpenParentExecutionIds({
+    tenantId: params.tenantId,
+    sinceCreatedAt: createdAt - 86400n,
+    limit: 50,
+  })
+
+  if (recipients.length === 0) return 0
+
+  const subject = buildRouteSubject(params.scopeKey)
+  let text = ''
+  if (params.status === 'healthy') {
+    text = 'available again.'
+  } else {
+    const reasonText = params.reason ? `${params.reason}` : 'quota reached'
+    const resetTime = formatResetTime(params.resetAt)
+    if (resetTime) {
+      text = `suspended until ${resetTime} (${reasonText}). New delegations skip it; delegate without a target for the next healthy route, and tell the user.`
+    } else {
+      text = `suspended (${reasonText}). New delegations skip it; delegate without a target for the next healthy route, and tell the user.`
+    }
+  }
+
+  const summary = `${subject}: ${text}`.slice(0, 300)
+  const kind =
+    params.status === 'suspended' ? 'route.suspended' : 'route.restored'
+  const resetAtKey = params.resetAt != null ? params.resetAt.toString() : 'none'
+
+  let createdCount = 0
+  for (const recipientId of recipients) {
+    const notice = await repository.createExecutionNotice({
+      id: generateId('executionNotice'),
+      tenantId: params.tenantId,
+      recipientExecutionId: recipientId,
+      subjectExecutionId: null,
+      kind,
+      summary,
+      payload: {
+        scopeKey: params.scopeKey,
+        harnessKey: params.harnessKey,
+        account: params.account ?? null,
+        model: params.model ?? null,
+        status: params.status,
+        reason: params.reason ?? null,
+        resetAt:
+          params.resetAt != null ? fromDbUnixSeconds(params.resetAt) : null,
+      },
+      dedupeKey: `route:${params.scopeKey}:${params.status}:${resetAtKey}:${recipientId}`,
+      createdAt,
+    })
+    if (notice) createdCount++
+  }
+
+  return createdCount
+}
+
+export async function listExecutionNotices(
+  organizationId: string,
+  executionId: string,
+  query: ListNoticesQuery = {},
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<ExecutionNotice[]>> {
+  if (
+    callerPrincipal &&
+    callerPrincipal.executionId &&
+    callerPrincipal.executionId !== executionId
+  ) {
+    return { data: null, error: getError('projects/forbidden') }
+  }
+
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+
+  const execution = await repository.retrieveExecution(
+    tenant.data.id,
+    executionId
+  )
+  if (!execution) {
+    return { data: null, error: getError('projects/execution-not-found') }
+  }
+
+  const unseenOnly =
+    query.unseen === true ||
+    query.unseen === 1 ||
+    query.unseen === '1' ||
+    query.unseen === 'true'
+
+  const rows = await repository.listExecutionNotices({
+    tenantId: tenant.data.id,
+    recipientExecutionId: executionId,
+    unseen: unseenOnly,
+    limit: query.limit ?? 20,
+  })
+
+  return {
+    data: rows.map(serializeExecutionNotice),
+    error: null,
+  }
+}
+
+export async function markExecutionNoticesSeen(
+  organizationId: string,
+  executionId: string,
+  ids: string[],
+  callerPrincipal?: DelegationCallerPrincipal | null
+): Promise<ServiceResult<{ seen: string[]; count: number }>> {
+  if (
+    callerPrincipal &&
+    callerPrincipal.executionId &&
+    callerPrincipal.executionId !== executionId
+  ) {
+    return { data: null, error: getError('projects/forbidden') }
+  }
+
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+
+  const execution = await repository.retrieveExecution(
+    tenant.data.id,
+    executionId
+  )
+  if (!execution) {
+    return { data: null, error: getError('projects/execution-not-found') }
+  }
+
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  const result = await repository.markExecutionNoticesSeen({
+    tenantId: tenant.data.id,
+    recipientExecutionId: executionId,
+    ids,
+    seenAt: timestamp,
+  })
+
+  return { data: result, error: null }
+}

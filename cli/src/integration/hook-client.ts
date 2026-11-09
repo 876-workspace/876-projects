@@ -3,6 +3,7 @@ import {
   createProjectsServiceCredential,
 } from '@876/projects'
 import type { AgentActivityInput } from '@876/projects/agent-activity'
+import type { ExecutionNotice } from '@876/projects/notices'
 import type { AgentSessionParentInput } from '@876/projects'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -48,6 +49,14 @@ export interface HookSessionApi {
   ): Promise<void>
   /** Open worker children of a parent session, with start time (ms). */
   listWorkers(parentId: string): Promise<{ id: string; startedAt: number }[]>
+  /** Unseen notices for an execution, oldest first (the API fallback to the daemon). */
+  unseenNotices(id: string, timeoutMs: number): Promise<ExecutionNotice[]>
+  /** Marks notices seen; returns the ids the API confirmed. */
+  markNoticesSeen(
+    id: string,
+    ids: string[],
+    timeoutMs: number
+  ): Promise<string[]>
   /** Returns false when the session is already ended (or unknown). */
   isOpen(id: string): Promise<boolean>
   end(
@@ -164,6 +173,25 @@ export function createHookClient(
             c.identity.role === 'worker'
         )
         .map((c) => ({ id: c.id, startedAt: Date.parse(c.startedAt) }))
+    },
+    async unseenNotices(id, timeoutMs) {
+      return unwrap(
+        await projectsFor(id).delivery.executions.notices.list(org, id, {
+          unseen: true,
+          limit: 20,
+          signal: AbortSignal.timeout(timeoutMs),
+        })
+      ).data
+    },
+    async markNoticesSeen(id, ids, timeoutMs) {
+      return unwrap(
+        await projectsFor(id).delivery.executions.notices.seen(
+          org,
+          id,
+          { ids },
+          { signal: AbortSignal.timeout(timeoutMs) }
+        )
+      ).seen
     },
     async isOpen(id) {
       const result = await projects.agentSessions.retrieve(org, id, options())

@@ -229,3 +229,27 @@ bundled defaults.` It never reports an update it did not observe, and a cached
   organization. Guidance cannot change tool schemas, permissions or authorization.
 
 Implementation: `mcp/src/live-guidance.ts`, wired in `mcp/src/server.ts`.
+
+### Orchestrator notices
+
+An orchestrator learns about child and route transitions at its next action. The API
+records an `ExecutionNotice` for the orchestrator's Execution when a child connects, exits,
+is lost, files a report, asks for access, goes outside its scope or fails to confirm
+startup, and when a route is suspended or restored (`GET
+/delivery/executions/:id/notices?unseen=1`, `POST .../notices/seen`).
+
+- **MCP.** The next tool result of a session with a current Execution gets one block, `876
+notices:` with at most five lines and a `(+n more: call delegation_status)` line. The check
+  runs at most every 15 seconds, and always after `delegate*`, `orchestration_status` and `session*`
+  calls. Errors and the tool's own output are never changed.
+- **Claude Code hooks.** A session that delegates (open sub-agents, or a delegation in the last
+  24 hours) gets the same block as `additionalContext` after tool calls and with the next user
+  prompt. At `Stop` it gets the Stop lead line and the terminal notices once, so the turn continues
+  a single time. Gemini CLI and Cursor get the block after tool calls; other harnesses rely on MCP.
+  Coverage by harness: `docs/architecture/harness-capture-contracts.md`.
+- **Exactly once.** A notice is shown by whichever path marks it seen first; hooks show it only when
+  their `seen` call claimed it. Hooks ask the local daemon (`notices.unseen`, 10 s cache) first and the
+  API second, within 1.5 seconds, and fail open.
+
+Implementation: `mcp/src/notice-appender.ts`, `cli/src/integration/hook-notices.ts`,
+`cli/src/daemon/notices.ts`.

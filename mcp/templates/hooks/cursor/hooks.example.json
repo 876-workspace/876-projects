@@ -18,6 +18,10 @@
         "command": "eight76 hook cursor postToolUse",
         "timeout": 10,
         "matcher": "TodoWrite|MCP:.*session_start"
+      },
+      {
+        "command": "eight76 hook cursor postToolUseNotices",
+        "timeout": 10
       }
     ],
     "subagentStart": [

@@ -113,6 +113,9 @@ export function formatDelegationStatusLines(child: DelegationStatus): string {
     nextStepStr = `fix environment: ${child.latestTerminalReason ?? 'unknown'}`
   } else if (child.isSyntheticReport) {
     nextStepStr = 'review recovery report and diff'
+  } else if (child.latestTerminalReason?.includes('resets')) {
+    const match = child.latestTerminalReason.match(/resets\s+([^,)]+)/)
+    nextStepStr = `re-delegate after ${match ? match[1].trim() : 'reset'}`
   } else if (child.reportStatus === 'final' || child.reportId) {
     nextStepStr = 'review report'
   }

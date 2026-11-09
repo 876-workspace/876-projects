@@ -19,6 +19,7 @@ import type {
   UpsertRouteHealthBody,
 } from './delivery.schemas.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+import { produceRouteHealthNotices } from './delivery.notice-service.js'
 
 export function serializeRouteHealth(
   row: repository.AgentRouteHealthRow
@@ -116,6 +117,11 @@ export async function upsertRouteHealth(
   const detail =
     body.detail !== undefined ? sanitizeRouteHealthDetail(body.detail) : null
 
+  const existing = await repository.findRouteHealthByScopeKey(
+    tenantId,
+    scope.scopeKey
+  )
+
   const row = await repository.upsertRouteHealth({
     id: generateId('agentRouteHealth'),
     tenantId,
@@ -134,6 +140,20 @@ export async function upsertRouteHealth(
     preserveReason: body.status === 'healthy' && body.reason === undefined,
     preserveDetail: body.status === 'healthy' && body.detail === undefined,
   })
+
+  if (!existing || existing.status !== body.status) {
+    await produceRouteHealthNotices({
+      tenantId,
+      scopeKey: scope.scopeKey,
+      harnessKey: scope.harnessKey,
+      account: scope.account,
+      model: scope.model,
+      status: body.status,
+      reason: row.reason,
+      resetAt: row.resetAt,
+      timestamp,
+    })
+  }
 
   return { data: serializeRouteHealth(row), error: null }
 }

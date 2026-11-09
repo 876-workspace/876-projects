@@ -34,6 +34,7 @@ export default defineConfig({
       'src/modules/delivery/__tests__/delivery.reports.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.agent-delegation-lifecycle.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.managed-delegations.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.notices.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

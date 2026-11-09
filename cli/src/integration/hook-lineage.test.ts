@@ -26,6 +26,8 @@ async function setup() {
     update: vi.fn(async () => {}),
     end: vi.fn(async () => {}),
     isOpen: async () => true,
+    unseenNotices: async () => [],
+    markNoticesSeen: async () => [],
     listWorkers: async () => [],
     connected: vi.fn(async () => {}),
     recover: vi.fn(async () => {}),
@@ -79,6 +81,9 @@ it('writes the env assignment once, registers locally, attaches and recovers at 
   expect(
     (await readState(deps.homeDir, 'parent'))?.launches?.[0]?.matched
   ).toBe(true)
+  expect(
+    (await readState(deps.homeDir, 'parent'))?.delegating?.until
+  ).toBeGreaterThan(Date.now())
   await runHook('claude-code', 'SessionEnd', '{"session_id":"child"}', deps)
   expect(deps.api.recover).toHaveBeenCalledWith('agex_child', deps.homeDir)
   expect(deps.api.end).toHaveBeenCalled()
@@ -104,6 +109,9 @@ it('records delegate intents without network calls or hook output', async () => 
     deps
   )
   expect(output).toBe('')
+  expect(
+    (await readState(deps.homeDir, 'parent'))?.delegating?.until
+  ).toBeGreaterThan(Date.now())
   expect((await readState(deps.homeDir, 'parent'))?.launches).toEqual([
     {
       kind: 'delegate',

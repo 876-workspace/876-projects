@@ -13,6 +13,9 @@ const { repository, shared } = vi.hoisted(() => ({
     retrieveExecution: vi.fn(),
     upsertRouteHealth: vi.fn(),
     listRouteHealth: vi.fn(),
+    findRouteHealthByScopeKey: vi.fn(),
+    findOpenParentExecutionIds: vi.fn(),
+    createExecutionNotice: vi.fn(),
   },
   shared: {
     resolveEnabledTenant: vi.fn(),
@@ -71,6 +74,9 @@ describe('delivery.route-health-service and HTTP routes', () => {
       runId: 'run_1',
       status: 'running',
     })
+    repository.findRouteHealthByScopeKey.mockResolvedValue(null)
+    repository.findOpenParentExecutionIds.mockResolvedValue([])
+    repository.createExecutionNotice.mockResolvedValue(null)
     setServiceAuthenticatorForTests(
       createFakeServiceAuthenticator({
         platform: fakePrincipal({ scopes: ['projects.platform.manage'] }),

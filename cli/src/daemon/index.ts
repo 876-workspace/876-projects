@@ -16,6 +16,7 @@ import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
+import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
@@ -107,6 +108,7 @@ export async function runDaemon(
   await outbox.load()
   const delegationApi = async () =>
     options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const noticesCache = createDaemonNoticesCache(delegationApi)
   const delegationContext = (api: DelegationApi) => ({
     api,
     engine: running,
@@ -201,6 +203,22 @@ export async function runDaemon(
         timeoutMs: clampWait(params.timeoutMs),
       }),
     }),
+    'notices.unseen': async (params) => {
+      if (!params.executionId)
+        throw new RequestError(
+          'bad-request',
+          'notices.unseen needs executionId.'
+        )
+      return noticesCache.unseen(params.executionId)
+    },
+    'notices.seen': async (params) => {
+      if (!params.executionId || !Array.isArray(params.ids))
+        throw new RequestError(
+          'bad-request',
+          'notices.seen needs executionId and ids.'
+        )
+      return noticesCache.seen(params.executionId, params.ids)
+    },
     shutdown: async () => {
       setImmediate(() => void stop())
       return { stopping: true }

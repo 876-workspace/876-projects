@@ -295,6 +295,21 @@ async function authorizeGrantedWorkerRequest(
         allowed('execution.delegate')) &&
       input.params?.executionId === grant.executionId
     )
+  if (route === 'GET /delivery/executions/:executionId/notices')
+    return (
+      (orchestrator ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'POST /delivery/executions/:executionId/notices/seen')
+    return (
+      (orchestrator ||
+        allowed('execution.self.write') ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
   if (route === 'GET /delivery/route-health')
     return (
       allowed('projects.read') ||

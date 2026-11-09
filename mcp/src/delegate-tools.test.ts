@@ -343,9 +343,60 @@ describe('MCP delegate tools', () => {
             isSyntheticReport: false,
             hasPendingQuestion: false,
           },
+          {
+            taskId: 'agex_child_3',
+            executionId: 'agex_child_3',
+            briefId: 'brief_3',
+            runId: 'run_1',
+            status: 'failed',
+            workState: 'done',
+            profile: 'codex-mini',
+            summary: 'Process lost',
+            reportId: 'rpt_synth',
+            reportStatus: 'partial',
+            isSyntheticReport: true,
+            hasPendingQuestion: false,
+          },
+          {
+            taskId: 'agex_child_4',
+            executionId: 'agex_child_4',
+            briefId: 'brief_4',
+            runId: 'run_1',
+            status: 'failed',
+            workState: 'done',
+            profile: 'claude-sonnet',
+            summary: 'Route limit hit',
+            latestTerminalReason: 'quota reached, resets 22:35 UTC',
+            hasPendingQuestion: false,
+          },
+          {
+            taskId: 'agex_child_5',
+            executionId: 'agex_child_5',
+            briefId: 'brief_5',
+            runId: 'run_1',
+            status: 'running',
+            workState: 'waiting',
+            profile: 'claude-sonnet',
+            summary: 'Waiting on approval',
+            hasPendingQuestion: true,
+          },
+          {
+            taskId: 'agex_child_6',
+            executionId: 'agex_child_6',
+            briefId: 'brief_6',
+            runId: 'run_1',
+            status: 'completed',
+            workState: 'done',
+            profile: 'claude-sonnet',
+            summary: 'Accepted work',
+            accepted: true,
+            reportId: 'rpt_ok',
+            reportStatus: 'final',
+            hasPendingQuestion: false,
+          },
         ],
         has_more: false,
-        total_count: 2,
+        total_count: 6,
       },
       error: null,
     } as never)
@@ -397,6 +448,22 @@ describe('MCP delegate tools', () => {
       )
       expect(content.text).toContain(
         'report: rpt_99 (final)   review: not reviewed   next: review report'
+      )
+
+      expect(content.text).toContain(
+        'report: rpt_synth (partial, synthetic)   review: not reviewed   next: review recovery report and diff'
+      )
+
+      expect(content.text).toContain(
+        'report: none   review: not reviewed   next: re-delegate after 22:35 UTC'
+      )
+
+      expect(content.text).toContain(
+        'report: none   review: not reviewed   next: answer question'
+      )
+
+      expect(content.text).toContain(
+        'report: rpt_ok (final)   review: accepted   next: none'
       )
     } finally {
       await client.close()

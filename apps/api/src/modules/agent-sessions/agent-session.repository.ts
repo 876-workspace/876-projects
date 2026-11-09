@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { sessionInclude } from './agent-session.mapper.js'
+import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.
@@ -292,6 +293,7 @@ export async function reconcile(
       where: lostBinding,
       include: {
         runtimeBinding: true,
+        brief: { select: { key: true } },
         reports: {
           orderBy: [{ sequence: 'desc' }],
           select: {
@@ -344,9 +346,15 @@ export async function reconcile(
           terminationReason: lostReason,
         },
       })
+      let recoveryReportId =
+        candidate.reports.find(
+          (r) => r.kind === 'recovery' || r.status === 'final'
+        )?.id ?? ''
       if (!hasFinalOrRecovery && tx.executionReport) {
         const sourceRef = `server:recovery:${candidate.id}`
         const nextSequence = (candidate.reports[0]?.sequence ?? 0) + 1
+        const newReportId = generateId('executionReport')
+        recoveryReportId = newReportId
         await tx.executionReport.upsert({
           where: {
             executionId_sourceRef: {
@@ -355,7 +363,7 @@ export async function reconcile(
             },
           },
           create: {
-            id: generateId('executionReport'),
+            id: newReportId,
             tenantId,
             executionId: candidate.id,
             sequence: nextSequence,
@@ -371,6 +379,16 @@ export async function reconcile(
             updatedAt: timestamp,
           },
           update: {},
+        })
+      }
+      if (candidate.parentExecutionId) {
+        await produceChildLostNotice({
+          tenantId,
+          execution: candidate,
+          recoveryReportId,
+          minutes: 10,
+          timestamp,
+          txClient: tx,
         })
       }
     }

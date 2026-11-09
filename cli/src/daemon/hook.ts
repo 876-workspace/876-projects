@@ -1,5 +1,7 @@
 import { dirname, join } from 'node:path'
 
+import type { ExecutionNotice } from '@876/projects/notices'
+
 import {
   createDaemonClient,
   daemonPaths,
@@ -74,4 +76,48 @@ export async function daemonWatchesPid(
       ),
     false
   )
+}
+
+/**
+ * Unseen notices from the daemon's cache. Null when the daemon is off or
+ * unreachable, so the caller can ask the API instead.
+ */
+export async function daemonUnseenNotices(
+  input: { homeDir: string; env: Record<string, string | undefined> },
+  executionId: string,
+  timeoutMs: number
+): Promise<ExecutionNotice[] | null> {
+  const env = withProcessEnv(input.env)
+  if (env.PROJECTS_DAEMON === 'off') return null
+  try {
+    const { notices } = await clientFor(input.homeDir, env).call(
+      'notices.unseen',
+      { executionId },
+      timeoutMs
+    )
+    return notices
+  } catch {
+    return null
+  }
+}
+
+/** Ids the daemon confirmed seen; null when the daemon is off or unreachable. */
+export async function daemonMarkNoticesSeen(
+  input: { homeDir: string; env: Record<string, string | undefined> },
+  executionId: string,
+  ids: string[],
+  timeoutMs: number
+): Promise<string[] | null> {
+  const env = withProcessEnv(input.env)
+  if (env.PROJECTS_DAEMON === 'off') return null
+  try {
+    const { seen } = await clientFor(input.homeDir, env).call(
+      'notices.seen',
+      { executionId, ids },
+      timeoutMs
+    )
+    return seen
+  } catch {
+    return null
+  }
 }

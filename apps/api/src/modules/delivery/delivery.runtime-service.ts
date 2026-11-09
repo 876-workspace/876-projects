@@ -6,6 +6,12 @@ import { getError } from '../../http/errors.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  produceChildConnectedNotice,
+  produceChildExitedNotice,
+  produceChildUnconfirmedNotice,
+  produceScopeViolationNotice,
+} from './delivery.notice-service.js'
 import type {
   BindDelegationRuntimeBody,
   UpdateDelegationRuntimeBody,
@@ -227,5 +233,60 @@ export async function updateDelegationRuntime(
         description: `Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
       }),
     }
+  if (execution.parentExecutionId) {
+    const execContext =
+      (await repository.retrieveExecutionWithContext(
+        tenant.data.id,
+        executionId
+      )) ?? execution
+
+    if (input.runtimeStatus === 'connected') {
+      await produceChildConnectedNotice({
+        tenantId: tenant.data.id,
+        execution: execContext,
+        timestamp,
+      })
+    }
+    if (
+      input.runtimeStatus &&
+      ['exited', 'startup_failed', 'cancelled'].includes(input.runtimeStatus)
+    ) {
+      const latestReport = await repository.retrieveLatestReport(
+        tenant.data.id,
+        executionId
+      )
+      await produceChildExitedNotice({
+        tenantId: tenant.data.id,
+        execution: execContext,
+        status: input.runtimeStatus as
+          'exited' | 'startup_failed' | 'cancelled',
+        causeText:
+          terminationReason ?? input.endReason ?? input.terminationReason,
+        reasonText: input.endDetail ?? input.endReason,
+        report: latestReport,
+        timestamp,
+      })
+    }
+    if (
+      input.metadata &&
+      typeof input.metadata === 'object' &&
+      !Array.isArray(input.metadata) &&
+      (input.metadata as Record<string, unknown>).startupUnconfirmed === true
+    ) {
+      await produceChildUnconfirmedNotice({
+        tenantId: tenant.data.id,
+        execution: execContext,
+        timestamp,
+      })
+    }
+    if (input.scopeViolations && input.scopeViolations.length > 0) {
+      await produceScopeViolationNotice({
+        tenantId: tenant.data.id,
+        execution: execContext,
+        scopeViolations: input.scopeViolations,
+        timestamp,
+      })
+    }
+  }
   return { data: { updated: true }, error: null }
 }
