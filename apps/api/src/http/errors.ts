@@ -464,6 +464,10 @@ export const PROJECTS_ERRORS = {
       'Brief {briefKey} is closed. Create a new Brief if the assignment changed, or reopen this one.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/capability-unavailable': {
+    message: '{capability} is not available in this edition of 876 Projects.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/execution-parent-cycle': {
     message: 'Execution parent relationships cannot contain cycles.',
     httpStatus: 422 as HttpStatusCode,

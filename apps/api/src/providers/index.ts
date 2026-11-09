@@ -12,6 +12,7 @@ import type {
   StorageProvider,
   BillingProvider,
   TimeProvider,
+  RuntimeFeaturesProvider,
 } from '@876/projects/providers'
 import type { WorkProvider } from './work/types.js'
 import {
@@ -26,6 +27,7 @@ import { storageS3 } from './storage/s3.js'
 import { billingLocal } from './billing/local.js'
 import { workLocal } from './work/local.js'
 import { timeLocal } from './time/local.js'
+import { runtimeFeaturesLocal } from './runtime-features/local.js'
 
 type ProviderMap = {
   identity: IdentityProvider
@@ -35,6 +37,7 @@ type ProviderMap = {
   billing: BillingProvider
   work: WorkProvider
   time: TimeProvider
+  runtimeFeatures: RuntimeFeaturesProvider
 }
 type Key = keyof ProviderMap
 type Override = Partial<ProviderMap>
@@ -47,6 +50,7 @@ const locals = (): ProviderMap => ({
   billing: billingLocal,
   work: workLocal,
   time: timeLocal,
+  runtimeFeatures: runtimeFeaturesLocal,
 })
 let overrides: Override = {}
 const resolved = new Map<Key, ProviderMap[Key]>()
@@ -109,6 +113,9 @@ export const providers = {
   },
   get time() {
     return get('time')
+  },
+  get runtimeFeatures() {
+    return get('runtimeFeatures')
   },
 }
 

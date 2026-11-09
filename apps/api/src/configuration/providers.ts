@@ -10,6 +10,7 @@ type ProviderKey =
   | 'billing'
   | 'work'
   | 'time'
+  | 'runtimeFeatures'
 /** Storage also supports any S3-compatible service (`s3`). */
 export type ProviderSelections = Record<
   Exclude<ProviderKey, 'storage'>,
@@ -23,6 +24,7 @@ const selectors = {
   billing: 'BILLING_PROVIDER',
   work: 'WORK_PROVIDER',
   time: 'TIME_PROVIDER',
+  runtimeFeatures: 'RUNTIME_FEATURES_PROVIDER',
 } as const
 type Environment = Record<string, string | undefined>
 let selection: ProviderSelections | undefined

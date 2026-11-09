@@ -358,6 +358,12 @@
       "import": "./dist/delivery-brief.js",
       "default": "./dist/delivery-brief.js"
     },
+    "./delivery-capabilities": {
+      "projects-source": "./src/delivery-capabilities.ts",
+      "types": "./dist/delivery-capabilities.d.ts",
+      "import": "./dist/delivery-capabilities.js",
+      "default": "./dist/delivery-capabilities.js"
+    },
     "./delivery-catalog": {
       "projects-source": "./src/delivery-catalog.ts",
       "types": "./dist/delivery-catalog.d.ts",

@@ -75,9 +75,10 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(195)
+    expect(toolsRes.tools.length).toBe(196)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
+        'runtime_capabilities_get',
         'delegate',
         'delegation_status',
         'delegation_wait',
@@ -504,8 +505,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(195)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(195)
+    expect(toolsRes.tools.length).toBe(196)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(196)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

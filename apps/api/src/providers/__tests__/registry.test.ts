@@ -61,6 +61,7 @@ describe('provider registry', () => {
       'BILLING',
       'WORK',
       'TIME',
+      'RUNTIME_FEATURES',
     ])
       vi.stubEnv(`${key}_PROVIDER`, 'local')
     expect(providers.identity.verifySessionToken).toBeTypeOf('function')
@@ -73,10 +74,36 @@ describe('provider registry', () => {
     )
     expect(providers.work.workClient().events.create).toBeTypeOf('function')
     expect(providers.time.kind).toBe('local')
+    expect(providers.runtimeFeatures.getCapabilities).toBeTypeOf('function')
     setProvidersForTest()
     vi.stubEnv('STORAGE_PROVIDER', 'disk')
     expect(providers.storage.createClient().files.retrieve).toBeTypeOf(
       'function'
     )
+  })
+
+  it('defaults runtimeFeatures to all off and allows test override', async () => {
+    const caps = await providers.runtimeFeatures.getCapabilities('org_1')
+    expect(caps).toEqual({
+      transcriptUpload: false,
+      remoteContinue: false,
+      cloudRunners: false,
+      traceRetentionDays: null,
+    })
+    setProvidersForTest({
+      runtimeFeatures: {
+        async getCapabilities() {
+          return {
+            transcriptUpload: true,
+            remoteContinue: true,
+            cloudRunners: true,
+            traceRetentionDays: 90,
+          }
+        },
+      },
+    })
+    const overridden = await providers.runtimeFeatures.getCapabilities('org_1')
+    expect(overridden.transcriptUpload).toBe(true)
+    expect(overridden.traceRetentionDays).toBe(90)
   })
 })

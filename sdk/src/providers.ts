@@ -20,4 +20,5 @@ export type {
   BillingProvider,
   WorkProvider,
   TimeProvider,
+  RuntimeFeaturesProvider,
 } from './types/providers.js'

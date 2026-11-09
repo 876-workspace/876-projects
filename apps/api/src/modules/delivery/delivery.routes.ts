@@ -59,6 +59,12 @@ export function createDeliveryRouter(): Router {
   )
 
   router.get(
+    '/delivery/runtime-capabilities',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getRuntimeCapabilities
+  )
+
+  router.get(
     '/delivery/module-state',
     [requireInternalKey, requireModules('projects')],
     controller.getModuleState

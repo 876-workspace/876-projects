@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   createReadUrl: vi.fn(),
   deleteFile: vi.fn(),
+  createUpload: vi.fn(),
+  completeUpload: vi.fn(),
   findRun: vi.fn(),
   findSession: vi.fn(),
   findExecution: vi.fn(),
@@ -84,10 +86,24 @@ beforeEach(() => {
           createReadUrl: mocks.createReadUrl,
           delete: mocks.deleteFile,
         },
+        uploads: {
+          create: mocks.createUpload,
+          complete: mocks.completeUpload,
+        },
       }),
     } as never,
   })
   vi.clearAllMocks()
+  mocks.createUpload.mockResolvedValue({
+    data: {
+      id: 'upl_1',
+      file_id: 'file_1',
+      upload_url: 'https://storage.example.test/upload',
+      method: 'PUT',
+      headers: {},
+    },
+    error: null,
+  })
   mocks.resolveEnabledTenant.mockResolvedValue({
     data: { id: 'tenant_1' },
     error: null,
@@ -363,5 +379,84 @@ describe('session transcript Run segments', () => {
         endedAt: 1_800_000_010n,
       })
     )
+  })
+
+  it('rejects transcript upload with projects/capability-unavailable when transcriptUpload is false', async () => {
+    vi.mocked(ensurePolicy).mockResolvedValue({
+      transcriptCapture: 'redacted',
+      traceCapture: 'off',
+      captureMainAgent: true,
+      captureSubagents: true,
+      captureToolPayloads: false,
+    } as never)
+
+    const result = await initializeCapture('org_1', {
+      kind: 'transcript',
+      harnessSessionId: 'har_1',
+      runId: 'imprun_1',
+      scope: 'main',
+      idempotencyKey: 'chunk:0',
+      chunkIndex: 0,
+      format: 'jsonl',
+      mimeType: 'application/x-ndjson',
+      byteSize: 1024,
+      contentSha256: 'abc123sha',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/capability-unavailable')
+    expect(mocks.createUpload).not.toHaveBeenCalled()
+  })
+
+  it('allows transcript upload when a fake hosted provider enables transcriptUpload', async () => {
+    setProvidersForTest({
+      storage: {
+        createClient: () => ({
+          files: {
+            createReadUrl: mocks.createReadUrl,
+            delete: mocks.deleteFile,
+          },
+          uploads: {
+            create: mocks.createUpload,
+            complete: mocks.completeUpload,
+          },
+        }),
+      } as never,
+      runtimeFeatures: {
+        async getCapabilities() {
+          return {
+            transcriptUpload: true,
+            remoteContinue: true,
+            cloudRunners: true,
+            traceRetentionDays: 30,
+          }
+        },
+      },
+    })
+
+    vi.mocked(ensurePolicy).mockResolvedValue({
+      transcriptCapture: 'redacted',
+      traceCapture: 'off',
+      captureMainAgent: true,
+      captureSubagents: true,
+      captureToolPayloads: false,
+    } as never)
+
+    const result = await initializeCapture('org_1', {
+      kind: 'transcript',
+      harnessSessionId: 'har_1',
+      runId: 'imprun_1',
+      scope: 'main',
+      idempotencyKey: 'chunk:0',
+      chunkIndex: 0,
+      format: 'jsonl',
+      mimeType: 'application/x-ndjson',
+      byteSize: 1024,
+      contentSha256: 'abc123sha',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('uploading')
+    expect(mocks.createUpload).toHaveBeenCalled()
   })
 })

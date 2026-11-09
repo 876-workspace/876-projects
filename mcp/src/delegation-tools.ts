@@ -108,4 +108,22 @@ export function registerDelegationTools(
           })
     })
   )
+  server.registerTool(
+    'runtime_capabilities_get',
+    {
+      description:
+        'Show which runtime features this 876 Projects edition offers: session transcript upload, remote continue and cloud runners.',
+      inputSchema: z.object({}),
+      outputSchema: z.object({}).passthrough(),
+      annotations: { ...annotations, readOnlyHint: true, idempotentHint: true },
+    },
+    withToolErrorBoundary(async () => {
+      const result = await client.delivery.runtimeCapabilities.retrieve(
+        config.organizationId
+      )
+      return result.error
+        ? toolError(result.error)
+        : toolSuccess('Runtime capabilities.', result.data)
+    })
+  )
 }

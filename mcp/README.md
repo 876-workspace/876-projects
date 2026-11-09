@@ -2,7 +2,7 @@
 
 The stdio MCP server exposes agent sessions, Progressive Docs and Projects tools.
 
-The default `agent` profile exposes 53 tools to support rich 876 usage (D16):
+The default `agent` profile exposes 54 tools to support rich 876 usage (D16):
 Goals (`goal_create`, `goal_update`, `goal_get`, `goals_list`), Issues
 (`issue_create`, `issue_update`, `issue_get`, `issues_list`, `issue_comment`),
 Plans (`plan_create`, `plan_update`, `plan_phase_create`, `issue_plan_upsert`),
@@ -10,10 +10,10 @@ Decisions (`decisions_create`, `decisions_update`), Runs (`runs_create`,
 `runs_update`, `run_steps_create`, `run_steps_update`), Briefs (`briefs_create`,
 `briefs_update`, `briefs_get`, `briefs_list`, `brief_context`), delegation
 (`delegate`, `delegation_status`, `delegation_wait`, `delegation_cancel`),
-Route Health (`route_health_list`), Execution Reports (`execution_report_submit`,
-`execution_report_get`, `execution_reports_list`), verification
-(`verification_create`), and Progressive Docs (`docs_check`, `docs_write`,
-`docs_init`). The `worker` profile provides a focused 21-tool surface for
+Route Health (`route_health_list`), Runtime Capabilities (`runtime_capabilities_get`),
+Execution Reports (`execution_report_submit`, `execution_report_get`,
+`execution_reports_list`), verification (`verification_create`), and Progressive Docs
+(`docs_check`, `docs_write`, `docs_init`). The `worker` profile provides a focused 21-tool surface for
 delegated workers to read assignments, record progress, file reports, and
 delegate subtasks. The `full` profile exposes all 150 tools, including git
 reconciliation and work authorization. The wrapper `876-projects-mcp` defaults

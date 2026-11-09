@@ -103,6 +103,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'Organization routing policy'
   ),
   route_health_list: read('projects.read', ['agent', 'orchestrator']),
+  runtime_capabilities_get: read('projects.read', ['agent', 'orchestrator']),
   delegate: withAgent(
     workerWriteUnscoped(
       'execution.delegate',

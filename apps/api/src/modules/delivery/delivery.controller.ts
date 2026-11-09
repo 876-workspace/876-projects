@@ -1,3 +1,4 @@
+import { providers } from '../../providers/index.js'
 import {
   decisionInboxQuerySchema,
   listProjectDecisions as listProjectDecisionsService,
@@ -1395,4 +1396,14 @@ export async function markExecutionNoticesSeen(req: Request, res: Response) {
       callerPrincipal
     )
   )
+}
+
+export async function getRuntimeCapabilities(req: Request, res: Response) {
+  const params = z
+    .object({ organizationId: z.string().min(1) })
+    .parse(req.params)
+  const capabilities = await providers.runtimeFeatures.getCapabilities(
+    params.organizationId
+  )
+  return sendProjectsResult(res, { data: capabilities, error: null })
 }

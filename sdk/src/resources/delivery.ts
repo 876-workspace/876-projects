@@ -147,6 +147,7 @@ import {
   type UpdateRunTaskInput,
   type UpdateRepositoryInput,
   type UpdateVerificationInput,
+  runtimeCapabilitiesSchema,
 } from '../types.js'
 
 function joinFilter(value: string | string[]): string {
@@ -1351,6 +1352,32 @@ export function createDeliveryResource(
   }
 
   return {
+    runtimeCapabilities: Object.assign(
+      (organizationId: string, options: RequestOptions = {}) => {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runtime-capabilities`,
+            signal: options.signal,
+          },
+          runtimeCapabilitiesSchema
+        )
+      },
+      {
+        retrieve(organizationId: string, options: RequestOptions = {}) {
+          return request(
+            runtime,
+            {
+              method: 'GET',
+              path: `${base(organizationId)}/runtime-capabilities`,
+              signal: options.signal,
+            },
+            runtimeCapabilitiesSchema
+          )
+        },
+      }
+    ),
     moduleState: {
       retrieve(organizationId: string, options: RequestOptions = {}) {
         return request(
