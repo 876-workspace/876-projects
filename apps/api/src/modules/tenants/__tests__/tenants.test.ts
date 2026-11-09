@@ -1,7 +1,9 @@
 import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { setProvidersForTest } from '../../../providers/index.js'
 
 const {
+  applyProfileMock,
   layoutsRepo,
   projectCustomFieldsRepo,
   repository,
@@ -18,6 +20,7 @@ const {
   ganttRepo,
   baselinesRepo,
 } = vi.hoisted(() => ({
+  applyProfileMock: vi.fn().mockResolvedValue({ applied: [], skipped: [] }),
   layoutsRepo: {
     listLayouts: vi.fn(),
     retrieveLayout: vi.fn(),
@@ -185,6 +188,9 @@ vi.mock(
   '../../custom-fields/project-custom-fields.repository.js',
   () => projectCustomFieldsRepo
 )
+vi.mock('../../preferences/preferences.service.js', () => ({
+  applyProfile: applyProfileMock,
+}))
 const service = await import('../tenants.service.js')
 const { serializeTenant } = await import('../tenants.serializers.js')
 const { createTenantsRouter } = await import('../tenants.routes.js')
@@ -240,6 +246,7 @@ async function requestJson(
 }
 
 beforeEach(() => {
+  setProvidersForTest()
   repository.ensureTriageProject.mockResolvedValue(existingTenantRow)
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
@@ -266,6 +273,7 @@ describe('tenants module', () => {
       createdAt: 1787767200,
       updatedAt: 1787767200,
     })
+    expect(applyProfileMock).toHaveBeenCalledWith('org_new', 'standard')
     expect(repository.retrieveByOrganization).toHaveBeenCalledWith('org_new')
     expect(repository.createWithTriageProject).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -309,6 +317,39 @@ describe('tenants module', () => {
     })
     expect(repository.createWithTriageProject).not.toHaveBeenCalled()
     expect(workStructureRepo.seedPreset).not.toHaveBeenCalled()
+  })
+
+  it('calls applyProfile with the provider profile and provider error does not fail creation', async () => {
+    repository.retrieveByOrganization.mockResolvedValue(null)
+    repository.createTenant.mockResolvedValue(createdTenantRow)
+
+    setProvidersForTest({
+      preferencePolicy: {
+        profileFor: vi.fn().mockResolvedValue('detailed-engineering'),
+        locks: vi.fn().mockResolvedValue([]),
+      },
+    })
+
+    const result = await service.ensure('org_with_profile')
+    expect(result.error).toBeNull()
+    expect(result.isNew).toBe(true)
+    expect(applyProfileMock).toHaveBeenCalledWith(
+      'org_with_profile',
+      'detailed-engineering'
+    )
+
+    setProvidersForTest({
+      preferencePolicy: {
+        profileFor: vi
+          .fn()
+          .mockRejectedValue(new Error('provider unavailable')),
+        locks: vi.fn().mockResolvedValue([]),
+      },
+    })
+
+    const resultErr = await service.ensure('org_provider_err')
+    expect(resultErr.error).toBeNull()
+    expect(resultErr.isNew).toBe(true)
   })
 
   it('ensure is idempotent — an existing tenant is returned unchanged and nothing is created', async () => {

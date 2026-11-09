@@ -3,6 +3,7 @@ import {
   preferenceDefinitions,
   findPreferenceDefinition,
   resolvePreference,
+  findPreferenceProfile,
   type PreferenceContext,
   type PreferenceDefinition,
   type PreferenceDeleteInput,
@@ -11,6 +12,7 @@ import {
 } from '@876/projects/preferences'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { getError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
 import { bumpGuidanceVersion } from '../guidance/guidance.repository.js'
 import * as repository from './preferences.repository.js'
 
@@ -281,4 +283,88 @@ export async function agentPreferences(
   } catch {
     return []
   }
+}
+
+export const serviceActor: PreferenceActor = {
+  userId: null,
+  permissions: [],
+  appId: null,
+}
+
+export async function applyProfile(
+  organizationId: string,
+  profileKey: string,
+  definitions: Definitions = preferenceDefinitions
+) {
+  const profile = findPreferenceProfile(profileKey)
+  if (!profile) {
+    return getError('projects/preference-profile-unknown', {
+      params: { profile: profileKey },
+      details: { profile: profileKey },
+    })
+  }
+
+  const applied: string[] = []
+  const skipped: string[] = []
+
+  for (const [key, value] of Object.entries(profile.values)) {
+    const definition = findPreferenceDefinition(key, definitions)
+    if (!definition) {
+      getLogger('preferences').warn('Unknown preference key in profile', {
+        profile: profileKey,
+        key,
+      })
+      skipped.push(key)
+      continue
+    }
+
+    const existing = await repository.listValues(organizationId, [key], {
+      excludeUserIdsOtherThan: null,
+    })
+    if (
+      existing.some(
+        (row) => row.key === key && row.scopeType === 'organization'
+      )
+    ) {
+      skipped.push(key)
+      continue
+    }
+
+    const result = await set(
+      organizationId,
+      key,
+      {
+        scopeType: 'organization',
+        scopeId: organizationId,
+        value,
+        expectedRevision: 0,
+      },
+      serviceActor,
+      definitions
+    )
+
+    if (
+      typeof result === 'object' &&
+      result !== null &&
+      'code' in result &&
+      result.code === 'projects/preference-revision-conflict'
+    ) {
+      skipped.push(key)
+    } else if (
+      typeof result === 'object' &&
+      result !== null &&
+      'code' in result
+    ) {
+      getLogger('preferences').warn('Failed to set profile preference', {
+        organizationId,
+        key,
+        error: result,
+      })
+      skipped.push(key)
+    } else {
+      applied.push(key)
+    }
+  }
+
+  return { applied, skipped }
 }

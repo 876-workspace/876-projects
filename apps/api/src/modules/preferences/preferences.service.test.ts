@@ -347,4 +347,47 @@ describe('preferences service', () => {
         true
       )
   })
+
+  describe('applyProfile', () => {
+    it('writes four organization rows for detailed-engineering; second run skips all four; unknown profile returns error', async () => {
+      const first = await service.applyProfile('o1', 'detailed-engineering')
+      expect(isError(first)).toBe(false)
+      expect(first).toEqual({
+        applied: [
+          'plans.detailLevel',
+          'briefs.detailLevel',
+          'reports.style',
+          'planning.repoStorage',
+        ],
+        skipped: [],
+      })
+      expect(store.filter((r) => r.scopeType === 'organization')).toHaveLength(
+        4
+      )
+
+      const second = await service.applyProfile('o1', 'detailed-engineering')
+      expect(second).toEqual({
+        applied: [],
+        skipped: [
+          'plans.detailLevel',
+          'briefs.detailLevel',
+          'reports.style',
+          'planning.repoStorage',
+        ],
+      })
+      expect(store.filter((r) => r.scopeType === 'organization')).toHaveLength(
+        4
+      )
+
+      const unknown = await service.applyProfile('o1', 'unknown-profile')
+      expect(isError(unknown) && unknown.code).toBe(
+        'projects/preference-profile-unknown'
+      )
+    })
+
+    it('standard profile returns empty applied and skipped', async () => {
+      const result = await service.applyProfile('o1', 'standard')
+      expect(result).toEqual({ applied: [], skipped: [] })
+    })
+  })
 })

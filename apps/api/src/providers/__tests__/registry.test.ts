@@ -62,6 +62,7 @@ describe('provider registry', () => {
       'WORK',
       'TIME',
       'RUNTIME_FEATURES',
+      'PREFERENCE_POLICY',
     ])
       vi.stubEnv(`${key}_PROVIDER`, 'local')
     expect(providers.identity.verifySessionToken).toBeTypeOf('function')
@@ -75,6 +76,7 @@ describe('provider registry', () => {
     expect(providers.work.workClient().events.create).toBeTypeOf('function')
     expect(providers.time.kind).toBe('local')
     expect(providers.runtimeFeatures.getCapabilities).toBeTypeOf('function')
+    expect(providers.preferencePolicy.profileFor).toBeTypeOf('function')
     setProvidersForTest()
     vi.stubEnv('STORAGE_PROVIDER', 'disk')
     expect(providers.storage.createClient().files.retrieve).toBeTypeOf(

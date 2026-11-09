@@ -1,6 +1,9 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { providers } from '../../providers/index.js'
+import { getLogger } from '../../platform/logger.js'
+import { applyProfile } from '../preferences/preferences.service.js'
 import { getWorkStructurePreset } from '../work-structure/presets.js'
 import { seedPreset as seedWorkStructurePreset } from '../work-structure/work-structure.service.js'
 import * as repository from './tenants.repository.js'
@@ -138,6 +141,17 @@ export async function ensure(
         organizationId,
         now,
       })
+    }
+
+    try {
+      const profile =
+        await providers.preferencePolicy.profileFor(organizationId)
+      await applyProfile(organizationId, profile)
+    } catch (error) {
+      getLogger('tenants').warn(
+        'Failed to apply preference profile for tenant',
+        { error, organizationId }
+      )
     }
 
     return {

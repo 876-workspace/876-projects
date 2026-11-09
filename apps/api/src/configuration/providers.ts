@@ -11,6 +11,7 @@ type ProviderKey =
   | 'work'
   | 'time'
   | 'runtimeFeatures'
+  | 'preferencePolicy'
 /** Storage also supports any S3-compatible service (`s3`). */
 export type ProviderSelections = Record<
   Exclude<ProviderKey, 'storage'>,
@@ -25,6 +26,7 @@ const selectors = {
   work: 'WORK_PROVIDER',
   time: 'TIME_PROVIDER',
   runtimeFeatures: 'RUNTIME_FEATURES_PROVIDER',
+  preferencePolicy: 'PREFERENCE_POLICY_PROVIDER',
 } as const
 type Environment = Record<string, string | undefined>
 let selection: ProviderSelections | undefined
