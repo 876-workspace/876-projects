@@ -13,6 +13,7 @@ import {
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import { issueDevelopmentLinksOutputSchema } from './schemas.js'
+import { clearGuidanceCaches } from './guidance-tools.js'
 
 describe('guidance protocol and populated contracts', () => {
   const directories: string[] = []
@@ -227,8 +228,93 @@ describe('guidance protocol and populated contracts', () => {
         arguments: { mode: 'catalog' },
       })
       expect(tool.isError).not.toBe(true)
-      expect((tool.content[0] as { text: string }).text).toContain(
+      expect((tool.content[0] as { text: string }).text).toBe(
         'preferences/phase-naming (gdrv_pref_1): Consistent phase titles'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+  it('starts guidance_resolve text with settings line when preferences is non-empty', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-preferences', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/guidance/version')) {
+        return new Response(
+          JSON.stringify({
+            data: { object: 'guidance-version', channel: 'stable', version: 1 },
+            error: null,
+          }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [
+              {
+                slug: 'preferences/phase-naming',
+                name: 'Phase naming',
+                description: 'Consistent phase titles',
+                kind: 'preference',
+                guidanceId: 'gdnc_pref_1',
+                revisionId: 'gdrv_pref_1',
+                revision: 1,
+                digest:
+                  'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+                enforcement: 'recommended',
+                card: {
+                  summary: 'Consistent phase titles',
+                  rules: ['Name plan phases Phase 1, Phase 2'],
+                },
+                scopeType: 'organization',
+                scopeId: 'org_test',
+                trustTier: 'organization',
+                fetchWith: 'guidance_get',
+              },
+            ],
+            optional: [],
+            preferences: [
+              {
+                key: 'planning.repoStorage',
+                value: 'ask',
+                source: 'project',
+                sourceScopeId: 'prj_1',
+                lockedBy: null,
+                revision: 1,
+                enforced: true,
+              },
+            ],
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    })
+    try {
+      const tool = await client.callTool({
+        name: 'guidance_resolve',
+        arguments: { mode: 'catalog' },
+      })
+      expect(tool.isError).not.toBe(true)
+      const text = (tool.content[0] as { text: string }).text
+      expect(text).toBe(
+        'Project settings: plans in repo: ask\npreferences/phase-naming (gdrv_pref_1): Consistent phase titles'
       )
     } finally {
       await client.close()

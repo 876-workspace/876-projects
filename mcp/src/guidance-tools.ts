@@ -28,6 +28,7 @@ import {
 import { GUIDANCE_CORE_VERSION } from './guidance-instructions.js'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { settingsLine } from './preference-tools.js'
 
 const resolutions = new Map<
   string,
@@ -158,10 +159,12 @@ export function registerGuidanceTools(
         input.mode === 'catalog' || result.required.length === 0
           ? [...result.required, ...result.recommended, ...result.optional]
           : result.required
+      const existingText = listed
+        .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
+        .join('\n')
+      const line = settingsLine(result.preferences ?? [], getFeatures())
       return toolSuccess(
-        listed
-          .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
-          .join('\n'),
+        [line, existingText].filter(Boolean).join('\n'),
         result
       )
     })

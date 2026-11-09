@@ -223,7 +223,7 @@ import {
   issuePlansUpsertSchema,
 } from './schemas.js'
 
-async function resolveProjectId(
+export async function resolveProjectId(
   client: ProjectsOperatorClient,
   organizationId: string,
   projectOrKey: string

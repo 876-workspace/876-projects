@@ -209,6 +209,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ai_catalog_harness_get: read('projects.read'),
   ai_catalog_runtime_options_get: read('projects.read'),
   ai_catalog_attribution_resolve: read('projects.read'),
+  preferences_resolve: read('projects.read', []),
   software_entities_list: read('software.read'),
   software_entity_get: read('software.read'),
   software_context: read('software.read'),

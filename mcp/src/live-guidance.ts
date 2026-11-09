@@ -23,6 +23,8 @@ export const updatedNotice = (slugs: string[]) =>
   slugs.length
     ? `Guidance updated: ${slugs.join(', ')}. Call guidance_get(<slug>) to read.`
     : 'Guidance updated. Call guidance_resolve to see what changed.'
+export const SETTINGS_UPDATED_NOTICE =
+  'Settings updated: call guidance_resolve to read them.'
 
 type ToolResult = {
   isError?: boolean
@@ -137,8 +139,10 @@ export function createLiveGuidance(
         .map((entry) => entry.slug)
       seen.clear()
       for (const entry of entries) seen.set(entry.slug, entry.digest)
-      if (changed.length)
-        noticePending.set(session ?? '-', updatedNotice(changed))
+      noticePending.set(
+        session ?? '-',
+        changed.length ? updatedNotice(changed) : SETTINGS_UPDATED_NOTICE
+      )
       return null
     } catch {
       return 'degraded'

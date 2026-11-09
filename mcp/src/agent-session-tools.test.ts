@@ -864,12 +864,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 52 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 53 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(52)
+      expect(tools).toHaveLength(53)
       const chars = tools.reduce(
         (n, t) =>
           n +

@@ -10,6 +10,7 @@ import { registerGitHubTools } from './github-tools.js'
 import { registerCodeTools } from './code-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
+import { registerPreferenceTools } from './preference-tools.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
@@ -356,6 +357,7 @@ export function registerProjectTools(
   registerInitiativeTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config, getFeatures)
+  registerPreferenceTools(server, client, config)
   registerRuntimeTimelineTools(server, client, config)
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)

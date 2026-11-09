@@ -76,6 +76,10 @@ describe('MCP_TOOL_POLICY structure', () => {
       expect(AGENT_CAPABILITIES as readonly string[]).toContain(
         entry.capability
       )
+      if (entry.profiles.length === 0) {
+        expect(tool).toBe('preferences_resolve')
+        continue
+      }
       expect(entry.profiles.length).toBeGreaterThan(0)
       for (const profile of entry.profiles) {
         expect(['agent', 'worker', 'orchestrator', 'minimal']).toContain(
