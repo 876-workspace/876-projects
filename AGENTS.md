@@ -72,6 +72,7 @@ during implementation. Ordinary React edits do not require performance rules.
 | Code, types, naming, errors, tests, time integration, scripts, environment, or external contracts | [.agents/rules/code/index.md](.agents/rules/code/index.md)                                                               |
 | Branch, commit, push, PR, review, conflicts, or merge                                             | [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md)                                             |
 | Deploy, release, production verification, or check status                                         | [.agents/skills/deployment/SKILL.md](.agents/skills/deployment/SKILL.md)                                                 |
+| Community vs Cloud placement: shared, Community-only or Cloud-only features and their gates       | [docs/architecture/editions-feature-map.md](docs/architecture/editions-feature-map.md)                                   |
 | Authorized AI delegation                                                                          | [.agents/skills/delegation/SKILL.md](.agents/skills/delegation/SKILL.md)                                                 |
 | Thermo-nuclear maintainability review                                                             | [.agents/skills/thermo-nuclear-code-quality-review/SKILL.md](.agents/skills/thermo-nuclear-code-quality-review/SKILL.md) |
 
