@@ -36,7 +36,7 @@ describe('client compatibility', () => {
     )
     expect(result.message).toContain('abc1234')
     expect(result.message).toContain('minimum contract 3')
-    expect(result.message).toContain('eight76 mcp sync')
+    expect(result.message).toContain('pnpm --dir <repo> agent-tools:build')
   })
 
   it('flags clients whose revision does not match a configured minimum revision', () => {
@@ -82,9 +82,11 @@ describe('client compatibility', () => {
 
   it('builds identity headers', () => {
     expect(
-      clientIdentityHeaders({ name: 'projects-mcp', revision: 'r', contract: 1 })[
-        CLIENT_CONTRACT_HEADER
-      ]
+      clientIdentityHeaders({
+        name: 'projects-mcp',
+        revision: 'r',
+        contract: 1,
+      })[CLIENT_CONTRACT_HEADER]
     ).toBe('1')
     expect(
       clientIdentityHeaders({

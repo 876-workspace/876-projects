@@ -59,6 +59,12 @@ export function createDeliveryRouter(): Router {
   )
 
   router.get(
+    '/delivery/runtime-capabilities',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getRuntimeCapabilities
+  )
+
+  router.get(
     '/delivery/module-state',
     [requireInternalKey, requireModules('projects')],
     controller.getModuleState
@@ -284,6 +290,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.getBriefContext
   )
+  router.post(
+    '/delivery/briefs/:briefId/attempts',
+    [requireInternalKey, requireModules('delivery')],
+    controller.joinBriefAttempt
+  )
 
   router.get(
     '/delivery/runs/:runId/dependencies',
@@ -414,58 +425,34 @@ export function createDeliveryRouter(): Router {
     controller.createAccessRequest
   )
   router.post(
-    '/delivery/runs/:runId/delegation-prepare',
-    [
-      requireInternalKey,
-      requireModules('delivery'),
-      delegationRateLimit('issue'),
-    ],
-    controller.prepareDelegation
-  )
-  router.post(
-    '/delivery/delegation-claims/exchange',
-    [delegationRateLimit('verify'), requireModules('delivery')],
-    controller.exchangeDelegationClaim
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items',
+    '/delivery/delegations',
     [requireInternalKey, requireModules('delivery')],
-    controller.enqueueDispatch
+    controller.createDelegation
   )
   router.get(
-    '/delivery/runs/:runId/dispatch/items',
+    '/delivery/executions/:executionId/delegations',
     [requireInternalKey, requireModules('delivery')],
-    controller.listDispatch
+    controller.listDelegations
+  )
+  router.get(
+    '/delivery/executions/:executionId/notices',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listExecutionNotices
   )
   router.post(
-    '/delivery/runs/:runId/dispatch/config',
+    '/delivery/executions/:executionId/notices/seen',
     [requireInternalKey, requireModules('delivery')],
-    controller.configureDispatch
+    controller.markExecutionNoticesSeen
   )
   router.post(
-    '/delivery/runs/:runId/dispatch/claim',
+    '/delivery/route-health',
     [requireInternalKey, requireModules('delivery')],
-    controller.claimDispatch
+    controller.upsertRouteHealth
   )
-  router.post(
-    '/delivery/runs/:runId/dispatch/supervisor',
+  router.get(
+    '/delivery/route-health',
     [requireInternalKey, requireModules('delivery')],
-    controller.leaseDispatchSupervisor
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items/:itemId/heartbeat',
-    [requireInternalKey, requireModules('delivery')],
-    controller.heartbeatDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items/:itemId/finish',
-    [requireInternalKey, requireModules('delivery')],
-    controller.finishDispatch
-  )
-  router.post(
-    '/delivery/runs/:runId/dispatch/items/:itemId/retry',
-    [requireInternalKey, requireModules('delivery')],
-    controller.retryDispatch
+    controller.listRouteHealth
   )
   router.get(
     '/delivery/access-requests/:requestId',

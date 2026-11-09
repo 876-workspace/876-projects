@@ -20,28 +20,9 @@ export type {
   SyncOptions,
   SyncSummary,
 } from './sync.js'
-export {
-  buildChildEnv,
-  defaultSpawn,
-  launchAgent,
-  runLaunchPreflight,
-} from './launch.js'
+export { buildChildEnv } from './daemon/child-env.js'
+export { createLaunchProjectsClient } from './projects.js'
 export type {
-  LaunchOutcome,
-  LaunchRequest,
-  PreflightResult,
-  PreflightStep,
-  SpawnFn,
-  SpawnResult,
-  TrackedLaunch,
-} from './launch.js'
-export {
-  createLaunchProjectsClient,
-  resolveLaunchProjectsConfig,
-} from './projects.js'
-export type {
-  LaunchExecutionInput,
-  LaunchExecutionUpdate,
   LaunchProjectsClient,
   LaunchProjectsConfig,
   LaunchTokenInput,
@@ -60,10 +41,15 @@ export {
   type TokenSet,
 } from './integration/connect-oauth.js'
 export { readConnectAccessToken } from './integration/credentials.js'
-export { commandAgentDelegate, commandAgentDispatch } from './cli.js'
 export type {
   ConnectSession,
   ConnectTokens,
   CredentialFile,
 } from './integration/credentials.js'
-export { createConnectServiceCredential } from './integration/hook-client.js'
+export { createConnectServiceCredential } from './integration/credentials.js'
+export { daemonEntryOf } from './daemon/hook.js'
+export { buildNativeWorkerCommand } from './native-worker-command.js'
+export type {
+  NativeWorkerCommandInput,
+  NativeWorkerTarget,
+} from './native-worker-command.js'

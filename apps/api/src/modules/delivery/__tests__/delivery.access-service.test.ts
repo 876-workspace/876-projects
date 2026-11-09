@@ -15,9 +15,11 @@ vi.mock('../delivery.service.js', () => ({
 vi.mock('../../issues/index.js', () => ({ retrieve: mocks.issue }))
 vi.mock('../delivery.repository.js', () => ({
   retrieveExecution: mocks.execution,
+  retrieveExecutionWithContext: mocks.execution,
   createAccessRequest: mocks.create,
   retrieveAccessRequest: mocks.retrieve,
   decideAccessRequest: mocks.decide,
+  createExecutionNotice: vi.fn(),
 }))
 const service = await import('../delivery.access-service.js')
 

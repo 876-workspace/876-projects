@@ -1,6 +1,35 @@
-import { readConnectAccessToken, readCredentials } from './credentials.js'
+import type { AgentSessionParentInput } from '@876/projects'
+import {
+  createConnectServiceCredential,
+  readConnectAccessToken,
+  readCredentials,
+} from './credentials.js'
+import { appendFile, readFile } from 'node:fs/promises'
+import {
+  findHarnessPid,
+  processStartTime,
+  registerPid,
+  updatePidEntry,
+  removePidEntry,
+  resolveLineage,
+  formatNativeRef,
+  parentInput,
+} from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+import {
+  daemonEntryOf,
+  daemonWatchesPid,
+  startDaemonForHook,
+  watchWithDaemon,
+} from '../daemon/hook.js'
 import { GUIDANCE_NUDGE } from './hook-config.js'
+import {
+  STOP_NOTICE_LEAD,
+  TERMINAL_NOTICE_KINDS,
+  delegatingUntil,
+  isDelegating,
+  noticeBlock,
+} from './hook-notices.js'
 import type { AgentActivityKind } from '@876/projects/agent-activity'
 import { deriveToolActivity, planActivity } from './hook-activity.js'
 import {
@@ -9,7 +38,6 @@ import {
   transcriptModel,
 } from './hook-identity.js'
 import {
-  createConnectServiceCredential,
   createHookClient,
   createHookSessionApi,
   type HookSessionApi,
@@ -19,6 +47,7 @@ import {
   isSessionStartTool,
   applyTaskTool,
   isAgentTool,
+  isDelegateTool,
   mapNativeTodos,
   normalizeHookPayload,
   type HookEvent,
@@ -35,8 +64,22 @@ import {
 /** Hard ceiling for any hook invocation. Harness timeouts are larger. */
 export const HOOK_TIMEOUT_MS = 8000
 
-/** Guard common direct delegate commands before any session or network work. */
-export function delegationDenial(payload: unknown): string | null {
+/** A delegate harness CLI that a Bash command starts directly. */
+export interface DelegateLaunch {
+  /** Launch-profile id of the harness (`codex`, `claude`, `cursor`, …). */
+  harness: string
+  /**
+   * The simple command that starts it, from the harness binary onward, with
+   * shell quoting removed. Not redacted: callers must redact before storing.
+   */
+  command: string
+}
+
+/**
+ * Which delegate harness a PreToolUse Bash payload starts, or null. Detection
+ * only: no hook denies a tool call, and Phase 03 records the launch intent.
+ */
+export function detectDelegateLaunch(payload: unknown): DelegateLaunch | null {
   if (!payload || typeof payload !== 'object') return null
   const input = payload as {
     tool_name?: unknown
@@ -48,8 +91,6 @@ export function delegationDenial(payload: unknown): string | null {
   )
     return null
   return launchesDelegate(input.tool_input.command)
-    ? 'Launch delegated workers with eight76 agent run <harness> ... -- <harness command>; details: guidance_get("projects/workflows").'
-    : null
 }
 
 const WRAPPERS = new Set([
@@ -68,15 +109,17 @@ const WRAPPERS = new Set([
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash'])
 
 // Only the program each simple command runs is checked, so quoted text that
-// merely mentions a delegate CLI (grep, echo, commit messages) is allowed.
+// merely mentions a delegate CLI (grep, echo, commit messages) is not a launch.
 // Every simple command is checked on its own: a tracked launch elsewhere in
-// the same Bash invocation does not authorize an unrelated raw launch.
-function launchesDelegate(source: string, depth = 0): boolean {
-  if (depth > 4) return false
+// the same Bash invocation does not hide an unrelated raw launch.
+function launchesDelegate(source: string, depth = 0): DelegateLaunch | null {
+  if (depth > 4) return null
   const { commands, substitutions } = splitShell(source)
-  if (substitutions.some((inner) => launchesDelegate(inner, depth + 1)))
-    return true
-  return commands.some((rawWords) => {
+  for (const inner of substitutions) {
+    const found = launchesDelegate(inner, depth + 1)
+    if (found) return found
+  }
+  for (const rawWords of commands) {
     const words = withoutRedirections(rawWords)
     let i = 0
     const skipOptions = () => {
@@ -95,15 +138,18 @@ function launchesDelegate(source: string, depth = 0): boolean {
     }
     const name = basename(words[i] ?? '')
     const args = words.slice(i + 1)
-    if (name === 'eight76') return false
+    if (name === 'eight76') continue
     if (SHELLS.has(name)) {
       const flag = args.findIndex((arg) => /^-[a-z]*c[a-z]*$/.test(arg))
-      return flag >= 0 && launchesDelegate(args[flag + 1] ?? '', depth + 1)
+      const found =
+        flag >= 0 ? launchesDelegate(args[flag + 1] ?? '', depth + 1) : null
+      if (found) return found
+      continue
     }
-    const profile = Object.values(HARNESS_LAUNCH_PROFILES).find((entry) =>
-      entry.binaries.includes(name)
-    )
-    if (!profile) return false
+    const profiles = Object.entries(HARNESS_LAUNCH_PROFILES)
+    const match = profiles.find(([, entry]) => entry.binaries.includes(name))
+    if (!match) continue
+    const [harness, profile] = match
     const { help, version, readOnly } = profile.probes
     const sameArgs = (probe: readonly string[]) =>
       probe.length === args.length &&
@@ -113,10 +159,12 @@ function launchesDelegate(source: string, depth = 0): boolean {
     const subcommandProbe = (probe: readonly string[]) =>
       !probe[0]!.startsWith('-') &&
       probe.every((arg, index) => arg === args[index])
-    return ![help, version, ...readOnly].some(
+    const isProbe = [help, version, ...readOnly].some(
       (probe) => sameArgs(probe) || subcommandProbe(probe)
     )
-  })
+    if (!isProbe) return { harness, command: words.slice(i).join(' ') }
+  }
+  return null
 }
 
 const REDIRECTION = /^(?:\d*|&)(?:>>?&?|<&?|<>)(.*)$/
@@ -277,8 +325,17 @@ function splitShell(source: string): {
   return { commands, substitutions }
 }
 
-export const ACTIVE_LINE = (id: string) =>
-  `876 session ${id} is active; your todo updates sync automatically. End with session_end.`
+/** The hook knows the Brief id, not its key, so the id stands in for {briefKey}. */
+export const ACTIVE_LINE = (
+  id: string,
+  parentExecutionId?: string,
+  briefId?: string
+) =>
+  briefId
+    ? `876 session ${id} is active as a delegated worker on Brief ${briefId}. Start with brief_context(brief="${briefId}"); finish with execution_report_submit, then session_end.`
+    : parentExecutionId
+      ? `876 session ${id} is active as a delegated worker for session ${parentExecutionId}. Your task is in your prompt; finish with execution_report_submit, then session_end.`
+      : `876 session ${id} is active; your todo updates sync automatically. End with session_end.`
 
 export { GUIDANCE_NUDGE }
 
@@ -346,16 +403,79 @@ export function contextOutput(
       ? harness === 'gemini'
         ? 'BeforeAgent'
         : 'UserPromptSubmit'
-      : event === 'subagent-start'
-        ? 'SubagentStart'
-        : event === 'pre-compact'
-          ? 'PreCompact'
-          : event === 'post-compact'
-            ? 'PostCompact'
-            : 'SessionStart'
+      : event === 'tool'
+        ? harness === 'gemini'
+          ? 'AfterTool'
+          : 'PostToolUse'
+        : event === 'identity'
+          ? 'Stop'
+          : event === 'subagent-start'
+            ? 'SubagentStart'
+            : event === 'pre-compact'
+              ? 'PreCompact'
+              : event === 'post-compact'
+                ? 'PostCompact'
+                : 'SessionStart'
   return JSON.stringify({
     hookSpecificOutput: { hookEventName, additionalContext: line },
   })
+}
+
+/**
+ * Harnesses whose hook contract documents context injection per trigger
+ * (docs/architecture/harness-capture-contracts.md, "Notice injection").
+ */
+const NOTICE_HARNESSES = {
+  tool: ['claude-code', 'gemini', 'cursor'],
+  prompt: ['claude-code', 'gemini'],
+  stop: ['claude-code'],
+} as const satisfies Record<string, readonly HookHarness[]>
+
+/**
+ * Unseen notices as hook context, or '' (no network) when the session is not
+ * delegating. Stop carries only terminal notices behind the Stop lead line.
+ */
+async function noticeContext(
+  harness: HookHarness,
+  trigger: keyof typeof NOTICE_HARNESSES,
+  state: SessionState,
+  deps: HookDeps,
+  api: () => Promise<HookSessionApi | null>
+): Promise<string> {
+  if (!(NOTICE_HARNESSES[trigger] as readonly string[]).includes(harness))
+    return ''
+  if (!state.sessionId || !isDelegating(state)) return ''
+  const block = await noticeBlock({
+    homeDir: deps.homeDir,
+    env: deps.env,
+    executionId: state.sessionId,
+    api,
+    ...(trigger === 'stop' ? { kinds: TERMINAL_NOTICE_KINDS } : {}),
+  })
+  if (!block) return ''
+  return trigger === 'stop'
+    ? contextOutput(harness, 'identity', `${STOP_NOTICE_LEAD}\n${block}`)
+    : contextOutput(harness, trigger === 'tool' ? 'tool' : 'prompt', block)
+}
+
+/** The notice-only tool hook: reads local state first and stays offline unless delegating. */
+async function handleNotices(
+  harness: HookHarness,
+  event: Extract<HookEvent, { kind: 'notices' }>,
+  deps: HookDeps
+): Promise<string> {
+  if (event.agentId) return ''
+  const state = await readState(deps.homeDir, event.nativeId)
+  if (!state?.sessionId) return ''
+  // `delegate` is the signal that starts the window; its own result has no notices yet.
+  if (isDelegateTool(event.toolName))
+    Object.assign(
+      state,
+      await updateState(deps.homeDir, event.nativeId, state, (latest) => {
+        latest.delegating = delegatingUntil()
+      })
+    )
+  return noticeContext(harness, 'tool', state, deps, () => resolveApi(deps))
 }
 
 const PRECREATED_WORKER_WINDOW_MS = 5 * 60_000
@@ -399,7 +519,10 @@ export function pickLaunch(
   toolUseId: string | undefined,
   agentType: string | undefined
 ) {
-  const live = launches.filter((entry) => Date.now() - entry.at < LAUNCH_TTL_MS)
+  const live = launches.filter(
+    (entry) =>
+      entry.kind !== 'delegate' && Date.now() - entry.at < LAUNCH_TTL_MS
+  )
   if (toolUseId) return live.find((entry) => entry.toolUseId === toolUseId)
   return live
     .filter(
@@ -416,7 +539,10 @@ async function handle(
   api: HookSessionApi | null
 ): Promise<string> {
   if (event.kind === 'ignore') return ''
+  if (event.kind === 'notices') return handleNotices(harness, event, deps)
   const { homeDir } = deps
+  const harnessPid = await findHarnessPid(harness)
+  const ownRef = formatNativeRef({ harness, nativeSessionId: event.nativeId })
   const credentials = deps.env.PROJECTS_DELEGATION_TOKEN
     ? null
     : await readCredentials(homeDir)
@@ -446,12 +572,17 @@ async function handle(
       await updateState(homeDir, event.nativeId, state, change)
     )
   }
-  const save = () =>
-    commit((latest) => {
+  const save = async () => {
+    await commit((latest) => {
       for (const key of SCALAR_KEYS)
         if (state[key] !== undefined)
           (latest as unknown as Record<string, unknown>)[key] = state[key]
     })
+    if (harnessPid && state.sessionId)
+      await updatePidEntry(homeDir, harnessPid, {
+        executionId: state.sessionId,
+      })
+  }
   const subKey = (agentId: string) => agentId.replace(/^agent-/, '')
   const childOf = (agentId: string) => state.children?.[subKey(agentId)]
   // At most one send per agent each 5s. The server throttles activity too;
@@ -481,7 +612,7 @@ async function handle(
   }
   const ensureSession = async (
     title: string,
-    parentSessionId?: string,
+    parent?: AgentSessionParentInput,
     plan?: string[]
   ) => {
     if (state.sessionId || !api) return
@@ -491,7 +622,7 @@ async function handle(
     const projectKey =
       deps.env.PROJECTS_PROJECT_KEY?.trim() ||
       (!projectId ? (await readCredentials(homeDir))?.projectKey : undefined)
-    if (!parentSessionId && !projectId && !projectKey) return
+    if (!parent && !projectId && !projectKey) return
     await withSessionStateLock(
       homeDir,
       `${event.nativeId}.spawn`,
@@ -505,11 +636,11 @@ async function handle(
         const started = await api.start({
           title: title.slice(0, 200),
           ...(plan ? { plan, stage: 'planning' as const } : {}),
-          ...(parentSessionId
-            ? { parentSessionId }
-            : projectId
-              ? { projectId }
-              : { projectKey }),
+          nativeRef: ownRef,
+          ...(deps.env.PROJECTS_BRIEF_ID
+            ? { briefId: deps.env.PROJECTS_BRIEF_ID }
+            : {}),
+          ...(parent ? { parent } : projectId ? { projectId } : { projectKey }),
           identity: identityOf(harness, state),
         })
         state.sessionId = started.id
@@ -590,7 +721,7 @@ async function handle(
                 0,
                 200
               ),
-              parentSessionId: state.sessionId,
+              parent: { sessionId: state.sessionId },
               identity: {
                 ...identityOf(harness, { harness, version: state.version }),
                 ...(model ? { model } : {}),
@@ -665,14 +796,78 @@ async function handle(
       state.version = event.version ?? configured.version ?? state.version
       if (event.role) state.role = event.role
       if (event.parentNativeId) state.parentNativeId = event.parentNativeId
+      let parentExecutionId: string | undefined
+      const lineage = await resolveLineage({
+        env: deps.env,
+        homeDir,
+        selfNativeRef: ownRef,
+        selfHarnessPid: harnessPid ?? undefined,
+      })
+      if (lineage.kind === 'parent') {
+        const parentRef =
+          'nativeRef' in lineage.parent ? lineage.parent.nativeRef : null
+        state.parentNativeId =
+          parentRef?.nativeSessionId ??
+          ('executionId' in lineage.parent
+            ? lineage.parent.executionId
+            : undefined)
+        let title = 'Delegated work'
+        if ('executionId' in lineage.parent)
+          parentExecutionId = lineage.parent.executionId
+        if (parentRef) {
+          const parentState = await readState(
+            homeDir,
+            parentRef.nativeSessionId
+          )
+          parentExecutionId = parentState?.sessionId
+          if (parentState)
+            await updateState(
+              homeDir,
+              parentRef.nativeSessionId,
+              parentState,
+              (latest) => {
+                const intent = (latest.launches ?? []).find(
+                  (entry) =>
+                    entry.kind === 'delegate' &&
+                    !entry.matched &&
+                    entry.harness === harness &&
+                    Date.now() - entry.at < LAUNCH_TTL_MS
+                )
+                if (intent) {
+                  title = `${harness} worker${intent.description ? `: ${intent.description}` : ''}`
+                  intent.matched = true
+                }
+                latest.delegating = delegatingUntil()
+              }
+            )
+        }
+        await ensureSession(title, parentInput(lineage.parent))
+      }
       await save()
       const parent = state.parentNativeId
         ? await readState(homeDir, state.parentNativeId)
         : null
-      if (state.parentNativeId && !parent?.sessionId) return ''
+      if (state.parentNativeId && !parent?.sessionId && !state.sessionId)
+        return ''
       // Connection establishment discovers identity; only work creates presence.
       if (parent?.sessionId)
-        await ensureSession('Delegated work', parent.sessionId)
+        await ensureSession('Delegated work', { sessionId: parent.sessionId })
+      if (api && state.sessionId) await api.connected(state.sessionId)
+      const startTime = harnessPid ? await processStartTime(harnessPid) : null
+      if (harnessPid && startTime)
+        await watchWithDaemon(deps, {
+          pid: harnessPid,
+          startTime,
+          nativeRef: ownRef,
+          cwd: deps.env.PWD ?? process.cwd(),
+          ...(state.sessionId ? { executionId: state.sessionId } : {}),
+          ...((parentExecutionId ?? parent?.sessionId)
+            ? { parentExecutionId: (parentExecutionId ?? parent?.sessionId)! }
+            : {}),
+          ...(deps.env.PROJECTS_BRIEF_ID
+            ? { briefId: deps.env.PROJECTS_BRIEF_ID }
+            : {}),
+        })
       if (api && state.sessionId)
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
@@ -681,13 +876,14 @@ async function handle(
         harness,
         event.kind,
         state.sessionId
-          ? `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId)}`
+          ? `${GUIDANCE_NUDGE} ${ACTIVE_LINE(state.sessionId, parentExecutionId, deps.env.PROJECTS_BRIEF_ID)}`
           : GUIDANCE_NUDGE
       )
     }
     case 'prompt': {
       // Prompt text is private chat content; never publish it as a title.
-      // Guidance is injected at session start only; prompts just count as activity.
+      // Guidance is injected at session start only; prompts count as activity
+      // and carry unseen notices when the session delegates.
       if (state.sessionId && api)
         await touch(
           state.sessionId,
@@ -698,7 +894,9 @@ async function handle(
           },
           true
         )
-      return ''
+      return noticeContext(harness, 'prompt', state, deps, () =>
+        Promise.resolve(api)
+      )
     }
     case 'identity': {
       if (event.agentId) {
@@ -715,6 +913,13 @@ async function handle(
         return ''
       }
       // Stop fires every turn: refresh from the transcript, write only on change.
+      // A Stop that a Stop hook already continued never gets notices again.
+      const stopNotices = () =>
+        event.stop && !event.stop.hookActive
+          ? noticeContext(harness, 'stop', state, deps, () =>
+              Promise.resolve(api)
+            )
+          : Promise.resolve('')
       const model = event.model ?? (await transcriptModel(event.transcriptPath))
       const changed =
         (model !== undefined && model !== state.model) ||
@@ -733,7 +938,7 @@ async function handle(
             },
             true
           )
-        return ''
+        return stopNotices()
       }
       if (model) state.model = model
       if (event.effort) state.effort = event.effort
@@ -744,7 +949,7 @@ async function handle(
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
         })
-      return ''
+      return stopNotices()
     }
     case 'pre-compact':
     case 'post-compact':
@@ -772,6 +977,31 @@ async function handle(
       })
       return ''
     }
+    case 'delegate-launch': {
+      const launch = detectDelegateLaunch(event.payload)
+      if (!launch) return ''
+      await commit((latest) => {
+        latest.delegating = delegatingUntil()
+        latest.launches = [
+          ...(latest.launches ?? []).filter(
+            (entry) =>
+              Date.now() - entry.at < LAUNCH_TTL_MS &&
+              entry.toolUseId !== event.toolUseId
+          ),
+          {
+            kind: 'delegate' as const,
+            harness:
+              launch.harness === 'claude' ? 'claude-code' : launch.harness,
+            toolUseId: event.toolUseId,
+            at: Date.now(),
+            ...(event.description
+              ? { description: event.description.slice(0, 200) }
+              : {}),
+          },
+        ].slice(-20)
+      })
+      return ''
+    }
     case 'tool': {
       if (!event.agentId && event.model) state.model = event.model
       if (!event.agentId && event.effort) state.effort = event.effort
@@ -783,9 +1013,8 @@ async function handle(
         // Only a root start binds the caller; a child start (parent set) never touches the binding.
         const input = (event.toolInput ?? {}) as {
           parent?: unknown
-          parentSessionId?: unknown
         }
-        if (input.parent || input.parentSessionId) return ''
+        if (input.parent) return ''
         const id = extractSessionId(event.toolResponse)
         if (id) {
           if (event.agentId) {
@@ -934,7 +1163,15 @@ async function handle(
       return ''
     }
     case 'session-end': {
+      if (harnessPid) await removePidEntry(homeDir, harnessPid)
       if (api) {
+        // The daemon's report wins when it watches this process (D06).
+        if (
+          state.parentNativeId &&
+          state.sessionId &&
+          !(harnessPid && (await daemonWatchesPid(deps, harnessPid)))
+        )
+          await api.recover(state.sessionId, deps.env.PWD ?? process.cwd())
         const ids = [...Object.values(state.children ?? {})]
         // The delegated launcher owns the process exit outcome and token revocation.
         if (state.sessionId && !deps.env.PROJECTS_DELEGATION_TOKEN)
@@ -984,22 +1221,72 @@ export async function runHook(
     } catch {
       return ''
     }
-    if (harness === 'claude-code' && eventName === 'PreToolUse') {
-      const reason = delegationDenial(payload)
-      if (reason)
-        return JSON.stringify({
-          hookSpecificOutput: {
-            hookEventName: 'PreToolUse',
-            permissionDecision: 'deny',
-            permissionDecisionReason: reason,
-          },
-        })
-    }
     const event = normalizeHookPayload(harness, eventName, payload)
     if (event.kind === 'ignore') return ''
     const work = (async () => {
-      // Launch bookkeeping is local only; it never waits for credentials.
-      const api = event.kind === 'agent-launch' ? null : await resolveApi(deps)
+      if (event.kind === 'session-start') {
+        const nativeRef = formatNativeRef({
+          harness,
+          nativeSessionId: event.nativeId,
+        })
+        const pid = await findHarnessPid(harness)
+        if (pid) {
+          const startTime = await processStartTime(pid)
+          if (startTime) {
+            await registerPid(deps.homeDir, {
+              pid,
+              startTime,
+              harness,
+              nativeSessionId: event.nativeId,
+              nativeRef,
+              executionId:
+                deps.env.PROJECTS_EXECUTION_ID ??
+                (await readState(deps.homeDir, event.nativeId))?.sessionId ??
+                null,
+              cwd: deps.env.PWD ?? process.cwd(),
+              registeredAt: Date.now(),
+            })
+            await startDaemonForHook({
+              homeDir: deps.homeDir,
+              env: deps.env,
+              daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+            })
+          }
+        }
+        if (
+          harness === 'claude-code' &&
+          deps.env.CLAUDE_ENV_FILE &&
+          /^[A-Za-z0-9-]+$/.test(event.nativeId)
+        ) {
+          const file = deps.env.CLAUDE_ENV_FILE
+          await withSessionStateLock(
+            deps.homeDir,
+            `${event.nativeId}.env`,
+            async () => {
+              const line = `export PROJECTS_PARENT_SESSION=${nativeRef}`
+              const contents = await readFile(file, 'utf8').catch(
+                (error: NodeJS.ErrnoException) => {
+                  if (error.code === 'ENOENT') return ''
+                  throw error
+                }
+              )
+              if (!contents.split(/\r?\n/).includes(line))
+                await appendFile(
+                  file,
+                  `${contents && !contents.endsWith('\n') ? '\n' : ''}${line}\n`
+                )
+            }
+          )
+        }
+      }
+      // Launch bookkeeping and the notice-only hook read local state first and
+      // never wait for credentials; notices resolve the API only when needed.
+      const api =
+        event.kind === 'agent-launch' ||
+        event.kind === 'delegate-launch' ||
+        event.kind === 'notices'
+          ? null
+          : await resolveApi(deps)
       return handle(harness, event, deps, api)
     })()
     work.catch(() => undefined)

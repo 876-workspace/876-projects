@@ -26,13 +26,144 @@ const guides = [
     slug: 'projects/workflows',
     name: 'Solo and delegated delivery',
     summary:
-      'Choose solo tracking or orchestration with reports attached to sessions.',
-    body: `Projects supports solo, orchestration and mixed workflows across Claude Code, Codex, opencode, Cline, Gemini and custom harnesses or CLIs.
-Solo: start a session for code changes or release delivery on a tracked project. Pass an issue only when the user names it. Send plan progress with session_update, verify the work, mark the assigned issue done with issue_update, and session_end. A separate report is optional unless requested.
-Orchestration: use the existing session and session_update(role="orchestrator"). ${ORCHESTRATOR_INSTRUCTIONS}
-Each delegated unit ends with a written Execution Report describing work performed, results, verification evidence, changed paths, limitations and handoff needs, including failures. Call execution_report_submit(execution=child session id, bodyMarkdown=report, status="final", result="completed"|"partial"|"failed") before session_end. Describe cancellation or handoff in the report and select the matching session_end outcome. Use a stable sourceRef for retries. Session ids are Execution ids; the existing report record attaches to that Execution and its Run. A session_end summary alone is not the written report.
-Workers with Projects access update, report and end their assigned session themselves. When a worker is denied an issue, it calls access_request with issue, capability and reason, and continues independent work while waiting. Without access, return the complete written report plus outcome/changed-paths/summary trailer; the orchestrator saves the report against that child id and ends it. Do not share privileged credentials with another harness. Deeper delegation uses the immediate parent session id and the same process.
-Inspect sessions_list(root=main session id, state="all") for the session tree and execution_reports_list(executionId=session id), then execution_report_get(report=report id) for reports. Aggregate results on the main session. A requested release or orchestration report belongs there via execution_report_submit, never issue_create, issue_comment or Docs. Complete the assigned issue only when its work is complete. Docs are a normal finishing step: before closing tracked implementation, run docs_check then docs_write over the paths of code you changed, or record a no-impact reason; keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers state their docs impact in the Execution Report (pages updated, or no impact plus a reason) and write docs when their brief asks or the change alters documented behaviour. Project preferences from guidance_resolve (kind preference; project scope overrides organization scope) override these defaults, for example phase naming. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
+      'Solo, orchestrated and mixed delivery: what to organize in 876, how delegated work reports back, and who owns what.',
+    changeSummary:
+      'Describe delivery with delegate, native launches and recovery reports',
+    body: `Projects supports solo, orchestrated and mixed work across Claude Code, Codex, opencode, Cursor, Gemini, Antigravity, T3 Code and other harnesses or CLIs.
+
+## Solo
+
+Track code changes and release work in a session on a tracked project. Pass an Issue only when the user names one; otherwise the session creates one. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with session_update, verify the work, complete the Issue with issue_update, and finish with session_end. A separate report is optional unless requested.
+
+## Orchestrated
+
+Organize the delivery first: Issues with acceptance criteria, a Goal that groups them, a Plan, Decisions, and a Run whose Steps are the phases. Give each worker a Brief. Delegate with \`delegate\`, or launch any agent yourself with the Brief id in its prompt; \`guidance_get("projects/delegation")\` explains both ways, how notices report child outcomes, how to wait without polling, and how to retry on the same Brief. Operating rules: \`guidance_get("projects/orchestrator-defaults")\`. You own commits, branches, pushes and merges, and you review every diff before accepting it.
+
+## Reports
+
+Every delegated unit ends with a written Execution Report: work performed, results, verification evidence (each check as command, result, and observed, not-run or could-not-run-here), changed paths, docs impact, limitations and handoff needs, including failures. Workers submit it with \`execution_report_submit\` (status \`final\`, or \`partial\` naming the blocker, plus \`result\`) before \`session_end\`; use a stable \`sourceRef\` when retrying a submission. A \`session_end\` summary alone is not the written report.
+
+When a worker ends without a report, 876 files a recovery report for it: written by 876, labelled synthetic, listing the exit cause, changed paths and scope. It preserves the evidence; it never proves that a check passed.
+
+## Workers and access
+
+Workers with Projects access update, report and end their own Execution. A worker denied an Issue calls \`access_request\` with issue, capability and reason, and continues independent work while waiting. A worker without Projects access returns the complete written report in its reply; the orchestrator saves it against that child with \`execution_report_submit\` and ends the child. Never share privileged credentials with another harness. Deeper delegation follows the same rules; each child's parent is the Execution that launched it, and its Run is its Brief's Run.
+
+## Inspecting work
+
+\`delegation_status\` shows your children with process status, work result and review state. \`sessions_list(root=<session id>, state="all")\` shows the whole tree. Read reports with \`execution_reports_list(executionId)\` and \`execution_report_get(report)\`. Aggregate results on the main session: a requested release or orchestration report belongs there via \`execution_report_submit\`, never in \`issue_create\`, \`issue_comment\` or Docs. Complete the assigned Issue only when its work is complete.
+
+## Docs
+
+Docs are a normal finishing step. Before closing tracked implementation, run \`docs_check\` then \`docs_write\` over the paths you changed, or record a specific no-impact reason. Keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: \`guidance_get("projects/progressive-docs")\`.
+
+## Preferences
+
+Project preferences from \`guidance_resolve\` (kind preference; project scope overrides organization scope) override these defaults, for example phase naming. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
+  },
+  {
+    slug: 'projects/delegation',
+    name: 'Delegating work',
+    summary:
+      'Two ways to delegate, how children identify themselves, how to watch them through notices, how to retry on the same Brief, and how to review the result.',
+    changeSummary: 'Add the delegation guide',
+    body: `# Delegating work
+
+876 records every agent you hand work to, however you start it. You choose how to launch; 876 makes sure the work is tracked, watched, and never lost.
+
+## Two ways to delegate
+
+|                                             | \`delegate\` (876 launches)                                          | Native launch (you launch)                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Use when                                    | You want 876 to pick the model, start the worker and look after it | You prefer your harness's own subagents, another CLI, or T3 Code                                                       |
+| How                                         | \`delegate({ brief, role, target? })\` or \`delegate({ task })\`       | Any command or tool: \`codex exec\`, \`claude -p\`, \`agy\`, \`opencode run\`, a Claude Code subagent, T3 Code \`delegate_task\` |
+| Brief                                       | Reused, or created from \`task\`                                     | Create it first with \`briefs_create\`; put \`876 brief: <id>\` in the prompt                                              |
+| Identity                                    | Set by 876                                                         | Automatic from Claude Code; elsewhere set \`PROJECTS_BRIEF_ID\` and \`PROJECTS_PARENT_SESSION\`                            |
+| Process watched                             | Yes, and stopped by \`delegation_cancel\` or \`maxRuntimeMs\`          | Yes when the 876 daemon runs; you stop it where it runs                                                                |
+| Recovery report when the worker leaves none | Yes                                                                | Yes                                                                                                                    |
+
+Both ways produce the same records: a Brief, a child Execution linked to you, its process status, its reports and notices to you.
+
+## Organize first (encouraged, never required)
+
+Delegated work is easiest to review when it sits in 876: Issues with acceptance criteria, a Goal that groups them, a Plan that says what changes and how it is proven, Decisions for binding choices, and a Run whose Steps are the phases. A good Brief states the objective, the Issues, code to reuse, binding Decisions, contracts, \`scopePaths\`, \`forbiddenPaths\`, steps, verification, and the docs the worker must publish. Workers receive only the Brief id; everything they need must be in the Brief or reachable from it.
+
+## Delegating with \`delegate\`
+
+\`\`\`
+delegate({
+  brief: "<Brief id>",          // or task: "<full description>" and 876 writes the Brief
+  role: "implementer",          // researcher, reviewer, verifier, planner, documenter
+  target: { profile: "<name>" },// optional; or { harness, model, effort }
+  cwd: "<working directory>",   // defaults to yours
+  continuationNote: "<for a retry: done, left, avoid>",
+  mode: "async"                 // or "wait" (timeoutMs, max 30 minutes; a timeout never cancels)
+})
+\`\`\`
+
+Before any model runs, 876 checks that the harness is installed and logged in, the model id exists, the working directory exists and has its dependencies installed, and the 876 MCP server starts there. A failure comes back as an error naming what to fix; nothing was launched and no usage was spent.
+
+Without a \`target\`, 876 takes the first healthy route in the organization's routing order for the role. A route (harness, account, model) that hit a quota or login failure is suspended until its reset time and skipped. With an explicit \`target\` on a suspended route you get \`projects/route-suspended\` with the reset time and the next healthy profile; 876 does not switch silently. If a worker without an explicit target fails on its route, 876 retries once on the next healthy route, on the same Brief.
+
+The result has the same shape as T3 Code's \`delegate_task\`: \`taskId\` (the child Execution id), \`status\`, \`workState\`, \`summary\`, \`latestTerminal*\`, \`hasPendingQuestion\` and, in wait mode, \`waitTimedOut\`.
+
+If the 876 daemon cannot be reached, nothing is launched; the result contains a ready-to-run command that carries the Brief, so you can start the worker yourself.
+
+## Launching natively
+
+1. Create or pick the Brief.
+2. Put \`876 brief: <Brief id>\` in the prompt and tell the worker to call \`brief_context\` first and to finish with \`execution_report_submit\` and \`session_end\`.
+3. From Claude Code, nothing else is needed: every Bash command already carries your identity in \`PROJECTS_PARENT_SESSION\`. From other harnesses or scripts, set \`PROJECTS_BRIEF_ID=<Brief id>\` and \`PROJECTS_PARENT_SESSION=<your Execution id>\` in the worker's environment.
+4. In T3 Code, use T3's own \`delegate_task\`; T3 owns the process, and the worker joins the Brief through \`brief_context\`.
+
+A worker joins in this order: a launcher's identity, the inherited parent context, its process ancestry on the same machine, or the Brief it names in \`brief_context\`. One of these is enough.
+
+## Watching children
+
+Notices arrive without asking, in your next tool result and, in Claude Code, at the start and end of your turns:
+
+| Notice                     | Meaning                                                        | What to do                                                     |
+| -------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------- |
+| connected                  | The worker is running with 876                                 | Nothing                                                        |
+| not connected              | The worker has not reached 876 after the startup window        | Check \`delegation_status\`; it may be working without 876 tools |
+| finished / exited          | The process ended, with outcome and report                     | Review the report and the diff                                 |
+| lost                       | No process heartbeat for 10 minutes                            | Inspect the tree; re-delegate the same Brief                   |
+| report                     | The worker filed a report                                      | Review it                                                      |
+| question                   | The worker requests access                                     | Grant with \`access_grant\` or decline                           |
+| scope                      | The worker changed files outside its scope                     | Review those files before accepting; nothing was reverted      |
+| route suspended / restored | A model route hit a quota or login failure, or is usable again | Do not use it before the reset; delegate without a target      |
+
+Trust notices and \`delegation_status\` over your memory of what you launched. Before you say a worker is running, finished or failed, check. To wait, call \`delegation_wait\` (one child or any child) or run \`eight76 wait --any\` in the background so your harness wakes you when it exits. Never poll process lists, scrape \`ps\`/\`pgrep\`, or read worker logs.
+
+## Three statuses
+
+| Status      | Values                                                                | Written by                                                             |
+| ----------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Process     | starting, connected, running, exited, startup_failed, lost, cancelled | Whoever owns the process (876 daemon, T3 Code, the worker's own hooks) |
+| Work result | none, partial, final                                                  | The worker's report, or a recovery report                              |
+| Review      | not reviewed, accepted, rejected                                      | You or the user                                                        |
+
+A process that exited cleanly is not finished work, and a final report is not accepted work until you review it.
+
+## Recovery reports
+
+When a worker ends without a report, 876 writes one titled "Recovery report (synthetic)". It lists the exit cause, the changed paths compared with the tree before the worker started (earlier changes excluded), the scope check, the last activity and a suggested next action. It never claims a check passed. Use it to decide: accept the diff after your own verification, finish the work yourself, or re-delegate.
+
+## Retrying
+
+Retry on the same Brief: \`delegate({ brief, continuationNote })\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`brief_context\` and continues from the existing changes. Create a new Brief only when the assignment itself changes. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
+
+## Reviewing and accepting
+
+Read the report, read the diff, and run the verification yourself. Out-of-scope changes need an explicit decision: keep, move into another Brief, or revert them yourself. Workers never commit; you own commits, branches, pushes and merges. Record Verification with each check as command, result, and observed, not-run or could-not-run-here. Never report a delegation done while a child is unfinished.
+
+## Parallel work
+
+Workers that share a working tree see each other's changes, so give them disjoint \`scopePaths\` or separate trees. 876 waits for free memory before starting a worker on a small machine and warns when several workers share a tree.
+
+## Stopping a worker
+
+\`delegation_cancel\` stops a worker that 876 launched. A worker you launched yourself, or one T3 Code runs, must be stopped where it runs; then check \`delegation_status\`.`,
   },
   {
     slug: 'projects/planning-exhibits',
@@ -190,7 +321,9 @@ const cards = [
     summary: 'Put work in the right place.',
     rules: [
       'New deliverable: sub-issue of the current parent. Out-of-scope bug: separate issue and related link.',
-      'Questions and decisions a person must answer: comments. Findings and verification: Execution Report. PR, branch and state: development links and Run fields. Several issues toward one result: goal.',
+      'Questions and decisions a person must answer: comments. Findings and verification: Execution Report. PR, branch and state: development links and Run fields.',
+      'Several issues toward one result: goal.',
+      'Worker assignments: Briefs. Retries reuse the Brief.',
       'Time-boxed scheduling: cycle, when enabled. Plan progress: session_update.',
       'Blocked by other work: blocks relation. Same work: duplicate.',
     ],
@@ -199,21 +332,117 @@ const cards = [
     slug: 'projects/cards/delegation',
     name: 'Delegation',
     summary:
-      'Delegate through the launcher with a Brief per worker; the orchestrator owns git and reviews the diff.',
-    rules: [],
+      'Delegate with delegate (a Brief or a task), or launch any agent with "876 brief: <id>" in its prompt. Trust notices and delegation_status, not memory.',
+    rules: [
+      'Workers start with brief_context and end with a report; you own git and review the diff before accepting.',
+      'Wait with delegation_wait or eight76 wait --any in the background; never poll processes or read worker logs.',
+      'Retry on the same Brief with a continuationNote; create a new Brief only when the assignment changes.',
+      'Suspended routes stay unused until their reset; delegate without a target to get a healthy one.',
+      'Guide: guidance_get("projects/delegation").',
+    ],
   },
   {
     slug: 'projects/cards/finish',
     name: 'Finish',
     summary: 'Submit an Execution Report before ending the session.',
-    rules: [],
+    rules: [
+      'List each check as command, result, and observed, not-run or could-not-run-here.',
+      'Run docs_check on your changed paths first.',
+      'An orchestrator ends only after every child has finished, or after acknowledging each unfinished child with a reason.',
+    ],
   },
   {
     slug: 'projects/cards/planning',
     name: 'Planning',
     summary:
-      'Several issues toward one result may need a goal or a parent issue.',
-    rules: ['For Visual Plan representation, see projects/planning-exhibits.'],
+      'Several Issues toward one result belong under a Goal; create one when none fits.',
+    rules: [
+      'Write a Plan for non-trivial work and record binding choices as Decisions.',
+      'For Visual Plan representation, see projects/planning-exhibits.',
+    ],
+  },
+]
+
+const troubleshooting = [
+  {
+    slug: 'projects/troubleshooting/delegate-environment',
+    name: 'Worker environment not ready',
+    summary:
+      "The worker's environment is not ready. Nothing was launched and no model was called.",
+    tools: ['delegate'],
+    errorCodes: [
+      'projects/workspace-missing',
+      'projects/workspace-not-installed',
+      'projects/mcp-unavailable',
+    ],
+    rules: [
+      "workspace-not-installed: run the project's install command in that directory, or delegate again with install: true.",
+      'mcp-unavailable: run eight76 doctor and fix what it reports; never rebuild 876 tools from inside a worker.',
+      'workspace-missing: pass an existing cwd.',
+    ],
+  },
+  {
+    slug: 'projects/troubleshooting/delegate-harness',
+    name: 'Harness, model or access mode unavailable',
+    summary:
+      'The chosen harness, model or access mode cannot run here. Nothing was launched.',
+    tools: ['delegate'],
+    errorCodes: [
+      'projects/invalid-model',
+      'projects/harness-unavailable',
+      'projects/auth-required',
+      'projects/access-unsupported',
+    ],
+    rules: [
+      'invalid-model: choose one of the listed model ids; never guess model names.',
+      'auth-required: ask the user to log that harness in; never read or copy credentials.',
+      'harness-unavailable or access-unsupported: choose another profile, or delegate without a target.',
+    ],
+  },
+  {
+    slug: 'projects/troubleshooting/route-suspended',
+    name: 'Model route suspended',
+    summary:
+      'This model route hit a quota or login failure and is suspended until its reset time.',
+    tools: ['delegate'],
+    errorCodes: ['projects/route-suspended'],
+    rules: [
+      'Delegate without a target to use the next healthy route, or wait for the reset.',
+      'Tell the user which route is suspended and until when.',
+      'Do not retry the same route before the reset.',
+    ],
+  },
+  {
+    slug: 'projects/troubleshooting/brief-attempts',
+    name: 'Brief attempts',
+    summary:
+      'A Brief can have many attempts, but each worker works on one Brief.',
+    tools: ['brief_context', 'delegate'],
+    errorCodes: [
+      'projects/brief-attempt-conflict',
+      'projects/brief-closed',
+      'projects/execution-brief-run-mismatch',
+    ],
+    rules: [
+      'brief-attempt-conflict: finish the current Brief first, or start a separate worker for the other one.',
+      'brief-closed: create a new Brief if the assignment changed; otherwise ask the orchestrator to reopen it.',
+      'execution-brief-run-mismatch: omit runId; the Brief decides the Run.',
+    ],
+  },
+  {
+    slug: 'projects/troubleshooting/process-ownership',
+    name: 'Stopping workers',
+    summary:
+      '876 stops only workers it started, and a worker that ended stays ended.',
+    tools: ['delegation_cancel'],
+    errorCodes: [
+      'projects/not-process-owner',
+      'projects/runtime-status-terminal',
+    ],
+    rules: [
+      'not-process-owner: stop the worker where it runs (its terminal, T3 Code or its harness), then check delegation_status.',
+      'runtime-status-terminal: the worker already ended; read its report and re-delegate the same Brief if work remains.',
+    ],
   },
 ]
 
@@ -244,6 +473,7 @@ export const systemGuidanceSeed = [
       enforcement: 'optional',
       applicability: guidanceApplicabilitySchema.parse({}),
       changeSummary:
+        guide.changeSummary ??
         'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
     }),
   })),
@@ -275,6 +505,24 @@ export const systemGuidanceSeed = [
       enforcement: 'optional',
       applicability: guidanceApplicabilitySchema.parse({}),
       changeSummary: 'Publish contextual guidance card',
+    }),
+  })),
+  ...troubleshooting.map((entry) => ({
+    artifact: guidanceArtifactInputSchema.parse({
+      slug: entry.slug,
+      name: entry.name,
+      description: entry.summary,
+      kind: 'troubleshooting',
+    }),
+    revision: guidanceRevisionInputSchema.parse({
+      bodyMarkdown: [entry.summary, ...entry.rules].join('\n\n'),
+      card: { summary: entry.summary, rules: entry.rules },
+      enforcement: 'recommended',
+      applicability: guidanceApplicabilitySchema.parse({
+        tools: entry.tools,
+        errorCodes: entry.errorCodes,
+      }),
+      changeSummary: 'Add delegation troubleshooting',
     }),
   })),
   ...preferences.map((preference) => ({

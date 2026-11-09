@@ -31,13 +31,6 @@ export async function retrieve(req: Request, res: Response) {
     await service.retrieve(p.organizationId, p.sessionId)
   )
 }
-export async function orchestrationStatus(req: Request, res: Response) {
-  const p = paramsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await service.orchestrationStatus(p.organizationId, p.sessionId)
-  )
-}
 export async function update(req: Request, res: Response) {
   const p = paramsSchema.parse(req.params)
   return sendProjectsResult(

@@ -183,3 +183,99 @@ describe('launchFailed', () => {
     expect(mapSession(row({}), 'root').launchFailed).toBe(false)
   })
 })
+
+describe('process fields, attempts, nativeRef, and cross-Run trees', () => {
+  it('maps processStatus, processHeartbeatAt, processAuthority, nativeRef, and attempt numbers', () => {
+    const attempt1 = row({
+      id: 'att1',
+      briefId: 'b1',
+      nativeRef: 'codex:thr_1',
+      createdAt: 10n,
+      startedAt: 10n,
+      finishedAt: 20n,
+      sessionOutcome: 'failed',
+      runtimeBinding: {
+        provider: 'codex',
+        authority: 'projects',
+        accessMode: 'standard',
+        runtimeStatus: 'exited',
+        heartbeatAt: 18n,
+        exitCode: 1,
+        terminationReason: null,
+      },
+    })
+    const attempt2 = row({
+      id: 'att2',
+      briefId: 'b1',
+      nativeRef: 'codex:thr_2',
+      continuationOfExecutionId: 'att1',
+      createdAt: 30n,
+      startedAt: 30n,
+      runtimeBinding: {
+        provider: 'codex',
+        authority: 'observed',
+        accessMode: null,
+        runtimeStatus: 'running',
+        heartbeatAt: 35n,
+        exitCode: null,
+        terminationReason: null,
+      },
+    })
+    const tree = sessionTree([root, attempt1, attempt2], 40_000)
+    const children = tree[0]!.children!
+    expect(children).toHaveLength(2)
+    const byId = Object.fromEntries(children.map((c) => [c.id, c]))
+    expect(byId.att1).toMatchObject({
+      id: 'att1',
+      briefId: 'b1',
+      attempt: 1,
+      nativeRef: 'codex:thr_1',
+      processStatus: 'exited',
+      processHeartbeatAt: '1970-01-01T00:00:18.000Z',
+      processAuthority: 'projects',
+      state: 'ended',
+    })
+    expect(byId.att2).toMatchObject({
+      id: 'att2',
+      briefId: 'b1',
+      attempt: 2,
+      nativeRef: 'codex:thr_2',
+      processStatus: 'running',
+      processHeartbeatAt: '1970-01-01T00:00:35.000Z',
+      processAuthority: 'observed',
+      state: 'active',
+    })
+  })
+
+  it('nests a child execution from Run B under its parent in Run A', () => {
+    const runB = {
+      id: 'r2',
+      projectId: 'p',
+      title: 'Sub-issue run',
+      issue: {
+        id: 'i2',
+        identifier: 'PROJ-62',
+        title: 'Sub-issue',
+        goalId: null,
+      },
+      steps: [],
+    }
+    const childInRunB = row({
+      id: 'child-b',
+      runId: 'r2',
+      run: runB,
+      parentExecutionId: 'root',
+      delegationDepth: 1,
+    })
+    const tree = sessionTree([root, childInRunB])
+    expect(tree).toHaveLength(1)
+    expect(tree[0]!.id).toBe('root')
+    expect(tree[0]!.children).toHaveLength(1)
+    expect(tree[0]!.children![0]).toMatchObject({
+      id: 'child-b',
+      runId: 'r2',
+      parentId: 'root',
+      rootId: 'root',
+    })
+  })
+})

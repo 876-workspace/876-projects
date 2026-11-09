@@ -1,4 +1,8 @@
 export * from './types/agent-sessions.js'
+export * from './delegations.js'
+export * from './route-health.js'
+export * from './notices.js'
+export * from './delivery-capabilities.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
 export * from './brief-kind.js'
@@ -165,6 +169,8 @@ export {
   agentArtifactCaptureFinalizeResultSchema,
   agentArtifactReadUrlSchema,
   runContextSchema,
+  briefAttemptSummarySchema,
+  briefAttemptResultSchema,
   briefContextSchema,
   runHandoffSchema,
   projectMemberSchema,
@@ -449,10 +455,6 @@ export type {
   Execution,
   ExecutionList,
   CreateExecutionInput,
-  DispatchItem,
-  DispatchAttempt,
-  DispatchProfile,
-  DispatchSpec,
   UpdateExecutionInput,
   SubmitExecutionReportInput,
   Verification,
@@ -479,6 +481,9 @@ export type {
   AgentTranscriptSearchResponse,
   AgentTraceEventsResponse,
   RunContext,
+  BriefAttemptSummary,
+  BriefAttemptInput,
+  BriefAttemptResult,
   BriefContext,
   RunHandoff,
   ProjectMember,

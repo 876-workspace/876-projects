@@ -5,7 +5,21 @@ import {
   type HarnessLaunchProfile,
   type LaunchHarnessId,
 } from '@876/projects/ai-catalog/seed'
-import type { DelegationSpec } from '../delegation.js'
+import { PROJECTS_MCP_SERVER_NAME } from '../canonical.js'
+import type { HarnessId } from '../harness.js'
+
+export type DelegationSpec = {
+  taskId: string
+  briefId: string
+  harness: HarnessId
+  model?: string
+  effort?: string
+  role?: string
+  capabilities?: string[]
+  cwd?: string
+  timeoutMs?: number
+  access: 'standard' | 'trusted'
+}
 
 export class DelegationCommandError extends Error {
   constructor(
@@ -64,6 +78,27 @@ export function buildDelegatedHarnessCommand(
     ...options,
     ...(profile.prompt.kind === 'flag' ? [profile.prompt.flags[0]!] : []),
     prompt,
+  ]
+}
+
+/**
+ * Codex starts stdio MCP servers with a fixed environment allowlist, so the
+ * worker's delegation token and checkout never reach the Projects MCP unless
+ * named in `env_vars`. Without them the MCP falls back to the host operator
+ * credential, losing delegated scoping, comment authorship and docs paths.
+ */
+export function forwardCodexMcpEnv(
+  command: readonly string[],
+  names: readonly string[]
+): string[] {
+  if (basename(command[0] ?? '') !== 'codex' || names.length === 0)
+    return [...command]
+  const list = names.map((name) => JSON.stringify(name)).join(',')
+  return [
+    command[0]!,
+    '-c',
+    `mcp_servers.${PROJECTS_MCP_SERVER_NAME}.env_vars=[${list}]`,
+    ...command.slice(1),
   ]
 }
 

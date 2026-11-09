@@ -18,6 +18,7 @@ import {
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { registerProjectTools } from './tool-definitions.js'
 import { registerAgentSessionTools } from './agent-session-tools.js'
+import { registerDelegateTools } from './delegate-tools.js'
 
 function testConfig(): Config {
   return {
@@ -57,6 +58,11 @@ function captureRegistrations(
     {} as ProjectsOperatorClient,
     testConfig(),
     () => undefined
+  )
+  registerDelegateTools(
+    forToolProfile(stub as unknown as McpServer, profile),
+    {} as ProjectsOperatorClient,
+    testConfig()
   )
   return recorded
 }
@@ -169,7 +175,6 @@ describe('policy and registration consistency', () => {
       'execution.self.write'
     )
     expect(tools).not.toContain('execution_create')
-    expect(tools).not.toContain('delegation_token_create')
   })
   it('registers every policy tool on the full surface', () => {
     const registered = new Set(
@@ -193,7 +198,7 @@ describe('policy and registration consistency', () => {
       (tool) => tool.name
     )
     expect(new Set(minimalNames)).toEqual(MINIMAL_WORKER_TOOLS)
-    expect(MINIMAL_WORKER_TOOLS.size).toBe(25)
+    expect(MINIMAL_WORKER_TOOLS.size).toBe(24)
   })
 
   it('agrees with registration annotations on access mode', () => {

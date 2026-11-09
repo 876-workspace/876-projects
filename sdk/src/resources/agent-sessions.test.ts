@@ -74,45 +74,6 @@ describe('agent session resource', () => {
       },
     })
   })
-  it('summarizes direct children and flags partial or silent work', async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2026-10-24T00:20:00Z'))
-    const children = [
-      {
-        executionId: 'partial',
-        issue: 'PRJ-1',
-        state: 'ended',
-        stage: 'implementing',
-        outcome: 'handed_off',
-        reportResult: 'partial',
-        summary: 'Blocked on access',
-        lastActivityAgeSeconds: 1200,
-        attention: true,
-      },
-      {
-        executionId: 'silent',
-        issue: 'PRJ-1',
-        state: 'active',
-        stage: 'implementing',
-        outcome: null,
-        reportResult: null,
-        summary: null,
-        lastActivityAgeSeconds: 1200,
-        attention: true,
-      },
-    ]
-    fetch.mockResolvedValue(response(children))
-    const result = await client.agentSessions.orchestrationStatus(
-      'org',
-      'session'
-    )
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual(children)
-    expect(fetch.mock.calls[0]?.[0]).toContain(
-      '/agent-sessions/session/orchestration-status'
-    )
-    vi.useRealTimers()
-  })
   it('preserves task issue and worker links in updates and reads', async () => {
     const tasks = [
       {

@@ -61,7 +61,11 @@ export async function withReportWrite<T>(
     `)
     const execution = await tx.execution.findFirst({
       where: { tenantId, id: executionId },
-      include: { run: true },
+      include: {
+        run: true,
+        runtimeBinding: true,
+        brief: { select: { key: true, title: true } },
+      },
     })
     if (!execution) return null
     const scope = { tenantId, executionId }
@@ -149,6 +153,7 @@ export async function withReportWrite<T>(
           },
         })
       },
+      txClient: tx,
     })
   })
 }
@@ -161,12 +166,16 @@ export type ReportWriteStore = {
     runId: string
     stepId: string | null
     briefId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     role: string
     reportMarkdown: string | null
     reportSummary: string | null
     reportResult: string | null
     finishedAt: bigint | null
     updatedAt: bigint
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string; title: string } | null
   }
   run: { id: string; tenantId: string; status: string }
   report(id: string): Promise<ExecutionReportRow | null>
@@ -176,6 +185,7 @@ export type ReportWriteStore = {
   update(id: string, data: ReportUpdate): Promise<ExecutionReportRow>
   recordEvent(event: DeliveryEventDraft & { id: string }): Promise<void>
   refreshProjection(updatedAt: bigint): Promise<void>
+  txClient?: Prisma.TransactionClient
 }
 
 export function retrieveExecutionReport(tenantId: string, id: string) {

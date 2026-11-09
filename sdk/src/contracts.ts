@@ -1,4 +1,7 @@
 export * from './types/agent-sessions.js'
+export * from './delegations.js'
+export * from './route-health.js'
+export * from './notices.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
 export * from './brief-kind.js'
@@ -181,6 +184,8 @@ export {
   agentArtifactCaptureFinalizeResultSchema,
   agentArtifactReadUrlSchema,
   runContextSchema,
+  briefAttemptSummarySchema,
+  briefAttemptResultSchema,
   briefContextSchema,
   runHandoffSchema,
   projectMemberSchema,
@@ -347,6 +352,9 @@ export {
 } from './types.js'
 export type {
   ClientError,
+  BriefAttemptSummary,
+  BriefAttemptInput,
+  BriefAttemptResult,
   Result,
   ClientOptions,
   RequestOptions,
@@ -694,10 +702,6 @@ export type {
   SubmitExecutionReportInput,
   DelegationToken,
   DelegationTokenClaims,
-  DispatchItem,
-  DispatchAttempt,
-  DispatchProfile,
-  DispatchSpec,
   DelegationTokenIssueInput,
   Verification,
   VerificationList,

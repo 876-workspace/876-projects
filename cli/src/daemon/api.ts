@@ -1,0 +1,174 @@
+import {
+  createDaemonHttpApi,
+  DAEMON_ENDPOINTS,
+  type DaemonHttpApi,
+} from '@876/projects/agent-daemon'
+import {
+  createProjectsServiceCredential,
+  type AgentSession,
+  type ExecutionReport,
+  type RuntimeCapabilities,
+} from '@876/projects'
+import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+
+import {
+  createConnectServiceCredential,
+  readConnectAccessToken,
+  readCredentials,
+} from '../integration/credentials.js'
+import type { Delivery, QueuedOp } from './outbox.js'
+
+const READ_TIMEOUT_MS = 3000
+const WRITE_TIMEOUT_MS = 15_000
+
+/** Errors worth retrying: no network, throttling and server faults. */
+const TRANSIENT = /^(?:network\/|.*(?:internal|unavailable|timeout|rate))/
+
+/** A command the hosted command channel sends to this daemon's host. */
+export type DaemonCommand = {
+  id: string
+  kind: 'resume'
+  executionId: string
+}
+
+export type BriefScope = {
+  scopePaths: readonly string[]
+  forbiddenPaths: readonly string[]
+}
+
+/** What the daemon needs from Projects. Reads fail open to null. */
+export type DaemonApi = {
+  session(executionId: string): Promise<AgentSession | null>
+  reports(executionId: string): Promise<ExecutionReport[] | null>
+  briefScope(briefId: string): Promise<BriefScope | null>
+  deliver(op: QueuedOp): Promise<Delivery>
+  /** Edition capabilities; null when the API is unreachable or too old. */
+  capabilities?(): Promise<RuntimeCapabilities | null>
+  /** The organization's `transcriptCapture` feature flag. */
+  transcriptCaptureEnabled?(): Promise<boolean>
+  /** The project's transcript capture policy (`off`, `metadata-only`, …). */
+  capturePolicy?(projectId: string): Promise<string | null>
+  /** Long-polls the hosted command channel (only when `remoteContinue`). */
+  commands?(
+    hostId: string,
+    signal: AbortSignal
+  ): Promise<DaemonCommand[] | null>
+  ackCommand?(commandId: string): Promise<boolean>
+}
+
+export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
+  const read = () => AbortSignal.timeout(READ_TIMEOUT_MS)
+  return {
+    async session(executionId) {
+      return (await http.session(executionId, read())).data
+    },
+    async reports(executionId) {
+      return (await http.reports(executionId, read())).data?.data ?? null
+    },
+    async briefScope(briefId) {
+      return (await http.brief(briefId, read())).data
+    },
+    async capabilities() {
+      return (
+        await http.get<RuntimeCapabilities>(
+          '/delivery/runtime-capabilities',
+          read()
+        )
+      ).data
+    },
+    async transcriptCaptureEnabled() {
+      const result = await http.get<{
+        features?: { transcriptCapture?: boolean }
+      }>('/agent-configuration', read())
+      return result.data?.features?.transcriptCapture === true
+    },
+    async capturePolicy(projectId) {
+      const result = await http.get<{ transcriptCapture?: string }>(
+        `/delivery/agent-artifacts/projects/${encodeURIComponent(projectId)}/policy`,
+        read()
+      )
+      return result.data?.transcriptCapture ?? null
+    },
+    async commands(hostId, signal) {
+      const result = await http.get<{ data: DaemonCommand[] }>(
+        `/delivery/daemon/commands?hostId=${encodeURIComponent(hostId)}`,
+        signal
+      )
+      return result.data?.data ?? null
+    },
+    async ackCommand(commandId) {
+      const result = await http.post(
+        `/delivery/daemon/commands/${encodeURIComponent(commandId)}/ack`,
+        {},
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      return !result.error
+    },
+    async deliver(op) {
+      const path =
+        op.kind === 'bind'
+          ? DAEMON_ENDPOINTS.bind(op.executionId)
+          : op.kind === 'runtime-update'
+            ? DAEMON_ENDPOINTS.runtimeUpdate(op.executionId)
+            : op.kind === 'report'
+              ? DAEMON_ENDPOINTS.report(op.executionId)
+              : DAEMON_ENDPOINTS.endSession(op.executionId)
+      const result = await http.post<{ id?: string }>(
+        path,
+        op.body,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (!result.error)
+        return {
+          ok: true,
+          ...(op.kind === 'report' && result.data.id
+            ? { reportId: result.data.id }
+            : {}),
+        }
+      return {
+        ok: false,
+        retry: TRANSIENT.test(result.error.code),
+        message: `${result.error.code}: ${result.error.message}`,
+      }
+    },
+  }
+}
+
+export type DaemonCredentials = {
+  baseUrl: string
+  organizationId: string
+  credential: ServiceCredential
+}
+
+/** Credentials as the hooks resolve them: platform key, then connect session. */
+export async function resolveDaemonCredentials(
+  homeDir: string
+): Promise<DaemonCredentials | null> {
+  const stored = await readCredentials(homeDir)
+  if (stored)
+    return {
+      baseUrl: stored.projectsApiUrl,
+      organizationId: stored.organizationId,
+      credential: createProjectsServiceCredential({
+        secretKey: stored.apiKey,
+        baseUrl: stored.projectsApiUrl,
+      }),
+    }
+  const connect = await readConnectAccessToken(homeDir).catch(() => null)
+  const organizationId = connect?.session.organizationId
+  if (!connect || !organizationId) return null
+  return {
+    baseUrl: connect.session.projectsApiUrl ?? connect.session.origin,
+    organizationId,
+    credential: createConnectServiceCredential(() =>
+      readConnectAccessToken(homeDir).then((read) => read?.accessToken ?? null)
+    ),
+  }
+}
+
+export async function resolveDaemonApi(
+  homeDir: string
+): Promise<DaemonApi | null> {
+  const credentials = await resolveDaemonCredentials(homeDir)
+  return credentials ? createDaemonApi(createDaemonHttpApi(credentials)) : null
+}

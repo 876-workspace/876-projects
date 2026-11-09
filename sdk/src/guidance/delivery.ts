@@ -17,6 +17,7 @@ export const guidanceDeliveryTriggerSchema = z.enum([
   'issue-commented',
   'session-started-orchestrator',
   'session-ended',
+  'delegation-started',
 ])
 export type GuidanceDeliveryTrigger = z.infer<
   typeof guidanceDeliveryTriggerSchema
@@ -33,6 +34,7 @@ export const TRIGGER_CARDS: Readonly<
   'issue-commented': [GUIDANCE_CARD_SLUGS.whereWorkGoes],
   'session-started-orchestrator': [GUIDANCE_CARD_SLUGS.delegation],
   'session-ended': [GUIDANCE_CARD_SLUGS.finish],
+  'delegation-started': [GUIDANCE_CARD_SLUGS.delegation],
 }
 
 /** Feature that must be enabled for a whole card; null means rule-level filtering only. */

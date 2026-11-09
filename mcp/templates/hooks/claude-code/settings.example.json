@@ -99,6 +99,15 @@
             "async": true
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code PostToolUseNotices",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [

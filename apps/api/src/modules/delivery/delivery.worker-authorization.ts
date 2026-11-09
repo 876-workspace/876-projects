@@ -217,10 +217,7 @@ async function authorizeGrantedWorkerRequest(
       scope.canWriteIssue(request.data.issueId)
     )
   }
-  if (
-    route === 'GET /delivery/agent-sessions/:sessionId' ||
-    route === 'GET /delivery/agent-sessions/:sessionId/orchestration-status'
-  ) {
+  if (route === 'GET /delivery/agent-sessions/:sessionId') {
     if (
       !allowed('execution.self.read') ||
       typeof input.params.sessionId !== 'string'
@@ -275,48 +272,53 @@ async function authorizeGrantedWorkerRequest(
       typeof input.body.issueId === 'string' &&
       scope.canWriteIssue(input.body.issueId)
     )
-  if (orchestrator && route === 'POST /delivery/runs/:runId/delegation-prepare')
+  if (route === 'POST /delivery/delegations')
     return (
-      allowed('execution.delegate') &&
-      input.params.runId === grant.runId &&
-      input.body.parentExecutionId === grant.executionId &&
-      typeof input.body.issueId === 'string' &&
-      scope.canWriteIssue(input.body.issueId)
+      (orchestrator || allowed('execution.delegate')) &&
+      input.body?.parentExecutionId === grant.executionId
+    )
+  if (route === 'GET /delivery/executions/:executionId/delegations')
+    return (
+      (orchestrator ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'GET /delivery/executions/:executionId/notices')
+    return (
+      (orchestrator ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'POST /delivery/executions/:executionId/notices/seen')
+    return (
+      (orchestrator ||
+        allowed('execution.self.write') ||
+        allowed('execution.self.read') ||
+        allowed('execution.delegate')) &&
+      input.params?.executionId === grant.executionId
+    )
+  if (route === 'GET /delivery/route-health')
+    return (
+      allowed('projects.read') ||
+      allowed('run.read') ||
+      allowed('execution.self.read') ||
+      allowed('execution.delegate')
+    )
+  if (route === 'POST /delivery/route-health')
+    return (
+      (orchestrator ||
+        allowed('execution.delegate') ||
+        allowed('execution.self.write')) &&
+      (input.body?.observedByExecutionId === undefined ||
+        input.body?.observedByExecutionId === grant.executionId)
     )
   if (orchestrator && route === 'POST /delivery/runs/:runId/briefs')
     return (
       allowed('execution.delegate') &&
       input.params.runId === grant.runId &&
       input.body.executionId === grant.executionId
-    )
-  if (orchestrator && route === 'POST /delivery/runs/:runId/dispatch/items')
-    return (
-      allowed('execution.delegate') &&
-      input.params.runId === grant.runId &&
-      input.body.parentExecutionId === grant.executionId &&
-      typeof input.body.issueId === 'string' &&
-      scope.canWriteIssue(input.body.issueId)
-    )
-  if (orchestrator && route === 'GET /delivery/runs/:runId/dispatch/items')
-    return (
-      allowed('run.read') &&
-      input.params.runId === grant.runId &&
-      input.query?.parentExecutionId === grant.executionId
-    )
-  if (
-    orchestrator &&
-    [
-      'POST /delivery/runs/:runId/dispatch/supervisor',
-      'POST /delivery/runs/:runId/dispatch/claim',
-      'POST /delivery/runs/:runId/dispatch/items/:itemId/heartbeat',
-      'POST /delivery/runs/:runId/dispatch/items/:itemId/finish',
-      'POST /delivery/runs/:runId/dispatch/items/:itemId/retry',
-    ].includes(route)
-  )
-    return (
-      allowed('execution.delegate') &&
-      input.params.runId === grant.runId &&
-      input.body.parentExecutionId === grant.executionId
     )
   if (
     orchestrator &&
@@ -359,6 +361,31 @@ async function authorizeGrantedWorkerRequest(
     )
       return false
     return true
+  }
+  if (
+    route === 'POST /delivery/executions/:executionId/runtime-update' &&
+    input.params.executionId === grant.executionId
+  ) {
+    if (!allowed('execution.self.write')) return false
+    const allowedSelfKeys = new Set([
+      'runtimeStatus',
+      'heartbeat',
+      'pid',
+      'hostId',
+    ])
+    if (Object.keys(input.body).some((key) => !allowedSelfKeys.has(key)))
+      return false
+    if (
+      input.body.runtimeStatus !== undefined &&
+      input.body.runtimeStatus !== 'connected' &&
+      input.body.runtimeStatus !== 'running'
+    )
+      return false
+    if (input.body.heartbeat !== undefined && input.body.heartbeat !== true)
+      return false
+    return (
+      input.body.runtimeStatus !== undefined || input.body.heartbeat === true
+    )
   }
   if (
     orchestrator &&
@@ -524,17 +551,45 @@ async function authorizeGrantedWorkerRequest(
   if (
     route === 'POST /delivery/executions/:executionId/reports' ||
     route === 'POST /delivery/executions/:executionId/report'
-  )
-    return (
+  ) {
+    if (
       allowed('delivery.self.create') &&
       input.params.executionId === grant.executionId
     )
+      return true
+    if (
+      orchestrator &&
+      route === 'POST /delivery/executions/:executionId/reports' &&
+      input.body.kind === 'recovery' &&
+      typeof input.params.executionId === 'string'
+    ) {
+      const child = await retrieveExecution(
+        input.organizationId,
+        input.params.executionId
+      )
+      return (
+        !child.error &&
+        child.data.runId === grant.runId &&
+        child.data.parentExecutionId === grant.executionId
+      )
+    }
+    return false
+  }
   if (
     route === 'GET /delivery/briefs/:briefId/context' ||
-    route === 'GET /delivery/briefs/:briefId'
+    route === 'GET /delivery/briefs/:briefId' ||
+    route === 'POST /delivery/briefs/:briefId/attempts'
   ) {
     if (!allowed('run.read') || typeof input.params.briefId !== 'string')
       return false
+    if (route === 'POST /delivery/briefs/:briefId/attempts') {
+      if (
+        input.body.sessionId !== undefined &&
+        input.body.sessionId !== grant.executionId
+      )
+        return false
+      input.body.sessionId ??= grant.executionId
+    }
     if ((grant.scopeVersion ?? 1) < 2) {
       const execution = await retrieveExecution(
         input.organizationId,

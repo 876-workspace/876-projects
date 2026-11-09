@@ -102,16 +102,16 @@ Docs: [Command Code docs](https://commandcode.ai/docs) (hooks, tools, sessions) 
 
 ## T3 Code (orchestration v2, brief)
 
-Docs: [orchestration v2](https://github.com/pingdotgg/t3code/tree/main/docs/orchestration-v2) · [ids/correlation](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/entity-ids-and-correlation.md) · [thread lineage](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/thread-lineage-and-context-transfer.md)
+Docs: [orchestration v2](https://github.com/pingdotgg/t3code/tree/main/docs/orchestration-v2) · [ids/correlation](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/entity-ids-and-correlation.md) · [thread lineage](https://github.com/pingdotgg/t3code/blob/main/docs/orchestration-v2/thread-lineage-and-context-transfer.md) · [D15 — Compatible with T3 Code](../../plans/agent-delegation/decisions/D15-t3-code-compatibility.md)
 
-| Contract          | Findings                                                                                                                                                                                                                                                                                                                                                 |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Mechanism         | T3 Code is an orchestration/control plane, not a harness to install hooks into. V2 normalizes provider protocols (Codex app-server is the richest; weaker providers get app-owned ids and capability flags) into an event store, execution graph, and conversation projection. Its integration surface is the orchestrator MCP server, not a shell hook. |
-| Todo / plan       | Plans, approvals, tools, checkpoints, and subagents are all execution nodes/items in the graph; Codex `plan_item` is one provider item. No cross-provider todo contract is documented.                                                                                                                                                                   |
-| Sub-agents        | Subagents are child execution nodes with `parentNodeId`; native child provider turns keep their own `providerTurnId` and are never remapped to the parent. Cross-provider subagents are app-created child threads/runs with `subagent_spawn`/`subagent_result` relationships. Child completion never closes the parent run.                              |
-| Model / effort    | Carried in provider session config/normalized runtime events; exact field names are **unverified** in the public docs. Provider identity is always scoped (`provider + providerSessionId + nativeThreadRef`).                                                                                                                                            |
-| Session identity  | `AppThread` is the user-visible conversation; each user turn is a `Run`; `ExecutionNode`s form the work tree; `ProviderSessionId`/`ProviderThreadId`/`ProviderTurnId` are optional refs. Correlation is scoped and replay-deterministic; provider ids are never app identity.                                                                            |
-| Repo today / gaps | No T3 adapter, and none is needed for Live capture. If T3 becomes a source, ingest its normalized event stream (or orchestrator MCP reads) rather than scraping provider transcripts.                                                                                                                                                                    |
+| Contract          | Findings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Mechanism         | T3 Code is an orchestration/control plane, not a harness to install hooks into. V2 normalizes provider protocols into an event store, execution graph, and conversation projection. Its integration surface is the orchestrator MCP server (`t3-code`), exposing `delegate_task`, `task_status`, `task_cancel`, and `t3_thread_*` tools.                                                                                                                                                                                                                                                                                                                                              |
+| Todo / plan       | Plans, approvals, tools, checkpoints, and subagents are all execution nodes/items in the graph; Codex `plan_item` is one provider item. No cross-provider todo contract is documented.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Sub-agents        | Subagents are child execution nodes with `parentNodeId`; native child provider turns keep their own `providerTurnId` and are never remapped to the parent. Cross-provider subagents are app-created child threads/runs with `subagent_spawn`/`subagent_result` relationships. Child completion never closes the parent run.                                                                                                                                                                                                                                                                                                                                                           |
+| Model / effort    | Carried in provider session config/normalized runtime events; exact field names are **unverified** in the public docs. Provider identity is always scoped (`provider + providerSessionId + nativeThreadRef`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Session identity  | `AppThread` is the user-visible conversation; each user turn is a `Run`; `ExecutionNode`s form the work tree; `ProviderSessionId`/`ProviderThreadId`/`ProviderTurnId` are optional refs. Correlation is scoped and replay-deterministic; provider ids are never app identity.                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Repo today / gaps | Per D15 (facts verified at T3 commit `d0f1f720`): 876's `delegate` mirrors T3's `delegate_task` fields. T3 cannot inject env vars or MCP servers into a thread, so T3 workers attach through `876 brief: <id>` in the prompt and `brief_context`. A launch profile with `runtime: "t3"` makes the daemon call `t3_thread_launch`, bind `{ provider: t3, authority: external, threadRef, runRef }`, observe with `t3_thread_wait` + `t3_thread_read(activity)` and cancel with `t3_thread_interrupt`; it never starts a local process. Credentials come from `eight76 t3 connect` (pairing-code PKCE, `~/.876/t3-credentials.json` 0600); tokens last 30 days and cannot be refreshed. |
 
 ## Live activity and sub-agent visibility (PROJ-128, PROJ-129)
 
@@ -171,16 +171,48 @@ meta file `description`. The `ai-title` record is undocumented, so it is **not**
 session could map `task_progress.summary` straight to the activity line and
 `task_started.description` to the sub-agent title with no hook install. Not implemented.
 
-| Harness     | activity   | dynamicTitle | todos      | subAgents  | Basis                                                  |
-| ----------- | ---------- | ------------ | ---------- | ---------- | ------------------------------------------------------ |
-| Claude Code | supported  | supported    | supported  | supported  | hooks above                                            |
-| opencode    | supported  | none         | supported  | partial    | plugin `tool.execute.after` (5s throttled), `parentID` |
+| Harness     | activity   | dynamicTitle | todos      | subAgents  | Basis                                                         |
+| ----------- | ---------- | ------------ | ---------- | ---------- | ------------------------------------------------------------- |
+| Claude Code | supported  | supported    | supported  | supported  | hooks above                                                   |
+| opencode    | supported  | none         | supported  | partial    | plugin `tool.execute.after` (5s throttled), `parentID`        |
 | Codex       | supported  | none         | partial    | partial    | supervised `codex exec --json` stream; hooks stay uninstalled |
-| Cursor      | none       | none         | unverified | partial    | no activity adapter                                    |
-| Cline       | unverified | none         | none       | none       | no verified hook surface                               |
-| others      | unverified | unverified   | unverified | unverified | generic fallback: stage and current task               |
+| Cursor      | none       | none         | unverified | partial    | no activity adapter                                           |
+| Cline       | unverified | none         | none       | none       | no verified hook surface                                      |
+| others      | unverified | unverified   | unverified | unverified | generic fallback: stage and current task                      |
 
 Users must re-run `eight76 setup` to install the new Claude Code and opencode hook entries.
+
+## Notice injection (orchestrator notifications)
+
+Orchestrators learn about child exits, lost workers, route suspensions and questions from
+`ExecutionNotice` rows. Every harness reaches them through the MCP appender (it adds the
+block to the next 876 tool result, at most once every 15 s). Hooks add a second path only
+where the harness documents context injection for that event. Contracts verified 2026-11-09
+against code.claude.com/docs/en/hooks, learn.chatgpt.com/docs/hooks (Codex),
+geminicli.com/docs/hooks/reference and cursor.com/docs/agent/hooks.
+
+| Harness       | Mechanism (installed by `eight76 setup`)                                                                            | Documented contract                                                                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Code   | MCP appender; sync `PostToolUse` (all tools), `UserPromptSubmit`, `Stop` via `hookSpecificOutput.additionalContext` | `additionalContext` for PostToolUse, UserPromptSubmit and Stop (Stop continues the conversation); `stop_hook_active` input on Stop                         |
+| Gemini CLI    | MCP appender; `AfterTool` and `BeforeAgent` via `hookSpecificOutput.additionalContext`                              | AfterTool: appended to the tool result; BeforeAgent: appended to the turn's prompt                                                                         |
+| Cursor        | MCP appender; `postToolUse` via `additional_context`                                                                | `postToolUse` injects `additional_context`; `beforeSubmitPrompt` cannot; `stop` `followup_message` exists but is not wired                                 |
+| Codex CLI     | MCP appender only                                                                                                   | PostToolUse and UserPromptSubmit accept `additionalContext`, but no Codex hooks are installed by setup; Stop documents only `decision: "block"` + `reason` |
+| opencode      | MCP appender only                                                                                                   | plugin; no context-return contract in our adapter                                                                                                          |
+| agy           | MCP appender only                                                                                                   | hooks are SessionStart, PreInvocation and Stop; injection is used at SessionStart only                                                                     |
+| Cline, others | MCP appender only                                                                                                   | no verified hook surface                                                                                                                                   |
+
+How the hooks stay cheap and safe:
+
+- The notice-only entries use their own event names (`PostToolUseNotices`, `postToolUseNotices`,
+  `AfterToolNotices`) so they never repeat the bookkeeping of the existing `PostToolUse`/`AfterTool`
+  entries. Users must re-run `eight76 setup` to install them.
+- A session is active only with open sub-agent children or a `delegating: { until }` flag in its local state
+  (set by a delegate launch intent, the `delegate` MCP tool, or a child attaching; 24 h). An inactive session
+  returns an empty output without network.
+- Active sessions ask the daemon (`notices.unseen`, cached 10 s), then the API, inside one 1.5 s budget. Notices are
+  delivered only when the `seen` call claimed them, so no hook or MCP result repeats a notice.
+- `Stop` carries only terminal notices (`child.exited`, `child.lost`, `route.suspended`) behind the Stop lead line,
+  and does nothing when `stop_hook_active` is true.
 
 ## Repo coverage summary
 

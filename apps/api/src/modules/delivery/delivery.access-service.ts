@@ -13,6 +13,7 @@ import type {
   CreateAccessRequestBody,
   DecideAccessRequestBody,
 } from './delivery.schemas.js'
+import { produceChildQuestionNotice } from './delivery.notice-service.js'
 
 export async function createAccessRequest(
   organizationId: string,
@@ -63,6 +64,21 @@ export async function createAccessRequest(
     access,
     reason: input.reason,
     createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  const execContext =
+    (await repository.retrieveExecutionWithContext(
+      tenant.data.id,
+      executionId
+    )) ?? execution
+  await produceChildQuestionNotice({
+    tenantId: tenant.data.id,
+    execution: execContext,
+    request: {
+      id: request.id,
+      capability: input.capability,
+      reason: input.reason,
+    },
+    issueKey: issue.data.key ?? input.issueId,
   })
   return { data: { id: request.id, status: request.status }, error: null }
 }

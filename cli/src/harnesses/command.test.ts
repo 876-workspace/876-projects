@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import type { HarnessId } from '../harness.js'
-import { delegationDenial } from '../integration/hook-run.js'
+import { detectDelegateLaunch } from '../integration/hook-run.js'
 import {
   buildHarnessCommand,
   buildDelegatedHarnessCommand,
   extractHarnessIdentity,
+  forwardCodexMcpEnv,
+  type DelegationSpec,
   injectWorkerPrompt,
 } from './command.js'
 
@@ -66,13 +68,13 @@ describe('catalog headless commands', () => {
     ['command-code', '--list-models', "-p 'Fix auth'"],
     ['muse', 'config status', "exec 'Fix auth'"],
   ])(
-    'allows %s read-only probes but denies agent starts',
+    'ignores %s read-only probes but detects agent starts',
     (binary, probe, launch) => {
-      const deny = (command: string) =>
-        delegationDenial({ tool_name: 'Bash', tool_input: { command } })
-      expect(deny(`${binary} ${probe}`)).toBeNull()
-      expect(deny(`${binary} ${launch}`)).not.toBeNull()
-      expect(deny(`${binary} ${launch} --help`)).not.toBeNull()
+      const detect = (command: string) =>
+        detectDelegateLaunch({ tool_name: 'Bash', tool_input: { command } })
+      expect(detect(`${binary} ${probe}`)).toBeNull()
+      expect(detect(`${binary} ${launch}`)).not.toBeNull()
+      expect(detect(`${binary} ${launch} --help`)).not.toBeNull()
     }
   )
   it.each(commands)(
@@ -93,18 +95,23 @@ describe('catalog headless commands', () => {
   )
 
   it.each(commands)(
-    'guards raw %s launches and allows tracked commands and probes',
+    'detects raw %s launches and ignores tracked commands and probes',
     (id, command) => {
-      const deny = (text: string) =>
-        delegationDenial({ tool_name: 'Bash', tool_input: { command: text } })
+      const detect = (text: string) =>
+        detectDelegateLaunch({
+          tool_name: 'Bash',
+          tool_input: { command: text },
+        })
       const native = command.map((arg) => `'${arg}'`).join(' ')
-      expect(deny(native)).toContain('eight76 agent run')
-      expect(deny(`eight76 agent run ${id} -- ${native}`)).toBeNull()
-      expect(deny(`${command[0]} --help`)).toBeNull()
-      expect(deny(`${command[0]} --version`)).toBeNull()
-      expect(deny(`eight76 agent run ${id} -- ${native}; ${native}`)).toContain(
-        'eight76 agent run'
-      )
+      expect(detect(native)).toMatchObject({ harness: id })
+      expect(detect(`eight76 delegate ${id} -- ${native}`)).toBeNull()
+      expect(detect(`${command[0]} --help`)).toBeNull()
+      expect(detect(`${command[0]} --version`)).toBeNull()
+      expect(
+        detect(`eight76 delegate ${id} -- ${native}; ${native}`)
+      ).toMatchObject({
+        harness: id,
+      })
     }
   )
 
@@ -225,5 +232,95 @@ describe('catalog headless commands', () => {
     expect(
       injectWorkerPrompt(['codex', 'exec', 'exec'], (p) => `Worker: ${p}`)
     ).toEqual(['codex', 'exec', 'Worker: exec'])
+  })
+})
+
+describe('forwardCodexMcpEnv', () => {
+  it('names the worker variables in the Codex MCP server env_vars', () => {
+    expect(
+      forwardCodexMcpEnv(
+        ['codex', 'exec', '--model', 'gpt-5', 'work'],
+        ['PROJECTS_DELEGATION_TOKEN', 'PROJECTS_EXECUTION_ID', 'INIT_CWD']
+      )
+    ).toEqual([
+      'codex',
+      '-c',
+      'mcp_servers.876-projects.env_vars=["PROJECTS_DELEGATION_TOKEN","PROJECTS_EXECUTION_ID","INIT_CWD"]',
+      'exec',
+      '--model',
+      'gpt-5',
+      'work',
+    ])
+  })
+
+  it('leaves other harnesses and empty lists unchanged', () => {
+    expect(forwardCodexMcpEnv(['claude', '-p', 'x'], ['A'])).toEqual([
+      'claude',
+      '-p',
+      'x',
+    ])
+    expect(forwardCodexMcpEnv(['codex', 'exec'], [])).toEqual(['codex', 'exec'])
+  })
+})
+
+function spec(overrides: Partial<DelegationSpec> = {}): DelegationSpec {
+  return {
+    taskId: 'task_1',
+    briefId: 'brief_1',
+    harness: 'codex',
+    access: 'standard',
+    ...overrides,
+  }
+}
+
+describe('structured delegation commands', () => {
+  it('translates Codex model, effort and trusted access', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({ model: 'gpt-5', effort: 'high', access: 'trusted' }),
+        'work'
+      )
+    ).toEqual([
+      'codex',
+      'exec',
+      '--model',
+      'gpt-5',
+      '-c',
+      'model_reasoning_effort="high"',
+      '--dangerously-bypass-approvals-and-sandbox',
+      'work',
+    ])
+  })
+
+  it('translates Claude settings', () => {
+    expect(
+      buildDelegatedHarnessCommand(
+        spec({
+          harness: 'claude',
+          model: 'sonnet',
+          effort: 'low',
+          access: 'trusted',
+        }),
+        'work'
+      )
+    ).toEqual([
+      'claude',
+      '-p',
+      '--model',
+      'sonnet',
+      '--effort',
+      'low',
+      '--dangerously-skip-permissions',
+      'work',
+    ])
+  })
+
+  it('rejects trusted access where it cannot be represented', () => {
+    expect(() =>
+      buildDelegatedHarnessCommand(
+        spec({ harness: 'opencode', access: 'trusted' }),
+        'work'
+      )
+    ).toThrow(expect.objectContaining({ code: 'ACCESS_MODE_UNSUPPORTED' }))
   })
 })

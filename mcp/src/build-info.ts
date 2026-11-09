@@ -1,3 +1,11 @@
+import { dirname } from 'node:path'
+
+import {
+  buildCommandFor,
+  checkBuildCurrency,
+  packageDirOf,
+  type BuildCurrency,
+} from '@876/projects/agent-tools/build-provenance'
 import {
   PROJECTS_CLIENT_CONTRACT,
   clientIdentityHeaders,
@@ -37,4 +45,28 @@ export function mcpClientIdentity(): ClientIdentity {
 /** Headers every MCP request to the API carries so a stale build is detected. */
 export function mcpIdentityHeaders(): Record<string, string> {
   return clientIdentityHeaders(mcpClientIdentity())
+}
+
+/**
+ * Whether this MCP bundle still matches the sources next to it. Never builds;
+ * `unknown` for an installed package or when the package cannot be located.
+ */
+export function mcpBuildCurrency(
+  moduleUrl: string = import.meta.url
+): BuildCurrency & { repoDir: string | null } {
+  const pkgDir = packageDirOf(moduleUrl)
+  if (!pkgDir)
+    return { status: 'unknown', reason: 'package not found', repoDir: null }
+  const repoDir = dirname(pkgDir)
+  return { ...checkBuildCurrency(repoDir, pkgDir), repoDir }
+}
+
+/** One stderr line for a stale bundle, or null. */
+export function mcpStaleBuildWarning(
+  moduleUrl: string = import.meta.url
+): string | null {
+  const currency = mcpBuildCurrency(moduleUrl)
+  return currency.status === 'stale' && currency.repoDir
+    ? `876 Projects MCP: this build is stale (sources changed since it was built); run: ${buildCommandFor(currency.repoDir)}`
+    : null
 }

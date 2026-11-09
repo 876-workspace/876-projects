@@ -26,7 +26,9 @@ permissions = data.setdefault("permissions", {}).setdefault("allow", [])
 for rule in [
     "mcp__876-projects__*",
     "Bash(gh pr merge:*)",
-    "Bash(eight76 agent run:*)",
+    "Bash(eight76 delegate:*)",
+    "Bash(eight76 wait:*)",
+    "Bash(eight76 children:*)",
     "Bash(codex exec:*)",
     "Bash(node /tmp/orch/mcp-call.mjs:*)",
 ]:

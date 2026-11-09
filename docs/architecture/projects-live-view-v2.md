@@ -25,21 +25,21 @@ No model calls are needed to collect or display presence.
 
 ## Workflow taxonomy
 
-| Workflow                 | Run                               | Executions                                     | RunTasks / rendering                                   |
-| ------------------------ | --------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
-| Solo                     | One Issue attempt                 | One root                                       | Root's own tasks and card                              |
-| Parallel orchestration   | One shared Run                    | Root plus parent-linked workers                | Tasks owned by their assignees; one root card          |
-| Sequential chain         | One shared Run                    | Root plus sequential workers                   | Execution order forms a timeline inside the root       |
-| Dynamic fan-out          | One shared Run                    | Workers may create descendants                 | Preserve immediate parents; all remain inside the root |
-| Cross-harness delegation | Same Run                          | Launcher-created child with scoped credentials | Child's harness/model/tasks; one root card             |
-| Machine/cloud handoff    | Same attempt unless scope changes | Successor Execution with explicit provenance   | Future device identity; history remains on Run         |
+| Workflow                 | Run                               | Executions                                    | RunTasks / rendering                                   |
+| ------------------------ | --------------------------------- | --------------------------------------------- | ------------------------------------------------------ |
+| Solo                     | One Issue attempt                 | One root                                      | Root's own tasks and card                              |
+| Parallel orchestration   | One shared Run                    | Root plus parent-linked workers               | Tasks owned by their assignees; one root card          |
+| Sequential chain         | One shared Run                    | Root plus sequential workers                  | Execution order forms a timeline inside the root       |
+| Dynamic fan-out          | One shared Run                    | Workers may create descendants                | Preserve immediate parents; all remain inside the root |
+| Cross-harness delegation | Same Run                          | Daemon-launched child with scoped credentials | Child's harness/model/tasks; one root card             |
+| Machine/cloud handoff    | Same attempt unless scope changes | Successor Execution with explicit provenance  | Future device identity; history remains on Run         |
 
 Every non-root Execution belongs to its root's Run.
 Delegation never creates a fresh Issue or unrelated Run.
 The server rejects incompatible parent/run relationships at write boundaries.
 Native same-harness children use SubagentStart/Stop where available.
-Cross-harness children use `eight76 agent run` and scoped delegation tokens.
-Absent hooks/launcher, explicitly pre-created workers receive the parent's brief.
+Cross-harness children use `eight76 delegate` (or the `delegate` MCP tool) and scoped delegation tokens.
+Absent hooks or the daemon, explicitly pre-created workers receive the parent's brief.
 Workers must not reuse the parent's identity or write its todos.
 The parent retains responsibility for aggregate verification and final reporting.
 

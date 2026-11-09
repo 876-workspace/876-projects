@@ -10,7 +10,12 @@ import { instructionsForProfile } from './agent-instructions.js'
 import {
   registerAgentSessionTools,
   getRequestSession,
+  adoptPidSession,
 } from './agent-session-tools.js'
+import {
+  registerDelegateTools,
+  type DelegateToolsOptions,
+} from './delegate-tools.js'
 import { mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
@@ -22,6 +27,10 @@ import { withForgivingInput } from './tool-input.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { withCardDelivery } from './card-delivery.js'
 import { withLiveGuidance } from './live-guidance.js'
+import {
+  withNoticeAppender,
+  type NoticeAppenderOptions,
+} from './notice-appender.js'
 import { createFeatureCache } from './feature-cache.js'
 import {
   DEFAULT_FEATURES,
@@ -90,7 +99,9 @@ export function buildProjectsMcpServer(
   featureOptions?: {
     initial: AgentFeatures
     onChange: (update: (features: AgentFeatures) => void) => void
-  }
+  },
+  delegateOptions?: DelegateToolsOptions,
+  noticeOptions?: NoticeAppenderOptions
 ): McpServer {
   const client = customClient ?? buildProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
@@ -114,32 +125,43 @@ export function buildProjectsMcpServer(
     }
   )
 
+  server.server.oninitialized = () => {
+    void adoptPidSession(server.server.getClientVersion()?.name).catch(
+      (error) => console.error('876 process identity unavailable:', error)
+    )
+  }
+
   let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
-  const tools = withLiveGuidance(
-    withCardDelivery(
-      withToolAuthorization(
-        withForgivingInput(
-          forToolProfile(withConformingOutput(server), initialProfile, {
-            onChange: (update) => {
-              updateProfile = update
-            },
-            features: featureOptions?.initial,
-            onFeatures: (update) =>
-              featureOptions?.onChange((next) => {
-                features = next
-                update(next)
-              }),
-          })
+  const tools = withNoticeAppender(
+    withLiveGuidance(
+      withCardDelivery(
+        withToolAuthorization(
+          withForgivingInput(
+            forToolProfile(withConformingOutput(server), initialProfile, {
+              onChange: (update) => {
+                updateProfile = update
+              },
+              features: featureOptions?.initial,
+              onFeatures: (update) =>
+                featureOptions?.onChange((next) => {
+                  features = next
+                  update(next)
+                }),
+            })
+          ),
+          client,
+          config
         ),
         client,
-        config
+        config,
+        () => features
       ),
       client,
-      config,
-      () => features
+      config
     ),
     client,
-    config
+    config,
+    noticeOptions
   )
   registerProjectTools(tools, client, config, () => features)
   registerAgentSessionTools(
@@ -156,6 +178,7 @@ export function buildProjectsMcpServer(
     },
     () => features
   )
+  registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
 
   return server

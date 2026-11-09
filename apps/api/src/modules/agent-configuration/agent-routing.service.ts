@@ -4,7 +4,7 @@ import {
 } from '@876/projects/ai-catalog/seed'
 import {
   agentRoutingPolicySchema,
-  type AgentRoutingPolicy,
+  type AgentRoutingPolicyInput,
 } from '@876/projects/agent-configuration'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
@@ -83,8 +83,17 @@ export async function readRouting(organizationId: string) {
 
 export async function updateRouting(
   organizationId: string,
-  policy: AgentRoutingPolicy
+  input: AgentRoutingPolicyInput
 ) {
+  const parsed = agentRoutingPolicySchema.safeParse(input)
+  if (!parsed.success)
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Routing policy is invalid.',
+      }),
+    }
+  const policy = parsed.data
   const known = new Set(Object.keys(HARNESS_LAUNCH_PROFILES))
   if (
     [...policy.harnessOrder, ...Object.keys(policy.modelsByHarness)].some(

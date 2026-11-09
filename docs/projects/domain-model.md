@@ -2,9 +2,9 @@
 
 A Project owns Issues, Goals and Cycles. A Goal groups Issues toward an observable result and is stored as the Goal entity. Goal is not an Issue type. A Cycle schedules work. An Issue is the durable work record; an Issue Plan records intent.
 
-A Run is an attempt at an Issue. Executions identify agents participating in a Run. Agent sessions are Executions with session metadata; children share the parent Run. RunTasks record semantic plan progress. Briefs assign bounded work, Reports record results, and verification records establish evidence.
+A Run is an attempt at an Issue. Executions identify agents participating in a Run. Agent sessions are Executions with session metadata and optional `nativeRef` (`<harness>:<nativeSessionId>[#<agentId>]`). Lineage (`parentExecutionId`) is independent of Run membership: a child defaults to its Brief's Run or parent's Run, or may belong to a sub-Issue's Run in the same tenant while keeping its parent link. RunTasks record semantic plan progress. Briefs assign bounded work; multiple Executions may attempt the same Brief sequentially, chained via `continuationOfExecutionId` with derived attempt numbers (`1..N`). Reports record results (including `recovery` reports written by 876 when a worker ends without a report), and verification records establish evidence.
 
-Progressive Docs describe existing software through source-anchored units. Agent-session state derives from server activity; telemetry does not imply semantic completion.
+Progressive Docs describe existing software through source-anchored units. Agent-session state (`active | idle | stale | ended`) trusts process lifecycle (`ExecutionRuntimeBinding.runtimeStatus` and `heartbeatAt`) when a binding is present, and falls back to server activity timestamps when unbound; telemetry does not imply semantic completion. See [Agent delegation architecture](../architecture/agent-delegation.md) for execution lifecycle, lineage resolution, and delegation details.
 
 ## Decision: Goals serve as milestones
 

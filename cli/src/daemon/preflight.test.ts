@@ -1,0 +1,314 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { AgentRouteHealth } from '@876/projects/route-health'
+import type { HostEnvironment } from '../env.js'
+import {
+  PREFLIGHT_ERROR_CODES,
+  runPreflight,
+  runWorkspaceInstall,
+  type PreflightCode,
+} from './preflight.js'
+import type { LaunchProfileEntry } from './profiles.js'
+
+describe('runPreflight', () => {
+  let tempDir: string
+  let host: HostEnvironment
+  const now = 1762640000
+
+  beforeEach(async () => {
+    tempDir = await mkdtemp(join(tmpdir(), '876-preflight-test-'))
+    host = {
+      homeDir: tempDir,
+      pathDirs: ['/usr/bin'],
+      platform: 'linux',
+      pathSeparator: ':',
+    }
+  })
+
+  afterEach(async () => {
+    await rm(tempDir, { recursive: true, force: true })
+  })
+
+  it('verifies PREFLIGHT_ERROR_CODES mapping matches guidance/errors.md', () => {
+    const expectedMappings: Record<PreflightCode, string> = {
+      'route-suspended': 'projects/route-suspended',
+      'invalid-model': 'projects/invalid-model',
+      'harness-unavailable': 'projects/harness-unavailable',
+      'auth-required': 'projects/auth-required',
+      'access-unsupported': 'projects/access-unsupported',
+      'workspace-missing': 'projects/workspace-missing',
+      'workspace-not-installed': 'projects/workspace-not-installed',
+      'mcp-unavailable': 'projects/mcp-unavailable',
+      'profile-not-found': 'projects/profile-not-found',
+      'no-healthy-route': 'projects/no-healthy-route',
+    }
+    expect(PREFLIGHT_ERROR_CODES).toEqual(expectedMappings)
+  })
+
+  it('fails with workspace-missing when directory does not exist', async () => {
+    const missingCwd = join(tempDir, 'does-not-exist')
+    const profile: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'gemini-3.8-flash-high',
+    }
+    const result = await runPreflight({
+      profile,
+      cwd: missingCwd,
+      env: host,
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('workspace-missing')
+    expect(result.message).toBe(
+      `Working directory ${missingCwd} does not exist.`
+    )
+  })
+
+  it('fails with workspace-not-installed when package.json is present without node_modules', async () => {
+    const workspaceDir = join(tempDir, 'workspace')
+    await mkdir(workspaceDir, { recursive: true })
+    await writeFile(join(workspaceDir, 'package.json'), '{}')
+
+    const profile: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'gemini-3.8-flash-high',
+    }
+    const result = await runPreflight({
+      profile,
+      cwd: workspaceDir,
+      env: host,
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('workspace-not-installed')
+    expect(result.message).toBe(
+      `${workspaceDir} has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.`
+    )
+  })
+
+  it('fails with route-suspended when profile route matches suspended route', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'gemini-3.8-flash-high',
+    }
+    const resetAt = now + 3600
+    const resetTime = new Date(resetAt * 1000)
+      .toISOString()
+      .replace('.000Z', 'Z')
+    const suspendedRoutes: AgentRouteHealth[] = [
+      {
+        id: 'arth_1',
+        scopeKey: 'agy|*|gemini-3.8-flash-high',
+        harnessKey: 'agy',
+        account: null,
+        model: 'gemini-3.8-flash-high',
+        status: 'suspended',
+        reason: 'quota',
+        resetAt,
+        detail: 'Quota exhausted',
+        observedAt: now,
+        observedByExecutionId: null,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]
+
+    const result = await runPreflight({
+      profile,
+      cwd: tempDir,
+      env: host,
+      suspendedRoutes,
+      nextHealthyProfile: 'claude-deep',
+      now,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        probeMcp: async () => null,
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('route-suspended')
+    expect(result.message).toBe(
+      `Route agy|*|gemini-3.8-flash-high is suspended until ${resetTime} (quota). Next healthy profile: claude-deep. Delegate without a target to use it, or wait for the reset.`
+    )
+  })
+
+  it('fails with access-unsupported when trusted access is requested for unsupported harness', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'gemini-3.8-flash-high',
+      access: 'trusted',
+    }
+    const result = await runPreflight({
+      profile,
+      profileName: 'fast-trusted',
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        probeMcp: async () => null,
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('access-unsupported')
+    expect(result.message).toBe(
+      'Profile fast-trusted needs trusted access, which agy cannot provide here (agy cannot represent trusted access). Choose another profile or access mode.'
+    )
+  })
+
+  it('fails with harness-unavailable when harness version probe returns null', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'gemini-3.8-flash-high',
+    }
+    const result = await runPreflight({
+      profile,
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => null,
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('harness-unavailable')
+    expect(result.message).toBe(
+      'agy is not installed or did not start (binary not found or exited with failure). Install it or choose another profile.'
+    )
+  })
+
+  it('fails with auth-required when profile authCheck fails', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'claude',
+      model: 'claude-3-7-sonnet',
+      authCheck: ['claude', 'auth', 'status'],
+    }
+    const result = await runPreflight({
+      profile,
+      profileName: 'deep',
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        runAuthCheck: async () => ({
+          ok: false,
+          detail: 'not logged in: token expired',
+        }),
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('auth-required')
+    expect(result.message).toBe(
+      'claude is not logged in for profile deep (not logged in: token expired). Log it in, then delegate again.'
+    )
+  })
+
+  it('fails with invalid-model when model is not available in harness listing or catalog', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'agy',
+      model: 'invalid-nonexistent-model',
+    }
+    const result = await runPreflight({
+      profile,
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => [
+          'gemini-3.8-flash-high',
+          'gemini-4-argon-high',
+        ],
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('invalid-model')
+    expect(result.message).toBe(
+      'agy has no model "invalid-nonexistent-model". Valid models: gemini-3.8-flash-high, gemini-4-argon-high.'
+    )
+  })
+
+  it('fails with mcp-unavailable when probeProjectsMcp reports failure', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'claude',
+      model: 'claude-3-7-sonnet',
+    }
+    const result = await runPreflight({
+      profile,
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['claude-3-7-sonnet'],
+        probeMcp: async () => 'initialize timeout after 5000ms',
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('mcp-unavailable')
+    expect(result.message).toBe(
+      `The 876 MCP server does not start for claude in ${tempDir} (initialize timeout after 5000ms). Run eight76 doctor and fix what it reports.`
+    )
+  })
+
+  it('succeeds when all preflight checks pass', async () => {
+    const profile: LaunchProfileEntry = {
+      harness: 'claude',
+      model: 'claude-3-7-sonnet',
+      access: 'trusted',
+      authCheck: ['test-auth'],
+    }
+    const result = await runPreflight({
+      profile,
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.2.3',
+        runAuthCheck: async () => ({ ok: true }),
+        listModels: async () => ['claude-3-7-sonnet', 'claude-3-5-haiku'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(result.ok).toBe(true)
+    expect(result.code).toBeUndefined()
+  })
+
+  describe('runWorkspaceInstall', () => {
+    it('executes pnpm install --frozen-lockfile and resolves ok: true on exit 0', async () => {
+      const mockSpawn = ((cmd: string, args: string[]) => {
+        expect(cmd).toBe('pnpm')
+        expect(args).toEqual(['install', '--frozen-lockfile'])
+        return {
+          on: (event: string, cb: (code?: number) => void) => {
+            if (event === 'exit') setImmediate(() => cb(0))
+          },
+          stderr: { on: () => {} },
+          kill: () => {},
+        }
+      }) as unknown as typeof import('node:child_process').spawn
+
+      const outcome = await runWorkspaceInstall(tempDir, {
+        spawn: mockSpawn,
+      })
+      expect(outcome.ok).toBe(true)
+    })
+
+    it('resolves ok: false when pnpm install exits with non-zero code', async () => {
+      const mockSpawn = (() => {
+        return {
+          on: (event: string, cb: (code?: number) => void) => {
+            if (event === 'exit') setImmediate(() => cb(1))
+          },
+          stderr: {
+            on: (event: string, cb: (d: Buffer) => void) =>
+              cb(Buffer.from('ERR_PNPM_LOCKFILE_MISSING')),
+          },
+          kill: () => {},
+        }
+      }) as unknown as typeof import('node:child_process').spawn
+
+      const outcome = await runWorkspaceInstall(tempDir, {
+        spawn: mockSpawn,
+      })
+      expect(outcome.ok).toBe(false)
+      expect(outcome.error).toContain('failed with code 1')
+      expect(outcome.error).toContain('ERR_PNPM_LOCKFILE_MISSING')
+    })
+  })
+})

@@ -1,0 +1,907 @@
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DaemonClient } from '@876/projects/agent-daemon'
+import type { DelegationStatus } from '@876/projects'
+
+import { config, createClient } from './handlers.test-fixtures.js'
+import {
+  DAEMON_PREFLIGHT_TO_PROJECTS_CODE,
+  mapDaemonPreflightCode,
+  resolveCallerExecutionId,
+} from './delegate-tools.js'
+import { buildProjectsMcpServer } from './server.js'
+
+describe('MCP delegate tools', () => {
+  let mockDaemon: DaemonClient
+  let daemonCallMock: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    daemonCallMock = vi.fn()
+    mockDaemon = {
+      call: daemonCallMock as never,
+    }
+  })
+
+  afterEach(() => {
+    delete process.env.PROJECTS_CALLER_EXECUTION_ID
+    delete process.env.PROJECTS_EXECUTION_ID
+  })
+
+  it('delegate happy path with mocked API and daemon starts the worker and returns status and summary', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.delivery.delegations, 'create').mockResolvedValue({
+      data: {
+        taskId: 'agex_child_456',
+        executionId: 'agex_child_456',
+        briefId: 'brief_789',
+        runId: 'run_123',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    } as never)
+
+    vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: {
+        id: 'brief_789',
+        key: 'PRJ-B1',
+        title: 'Implement 05e',
+      },
+      error: null,
+    } as never)
+
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'ping') return { version: '0.1.0', pid: 1234 }
+      if (method === 'delegation.start') {
+        return {
+          ok: true,
+          executionId: 'agex_child_456',
+          profile: 'claude-sonnet',
+          state: 'running',
+          warnings: [],
+        }
+      }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegate',
+        arguments: {
+          task: 'Build the delegate tools for MCP.',
+          role: 'implementer',
+        },
+      })
+
+      expect(result.isError).toBeFalsy()
+      const content = result.content[0] as { type: 'text'; text: string }
+      expect(content.text).toContain(
+        'Started claude-sonnet (claude-sonnet, default) on Brief PRJ-B1 as task agex_child_456.'
+      )
+      expect(content.text).toContain('You will get a notice when it finishes')
+
+      const structured = result.structuredContent as DelegationStatus
+      expect(structured.taskId).toBe('agex_child_456')
+      expect(structured.status).toBe('starting')
+      expect(structured.workState).toBe('working')
+      expect(structured.profile).toBe('claude-sonnet')
+
+      expect(daemonCallMock).toHaveBeenCalledWith(
+        'delegation.start',
+        expect.objectContaining({
+          executionId: 'agex_child_456',
+        })
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('daemon-unreachable fallback returns queued status with a native command containing PROJECTS_BRIEF_ID and PROJECTS_PARENT_SESSION', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.delivery.delegations, 'create').mockResolvedValue({
+      data: {
+        taskId: 'agex_child_unreachable',
+        executionId: 'agex_child_unreachable',
+        briefId: 'brief_unreachable',
+        runId: 'run_123',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    } as never)
+
+    vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: {
+        id: 'brief_unreachable',
+        key: 'PRJ-B2',
+        title: 'Fallback task',
+      },
+      error: null,
+    } as never)
+
+    // Daemon is down (ping rejects)
+    daemonCallMock.mockRejectedValue(new Error('connect ECONNREFUSED'))
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => null }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegate',
+        arguments: {
+          task: 'Fallback test task',
+          target: { harness: 'codex', model: 'gpt-5' },
+        },
+      })
+
+      expect(result.isError).toBeFalsy()
+      const content = result.content[0] as { type: 'text'; text: string }
+      expect(content.text).toContain(
+        '876 could not reach its local agent daemon, so no worker was started.'
+      )
+      expect(content.text).toContain('Brief PRJ-B2')
+      expect(content.text).toContain('child task agex_child_unreachable')
+      expect(content.text).toContain('PROJECTS_BRIEF_ID=brief_unreachable')
+      expect(content.text).toContain('PROJECTS_PARENT_SESSION=agex_parent_123')
+      // A headless command with the worker preamble as its prompt, not a bare binary.
+      expect(content.text).toMatch(/ codex exec .*--model gpt-5 /)
+      expect(content.text).toContain('brief_context')
+      expect(content.text).toContain('brief_unreachable')
+
+      const structured = result.structuredContent as DelegationStatus
+      expect(structured.status).toBe('queued')
+      expect(structured.summary).toContain(
+        'PROJECTS_BRIEF_ID=brief_unreachable'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('maps daemon preflight error codes to projects/ codes with verbatim guidance text', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.delivery.delegations, 'create').mockResolvedValue({
+      data: {
+        taskId: 'agex_child_preflight',
+        executionId: 'agex_child_preflight',
+        briefId: 'brief_preflight',
+        runId: 'run_123',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    } as never)
+
+    vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: {
+        id: 'brief_preflight',
+        key: 'PRJ-B3',
+        title: 'Preflight failure',
+      },
+      error: null,
+    } as never)
+
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'ping') return { version: '0.1.0', pid: 1234 }
+      if (method === 'delegation.start') {
+        return {
+          ok: false,
+          executionId: 'agex_child_preflight',
+          code: 'workspace-not-installed',
+          error:
+            "/path/to/repo has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.",
+        }
+      }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegate',
+        arguments: { task: 'Test preflight failure mapping' },
+      })
+
+      expect(result.isError).toBe(true)
+      const errorJson = JSON.stringify(result)
+      expect(errorJson).toContain('projects/workspace-not-installed')
+      expect(errorJson).toContain('has a package.json but no node_modules')
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('delegation_status formats status lines according to runtime-text §4', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            taskId: 'agex_child_1',
+            executionId: 'agex_child_1',
+            briefId: 'brief_1',
+            runId: 'run_1',
+            status: 'running',
+            workState: 'working',
+            profile: 'claude-sonnet',
+            summary: 'Working on phase 05',
+            hasPendingQuestion: false,
+          },
+          {
+            taskId: 'agex_child_2',
+            executionId: 'agex_child_2',
+            briefId: 'brief_2',
+            runId: 'run_1',
+            status: 'completed',
+            workState: 'done',
+            profile: 'codex-mini',
+            summary: 'Finished report',
+            reportId: 'rpt_99',
+            reportStatus: 'final',
+            isSyntheticReport: false,
+            hasPendingQuestion: false,
+          },
+          {
+            taskId: 'agex_child_3',
+            executionId: 'agex_child_3',
+            briefId: 'brief_3',
+            runId: 'run_1',
+            status: 'failed',
+            workState: 'done',
+            profile: 'codex-mini',
+            summary: 'Process lost',
+            reportId: 'rpt_synth',
+            reportStatus: 'partial',
+            isSyntheticReport: true,
+            hasPendingQuestion: false,
+          },
+          {
+            taskId: 'agex_child_4',
+            executionId: 'agex_child_4',
+            briefId: 'brief_4',
+            runId: 'run_1',
+            status: 'failed',
+            workState: 'done',
+            profile: 'claude-sonnet',
+            summary: 'Route limit hit',
+            latestTerminalReason: 'quota reached, resets 22:35 UTC',
+            hasPendingQuestion: false,
+          },
+          {
+            taskId: 'agex_child_5',
+            executionId: 'agex_child_5',
+            briefId: 'brief_5',
+            runId: 'run_1',
+            status: 'running',
+            workState: 'waiting',
+            profile: 'claude-sonnet',
+            summary: 'Waiting on approval',
+            hasPendingQuestion: true,
+          },
+          {
+            taskId: 'agex_child_6',
+            executionId: 'agex_child_6',
+            briefId: 'brief_6',
+            runId: 'run_1',
+            status: 'completed',
+            workState: 'done',
+            profile: 'claude-sonnet',
+            summary: 'Accepted work',
+            accepted: true,
+            reportId: 'rpt_ok',
+            reportStatus: 'final',
+            hasPendingQuestion: false,
+          },
+        ],
+        has_more: false,
+        total_count: 6,
+      },
+      error: null,
+    } as never)
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_1',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegation_status',
+        arguments: {},
+      })
+
+      expect(result.isError).toBeFalsy()
+      const content = result.content[0] as { type: 'text'; text: string }
+      expect(content.text).toContain(
+        'agex_child_1  running  claude-sonnet  Brief brief_1  -  Working on phase 05'
+      )
+      expect(content.text).toContain(
+        'report: none   review: not reviewed   next: wait'
+      )
+
+      expect(content.text).toContain(
+        'agex_child_2  completed  codex-mini  Brief brief_2  -  Finished report'
+      )
+      expect(content.text).toContain(
+        'report: rpt_99 (final)   review: not reviewed   next: review report'
+      )
+
+      expect(content.text).toContain(
+        'report: rpt_synth (partial, synthetic)   review: not reviewed   next: review recovery report and diff'
+      )
+
+      expect(content.text).toContain(
+        'report: none   review: not reviewed   next: re-delegate after 22:35 UTC'
+      )
+
+      expect(content.text).toContain(
+        'report: none   review: not reviewed   next: answer question'
+      )
+
+      expect(content.text).toContain(
+        'report: rpt_ok (final)   review: accepted   next: none'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('delegation_wait timeout sets waitTimedOut and never cancels the child', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            taskId: 'agex_child_wait',
+            executionId: 'agex_child_wait',
+            briefId: 'brief_wait',
+            runId: 'run_1',
+            status: 'running',
+            workState: 'working',
+            profile: 'claude-sonnet',
+            hasPendingQuestion: false,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+      },
+      error: null,
+    } as never)
+
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'ping') return { version: '0.1.0', pid: 1234 }
+      if (method === 'events.next') {
+        // Sleep a bit then return no event
+        await new Promise((r) => setTimeout(r, 20))
+        return { event: null }
+      }
+      if (method === 'cancel') {
+        throw new Error('Cancel must NEVER be called on timeout!')
+      }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_1',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegation_wait',
+        arguments: {
+          taskId: 'agex_child_wait',
+          timeoutMs: 50,
+        },
+      })
+
+      expect(result.isError).toBeFalsy()
+      const structured = result.structuredContent as DelegationStatus
+      expect(structured.waitTimedOut).toBe(true)
+      expect(daemonCallMock).not.toHaveBeenCalledWith(
+        'cancel',
+        expect.anything()
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('delegation_cancel refuses non-owned processes with projects/not-process-owner', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.agentSessions, 'retrieve').mockResolvedValue({
+      data: {
+        id: 'agex_observed_worker',
+        runtime: {
+          provider: '876-daemon',
+          authority: 'observed',
+          accessMode: 'standard',
+        },
+      },
+      error: null,
+    } as never)
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_1',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegation_cancel',
+        arguments: {
+          taskId: 'agex_observed_worker',
+          reason: 'User stopped it',
+        },
+      })
+
+      expect(result.isError).toBe(true)
+      const errorJson = JSON.stringify(result)
+      expect(errorJson).toContain('projects/not-process-owner')
+      expect(errorJson).toContain(
+        '876 did not start this worker (observed), so it cannot stop it. Stop it where it runs (its terminal, T3 Code or its harness).'
+      )
+      expect(daemonCallMock).not.toHaveBeenCalledWith(
+        'cancel',
+        expect.anything()
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('delegation_cancel calls daemon cancel when authority is projects', async () => {
+    const { client: operator } = createClient()
+
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    vi.spyOn(operator.agentSessions, 'retrieve').mockResolvedValue({
+      data: {
+        id: 'agex_managed_worker',
+        runtime: {
+          provider: '876-daemon',
+          authority: 'projects',
+          accessMode: 'standard',
+        },
+      },
+      error: null,
+    } as never)
+
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'ping') return { version: '0.1.0', pid: 1234 }
+      if (method === 'cancel') return { cancelled: true }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+
+    const server = buildProjectsMcpServer(
+      {
+        ...config,
+        profile: 'agent',
+        principal: {
+          role: 'orchestrator',
+          scopeVersion: 2,
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_1',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+
+    try {
+      const result = await client.callTool({
+        name: 'delegation_cancel',
+        arguments: {
+          taskId: 'agex_managed_worker',
+          reason: 'Stop work',
+        },
+      })
+
+      expect(result.isError).toBeFalsy()
+      const content = result.content[0] as { type: 'text'; text: string }
+      expect(content.text).toContain('Cancelled task agex_managed_worker.')
+      expect(daemonCallMock).toHaveBeenCalledWith('cancel', {
+        executionId: 'agex_managed_worker',
+        reason: 'Stop work',
+      })
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+  const orchestrator = (executionId = 'agex_parent_123') => ({
+    ...config,
+    profile: 'agent' as const,
+    principal: {
+      role: 'orchestrator' as const,
+      scopeVersion: 2 as const,
+      grant: { executionId, runId: 'run_1', issueIds: [] },
+      capabilities: null,
+      expiresAt: 9999999999,
+    },
+  })
+
+  const child = (taskId: string, status: string) => ({
+    taskId,
+    executionId: taskId,
+    briefId: `brief_${taskId}`,
+    runId: 'run_1',
+    status,
+    workState: 'working',
+    hasPendingQuestion: false,
+  })
+
+  async function connectTools(
+    operator: ReturnType<typeof createClient>['client'],
+    daemon: DaemonClient | null
+  ) {
+    const server = buildProjectsMcpServer(orchestrator(), operator, undefined, {
+      getDaemonClient: async () => daemon,
+    })
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair()
+    await server.connect(serverTransport)
+    const client = new Client({ name: 'test', version: '1' })
+    await client.connect(clientTransport)
+    return {
+      client,
+      close: async () => {
+        await client.close()
+        await server.close()
+      },
+    }
+  }
+
+  it('delegation_wait any ignores children already terminal and returns the next one that finishes', async () => {
+    const { client: operator } = createClient()
+    let finished = false
+    vi.spyOn(operator.delivery.delegations, 'list').mockImplementation((async (
+      _org: string,
+      _parent: string,
+      query?: { taskId?: string }
+    ) => {
+      const all = [
+        child('agex_old_done', 'completed'),
+        child('agex_live', finished ? 'completed' : 'running'),
+      ]
+      const data = query?.taskId
+        ? all.filter((item) => item.taskId === query.taskId)
+        : all
+      return {
+        data: { object: 'list', data, has_more: false, total_count: 2 },
+        error: null,
+      }
+    }) as never)
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'events.next') {
+        await new Promise((r) => setTimeout(r, 10))
+        finished = true
+        return {
+          event: { executionId: 'agex_live', runtimeStatus: 'exited' },
+        }
+      }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+
+    const { client, close } = await connectTools(operator, mockDaemon)
+    try {
+      for (const args of [{ any: true }, {}]) {
+        finished = false
+        const result = await client.callTool({
+          name: 'delegation_wait',
+          arguments: { ...args, timeoutMs: 2000 },
+        })
+        expect(result.isError).toBeFalsy()
+        const structured = result.structuredContent as DelegationStatus
+        expect(structured.taskId).toBe('agex_live')
+        expect(structured.waitTimedOut).toBe(false)
+      }
+      expect(daemonCallMock).toHaveBeenCalledWith(
+        'events.next',
+        expect.objectContaining({ parentExecutionId: 'agex_parent_123' }),
+        expect.any(Number)
+      )
+    } finally {
+      await close()
+    }
+  })
+
+  it('delegation_wait any returns at once when no child is running instead of reporting an old one', async () => {
+    const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [child('agex_old_done', 'completed')],
+        has_more: false,
+        total_count: 1,
+      },
+      error: null,
+    } as never)
+
+    const { client, close } = await connectTools(operator, mockDaemon)
+    try {
+      const result = await client.callTool({
+        name: 'delegation_wait',
+        arguments: { any: true, timeoutMs: 2000 },
+      })
+      expect(result.isError).toBeFalsy()
+      const content = result.content[0] as { type: 'text'; text: string }
+      expect(content.text).toBe('No running delegated children to wait for.')
+      expect(daemonCallMock).not.toHaveBeenCalled()
+    } finally {
+      await close()
+    }
+  })
+
+  it('delegation_wait returns a tool error for an unknown task id instead of an invented status', async () => {
+    const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
+      data: { object: 'list', data: [], has_more: false, total_count: 0 },
+      error: null,
+    } as never)
+
+    const { client, close } = await connectTools(operator, mockDaemon)
+    try {
+      const result = await client.callTool({
+        name: 'delegation_wait',
+        arguments: { taskId: 'agex_missing', timeoutMs: 50 },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toContain(
+        'projects/execution-not-found'
+      )
+      expect(JSON.stringify(result.content)).toContain('agex_missing')
+    } finally {
+      await close()
+    }
+  })
+
+  it('delegate reports a missing launch profile when the daemon is down and no harness can be determined', async () => {
+    const { client: operator } = createClient()
+    const home = await mkdtemp(join(tmpdir(), '876-delegate-home-'))
+    const previousHome = process.env.HOME
+    process.env.HOME = home
+    try {
+      vi.spyOn(operator.delivery.delegations, 'create').mockResolvedValue({
+        data: {
+          ...child('agex_child_noprofile', 'queued'),
+          briefId: 'brief_np',
+        },
+        error: null,
+      } as never)
+      vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+        data: { id: 'brief_np', key: 'PRJ-B9', title: 'No profile' },
+        error: null,
+      } as never)
+
+      const { client, close } = await connectTools(operator, null)
+      try {
+        const result = await client.callTool({
+          name: 'delegate',
+          arguments: { task: 'No profile anywhere' },
+        })
+        expect(result.isError).toBe(true)
+        expect(JSON.stringify(result.content)).toContain(
+          'projects/profile-not-found'
+        )
+      } finally {
+        await close()
+      }
+    } finally {
+      if (previousHome === undefined) delete process.env.HOME
+      else process.env.HOME = previousHome
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
+  it('resolves the caller from the verified principal only, not from PROJECTS_EXECUTION_ID', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_someone_else'
+    expect(resolveCallerExecutionId(orchestrator('agex_me') as never)).toBe(
+      'agex_me'
+    )
+  })
+
+  it('maps unknown daemon codes to projects/invalid-request and known ones to their own code', () => {
+    expect(mapDaemonPreflightCode('something-new')).toBe(
+      'projects/invalid-request'
+    )
+    expect(mapDaemonPreflightCode(undefined)).toBe('projects/invalid-request')
+    expect(mapDaemonPreflightCode('projects/made-up')).toBe(
+      'projects/invalid-request'
+    )
+    for (const [daemonCode, code] of Object.entries(
+      DAEMON_PREFLIGHT_TO_PROJECTS_CODE
+    ))
+      expect(mapDaemonPreflightCode(daemonCode)).toBe(code)
+  })
+})

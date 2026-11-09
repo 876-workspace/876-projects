@@ -12,6 +12,8 @@ export const AGENT_END_REASONS = [
   'startup-timeout',
   'crashed',
   'timed-out',
+  'max-runtime',
+  'lost',
   'canceled',
   'exited-without-report',
   'completed',
@@ -103,6 +105,14 @@ export const END_REASON_COPY: Record<
   'timed-out': {
     label: 'Stopped: timed out',
     hint: 'The worker ran past its time limit. Retry with a narrower brief.',
+  },
+  'max-runtime': {
+    label: 'Stopped: max runtime reached',
+    hint: 'The worker hit its configured runtime cap. Retry with a narrower brief or a longer cap.',
+  },
+  lost: {
+    label: 'Stopped: process lost',
+    hint: 'No process heartbeat was received for 10 minutes. Inspect the working tree, then re-delegate if needed.',
   },
   canceled: {
     label: 'Canceled',

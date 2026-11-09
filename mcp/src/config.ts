@@ -120,7 +120,7 @@ export function validateConfig(
     defaultUserId,
     ...(delegationToken ? { delegationToken } : {}),
     ...(scopes !== undefined ? { scopes } : {}),
-    ...(rawProfile ? { profile: rawProfile as Config['profile'] } : {}),
+    profile: (rawProfile as Config['profile']) || 'agent',
   }
 }
 

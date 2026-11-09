@@ -1,0 +1,196 @@
+import { join } from 'node:path'
+
+import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { ExecutionNotice } from '../notices.js'
+import type { RuntimeStatus } from '../types/agent-sessions.js'
+
+export const DAEMON_PROTOCOL = 1
+/** Longest `events.next` long-poll the daemon accepts. */
+export const DAEMON_MAX_WAIT_MS = 30 * 60_000
+
+/** Runtime directory and file names shared by the daemon and its clients. */
+export function daemonPaths(
+  homeDir: string,
+  env: Record<string, string | undefined> = {}
+) {
+  const dir = env.PROJECTS_DAEMON_DIR || join(homeDir, '.876', 'daemon')
+  return {
+    dir,
+    socket: join(dir, 'daemon.sock'),
+    lock: join(dir, 'daemon.lock'),
+    journal: join(dir, 'journal.jsonl'),
+    state: join(dir, 'state.json'),
+    outbox: join(dir, 'outbox.jsonl'),
+    log: join(dir, 'daemon.log'),
+    runs: join(dir, 'runs'),
+  }
+}
+export type DaemonPaths = ReturnType<typeof daemonPaths>
+
+export type DaemonRequest = {
+  id: string
+  method: string
+  params: Record<string, unknown>
+  protocol: number
+}
+export type DaemonResponse =
+  | { id: string; result: unknown }
+  | { id: string; error: { code: string; message: string } }
+
+export type WatchRegisterParams = {
+  pid: number
+  startTime: string
+  executionId?: string
+  parentExecutionId?: string
+  nativeRef: string
+  cwd: string
+  briefId?: string
+}
+export type LaunchParams = {
+  executionId: string
+  parentExecutionId?: string
+  briefId?: string
+  command: string[]
+  env: Record<string, string>
+  cwd: string
+  maxRuntimeMs?: number
+  after?: string[]
+  minMemoryMb?: number
+  profile?: string
+}
+/** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
+export type DelegationStartResult =
+  | {
+      ok: true
+      executionId: string
+      profile: string
+      state: DaemonEntryPhase
+      warnings: string[]
+    }
+  | {
+      ok: false
+      executionId: string
+      profile?: string
+      code?: string
+      error: string
+      details?: Record<string, unknown>
+    }
+export type DaemonEntryPhase = 'queued' | 'running' | 'exited' | 'finalized'
+
+/** One process the daemon watches or manages. */
+export type DaemonProcessSummary = {
+  executionId: string | null
+  parentExecutionId: string | null
+  nativeRef: string | null
+  pid: number | null
+  managed: boolean
+  phase: DaemonEntryPhase
+  cwd: string
+  startedAt: number | null
+  runtimeStatus: RuntimeStatus | null
+  endReason: StoredEndReason | null
+  reportId: string | null
+}
+/** A terminal event; `seq` increases with every finalized process. */
+export type DaemonEvent = {
+  seq: number
+  executionId: string | null
+  parentExecutionId: string | null
+  runtimeStatus: RuntimeStatus | 'suspended' | 'restored' | 'healthy'
+  endReason: AgentEndReason | null
+  reportId: string | null
+  route?: {
+    scopeKey: string
+    status: 'suspended' | 'restored' | 'healthy'
+    reason?: string | null
+    resetAt?: number | null
+  } | null
+}
+export type EventsNextParams = {
+  parentExecutionId?: string
+  executionId?: string
+  after?: number
+  timeoutMs: number
+  any?: boolean
+}
+
+export type DaemonMethods = {
+  ping: {
+    params: Record<string, never>
+    result: {
+      version: string
+      protocol: number
+      pid: number
+      startedAt: number
+    }
+  }
+  status: {
+    params: Record<string, never>
+    result: {
+      processes: DaemonProcessSummary[]
+      outboxDepth: number
+      lastApiError: string | null
+      memoryRssMb: number
+    }
+  }
+  'watch.register': { params: WatchRegisterParams; result: { watching: true } }
+  launch: {
+    params: LaunchParams
+    result: {
+      accepted: boolean
+      state: DaemonEntryPhase
+      warnings: string[]
+    }
+  }
+  /** Starts a queued delegation Execution: profile, preflight, launch. */
+  'delegation.start': {
+    params: {
+      executionId: string
+      cwd?: string
+      install?: boolean
+      maxRuntimeMs?: number
+    }
+    result: DelegationStartResult
+  }
+  cancel: {
+    params: { executionId: string; reason?: string }
+    result: { cancelled: boolean }
+  }
+  children: {
+    params: { parentExecutionId?: string; parentNativeRef?: string }
+    result: { children: DaemonProcessSummary[] }
+  }
+  'events.next': {
+    params: EventsNextParams
+    result: { event: DaemonEvent | null }
+  }
+  'notices.unseen': {
+    params: { executionId: string }
+    result: { notices: ExecutionNotice[] }
+  }
+  'notices.seen': {
+    params: { executionId: string; ids: string[] }
+    result: { seen: string[]; count: number }
+  }
+  shutdown: { params: Record<string, never>; result: { stopping: true } }
+}
+export type DaemonMethod = keyof DaemonMethods
+
+/** Frames are one JSON document per line. */
+export const encodeFrame = (message: DaemonRequest | DaemonResponse) =>
+  `${JSON.stringify(message)}\n`
+
+/** Splits a byte stream into complete lines; keeps the unfinished tail. */
+export function createFrameReader(onFrame: (line: string) => void) {
+  let buffer = ''
+  return (chunk: Buffer | string) => {
+    buffer += String(chunk)
+    let index = buffer.indexOf('\n')
+    while (index >= 0) {
+      const line = buffer.slice(0, index).trim()
+      buffer = buffer.slice(index + 1)
+      if (line) onFrame(line)
+      index = buffer.indexOf('\n')
+    }
+  }
+}

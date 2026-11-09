@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   predecessor: vi.fn(),
   comments: vi.fn(),
   docs: vi.fn(),
+  attempts: vi.fn(async () => []),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant' }),
@@ -67,6 +68,7 @@ vi.mock('../delivery.repository.js', () => ({
   listDependenciesByRun: async () => [],
   listCriteriaByIssue: async () => [],
   listChecksByRun: async () => [],
+  listBriefAttemptSummaries: mocks.attempts,
 }))
 vi.mock('../delivery.serializers.js', () => ({
   serializeBrief: (row: unknown) => row,
@@ -151,5 +153,40 @@ describe('delegate pull context', () => {
     expect(result.data?.markdown).toContain('Use the documented pull contract.')
     expect(result.data?.markdown).toContain('Use the verified findings.')
     expect(mocks.predecessor).toHaveBeenCalledWith('tenant', 'run', 'research')
+  })
+
+  it('includes prior brief attempts in structured context', async () => {
+    mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
+    mocks.predecessor.mockResolvedValue(null)
+    mocks.attempts.mockResolvedValueOnce([
+      {
+        executionId: 'agex_1',
+        attempt: 1,
+        status: 'failed',
+        outcome: 'failed',
+        endReason: 'crashed',
+        reportResult: 'failed',
+        reportSummary: 'OOM during build',
+        continuationNote: null,
+        startedAt: 100,
+        finishedAt: 150,
+      },
+    ])
+    const result = await getBriefContext('org', 'brief')
+    expect(result.error).toBeNull()
+    expect(result.data?.attempts).toEqual([
+      {
+        executionId: 'agex_1',
+        attempt: 1,
+        status: 'failed',
+        outcome: 'failed',
+        endReason: 'crashed',
+        reportResult: 'failed',
+        reportSummary: 'OOM during build',
+        continuationNote: null,
+        startedAt: 100,
+        finishedAt: 150,
+      },
+    ])
   })
 })

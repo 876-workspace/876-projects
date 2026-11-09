@@ -47,6 +47,7 @@ describe('published guidance resolution', () => {
       'projects/cards/finish',
       'projects/cards/planning',
       'projects/cards/where-work-goes',
+      'projects/delegation',
       'projects/orchestrator-defaults',
       'projects/planning-exhibits',
       'projects/progressive-docs',
@@ -312,6 +313,32 @@ describe('scoped guidance resolution', () => {
         org
       ).recommended.map((g) => g.slug)
     ).toEqual(['troubleshooting/issue-create'])
+  })
+  it('resolves seeded troubleshooting artifacts by matching tool and error code', () => {
+    expect(
+      resolve({
+        toolName: 'delegate',
+        errorCode: 'projects/route-suspended',
+      }).recommended.map((g) => g.slug)
+    ).toContain('projects/troubleshooting/route-suspended')
+    expect(
+      resolve({
+        toolName: 'delegate',
+        errorCode: 'projects/workspace-not-installed',
+      }).recommended.map((g) => g.slug)
+    ).toContain('projects/troubleshooting/delegate-environment')
+    expect(
+      resolve({
+        toolName: 'brief_context',
+        errorCode: 'projects/brief-attempt-conflict',
+      }).recommended.map((g) => g.slug)
+    ).toContain('projects/troubleshooting/brief-attempts')
+    expect(
+      resolve({
+        toolName: 'delegation_cancel',
+        errorCode: 'projects/not-process-owner',
+      }).recommended.map((g) => g.slug)
+    ).toContain('projects/troubleshooting/process-ownership')
   })
   it('labels extension-sourced entries and never allows mandatory enforcement', () => {
     const base = entry('labs_1', { slug: 'labs/model-announce', kind: 'guide' })

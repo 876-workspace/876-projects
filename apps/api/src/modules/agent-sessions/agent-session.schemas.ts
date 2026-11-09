@@ -43,6 +43,21 @@ const identity = object({
   role: z.string().min(1).optional(),
   source: enumValue('source', ['observed', 'reported']).optional(),
 })
+export const nativeRefSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(300)
+  .regex(
+    /^[a-z0-9][a-z0-9_-]*:[^#\s]+(?:#[^\s]+)?$/i,
+    'nativeRef must match <harness>:<nativeSessionId>[#<agentId>]'
+  )
+
+export const parentRefSchema = z.union([
+  object({ sessionId: z.string().min(1) }),
+  object({ nativeRef: nativeRefSchema }),
+])
+
 export const startSchema = object({
   title: title.max(200),
   plan: z.preprocess(singleArray, z.array(title).max(50)).optional(),
@@ -51,7 +66,9 @@ export const startSchema = object({
   projectKey: z.string().min(1).optional(),
   issueKey: z.string().min(1).optional(),
   goalId: z.string().min(1).optional(),
-  parentSessionId: z.string().min(1).optional(),
+  parent: parentRefSchema.optional(),
+  nativeRef: nativeRefSchema.optional(),
+  briefId: z.string().min(1).optional(),
   summary: z.string().optional(),
   identity: identity.optional(),
 })

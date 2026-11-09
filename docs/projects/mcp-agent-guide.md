@@ -4,7 +4,7 @@ Repository instructions provide a short pointer to 876 Projects. The MCP
 server supplies the current workflow instructions and on-demand guidance; the
 repository does not duplicate that workflow. `eight76 setup` installs native
 hooks or the OpenCode plugin to point the harness to the server. Codex workers
-also receive a launcher preamble. Delegated workers use the existing execution.
+also receive a worker preamble when `delegate` starts them. Delegated workers use the existing execution.
 
 The guidance is a fallback. A user's own instructions (user, `CLAUDE.md`,
 `AGENTS.md`, repo) win, then organization and project guidance from
@@ -37,8 +37,10 @@ first nonempty native todo write in the configured project starts assigned work;
 an explicit `session_start` can claim an Issue before that. Later prompts reuse
 the same bound Execution and record server activity without injecting context.
 Explicit `PROJECTS_PROJECT_ID` or `PROJECTS_PROJECT_KEY` overrides the saved
-project. Hooks need working credentials and API connectivity. Re-run setup after
-upgrading eight76, and review/trust the installed hooks in the harness when required.
+project. Hooks need working credentials and API connectivity. Users must re-run
+`eight76 setup` after upgrading eight76 to install the new hook entries (such
+as orchestrator notice hooks), and review/trust the installed hooks in the harness
+when required.
 
 Use the session id injected by the hooks; do not call `session_start` again.
 `session_start` remains available when hooks are unavailable. Hooks bind an
@@ -68,13 +70,13 @@ Hook inventory before the reliability fix:
 
 Installed mappings (contracts checked 2026-10-25):
 
-| Harness                                                       | Identity and prompt                                                                                                   | Todos                                                     | Native children and end                                                             |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                             |
-| Codex                                                         | Launcher preamble and server instructions                                                                             | Explicit `session_update`                                 | Launcher lifecycle and explicit `session_end`                                       |
-| [Gemini CLI](https://geminicli.com/docs/hooks/reference/)     | SessionStart and BeforeAgent inject server guidance from `~/.gemini/settings.json`                                    | AfterTool events                                          | SessionEnd                                                                          |
-| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                       |
-| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                          | Explicit `session_update`; no documented native todo tool | Launcher lifecycle and explicit `session_end`; no native child/end/compaction hooks |
+| Harness                                                       | Identity and prompt                                                                                                   | Todos                                                     | Native children and end                                                           |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [Claude Code](https://code.claude.com/docs/en/hooks)          | SessionStart `model`; PostModelSwitch `to_model`; effective `effort.level` on tool/Stop hooks; first UserPromptSubmit | PostToolUse TodoWrite                                     | SubagentStart/Stop keyed by `agent_id`; root SessionEnd                           |
+| Codex                                                         | Worker preamble (from `delegate`) and server instructions                                                             | Explicit `session_update`                                 | Daemon lifecycle and explicit `session_end`                                       |
+| [Gemini CLI](https://geminicli.com/docs/hooks/reference/)     | SessionStart and BeforeAgent inject server guidance from `~/.gemini/settings.json`                                    | AfterTool events                                          | SessionEnd                                                                        |
+| [OpenCode](https://opencode.ai/docs/plugins/)                 | chat.message model/variant/agent and first text prompt                                                                | todo.updated and tool.execute.after todowrite             | session.created parentID; child session.idle; session.deleted                     |
+| [Antigravity (agy)](https://antigravity.google/docs/hooks.md) | SessionStart/PreInvocation/Stop `modelName`, keyed by `conversationId` (verified 2026-10-27)                          | Explicit `session_update`; no documented native todo tool | Daemon lifecycle and explicit `session_end`; no native child/end/compaction hooks |
 
 The CLI probes the harness binary's version at startup. Missing identity remains
 unknown: native children do not inherit the root's model or effort. Claude's
@@ -85,24 +87,22 @@ OpenCode's documented deletion event is not a CLI-exit notification; abrupt
 termination and harnesses without shutdown callbacks cannot guarantee an end hook.
 These are integration limits, not evidence that work completed.
 
-For a different harness/CLI, launch through `eight76 agent run`; do not launch the
-binary directly or pre-create an additional session. The launcher creates the
-child Execution on the parent's Run and supplies scoped credentials:
+For cross-harness delegation, launch through `eight76 delegate` or the `delegate` MCP
+tool; or launch the harness directly using an observed native command. Managed delegation
+creates or reuses the Brief, runs preflight validation, selects a healthy route, launches the
+worker, and supplies scoped credentials:
 
 ```bash
-eight76 agent run codex --run <runId> --parent-execution <executionId> \
-  --issue <issueId> --task <taskId> --ensure -- codex "Implement the assigned change"
+eight76 delegate --task "Implement the assigned change" \
+  --harness codex --model o3-mini --issue <issueId>
 ```
 
-The child's installed hooks bind `PROJECTS_EXECUTION_ID`, publish its own identity,
-and synchronize its todos. They must not create a root Issue/Run or use saved
-operator credentials instead of `PROJECTS_DELEGATION_TOKEN`. The launcher observes
-process termination and reconciles the actual outcome; the delegated root's
-SessionEnd hook leaves that outcome to the launcher. Native same-harness
-subagents use the harness's child lifecycle hooks where exposed. For delegation
-without native hooks or the launcher, pre-create a child with
-`session_start(parent=your session id, title=assignment, plan)` and pass its
-returned workerBrief to that worker.
+The child's installed hooks bind `PROJECTS_EXECUTION_ID` (or attach through `PROJECTS_PARENT_SESSION`
+or process ancestry), publish its identity, and synchronize its todos. Retries reuse the same Brief
+as sequential attempts on that Brief (`POST /delivery/briefs/:briefId/attempts`). The agent daemon
+observes process termination and reconciles the actual outcome; ungraceful exits receive a synthetic
+recovery report. For full architecture and lifecycle details, see
+`docs/architecture/agent-delegation.md`.
 
 Every delegated unit submits a written report with `execution_report_submit(execution=child session id, bodyMarkdown, status="final", result)` before `session_end`. Reports are existing Execution Reports attached to the session's Execution and shared Run, never standalone Issues. If a worker lacks Projects access, it returns its written report and outcome/changed-paths/summary trailer; the orchestrator submits the report and ends that child session. Requested release or aggregate reports attach to the main session in the same way. Read them with `execution_reports_list` and `execution_report_get`; fetch `guidance_get(slug="projects/workflows")` for details.
 
@@ -119,6 +119,21 @@ observers have missed heartbeats for five minutes; this does not end the executi
 
 ## Native-session binding and subagent reuse
 
+SessionStart resolves identity in this order: `PROJECTS_EXECUTION_ID` (managed
+execution), `PROJECTS_PARENT_SESSION` (an `agex_…` execution id or
+`<harness>:<nativeSessionId>[#<agentId>]`), then the nearest registered process
+ancestor. A self-reference is ignored. With no match, ordinary lazy root creation
+continues; connection alone does not start root work.
+
+Hooks register harness processes in `~/.876/pids/<pid>.json` before network
+calls. Entries include process start time to reject reused pids and disappear
+on SessionEnd. Linux uses `/proc`; macOS uses `ps`. Claude Code SessionStart
+also appends `export PROJECTS_PARENT_SESSION=claude-code:<session_id>` once to
+`CLAUDE_ENV_FILE`, making later Bash launches inherit the parent. Other harnesses
+can pass that variable explicitly or attach through process ancestry. Set
+`PROJECTS_BRIEF_ID` to propagate the assignment. MCP adopts the execution from
+the registered harness process when it has no explicit execution identity.
+
 - Only a root `session_start` (no `parent`) binds or replaces the caller's native-session binding. A child `session_start` (with `parent`) never touches it; hooks ignore the PostToolUse of a child start.
 - When a Claude Code SubagentStart hook fires, it reuses a worker child of the bound root session instead of creating a duplicate if that child is open, has role `worker`, was started within the last 5 minutes, and is not already bound to another native subagent. The oldest such child wins (ties by id). Otherwise the hook creates a child as before.
 
@@ -127,6 +142,11 @@ observers have missed heartbeats for five minutes; this does not end the executi
 For delegated work, the orchestrator passes only the Brief ID. The delegate calls
 `brief_context(brief=id)` before starting; it returns the Issue, recent comments,
 Brief, predecessor's final report summary and the kind-specific report contract.
+This is an idempotent join: it registers the session as an attempt on the Brief,
+adopts the returned execution, and marks it connected. The response includes the
+attempt number and earlier attempts. If joining fails, it still returns the
+read-only assignment with a warning. Hook and MCP attachment remain fail-open
+within the existing hook budget; missing process inspection does not stop work.
 Brief kinds default to `implementation`; templates are optional. Use
 `run_workflow_apply(run=id, template="research-then-implement")` to stage research,
 plan, implementation and review drafts with predecessor lineage. Reapplying a
@@ -139,6 +159,40 @@ independent verification by Projects. Zero sources are accepted and shown as
 `unsourced`. Use `execution_report_promote(report=id)` for a final research/design
 report to create or update an internal Docs draft with its sources and report link.
 Publish through the existing Docs review/publication path.
+
+## Managed delegation tools
+
+Phase 05 introduces managed delegation: `delegate`, `delegation_status`, `delegation_wait`, and `delegation_cancel`. These tools allow an agent to delegate work to another agent, ensuring the local agent daemon validates the environment, picks a healthy route, launches the worker, monitors its process, and writes recovery reports on ungraceful termination.
+
+### Tool Overview
+
+- `delegate`: Hand work to another agent. Creates or reuses a Brief, runs preflight checks without calling a model, selects a healthy route, launches the worker, watches its process, and files a recovery report if the worker leaves none. In mode `async` (default), returns immediately with status (`starting` or `queued`); in mode `wait`, waits like `delegation_wait`.
+- `delegation_status`: Show delegated children (or one child specified by `taskId`), returning process status, work result, review state, report, and next action step.
+- `delegation_wait`: Block until a child finishes (terminal state), or until `timeoutMs` passes (default 600,000 ms, max 1,800,000 ms). A timeout sets `waitTimedOut: true` and never cancels the child.
+- `delegation_cancel`: Stop a worker that 876 launched. Non-owned workers (with authority `observed` or `external`) are refused with `projects/not-process-owner`.
+
+### T3 Code `delegate_task` field mapping table
+
+To keep agents fluent across platforms, the parameters of `delegate` mirror T3 Code's `delegate_task` contract:
+
+| T3 Code `delegate_task` parameter | 876 Projects `delegate` parameter | Purpose / Behavior                                                                              |
+| --------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `task`                            | `task`                            | Task instructions; becomes the Brief body when `brief` is omitted.                              |
+| `brief`                           | `brief`                           | Existing Brief ID to (re)attempt.                                                               |
+| `title`                           | `title`                           | Short Brief title (defaults to start of task).                                                  |
+| `role`                            | `role`                            | Delegation role (`implementer`, `researcher`, `reviewer`, `verifier`, `planner`, `documenter`). |
+| `target`                          | `target`                          | Route override: profile name, or `{ harness, model, effort }`.                                  |
+| `cwd`                             | `cwd`                             | Working directory for the child worker.                                                         |
+| `issue`                           | `issue`                           | Associated Issue key or ID for the new Brief.                                                   |
+| `scope_paths`                     | `scopePaths`                      | File globs the worker is authorized to edit.                                                    |
+| `forbidden_paths`                 | `forbiddenPaths`                  | File globs the worker must not edit.                                                            |
+| `after`                           | `after`                           | Child task IDs that must complete before this worker starts.                                    |
+| `mode`                            | `mode`                            | `async` (default, returns immediately) or `wait` (blocks until completion/timeout).             |
+| `timeout_ms`                      | `timeoutMs`                       | Wait limit for `mode: wait` (default 600,000 ms, max 1,800,000 ms).                             |
+| `max_runtime_ms`                  | `maxRuntimeMs`                    | Hard cap on child process total runtime; killed when exceeded.                                  |
+| `continuation_note`               | `continuationNote`                | Context for re-attempts on the same Brief.                                                      |
+| `install`                         | `install`                         | Opt-in to run `pnpm install --frozen-lockfile` if dependencies are missing.                     |
+| `client_request_id`               | `clientRequestId`                 | Idempotency key returning the same child on retry.                                              |
 
 ## MCP build currency and client compatibility
 
@@ -175,3 +229,27 @@ bundled defaults.` It never reports an update it did not observe, and a cached
   organization. Guidance cannot change tool schemas, permissions or authorization.
 
 Implementation: `mcp/src/live-guidance.ts`, wired in `mcp/src/server.ts`.
+
+### Orchestrator notices
+
+An orchestrator learns about child and route transitions at its next action. The API
+records an `ExecutionNotice` for the orchestrator's Execution when a child connects, exits,
+is lost, files a report, asks for access, goes outside its scope or fails to confirm
+startup, and when a route is suspended or restored (`GET
+/delivery/executions/:id/notices?unseen=1`, `POST .../notices/seen`).
+
+- **MCP.** The next tool result of a session with a current Execution gets one block, `876
+notices:` with at most five lines and a `(+n more: call delegation_status)` line. The check
+  runs at most every 15 seconds, and always after `delegate*` and `session*`
+  calls. Errors and the tool's own output are never changed.
+- **Claude Code hooks.** A session that delegates (open sub-agents, or a delegation in the last
+  24 hours) gets the same block as `additionalContext` after tool calls and with the next user
+  prompt. At `Stop` it gets the Stop lead line and the terminal notices once, so the turn continues
+  a single time. Gemini CLI and Cursor get the block after tool calls; other harnesses rely on MCP.
+  Coverage by harness: `docs/architecture/harness-capture-contracts.md`.
+- **Exactly once.** A notice is shown by whichever path marks it seen first; hooks show it only when
+  their `seen` call claimed it. Hooks ask the local daemon (`notices.unseen`, 10 s cache) first and the
+  API second, within 1.5 seconds, and fail open.
+
+Implementation: `mcp/src/notice-appender.ts`, `cli/src/integration/hook-notices.ts`,
+`cli/src/daemon/notices.ts`.

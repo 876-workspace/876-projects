@@ -11,6 +11,7 @@ import {
   writeCredentials,
 } from './credentials.js'
 import { commandConnect, type ConnectOptions } from './connect.js'
+import { inspectAgentToolsBuilds } from '../build-currency.js'
 import { renderCheck, runDoctor } from './doctor.js'
 import { HOOK_TIMEOUT_SECONDS } from './hook-config.js'
 import { HOOK_HARNESSES, type HookHarness } from './hook-normalize.js'
@@ -203,7 +204,12 @@ export async function runIntegrationCommand(
     case 'setup':
       return setup(args, env, io)
     case 'doctor': {
-      const checks = await runDoctor(env, io.fetch)
+      const checks = await runDoctor(
+        env,
+        io.fetch,
+        undefined,
+        inspectAgentToolsBuilds()
+      )
       for (const c of checks) io.log(renderCheck(c))
       return checks.every((c) => c.ok) ? 0 : 1
     }

@@ -20,7 +20,16 @@ import {
   assertSemanticGateProvenance,
   isExternalProvenance,
 } from '@876/projects/runtime/trust'
-import { sanitizeTerminationReason } from '@876/projects/agent-end-reason'
+import {
+  formatEndReason,
+  sanitizeTerminationReason,
+} from '@876/projects/agent-end-reason'
+import { normalizeExecutionRole } from '@876/projects/contracts'
+import {
+  isBriefClosedForAttempts,
+  resolveLatestBriefAttemptId,
+  roleForBriefKind,
+} from './brief-attempts.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
@@ -43,6 +52,7 @@ import {
 import type {
   CreateCheckBody,
   CreateExecutionBody,
+  JoinBriefAttemptBody,
   SubmitReportBody,
   UpdateCheckBody,
   UpdateExecutionBody,
@@ -56,9 +66,11 @@ import {
 } from './delivery.lifecycle.js'
 import * as plans from '../plans/index.js'
 import {
+  serializeBrief,
   serializeExecution,
   type ExecutionRow,
   serializeVerification,
+  type SerializedBrief,
   type SerializedExecution,
   type SerializedVerification,
 } from './delivery.serializers.js'
@@ -160,14 +172,15 @@ export async function validateExecutionParent(
 }
 
 /**
- * Walks the parent chain to validate ancestry (cycle-free, same run) and to
+ * Walks the parent chain to validate ancestry (cycle-free, same tenant) and to
  * compute the delegation depth the child would occupy: roots sit at 0, each
  * delegated level adds one. The walked ancestry is a lower bound because
  * migrated executions may still carry the default stored depth of zero.
+ * Lineage may cross Runs (e.g. a coordinator in one Run delegating into another).
  */
 export async function resolveDelegationDepth(
   tenantId: string,
-  runId: string,
+  _runId: string,
   executionId: string,
   parentExecutionId: string | null | undefined
 ): Promise<{ depth: number } | { error: ReturnType<typeof getError> }> {
@@ -182,8 +195,6 @@ export async function resolveDelegationDepth(
     visited.add(ancestorId)
     const ancestor = await repository.retrieveExecution(tenantId, ancestorId)
     if (!ancestor) return { error: getError('projects/execution-not-found') }
-    if (ancestor.runId !== runId)
-      return { error: getError('projects/execution-parent-run-mismatch') }
     if (walked === 0) parentDepth = ancestor.delegationDepth ?? null
     walked += 1
     ancestorId = ancestor.parentExecutionId
@@ -225,8 +236,19 @@ async function resolveScopedBrief(
   if (briefId === null || briefId === undefined)
     return { error: null, title: null }
   const brief = await repository.retrieveBrief(tenantId, briefId)
-  if (!brief || brief.runId !== runId)
+  if (!brief)
     return { error: getError('projects/brief-not-found'), title: null }
+  if (brief.runId !== runId)
+    return {
+      error: getError('projects/execution-brief-run-mismatch', {
+        params: {
+          briefKey: brief.key,
+          briefRunId: brief.runId,
+          runId,
+        },
+      }),
+      title: null,
+    }
   return { error: null, title: brief.title }
 }
 
@@ -318,7 +340,7 @@ export async function listRunAssignedIssueIds(
 
 export async function createExecution(
   organizationId: string,
-  runId: string,
+  runId: string | null | undefined,
   body: CreateExecutionBody,
   options: {
     exclusiveTask?: boolean
@@ -332,12 +354,21 @@ export async function createExecution(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenantId = tenantResolution.data.id
-  const run = await resolveRun(tenantId, runId)
+  let effectiveRunId = runId
+  if (!effectiveRunId && body.briefId) {
+    const brief = await repository.retrieveBrief(tenantId, body.briefId)
+    if (!brief)
+      return { data: null, error: getError('projects/brief-not-found') }
+    effectiveRunId = brief.runId
+  }
+  if (!effectiveRunId)
+    return { data: null, error: getError('projects/run-not-found') }
+  const run = await resolveRun(tenantId, effectiveRunId)
   if (run.error !== null) return run
   const task = body.taskId
     ? await resolveWorkerTask(
         tenantId,
-        runId,
+        run.data.id,
         body.parentExecutionId,
         body.taskId
       )
@@ -1204,4 +1235,307 @@ export async function updateCheck(
       metadata: { fromStatus: existing.status, toStatus: row.status },
     })
   return { data: serializeVerification(row), error: null }
+}
+
+export async function joinBriefAttempt(
+  organizationId: string,
+  briefId: string,
+  body: JoinBriefAttemptBody
+): Promise<
+  ServiceResult<{
+    execution: SerializedExecution
+    brief: SerializedBrief
+    attempt: number
+    created: boolean
+  }>
+> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const brief = await repository.retrieveBrief(tenantId, briefId)
+  if (!brief) return { data: null, error: getError('projects/brief-not-found') }
+  const run = await resolveRun(tenantId, brief.runId)
+  if (run.error !== null) return run
+
+  let caller: ExecutionRow | null = null
+  if (body.sessionId) {
+    caller = await repository.retrieveExecution(tenantId, body.sessionId)
+    if (!caller)
+      return { data: null, error: getError('projects/execution-not-found') }
+  } else if (body.nativeRef) {
+    caller = await repository.findOpenExecutionByNativeRef(
+      tenantId,
+      body.nativeRef
+    )
+  }
+
+  // Rule 3: caller already on this Brief -> return it, created: false.
+  if (caller && caller.briefId === brief.id) {
+    const attempts = await repository.listBriefExecutions(tenantId, brief.id)
+    const attempt = Math.max(
+      1,
+      attempts.findIndex((item) => item.id === caller.id) + 1
+    )
+    return {
+      data: {
+        execution: serializeExecution(caller),
+        brief: serializeBrief(brief),
+        attempt,
+        created: false,
+      },
+      error: null,
+    }
+  }
+
+  // Rule 5: caller on a different Brief -> projects/brief-attempt-conflict.
+  if (caller && caller.briefId !== null && caller.briefId !== brief.id) {
+    const currentBrief = await repository.retrieveBrief(
+      tenantId,
+      caller.briefId
+    )
+    return {
+      data: null,
+      error: getError('projects/brief-attempt-conflict', {
+        params: {
+          executionId: caller.id,
+          currentBriefKey: currentBrief?.key ?? caller.briefId,
+          briefKey: brief.key,
+        },
+      }),
+    }
+  }
+
+  if (isBriefClosedForAttempts(brief)) {
+    return {
+      data: null,
+      error: getError('projects/brief-closed', {
+        params: { briefKey: brief.key, status: brief.status },
+      }),
+    }
+  }
+
+  const immutable = assertRunMutable(run.data)
+  if (immutable !== null) return { data: null, error: immutable }
+
+  const priorAttempts = await repository.listBriefExecutions(tenantId, brief.id)
+  let continuationOfExecutionId: string | null = null
+  if (body.continuationOfExecutionId !== undefined) {
+    if (body.continuationOfExecutionId !== null) {
+      const prior = await repository.retrieveExecution(
+        tenantId,
+        body.continuationOfExecutionId
+      )
+      if (!prior)
+        return { data: null, error: getError('projects/execution-not-found') }
+      continuationOfExecutionId = prior.id
+    }
+  } else {
+    continuationOfExecutionId = resolveLatestBriefAttemptId(
+      priorAttempts,
+      caller?.id
+    )
+  }
+
+  const timestamp = now()
+  const nextBriefStatus = brief.status === 'draft' ? 'ready' : brief.status
+
+  // Rule 2: caller execution is a child without a Brief -> set its briefId and runId to the Brief's.
+  if (caller && caller.briefId === null && caller.parentExecutionId !== null) {
+    const role = body.identity?.role
+      ? (normalizeExecutionRole(body.identity.role) ??
+        roleForBriefKind(brief.kind))
+      : caller.role || roleForBriefKind(brief.kind)
+    const updatedCaller = await repository.attachChildExecutionToBrief({
+      id: caller.id,
+      briefId: brief.id,
+      runId: brief.runId,
+      stepId: brief.stepId ?? caller.stepId,
+      continuationOfExecutionId,
+      continuationNote:
+        body.continuationNote !== undefined
+          ? body.continuationNote
+          : (caller.continuationNote ?? null),
+      sessionTitle: caller.sessionTitle ?? brief.title,
+      ...(body.nativeRef !== undefined ? { nativeRef: body.nativeRef } : {}),
+      ...(body.identity?.harness !== undefined
+        ? { harnessKey: body.identity.harness }
+        : {}),
+      ...(body.identity?.harnessVersion !== undefined
+        ? { harnessVersion: body.identity.harnessVersion }
+        : {}),
+      ...(body.identity?.model !== undefined
+        ? { rawModelIdentifier: body.identity.model }
+        : {}),
+      ...(body.identity?.reasoningEffort !== undefined
+        ? { rawReasoningEffort: body.identity.reasoningEffort }
+        : {}),
+      role,
+      updatedAt: timestamp,
+    })
+    const updatedBrief = await repository.updateBrief(brief.id, {
+      issuedAt: brief.issuedAt ?? timestamp,
+      status: nextBriefStatus,
+      updatedAt: timestamp,
+    })
+    const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
+    const attempt = Math.max(
+      1,
+      allAttempts.findIndex((item) => item.id === updatedCaller.id) + 1
+    )
+    return {
+      data: {
+        execution: serializeExecution(updatedCaller),
+        brief: serializeBrief(updatedBrief),
+        attempt,
+        created: false,
+      },
+      error: null,
+    }
+  }
+
+  // Rules 1 & 4: resolve parent and create a new attempt execution.
+  let parentExecutionId: string | null = null
+  if (body.parent) {
+    if ('sessionId' in body.parent) {
+      const parentExec = await repository.retrieveExecution(
+        tenantId,
+        body.parent.sessionId
+      )
+      if (!parentExec)
+        return {
+          data: null,
+          error: getError('projects/execution-parent-not-found'),
+        }
+      parentExecutionId = parentExec.id
+    } else {
+      const openParent = await repository.findOpenExecutionByNativeRef(
+        tenantId,
+        body.parent.nativeRef
+      )
+      if (openParent) {
+        parentExecutionId = openParent.id
+      } else {
+        const refHarness = body.parent.nativeRef
+          .slice(0, body.parent.nativeRef.indexOf(':'))
+          .toLowerCase()
+        const { start: startAgentSession } =
+          await import('../agent-sessions/agent-session.service.js')
+        const parentSessionResult = await startAgentSession(organizationId, {
+          title: 'Agent session',
+          projectId: run.data.projectId,
+          nativeRef: body.parent.nativeRef,
+          identity: { harness: refHarness, source: 'observed' },
+        })
+        if (parentSessionResult.error)
+          return { data: null, error: parentSessionResult.error }
+        parentExecutionId = parentSessionResult.data.session.id
+      }
+    }
+  } else if (brief.authorExecutionId) {
+    parentExecutionId = brief.authorExecutionId
+  }
+
+  const executionId = generateId('execution')
+  const ancestry = await resolveDelegationDepth(
+    tenantId,
+    brief.runId,
+    executionId,
+    parentExecutionId
+  )
+  if ('error' in ancestry) return { data: null, error: ancestry.error }
+  if (ancestry.depth > (run.data.delegationMaxDepth ?? 2))
+    return { data: null, error: getError('projects/execution-max-depth') }
+
+  // Rule 4: caller is a root with its own Issue/Run -> move nativeRef to the new attempt and end the root.
+  const movedNativeRef = body.nativeRef ?? caller?.nativeRef ?? null
+  if (caller && caller.briefId === null && caller.parentExecutionId === null) {
+    const supersedeSummary = `Continued as attempt ${executionId} on Brief ${brief.key}`
+    await repository.supersedeRootExecutionForAttempt({
+      id: caller.id,
+      summary: supersedeSummary,
+      terminationReason: formatEndReason('canceled', supersedeSummary),
+      timestamp,
+    })
+  }
+
+  const role = body.identity?.role
+    ? (normalizeExecutionRole(body.identity.role) ??
+      roleForBriefKind(brief.kind))
+    : roleForBriefKind(brief.kind)
+  const inferredHarness =
+    body.identity?.harness ??
+    caller?.harnessKey ??
+    (movedNativeRef
+      ? movedNativeRef.slice(0, movedNativeRef.indexOf(':')).toLowerCase()
+      : null)
+
+  const createdRow = await repository.createExecution({
+    id: executionId,
+    tenantId,
+    runId: brief.runId,
+    assignedIssueId: run.data.issueId,
+    stepId: brief.stepId,
+    briefId: brief.id,
+    parentExecutionId,
+    delegationDepth: ancestry.depth,
+    harnessSessionId: caller?.harnessSessionId ?? null,
+    nativeRef: movedNativeRef,
+    continuationOfExecutionId,
+    continuationNote: body.continuationNote ?? null,
+    sourceRef: null,
+    sessionTitle: brief.title,
+    sessionStage: 'implementing',
+    lastServerActivityAt: timestamp,
+    role,
+    harnessKey: inferredHarness,
+    harnessVersion:
+      body.identity?.harnessVersion ?? caller?.harnessVersion ?? null,
+    routeKey: caller?.routeKey ?? null,
+    rawProfile: caller?.rawProfile ?? null,
+    modelKey: caller?.modelKey ?? null,
+    rawModelIdentifier:
+      body.identity?.model ?? caller?.rawModelIdentifier ?? null,
+    reasoningEffort: caller?.reasoningEffort ?? null,
+    rawReasoningEffort:
+      body.identity?.reasoningEffort ?? caller?.rawReasoningEffort ?? null,
+    status: 'running',
+    startedAt: timestamp,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    event: {
+      id: generateId('deliveryEvent'),
+      eventType: 'execution.created',
+      actorType: 'system',
+      metadata: {
+        role,
+        ...(parentExecutionId
+          ? { parentExecutionId, delegationDepth: ancestry.depth }
+          : {}),
+      },
+      occurredAt: timestamp,
+    },
+  })
+  if (!createdRow)
+    return { data: null, error: getError('projects/run-immutable') }
+
+  const updatedBrief = await repository.updateBrief(brief.id, {
+    issuedAt: brief.issuedAt ?? timestamp,
+    status: nextBriefStatus,
+    updatedAt: timestamp,
+  })
+  const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
+  const attempt = Math.max(
+    1,
+    allAttempts.findIndex((item) => item.id === createdRow.id) + 1
+  )
+  return {
+    data: {
+      execution: serializeExecution(createdRow),
+      brief: serializeBrief(updatedBrief),
+      attempt,
+      created: true,
+    },
+    error: null,
+  }
 }

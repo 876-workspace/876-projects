@@ -35,4 +35,28 @@ describe('contextual guidance seed', () => {
       )
     ).toBe(true)
   })
+  it('provides five troubleshooting artifacts with error code applicability', () => {
+    const troubleshooting = systemGuidanceSeed.filter((entry) =>
+      entry.artifact.slug.startsWith('projects/troubleshooting/')
+    )
+    expect(troubleshooting.map((entry) => entry.artifact.slug)).toEqual([
+      'projects/troubleshooting/delegate-environment',
+      'projects/troubleshooting/delegate-harness',
+      'projects/troubleshooting/route-suspended',
+      'projects/troubleshooting/brief-attempts',
+      'projects/troubleshooting/process-ownership',
+    ])
+    expect(
+      troubleshooting.every(
+        (entry) =>
+          entry.artifact.kind === 'troubleshooting' &&
+          entry.revision.enforcement === 'recommended' &&
+          entry.revision.applicability.tools.length > 0 &&
+          entry.revision.applicability.errorCodes.length > 0 &&
+          [entry.revision.card.summary, ...entry.revision.card.rules]
+            .join(' ')
+            .split(/\s+/).length <= 120
+      )
+    ).toBe(true)
+  })
 })

@@ -1,0 +1,521 @@
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { z } from 'zod'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+import {
+  buildRouteHealthScopeKey,
+  type AgentRouteHealth,
+} from '@876/projects/route-health'
+import type { HostEnvironment } from '../env.js'
+import type { HarnessId } from '../harness.js'
+
+export const launchProfileEntrySchema = z
+  .strictObject({
+    runtime: z.enum(['process', 't3']).optional(),
+    environmentUrl: z.string().trim().url().optional(),
+    providerInstanceId: z.string().trim().min(1).optional(),
+    workspaceStrategy: z
+      .enum(['worktree', 'existing_worktree', 'root'])
+      .optional(),
+    harness: z.string().min(1) as z.ZodType<HarnessId>,
+    account: z.string().trim().min(1).optional(),
+    model: z.string().trim().min(1),
+    effort: z.string().trim().min(1).optional(),
+    access: z.enum(['standard', 'trusted']).optional(),
+    env: z.record(z.string().min(1), z.string()).optional(),
+    args: z.array(z.string()).optional(),
+    minMemoryMb: z.number().int().positive().optional(),
+    authCheck: z.array(z.string()).optional(),
+    maxRuntimeMs: z.number().int().positive().optional(),
+  })
+  .refine((entry) => entry.runtime !== 't3' || entry.environmentUrl, {
+    message: 'A t3 profile needs environmentUrl.',
+    path: ['environmentUrl'],
+  })
+export type LaunchProfileEntry = z.infer<typeof launchProfileEntrySchema>
+
+export const launchProfilesConfigSchema = z.strictObject({
+  profiles: z.record(z.string().min(1), launchProfileEntrySchema).default({}),
+})
+export type LaunchProfilesConfig = z.infer<typeof launchProfilesConfigSchema>
+
+const SECRET_VALUE_PATTERNS = [
+  /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/i,
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bAIza[0-9A-Za-z_-]{30,}\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+]
+
+export function checkSecretLookingEnv(
+  envMap: Record<string, string> | undefined
+): string[] {
+  if (!envMap) return []
+  const warnings: string[] = []
+  for (const [key, val] of Object.entries(envMap)) {
+    if (!val || typeof val !== 'string') continue
+    const looksLikeSecret =
+      SECRET_VALUE_PATTERNS.some((pat) => pat.test(val)) ||
+      (/(?:secret|token|password|api[_-]?key|credential)/i.test(key) &&
+        val.length >= 8 &&
+        !val.startsWith('/') &&
+        !val.startsWith('.'))
+    if (looksLikeSecret) {
+      warnings.push(
+        `Warning: env value for "${key}" looks like a secret. Profiles should use auth commands or standard config instead of hardcoded secrets.`
+      )
+    }
+  }
+  return warnings
+}
+
+export function getProfilesConfigPath(env: HostEnvironment): string {
+  return join(env.homeDir, '.876', 'profiles.json')
+}
+
+export async function readProfilesConfig(
+  env: HostEnvironment
+): Promise<LaunchProfilesConfig> {
+  const filePath = getProfilesConfigPath(env)
+  try {
+    const raw = await readFile(filePath, 'utf8')
+    const parsed = JSON.parse(raw)
+    return launchProfilesConfigSchema.parse(parsed)
+  } catch (error) {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'ENOENT'
+    ) {
+      return { profiles: {} }
+    }
+    throw error
+  }
+}
+
+export async function writeProfilesConfig(
+  env: HostEnvironment,
+  config: LaunchProfilesConfig
+): Promise<void> {
+  const filePath = getProfilesConfigPath(env)
+  const dir = dirname(filePath)
+  await mkdir(dir, { recursive: true, mode: 0o700 })
+  const content = JSON.stringify(config, null, 2) + '\n'
+  await writeFile(filePath, content, { mode: 0o600 })
+  await chmod(filePath, 0o600).catch(() => {})
+}
+
+export async function listProfiles(
+  env: HostEnvironment
+): Promise<Record<string, LaunchProfileEntry>> {
+  const config = await readProfilesConfig(env)
+  return config.profiles
+}
+
+export async function getProfile(
+  env: HostEnvironment,
+  name: string
+): Promise<LaunchProfileEntry | null> {
+  const config = await readProfilesConfig(env)
+  return config.profiles[name] ?? null
+}
+
+export async function addProfile(
+  env: HostEnvironment,
+  name: string,
+  entry: LaunchProfileEntry
+): Promise<string[]> {
+  const validated = launchProfileEntrySchema.parse(entry)
+  const warnings = checkSecretLookingEnv(validated.env)
+  const config = await readProfilesConfig(env)
+  config.profiles[name] = validated
+  await writeProfilesConfig(env, config)
+  return warnings
+}
+
+export async function removeProfile(
+  env: HostEnvironment,
+  name: string
+): Promise<boolean> {
+  const config = await readProfilesConfig(env)
+  if (!(name in config.profiles)) return false
+  delete config.profiles[name]
+  await writeProfilesConfig(env, config)
+  return true
+}
+
+export function isRouteSuspended(
+  harness: string,
+  account: string | undefined | null,
+  model: string | undefined | null,
+  suspendedRoutes: AgentRouteHealth[] = [],
+  now: number = Math.floor(Date.now() / 1000)
+): { suspended: boolean; record?: AgentRouteHealth } {
+  for (const record of suspendedRoutes) {
+    if (record.status !== 'suspended') continue
+    if (record.resetAt !== null && record.resetAt <= now) continue
+    if (record.harnessKey !== harness) continue
+
+    const accountMatches =
+      record.account === null ||
+      record.account === '*' ||
+      record.account === (account ?? null) ||
+      (!record.account && !account)
+
+    const modelMatches =
+      record.model === null ||
+      record.model === '*' ||
+      record.model === (model ?? null) ||
+      (!record.model && !model)
+
+    if (accountMatches && modelMatches) {
+      return { suspended: true, record }
+    }
+  }
+  return { suspended: false }
+}
+
+export class ProfileResolutionError extends Error {
+  constructor(
+    public readonly code:
+      'profile-not-found' | 'route-suspended' | 'no-healthy-route',
+    message: string,
+    public readonly details: Record<string, unknown> = {}
+  ) {
+    super(message)
+    this.name = 'ProfileResolutionError'
+  }
+}
+
+export interface TargetSpec {
+  profile?: string
+  harness?: HarnessId | string
+  model?: string
+  effort?: string
+  access?: 'standard' | 'trusted'
+}
+
+export interface ResolveLaunchProfileInput {
+  target?: TargetSpec
+  role?: string
+  profilesConfig: LaunchProfilesConfig
+  profilesByRole?: Record<string, string[]>
+  harnessOrder?: string[]
+  modelsByHarness?: Record<string, string>
+  suspendedRoutes?: AgentRouteHealth[]
+  now?: number
+}
+
+export interface ResolvedProfileResult {
+  profileName: string
+  profile: LaunchProfileEntry
+  isAdHoc: boolean
+  suspended?: {
+    record: AgentRouteHealth
+    nextProfile: string | null
+  }
+}
+
+function findNextHealthyProfile(
+  profiles: Record<string, LaunchProfileEntry>,
+  roleCandidates: string[] = [],
+  suspendedRoutes: AgentRouteHealth[] = [],
+  now: number = Math.floor(Date.now() / 1000)
+): string | null {
+  for (const name of roleCandidates) {
+    const p = profiles[name]
+    if (!p) continue
+    if (
+      !isRouteSuspended(p.harness, p.account, p.model, suspendedRoutes, now)
+        .suspended
+    ) {
+      return name
+    }
+  }
+  for (const [name, p] of Object.entries(profiles)) {
+    if (
+      !isRouteSuspended(p.harness, p.account, p.model, suspendedRoutes, now)
+        .suspended
+    ) {
+      return name
+    }
+  }
+  return null
+}
+
+export function resolveLaunchProfile(
+  input: ResolveLaunchProfileInput
+): ResolvedProfileResult {
+  const now = input.now ?? Math.floor(Date.now() / 1000)
+  const profiles = input.profilesConfig.profiles
+  const suspendedRoutes = input.suspendedRoutes ?? []
+  const roleCandidates = [
+    ...(input.role && input.profilesByRole?.[input.role]
+      ? input.profilesByRole[input.role]!
+      : []),
+    ...(input.profilesByRole?.['implementer'] ?? []),
+  ]
+
+  // Case 1: Explicit target.profile
+  if (input.target?.profile) {
+    const requestedName = input.target.profile
+    const found = profiles[requestedName]
+    if (!found) {
+      const available = Object.keys(profiles).join(', ') || 'none'
+      throw new ProfileResolutionError(
+        'profile-not-found',
+        `No launch profile named "${requestedName}" on this machine. Available: ${available}. Add one with eight76 profiles add.`,
+        { profile: requestedName, profiles: Object.keys(profiles) }
+      )
+    }
+
+    const { suspended, record } = isRouteSuspended(
+      found.harness,
+      found.account,
+      found.model,
+      suspendedRoutes,
+      now
+    )
+    if (suspended && record) {
+      const nextProfile = findNextHealthyProfile(
+        profiles,
+        roleCandidates,
+        suspendedRoutes,
+        now
+      )
+      const route = buildRouteHealthScopeKey({
+        harnessKey: found.harness,
+        account: found.account,
+        model: found.model,
+      })
+      const resetTime =
+        record.resetAt !== null
+          ? new Date(record.resetAt * 1000).toISOString().replace('.000Z', 'Z')
+          : 'unknown'
+      const reasonText = record.reason ?? 'quota'
+      throw new ProfileResolutionError(
+        'route-suspended',
+        `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile ?? 'none'}. Delegate without a target to use it, or wait for the reset.`,
+        {
+          route,
+          resetAt: record.resetAt,
+          reasonText,
+          nextProfile: nextProfile ?? 'none',
+        }
+      )
+    }
+
+    return { profileName: requestedName, profile: found, isAdHoc: false }
+  }
+
+  // Case 2: Explicit target.harness (+ model)
+  if (input.target?.harness) {
+    const harness = input.target.harness
+    const targetModel = input.target.model
+    for (const [name, p] of Object.entries(profiles)) {
+      if (p.harness === harness) {
+        if (targetModel && p.model !== targetModel) continue
+        const { suspended } = isRouteSuspended(
+          p.harness,
+          p.account,
+          p.model,
+          suspendedRoutes,
+          now
+        )
+        if (!suspended) {
+          return { profileName: name, profile: p, isAdHoc: false }
+        }
+      }
+    }
+
+    // Ad-hoc profile
+    const adHocModel =
+      targetModel ?? input.modelsByHarness?.[harness] ?? 'default'
+    const adHocProfile: LaunchProfileEntry = {
+      harness: harness as HarnessId,
+      model: adHocModel,
+      effort: input.target.effort,
+      access: input.target.access ?? 'standard',
+    }
+    const { suspended, record } = isRouteSuspended(
+      harness,
+      undefined,
+      adHocModel,
+      suspendedRoutes,
+      now
+    )
+    if (suspended && record) {
+      const nextProfile = findNextHealthyProfile(
+        profiles,
+        roleCandidates,
+        suspendedRoutes,
+        now
+      )
+      const route = buildRouteHealthScopeKey({
+        harnessKey: harness,
+        model: adHocModel,
+      })
+      const resetTime =
+        record.resetAt !== null
+          ? new Date(record.resetAt * 1000).toISOString().replace('.000Z', 'Z')
+          : 'unknown'
+      const reasonText = record.reason ?? 'quota'
+      throw new ProfileResolutionError(
+        'route-suspended',
+        `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile ?? 'none'}. Delegate without a target to use it, or wait for the reset.`,
+        {
+          route,
+          resetAt: record.resetAt,
+          reasonText,
+          nextProfile: nextProfile ?? 'none',
+        }
+      )
+    }
+    return {
+      profileName: `adhoc-${harness}`,
+      profile: adHocProfile,
+      isAdHoc: true,
+    }
+  }
+
+  // Case 3: No target -> profilesByRole[role] order (fallback implementer, then harnessOrder/modelsByHarness)
+  const candidateNames =
+    (input.role && input.profilesByRole?.[input.role]?.length
+      ? input.profilesByRole[input.role]
+      : input.profilesByRole?.['implementer']) ?? []
+
+  for (const name of candidateNames) {
+    const p = profiles[name]
+    if (!p) continue // skip non-local profiles
+    const { suspended } = isRouteSuspended(
+      p.harness,
+      p.account,
+      p.model,
+      suspendedRoutes,
+      now
+    )
+    if (suspended) continue // skip suspended routes
+    return { profileName: name, profile: p, isAdHoc: false }
+  }
+
+  // Fallback to old harnessOrder / modelsByHarness
+  const harnessList =
+    input.harnessOrder && input.harnessOrder.length
+      ? input.harnessOrder
+      : (Object.keys(HARNESS_LAUNCH_PROFILES) as HarnessId[])
+
+  for (const harness of harnessList) {
+    const model = input.modelsByHarness?.[harness]
+    // Check local matching profile first
+    for (const [name, p] of Object.entries(profiles)) {
+      if (p.harness === harness && (!model || p.model === model)) {
+        const { suspended } = isRouteSuspended(
+          p.harness,
+          p.account,
+          p.model,
+          suspendedRoutes,
+          now
+        )
+        if (!suspended) {
+          return { profileName: name, profile: p, isAdHoc: false }
+        }
+      }
+    }
+
+    // Try ad-hoc if model exists
+    if (model) {
+      const { suspended } = isRouteSuspended(
+        harness,
+        undefined,
+        model,
+        suspendedRoutes,
+        now
+      )
+      if (!suspended) {
+        return {
+          profileName: `adhoc-${harness}`,
+          profile: {
+            harness: harness as HarnessId,
+            model,
+            access: 'standard',
+          },
+          isAdHoc: true,
+        }
+      }
+    }
+  }
+
+  // No healthy route found
+  const suspendedForRole = suspendedRoutes.filter(
+    (r) => r.status === 'suspended'
+  )
+  const earliestResetEpoch = suspendedForRole
+    .map((r) => r.resetAt)
+    .filter((r): r is number => r !== null && r > now)
+    .sort((a, b) => a - b)[0]
+  const earliestReset = earliestResetEpoch
+    ? new Date(earliestResetEpoch * 1000).toISOString().replace('.000Z', 'Z')
+    : 'the reset'
+  const reasons =
+    suspendedForRole.length > 0
+      ? suspendedForRole
+          .map(
+            (r) =>
+              `${r.harnessKey}${r.model ? `/${r.model}` : ''} (${r.reason ?? 'suspended'})`
+          )
+          .join(', ')
+      : 'no matching local profiles configured'
+
+  const effectiveRole = input.role ?? 'implementer'
+  throw new ProfileResolutionError(
+    'no-healthy-route',
+    `No healthy route for role ${effectiveRole}: ${reasons}. Wait for ${earliestReset} or add a profile with eight76 profiles add.`,
+    { role: effectiveRole, reasons, earliestReset }
+  )
+}
+
+export async function resolveProfileWithSdk(
+  env: HostEnvironment,
+  client: {
+    delivery: {
+      routeHealth: {
+        list: (
+          orgId: string,
+          query: { active: boolean; harness?: string }
+        ) => Promise<{ data: { data: AgentRouteHealth[] } | null }>
+      }
+    }
+  },
+  orgId: string,
+  input: {
+    target?: TargetSpec
+    role?: string
+    policy?: {
+      profilesByRole?: Record<string, string[]>
+      harnessOrder?: string[]
+      modelsByHarness?: Record<string, string>
+    }
+    now?: number
+  }
+): Promise<ResolvedProfileResult> {
+  const profilesConfig = await readProfilesConfig(env)
+  const healthResponse = await client.delivery.routeHealth.list(orgId, {
+    active: true,
+  })
+  const suspendedRoutes = healthResponse.data?.data ?? []
+  return resolveLaunchProfile({
+    target: input.target,
+    role: input.role,
+    profilesConfig,
+    profilesByRole: input.policy?.profilesByRole,
+    harnessOrder: input.policy?.harnessOrder,
+    modelsByHarness: input.policy?.modelsByHarness,
+    suspendedRoutes,
+    now: input.now,
+  })
+}

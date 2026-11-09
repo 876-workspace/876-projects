@@ -70,7 +70,7 @@ describe('production work mutation authorization', () => {
   })
   afterEach(() => vi.unstubAllEnvs())
 
-  it('explains the missing native binding and how to provide it', async () => {
+  it('allows planning and tracking tools without an implement grant or native binding', async () => {
     for (const key of [
       'CODEX_THREAD_ID',
       'CODEX_SESSION_ID',
@@ -79,34 +79,97 @@ describe('production work mutation authorization', () => {
       'MUSE_SESSION_ID',
     ])
       vi.stubEnv(key, '')
-    const result = await authorizeWorkMutation(client, config, 'runs_create', {
-      issue: mockIssue.id,
-    })
+    for (const [tool, input] of [
+      ['runs_create', { issue: mockIssue.id }],
+      ['runs_update', { run: 'run_1' }],
+      [
+        'run_tasks_create',
+        { issue: mockIssue.id, title: 'Ship lifecycle schema' },
+      ],
+      ['run_tasks_update', { run: 'run_1', task: 'tsk_1' }],
+      ['run_steps_create', { run: 'run_1', kind: 'plan' }],
+      ['run_steps_update', { step: 'stp_1', kind: 'implement' }],
+      ['execution_create', { run: 'run_1', role: 'worker' }],
+      ['execution_create', { run: 'run_1', role: 'verifier' }],
+    ] as const) {
+      const result = await authorizeWorkMutation(client, config, tool, input)
+      expect(result).toBeNull()
+    }
+    expect(client.delivery.sessions.currentAuthorization).not.toHaveBeenCalled()
+  })
+
+  it('still validates semantic tasks on run_tasks_create', async () => {
+    const result = await authorizeWorkMutation(
+      client,
+      config,
+      'run_tasks_create',
+      {
+        issue: mockIssue.id,
+        title: 'Phase 1',
+      }
+    )
+    expect(result?.isError).toBe(true)
+    expect(result && textOf(result)).toContain(
+      'projects/task-structural-wrapper'
+    )
+  })
+
+  it('explains the missing native binding and how to provide it on gated verification tools', async () => {
+    for (const key of [
+      'CODEX_THREAD_ID',
+      'CODEX_SESSION_ID',
+      'CLAUDE_SESSION_ID',
+      'CLAUDE_CODE_SESSION_ID',
+      'MUSE_SESSION_ID',
+    ])
+      vi.stubEnv(key, '')
+    const result = await authorizeWorkMutation(
+      client,
+      config,
+      'verification_create',
+      {
+        issue: mockIssue.id,
+      }
+    )
     expect(result && textOf(result)).toContain('CLAUDE_SESSION_ID')
     expect(result && textOf(result)).toContain('MCP agent session alone')
     expect(client.delivery.sessions.currentAuthorization).not.toHaveBeenCalled()
   })
 
-  it.each(['run_tasks_create', 'runs_create'])(
+  it.each([
+    ['verification_create', { issue: mockIssue.id }],
+    ['verification_update', { issue: mockIssue.id }],
+    ['github_merge', { issue: mockIssue.id }],
+    ['run_steps_create', { issue: mockIssue.id, kind: 'verify' }],
+    ['run_steps_update', { issue: mockIssue.id, kind: 'integrate' }],
+  ] as const)(
     'denies record-only %s before the handler writes',
-    async (tool) => {
-      const result = await authorizeWorkMutation(client, config, tool, {
-        issue: mockIssue.id,
-      })
+    async (tool, input) => {
+      const result = await authorizeWorkMutation(client, config, tool, input)
       expect(result?.isError).toBe(true)
       expect(result && textOf(result)).toContain(
         'projects/authorization-denied'
       )
     }
   )
-  it('keeps two native sessions isolated on the same Issue', async () => {
-    const a = await authorizeWorkMutation(client, config, 'run_tasks_create', {
-      issue: mockIssue.id,
-    })
+  it('keeps two native sessions isolated on the same Issue for verification tools', async () => {
+    const a = await authorizeWorkMutation(
+      client,
+      config,
+      'verification_create',
+      {
+        issue: mockIssue.id,
+      }
+    )
     vi.stubEnv('CODEX_THREAD_ID', 'native-b')
-    const b = await authorizeWorkMutation(client, config, 'run_tasks_create', {
-      issue: mockIssue.id,
-    })
+    const b = await authorizeWorkMutation(
+      client,
+      config,
+      'verification_create',
+      {
+        issue: mockIssue.id,
+      }
+    )
     expect(a?.isError).toBe(true)
     expect(b).toBeNull()
   })
@@ -114,7 +177,7 @@ describe('production work mutation authorization', () => {
     const results = await Promise.all(
       ['native-a', 'native-b'].map((threadId) =>
         withWorkSession({ mcpReq: { _meta: { threadId } } }, () =>
-          authorizeWorkMutation(client, config, 'run_tasks_create', {
+          authorizeWorkMutation(client, config, 'verification_create', {
             issue: mockIssue.id,
           })
         )
@@ -128,16 +191,17 @@ describe('production work mutation authorization', () => {
       mockIssue.id
     )
   })
-  it.each(['run_steps_create', 'execution_create'])(
+  it.each([
+    ['verification_create', { run: 'missing' }],
+    ['run_steps_create', { run: 'missing', kind: 'verify' }],
+  ] as const)(
     'fails closed when %s cannot resolve the Run',
-    async (tool) => {
+    async (tool, input) => {
       vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({
         data: null,
         error: { code: 'projects/run-not-found', message: 'Missing Run.' },
       })
-      const result = await authorizeWorkMutation(client, config, tool, {
-        run: 'missing',
-      })
+      const result = await authorizeWorkMutation(client, config, tool, input)
       expect(result && textOf(result)).toContain(
         'projects/authorization-context-unavailable'
       )

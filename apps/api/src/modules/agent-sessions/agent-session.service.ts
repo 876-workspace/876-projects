@@ -35,7 +35,11 @@ import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { recordEndCheckpointSafely } from '../plans/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import * as repository from './agent-session.repository.js'
-import { sessionTree, type SessionRow } from './agent-session.mapper.js'
+import {
+  sessionInclude,
+  sessionTree,
+  type SessionRow,
+} from './agent-session.mapper.js'
 
 class SessionError extends Error {
   constructor(
@@ -368,7 +372,16 @@ async function mapped(
     ? await repository.listRun(tx, tenantId, runId)
     : await repository.list(tx, tenantId)
   const result = findSession(await treeWithReports(tx, tenantId, rows), id)
-  return result ?? fail('agent-sessions/not-found')
+  if (result) return result
+  if (runId) {
+    const allRows = await repository.list(tx, tenantId)
+    const fallback = findSession(
+      await treeWithReports(tx, tenantId, allRows),
+      id
+    )
+    if (fallback) return fallback
+  }
+  return fail('agent-sessions/not-found')
 }
 /**
  * Five minutes without an observer heartbeat is lost harness telemetry. An
@@ -555,38 +568,314 @@ async function startContext(
   if (!state || !type) return fail('projects/invalid-request')
   return { project, issue: null, state, type }
 }
+function sessionWebUrl(id: string): string {
+  const origin =
+    process.env.PROJECTS_WEB_URL ??
+    process.env.NEXT_PUBLIC_PROJECTS_URL ??
+    'https://876-projects.vercel.app'
+  return `${origin.replace(/\/$/, '')}/agents?session=${encodeURIComponent(id)}`
+}
+
+/**
+ * A session that starts on a Brief is an attempt on it. The attempt rules
+ * (conflicts, closed Briefs, superseded roots, continuation chains) live only
+ * in joinBriefAttempt, so this adapter maps its result to a session.
+ */
+async function startOnBrief(
+  organizationId: string,
+  briefId: string,
+  input: StartAgentSessionInput
+): Promise<ServiceResult<AgentSessionStartResult>> {
+  // Dynamic import: the delivery service imports this module for parents.
+  const { joinBriefAttempt } =
+    await import('../delivery/delivery.execution-service.js')
+  const joined = await joinBriefAttempt(organizationId, briefId, {
+    ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
+    ...(input.parent ? { parent: input.parent } : {}),
+    ...(input.identity ? { identity: input.identity } : {}),
+  })
+  if (joined.error) return { data: null, error: joined.error }
+  const id = joined.data.execution.id
+  const session = await retrieve(organizationId, id)
+  if (session.error) return { data: null, error: session.error }
+  return {
+    data: {
+      session: session.data,
+      url: sessionWebUrl(id),
+      workerBrief: workerBrief(id, session.data.parentId ?? id),
+    },
+    error: null,
+  }
+}
+
+async function findOpenByNativeRef(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  nativeRef: string
+): Promise<SessionRow | null> {
+  const all = await repository.list(tx, tenantId)
+  const matches = all
+    .filter(
+      (row) =>
+        row.nativeRef === nativeRef &&
+        row.finishedAt === null &&
+        row.sessionOutcome === null &&
+        row.status !== 'completed' &&
+        row.status !== 'failed' &&
+        row.status !== 'cancelled' &&
+        row.status !== 'canceled'
+    )
+    .sort(
+      (a, b) =>
+        Number((b.startedAt ?? b.createdAt) - (a.startedAt ?? a.createdAt)) ||
+        b.id.localeCompare(a.id)
+    )
+  if (matches[0]) return matches[0]
+  if (typeof tx.execution?.findFirst === 'function') {
+    return tx.execution.findFirst({
+      where: {
+        tenantId,
+        nativeRef,
+        finishedAt: null,
+        sessionOutcome: null,
+        status: { notIn: ['completed', 'failed', 'cancelled', 'canceled'] },
+      },
+      orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      include: sessionInclude,
+    })
+  }
+  return null
+}
+
+async function createRootSessionFromContext(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  context: StartContext,
+  options: {
+    title: string
+    summary?: string
+    goalId?: string
+    stage?: StartAgentSessionInput['stage']
+    identity?: StartAgentSessionInput['identity']
+    nativeRef?: string
+    role?: string
+    timestamp: bigint
+  }
+): Promise<{
+  executionId: string
+  runId: string
+  projectId: string
+  issueId: string
+}> {
+  const { project, state, type } = context
+  let issue = context.issue
+  if (!issue) {
+    issue = await createIssueInTransaction(
+      tx,
+      {
+        id: generateId('issue'),
+        tenantId,
+        projectId: project.id,
+        title: options.title,
+        description: options.summary ?? null,
+        goalId: options.goalId ?? null,
+        status: state!.key,
+        workflowStateId: state!.id,
+        typeKey: type!.key,
+        workItemTypeId: type!.id,
+        priority: 'none',
+        position: 0,
+        createdAt: options.timestamp,
+        updatedAt: options.timestamp,
+      },
+      { type: 'agent' }
+    )
+  }
+  const run = await createRunInTransaction(
+    {
+      id: generateId('run'),
+      tenantId,
+      issueId: issue.id,
+      projectId: project.id,
+      title: options.title,
+      strategy: 'direct',
+      baseBranch: null,
+      workingBranch: null,
+      targets: [],
+      sourceRef: null,
+      createdByUserId: null,
+      planId: null,
+      planRevisionId: null,
+      harnessSessionId: null,
+      executionPattern: null,
+      baseRevision: null,
+      result: null,
+      completionSummary: null,
+      createdAt: options.timestamp,
+      updatedAt: options.timestamp,
+    },
+    tx
+  )
+  await tx.run.update({
+    where: { id: run.id },
+    data: { status: 'implementing', startedAt: options.timestamp },
+  })
+  const executionId = generateId('execution')
+  const created = await createExecutionInTransaction(
+    {
+      id: executionId,
+      tenantId,
+      runId: run.id,
+      parentExecutionId: null,
+      delegationDepth: 0,
+      stepId: null,
+      briefId: null,
+      sourceRef: null,
+      harnessSessionId: null,
+      role: options.role ?? '',
+      harnessKey: null,
+      harnessVersion: null,
+      routeKey: null,
+      rawProfile: null,
+      modelKey: null,
+      rawModelIdentifier: null,
+      reasoningEffort: null,
+      rawReasoningEffort: null,
+      status: 'running',
+      startedAt: options.timestamp,
+      createdAt: options.timestamp,
+      updatedAt: options.timestamp,
+    },
+    tx
+  )
+  if (!created) fail('agent-sessions/ended')
+  await tx.execution.update({
+    where: { id: executionId },
+    data: {
+      sessionTitle: options.title,
+      sessionStage: options.stage ?? 'implementing',
+      lastServerActivityAt: options.timestamp,
+      ...(options.nativeRef ? { nativeRef: options.nativeRef } : {}),
+      ...identityPatch(options.identity),
+    },
+  })
+  await recordStage(tx, {
+    tenantId,
+    projectId: project.id,
+    issueId: issue.id,
+    runId: run.id,
+    executionId,
+    stage: options.stage ?? 'implementing',
+    timestamp: options.timestamp,
+  })
+  return {
+    executionId,
+    runId: run.id,
+    projectId: project.id,
+    issueId: issue.id,
+  }
+}
+
 export async function start(
   organizationId: string,
   input: StartAgentSessionInput
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
+  // One implementation of the Brief attempt rules: joinBriefAttempt (D08).
+  if (input.briefId) return startOnBrief(organizationId, input.briefId, input)
   let context: StartContext | null = null
-  if (!input.parentSessionId) {
+  const hasExplicitParentSessionId = Boolean(
+    input.parent && 'sessionId' in input.parent
+  )
+  if (
+    !hasExplicitParentSessionId &&
+    (Boolean(input.projectId || input.projectKey) ||
+      (!input.parent && !input.briefId && !input.nativeRef))
+  ) {
     try {
       context = await startContext(tenant.data.id, input)
     } catch (error) {
       if (error instanceof SessionError)
-        return { data: null, error: getError(error.code) }
+        return { data: null, error: getError(error.code, error.options) }
       throw error
     }
   }
   return execute(organizationId, async (tx, tenantId) => {
     const timestamp = now()
-    const parent = input.parentSessionId
-      ? await lockedSession(tx, tenantId, input.parentSessionId)
+    const existingByRef = input.nativeRef
+      ? await findOpenByNativeRef(tx, tenantId, input.nativeRef)
       : null
+
+    if (existingByRef) {
+      const session = await mapped(
+        tx,
+        tenantId,
+        existingByRef.id,
+        existingByRef.runId
+      )
+      return {
+        session,
+        url: sessionWebUrl(existingByRef.id),
+        workerBrief: workerBrief(
+          existingByRef.parentExecutionId ? existingByRef.id : '{sessionId}',
+          existingByRef.parentExecutionId ?? session.id
+        ),
+      }
+    }
+
+    let parent: SessionRow | null = null
+    if (input.parent) {
+      if ('sessionId' in input.parent) {
+        parent = await lockedSession(tx, tenantId, input.parent.sessionId)
+      } else {
+        const openParent = await findOpenByNativeRef(
+          tx,
+          tenantId,
+          input.parent.nativeRef
+        )
+        if (openParent) {
+          parent = await lockedSession(tx, tenantId, openParent.id)
+        } else {
+          if (!context) fail('agent-sessions/project-required')
+          const refHarness = input.parent.nativeRef
+            .slice(0, input.parent.nativeRef.indexOf(':'))
+            .toLowerCase()
+          const createdParent = await createRootSessionFromContext(
+            tx,
+            tenantId,
+            context,
+            {
+              title: 'Agent session',
+              identity: { harness: refHarness, source: 'observed' },
+              nativeRef: input.parent.nativeRef,
+              role: 'orchestrator',
+              timestamp,
+            }
+          )
+          parent = (await repository.retrieve(
+            tx,
+            tenantId,
+            createdParent.executionId
+          ))!
+        }
+      }
+    }
+
     if (
       parent &&
       parent.delegationDepth + 1 > (parent.run.delegationMaxDepth ?? 2)
     )
       fail('agent-sessions/depth-exceeded')
+
     let runId = parent?.runId
     let projectId = parent?.run.projectId
     let issueId = parent?.run.issueId
-    if (!parent) {
-      const { project, state, type } = context!
-      let issue = context!.issue
+
+    if (!runId) {
+      if (!context) fail('agent-sessions/project-required')
+      const { project, state, type } = context
+      let issue = context.issue
       if (!issue) {
         issue = await createIssueInTransaction(
           tx,
@@ -643,16 +932,19 @@ export async function start(
       })
     }
     if (parent) {
-      const roots = sessionTree(await repository.listRun(tx, tenantId, runId!))
-      const rootId = findSession(roots, parent.id)!.rootId
-      const root = findSession(roots, rootId)!
-      if (root.identity.role === null)
+      const roots = sessionTree(
+        await repository.listRun(tx, tenantId, parent.runId)
+      )
+      const foundParent = findSession(roots, parent.id)
+      const root = foundParent ? findSession(roots, foundParent.rootId) : null
+      if (root && root.identity.role === null)
         await tx.execution.update({
-          where: { id: rootId },
+          where: { id: root.id },
           data: { role: 'orchestrator' },
         })
     }
     const id = generateId('execution')
+
     const execution = await createExecutionInTransaction(
       {
         id,
@@ -663,7 +955,7 @@ export async function start(
         stepId: null,
         briefId: null,
         sourceRef: null,
-        harnessSessionId: null,
+        harnessSessionId: existingByRef?.harnessSessionId ?? null,
         // Execution.role is non-nullable; an empty role maps to null in the API.
         // Store the canonical role so report summaries can parse it.
         role: input.identity?.role
@@ -693,6 +985,7 @@ export async function start(
         sessionTitle: input.title,
         sessionStage: input.stage ?? 'implementing',
         lastServerActivityAt: timestamp,
+        ...(input.nativeRef ? { nativeRef: input.nativeRef } : {}),
         ...identityPatch(input.identity),
       },
     })
@@ -758,13 +1051,9 @@ export async function start(
       })
     }
     const session = await mapped(tx, tenantId, id, runId)
-    const origin =
-      process.env.PROJECTS_WEB_URL ??
-      process.env.NEXT_PUBLIC_PROJECTS_URL ??
-      'https://876-projects.vercel.app'
     return {
       session,
-      url: `${origin.replace(/\/$/, '')}/agents?session=${encodeURIComponent(id)}`,
+      url: sessionWebUrl(id),
       workerBrief: workerBrief(
         parent ? id : '{sessionId}',
         parent?.id ?? session.id
@@ -786,47 +1075,6 @@ export async function retrieve(organizationId: string, id: string) {
   return result
 }
 
-export async function orchestrationStatus(organizationId: string, id: string) {
-  const result = await retrieve(organizationId, id)
-  if (result.error) return result
-  const timestamp = Date.now()
-  return {
-    data: (result.data.children ?? []).map((child) => {
-      const ageSeconds = Math.max(
-        0,
-        Math.floor(
-          (timestamp - Date.parse(child.lastActivityAt ?? child.startedAt)) /
-            1000
-        )
-      )
-      return {
-        executionId: child.id,
-        issue: child.issueKey ?? child.issueId,
-        state: child.state,
-        stage: child.stage,
-        outcome: child.outcome,
-        reportResult: child.report?.result ?? null,
-        summary: child.report?.summary ?? child.summary,
-        accessRequests: child.accessRequests ?? [],
-        lastActivityAgeSeconds: ageSeconds,
-        attention:
-          child.stage === 'blocked' ||
-          child.outcome === 'failed' ||
-          child.outcome === 'handed_off' ||
-          child.report?.status === 'partial' ||
-          (child.accessRequests ?? []).some(
-            (request) => request.status === 'pending'
-          ) ||
-          child.report?.result === 'partial' ||
-          child.report?.result === 'failed' ||
-          (child.state === 'ended' &&
-            (!child.report || child.report.status !== 'final')) ||
-          (child.state !== 'ended' && ageSeconds >= 900),
-      }
-    }),
-    error: null,
-  }
-}
 export function update(
   organizationId: string,
   id: string,
@@ -884,19 +1132,6 @@ export async function end(
     const row = await lockedSession(tx, tenantId, id)
     const timestamp = now()
     if (input.outcome === 'completed' && row.role === 'orchestrator') {
-      const dispatchItems = await tx.runDispatchItem.findMany({
-        where: {
-          tenantId,
-          runId: row.runId,
-          parentExecutionId: id,
-          state: { in: ['queued', 'running', 'blocked'] },
-        },
-        select: { id: true, issueId: true, state: true, previousSummary: true },
-      })
-      if (dispatchItems.length)
-        fail('agent-sessions/unfinished-dispatch', {
-          details: { items: dispatchItems },
-        })
       const unfinished = unfinishedChildren(
         await mapped(tx, tenantId, id, row.runId)
       )

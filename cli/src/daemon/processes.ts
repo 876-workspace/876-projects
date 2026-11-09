@@ -1,0 +1,100 @@
+import { spawn } from 'node:child_process'
+import { closeSync, openSync } from 'node:fs'
+import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { processStartTime } from '@876/projects/agent-lineage'
+
+import { buildChildEnv } from './child-env.js'
+
+export const RUN_LOGS_KEPT = 20
+export const KILL_GRACE_MS = 10_000
+/** Enough output for the terminal event of a JSON-streaming harness. */
+const LOG_TAIL_BYTES = 16_000
+
+export const runLogPath = (runsDir: string, executionId: string) =>
+  join(runsDir, `${executionId}.log`)
+
+export type Spawned = {
+  pid: number
+  startTime: string | null
+  /** Resolves with the status the daemon read as the process's parent. */
+  exited: Promise<{ code: number | null; signal: string | null }>
+}
+
+/** Starts a worker in its own process group with output going to its run log. */
+export async function spawnManaged(input: {
+  command: string[]
+  cwd: string
+  env: Record<string, string>
+  logFile: string
+}): Promise<Spawned> {
+  const [file, ...args] = input.command
+  const { env } = buildChildEnv(process.env, input.env)
+  const log = openSync(input.logFile, 'a', 0o600)
+  try {
+    const child = spawn(file!, args, {
+      cwd: input.cwd,
+      env,
+      detached: true,
+      stdio: ['ignore', log, log],
+    })
+    const exited = new Promise<{ code: number | null; signal: string | null }>(
+      (resolve) => {
+        child.once('error', () => resolve({ code: null, signal: null }))
+        child.once('exit', (code, signal) => resolve({ code, signal }))
+      }
+    )
+    const pid = await new Promise<number>((resolve, reject) => {
+      child.once('spawn', () => resolve(child.pid!))
+      child.once('error', reject)
+    })
+    return { pid, startTime: await processStartTime(pid), exited }
+  } finally {
+    closeSync(log)
+  }
+}
+
+function signalGroup(pid: number, signal: NodeJS.Signals) {
+  try {
+    process.kill(-pid, signal)
+  } catch {
+    try {
+      process.kill(pid, signal)
+    } catch {
+      /* Already gone. */
+    }
+  }
+}
+
+/** SIGTERM to the process group, SIGKILL after the grace period. */
+export function terminateGroup(pid: number, graceMs = KILL_GRACE_MS) {
+  signalGroup(pid, 'SIGTERM')
+  const timer = setTimeout(() => signalGroup(pid, 'SIGKILL'), graceMs)
+  timer.unref()
+}
+
+/** The last bytes of a run log; empty when it is missing. */
+export async function readLogTail(file: string): Promise<string> {
+  try {
+    const text = await readFile(file, 'utf8')
+    return text.slice(-LOG_TAIL_BYTES)
+  } catch {
+    return ''
+  }
+}
+
+/** Keeps the newest run logs and removes the rest. */
+export async function pruneRunLogs(runsDir: string, keep = RUN_LOGS_KEPT) {
+  await mkdir(runsDir, { recursive: true, mode: 0o700 })
+  const logs = await Promise.all(
+    (await readdir(runsDir))
+      .filter((name) => name.endsWith('.log'))
+      .map(async (name) => ({
+        name,
+        mtime: (await stat(join(runsDir, name))).mtimeMs,
+      }))
+  )
+  for (const log of logs.sort((a, b) => b.mtime - a.mtime).slice(keep))
+    await rm(join(runsDir, log.name), { force: true })
+}

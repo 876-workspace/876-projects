@@ -1,5 +1,12 @@
 import { z } from 'zod'
-import { AGENT_SESSION_OUTCOMES } from '@876/projects/contracts'
+import {
+  AGENT_SESSION_OUTCOMES,
+  RUNTIME_STATUSES,
+  RUNTIME_AUTHORITIES,
+  upsertRouteHealthInputSchema,
+  listRouteHealthQuerySchema,
+} from '@876/projects/contracts'
+import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
@@ -88,10 +95,12 @@ export const decisionStatusSchema = z.enum(DECISION_STATUSES)
 
 export const EXECUTION_ROLES = [
   'orchestrator',
+  'planner',
   'implementer',
   'reviewer',
   'researcher',
   'verifier',
+  'documenter',
 ] as const
 export const executionRoleSchema = z.enum(EXECUTION_ROLES)
 
@@ -227,9 +236,11 @@ export const issueDelegationTokenBodySchema = z.strictObject({
 })
 
 export const bindDelegationRuntimeBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
+  parentExecutionId: z.string().trim().min(1).optional(),
   provider: z.string().trim().min(1).max(120),
-  authority: z.enum(['projects', 'external']),
+  authority: z.enum(RUNTIME_AUTHORITIES),
+  pid: z.number().int().positive().nullable().optional(),
+  hostId: z.string().trim().min(1).max(200).nullable().optional(),
   taskRef: z.string().nullable().optional(),
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
@@ -244,10 +255,22 @@ export type BindDelegationRuntimeBody = z.infer<
   typeof bindDelegationRuntimeBodySchema
 >
 export const updateDelegationRuntimeBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
-  status: z.enum(['running', 'completed', 'failed', 'canceled']),
+  parentExecutionId: z.string().trim().min(1).optional(),
+  status: z.enum(['running', 'completed', 'failed', 'canceled']).optional(),
+  runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),
   exitCode: z.number().int().nullable().optional(),
+  signal: z.string().trim().min(1).max(64).nullable().optional(),
+  endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
+  endDetail: z.string().trim().min(1).max(300).nullable().optional(),
   terminationReason: z.string().max(1000).nullable().optional(),
+  pid: z.number().int().positive().nullable().optional(),
+  hostId: z.string().trim().min(1).max(200).nullable().optional(),
+  heartbeat: z.literal(true).optional(),
+  metadata: z.record(z.string(), z.json()).nullable().optional(),
+  scopeViolations: z
+    .array(z.string().trim().min(1).max(500))
+    .max(200)
+    .optional(),
 })
 export type UpdateDelegationRuntimeBody = z.infer<
   typeof updateDelegationRuntimeBodySchema
@@ -268,28 +291,6 @@ export type CreateAccessRequestBody = z.infer<
 export type DecideAccessRequestBody = z.infer<
   typeof decideAccessRequestBodySchema
 >
-export const prepareDelegationBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
-  taskId: z.string().trim().min(1),
-  briefId: z.string().trim().min(1),
-  issueId: z.string().trim().min(1),
-  sourceRef: z.string().trim().min(1).max(300),
-  sessionTitle: z.string().trim().min(1).max(200).optional(),
-  role: executionRoleSchema,
-  harness: z.string().trim().min(1).max(100),
-  model: z.string().trim().min(1).max(200).optional(),
-  requestedHarness: z.string().trim().min(1).max(100).optional(),
-  requestedModel: z.string().trim().min(1).max(200).optional(),
-  effort: z.string().trim().min(1).max(100).optional(),
-  access: z.enum(['standard', 'trusted']),
-  hostSupportsMcp: z.boolean(),
-  capabilities: z.array(z.string().trim().min(1)).max(60).optional(),
-})
-export type PrepareDelegationBody = z.infer<typeof prepareDelegationBodySchema>
-export const exchangeDelegationClaimBodySchema = z.strictObject({
-  claim: z.string().trim().min(1).max(500),
-})
-
 export const verifyDelegationTokenBodySchema = z.strictObject({
   token: z.string().trim().min(1).max(500),
 })
@@ -1023,6 +1024,111 @@ export const attachExecutionBodySchema = z.strictObject({
     .max(24 * 3600)
     .optional(),
 })
+const nativeRefValueSchema = z
+  .string()
+  .trim()
+  .min(3)
+  .max(300)
+  .regex(
+    /^[a-z0-9][a-z0-9_-]*:[^#\s]+(?:#[^\s]+)?$/i,
+    'nativeRef must match <harness>:<nativeSessionId>[#<agentId>]'
+  )
+
+export const briefAttemptParentSchema = z.union([
+  z.strictObject({ sessionId: requiredText(200) }),
+  z.strictObject({ nativeRef: nativeRefValueSchema }),
+])
+
+export const briefAttemptIdentitySchema = z.strictObject({
+  harness: requiredText(200).optional(),
+  harnessVersion: requiredText(200).optional(),
+  model: requiredText(200).optional(),
+  reasoningEffort: requiredText(200).optional(),
+  role: requiredText(200).optional(),
+  source: z.enum(['observed', 'reported']).optional(),
+})
+
+export const joinBriefAttemptBodySchema = z.strictObject({
+  sessionId: requiredText(200).optional(),
+  nativeRef: nativeRefValueSchema.optional(),
+  parent: briefAttemptParentSchema.optional(),
+  continuationOfExecutionId: requiredText(200).nullish(),
+  continuationNote: z.string().trim().max(2000).nullish(),
+  identity: briefAttemptIdentitySchema.optional(),
+})
+
+export const DELEGATION_ROLES = [
+  'implementer',
+  'researcher',
+  'reviewer',
+  'verifier',
+  'planner',
+  'documenter',
+] as const
+export const delegationRoleSchema = z.enum(DELEGATION_ROLES)
+
+export const delegationTargetBodySchema = z.strictObject({
+  profile: requiredText(100).optional(),
+  harness: requiredText(100).optional(),
+  model: requiredText(200).optional(),
+  effort: requiredText(50).optional(),
+})
+
+export const createDelegationBodySchema = z
+  .strictObject({
+    parentExecutionId: requiredText(200),
+    task: z.string().trim().min(1).max(100000).optional(),
+    briefId: requiredText(200).optional(),
+    title: requiredText(300).optional(),
+    role: delegationRoleSchema.optional(),
+    runId: requiredText(200).optional(),
+    issue: requiredText(200).optional(),
+    scopePaths: z.array(requiredText(500)).max(200).optional(),
+    forbiddenPaths: z.array(requiredText(500)).max(200).optional(),
+    target: delegationTargetBodySchema.optional(),
+    after: z.array(requiredText(200)).max(100).optional(),
+    continuationNote: z.string().trim().min(1).max(10000).optional(),
+    clientRequestId: requiredText(200).optional(),
+  })
+  .refine((data) => Boolean(data.task || data.briefId), {
+    message: 'Provide task or briefId when creating a delegation.',
+    path: ['task'],
+  })
+
+export const listDelegationsQuerySchema = z.strictObject({
+  taskId: requiredText(200).optional(),
+})
+
+export const listNoticesQuerySchema = z.strictObject({
+  unseen: z
+    .union([
+      z.literal('1'),
+      z.literal('0'),
+      z.literal('true'),
+      z.literal('false'),
+      z.coerce.number(),
+      z.boolean(),
+    ])
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
+export const markNoticesSeenBodySchema = z.strictObject({
+  ids: z.array(requiredText(200)).min(1),
+})
+
+export const upsertRouteHealthBodySchema = upsertRouteHealthInputSchema
+export const listRouteHealthQueryParamsSchema = listRouteHealthQuerySchema
+
+export type CreateDelegationBody = z.infer<typeof createDelegationBodySchema>
+export type ListDelegationsQuery = z.infer<typeof listDelegationsQuerySchema>
+export type ListNoticesQuery = z.infer<typeof listNoticesQuerySchema>
+export type MarkNoticesSeenBody = z.infer<typeof markNoticesSeenBodySchema>
+export type UpsertRouteHealthBody = z.infer<typeof upsertRouteHealthBodySchema>
+export type ListRouteHealthQueryParams = z.infer<
+  typeof listRouteHealthQueryParamsSchema
+>
+export type JoinBriefAttemptBody = z.infer<typeof joinBriefAttemptBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>

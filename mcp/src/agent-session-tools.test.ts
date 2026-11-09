@@ -23,7 +23,11 @@ import {
   getRequestSession,
   withSessionActivity,
   harnessKey,
+  adoptPidSession,
+  getCurrentPidEntry,
+  setCurrentPidEntry,
 } from './agent-session-tools.js'
+import { registerPid, type ProcessIO } from '@876/projects/agent-lineage'
 import { lenientSchema } from './lenient.js'
 import { writeState } from '@876/projects/agent-session-state'
 import type { Config } from './config.js'
@@ -33,6 +37,10 @@ async function setup(
   overrides: Partial<Config> = {}
 ) {
   const { client: operator } = createClient()
+  vi.spyOn(operator.delivery.executions.notices, 'list').mockResolvedValue({
+    data: { object: 'list', data: [] },
+    error: null,
+  } as never)
   const session = (id: string) => ({
     id,
     runId: 'imprun_1',
@@ -46,7 +54,7 @@ async function setup(
     async (_org, input) =>
       ({
         data: {
-          session: session(input.parentSessionId ? 'child' : 'root'),
+          session: session(input.parent ? 'child' : 'root'),
           url: 'https://example.test/agents',
           workerBrief:
             '876 tracking — your session: child.\nDo not call session_start.',
@@ -188,68 +196,6 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
-  it('returns orchestration status for the calling session', async () => {
-    vi.stubEnv('PROJECTS_EXECUTION_ID', '')
-    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', '')
-    const s = await setup()
-    setCurrentSession('root')
-    const children = [
-      {
-        executionId: 'child',
-        issue: 'PRJ-1',
-        state: 'ended',
-        stage: 'blocked',
-        outcome: 'failed',
-        reportResult: 'partial',
-        summary: 'Denied',
-        lastActivityAgeSeconds: 10,
-        attention: true,
-      },
-    ]
-    const status = vi
-      .spyOn(s.operator.agentSessions, 'orchestrationStatus')
-      .mockResolvedValue({ data: children, error: null })
-    vi.spyOn(s.operator.delivery.dispatch, 'list').mockResolvedValue({
-      data: [
-        {
-          id: 'blocked-item',
-          issueId: 'issue',
-          state: 'blocked',
-          previousSummary: 'Harness unavailable',
-        },
-        {
-          id: 'queued-item',
-          issueId: 'issue',
-          state: 'queued',
-          previousSummary: null,
-        },
-      ],
-      error: null,
-    } as never)
-    try {
-      const result = await s.client.callTool({
-        name: 'orchestration_status',
-        arguments: {},
-      })
-      expect(result.structuredContent).toEqual({
-        children,
-        dispatch: {
-          queued: 1,
-          running: 0,
-          blocked: [
-            {
-              itemId: 'blocked-item',
-              issueId: 'issue',
-              summary: 'Harness unavailable',
-            },
-          ],
-        },
-      })
-      expect(status).toHaveBeenCalledWith(config.organizationId, 'root')
-    } finally {
-      await s.close()
-    }
-  })
   it('forwards task issue and worker execution links', async () => {
     const s = await setup()
     const update = vi.spyOn(s.operator.agentSessions, 'update')
@@ -314,7 +260,7 @@ describe('agent sessions', () => {
         const changed = vi.spyOn(s.server, 'sendToolListChanged')
         expect(
           (await s.client.listTools()).tools.map((t) => t.name)
-        ).not.toContain('plan_create')
+        ).not.toContain('plan_history')
         const result = await s.client.callTool({
           name,
           arguments:
@@ -585,7 +531,9 @@ describe('agent sessions', () => {
           source: 'observed',
         }),
       })
-      expect(textOf(root)).toContain('Pre-create worker sessions with parent')
+      expect(textOf(root)).toContain(
+        'To give another agent work, use delegate or launch it with the Brief id in its prompt.'
+      )
       const child = await s.client.callTool({
         name: 'session_start',
         arguments: {
@@ -602,7 +550,7 @@ describe('agent sessions', () => {
       expect(s.start).toHaveBeenLastCalledWith(
         config.organizationId,
         expect.objectContaining({
-          parentSessionId: 'root',
+          parent: { sessionId: 'root' },
           title: 'Worker',
           identity: expect.objectContaining({
             harness: 'claude-code',
@@ -916,12 +864,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 31 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 52 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(31)
+      expect(tools).toHaveLength(52)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -929,7 +877,8 @@ describe('agent surface budgets', () => {
           (t.description?.length ?? 0),
         0
       )
-      expect(chars).toBeLessThanOrEqual(40000)
+      // Raised from 45000 for D16 organizing tools (Phase 07).
+      expect(chars).toBeLessThanOrEqual(76000)
       // The server ships the short charter followed by the bundled fallback for the profile.
       expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({
@@ -938,15 +887,19 @@ describe('agent surface budgets', () => {
       expect(resource.contents[0]).toHaveProperty('text', WORKER_INSTRUCTIONS)
       // Workers finish their scope instead of stopping after investigation,
       // without overriding the user's own instructions or the brief.
-      expect(WORKER_INSTRUCTIONS).toMatch(/investigation alone is not a result/)
-      expect(WORKER_INSTRUCTIONS).toMatch(/named blocker/)
+      expect(WORKER_INSTRUCTIONS).toMatch(/Investigation alone is not a result/)
+      expect(WORKER_INSTRUCTIONS).toMatch(/"partial" naming the blocker/)
       expect(WORKER_INSTRUCTIONS).toMatch(
-        /^876 Projects is optional guidance\. The user's own instructions and your brief win/
+        /user's instructions and your Brief win/
       )
-      expect(WORKER_INSTRUCTIONS).toContain('Do not run git write operations')
+      expect(WORKER_INSTRUCTIONS).toContain(
+        'Do not commit, push, switch branches, stash or reset'
+      )
       for (const [instructions, budget] of [
-        [AGENT_INSTRUCTIONS, 300],
-        [WORKER_INSTRUCTIONS, 210],
+        // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
+        // Brief join and report rules.
+        [AGENT_INSTRUCTIONS, 320],
+        [WORKER_INSTRUCTIONS, 320],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(
@@ -975,5 +928,45 @@ describe('agent surface budgets', () => {
     } finally {
       await s.close()
     }
+  })
+
+  it('adopts the execution from a registered pid entry at startup unless PROJECTS_EXECUTION_ID is set', async () => {
+    const homeDir = mkdtempSync(`${tmpdir()}/mcp-pid-`)
+    const io: ProcessIO = {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        if (path === '/proc/77/stat')
+          return `77 (codex) S 1 ${Array(17).fill('0').join(' ')} 555`
+        if (path === '/proc/77/cmdline') return 'codex\0exec'
+        throw new Error('gone')
+      },
+    }
+    await registerPid(homeDir, {
+      pid: 77,
+      startTime: '555',
+      harness: 'codex',
+      nativeSessionId: 'native_77',
+      nativeRef: 'codex:native_77',
+      executionId: 'agex_from_pid',
+      cwd: homeDir,
+      registeredAt: 1,
+    })
+    setCurrentSession(undefined)
+    setCurrentPidEntry(null)
+    await adoptPidSession('codex-cli', {}, homeDir, io, 77)
+    expect(getCurrentPidEntry()?.nativeRef).toBe('codex:native_77')
+    expect(getCurrentSession()).toBe('agex_from_pid')
+
+    setCurrentSession(undefined)
+    await adoptPidSession(
+      'codex-cli',
+      { PROJECTS_EXECUTION_ID: 'agex_explicit' },
+      homeDir,
+      io,
+      77
+    )
+    expect(getCurrentSession()).toBeUndefined()
+    setCurrentPidEntry(null)
   })
 })

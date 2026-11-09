@@ -1,0 +1,178 @@
+import { spawn } from 'node:child_process'
+import { readdir } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import type { AgentSession, RuntimeCapabilities } from '@876/projects'
+
+import { inspectAgentToolsBuilds } from '../build-currency.js'
+import type { DaemonApi } from './api.js'
+import { buildResumeMetadata, identifySession } from './resume.js'
+import type { Entry } from './state.js'
+
+export const CAPABILITY_CACHE_MS = 10 * 60_000
+
+/** Project policies that let transcript content leave the machine. */
+const UPLOADING_POLICIES = new Set(['redacted', 'raw-restricted'])
+
+export type TranscriptUpload = (input: {
+  harness: string
+  nativeSessionId: string
+  transcriptPath: string
+  cwd: string
+  executionId: string
+  projectId: string
+  runId: string
+}) => Promise<boolean>
+
+/** Where each harness documents its session transcripts; bounded directory walks. */
+export async function findTranscript(
+  homeDir: string,
+  harness: string,
+  nativeSessionId: string
+): Promise<string | null> {
+  const names = async (dir: string) =>
+    (await readdir(dir, { withFileTypes: true }).catch(() => [])).map(
+      (item) => ({ name: item.name, dir: item.isDirectory() })
+    )
+  if (harness === 'claude-code' || harness === 'claude') {
+    const root = join(homeDir, '.claude', 'projects')
+    for (const project of await names(root)) {
+      if (!project.dir) continue
+      const file = `${nativeSessionId}.jsonl`
+      if ((await names(join(root, project.name))).some((f) => f.name === file))
+        return join(root, project.name, file)
+    }
+    return null
+  }
+  if (harness === 'codex' || harness === 'codex-cli') {
+    const root = join(homeDir, '.codex', 'sessions')
+    for (const year of await names(root))
+      for (const month of await names(join(root, year.name)))
+        for (const day of await names(join(root, year.name, month.name)))
+          for (const file of await names(
+            join(root, year.name, month.name, day.name)
+          ))
+            if (
+              file.name.endsWith('.jsonl') &&
+              file.name.includes(nativeSessionId)
+            )
+              return join(root, year.name, month.name, day.name, file.name)
+    return null
+  }
+  return null
+}
+
+/**
+ * Hands the transcript to the existing capture path (`876-projects-capture`),
+ * which owns reading, redaction and upload; the daemon has no second reader.
+ */
+export const uploadWithCaptureCli: TranscriptUpload = async (input) => {
+  const repo = inspectAgentToolsBuilds()?.repoDir
+  if (!repo) return false
+  const payload =
+    input.harness === 'codex' || input.harness === 'codex-cli'
+      ? { hook_event_name: 'Stop', session_id: input.nativeSessionId }
+      : { hook_event_name: 'SessionEnd', session_id: input.nativeSessionId }
+  const child = spawn(
+    process.execPath,
+    [
+      join(repo, 'mcp', 'dist', 'capture-cli.js'),
+      'hook',
+      input.harness,
+      payload.hook_event_name,
+    ],
+    {
+      cwd: input.cwd,
+      env: {
+        ...process.env,
+        PROJECTS_EXECUTION_ID: input.executionId,
+        PROJECTS_PROJECT_ID: input.projectId,
+        PROJECTS_RUN_ID: input.runId,
+      },
+      stdio: ['pipe', 'ignore', 'ignore'],
+    }
+  )
+  child.stdin.end(
+    JSON.stringify({
+      ...payload,
+      transcript_path: input.transcriptPath,
+      cwd: input.cwd,
+    })
+  )
+  return await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      resolve(false)
+    }, 60_000)
+    child.on('error', () => resolve(false))
+    child.on('exit', (code) => {
+      clearTimeout(timer)
+      resolve(code === 0)
+    })
+  })
+}
+
+export type SessionArtifactsOptions = {
+  homeDir: string
+  api: () => DaemonApi | null
+  upload?: TranscriptUpload
+  now?: () => number
+}
+
+/**
+ * Builds the runtime-binding metadata a finished session leaves behind:
+ * how to resume it and where its transcript is. Transcript content is
+ * uploaded only when the edition allows it, the organization enabled
+ * transcript capture and the project policy permits content.
+ */
+export function createSessionArtifacts(options: SessionArtifactsOptions) {
+  const now = options.now ?? Date.now
+  const upload = options.upload ?? uploadWithCaptureCli
+  let cached: { at: number; value: RuntimeCapabilities | null } | null = null
+
+  async function capabilities(api: DaemonApi) {
+    if (cached && now() - cached.at < CAPABILITY_CACHE_MS) return cached.value
+    const value = (await api.capabilities?.()) ?? null
+    cached = { at: now(), value }
+    return value
+  }
+
+  return async (
+    entry: Pick<Entry, 'nativeRef' | 'launch' | 'cwd' | 'executionId'>,
+    session: AgentSession | null
+  ): Promise<Record<string, unknown> | null> => {
+    const identity = identifySession(entry)
+    if (!identity) return null
+    const metadata: Record<string, unknown> = {}
+    const resume = buildResumeMetadata(identity, entry.cwd)
+    if (resume) metadata.resume = resume
+    else
+      metadata.resumeUnavailable = `no verified resume command for ${identity.harness}`
+    const transcriptPath = await findTranscript(
+      options.homeDir,
+      identity.harness,
+      identity.nativeSessionId
+    )
+    if (!transcriptPath) return metadata
+    metadata.transcriptPath = transcriptPath
+
+    const api = options.api()
+    if (!api || !session || !entry.executionId) return metadata
+    const caps = await capabilities(api)
+    if (!caps?.transcriptUpload) return metadata
+    if (!(await api.transcriptCaptureEnabled?.())) return metadata
+    const policy = await api.capturePolicy?.(session.projectId)
+    if (!policy || !UPLOADING_POLICIES.has(policy)) return metadata
+    metadata.transcriptUpload = (await upload({
+      ...identity,
+      transcriptPath,
+      cwd: entry.cwd,
+      executionId: entry.executionId,
+      projectId: session.projectId,
+      runId: session.runId,
+    }).catch(() => false))
+      ? 'uploaded'
+      : 'failed'
+    return metadata
+  }
+}

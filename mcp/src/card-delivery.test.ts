@@ -32,6 +32,7 @@ function harness(card: unknown, features = DEFAULT_FEATURES) {
     'issue_comment',
     'session_start',
     'session_end',
+    'delegate',
     'issue_get',
   ])
     wrapped.registerTool(name, {} as never, ok as never)
@@ -51,6 +52,7 @@ describe('card delivery triggers', () => {
     ['issue_comment', {}, 'issue-commented'],
     ['session_start', { role: 'orchestrator' }, 'session-started-orchestrator'],
     ['session_end', {}, 'session-ended'],
+    ['delegate', {}, 'delegation-started'],
   ])('%s maps to %s', (name, args, trigger) => {
     expect(triggerFor(name, args, {})?.trigger).toBe(trigger)
   })

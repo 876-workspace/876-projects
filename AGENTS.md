@@ -14,7 +14,7 @@ and API, and `pnpm dev:mcp` starts MCP.
 ## 876 work tracking
 
 Track work in 876 Projects using its MCP server.
-Delegate through `eight76 agent run`.
+Delegate through `eight76 delegate` or the `delegate` MCP tool.
 Follow the server instructions and retrieve further guidance from 876.
 
 ## Working constraints
@@ -31,11 +31,13 @@ Follow the server instructions and retrieve further guidance from 876.
 - Use the current [domain model](docs/projects/domain-model.md) and
   [vocabulary](docs/projects/modern-work-vocabulary/terminology.md). Goals group
   Issues toward results; Cycles schedule work. Goal is its own entity.
-- Agent sessions are Executions on Runs. Children share the parent Run;
-  RunTasks track semantic plan progress. Server activity determines session
-  liveness; telemetry does not prove completion. See the
-  [agent guide](docs/projects/mcp-agent-guide.md) and
-  [delivery lifecycle](docs/architecture/projects-delivery-lifecycle.md).
+- Agent sessions are Executions on Runs. Children default to the parent Run;
+  a Brief in another Run places the child there. Lineage (`parentExecutionId`)
+  is separate from Run membership (D09). RunTasks track semantic plan progress.
+  Server activity determines session liveness; telemetry does not prove
+  completion. See the [agent guide](docs/projects/mcp-agent-guide.md),
+  [delivery lifecycle](docs/architecture/projects-delivery-lifecycle.md), and
+  [agent delegation](docs/architecture/agent-delegation.md).
   Retired Live views/native checklists must not return as a parallel model.
 - Projects business rules, authorization, persistence, and provider integrations
   belong in `apps/api`; Next.js and MCP are adapters.

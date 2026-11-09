@@ -2,7 +2,7 @@ import {
   agentConfigurationSchema,
   agentRoutingPolicySchema,
   resolvedAgentRoutingSchema,
-  type AgentRoutingPolicy,
+  type AgentRoutingPolicyInput,
 } from '../agent-configuration.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -34,7 +34,7 @@ export function createAgentConfigurationResource(runtime: Runtime) {
     },
     updateRouting(
       organizationId: string,
-      policy: AgentRoutingPolicy,
+      policy: AgentRoutingPolicyInput,
       options: RequestOptions = {}
     ) {
       return request(

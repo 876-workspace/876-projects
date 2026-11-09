@@ -21,7 +21,9 @@ describe('agent session input leniency', () => {
         title: 'Work',
         plan: 'Step',
         stage: 'PLANNING',
-        parent_session_id: 'parent',
+        parent: { session_id: 'parent' },
+        native_ref: 'codex:sess-1#agent-1',
+        brief_id: 'brief-1',
         project_key: 'PRJ',
         project_id: 'project',
         issue_key: 'PRJ-1',
@@ -31,13 +33,31 @@ describe('agent session input leniency', () => {
     ).toMatchObject({
       plan: ['Step'],
       stage: 'planning',
-      parentSessionId: 'parent',
+      parent: { sessionId: 'parent' },
+      nativeRef: 'codex:sess-1#agent-1',
+      briefId: 'brief-1',
       projectKey: 'PRJ',
       projectId: 'project',
       issueKey: 'PRJ-1',
       goalId: 'goal',
       identity: { reasoningEffort: 'high', harnessVersion: '1' },
     })
+  })
+  it('accepts nativeRef parent and rejects malformed nativeRef', () => {
+    expect(
+      startSchema.parse({
+        title: 'Worker',
+        parent: { native_ref: 'claude-code:abc-123' },
+      })
+    ).toMatchObject({
+      parent: { nativeRef: 'claude-code:abc-123' },
+    })
+    expect(
+      startSchema.safeParse({
+        title: 'Worker',
+        nativeRef: 'not-a-valid-ref',
+      }).success
+    ).toBe(false)
   })
   it('accepts case insensitive update enums and identity aliases', () => {
     expect(

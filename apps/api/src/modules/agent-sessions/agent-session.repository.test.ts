@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 const updateMany = vi.hoisted(() => vi.fn())
 vi.mock('../../db/index.js', () => ({ prisma: { execution: { updateMany } } }))
-import { touch, reconcile } from './agent-session.repository.js'
+import {
+  touch,
+  reconcile,
+  buildServerRecoveryReport,
+} from './agent-session.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 describe('agent session activity repository', () => {
   it('only touches live session executions owned by the resolved tenant', async () => {
@@ -20,7 +24,6 @@ describe('agent session activity repository', () => {
   })
   it('expires only open tenant-owned executions at the cutoff and ends closed-issue work', async () => {
     const update = vi.fn().mockResolvedValue({ count: 0 })
-    const leases = vi.fn()
     const tx = {
       execution: {
         updateMany: update,
@@ -28,7 +31,6 @@ describe('agent session activity repository', () => {
           .fn()
           .mockResolvedValue([{ id: 'stale' }, { id: 'closed' }]),
       },
-      runDispatchSupervisor: { findMany: leases },
     } as unknown as Prisma.TransactionClient
     const ended = await reconcile(tx, 'tenant', 10_000n)
     expect(ended).toEqual(['stale', 'closed'])
@@ -42,6 +44,7 @@ describe('agent session activity repository', () => {
       finishedAt: null,
       sessionOutcome: null,
       status: 'running',
+      runtimeBinding: null,
       OR: [
         { lastServerActivityAt: { lte: 6400n } },
         { lastServerActivityAt: null, startedAt: { lte: 6400n } },
@@ -76,8 +79,6 @@ describe('agent session activity repository', () => {
     expect(expired.data.terminationReason).toMatch(/^auto-ended: /)
     expect(closed.data.terminationReason).toMatch(/^auto-ended: /)
     expect(expired.data).not.toHaveProperty('lastServerActivityAt')
-    // A dispatcher lease must not keep a silent session running.
-    expect(leases).not.toHaveBeenCalled()
     expect(expired.where).not.toHaveProperty('id')
   })
   it('skips every write when nothing is stale', async () => {
@@ -89,5 +90,114 @@ describe('agent session activity repository', () => {
     await reconcile(tx, 'tenant', 10_000n)
     expect(findMany).toHaveBeenCalledTimes(1)
     expect(update).not.toHaveBeenCalled()
+  })
+
+  it('reconciles a 10-minute-old heartbeat to lost and writes a server recovery report', async () => {
+    const execUpdateMany = vi.fn().mockResolvedValue({ count: 1 })
+    const bindingUpdateMany = vi.fn().mockResolvedValue({ count: 1 })
+    const reportUpsert = vi.fn().mockResolvedValue({})
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'exec_lost' }]) // pending check
+      .mockResolvedValueOnce([
+        {
+          id: 'exec_lost',
+          reportResult: null,
+          reportSummary: null,
+          terminationReason: null,
+          runtimeBinding: {
+            runtimeStatus: 'running',
+            heartbeatAt: 9_399n,
+          },
+          reports: [],
+        },
+      ]) // lostCandidates
+      .mockResolvedValueOnce([]) // terminalCandidates
+    const tx = {
+      execution: { updateMany: execUpdateMany, findMany },
+      executionRuntimeBinding: { updateMany: bindingUpdateMany },
+      executionReport: { upsert: reportUpsert },
+    } as unknown as Prisma.TransactionClient
+
+    const ended = await reconcile(tx, 'tenant', 10_000n)
+    expect(ended).toEqual(['exec_lost'])
+    expect(bindingUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ executionId: 'exec_lost' }),
+        data: expect.objectContaining({ runtimeStatus: 'lost' }),
+      })
+    )
+    expect(reportUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          executionId_sourceRef: {
+            executionId: 'exec_lost',
+            sourceRef: 'server:recovery:exec_lost',
+          },
+        },
+        create: expect.objectContaining({
+          kind: 'recovery',
+          status: 'partial',
+          result: 'failed',
+          title: 'Recovery report (synthetic): process lost',
+          summary:
+            'No process heartbeat for 10 minutes; 876 marked the worker lost. No diff is available on the server; no checks observed.',
+        }),
+      })
+    )
+  })
+
+  it('finalizes an execution whose binding has been terminal for >= 120s', async () => {
+    const execUpdateMany = vi.fn().mockResolvedValue({ count: 1 })
+    const bindingUpdateMany = vi.fn().mockResolvedValue({ count: 0 })
+    const reportUpsert = vi.fn().mockResolvedValue({})
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'exec_exited' }]) // pending check
+      .mockResolvedValueOnce([]) // lostCandidates
+      .mockResolvedValueOnce([
+        {
+          id: 'exec_exited',
+          reportResult: null,
+          reportSummary: null,
+          terminationReason: null,
+          runtimeBinding: {
+            runtimeStatus: 'exited',
+            runtimeUpdatedAt: 9_870n,
+            exitCode: 1,
+            terminationReason: null,
+          },
+          reports: [],
+        },
+      ]) // terminalCandidates
+    const tx = {
+      execution: { updateMany: execUpdateMany, findMany },
+      executionRuntimeBinding: { updateMany: bindingUpdateMany },
+      executionReport: { upsert: reportUpsert },
+    } as unknown as Prisma.TransactionClient
+
+    const ended = await reconcile(tx, 'tenant', 10_000n)
+    expect(ended).toEqual(['exec_exited'])
+    expect(reportUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          executionId_sourceRef: {
+            executionId: 'exec_exited',
+            sourceRef: 'server:recovery:exec_exited',
+          },
+        },
+        create: expect.objectContaining({
+          kind: 'recovery',
+          status: 'partial',
+          result: 'failed',
+          title: 'Recovery report (synthetic): worker ended without a report',
+          summary:
+            "The worker's process ended (exited with code 1) and no report followed. No diff is available on the server; no checks observed.",
+        }),
+      })
+    )
+    expect(buildServerRecoveryReport({ kind: 'lost' }).bodyMarkdown).toContain(
+      "Inspect the worker's working tree."
+    )
   })
 })

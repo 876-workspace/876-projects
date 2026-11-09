@@ -1,0 +1,930 @@
+import type {
+  DaemonEvent,
+  DaemonPaths,
+  DaemonProcessSummary,
+  EventsNextParams,
+  LaunchParams,
+  WatchRegisterParams,
+} from '@876/projects/agent-daemon'
+import { formatEndReason } from '@876/projects/agent-end-reason'
+import { parseNativeRef, removePidEntry } from '@876/projects/agent-lineage'
+
+import type { AgentSession, ExecutionReport } from '@876/projects'
+
+import {
+  ADMISSION_RECHECK_MS,
+  availableMemoryMb,
+  DEFAULT_MIN_MEMORY_MB,
+  decideAdmission,
+} from './admission.js'
+import type { BriefScope, DaemonApi } from './api.js'
+import {
+  captureBaseline,
+  changesSince,
+  checkScope,
+  type Changes,
+  type ScopeCheck,
+} from './baseline.js'
+import { classifyExit, type ExitClassification } from './classify.js'
+import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
+import type { Journal } from './journal.js'
+import type { Delivery, Outbox, QueuedOp } from './outbox.js'
+import {
+  pruneRunLogs,
+  readLogTail,
+  runLogPath,
+  spawnManaged,
+  terminateGroup,
+  type Spawned,
+} from './processes.js'
+import { buildRecoveryReport } from './recovery-report.js'
+import {
+  applyEvent,
+  type DaemonState,
+  type Entry,
+  type ExitCause,
+  type ExitRecord,
+  type JournalEvent,
+} from './state.js'
+import { isProcessAlive, scanPidRegistry } from './watcher.js'
+
+export const SHARED_TREE_WARNING = (cwd: string) =>
+  `Another worker is active in ${cwd}. Workers in one tree see each other's changes; give them disjoint scopePaths or separate trees.`
+
+export type EngineTiming = {
+  pollMs: number
+  scanMs: number
+  heartbeatMs: number
+  admissionMs: number
+  startupWindowMs: number
+  startupPollMs: number
+  reportWaitMs: number
+  reportPollMs: number
+  killGraceMs: number
+  /** Finalized entries stay available to `wait` this long. */
+  retainMs: number
+}
+export const DEFAULT_TIMING: EngineTiming = {
+  pollMs: 2000,
+  scanMs: 10_000,
+  heartbeatMs: HEARTBEAT_MS,
+  admissionMs: ADMISSION_RECHECK_MS,
+  startupWindowMs: 240_000,
+  startupPollMs: 30_000,
+  reportWaitMs: 30_000,
+  reportPollMs: 5000,
+  killGraceMs: 10_000,
+  retainMs: 24 * 3_600_000,
+}
+
+export type EngineOptions = {
+  homeDir: string
+  paths: DaemonPaths
+  hostId: string
+  state: DaemonState
+  journal: Journal
+  outbox: Outbox
+  api: () => DaemonApi | null
+  log: (message: string) => void
+  now?: () => number
+  timing?: Partial<EngineTiming>
+  readMeminfo?: () => Promise<string>
+  /** Resume and transcript facts for the terminal runtime update. */
+  sessionArtifacts?: (
+    entry: Entry,
+    session: AgentSession | null
+  ) => Promise<Record<string, unknown> | null>
+  onManagedExit?: (
+    entry: Entry,
+    classification: ExitClassification,
+    outputTail: string
+  ) => Promise<void>
+}
+
+type Waiter = {
+  filter: (entry: Entry) => boolean
+  any?: boolean
+  after?: number
+  resolve: (event: DaemonEvent | null) => void
+  timer: ReturnType<typeof setTimeout>
+}
+
+const isTerminal = (entry: Entry) => entry.phase === 'finalized'
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Owns the watched and managed processes and their lifecycle to the API. */
+export class Engine {
+  readonly state: DaemonState
+  private readonly timing: EngineTiming
+  private readonly now: () => number
+  private readonly timers: ReturnType<typeof setInterval>[] = []
+  private readonly launchEnv = new Map<string, Record<string, string>>()
+  private readonly children = new Map<string, Spawned>()
+  private readonly intents = new Map<
+    string,
+    { cause: ExitCause; detail: string | null }
+  >()
+  private readonly connected = new Set<string>()
+  private readonly bound = new Set<string>()
+  private readonly pollingStartup = new Map<string, number>()
+  private readonly consumed = new Map<string, number>()
+  private readonly finalizing = new Set<string>()
+  private readonly queuedReason = new Map<string, string>()
+  private waiters: Waiter[] = []
+  private routeEvents: DaemonEvent[] = []
+  private busy = false
+
+  constructor(private readonly options: EngineOptions) {
+    this.state = options.state
+    this.now = options.now ?? Date.now
+    this.timing = { ...DEFAULT_TIMING, ...options.timing }
+  }
+
+  private record(event: Omit<JournalEvent, 'ts'>): Promise<void> {
+    const full = { ts: this.now(), ...event }
+    applyEvent(this.state, full)
+    return this.options.journal.append([full])
+  }
+
+  private entries() {
+    return Object.values(this.state.entries)
+  }
+
+  private byExecution(executionId: string) {
+    return this.entries().find((entry) => entry.executionId === executionId)
+  }
+
+  /** Replays the journal against reality, then starts the loops. */
+  async start() {
+    for (const entry of this.entries()) {
+      if (entry.phase === 'finalized') continue
+      if (entry.phase === 'exited') void this.finalize(entry)
+      else if (entry.phase === 'queued')
+        await this.markExited(entry, {
+          cause: 'lost',
+          detail: 'The queued launch did not start before the daemon stopped.',
+        })
+      else if (!(await isProcessAlive(entry.pid!, entry.startTime)))
+        await this.markExited(entry, {
+          cause: 'lost',
+          detail: 'process ended while the daemon was not running',
+        })
+    }
+    const timing = this.timing
+    const every = (ms: number, work: () => Promise<void>) =>
+      this.timers.push(
+        setInterval(() => {
+          void work().catch((error) =>
+            this.options.log(`loop failed: ${String(error)}`)
+          )
+        }, ms)
+      )
+    every(timing.pollMs, () => this.poll())
+    every(timing.scanMs, () => this.scan())
+    every(timing.heartbeatMs, () =>
+      queueHeartbeats(this.entries(), this.options.outbox)
+    )
+    every(timing.admissionMs, () => this.admitQueued())
+    every(1000, () => this.options.outbox.flush())
+    await this.scan()
+  }
+
+  stop() {
+    for (const timer of this.timers) clearInterval(timer)
+    this.timers.length = 0
+    for (const waiter of this.waiters) {
+      clearTimeout(waiter.timer)
+      waiter.resolve(null)
+    }
+    this.waiters = []
+  }
+
+  // --- registration -------------------------------------------------------
+
+  async register(params: WatchRegisterParams) {
+    const id = `pid:${params.pid}:${params.startTime}`
+    const known = this.state.entries[id]
+    if (known) {
+      const patch: Partial<Entry> = {}
+      if (params.executionId && !known.executionId)
+        patch.executionId = params.executionId
+      if (params.parentExecutionId && !known.parentExecutionId)
+        patch.parentExecutionId = params.parentExecutionId
+      if (params.briefId && !known.briefId) patch.briefId = params.briefId
+      if (Object.keys(patch).length > 0)
+        await this.record({ type: 'watch.registered', id, patch })
+      if (known.executionId) await this.ensureBinding(known)
+      return
+    }
+    const baseline = await captureBaseline(params.cwd)
+    const entry: Entry = {
+      id,
+      managed: false,
+      phase: 'running',
+      pid: params.pid,
+      startTime: params.startTime,
+      executionId: params.executionId ?? null,
+      parentExecutionId: params.parentExecutionId ?? null,
+      briefId: params.briefId ?? null,
+      nativeRef: params.nativeRef,
+      cwd: params.cwd,
+      registeredAt: this.now(),
+      spawnedAt: null,
+      baseline,
+      launch: null,
+      deadlineAt: null,
+      startupUnconfirmed: false,
+      sharedTree: false,
+      exit: null,
+      recoveryReportId: null,
+      runtimeStatus: null,
+      endReason: null,
+      reportId: null,
+      seq: null,
+      finalizedAt: null,
+    }
+    await this.record({ type: 'watch.registered', id, entry })
+    await this.markSharedTree(entry)
+    await this.ensureBinding(entry)
+  }
+
+  /** Creates the observed binding and marks the process running (once). */
+  private async ensureBinding(entry: Entry) {
+    if (!entry.executionId || this.bound.has(entry.id)) return
+    this.bound.add(entry.id)
+    const executionId = entry.executionId
+    const session = await this.options.api()?.session(executionId)
+    const status = session?.processStatus ?? null
+    const { outbox } = this.options
+    if (!session || status === null || status === undefined)
+      await outbox.enqueue(`bind:${executionId}`, executionId, {
+        kind: 'bind',
+        body: {
+          provider: '876-daemon',
+          authority: 'observed',
+          pid: entry.pid,
+          hostId: this.options.hostId,
+        },
+      })
+    // `connected` comes from the child itself and is never overwritten.
+    if (
+      !session ||
+      status === null ||
+      status === undefined ||
+      status === 'pending' ||
+      status === 'starting'
+    )
+      await outbox.enqueue(`ru:${executionId}:running`, executionId, {
+        kind: 'runtime-update',
+        body: { runtimeStatus: 'running' },
+      })
+  }
+
+  private async markSharedTree(entry: Entry) {
+    const root = entry.baseline?.root
+    if (!root) return
+    for (const other of this.entries())
+      if (
+        other.id !== entry.id &&
+        other.phase === 'running' &&
+        other.baseline?.root === root
+      )
+        for (const target of [entry, other])
+          if (!target.sharedTree)
+            await this.record({
+              type: 'watch.registered',
+              id: target.id,
+              patch: { sharedTree: true },
+            })
+  }
+
+  // --- managed launches ---------------------------------------------------
+
+  async launch(params: LaunchParams) {
+    const existing = this.byExecution(params.executionId)
+    if (existing) return { accepted: true, state: existing.phase, warnings: [] }
+    const id = `exec:${params.executionId}`
+    const entry: Entry = {
+      id,
+      managed: true,
+      phase: 'queued',
+      pid: null,
+      startTime: null,
+      executionId: params.executionId,
+      parentExecutionId: params.parentExecutionId ?? null,
+      briefId: params.briefId ?? null,
+      nativeRef: null,
+      cwd: params.cwd,
+      registeredAt: this.now(),
+      spawnedAt: null,
+      baseline: null,
+      launch: {
+        command: params.command,
+        maxRuntimeMs: params.maxRuntimeMs ?? null,
+        after: params.after ?? [],
+        minMemoryMb: params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
+        profile: params.profile ?? null,
+      },
+      deadlineAt: null,
+      startupUnconfirmed: false,
+      sharedTree: false,
+      exit: null,
+      recoveryReportId: null,
+      runtimeStatus: null,
+      endReason: null,
+      reportId: null,
+      seq: null,
+      finalizedAt: null,
+    }
+    this.launchEnv.set(id, params.env)
+    await this.record({ type: 'launch.requested', id, entry })
+    await this.admitQueued()
+    const current = this.state.entries[id]!
+    return {
+      accepted: true,
+      state: current.phase,
+      warnings: current.sharedTree ? [SHARED_TREE_WARNING(current.cwd)] : [],
+    }
+  }
+
+  async admitQueued() {
+    if (this.busy) return
+    this.busy = true
+    try {
+      for (const entry of this.entries()) {
+        if (entry.phase !== 'queued' || !entry.launch) continue
+        const admission = decideAdmission({
+          minMemoryMb: entry.launch.minMemoryMb,
+          availableMb: await availableMemoryMb(this.options.readMeminfo),
+          after: entry.launch.after,
+          isTerminal: (executionId) => {
+            const dependency = this.byExecution(executionId)
+            return !dependency || isTerminal(dependency)
+          },
+        })
+        if (admission.admit) await this.spawn(entry)
+        else if (this.queuedReason.get(entry.id) !== admission.reason) {
+          this.queuedReason.set(entry.id, admission.reason)
+          await this.record({
+            type: 'launch.queued',
+            id: entry.id,
+            message: admission.reason,
+          })
+        }
+      }
+    } finally {
+      this.busy = false
+    }
+  }
+
+  private async spawn(entry: Entry) {
+    const env = this.launchEnv.get(entry.id)
+    const launch = entry.launch!
+    const baseline = await captureBaseline(entry.cwd)
+    try {
+      await pruneRunLogs(this.options.paths.runs)
+      const child = await spawnManaged({
+        command: launch.command,
+        cwd: entry.cwd,
+        env: env ?? {},
+        logFile: runLogPath(this.options.paths.runs, entry.executionId!),
+      })
+      this.children.set(entry.id, child)
+      this.launchEnv.delete(entry.id)
+      await this.record({
+        type: 'launch.spawned',
+        id: entry.id,
+        patch: {
+          phase: 'running',
+          pid: child.pid,
+          startTime: child.startTime,
+          spawnedAt: this.now(),
+          baseline,
+          deadlineAt: launch.maxRuntimeMs
+            ? this.now() + launch.maxRuntimeMs
+            : null,
+        },
+      })
+      await this.markSharedTree(entry)
+      await this.options.outbox.enqueue(
+        `ru:${entry.executionId}:starting`,
+        entry.executionId!,
+        {
+          kind: 'runtime-update',
+          body: {
+            runtimeStatus: 'starting',
+            pid: child.pid,
+            hostId: this.options.hostId,
+          },
+        }
+      )
+      void child.exited.then((exit) =>
+        this.markExited(entry, { cause: 'exit', ...exit, known: true })
+      )
+    } catch {
+      await this.markExited(entry, {
+        cause: 'exit',
+        code: null,
+        signal: null,
+        known: true,
+      })
+    }
+  }
+
+  async cancel(executionId: string, reason?: string) {
+    const entry = this.byExecution(executionId)
+    if (!entry || entry.phase === 'exited' || entry.phase === 'finalized')
+      return false
+    if (entry.phase === 'queued') {
+      await this.markExited(entry, {
+        cause: 'cancelled',
+        detail: reason ?? null,
+      })
+      return true
+    }
+    this.intents.set(entry.id, { cause: 'cancelled', detail: reason ?? null })
+    terminateGroup(entry.pid!, this.timing.killGraceMs)
+    return true
+  }
+
+  // --- watching -----------------------------------------------------------
+
+  private async scan() {
+    for (const registered of await scanPidRegistry(this.options.homeDir)) {
+      const id = `pid:${registered.pid}:${registered.startTime}`
+      const known = this.state.entries[id]
+      if (known?.phase === 'finalized') continue
+      if (
+        !known &&
+        !(await isProcessAlive(registered.pid, registered.startTime))
+      ) {
+        await removePidEntry(this.options.homeDir, registered.pid)
+        continue
+      }
+      await this.register({
+        pid: registered.pid,
+        startTime: registered.startTime,
+        nativeRef: registered.nativeRef,
+        cwd: registered.cwd,
+        ...(registered.executionId
+          ? { executionId: registered.executionId }
+          : {}),
+      })
+    }
+    await this.admitQueued()
+    const cutoff = this.now() - this.timing.retainMs
+    for (const entry of this.entries())
+      if (entry.finalizedAt && entry.finalizedAt < cutoff)
+        delete this.state.entries[entry.id]
+    await this.options.journal.compactIfNeeded(this.state)
+  }
+
+  private async poll() {
+    const now = this.now()
+    for (const entry of this.entries()) {
+      if (entry.phase !== 'running' || !entry.pid) continue
+      // A process this daemon did not start (or started before a restart)
+      // has no exit event; its status stays unknown.
+      if (
+        !this.children.has(entry.id) &&
+        !(await isProcessAlive(entry.pid, entry.startTime))
+      ) {
+        await this.markExited(entry, { cause: 'exit', known: false })
+        continue
+      }
+      if (
+        entry.deadlineAt &&
+        now >= entry.deadlineAt &&
+        !this.intents.has(entry.id)
+      ) {
+        this.intents.set(entry.id, { cause: 'max-runtime', detail: null })
+        terminateGroup(entry.pid, this.timing.killGraceMs)
+      }
+      if (entry.managed) await this.watchStartup(entry, now)
+    }
+  }
+
+  /** Never kills: an unconfirmed start is journaled for a later notice. */
+  private async watchStartup(entry: Entry, now: number) {
+    if (this.connected.has(entry.id) || !entry.executionId) return
+    const last = this.pollingStartup.get(entry.id) ?? 0
+    if (now - last < this.timing.startupPollMs) return
+    this.pollingStartup.set(entry.id, now)
+    const status = (await this.options.api()?.session(entry.executionId))
+      ?.processStatus
+    if (status === 'connected' || status === 'running') {
+      this.connected.add(entry.id)
+      return
+    }
+    if (
+      !entry.startupUnconfirmed &&
+      now - (entry.spawnedAt ?? now) >= this.timing.startupWindowMs
+    ) {
+      await this.record({
+        type: 'startup.unconfirmed',
+        id: entry.id,
+        patch: { startupUnconfirmed: true },
+      })
+      if (entry.executionId) {
+        await this.options.outbox.enqueue(
+          `ru:${entry.executionId}:unconfirmed`,
+          entry.executionId,
+          {
+            kind: 'runtime-update',
+            body: { metadata: { startupUnconfirmed: true } },
+          }
+        )
+      }
+    }
+  }
+
+  // --- exit and finalization ---------------------------------------------
+
+  private async markExited(
+    entry: Entry,
+    exit: {
+      cause: ExitCause
+      code?: number | null
+      signal?: string | null
+      known?: boolean
+      detail?: string | null
+    }
+  ) {
+    if (entry.phase === 'exited' || entry.phase === 'finalized') return
+    const intent = this.intents.get(entry.id)
+    const record: ExitRecord = {
+      at: this.now(),
+      code: exit.code ?? null,
+      signal: exit.signal ?? null,
+      known: exit.known ?? false,
+      cause: exit.cause === 'exit' && intent ? intent.cause : exit.cause,
+      detail: exit.detail ?? intent?.detail ?? null,
+    }
+    await this.record({
+      type: 'process.exited',
+      id: entry.id,
+      patch: { phase: 'exited', exit: record },
+    })
+    void this.finalize(entry).catch((error) =>
+      this.options.log(`finalize ${entry.id} failed: ${String(error)}`)
+    )
+  }
+
+  /** A report the worker filed itself (not one this daemon or the server wrote). */
+  private workerReport(reports: ExecutionReport[] | null) {
+    return (
+      reports?.find(
+        (report) =>
+          report.kind !== 'recovery' &&
+          (report.status === 'final' || report.status === 'partial')
+      ) ?? null
+    )
+  }
+
+  private async awaitWorkerReport(executionId: string) {
+    const deadline = this.now() + this.timing.reportWaitMs
+    for (;;) {
+      const report = this.workerReport(
+        (await this.options.api()?.reports(executionId)) ?? null
+      )
+      if (report || this.now() >= deadline) return report
+      await sleep(this.timing.reportPollMs)
+    }
+  }
+
+  private async finalize(entry: Entry) {
+    if (this.finalizing.has(entry.id)) return
+    this.finalizing.add(entry.id)
+    const exit = entry.exit!
+    const executionId = entry.executionId
+    const api = this.options.api()
+    const { outbox } = this.options
+    // Only workers owe a report; a root session ending needs none.
+    const owesReport =
+      entry.managed || !!entry.parentExecutionId || !!entry.briefId
+    const workerReport =
+      executionId && owesReport
+        ? await this.awaitWorkerReport(executionId)
+        : null
+    const session = executionId
+      ? ((await api?.session(executionId)) ?? null)
+      : null
+    const brief: BriefScope | null = entry.briefId
+      ? ((await api?.briefScope(entry.briefId)) ?? null)
+      : null
+    const changes: Changes | null = entry.baseline
+      ? await changesSince(entry.baseline).catch(() => null)
+      : null
+    const scope: ScopeCheck = checkScope(
+      changes?.paths ?? [],
+      brief?.scopePaths ?? [],
+      brief?.forbiddenPaths ?? []
+    )
+    const log = entry.managed
+      ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
+      : null
+    const outputTail = log ? await readLogTail(log) : null
+    const classification: ExitClassification = classifyExit({
+      exitCode: exit.code,
+      signal: exit.signal,
+      exitKnown: exit.known,
+      connected:
+        this.connected.has(entry.id) ||
+        workerReport !== null ||
+        session?.processStatus === 'connected' ||
+        session?.processStatus === 'running',
+      managed: entry.managed,
+      outputTail: outputTail ?? '',
+      reportResult: workerReport?.result ?? null,
+      maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
+      cause: exit.cause,
+      detail: exit.detail,
+    })
+    let reportId = workerReport?.id ?? null
+    if (executionId) {
+      if (owesReport && !workerReport) {
+        const harness =
+          (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
+          entry.launch?.profile ||
+          entry.launch?.command[0] ||
+          'the harness'
+        await outbox.enqueue(
+          `report:daemon:recovery:${executionId}`,
+          executionId,
+          {
+            kind: 'report',
+            body: buildRecoveryReport({
+              executionId,
+              classification,
+              exit,
+              harness,
+              durationMs: exit.at - (entry.spawnedAt ?? entry.registeredAt),
+              lastActivity: session ? lastActivity(session) : null,
+              changes,
+              scope,
+              sharedTree: entry.sharedTree,
+              outputTail,
+            }),
+          }
+        )
+      }
+      const artifacts = await this.options
+        .sessionArtifacts?.(entry, session)
+        .catch(() => null)
+      await outbox.enqueue(
+        `ru:${executionId}:${classification.runtimeStatus}`,
+        executionId,
+        {
+          kind: 'runtime-update',
+          body: {
+            runtimeStatus: classification.runtimeStatus,
+            exitCode: exit.known ? exit.code : null,
+            ...(exit.signal ? { signal: exit.signal } : {}),
+            endReason: classification.endReason,
+            endDetail: classification.endDetail,
+            scopeViolations: [...scope.outsideScope, ...scope.forbidden],
+            ...(artifacts && Object.keys(artifacts).length > 0
+              ? { metadata: artifacts }
+              : {}),
+          },
+        }
+      )
+      await outbox.flush()
+      reportId =
+        reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null
+      // The server also finalizes; end the session only while it is still open.
+      if (session && session.endedAt === null && session.state !== 'ended')
+        await outbox.enqueue(`end:${executionId}`, executionId, {
+          kind: 'end-session',
+          body: {
+            outcome: classification.outcome,
+            summary: classification.endReason
+              ? formatEndReason(
+                  classification.endReason,
+                  classification.endDetail
+                )
+              : 'Process ended',
+            ...(classification.endReason
+              ? { endReason: classification.endReason }
+              : {}),
+            ...(classification.endDetail
+              ? { endDetail: classification.endDetail }
+              : {}),
+            changedPaths: (changes?.paths ?? []).slice(0, 500),
+          },
+        })
+      await outbox.flush()
+    }
+    const seq = this.state.eventSeq + 1
+    await this.record({
+      type: 'process.finalized',
+      id: entry.id,
+      patch: {
+        phase: 'finalized',
+        finalizedAt: this.now(),
+        seq,
+        runtimeStatus: classification.runtimeStatus,
+        endReason: classification.endReason,
+        reportId,
+      },
+    })
+    this.options.log(
+      `finalized ${entry.id}: ${classification.runtimeStatus} ${classification.endReason ?? ''}`
+    )
+    if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
+    this.children.delete(entry.id)
+    this.intents.delete(entry.id)
+    this.finalizing.delete(entry.id)
+    this.notify(this.state.entries[entry.id]!)
+    void this.admitQueued()
+    if (entry.managed && this.options.onManagedExit) {
+      await this.options
+        .onManagedExit(entry, classification, outputTail ?? '')
+        .catch((error) => {
+          this.options.log(
+            `warning: onManagedExit failed for ${entry.id}: ${error instanceof Error ? error.message : String(error)}`
+          )
+        })
+    }
+  }
+
+  /** Records the id of a delivered recovery report. */
+  async onDelivered(op: QueuedOp, result: Extract<Delivery, { ok: true }>) {
+    if (op.kind !== 'report' || !result.reportId) return
+    const entry = this.byExecution(op.executionId)
+    if (entry)
+      await this.record({
+        type: 'report.recovery_submitted',
+        id: entry.id,
+        patch: { recoveryReportId: result.reportId },
+      })
+  }
+
+  // --- queries ------------------------------------------------------------
+
+  summary(entry: Entry): DaemonProcessSummary {
+    return {
+      executionId: entry.executionId,
+      parentExecutionId: entry.parentExecutionId,
+      nativeRef: entry.nativeRef,
+      pid: entry.pid,
+      managed: entry.managed,
+      phase: entry.phase,
+      cwd: entry.cwd,
+      startedAt: entry.spawnedAt ?? entry.registeredAt,
+      runtimeStatus: entry.runtimeStatus,
+      endReason: entry.endReason,
+      reportId: entry.reportId ?? entry.recoveryReportId,
+    }
+  }
+
+  processes() {
+    return this.entries().map((entry) => this.summary(entry))
+  }
+
+  async childrenOf(params: {
+    parentExecutionId?: string
+    parentNativeRef?: string
+  }) {
+    const parentId =
+      params.parentExecutionId ??
+      this.entries().find((entry) => entry.nativeRef === params.parentNativeRef)
+        ?.executionId ??
+      undefined
+    const local = this.entries()
+      .filter((entry) => parentId && entry.parentExecutionId === parentId)
+      .map((entry) => this.summary(entry))
+    const known = new Set(local.map((child) => child.executionId))
+    const remote = parentId
+      ? ((await this.options.api()?.session(parentId))?.children ?? [])
+      : []
+    for (const child of remote)
+      if (!known.has(child.id))
+        local.push({
+          executionId: child.id,
+          parentExecutionId: parentId ?? null,
+          nativeRef: child.nativeRef ?? null,
+          pid: null,
+          managed: false,
+          phase: child.endedAt ? 'finalized' : 'running',
+          cwd: '',
+          startedAt: Date.parse(child.startedAt),
+          runtimeStatus: child.processStatus ?? null,
+          endReason: child.endReason?.reason ?? null,
+          reportId: child.report?.id ?? null,
+        })
+    return local
+  }
+
+  private eventOf(entry: Entry): DaemonEvent {
+    return {
+      seq: entry.seq!,
+      executionId: entry.executionId,
+      parentExecutionId: entry.parentExecutionId,
+      runtimeStatus: entry.runtimeStatus!,
+      endReason: entry.endReason,
+      reportId: entry.reportId ?? entry.recoveryReportId,
+    }
+  }
+
+  private notify(entry: Entry) {
+    this.waiters = this.waiters.filter((waiter) => {
+      if (!waiter.filter(entry)) return true
+      clearTimeout(waiter.timer)
+      waiter.resolve(this.eventOf(entry))
+      return false
+    })
+  }
+
+  recordRouteEvent(params: {
+    scopeKey: string
+    status: 'suspended' | 'restored' | 'healthy'
+    reason?: string | null
+    resetAt?: number | null
+  }): DaemonEvent {
+    const seq = ++this.state.eventSeq
+    const event: DaemonEvent = {
+      seq,
+      executionId: null,
+      parentExecutionId: null,
+      runtimeStatus: params.status === 'suspended' ? 'suspended' : 'running',
+      endReason: null,
+      reportId: null,
+      route: {
+        scopeKey: params.scopeKey,
+        status: params.status,
+        reason: params.reason ?? null,
+        resetAt: params.resetAt ?? null,
+      },
+    }
+    this.routeEvents.push(event)
+    this.waiters = this.waiters.filter((waiter) => {
+      if (!waiter.any || (waiter.after !== undefined && seq <= waiter.after)) {
+        return true
+      }
+      clearTimeout(waiter.timer)
+      waiter.resolve(event)
+      return false
+    })
+    return event
+  }
+
+  /**
+   * The next terminal event after `after`. Without `after`, a parent-wide wait
+   * continues from the last event it returned in this daemon run.
+   */
+  nextEvent(params: EventsNextParams): Promise<DaemonEvent | null> {
+    const cursorKey = params.parentExecutionId
+    const after =
+      params.after ??
+      (cursorKey && !params.executionId ? this.consumed.get(cursorKey) : 0) ??
+      0
+    const matches = (entry: Entry) =>
+      isTerminal(entry) &&
+      entry.seq! > after &&
+      (params.executionId
+        ? entry.executionId === params.executionId
+        : params.parentExecutionId
+          ? entry.parentExecutionId === params.parentExecutionId
+          : true)
+    const advance = (event: DaemonEvent | null) => {
+      if (event && cursorKey && !params.executionId)
+        this.consumed.set(cursorKey, event.seq)
+      return event
+    }
+    const readyEntries = this.entries()
+      .filter(matches)
+      .map((e) => this.eventOf(e))
+    const readyRoutes = params.any
+      ? this.routeEvents.filter((e) => e.seq > after)
+      : []
+    const ready = [...readyEntries, ...readyRoutes].sort(
+      (a, b) => a.seq - b.seq
+    )[0]
+    if (ready) return Promise.resolve(advance(ready))
+    return new Promise((resolve) => {
+      const waiter: Waiter = {
+        filter: matches,
+        any: Boolean(params.any),
+        after,
+        resolve: (event) => resolve(advance(event)),
+        timer: setTimeout(() => {
+          this.waiters = this.waiters.filter((item) => item !== waiter)
+          resolve(null)
+        }, params.timeoutMs),
+      }
+      this.waiters.push(waiter)
+    })
+  }
+}
+
+function lastActivity(session: {
+  currentTask: string | null
+  note: string | null
+  lastActivityAt: string | null
+}) {
+  const text = session.currentTask ?? session.note
+  return text && session.lastActivityAt
+    ? { text, time: session.lastActivityAt }
+    : null
+}

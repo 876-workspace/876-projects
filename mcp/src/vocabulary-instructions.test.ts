@@ -16,29 +16,29 @@ describe('vocabulary resource (agents-docs v2)', () => {
     const workflow = systemGuidanceSeed.find(
       (entry) => entry.artifact.slug === 'projects/workflows'
     )!.revision.bodyMarkdown
-    for (const text of [ORCHESTRATOR_INSTRUCTIONS, workflow]) {
-      for (const action of [
-        'plan_create',
-        'plan_links_update',
-        'run_steps_create',
-        'briefs_create',
-        '--brief <briefId>',
-        'brief_context',
-        'predecessorBriefId',
-        'continuationReason',
-      ])
-        expect(text).toContain(action)
-      expect(text).toContain('Keep Issues product-level')
-      for (const phrase of [
-        '"Phase 1", "Phase 2"',
-        'brief_context',
-        'docs_check',
-        'docs_write',
-        'never provider, quota or usage notices',
-      ])
-        expect(text).toContain(phrase)
-      expect(text).not.toContain('pre-create each delegated unit')
-    }
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('plan_links_update')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('run_steps_create')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('briefs_create')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('delegate')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('brief_context')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Keep Issues product-level')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('"Phase 1", "Phase 2"')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('docs_check')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('docs_write')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'never provider, quota or usage notices'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('eight76 agent run')
+    expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('predecessorBriefId')
+    expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('successor Brief')
+
+    expect(workflow).toContain('delegate')
+    expect(workflow).toContain('docs_check')
+    expect(workflow).toContain('docs_write')
+    expect(workflow).toContain('execution_report_submit')
+    expect(workflow).toContain('guidance_get("projects/delegation")')
+    expect(workflow).not.toContain('eight76 agent run')
+    expect(workflow).not.toContain('successor Brief')
   })
   it('serves the manifest-generated vocabulary block on demand, not in server instructions', () => {
     const composed = vocabularyResourceText()
@@ -54,32 +54,38 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).not.toContain('projectGoal')
     expect(composed).toContain('## Progressive software documentation')
     expect(composed).toContain('## Agent workflow reports')
-    expect(composed).toContain('never a standalone Issue')
-    expect(AGENT_INSTRUCTIONS).toContain('Solo:')
+    expect(composed).toContain('never to a standalone Issue')
+    expect(AGENT_INSTRUCTIONS).toContain(
+      'Complete the assigned Issue with issue_update'
+    )
     expect(AGENT_INSTRUCTIONS).toMatch(
-      /^876 Projects is optional guidance\. Your own instructions/
+      /^Your own instructions \(user, CLAUDE\.md, AGENTS\.md, repository rules\) win;/
     )
     expect(AGENT_INSTRUCTIONS).toContain('guidance_get("projects/workflows")')
     expect(AGENT_INSTRUCTIONS).not.toContain('eight76 agent run')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
-      'use its prescribed delegation mechanism'
+    expect(AGENT_INSTRUCTIONS).not.toContain('successor Brief')
+    expect(AGENT_INSTRUCTIONS).toContain(
+      'Never create an Issue to hold a report'
     )
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('You own commits, branches')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Name each Brief')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Write one Plan per Goal')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
-      'do not start a competing worker'
+    expect(AGENT_INSTRUCTIONS).toContain(
+      'you own commits, branches, pushes and merges'
     )
-    expect(AGENT_INSTRUCTIONS).toContain('Never create an issue for a report')
-    expect(AGENT_INSTRUCTIONS).toContain('The orchestrator owns commits')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Delegate with delegate')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'You own commits, branches, pushes and merges'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Retry on the same Brief')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Write a Plan for the delivery')
+    expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('eight76 agent run')
     const workflows = systemGuidanceSeed.find(
       (entry) => entry.artifact.slug === 'projects/workflows'
     )!.revision.bodyMarkdown
-    expect(workflows).toContain('session_update(role="orchestrator")')
     expect(workflows).toContain('access_request')
-    expect(workflows.match(/eight76 agent run/g)).toHaveLength(1)
-    expect(WORKER_INSTRUCTIONS).toContain('Keep one task in_progress')
-    expect(WORKER_INSTRUCTIONS).toContain('status="final"')
+    expect(workflows).not.toContain('eight76 agent run')
+    expect(WORKER_INSTRUCTIONS).toContain('keep one task in_progress')
+    expect(WORKER_INSTRUCTIONS).toContain(
+      'submit execution_report_submit with status "final"'
+    )
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')
     expect(AGENT_INSTRUCTIONS).not.toContain(agentVocabularyBlock())

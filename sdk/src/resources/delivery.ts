@@ -3,7 +3,13 @@ import {
   workContextSchema,
   type ClaimPlanCoordinatorInput,
 } from '../work-context.js'
-import { request, requestPublic } from '../request.js'
+import {
+  executionNoticeListSchema,
+  markNoticesSeenResultSchema,
+  type ListNoticesQuery,
+  type MarkNoticesSeenInput,
+} from '../notices.js'
+import { request } from '../request.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
 import type { HumanRunFinalizationInput } from '../types.js'
@@ -62,12 +68,14 @@ import {
   type DelegationRuntimeUpdateInput,
   delegationAccessRequestSchema,
   type CreateDelegationAccessRequestInput,
-  type PrepareDelegationInput,
-  dispatchItemSchema,
-  dispatchAttemptSchema,
-  dispatchProfileSchema,
-  type DispatchProfile,
-  type DispatchSpec,
+  delegationStatusSchema,
+  delegationStatusListSchema,
+  type CreateDelegationInput,
+  type ListDelegationsQuery,
+  agentRouteHealthSchema,
+  agentRouteHealthListSchema,
+  type UpsertRouteHealthInput,
+  type ListRouteHealthQuery,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
   agentArtifactCaptureInitResultSchema,
@@ -79,6 +87,8 @@ import {
   agentTraceEventsResponseSchema,
   harnessSessionSchema,
   resolvedAiAttributionSchema,
+  briefAttemptResultSchema,
+  type BriefAttemptInput,
   briefContextSchema,
   briefListSchema,
   briefSchema,
@@ -137,6 +147,7 @@ import {
   type UpdateRunTaskInput,
   type UpdateRepositoryInput,
   type UpdateVerificationInput,
+  runtimeCapabilitiesSchema,
 } from '../types.js'
 
 function joinFilter(value: string | string[]): string {
@@ -747,6 +758,23 @@ export function createDeliveryResource(
         briefContextSchema
       )
     },
+    attempt(
+      organizationId: string,
+      briefId: string,
+      input: BriefAttemptInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/attempts`,
+          body: input,
+          signal: options.signal,
+        },
+        briefAttemptResultSchema
+      )
+    },
   }
 
   const dependencies = {
@@ -1126,6 +1154,56 @@ export function createDeliveryResource(
         executionSchema
       )
     },
+    notices: {
+      list(
+        organizationId: string,
+        executionId: string,
+        query: ListNoticesQuery & RequestOptions = {}
+      ) {
+        const queryParams = new URLSearchParams()
+        if (query.unseen !== undefined) {
+          queryParams.set(
+            'unseen',
+            query.unseen === true ||
+              query.unseen === 1 ||
+              query.unseen === '1' ||
+              query.unseen === 'true'
+              ? '1'
+              : '0'
+          )
+        }
+        if (query.limit !== undefined) {
+          queryParams.set('limit', String(query.limit))
+        }
+        const qs = queryParams.toString()
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/notices${qs ? `?${qs}` : ''}`,
+            signal: query.signal,
+          },
+          executionNoticeListSchema
+        )
+      },
+      seen(
+        organizationId: string,
+        executionId: string,
+        input: MarkNoticesSeenInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/notices/seen`,
+            body: input,
+            signal: options.signal,
+          },
+          markNoticesSeenResultSchema
+        )
+      },
+    },
   }
 
   const verifications = {
@@ -1274,6 +1352,32 @@ export function createDeliveryResource(
   }
 
   return {
+    runtimeCapabilities: Object.assign(
+      (organizationId: string, options: RequestOptions = {}) => {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/runtime-capabilities`,
+            signal: options.signal,
+          },
+          runtimeCapabilitiesSchema
+        )
+      },
+      {
+        retrieve(organizationId: string, options: RequestOptions = {}) {
+          return request(
+            runtime,
+            {
+              method: 'GET',
+              path: `${base(organizationId)}/runtime-capabilities`,
+              signal: options.signal,
+            },
+            runtimeCapabilitiesSchema
+          )
+        },
+      }
+    ),
     moduleState: {
       retrieve(organizationId: string, options: RequestOptions = {}) {
         return request(
@@ -1538,64 +1642,86 @@ export function createDeliveryResource(
     dependencies,
     decisions,
     executions,
-    delegation: {
-      prepare(
+    delegations: {
+      create(
         organizationId: string,
-        runId: string,
-        input: PrepareDelegationInput,
+        input: CreateDelegationInput,
         options: RequestOptions = {}
       ) {
         return request(
           runtime,
           {
             method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/delegation-prepare`,
+            path: `${base(organizationId)}/delegations`,
             body: input,
             signal: options.signal,
           },
-          z.object({
-            executionId: z.string(),
-            runId: z.string(),
-            taskId: z.string(),
-            briefId: z.string(),
-            issueId: z.string(),
-            claim: z.string(),
-            claimExpiresAt: z.number(),
-            runtimeRequirements: z
-              .object({
-                harness: z.string(),
-                model: z.string().nullable(),
-                effort: z.string().nullable(),
-                role: z.string(),
-                access: z.enum(['standard', 'trusted']),
-                projectsMcp: z.literal(true),
-              })
-              .optional(),
-          })
+          delegationStatusSchema
         )
       },
-      exchangeClaim(
+      list(
         organizationId: string,
-        claim: string,
+        parentExecutionId: string,
+        query: ListDelegationsQuery & RequestOptions = {}
+      ) {
+        const { signal, ...rest } = query
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(parentExecutionId)}/delegations`,
+            query: rest.taskId ? { taskId: rest.taskId } : undefined,
+            signal,
+          },
+          delegationStatusListSchema
+        )
+      },
+    },
+    routeHealth: {
+      upsert(
+        organizationId: string,
+        input: UpsertRouteHealthInput,
         options: RequestOptions = {}
       ) {
-        return requestPublic(
+        return request(
           runtime,
           {
             method: 'POST',
-            path: `${base(organizationId)}/delegation-claims/exchange`,
-            body: { claim },
+            path: `${base(organizationId)}/route-health`,
+            body: input,
             signal: options.signal,
           },
-          z.object({
-            tokenId: z.string(),
-            token: z.string(),
-            executionId: z.string(),
-            runId: z.string(),
-            expiresAt: z.number(),
-          })
+          agentRouteHealthSchema
         )
       },
+      list(
+        organizationId: string,
+        query: ListRouteHealthQuery & RequestOptions = {}
+      ) {
+        const { signal, ...rest } = query
+        const active =
+          rest.active === undefined
+            ? true
+            : rest.active === true ||
+              rest.active === '1' ||
+              rest.active === 'true'
+        const harness = rest.harness
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/route-health`,
+            query: {
+              active: active ? '1' : '0',
+              ...(harness ? { harness } : {}),
+            },
+            signal,
+          },
+          agentRouteHealthListSchema
+        )
+      },
+    },
+    delegation: {
       refresh(
         organizationId: string,
         tokenId: string,
@@ -1746,217 +1872,6 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           z.object({ revoked: z.boolean() })
-        )
-      },
-    },
-    dispatch: {
-      supervisor(
-        organizationId: string,
-        runId: string,
-        input: {
-          parentExecutionId: string
-          leaseId?: string
-          leaseSeconds?: number
-          release?: boolean
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/supervisor`,
-            body: input,
-            signal: options.signal,
-          },
-          z.object({
-            leaseId: z.string(),
-            expiresAt: z.number(),
-            concurrency: z.number(),
-            profiles: z.record(z.string(), z.string()),
-          })
-        )
-      },
-      enqueue(
-        organizationId: string,
-        runId: string,
-        input: {
-          parentExecutionId: string
-          issueId: string
-          taskId: string
-          briefId: string
-          priority?: number
-          dependsOn?: string[]
-          spec: DispatchSpec
-          policy?: DispatchProfile[]
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/items`,
-            body: input,
-            signal: options.signal,
-          },
-          dispatchItemSchema
-        )
-      },
-      list(
-        organizationId: string,
-        runId: string,
-        parentExecutionId: string,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'GET',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/items`,
-            query: { parentExecutionId },
-            signal: options.signal,
-          },
-          z.array(
-            dispatchItemSchema.extend({
-              attempts: z.array(dispatchAttemptSchema),
-            })
-          )
-        )
-      },
-      retry(
-        organizationId: string,
-        runId: string,
-        itemId: string,
-        input: {
-          parentExecutionId: string
-          additionalPolicy?: DispatchProfile[]
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/items/${encodeURIComponent(itemId)}/retry`,
-            body: input,
-            signal: options.signal,
-          },
-          dispatchItemSchema
-        )
-      },
-      configure(
-        organizationId: string,
-        runId: string,
-        input: {
-          parentExecutionId: string
-          concurrency?: number
-          maxDelegationDepth?: number
-          profiles?: Record<string, string>
-          policy?: DispatchProfile[]
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/config`,
-            body: input,
-            signal: options.signal,
-          },
-          z.object({
-            concurrency: z.number(),
-            maxDelegationDepth: z.number(),
-            profiles: z.record(z.string(), z.string()),
-            policy: z.array(dispatchProfileSchema),
-          })
-        )
-      },
-      claim(
-        organizationId: string,
-        runId: string,
-        input: {
-          parentExecutionId: string
-          supervisorLeaseId: string
-          leaseSeconds?: number
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/claim`,
-            body: input,
-            signal: options.signal,
-          },
-          z.object({
-            assignment: z
-              .object({
-                item: dispatchItemSchema,
-                attempt: dispatchAttemptSchema,
-              })
-              .nullable(),
-          })
-        )
-      },
-      heartbeat(
-        organizationId: string,
-        runId: string,
-        itemId: string,
-        input: {
-          parentExecutionId: string
-          leaseId: string
-          leaseSeconds?: number
-          executionId?: string
-          briefId?: string
-          workerPid?: number
-          workerHost?: string
-          harness?: string
-          modelIdentifier?: string
-          baseRevision?: string
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/items/${encodeURIComponent(itemId)}/heartbeat`,
-            body: input,
-            signal: options.signal,
-          },
-          z.object({ accepted: z.boolean() })
-        )
-      },
-      finish(
-        organizationId: string,
-        runId: string,
-        itemId: string,
-        input: {
-          parentExecutionId: string
-          leaseId: string
-          executionId?: string
-          processResult: 'exited' | 'failed' | 'stalled' | 'canceled'
-          summary?: string | null
-          resultRevision?: string
-        },
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/dispatch/items/${encodeURIComponent(itemId)}/finish`,
-            body: input,
-            signal: options.signal,
-          },
-          z.object({
-            state: z.string(),
-            status: z.string(),
-            summary: z.string(),
-          })
         )
       },
     },

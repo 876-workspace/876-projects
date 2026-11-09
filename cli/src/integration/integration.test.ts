@@ -72,10 +72,18 @@ function mockApi() {
     async isOpen(id) {
       return open.has(id)
     },
+    async unseenNotices() {
+      return []
+    },
+    async markNoticesSeen() {
+      return []
+    },
     async end(id, input) {
       open.delete(id)
       calls.push(['end', id, input])
     },
+    async connected() {},
+    async recover() {},
   }
   return { api, calls, open, workers }
 }
@@ -416,7 +424,7 @@ describe('child sessions', () => {
     expect(calls[0]).toMatchObject([
       'start',
       {
-        parentSessionId: 'ses_root',
+        parent: { sessionId: 'ses_root' },
         identity: { role: 'reviewer', harness: 'claude-code' },
       },
     ])
@@ -506,7 +514,11 @@ describe('never blocks', () => {
       start: () => Promise.reject(new Error('boom')),
       update: () => Promise.reject(new Error('boom')),
       isOpen: () => Promise.reject(new Error('boom')),
+      unseenNotices: () => Promise.reject(new Error('boom')),
+      markNoticesSeen: () => Promise.reject(new Error('boom')),
       end: () => Promise.reject(new Error('boom')),
+      connected: () => Promise.reject(new Error('boom')),
+      recover: () => Promise.reject(new Error('boom')),
     }
     const payload = JSON.stringify({
       session_id: 'f',
@@ -680,7 +692,7 @@ describe('setup', () => {
     const snapshot = read(settings, 'utf8')
     const parsed = JSON.parse(snapshot)
     expect(parsed.theme).toBe('dark')
-    expect(parsed.hooks.PostToolUse).toHaveLength(3)
+    expect(parsed.hooks.PostToolUse).toHaveLength(4)
     expect(parsed.hooks.SubagentStart).toBeDefined()
     expect(
       JSON.parse(read(join(h, '.claude.json'), 'utf8')).mcpServers.other
@@ -690,7 +702,7 @@ describe('setup', () => {
     expect(read(settings, 'utf8')).toBe(snapshot)
     // switching invocation replaces our entries instead of duplicating them
     await setupTarget(target, env, { cli: ['npx', '-y', 'eight76'], launch })
-    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(3)
+    expect(JSON.parse(read(settings, 'utf8')).hooks.PostToolUse).toHaveLength(4)
   })
   it('writes codex toml, opencode plugin, cursor, agy and cline entries idempotently', async () => {
     const h = home()
@@ -814,6 +826,45 @@ describe('doctor', () => {
     expect(
       after.filter((c) => c.name.startsWith('codex')).every((c) => c.ok)
     ).toBe(true)
+  })
+
+  it('reports CLI and MCP build provenance and fails stale or missing builds', async () => {
+    const h = home()
+    const fetchMock = (async () =>
+      new Response('', { status: 200 })) as unknown as typeof fetch
+    const info = {
+      package: 'cli' as const,
+      commit: '06e5664dedc1c0c9cbe33e4c79038591afcf69f8',
+      dirty: false,
+      sourceHash: '1a3cfb4661c828d91373ba091761a982016baa9b',
+      builtAt: '2026-11-08T19:20:00.000Z',
+    }
+    const checks = await runDoctor(envFor(h), fetchMock, undefined, {
+      repoDir: '/repo',
+      cli: { status: 'stale', info },
+      mcp: { status: 'missing' },
+    })
+    const build = (name: string) => checks.find((c) => c.name === name)
+    expect(build('cli build provenance')).toEqual({
+      name: 'cli build provenance',
+      ok: false,
+      detail:
+        'stale — run pnpm agent-tools:build (commit 06e5664, source 1a3cfb4661c8, built 2026-11-08T19:20:00.000Z)',
+    })
+    expect(build('mcp build provenance')).toMatchObject({
+      ok: false,
+      detail: 'missing',
+    })
+    const current = await runDoctor(envFor(h), fetchMock, undefined, {
+      repoDir: '/repo',
+      cli: { status: 'current', info },
+      mcp: { status: 'unknown' },
+    })
+    expect(
+      current
+        .filter((c) => c.name.endsWith('build provenance'))
+        .map((c) => c.ok)
+    ).toEqual([true, true])
   })
 })
 
@@ -1041,6 +1092,7 @@ describe('automatic harness lifecycle', () => {
             title: 'Work',
             plan: ['Work'],
             stage: 'planning',
+            nativeRef: `${harness}:native`,
             projectKey: 'WEB',
             identity: {
               harness,
@@ -1322,7 +1374,7 @@ describe('automatic harness lifecycle', () => {
           'start',
           {
             title: 'reviewer',
-            parentSessionId: 'root',
+            parent: { sessionId: 'root' },
             identity: {
               harness,
               model: 'child-model',
@@ -1578,7 +1630,7 @@ describe('sub-agent visibility', () => {
       ['Bash', false],
       ['Agent|Task', false],
     ])
-    expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true])
+    expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
   })
 })
 

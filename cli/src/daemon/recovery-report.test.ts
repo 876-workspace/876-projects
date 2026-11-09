@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest'
+
+import { classifyExit } from './classify.js'
+import { buildRecoveryReport, type RecoveryInput } from './recovery-report.js'
+
+const exit = {
+  at: 1,
+  code: 1,
+  known: true,
+  signal: null,
+  cause: 'exit' as const,
+  detail: null,
+}
+const input = (change: Partial<RecoveryInput> = {}): RecoveryInput => ({
+  executionId: 'agex_1',
+  classification: classifyExit({
+    exitCode: 0,
+    signal: null,
+    exitKnown: true,
+    connected: true,
+    managed: true,
+    outputTail: '',
+    reportResult: null,
+    maxRuntimeMs: null,
+    cause: 'exit',
+    detail: null,
+  }),
+  exit: { ...exit, code: 0 },
+  harness: 'codex',
+  durationMs: 65_000,
+  lastActivity: null,
+  changes: { paths: ['src/a.ts'], diffStat: ' src/a.ts | 2 +-' },
+  scope: { inScope: ['src/a.ts'], outsideScope: [], forbidden: [] },
+  sharedTree: false,
+  outputTail: 'line',
+  ...change,
+})
+
+describe('buildRecoveryReport', () => {
+  it('writes a partial recovery report with changes', () => {
+    const report = buildRecoveryReport(input())
+    expect(report).toMatchObject({
+      kind: 'recovery',
+      status: 'partial',
+      title: 'Recovery report (synthetic): exited',
+      sourceRef: 'daemon:recovery:agex_1',
+      summary:
+        '876 wrote this report because the worker ended without one. 1 changed paths; 0 outside scope; no checks observed.',
+    })
+    expect(report.bodyMarkdown).toContain('- Duration: 1m 5s')
+    expect(report.bodyMarkdown).toContain('- Last activity: none recorded')
+    expect(report.bodyMarkdown).toContain(
+      'Review the diff above, then accept it after your own verification'
+    )
+    expect(report.bodyMarkdown).not.toMatch(/passed/i)
+  })
+
+  it('is a failed final report when nothing changed', () => {
+    const report = buildRecoveryReport(
+      input({
+        changes: { paths: [], diffStat: '' },
+        scope: { inScope: [], outsideScope: [], forbidden: [] },
+      })
+    )
+    expect(report).toMatchObject({ status: 'final', result: 'failed' })
+    expect(report.bodyMarkdown).toContain(
+      'No changes in the working tree since the worker started.'
+    )
+    expect(report.bodyMarkdown).toContain('Nothing was changed.')
+  })
+
+  it('redacts secrets in the output tail and keeps 20 lines', () => {
+    const tail = [
+      ...Array.from({ length: 30 }, (_, index) => `line ${index}`),
+      'Authorization: Bearer abcdefghijklmnop',
+    ].join('\n')
+    const body = buildRecoveryReport(input({ outputTail: tail })).bodyMarkdown
+    expect(body).toContain('Bearer [redacted]')
+    expect(body).not.toContain('abcdefghijklmnop')
+    expect(body).not.toContain('line 5\n')
+    expect(body).toContain('line 29')
+  })
+
+  it('names an unobserved exit and the missing output', () => {
+    const body = buildRecoveryReport(
+      input({
+        exit: { ...exit, known: false, code: null },
+        outputTail: null,
+        sharedTree: true,
+      })
+    ).bodyMarkdown
+    expect(body).toContain('- Exit: unknown (876 did not start this process)')
+    expect(body).toContain(
+      'No output was captured (876 did not start this process).'
+    )
+    expect(body).toContain('Other workers were active in the same working tree')
+  })
+
+  it('lists forbidden and out-of-scope paths', () => {
+    const report = buildRecoveryReport(
+      input({
+        scope: {
+          inScope: [],
+          outsideScope: ['x.ts'],
+          forbidden: ['x.ts'],
+        },
+      })
+    )
+    expect(report.bodyMarkdown).toContain('- Outside scopePaths: x.ts')
+    expect(report.bodyMarkdown).toContain('- Forbidden paths changed: x.ts')
+    expect(report.summary).toContain('1 outside scope')
+  })
+})

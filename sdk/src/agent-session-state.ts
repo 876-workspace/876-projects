@@ -15,6 +15,11 @@ export interface SessionState {
   /** Child 876 sessions keyed by the harness subagent id. */
   children?: Record<string, string>
   /**
+   * Set while this session delegates (delegate intent, `delegate` tool or a
+   * child attaching): hooks fetch notices only until `until` (ms).
+   */
+  delegating?: { until: number }
+  /**
    * The plan rebuilt from incremental task tools (Claude Code TaskCreate /
    * TaskUpdate), which never send the whole list at once.
    */
@@ -32,6 +37,10 @@ export interface SessionState {
    * model and agent type, never the prompt.
    */
   launches?: {
+    kind?: 'delegate'
+    harness?: string
+    agentId?: string
+    matched?: boolean
     toolUseId: string
     at: number
     description?: string

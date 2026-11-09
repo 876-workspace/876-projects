@@ -25,6 +25,7 @@ import {
 } from './connect-oauth.js'
 import { commandConnect, type ConnectOptions } from './connect.js'
 import {
+  createConnectServiceCredential,
   readConnectAccessToken,
   readCredentials,
   readCredentialsFile,
@@ -34,7 +35,6 @@ import {
 } from './credentials.js'
 import { runIntegrationCommand, type IntegrationIo } from './commands.js'
 import { runDoctor } from './doctor.js'
-import { createConnectServiceCredential } from './hook-client.js'
 
 const home = () => mkdtempSync(join(tmpdir(), 'eight76-connect-'))
 const envFor = (homeDir: string): HostEnvironment => ({

@@ -9,11 +9,20 @@ import {
   evaluateClientCompatibility,
 } from '@876/projects/client-compat'
 
-import { mcpBuildRevision } from './build-info.js'
+import {
+  describeBuildCurrency,
+  describeBuildRecord,
+  type BuildCurrency,
+} from '@876/projects/agent-tools/build-provenance'
+
+import { mcpBuildCurrency, mcpBuildRevision } from './build-info.js'
 import { ConfigError, hasWriteScope, validateConfig } from './config.js'
 
 export type DoctorStatus =
   | 'ok'
+  | 'current'
+  | 'stale'
+  | 'unknown'
   | 'configured'
   | 'missing'
   | 'failed'
@@ -52,6 +61,8 @@ export type DoctorDeps = {
   /** Checkout's `origin/main` revision, or null if unavailable. */
   fetchOriginMainRevision?: () => Promise<string | null>
   pnpmVersion?: () => Promise<string | null>
+  /** Source-hash currency of this bundle; defaults to the bundle on disk. */
+  buildCurrency?: () => BuildCurrency
   retrieveTenant?: (
     apiUrl: string,
     organizationId: string
@@ -187,6 +198,23 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
   const pnpmVersion = deps.pnpmVersion ?? defaultPnpmVersion
 
   checks.push({ name: 'package', status: 'ok' })
+
+  const currency = (deps.buildCurrency ?? mcpBuildCurrency)()
+  // The status column already says current/stale/missing; the detail adds the
+  // remedy (stale, unknown) and what the bundle records about itself.
+  const buildDetail = [
+    currency.status === 'stale' || currency.status === 'unknown'
+      ? describeBuildCurrency(currency)
+      : null,
+    currency.info ? describeBuildRecord(currency.info) : null,
+  ]
+    .filter(Boolean)
+    .join('; ')
+  checks.push({
+    name: 'build provenance',
+    status: currency.status,
+    ...(buildDetail ? { detail: buildDetail } : {}),
+  })
 
   const pnpm = await pnpmVersion().catch(() => null)
   checks.push({

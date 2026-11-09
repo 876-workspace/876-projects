@@ -30,6 +30,7 @@ export function triggerFor(
   if (name === 'session_start' && input.role === 'orchestrator')
     return { trigger: 'session-started-orchestrator' }
   if (name === 'session_end') return { trigger: 'session-ended' }
+  if (name === 'delegate') return { trigger: 'delegation-started' }
   return null
 }
 
@@ -62,6 +63,7 @@ export function withCardDelivery(
             'issue_comment',
             'session_start',
             'session_end',
+            'delegate',
           ].includes(name) ||
           typeof handler !== 'function'
         )

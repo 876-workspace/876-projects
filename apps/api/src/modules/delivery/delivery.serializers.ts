@@ -233,6 +233,9 @@ export type ExecutionRow = {
   parentExecutionId: string | null
   delegationDepth?: number
   harnessSessionId: string | null
+  nativeRef?: string | null
+  continuationOfExecutionId?: string | null
+  continuationNote?: string | null
   sourceRef: string | null
   modelProviderKey: string | null
   gatewayProviderKey: string | null

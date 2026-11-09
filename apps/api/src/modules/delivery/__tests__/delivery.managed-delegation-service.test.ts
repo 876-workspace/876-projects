@@ -1,0 +1,361 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { repository, shared, executionService, aiCatalog, issues } = vi.hoisted(
+  () => ({
+    repository: {
+      retrieveExecution: vi.fn(),
+      findDelegationSnapshotBySourceRef: vi.fn(),
+      retrieveBrief: vi.fn(),
+      listBriefExecutions: vi.fn(),
+      listRunsByIssue: vi.fn(),
+      createManagedDelegation: vi.fn(),
+      listDelegationSnapshotsByParent: vi.fn(),
+    },
+    shared: {
+      resolveEnabledTenant: vi.fn(),
+      resolveRun: vi.fn(),
+      assertRunMutable: vi.fn(() => null),
+    },
+    executionService: {
+      resolveDelegationDepth: vi.fn(),
+    },
+    aiCatalog: {
+      attributeExecutionRuntime: vi.fn(),
+    },
+    issues: {
+      resolveIssue: vi.fn(),
+    },
+  })
+)
+
+vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.service.js', () => shared)
+vi.mock('../delivery.execution-service.js', () => executionService)
+vi.mock('../../ai-catalog/index.js', () => aiCatalog)
+vi.mock('../../issues/index.js', () => issues)
+
+const {
+  createDelegation,
+  listDelegations,
+  defaultBriefTitleFromTask,
+  firstSentenceOfTask,
+} = await import('../delivery.managed-delegation-service.js')
+
+describe('delivery.managed-delegation-service', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    shared.resolveEnabledTenant.mockResolvedValue({
+      data: { id: 'tnt_1', organizationId: 'org_1' },
+      error: null,
+    })
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'exec_parent',
+      tenantId: 'tnt_1',
+      runId: 'run_parent',
+      status: 'running',
+    })
+    shared.resolveRun.mockResolvedValue({
+      data: {
+        id: 'run_parent',
+        tenantId: 'tnt_1',
+        status: 'implementing',
+        issueId: 'iss_1',
+        delegationMaxDepth: 3,
+      },
+      error: null,
+    })
+    executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
+    aiCatalog.attributeExecutionRuntime.mockResolvedValue({
+      harnessKey: 'codex',
+      modelKey: 'gpt-5.4',
+      reasoningEffort: 'medium',
+      reasoningCanonical: 'medium',
+      canonicalModelKey: 'openai/gpt-5.4',
+      modelFamily: 'gpt',
+      modelDeveloperOrgKey: 'openai',
+      harnessOrgKey: 'openai',
+      controllerHarnessKey: null,
+      runtimeConfiguration: null,
+    })
+  })
+
+  describe('helper string extractors', () => {
+    it('truncates brief title to 80 chars and normalizes whitespace', () => {
+      const longTask =
+        '   This is a   very long task description that extends beyond eighty characters and needs to be truncated cleanly into a brief title.   '
+      const title = defaultBriefTitleFromTask(longTask)
+      expect(title.length).toBeLessThanOrEqual(80)
+      expect(title).toBe(
+        'This is a very long task description that extends beyond eighty characters and n'
+      )
+    })
+
+    it('extracts first sentence from task', () => {
+      expect(
+        firstSentenceOfTask(
+          'Implement the delegation endpoint now! Then write comprehensive tests.'
+        )
+      ).toBe('Implement the delegation endpoint now!')
+      expect(
+        firstSentenceOfTask(
+          'Single sentence without punctuation at end of line'
+        )
+      ).toBe('Single sentence without punctuation at end of line')
+    })
+  })
+
+  describe('createDelegation', () => {
+    it('rejects callerPrincipal when caller is not the parent execution', async () => {
+      const result = await createDelegation(
+        'org_1',
+        {
+          parentExecutionId: 'exec_parent',
+          task: 'Do something',
+        },
+        {
+          executionId: 'exec_other',
+          runId: 'run_other',
+          role: 'orchestrator',
+        }
+      )
+      expect(result.error?.code).toBe('projects/forbidden')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('returns error when parent execution is not found', async () => {
+      repository.retrieveExecution.mockResolvedValueOnce(null)
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+      })
+      expect(result.error?.code).toBe('projects/execution-parent-not-found')
+    })
+
+    it('returns idempotent existing delegation when sourceRef matches', async () => {
+      repository.findDelegationSnapshotBySourceRef.mockResolvedValueOnce({
+        id: 'exec_child_existing',
+        runId: 'run_parent',
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_1',
+        status: 'queued',
+        runtimeBinding: {
+          authority: 'projects',
+          provider: '876-daemon',
+          runtimeStatus: 'pending',
+        },
+        reports: [],
+        pendingAccessRequests: [],
+      })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        clientRequestId: 'req-abc',
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.taskId).toBe('exec_child_existing')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('creates a new Brief and queued child Execution with pending 876-daemon binding', async () => {
+      repository.findDelegationSnapshotBySourceRef.mockResolvedValueOnce(null)
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: params.runtimeBinding.authority,
+            provider: params.runtimeBinding.provider,
+            runtimeStatus: params.runtimeBinding.runtimeStatus,
+            harness: params.runtimeBinding.harness,
+            model: params.runtimeBinding.model,
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Build the route health probe and verify status.',
+        role: 'researcher',
+        target: {
+          profile: 'fast-check',
+          harness: 'codex',
+          model: 'gpt-5.4',
+        },
+        clientRequestId: 'req-new',
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.status).toBe('queued')
+      expect(result.data?.workState).toBe('none')
+      expect(result.data?.taskId).toBeDefined()
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: 'tnt_1',
+          runId: 'run_parent',
+          newBrief: expect.objectContaining({
+            title: 'Build the route health probe and verify status.',
+            kind: 'research',
+            authorExecutionId: 'exec_parent',
+          }),
+          execution: expect.objectContaining({
+            parentExecutionId: 'exec_parent',
+            role: 'researcher',
+            sourceRef: 'delegation:exec_parent:req-new',
+          }),
+          runtimeBinding: expect.objectContaining({
+            authority: 'projects',
+            provider: '876-daemon',
+            runtimeStatus: 'pending',
+          }),
+        })
+      )
+    })
+
+    it('chains continuationOfExecutionId on an existing Brief re-attempt', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_existing',
+        key: 'existing-task',
+        kind: 'implementation',
+        title: 'Existing brief title',
+        runId: 'run_parent',
+        status: 'ready',
+        closedAt: null,
+      })
+      repository.listBriefExecutions.mockResolvedValueOnce([
+        { id: 'exec_attempt_1', createdAt: 1000n },
+        {
+          id: 'exec_attempt_2',
+          createdAt: 2000n,
+          continuationOfExecutionId: 'exec_attempt_1',
+        },
+      ])
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: 'projects',
+            provider: '876-daemon',
+            runtimeStatus: 'pending',
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_existing',
+        continuationNote: 'Second attempt with more memory.',
+      })
+
+      expect(result.error).toBeNull()
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          execution: expect.objectContaining({
+            briefId: 'brief_existing',
+            continuationOfExecutionId: 'exec_attempt_2',
+            continuationNote: 'Second attempt with more memory.',
+          }),
+        })
+      )
+    })
+
+    it('rejects closed Briefs with projects/brief-closed', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_closed',
+        key: 'closed-task',
+        kind: 'implementation',
+        status: 'completed',
+        closedAt: 1699999999n,
+        runId: 'run_parent',
+      })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_closed',
+      })
+      expect(result.error?.code).toBe('projects/brief-closed')
+    })
+
+    it('rejects runId mismatch with projects/execution-brief-run-mismatch', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_other_run',
+        key: 'other-run-task',
+        kind: 'implementation',
+        status: 'ready',
+        closedAt: null,
+        runId: 'run_other',
+      })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_other_run',
+        runId: 'run_parent',
+      })
+      expect(result.error?.code).toBe('projects/execution-brief-run-mismatch')
+    })
+  })
+
+  describe('listDelegations', () => {
+    it('rejects callerPrincipal when caller is not the requested execution', async () => {
+      const result = await listDelegations(
+        'org_1',
+        'exec_parent',
+        {},
+        {
+          executionId: 'exec_other',
+          runId: 'run_other',
+          role: 'orchestrator',
+        }
+      )
+      expect(result.error?.code).toBe('projects/forbidden')
+    })
+
+    it('lists children of parent mapped with toDelegationStatus', async () => {
+      repository.listDelegationSnapshotsByParent.mockResolvedValueOnce([
+        {
+          id: 'child_1',
+          runId: 'run_parent',
+          parentExecutionId: 'exec_parent',
+          briefId: 'brief_1',
+          status: 'running',
+          runtimeBinding: {
+            authority: 'projects',
+            provider: '876-daemon',
+            runtimeStatus: 'running',
+            harness: 'claude-code',
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        },
+      ])
+
+      const result = await listDelegations('org_1', 'exec_parent', {
+        taskId: 'child_1',
+      })
+      expect(result.error).toBeNull()
+      expect(result.data).toHaveLength(1)
+      expect(result.data?.[0]).toMatchObject({
+        taskId: 'child_1',
+        status: 'running',
+        workState: 'working',
+      })
+      expect(repository.listDelegationSnapshotsByParent).toHaveBeenCalledWith(
+        'tnt_1',
+        'exec_parent',
+        'child_1'
+      )
+    })
+  })
+})

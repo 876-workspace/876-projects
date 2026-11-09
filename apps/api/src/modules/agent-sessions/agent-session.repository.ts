@@ -1,7 +1,9 @@
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { generateId } from '../../platform/ids.js'
 import { sessionInclude } from './agent-session.mapper.js'
+import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.
@@ -65,7 +67,11 @@ export const listRun = (
   runId: string
 ) =>
   tx.execution.findMany({
-    where: { tenantId, runId, run: sessionRun },
+    where: {
+      tenantId,
+      run: sessionRun,
+      OR: [{ runId }, { parent: { tenantId, runId } }],
+    },
     include: sessionInclude,
   })
 export const retrieve = (
@@ -141,16 +147,49 @@ const closedIssue = {
 /** Most auto-ended Executions that get a server-written checkpoint per pass. */
 const RECONCILE_CHECKPOINT_LIMIT = 50
 
+export function buildServerRecoveryReport(
+  cause: { kind: 'lost' } | { kind: 'terminal'; causeText: string }
+): {
+  title: string
+  summary: string
+  bodyMarkdown: string
+} {
+  const isLost = cause.kind === 'lost'
+  const title = isLost
+    ? 'Recovery report (synthetic): process lost'
+    : 'Recovery report (synthetic): worker ended without a report'
+  const causeLine = isLost
+    ? 'No process heartbeat for 10 minutes; 876 marked the worker lost.'
+    : `The worker's process ended (${cause.causeText}) and no report followed.`
+  const summary = `${causeLine} No diff is available on the server; no checks observed.`
+  const bodyMarkdown = [
+    "This report was written by 876 because the worker ended without filing one. It records what 876 observed; it is not the worker's account.",
+    '',
+    '## Exit',
+    `- Cause: ${causeLine}`,
+    '',
+    '## Changes',
+    "No diff is available on the server. Inspect the worker's working tree.",
+    '',
+    '## Checks',
+    'No checks were observed by 876.',
+    '',
+    '## Next action',
+    'Inspect the working tree, then accept the changes after your own verification, finish them yourself, or re-delegate the same Brief with a continuationNote naming what is left.',
+  ].join('\n')
+  return { title, summary, bodyMarkdown }
+}
+
 /**
  * Returns the ids probed as stale or closed (at most 50); the caller writes
  * their end checkpoints after the transaction commits.
  *
  * Reconciliation runs on the read paths behind the live view (list and
- * retrieve) as well as writes. Server activity alone decides liveness: a
- * dispatcher lease never keeps a silent session running. A read-only probe
- * skips the writes when nothing is stale, so steady-state reads take no row
- * locks; the updates keep their predicates so concurrent callers are
- * idempotent and never end fresh activity.
+ * retrieve) as well as writes. Server activity alone decides liveness when no
+ * runtime binding is present; bound processes use heartbeat and terminal
+ * binding rules. A read-only probe skips the writes when nothing is stale, so
+ * steady-state reads take no row locks; the updates keep their predicates so
+ * concurrent callers are idempotent and never end fresh activity.
  */
 export async function reconcile(
   tx: Prisma.TransactionClient,
@@ -167,6 +206,7 @@ export async function reconcile(
   const cutoff = timestamp - 60n * 60n
   const stale = {
     ...open,
+    runtimeBinding: null,
     OR: [
       { lastServerActivityAt: { lte: cutoff } },
       { lastServerActivityAt: null, startedAt: { lte: cutoff } },
@@ -181,8 +221,44 @@ export async function reconcile(
     ...open,
     run: { ...sessionRun, ...closedIssue },
   } satisfies Prisma.ExecutionWhereInput
+  const lostCutoff = timestamp - 600n
+  const lostBinding = {
+    tenantId,
+    finishedAt: null,
+    sessionOutcome: null,
+    status: { in: ['queued', 'running'] },
+    runtimeBinding: {
+      is: {
+        runtimeStatus: { in: ['pending', 'starting', 'connected', 'running'] },
+        OR: [
+          { heartbeatAt: { lte: lostCutoff } },
+          { heartbeatAt: null, runtimeUpdatedAt: { lte: lostCutoff } },
+        ],
+      },
+    },
+  } satisfies Prisma.ExecutionWhereInput
+  const terminalCutoff = timestamp - 120n
+  const terminalBinding = {
+    tenantId,
+    finishedAt: null,
+    sessionOutcome: null,
+    status: { in: ['queued', 'running'] },
+    runtimeBinding: {
+      is: {
+        runtimeStatus: {
+          in: ['exited', 'startup_failed', 'cancelled', 'lost'],
+        },
+        runtimeUpdatedAt: { lte: terminalCutoff },
+      },
+    },
+  } satisfies Prisma.ExecutionWhereInput
+  const hasBindingQueries = Boolean(tx.executionRuntimeBinding)
   const pending = await tx.execution.findMany({
-    where: { OR: [stale, closed] },
+    where: {
+      OR: hasBindingQueries
+        ? [stale, closed, lostBinding, terminalBinding]
+        : [stale, closed],
+    },
     select: { id: true },
     take: RECONCILE_CHECKPOINT_LIMIT,
   })
@@ -212,6 +288,236 @@ export async function reconcile(
       terminationReason: formatEndReason('auto-ended', 'The issue was closed.'),
     },
   })
+  if (hasBindingQueries) {
+    const lostCandidates = await tx.execution.findMany({
+      where: lostBinding,
+      include: {
+        runtimeBinding: true,
+        brief: { select: { key: true } },
+        reports: {
+          orderBy: [{ sequence: 'desc' }],
+          select: {
+            id: true,
+            status: true,
+            result: true,
+            kind: true,
+            sequence: true,
+          },
+        },
+      },
+      take: RECONCILE_CHECKPOINT_LIMIT,
+    })
+    for (const candidate of lostCandidates) {
+      const lostReason = formatEndReason(
+        'lost',
+        'No process heartbeat for 10 minutes.'
+      )
+      await tx.executionRuntimeBinding.updateMany({
+        where: {
+          executionId: candidate.id,
+          runtimeStatus: {
+            in: ['pending', 'starting', 'connected', 'running'],
+          },
+        },
+        data: {
+          runtimeStatus: 'lost',
+          runtimeUpdatedAt: timestamp,
+          terminationReason: lostReason,
+        },
+      })
+      const recovery = buildServerRecoveryReport({ kind: 'lost' })
+      const hasFinalOrRecovery = candidate.reports.some(
+        (r) => r.status === 'final' || r.kind === 'recovery'
+      )
+      await tx.execution.updateMany({
+        where: {
+          tenantId,
+          id: candidate.id,
+          finishedAt: null,
+          sessionOutcome: null,
+        },
+        data: {
+          status: 'failed',
+          sessionOutcome: 'failed',
+          finishedAt: timestamp,
+          updatedAt: timestamp,
+          reportResult: hasFinalOrRecovery ? candidate.reportResult : 'failed',
+          reportSummary: candidate.reportSummary ?? recovery.summary,
+          terminationReason: lostReason,
+        },
+      })
+      let recoveryReportId =
+        candidate.reports.find(
+          (r) => r.kind === 'recovery' || r.status === 'final'
+        )?.id ?? ''
+      if (!hasFinalOrRecovery && tx.executionReport) {
+        const sourceRef = `server:recovery:${candidate.id}`
+        const nextSequence = (candidate.reports[0]?.sequence ?? 0) + 1
+        const newReportId = generateId('executionReport')
+        recoveryReportId = newReportId
+        await tx.executionReport.upsert({
+          where: {
+            executionId_sourceRef: {
+              executionId: candidate.id,
+              sourceRef,
+            },
+          },
+          create: {
+            id: newReportId,
+            tenantId,
+            executionId: candidate.id,
+            sequence: nextSequence,
+            kind: 'recovery',
+            status: 'partial',
+            result: 'failed',
+            title: recovery.title,
+            summary: recovery.summary,
+            bodyMarkdown: recovery.bodyMarkdown,
+            sourceRef,
+            submittedAt: timestamp,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          update: {},
+        })
+      }
+      if (candidate.parentExecutionId) {
+        await produceChildLostNotice({
+          tenantId,
+          execution: candidate,
+          recoveryReportId,
+          minutes: 10,
+          timestamp,
+          txClient: tx,
+        })
+      }
+    }
+    const terminalCandidates = await tx.execution.findMany({
+      where: terminalBinding,
+      include: {
+        runtimeBinding: true,
+        reports: {
+          orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
+          select: {
+            id: true,
+            status: true,
+            result: true,
+            kind: true,
+            sequence: true,
+          },
+        },
+      },
+      take: RECONCILE_CHECKPOINT_LIMIT,
+    })
+    for (const candidate of terminalCandidates) {
+      const binding = candidate.runtimeBinding
+      if (!binding) continue
+      const finalReport = candidate.reports.find((r) => r.status === 'final')
+      const hasRecoveryReport = candidate.reports.some(
+        (r) => r.kind === 'recovery'
+      )
+      let nextStatus: 'completed' | 'canceled' | 'failed'
+      let nextOutcome: 'completed' | 'handed_off' | 'cancelled' | 'failed'
+      if (finalReport) {
+        if (finalReport.result === 'failed') {
+          nextStatus = 'failed'
+          nextOutcome = 'failed'
+        } else if (finalReport.result === 'partial') {
+          nextStatus = 'completed'
+          nextOutcome = 'handed_off'
+        } else {
+          nextStatus = 'completed'
+          nextOutcome = 'completed'
+        }
+      } else if (binding.runtimeStatus === 'cancelled') {
+        nextStatus = 'canceled'
+        nextOutcome = 'cancelled'
+      } else {
+        nextStatus = 'failed'
+        nextOutcome = 'failed'
+      }
+      const causeText =
+        binding.runtimeStatus === 'lost'
+          ? 'lost'
+          : binding.runtimeStatus === 'cancelled'
+            ? 'cancelled'
+            : binding.runtimeStatus === 'startup_failed'
+              ? 'startup failed'
+              : binding.exitCode !== null
+                ? `exited with code ${binding.exitCode}`
+                : 'exited'
+      const recovery = buildServerRecoveryReport(
+        binding.runtimeStatus === 'lost'
+          ? { kind: 'lost' }
+          : { kind: 'terminal', causeText }
+      )
+      await tx.execution.updateMany({
+        where: {
+          tenantId,
+          id: candidate.id,
+          finishedAt: null,
+          sessionOutcome: null,
+        },
+        data: {
+          status: nextStatus,
+          sessionOutcome: nextOutcome,
+          finishedAt: timestamp,
+          updatedAt: timestamp,
+          reportResult:
+            finalReport?.result ??
+            (!hasRecoveryReport && candidate.reports.length === 0
+              ? 'failed'
+              : candidate.reportResult),
+          reportSummary: candidate.reportSummary ?? recovery.summary,
+          terminationReason:
+            candidate.terminationReason ??
+            binding.terminationReason ??
+            formatEndReason(
+              binding.runtimeStatus === 'cancelled'
+                ? 'canceled'
+                : binding.runtimeStatus === 'startup_failed'
+                  ? 'startup-timeout'
+                  : binding.runtimeStatus === 'lost'
+                    ? 'lost'
+                    : 'crashed',
+              recovery.summary
+            ),
+        },
+      })
+      if (!finalReport && !hasRecoveryReport && tx.executionReport) {
+        const sourceRef = `server:recovery:${candidate.id}`
+        const maxSequence = candidate.reports.reduce(
+          (max, r) => Math.max(max, r.sequence),
+          0
+        )
+        await tx.executionReport.upsert({
+          where: {
+            executionId_sourceRef: {
+              executionId: candidate.id,
+              sourceRef,
+            },
+          },
+          create: {
+            id: generateId('executionReport'),
+            tenantId,
+            executionId: candidate.id,
+            sequence: maxSequence + 1,
+            kind: 'recovery',
+            status: 'partial',
+            result: 'failed',
+            title: recovery.title,
+            summary: recovery.summary,
+            bodyMarkdown: recovery.bodyMarkdown,
+            sourceRef,
+            submittedAt: timestamp,
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+          update: {},
+        })
+      }
+    }
+  }
   return pending.map((row) => row.id)
 }
 export async function touch(tenantId: string, id: string) {

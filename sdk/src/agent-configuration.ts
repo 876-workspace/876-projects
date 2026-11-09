@@ -18,12 +18,19 @@ export const agentRoutingPolicySchema = z.strictObject({
   modelsByHarness: z
     .record(z.string().min(1).max(100), z.string().min(1).max(200))
     .default({}),
+  profilesByRole: z
+    .record(
+      z.string().min(1).max(100),
+      z.array(z.string().min(1).max(100)).max(20)
+    )
+    .default({}),
 })
 export const resolvedAgentRoutingSchema = z.strictObject({
   policy: agentRoutingPolicySchema,
   resolvedModels: z.record(z.string(), z.string()),
 })
 export type AgentRoutingPolicy = z.infer<typeof agentRoutingPolicySchema>
+export type AgentRoutingPolicyInput = z.input<typeof agentRoutingPolicySchema>
 export type ResolvedAgentRouting = z.infer<typeof resolvedAgentRoutingSchema>
 
 export const agentConfigurationSchema = z

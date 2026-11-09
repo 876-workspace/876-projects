@@ -929,18 +929,33 @@ export function formatExecution(execution: Execution): string {
   return `${role} [${status}] ${model}${via}${goal} (ID: ${execution.id})`
 }
 
-export function formatExecutionReport(
+/** One header line, shared by the list, submit receipt and full-report text. */
+export function formatExecutionReportLine(
   report: ExecutionReport | ExecutionReportSummary
 ): string {
   const goal = report.result ? ` (${report.result})` : ''
   return `[${report.status}] ${report.kind} ${report.title}${goal} (ID: ${report.id}, seq ${report.sequence})`
 }
 
+/**
+ * The header line, then for a full report (not a summary) its summary and
+ * markdown body, so an agent reads the report from the tool's text.
+ */
+export function formatExecutionReport(
+  report: ExecutionReport | ExecutionReportSummary
+): string {
+  const header = formatExecutionReportLine(report)
+  if (!('bodyMarkdown' in report)) return header
+  return [header, report.summary, report.bodyMarkdown]
+    .filter((part) => part.trim().length > 0)
+    .join('\n\n')
+}
+
 export function formatExecutionReportList(
   list: ExecutionReportSummaryList
 ): string {
   if (list.data.length === 0) return '0 execution reports found.'
-  return list.data.map(formatExecutionReport).join('\n')
+  return list.data.map((report) => formatExecutionReportLine(report)).join('\n')
 }
 
 export function formatVerification(check: Verification): string {

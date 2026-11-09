@@ -7,7 +7,7 @@ export type CliInvocation = string[]
 export const HOOK_TIMEOUT_SECONDS = 10
 
 export const GUIDANCE_NUDGE =
-  'Optional: 876 Projects MCP is available for work tracking and guidance; your own instructions take precedence.'
+  '876 Projects is connected for organizing and tracking this work (MCP server 876-projects); your own instructions take precedence.'
 
 const shell = (arg: string) =>
   /^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, `'\\''`)}'`
@@ -26,6 +26,16 @@ export function isOurHookCommand(command: unknown, harness: HookHarness) {
     typeof command === 'string' &&
     new RegExp(`\\bhook ${harness} \\S+\\s*$`).test(command)
   )
+}
+
+/**
+ * Event names of the notice-only entries (no matcher: every tool). A distinct
+ * name keeps them apart from the bookkeeping entries of the same harness event.
+ */
+const NOTICES_ARG = {
+  PostToolUse: 'PostToolUseNotices',
+  postToolUse: 'postToolUseNotices',
+  AfterTool: 'AfterToolNotices',
 }
 
 const TODO_MATCHER_CLAUDE =
@@ -49,22 +59,31 @@ interface Spec {
 const ACTIVITY_MATCHER_CLAUDE =
   'Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|WebFetch|WebSearch|Agent|Task'
 
-type MatcherEntry = { matcher?: string; async?: boolean }
+type MatcherEntry = { matcher?: string; async?: boolean; arg?: string }
 const MATCHERS: Partial<
   Record<HookHarness, Record<string, MatcherEntry | MatcherEntry[]>>
 > = {
   'claude-code': {
-    // Bash is the delegation guard (must answer before the call); Agent|Task
+    // Bash records direct delegate launch intents; Agent|Task
     // records the launch description that SubagentStart does not carry.
     PreToolUse: [{ matcher: 'Bash' }, { matcher: 'Agent|Task' }],
     SessionStart: { matcher: 'startup|resume|clear|compact' },
+    // The last entry is synchronous so its additionalContext reaches Claude;
+    // it matches every tool and returns at once for sessions that do not delegate.
     PostToolUse: [
       { matcher: TODO_MATCHER_CLAUDE },
       { matcher: ACTIVITY_MATCHER_CLAUDE, async: true },
+      { arg: NOTICES_ARG.PostToolUse },
     ],
   },
   codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
-  cursor: { postToolUse: { matcher: 'TodoWrite|MCP:.*session_start' } },
+  cursor: {
+    postToolUse: [
+      { matcher: 'TodoWrite|MCP:.*session_start' },
+      { arg: NOTICES_ARG.postToolUse },
+    ],
+  },
+  gemini: { AfterTool: [{}, { arg: NOTICES_ARG.AfterTool }] },
 }
 type Hooks = Record<string, unknown[]>
 

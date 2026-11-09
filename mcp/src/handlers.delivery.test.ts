@@ -25,6 +25,19 @@ import {
   mockIssue,
   textOf,
 } from './handlers.test-fixtures.js'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  registerPid,
+  readPidEntry,
+  processStartTime,
+} from '@876/projects/agent-lineage'
+import {
+  getCurrentSession,
+  setCurrentSession,
+  setCurrentPidEntry,
+} from './agent-session-tools.js'
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaList,
@@ -40,7 +53,6 @@ import {
   handleBriefContext,
   handleBriefsCreate,
   handleBriefsUpdate,
-  handleDelegationTokenCreate,
   handleRunContext,
   handleDecisionsCreate,
   handleDecisionsUpdate,
@@ -720,6 +732,21 @@ describe('delivery handlers', () => {
         summary: filler,
       })),
     })
+    vi.spyOn(client.delivery.briefs, 'attempt').mockResolvedValueOnce({
+      data: {
+        execution: mockExecution,
+        brief: mockBrief,
+        attempt: 1,
+        created: false,
+      },
+      error: null,
+    })
+    vi.spyOn(client.delivery.delegation, 'runtimeUpdate').mockResolvedValueOnce(
+      {
+        data: { updated: true },
+        error: null,
+      }
+    )
     vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
       data: {
         object: 'projects.brief-context',
@@ -739,6 +766,130 @@ describe('delivery handlers', () => {
       brief: 'impbrf_1',
     })
     expect(textOf(result).length).toBeLessThanOrEqual(12000)
+  })
+
+  it('brief_context joins the Brief, adopts the execution, updates the pid entry, and falls back to read-only on failure', async () => {
+    const homeDir = await mkdtemp(join(tmpdir(), 'mcp-brief-join-'))
+    try {
+      const startTime = (await processStartTime(process.pid)) ?? '999'
+      const pidEntry = {
+        pid: process.pid,
+        startTime,
+        harness: 'codex' as const,
+        nativeSessionId: 'native_1',
+        nativeRef: 'codex:native_1',
+        executionId: null,
+        cwd: homeDir,
+        registeredAt: 1,
+      }
+      await registerPid(homeDir, pidEntry)
+      setCurrentSession(undefined)
+      setCurrentPidEntry(pidEntry, homeDir)
+      vi.stubEnv('PROJECTS_PARENT_SESSION', 'claude-code:parent_sess')
+
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_joined' },
+            brief: mockBrief,
+            attempt: 2,
+            created: true,
+          },
+          error: null,
+        })
+      const runtimeSpy = vi
+        .spyOn(client.delivery.delegation, 'runtimeUpdate')
+        .mockResolvedValueOnce({
+          data: { updated: true },
+          error: null,
+        })
+      const attemptsList = [
+        {
+          attempt: 1,
+          executionId: 'agex_prev',
+          status: 'failed' as const,
+          runtimeStatus: 'exited' as const,
+          terminationReason: 'error' as const,
+          reportId: null,
+          reportStatus: null,
+          reportSummary: 'Hit error',
+          startedAt: 1700000000,
+          completedAt: 1700000050,
+        },
+      ]
+      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: mockStep,
+          decisions: [mockDecision],
+          dependencies: [],
+          criteria: [mockCriterion],
+          checks: [mockCheck],
+          attempts: attemptsList,
+          markdown: '# Brief context',
+        },
+        error: null,
+      })
+
+      const joined = await handleBriefContext(client, config, {
+        brief: 'impbrf_1',
+      })
+      expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        sessionId: undefined,
+        nativeRef: 'codex:native_1',
+        parent: { nativeRef: 'claude-code:parent_sess' },
+      })
+      expect(getCurrentSession()).toBe('agex_joined')
+      expect(runtimeSpy).toHaveBeenCalledWith('org_test_123', 'agex_joined', {
+        runtimeStatus: 'connected',
+      })
+      const updatedEntry = await readPidEntry(homeDir, process.pid)
+      expect(updatedEntry?.executionId).toBe('agex_joined')
+      expect(joined.structuredContent).toEqual(
+        expect.objectContaining({
+          attempt: 2,
+          attempts: attemptsList,
+        })
+      )
+
+      vi.spyOn(client.delivery.briefs, 'attempt').mockResolvedValueOnce({
+        data: null,
+        error: {
+          code: 'projects/not-found',
+          message: 'attempt endpoint unavailable',
+        },
+      } as never)
+      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
+        data: {
+          object: 'projects.brief-context',
+          issue: mockIssue,
+          run: mockRun,
+          brief: mockBrief,
+          step: mockStep,
+          decisions: [mockDecision],
+          dependencies: [],
+          criteria: [mockCriterion],
+          checks: [mockCheck],
+          markdown: 'x'.repeat(12000),
+        },
+        error: null,
+      })
+      const fallback = await handleBriefContext(client, config, {
+        brief: 'impbrf_1',
+      })
+      expect(textOf(fallback)).toContain(
+        'Warning: 876 could not complete the Brief join; assignment context is still available.'
+      )
+      expect(textOf(fallback).length).toBeLessThanOrEqual(12000)
+    } finally {
+      setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      await rm(homeDir, { recursive: true, force: true })
+    }
   })
 
   it('decisions_create records the decision', async () => {
@@ -842,39 +993,6 @@ describe('delivery handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('delegation_token_create passes the idempotency reference through', async () => {
-    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValueOnce({
-      data: { ...mockExecution, id: 'agex_1', runId: 'imprun_1' },
-      error: null,
-    })
-    const issueSpy = vi
-      .spyOn(client.delivery.delegation, 'issue')
-      .mockResolvedValueOnce({
-        data: {
-          object: 'projects.delegation-token',
-          id: 'delt_1',
-          tenantId: 'ten_1',
-          executionId: 'agex_1',
-          runId: 'imprun_1',
-          token: 'pjdt_raw',
-          expiresAt: 1791828000,
-          createdAt: 1791824000,
-        },
-        error: null,
-      })
-    const result = await handleDelegationTokenCreate(client, config, {
-      execution: 'agex_1',
-      sourceRef: 'launch:unique',
-    })
-    expect(issueSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
-      sourceRef: 'launch:unique',
-    })
-    expect(result.isError).toBeUndefined()
-    // Text-only MCP clients never see structuredContent: the raw token must
-    // be readable in the text exactly once.
-    expect(textOf(result)).toContain('pjdt_raw')
-  })
-
   it('execution_report submits the report', async () => {
     const reportSpy = vi
       .spyOn(client.delivery.executions, 'report')
@@ -955,6 +1073,10 @@ describe('delivery handlers', () => {
     })
     expect(retrieveSpy).toHaveBeenCalledWith('org_test_123', 'agexrpt_1')
     expect(textOf(result)).toContain('agexrpt_1')
+    expect(textOf(result)).toContain(
+      'Implemented inventory tracking and tests.'
+    )
+    expect(textOf(result)).toContain('## Completed\n- API contracts')
   })
 
   it('execution_report_submit creates a first-class report', async () => {

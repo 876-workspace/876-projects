@@ -10,12 +10,15 @@ import {
   type AgentIdentitySource,
   type AgentSessionTaskStatus,
   type AgentSessionReport,
+  type RuntimeAuthority,
+  type RuntimeStatus,
   workNameCandidates,
 } from '@876/projects/contracts'
 import { parseEndReason } from '@876/projects/agent-end-reason'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
+import { sortBriefAttempts } from '../delivery/brief-attempts.js'
 
 export const sessionInclude = {
   run: {
@@ -32,6 +35,10 @@ export const sessionInclude = {
       model: true,
       reasoningEffort: true,
       accessMode: true,
+      runtimeStatus: true,
+      heartbeatAt: true,
+      runtimeUpdatedAt: true,
+      metadata: true,
     },
   },
   assignedTasks: { orderBy: { position: 'asc' as const } },
@@ -95,7 +102,8 @@ export function mapSession(
   rootId: string,
   now = Date.now(),
   report: AgentSessionReport | null = null,
-  executions: readonly SessionRow[] = []
+  executions: readonly SessionRow[] = [],
+  attempt: number | null = null
 ): AgentSession {
   const sources = (row.identitySources ?? {}) as Record<
     string,
@@ -143,6 +151,18 @@ export function mapSession(
   const lastActivityAt = iso(row.lastServerActivityAt)
   const endReason = parseEndReason(row.terminationReason)
   const issue = row.assignedIssue ?? row.run.issue
+  const processStatus = (row.runtimeBinding?.runtimeStatus ??
+    null) as RuntimeStatus | null
+  const processHeartbeatAt = iso(
+    row.runtimeBinding?.heartbeatAt ??
+      row.runtimeBinding?.runtimeUpdatedAt ??
+      null
+  )
+  const processAuthority = (row.runtimeBinding?.authority ??
+    null) as RuntimeAuthority | null
+  const process = processStatus
+    ? { status: processStatus, heartbeatAt: processHeartbeatAt }
+    : null
   return {
     id: row.id,
     rootId,
@@ -167,7 +187,7 @@ export function mapSession(
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     state: row.sessionOutcome
       ? 'ended'
-      : agentSessionState({ endedAt, startedAt, lastActivityAt }, now),
+      : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now),
     progressStatus: progressStatus(row, now),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
     endReason,
@@ -222,8 +242,20 @@ export function mapSession(
           provider: row.runtimeBinding.provider,
           authority: row.runtimeBinding.authority,
           accessMode: row.runtimeBinding.accessMode,
+          metadata:
+            row.runtimeBinding.metadata &&
+            typeof row.runtimeBinding.metadata === 'object' &&
+            !Array.isArray(row.runtimeBinding.metadata)
+              ? (row.runtimeBinding.metadata as Record<string, unknown>)
+              : null,
         }
       : null,
+    processStatus,
+    processHeartbeatAt,
+    processAuthority,
+    briefId: row.briefId ?? row.brief?.id ?? null,
+    attempt,
+    nativeRef: row.nativeRef ?? null,
     ...((row.runtimeConfiguration as { changedPaths?: unknown } | null)
       ?.changedPaths instanceof Array
       ? {
@@ -266,6 +298,16 @@ export function sessionTree(
       Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
       a.id.localeCompare(b.id)
   )
+  const byCreatedOrder = sortBriefAttempts(rows)
+  const briefAttemptCounts = new Map<string, number>()
+  const attemptByExecutionId = new Map<string, number>()
+  for (const row of byCreatedOrder) {
+    const briefId = row.briefId ?? row.brief?.id ?? null
+    if (!briefId) continue
+    const next = (briefAttemptCounts.get(briefId) ?? 0) + 1
+    briefAttemptCounts.set(briefId, next)
+    attemptByExecutionId.set(row.id, next)
+  }
   for (const row of ordered) {
     if (
       !row.parentExecutionId &&
@@ -274,15 +316,26 @@ export function sessionTree(
     )
       runRoots.set(row.runId, row)
   }
+  const rootOf = (row: SessionRow): SessionRow | undefined => {
+    const seen = new Set<string>()
+    let current: SessionRow | undefined = row
+    while (current && !seen.has(current.id)) {
+      if (runRoots.get(current.runId)?.id === current.id) return current
+      seen.add(current.id)
+      current = current.parentExecutionId
+        ? byId.get(current.parentExecutionId)
+        : undefined
+    }
+    return runRoots.get(row.runId)
+  }
   const parentOf = (row: SessionRow): string | null => {
-    const root = runRoots.get(row.runId)
+    const root = rootOf(row)
     if (!root || root.id === row.id) return null
     const seen = new Set([row.id])
     let ancestor = row
     while (ancestor.parentExecutionId) {
       const parent = byId.get(ancestor.parentExecutionId)
-      if (!parent || parent.runId !== row.runId || seen.has(parent.id))
-        return root.id
+      if (!parent || seen.has(parent.id)) return root.id
       if (parent.id === root.id) return row.parentExecutionId
       seen.add(parent.id)
       ancestor = parent
@@ -295,10 +348,11 @@ export function sessionTree(
       {
         ...mapSession(
           row,
-          runRoots.get(row.runId)?.id ?? row.id,
+          rootOf(row)?.id ?? row.id,
           now,
           reports.get(row.id) ?? null,
-          rows
+          rows,
+          attemptByExecutionId.get(row.id) ?? null
         ),
         parentId: parentOf(row),
         stageHistory: stageHistories.get(row.id) ?? [],

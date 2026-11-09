@@ -137,4 +137,52 @@ describe('delivery provenance contracts', () => {
     expect(summary).not.toHaveProperty('bodyMarkdown')
     expect(summary.rawModelIdentifier).toBe('historical-model')
   })
+
+  it('accepts recovery report kind and execution lineage/attempt fields', () => {
+    const recoveryReport = executionReportSchema.parse({
+      ...report,
+      kind: 'recovery',
+      status: 'partial',
+      result: 'failed',
+      sourceRef: 'server:recovery:agex_example',
+    })
+    expect(recoveryReport.kind).toBe('recovery')
+
+    const exec = executionSchema.parse({
+      object: 'projects.execution',
+      id: 'agex_attempt2',
+      tenantId: 'tenant_example',
+      runId: 'run_example',
+      assignedIssueId: 'issue_assigned',
+      stepId: null,
+      briefId: 'agbrf_1',
+      parentExecutionId: 'agex_parent',
+      nativeRef: 'codex:thr_abc123',
+      continuationOfExecutionId: 'agex_attempt1',
+      continuationNote: 'Retry after crash',
+      role: 'implementer',
+      harnessKey: 'codex',
+      harnessVersion: null,
+      routeKey: null,
+      rawProfile: null,
+      modelKey: null,
+      rawModelIdentifier: null,
+      reasoningEffort: null,
+      rawReasoningEffort: null,
+      status: 'running',
+      startedAt: 1700000000,
+      finishedAt: null,
+      exitCode: null,
+      terminationReason: null,
+      reportMarkdown: null,
+      reportSummary: null,
+      reportResult: null,
+      accepted: false,
+      createdAt: 1700000000,
+      updatedAt: 1700000000,
+    })
+    expect(exec.nativeRef).toBe('codex:thr_abc123')
+    expect(exec.continuationOfExecutionId).toBe('agex_attempt1')
+    expect(exec.continuationNote).toBe('Retry after crash')
+  })
 })

@@ -1,11 +1,11 @@
 import { resolvePlanById } from '../plans/index.js'
+import { getLogger } from '../../platform/logger.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
 import { generateId } from '../../platform/ids.js'
-import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
-import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import {
   hasBoundExecutionIdentityChange,
   type ExecutionUsageInput,
@@ -36,6 +36,7 @@ import type {
   RepositoryRow,
   VerificationRow,
 } from './delivery.serializers.js'
+import { sortBriefAttempts } from './brief-attempts.js'
 
 export async function getModuleState(
   tenantId: string,
@@ -729,6 +730,73 @@ export async function retrieveBrief(
   return row as BriefRow | null
 }
 
+export async function listBriefExecutions(
+  tenantId: string,
+  briefId: string
+): Promise<ExecutionRow[]> {
+  const rows = await prisma.execution.findMany({
+    where: { tenantId, briefId },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return sortBriefAttempts(rows)
+}
+
+export async function listBriefAttemptSummaries(
+  tenantId: string,
+  briefId: string
+) {
+  const rows = sortBriefAttempts(
+    await prisma.execution.findMany({
+      where: { tenantId, briefId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      include: {
+        runtimeBinding: { select: { runtimeStatus: true } },
+        reports: {
+          orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
+          take: 1,
+          select: { status: true },
+        },
+      },
+    })
+  )
+  return rows
+    .map((row, index) => ({
+      executionId: row.id,
+      attempt: index + 1,
+      status: row.status,
+      processStatus: row.runtimeBinding?.runtimeStatus ?? null,
+      reportStatus: row.reports[0]?.status ?? null,
+      continuationNote: row.continuationNote ?? null,
+    }))
+    .slice(-10)
+}
+
+export async function findOpenExecutionByNativeRef(
+  tenantId: string,
+  nativeRef: string
+): Promise<ExecutionRow | null> {
+  return prisma.execution.findFirst({
+    where: {
+      tenantId,
+      nativeRef,
+      finishedAt: null,
+      sessionOutcome: null,
+      status: {
+        notIn: [
+          'completed',
+          'failed',
+          'cancelled',
+          'canceled',
+          'killed',
+          'interrupted',
+          'quota-exhausted',
+        ],
+      },
+    },
+    orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+  })
+}
+
 export async function createBrief(params: {
   kind?: string
   id: string
@@ -1033,10 +1101,12 @@ export async function bindExecutionRuntime(params: {
   tenantId: string
   runId: string
   executionId: string
-  parentExecutionId: string
+  parentExecutionId?: string
   binding: {
     provider: string
-    authority: 'projects' | 'external'
+    authority: 'projects' | 'external' | 'observed'
+    pid?: number | null
+    hostId?: string | null
     taskRef: string | null
     threadRef: string | null
     runRef: string | null
@@ -1057,31 +1127,65 @@ export async function bindExecutionRuntime(params: {
           id: params.executionId,
           tenantId: params.tenantId,
           runId: params.runId,
-          parentExecutionId: params.parentExecutionId,
+          ...(params.parentExecutionId !== undefined
+            ? { parentExecutionId: params.parentExecutionId }
+            : {}),
         },
       })
       if (!execution) return 'not-found' as const
       const existing = await tx.executionRuntimeBinding.findUnique({
         where: { executionId: execution.id },
       })
+      const { pid = null, hostId = null, ...coreBinding } = params.binding
       if (existing) {
-        const {
-          runtimeStatus: _runtimeStatus,
-          runtimeUpdatedAt: _runtimeUpdatedAt,
-          exitCode: _exitCode,
-          terminationReason: _terminationReason,
-          ...immutableBinding
-        } = existing
-        return isDeepStrictEqual(immutableBinding, {
-          ...params.binding,
-          executionId: execution.id,
+        if (params.parentExecutionId !== undefined) {
+          const {
+            runtimeStatus: _runtimeStatus,
+            runtimeUpdatedAt: _runtimeUpdatedAt,
+            exitCode: _exitCode,
+            terminationReason: _terminationReason,
+            pid: _pid,
+            hostId: _hostId,
+            heartbeatAt: _heartbeatAt,
+            ...immutableBinding
+          } = existing
+          const matches = isDeepStrictEqual(immutableBinding, {
+            ...coreBinding,
+            executionId: execution.id,
+          })
+          if (!matches) return 'conflict' as const
+          if (pid !== null || hostId !== null) {
+            await tx.executionRuntimeBinding.update({
+              where: { executionId: execution.id },
+              data: {
+                ...(pid !== null ? { pid } : {}),
+                ...(hostId !== null ? { hostId } : {}),
+              },
+            })
+          }
+          return 'bound' as const
+        }
+        if (
+          existing.authority !== params.binding.authority ||
+          existing.provider !== params.binding.provider
+        )
+          return 'conflict' as const
+        await tx.executionRuntimeBinding.update({
+          where: { executionId: execution.id },
+          data: {
+            ...coreBinding,
+            ...(pid !== null ? { pid } : {}),
+            ...(hostId !== null ? { hostId } : {}),
+            metadata: params.binding.metadata ?? Prisma.DbNull,
+          },
         })
-          ? ('bound' as const)
-          : ('conflict' as const)
+        return 'bound' as const
       }
       await tx.executionRuntimeBinding.create({
         data: {
-          ...params.binding,
+          ...coreBinding,
+          pid,
+          hostId,
           metadata: params.binding.metadata ?? Prisma.DbNull,
           executionId: execution.id,
         },
@@ -1099,6 +1203,152 @@ export async function bindExecutionRuntime(params: {
     }
   )
   return result ?? 'not-found'
+}
+
+const TERMINAL_PROCESS_STATUSES = new Set([
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+])
+const NON_TERMINAL_ORDER: Record<string, number> = {
+  pending: 0,
+  starting: 1,
+  connected: 2,
+  running: 3,
+}
+
+export async function updateProcessRuntime(params: {
+  tenantId: string
+  runId: string
+  executionId: string
+  parentExecutionId?: string
+  runtimeStatus?: string
+  exitCode?: number | null
+  terminationReason?: string | null
+  pid?: number | null
+  hostId?: string | null
+  heartbeat?: true
+  metadata?: Prisma.InputJsonObject | null
+  signal?: string | null
+  scopeViolations?: string[]
+  updatedAt: bigint
+}): Promise<
+  | { kind: 'updated'; runtimeStatus: string }
+  | { kind: 'terminal'; currentStatus: string }
+  | { kind: 'invalid-transition'; currentStatus: string }
+  | { kind: 'not-found' }
+> {
+  const result = await withRunTransaction(
+    params.tenantId,
+    params.runId,
+    async (tx) => {
+      const execution = await tx.execution.findFirst({
+        where: {
+          id: params.executionId,
+          tenantId: params.tenantId,
+          runId: params.runId,
+          ...(params.parentExecutionId !== undefined
+            ? { parentExecutionId: params.parentExecutionId }
+            : {}),
+        },
+        include: { runtimeBinding: true },
+      })
+      if (!execution) return { kind: 'not-found' as const }
+      const binding = execution.runtimeBinding
+      const currentStatus = binding?.runtimeStatus ?? 'pending'
+      if (TERMINAL_PROCESS_STATUSES.has(currentStatus)) {
+        if (params.runtimeStatus === currentStatus && !params.heartbeat)
+          return { kind: 'updated' as const, runtimeStatus: currentStatus }
+        return { kind: 'terminal' as const, currentStatus }
+      }
+      const nextStatus = params.runtimeStatus ?? currentStatus
+      if (
+        params.runtimeStatus !== undefined &&
+        params.runtimeStatus !== currentStatus &&
+        !TERMINAL_PROCESS_STATUSES.has(params.runtimeStatus)
+      ) {
+        const fromRank = NON_TERMINAL_ORDER[currentStatus] ?? 0
+        const toRank = NON_TERMINAL_ORDER[params.runtimeStatus] ?? -1
+        if (toRank < fromRank)
+          return { kind: 'invalid-transition' as const, currentStatus }
+      }
+      const existingMeta =
+        binding?.metadata &&
+        typeof binding.metadata === 'object' &&
+        !Array.isArray(binding.metadata)
+          ? (binding.metadata as Record<string, Prisma.InputJsonValue>)
+          : {}
+      const hasMetaPatch =
+        params.metadata !== undefined ||
+        params.signal !== undefined ||
+        params.scopeViolations !== undefined
+      const mergedMeta: Prisma.InputJsonObject | null = hasMetaPatch
+        ? {
+            ...existingMeta,
+            ...(params.metadata ?? {}),
+            ...(params.signal !== undefined ? { signal: params.signal } : {}),
+            ...(params.scopeViolations !== undefined
+              ? { scopeViolations: params.scopeViolations }
+              : {}),
+          }
+        : ((binding?.metadata as Prisma.InputJsonObject | null) ?? null)
+      const heartbeatAt = params.heartbeat
+        ? params.updatedAt
+        : (binding?.heartbeatAt ??
+          (['starting', 'connected', 'running'].includes(nextStatus)
+            ? params.updatedAt
+            : null))
+      const runtimeUpdatedAt =
+        params.runtimeStatus !== undefined &&
+        params.runtimeStatus !== currentStatus
+          ? params.updatedAt
+          : (binding?.runtimeUpdatedAt ?? params.updatedAt)
+      const data = {
+        runtimeStatus: nextStatus,
+        runtimeUpdatedAt,
+        heartbeatAt,
+        ...(params.pid !== undefined ? { pid: params.pid } : {}),
+        ...(params.hostId !== undefined ? { hostId: params.hostId } : {}),
+        ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
+        ...(params.terminationReason !== undefined
+          ? { terminationReason: params.terminationReason }
+          : {}),
+        ...(hasMetaPatch ? { metadata: mergedMeta ?? Prisma.DbNull } : {}),
+      }
+      if (binding) {
+        await tx.executionRuntimeBinding.update({
+          where: { executionId: execution.id },
+          data,
+        })
+      } else {
+        await tx.executionRuntimeBinding.create({
+          data: {
+            executionId: execution.id,
+            provider: 'local',
+            authority: 'observed',
+            ...data,
+            metadata: mergedMeta ?? Prisma.DbNull,
+          },
+        })
+      }
+      if (
+        (nextStatus === 'connected' || nextStatus === 'running') &&
+        execution.status === 'queued'
+      ) {
+        await tx.execution.update({
+          where: { id: execution.id },
+          data: {
+            status: 'running',
+            startedAt: execution.startedAt ?? params.updatedAt,
+            updatedAt: params.updatedAt,
+          },
+        })
+      }
+      return { kind: 'updated' as const, runtimeStatus: nextStatus }
+    }
+  )
+  return result ?? { kind: 'not-found' as const }
 }
 
 /** Apply external runtime observations while holding the Run lock shared by report writes. */
@@ -1173,237 +1423,6 @@ export type DelegationTokenRow = {
   expiresAt: bigint
   revokedAt: bigint | null
   createdAt: bigint
-}
-
-export async function createDelegationClaim(params: {
-  tokenHash: string
-  tenantId: string
-  executionId: string
-  createdByExecutionId: string
-  creatorTokenId?: string | null
-  capabilities?: string[] | null
-  expiresAt: bigint
-}) {
-  const { capabilities, ...data } = params
-  return prisma.delegationClaim.create({
-    data: { ...data, capabilities: capabilities ?? Prisma.DbNull },
-  })
-}
-
-export async function consumeDelegationClaim(
-  tenantId: string,
-  tokenHash: string,
-  timestamp: bigint
-) {
-  const rows = await prisma.delegationClaim.updateManyAndReturn({
-    where: {
-      tenantId,
-      tokenHash,
-      consumedAt: null,
-      expiresAt: { gt: timestamp },
-      execution: {
-        tenantId,
-        status: { in: ['queued', 'running'] },
-      },
-    },
-    data: { consumedAt: timestamp },
-  })
-  return rows[0] ?? null
-}
-
-/** Rotate unconsumed claims for the same execution under its Run lock. */
-export async function replaceDelegationClaim(params: {
-  tokenHash: string
-  tenantId: string
-  runId: string
-  executionId: string
-  createdByExecutionId: string
-  creatorTokenId: string | null
-  capabilities: string[]
-  expiresAt: bigint
-}) {
-  return withRunTransaction(params.tenantId, params.runId, async (tx) => {
-    const execution = await tx.execution.findFirst({
-      where: {
-        id: params.executionId,
-        tenantId: params.tenantId,
-        runId: params.runId,
-        parentExecutionId: params.createdByExecutionId,
-        status: { in: ['queued', 'running'] },
-      },
-    })
-    if (!execution) return false
-    const liveToken = await tx.delegationToken.findFirst({
-      where: {
-        tenantId: params.tenantId,
-        executionId: params.executionId,
-        revokedAt: null,
-        expiresAt: { gt: toDbUnixSeconds(nowUnixSeconds()) },
-      },
-      select: { id: true },
-    })
-    if (liveToken) return false
-    await tx.delegationClaim.deleteMany({
-      where: {
-        tenantId: params.tenantId,
-        executionId: params.executionId,
-        consumedAt: null,
-      },
-    })
-    const { runId: _runId, ...data } = params
-    await tx.delegationClaim.create({ data })
-    return true
-  })
-}
-
-/** Exchange the one-use claim and mint its exact bounded credential atomically. */
-export async function exchangeDelegationClaim(params: {
-  tenantId: string
-  claimHash: string
-  tokenId: string
-  tokenHash: string
-  eventId: string
-  now: bigint
-  expiresAt: bigint
-}) {
-  const claim = await prisma.delegationClaim.findFirst({
-    where: { tenantId: params.tenantId, tokenHash: params.claimHash },
-    include: { execution: { select: { runId: true } } },
-  })
-  if (!claim) return null
-  return withRunTransaction(
-    params.tenantId,
-    claim.execution.runId,
-    async (tx, run) => {
-      const current = await tx.delegationClaim.findFirst({
-        where: {
-          tenantId: params.tenantId,
-          tokenHash: params.claimHash,
-          consumedAt: null,
-          expiresAt: { gt: params.now },
-        },
-      })
-      if (
-        !current ||
-        !Array.isArray(current.capabilities) ||
-        !current.capabilities.every(
-          (capability) => typeof capability === 'string'
-        )
-      )
-        return null
-      const execution = await tx.execution.findFirst({
-        where: {
-          id: current.executionId,
-          tenantId: params.tenantId,
-          runId: run.id,
-          parentExecutionId: current.createdByExecutionId,
-          status: { in: ['queued', 'running'] },
-        },
-      })
-      if (!execution) return null
-      if (current.creatorTokenId) {
-        await tx.$queryRaw(
-          Prisma.sql`SELECT id FROM projects_delegation_tokens WHERE id = ${current.creatorTokenId} AND tenant_id = ${params.tenantId} FOR UPDATE`
-        )
-        const parent = await tx.delegationToken.findFirst({
-          where: {
-            id: current.creatorTokenId,
-            tenantId: params.tenantId,
-            executionId: current.createdByExecutionId,
-            runId: run.id,
-            revokedAt: null,
-            expiresAt: { gt: params.now },
-          },
-        })
-        if (!parent) return null
-        const parentRole =
-          parent.scopeVersion >= 2 && parent.scopeRole === 'orchestrator'
-            ? 'orchestrator'
-            : 'worker'
-        if (execution.role === 'orchestrator' && parentRole !== 'orchestrator')
-          return null
-        const parentCapabilities = Array.isArray(parent.capabilities)
-          ? parent.capabilities
-          : ROLE_CAPABILITIES[parentRole]
-        if (
-          current.capabilities.some(
-            (capability) => !parentCapabilities.includes(capability as never)
-          )
-        )
-          return null
-        const roots = Array.isArray(parent.issueIds)
-          ? parent.issueIds.filter((id): id is string => typeof id === 'string')
-          : []
-        const seen = new Set<string>()
-        let issueId: string | null = execution.assignedIssueId ?? run.issueId
-        let scoped = false
-        while (issueId && !seen.has(issueId)) {
-          seen.add(issueId)
-          const issue: {
-            id: string
-            projectId: string | null
-            parentIssueId: string | null
-          } | null = await tx.issue.findFirst({
-            where: { tenantId: params.tenantId, id: issueId },
-            select: { id: true, projectId: true, parentIssueId: true },
-          })
-          if (!issue || issue.projectId !== run.projectId) break
-          if (roots.includes(issue.id)) {
-            scoped = true
-            break
-          }
-          if (parentRole !== 'orchestrator') break
-          issueId = issue.parentIssueId
-        }
-        if (!scoped) return null
-      }
-      await tx.delegationClaim.update({
-        where: { tokenHash: current.tokenHash },
-        data: { consumedAt: params.now },
-      })
-      const issued = await tx.delegationToken.create({
-        data: {
-          id: params.tokenId,
-          tenantId: params.tenantId,
-          executionId: execution.id,
-          runId: run.id,
-          projectId: run.projectId,
-          issueIds: [execution.assignedIssueId ?? run.issueId],
-          capabilities: current.capabilities as string[],
-          scopeVersion: 2,
-          scopeRole:
-            execution.role === 'orchestrator' ? 'orchestrator' : 'worker',
-          tokenHash: params.tokenHash,
-          createdByExecutionId: current.createdByExecutionId,
-          expiresAt: params.expiresAt,
-          createdAt: params.now,
-        },
-      })
-      await tx.deliveryEvent.create({
-        data: {
-          ...deliveryEventData(
-            params.tenantId,
-            run.projectId,
-            execution.assignedIssueId ?? run.issueId,
-            run.id,
-            params.eventId,
-            {
-              subjectType: 'delegation-token',
-              subjectId: issued.id,
-              executionId: execution.id,
-              eventType: 'delegation-token.issued',
-              actorType: 'execution',
-              actorExecutionId: current.createdByExecutionId,
-              occurredAt: params.now,
-              metadata: { source: 'claim-exchange' },
-            }
-          ),
-          metadata: { source: 'claim-exchange' },
-        },
-      })
-      return issued
-    }
-  )
 }
 
 export function createAccessRequest(params: {
@@ -1700,6 +1719,11 @@ export async function createExecution(
     delegationDepth: number
     sourceRef: string | null
     sessionTitle?: string | null
+    sessionStage?: string | null
+    lastServerActivityAt?: bigint | null
+    nativeRef?: string | null
+    continuationOfExecutionId?: string | null
+    continuationNote?: string | null
     harnessSessionId: string | null
     role: string
     modelProviderKey?: string | null
@@ -1815,6 +1839,68 @@ export async function createExecution(
     },
     transaction
   )
+}
+
+export async function attachChildExecutionToBrief(params: {
+  id: string
+  briefId: string
+  runId: string
+  stepId: string | null
+  continuationOfExecutionId: string | null
+  continuationNote: string | null
+  sessionTitle: string | null
+  nativeRef?: string | null
+  harnessKey?: string | null
+  harnessVersion?: string | null
+  rawModelIdentifier?: string | null
+  rawReasoningEffort?: string | null
+  role?: string
+  updatedAt: bigint
+}): Promise<ExecutionRow> {
+  const { id, ...data } = params
+  const row = await prisma.execution.update({
+    where: { id },
+    data: {
+      ...data,
+      ...(params.nativeRef !== undefined
+        ? { nativeRef: params.nativeRef }
+        : {}),
+      ...(params.harnessKey !== undefined
+        ? { harnessKey: params.harnessKey }
+        : {}),
+      ...(params.harnessVersion !== undefined
+        ? { harnessVersion: params.harnessVersion }
+        : {}),
+      ...(params.rawModelIdentifier !== undefined
+        ? { rawModelIdentifier: params.rawModelIdentifier }
+        : {}),
+      ...(params.rawReasoningEffort !== undefined
+        ? { rawReasoningEffort: params.rawReasoningEffort }
+        : {}),
+      ...(params.role !== undefined ? { role: params.role } : {}),
+    },
+  })
+  return row as ExecutionRow
+}
+
+export async function supersedeRootExecutionForAttempt(params: {
+  id: string
+  summary: string
+  terminationReason: string
+  timestamp: bigint
+}): Promise<void> {
+  await prisma.execution.update({
+    where: { id: params.id },
+    data: {
+      nativeRef: null,
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: params.timestamp,
+      reportSummary: params.summary,
+      terminationReason: params.terminationReason,
+      updatedAt: params.timestamp,
+    },
+  })
 }
 
 export type ExecutionUpdate = {
@@ -2350,4 +2436,619 @@ export async function deleteCriterion(
     (tx) => tx.issueAcceptanceCriterion.deleteMany({ where: { tenantId, id } })
   )
   return result !== null && result.count > 0
+}
+
+const delegationSnapshotInclude = {
+  runtimeBinding: true,
+  launchProvenance: true,
+  reports: {
+    where: { status: { not: 'superseded' } },
+    orderBy: [
+      { submittedAt: 'desc' as const },
+      { sequence: 'desc' as const },
+      { id: 'desc' as const },
+    ],
+    select: {
+      id: true,
+      status: true,
+      result: true,
+      kind: true,
+      summary: true,
+      sourceRef: true,
+      sequence: true,
+      submittedAt: true,
+    },
+  },
+} satisfies Prisma.ExecutionInclude
+
+export type DelegationSnapshotRow = Prisma.ExecutionGetPayload<{
+  include: typeof delegationSnapshotInclude
+}> & {
+  pendingAccessRequests: Array<{ id: string; status: string }>
+}
+
+async function attachPendingAccessRequests(
+  tenantId: string,
+  rows: Prisma.ExecutionGetPayload<{
+    include: typeof delegationSnapshotInclude
+  }>[],
+  tx: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<DelegationSnapshotRow[]> {
+  if (rows.length === 0) return []
+  const ids = rows.map((row) => row.id)
+  const pending = await tx.delegationAccessRequest.findMany({
+    where: {
+      tenantId,
+      executionId: { in: ids },
+      status: 'pending',
+    },
+    select: {
+      id: true,
+      executionId: true,
+      status: true,
+    },
+  })
+  const byExecution = new Map<string, Array<{ id: string; status: string }>>()
+  for (const item of pending) {
+    const list = byExecution.get(item.executionId) ?? []
+    list.push({ id: item.id, status: item.status })
+    byExecution.set(item.executionId, list)
+  }
+  return rows.map((row) => ({
+    ...row,
+    pendingAccessRequests: byExecution.get(row.id) ?? [],
+  }))
+}
+
+export async function findDelegationSnapshotBySourceRef(
+  tenantId: string,
+  sourceRef: string
+): Promise<DelegationSnapshotRow | null> {
+  const row = await prisma.execution.findFirst({
+    where: { tenantId, sourceRef },
+    include: delegationSnapshotInclude,
+  })
+  if (!row) return null
+  const [hydrated] = await attachPendingAccessRequests(tenantId, [row])
+  return hydrated ?? null
+}
+
+export async function retrieveDelegationSnapshot(
+  tenantId: string,
+  executionId: string
+): Promise<DelegationSnapshotRow | null> {
+  const row = await prisma.execution.findFirst({
+    where: { tenantId, id: executionId },
+    include: delegationSnapshotInclude,
+  })
+  if (!row) return null
+  const [hydrated] = await attachPendingAccessRequests(tenantId, [row])
+  return hydrated ?? null
+}
+
+export async function listDelegationSnapshotsByParent(
+  tenantId: string,
+  parentExecutionId: string,
+  taskId?: string
+): Promise<DelegationSnapshotRow[]> {
+  const rows = await prisma.execution.findMany({
+    where: {
+      tenantId,
+      parentExecutionId,
+      ...(taskId ? { id: taskId } : {}),
+    },
+    include: delegationSnapshotInclude,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })
+  return attachPendingAccessRequests(tenantId, rows)
+}
+
+export async function createManagedDelegation(params: {
+  tenantId: string
+  runId: string
+  newBrief?: {
+    id: string
+    key: string
+    kind: string
+    title: string
+    bodyMarkdown: string
+    objective: string | null
+    scopePaths: string[]
+    forbiddenPaths: string[]
+    authorExecutionId: string
+    issuedAt: bigint
+    createdAt: bigint
+    updatedAt: bigint
+    eventId: string
+  }
+  updateBrief?: {
+    id: string
+    status: string
+    issuedAt: bigint
+    updatedAt: bigint
+  }
+  execution: {
+    id: string
+    assignedIssueId: string | null
+    stepId: string | null
+    briefId: string
+    parentExecutionId: string
+    delegationDepth: number
+    sourceRef: string | null
+    sessionTitle: string | null
+    continuationOfExecutionId: string | null
+    continuationNote: string | null
+    role: string
+    harnessKey: string | null
+    rawProfile: string | null
+    modelKey: string | null
+    rawModelIdentifier: string | null
+    reasoningEffort: string | null
+    rawReasoningEffort: string | null
+    reasoningCanonical: string | null
+    canonicalModelKey: string | null
+    modelFamily: string | null
+    modelDeveloperOrgKey: string | null
+    harnessOrgKey: string | null
+    controllerHarnessKey: string | null
+    runtimeConfiguration?: Prisma.InputJsonValue
+    createdAt: bigint
+    updatedAt: bigint
+  }
+  launchProvenance: {
+    launchSource: string
+    requestedHarness: string | null
+    resolvedHarness: string | null
+    requestedModel: string | null
+    resolvedModel: string | null
+    requestedEffort: string | null
+    resolvedEffort: string | null
+    requestedAccess: string | null
+    resolvedAccess: string | null
+  }
+  runtimeBinding: {
+    provider: string
+    authority: string
+    runtimeStatus: string
+    harness: string | null
+    model: string | null
+    reasoningEffort: string | null
+    metadata: Prisma.InputJsonObject | null
+    runtimeUpdatedAt: bigint
+  }
+  eventId: string
+}): Promise<DelegationSnapshotRow | null> {
+  return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
+    if (isTerminalRunStatus(run.status)) return null
+
+    if (params.newBrief) {
+      const position = await tx.brief.count({
+        where: { tenantId: params.tenantId, runId: params.runId },
+      })
+      await tx.brief.create({
+        data: {
+          id: params.newBrief.id,
+          tenantId: params.tenantId,
+          runId: params.runId,
+          stepId: null,
+          phaseId: null,
+          key: params.newBrief.key,
+          kind: params.newBrief.kind,
+          title: params.newBrief.title,
+          bodyMarkdown: params.newBrief.bodyMarkdown,
+          objective: params.newBrief.objective,
+          status: 'ready',
+          scopePaths: params.newBrief.scopePaths,
+          forbiddenPaths: params.newBrief.forbiddenPaths,
+          recommendedCapability: null,
+          position,
+          authorExecutionId: params.newBrief.authorExecutionId,
+          authorUserId: null,
+          predecessorBriefId: null,
+          lineageKind: null,
+          continuationReason: null,
+          issuedAt: params.newBrief.issuedAt,
+          closedAt: null,
+          createdAt: params.newBrief.createdAt,
+          updatedAt: params.newBrief.updatedAt,
+        },
+      })
+      await tx.deliveryEvent.create({
+        data: deliveryEventData(
+          params.tenantId,
+          run.projectId,
+          params.execution.assignedIssueId ?? run.issueId,
+          run.id,
+          params.newBrief.eventId,
+          {
+            subjectType: 'brief',
+            subjectId: params.newBrief.id,
+            briefId: params.newBrief.id,
+            executionId: params.newBrief.authorExecutionId,
+            eventType: 'brief.created',
+            actorType: 'execution',
+            actorExecutionId: params.newBrief.authorExecutionId,
+            metadata: {
+              key: params.newBrief.key,
+              status: 'ready',
+            },
+            occurredAt: params.newBrief.createdAt,
+          }
+        ),
+      })
+    } else if (params.updateBrief) {
+      await tx.brief.update({
+        where: { id: params.updateBrief.id },
+        data: {
+          status: params.updateBrief.status,
+          issuedAt: params.updateBrief.issuedAt,
+          updatedAt: params.updateBrief.updatedAt,
+        },
+      })
+    }
+
+    await tx.execution.create({
+      data: {
+        id: params.execution.id,
+        tenantId: params.tenantId,
+        runId: params.runId,
+        assignedIssueId: params.execution.assignedIssueId,
+        stepId: params.execution.stepId,
+        briefId: params.execution.briefId,
+        parentExecutionId: params.execution.parentExecutionId,
+        delegationDepth: params.execution.delegationDepth,
+        sourceRef: params.execution.sourceRef,
+        sessionTitle: params.execution.sessionTitle,
+        continuationOfExecutionId: params.execution.continuationOfExecutionId,
+        continuationNote: params.execution.continuationNote,
+        harnessSessionId: null,
+        role: params.execution.role,
+        harnessKey: params.execution.harnessKey,
+        harnessVersion: null,
+        routeKey: null,
+        rawProfile: params.execution.rawProfile,
+        modelKey: params.execution.modelKey,
+        rawModelIdentifier: params.execution.rawModelIdentifier,
+        reasoningEffort: params.execution.reasoningEffort,
+        rawReasoningEffort: params.execution.rawReasoningEffort,
+        reasoningCanonical: params.execution.reasoningCanonical,
+        canonicalModelKey: params.execution.canonicalModelKey,
+        modelFamily: params.execution.modelFamily,
+        modelDeveloperOrgKey: params.execution.modelDeveloperOrgKey,
+        harnessOrgKey: params.execution.harnessOrgKey,
+        controllerHarnessKey: params.execution.controllerHarnessKey,
+        ...(params.execution.runtimeConfiguration !== undefined
+          ? { runtimeConfiguration: params.execution.runtimeConfiguration }
+          : {}),
+        status: 'queued',
+        startedAt: null,
+        createdAt: params.execution.createdAt,
+        updatedAt: params.execution.updatedAt,
+      },
+    })
+
+    await tx.executionLaunchProvenance.create({
+      data: {
+        ...params.launchProvenance,
+        executionId: params.execution.id,
+        taskId: null,
+        briefId: params.execution.briefId,
+      },
+    })
+
+    await tx.executionRuntimeBinding.create({
+      data: {
+        executionId: params.execution.id,
+        provider: params.runtimeBinding.provider,
+        authority: params.runtimeBinding.authority,
+        runtimeStatus: params.runtimeBinding.runtimeStatus,
+        harness: params.runtimeBinding.harness,
+        model: params.runtimeBinding.model,
+        reasoningEffort: params.runtimeBinding.reasoningEffort,
+        metadata: params.runtimeBinding.metadata ?? Prisma.DbNull,
+        runtimeUpdatedAt: params.runtimeBinding.runtimeUpdatedAt,
+      },
+    })
+
+    await tx.deliveryEvent.create({
+      data: deliveryEventData(
+        params.tenantId,
+        run.projectId,
+        params.execution.assignedIssueId ?? run.issueId,
+        run.id,
+        params.eventId,
+        {
+          subjectType: 'execution',
+          subjectId: params.execution.id,
+          stepId: params.execution.stepId,
+          briefId: params.execution.briefId,
+          executionId: params.execution.id,
+          eventType: 'execution.created',
+          actorType: 'execution',
+          actorExecutionId: params.execution.parentExecutionId,
+          metadata: {
+            role: params.execution.role,
+            parentExecutionId: params.execution.parentExecutionId,
+            delegationDepth: params.execution.delegationDepth,
+            launchSource: 'delegation',
+          },
+          occurredAt: params.execution.createdAt,
+        }
+      ),
+    })
+
+    const created = await tx.execution.findUniqueOrThrow({
+      where: { id: params.execution.id },
+      include: delegationSnapshotInclude,
+    })
+    const [hydrated] = await attachPendingAccessRequests(
+      params.tenantId,
+      [created],
+      tx
+    )
+    return hydrated!
+  })
+}
+
+export type AgentRouteHealthRow = Prisma.AgentRouteHealthGetPayload<
+  Record<string, never>
+>
+
+export async function upsertRouteHealth(params: {
+  id: string
+  tenantId: string
+  scopeKey: string
+  harnessKey: string
+  account: string | null
+  model: string | null
+  status: string
+  reason: string | null
+  resetAt: bigint | null
+  detail: string | null
+  observedAt: bigint
+  observedByExecutionId: string | null
+  createdAt: bigint
+  updatedAt: bigint
+  preserveReason?: boolean
+  preserveDetail?: boolean
+}): Promise<AgentRouteHealthRow> {
+  return prisma.agentRouteHealth.upsert({
+    where: {
+      tenantId_scopeKey: {
+        tenantId: params.tenantId,
+        scopeKey: params.scopeKey,
+      },
+    },
+    create: {
+      id: params.id,
+      tenantId: params.tenantId,
+      scopeKey: params.scopeKey,
+      harnessKey: params.harnessKey,
+      account: params.account,
+      model: params.model,
+      status: params.status,
+      reason: params.reason,
+      resetAt: params.resetAt,
+      detail: params.detail,
+      observedAt: params.observedAt,
+      observedByExecutionId: params.observedByExecutionId,
+      createdAt: params.createdAt,
+      updatedAt: params.updatedAt,
+    },
+    update: {
+      harnessKey: params.harnessKey,
+      account: params.account,
+      model: params.model,
+      status: params.status,
+      ...(params.preserveReason ? {} : { reason: params.reason }),
+      resetAt: params.resetAt,
+      ...(params.preserveDetail ? {} : { detail: params.detail }),
+      observedAt: params.observedAt,
+      observedByExecutionId: params.observedByExecutionId,
+      updatedAt: params.updatedAt,
+    },
+  })
+}
+
+export async function listRouteHealth(
+  tenantId: string,
+  options: {
+    active: boolean
+    harnessKey?: string
+    nowSeconds: bigint
+  }
+): Promise<AgentRouteHealthRow[]> {
+  const restoredCutoff = options.nowSeconds - 86400n
+  return prisma.agentRouteHealth.findMany({
+    where: {
+      tenantId,
+      ...(options.harnessKey ? { harnessKey: options.harnessKey } : {}),
+      ...(options.active
+        ? {
+            OR: [
+              {
+                status: 'suspended',
+                OR: [
+                  { resetAt: null },
+                  { resetAt: { gt: options.nowSeconds } },
+                ],
+              },
+              {
+                status: 'healthy',
+                observedAt: { gte: restoredCutoff },
+              },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [
+      { observedAt: 'desc' },
+      { updatedAt: 'desc' },
+      { scopeKey: 'asc' },
+    ],
+  })
+}
+
+export type ExecutionNoticeRow = Prisma.ExecutionNoticeGetPayload<
+  Record<string, never>
+>
+
+export type CreateExecutionNoticeParams = {
+  id: string
+  tenantId: string
+  recipientExecutionId: string
+  subjectExecutionId?: string | null
+  kind: string
+  summary: string
+  payload?: Prisma.InputJsonValue
+  dedupeKey: string
+  createdAt: bigint
+}
+
+export async function createExecutionNotice(
+  params: CreateExecutionNoticeParams,
+  txClient?: Prisma.TransactionClient
+): Promise<ExecutionNoticeRow | null> {
+  const client = txClient ?? prisma
+  // ON CONFLICT DO NOTHING: a duplicate must not abort a surrounding
+  // transaction (a caught unique violation would).
+  const write = async (): Promise<ExecutionNoticeRow | null> => {
+    const created = await client.executionNotice.createMany({
+      data: [
+        {
+          id: params.id,
+          tenantId: params.tenantId,
+          recipientExecutionId: params.recipientExecutionId,
+          subjectExecutionId: params.subjectExecutionId ?? null,
+          kind: params.kind,
+          summary: params.summary.slice(0, 300),
+          payload: (params.payload ?? {}) as Prisma.InputJsonObject,
+          dedupeKey: params.dedupeKey,
+          createdAt: params.createdAt,
+        },
+      ],
+      skipDuplicates: true,
+    })
+    if (created.count === 0) return null
+    return client.executionNotice.findUnique({ where: { id: params.id } })
+  }
+  if (txClient) return write()
+  // Notices are derived; outside a transaction a failure must not fail the
+  // transition that produced it.
+  try {
+    return await write()
+  } catch (error) {
+    getLogger('delivery-notices').warn(
+      { error, kind: params.kind, dedupeKey: params.dedupeKey },
+      'execution notice write failed'
+    )
+    return null
+  }
+}
+
+export async function listExecutionNotices(params: {
+  tenantId: string
+  recipientExecutionId: string
+  unseen?: boolean
+  limit?: number
+}): Promise<ExecutionNoticeRow[]> {
+  return prisma.executionNotice.findMany({
+    where: {
+      tenantId: params.tenantId,
+      recipientExecutionId: params.recipientExecutionId,
+      ...(params.unseen ? { seenAt: null } : {}),
+    },
+    orderBy: { createdAt: 'asc' },
+    take: params.limit ?? 20,
+  })
+}
+
+export async function markExecutionNoticesSeen(params: {
+  tenantId: string
+  recipientExecutionId: string
+  ids: string[]
+  seenAt: bigint
+}): Promise<{ seen: string[]; count: number }> {
+  const matching = await prisma.executionNotice.findMany({
+    where: {
+      tenantId: params.tenantId,
+      recipientExecutionId: params.recipientExecutionId,
+      id: { in: params.ids },
+      seenAt: null,
+    },
+    select: { id: true },
+  })
+  const matchingIds = matching.map((n) => n.id)
+  if (matchingIds.length > 0) {
+    await prisma.executionNotice.updateMany({
+      where: {
+        tenantId: params.tenantId,
+        recipientExecutionId: params.recipientExecutionId,
+        id: { in: matchingIds },
+      },
+      data: {
+        seenAt: params.seenAt,
+      },
+    })
+  }
+  return { seen: matchingIds, count: matchingIds.length }
+}
+
+export async function findOpenParentExecutionIds(params: {
+  tenantId: string
+  sinceCreatedAt: bigint
+  limit?: number
+}): Promise<string[]> {
+  const openParents = await prisma.execution.findMany({
+    where: {
+      tenantId: params.tenantId,
+      finishedAt: null,
+      children: {
+        some: {
+          tenantId: params.tenantId,
+          createdAt: { gte: params.sinceCreatedAt },
+        },
+      },
+    },
+    select: { id: true },
+    take: params.limit ?? 50,
+  })
+  return openParents.map((e) => e.id)
+}
+
+export async function findRouteHealthByScopeKey(
+  tenantId: string,
+  scopeKey: string
+): Promise<AgentRouteHealthRow | null> {
+  return prisma.agentRouteHealth.findUnique({
+    where: {
+      tenantId_scopeKey: {
+        tenantId,
+        scopeKey,
+      },
+    },
+  })
+}
+
+export async function retrieveExecutionWithContext(
+  tenantId: string,
+  id: string
+) {
+  return prisma.execution.findFirst({
+    where: { id, tenantId },
+    include: {
+      runtimeBinding: true,
+      brief: { select: { key: true, title: true } },
+    },
+  })
+}
+
+export async function retrieveLatestReport(
+  tenantId: string,
+  executionId: string
+): Promise<ExecutionReportRow | null> {
+  return prisma.executionReport.findFirst({
+    where: { tenantId, executionId },
+    orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
+  })
 }

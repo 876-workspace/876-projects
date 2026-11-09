@@ -14,6 +14,8 @@ import type {
 import {
   AGENT_SESSION_STAGES,
   AGENT_SESSION_OUTCOMES,
+  RUNTIME_STATUSES,
+  RUNTIME_AUTHORITIES,
 } from '../types/agent-sessions.js'
 
 const field = z.object({
@@ -94,9 +96,16 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
         provider: z.string(),
         authority: z.string(),
         accessMode: z.string().nullable(),
+        metadata: z.record(z.string(), z.unknown()).nullable().optional(),
       })
       .nullable()
       .optional(),
+    processStatus: z.enum(RUNTIME_STATUSES).nullable().optional(),
+    processHeartbeatAt: z.string().nullable().optional(),
+    processAuthority: z.enum(RUNTIME_AUTHORITIES).nullable().optional(),
+    briefId: z.string().nullable().optional(),
+    attempt: z.number().int().positive().nullable().optional(),
+    nativeRef: z.string().nullable().optional(),
     launchFailed: z.boolean().optional(),
     taskCounts: z.object({ total: z.number(), done: z.number() }),
     currentTask: z.string().nullable(),
@@ -184,45 +193,6 @@ export function createAgentSessionsResource(runtime: Runtime) {
         runtime,
         { method: 'GET', path: path(organizationId, id), ...options },
         sessionSchema
-      )
-    },
-    orchestrationStatus(
-      organizationId: string,
-      id: string,
-      options: RequestOptions = {}
-    ) {
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${path(organizationId, id)}/orchestration-status`,
-          ...options,
-        },
-        z.array(
-          z.object({
-            executionId: z.string(),
-            issue: z.string(),
-            state: z.string(),
-            stage: z.string(),
-            outcome: z.string().nullable(),
-            reportResult: z.string().nullable(),
-            summary: z.string().nullable(),
-            accessRequests: z
-              .array(
-                z.object({
-                  id: z.string(),
-                  executionId: z.string(),
-                  issueId: z.string(),
-                  capability: z.string(),
-                  reason: z.string(),
-                  status: z.string(),
-                })
-              )
-              .optional(),
-            lastActivityAgeSeconds: z.number(),
-            attention: z.boolean(),
-          })
-        )
       )
     },
     update(

@@ -1,4 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import {
+  findHarnessPid,
+  readPidEntry,
+  type HarnessKey,
+  type PidEntry,
+  type ProcessIO,
+} from '@876/projects/agent-lineage'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -32,6 +39,45 @@ let currentSession: string | undefined
 export const getCurrentSession = () => currentSession
 export function setCurrentSession(id?: string) {
   currentSession = id
+}
+let currentPidEntry: PidEntry | null = null
+let currentPidHomeDir = homedir()
+export const getCurrentPidEntry = () => currentPidEntry
+export const getCurrentPidHomeDir = () => currentPidHomeDir
+export function setCurrentPidEntry(
+  entry: PidEntry | null,
+  homeDir = homedir()
+) {
+  currentPidEntry = entry
+  currentPidHomeDir = homeDir
+}
+export async function adoptPidSession(
+  clientName: string | undefined,
+  env = process.env,
+  homeDir = homedir(),
+  io?: ProcessIO,
+  startPid = process.pid
+): Promise<void> {
+  currentPidHomeDir = homeDir
+  const mapped = clientName ? harnessKey(clientName) : undefined
+  const key = mapped === 'antigravity' ? 'agy' : mapped
+  if (
+    !key ||
+    !['claude-code', 'codex', 'cursor', 'opencode', 'agy', 'gemini'].includes(
+      key
+    )
+  ) {
+    currentPidEntry = null
+    return
+  }
+  const pid = await findHarnessPid(key as HarnessKey, startPid, io)
+  currentPidEntry = pid ? await readPidEntry(homeDir, pid, io) : null
+  if (
+    !getCurrentSession() &&
+    !env.PROJECTS_EXECUTION_ID &&
+    currentPidEntry?.executionId
+  )
+    setCurrentSession(currentPidEntry.executionId)
 }
 export function harnessKey(name: string): string {
   const key = name
@@ -123,7 +169,6 @@ export const sessionSchemas = {
     limit: z.number().int().min(1).max(100).optional(),
     startingAfter: text.optional(),
   }),
-  orchestration_status: z.object({}),
 }
 export function registerAgentSessionTools(
   server: McpServer,
@@ -145,7 +190,8 @@ export function registerAgentSessionTools(
     project: 'Project key or id.',
     issue: 'Existing issue named by the user.',
     goal: 'Goal id.',
-    parent: 'Immediate parent session id; child shares its Run and Issue.',
+    parent:
+      "Session id of the agent that launched you. Records who delegated the work; your Run comes from your Brief, else the parent's Run.",
     model: 'Reported model.',
     reasoningEffort: 'Reported reasoning effort.',
     role: 'Reported agent role.',
@@ -166,7 +212,9 @@ export function registerAgentSessionTools(
   }
   let workerSession =
     config.principal?.grant.executionId ??
+    process.env.PROJECTS_EXECUTION_ID ??
     process.env.PROJECTS_CALLER_EXECUTION_ID
+  if (workerSession) setCurrentSession(workerSession)
   const org = config.organizationId
   for (const name of Object.keys(
     sessionSchemas
@@ -175,13 +223,12 @@ export function registerAgentSessionTools(
       name,
       {
         description: {
-          session_start: 'Start tracked work or pre-create a worker session.',
+          session_start:
+            'Start tracked work when you have no session yet. Hooks, launchers and brief_context usually create it for you; use the session id you were given instead of starting another.',
           session_update: 'Update session stage, note or plan progress.',
           session_end:
             'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
           sessions_list: 'List current session activity as a compact tree.',
-          orchestration_status:
-            'Show the current session’s direct children and attention signals.',
         }[name],
         inputSchema: lenientSchema(
           z.object(
@@ -197,8 +244,7 @@ export function registerAgentSessionTools(
         ),
         outputSchema: z.object({}).passthrough(),
         annotations: {
-          readOnlyHint:
-            name === 'sessions_list' || name === 'orchestration_status',
+          readOnlyHint: name === 'sessions_list',
           destructiveHint: false,
           idempotentHint: name !== 'session_start',
           openWorldHint: false,
@@ -210,63 +256,6 @@ export function registerAgentSessionTools(
           z.infer<typeof sessionSchemas.session_update> &
           z.infer<typeof sessionSchemas.session_end> &
           z.infer<typeof sessionSchemas.sessions_list>
-        if (name === 'orchestration_status') {
-          const id =
-            config.principal?.grant.executionId ||
-            process.env.PROJECTS_CALLER_EXECUTION_ID ||
-            process.env.PROJECTS_EXECUTION_ID ||
-            getCurrentSession()
-          if (!id)
-            return toolError(
-              'projects/invalid-request',
-              'No calling session is bound'
-            )
-          const result = await client.agentSessions.orchestrationStatus(org, id)
-          if (result.error) return toolError(result.error)
-          // The queue can be blocked before a child is created, so child
-          // status alone cannot expose every item that needs attention.
-          let dispatch:
-            | {
-                queued: number
-                running: number
-                blocked: {
-                  itemId: string
-                  issueId: string
-                  summary: string | null
-                }[]
-              }
-            | undefined
-          try {
-            const session = await client.agentSessions.retrieve(org, id)
-            if (!session.error) {
-              const queue = await client.delivery.dispatch.list(
-                org,
-                session.data.runId,
-                id
-              )
-              if (!queue.error)
-                dispatch = {
-                  queued: queue.data.filter((item) => item.state === 'queued')
-                    .length,
-                  running: queue.data.filter((item) => item.state === 'running')
-                    .length,
-                  blocked: queue.data
-                    .filter((item) => item.state === 'blocked')
-                    .map((item) => ({
-                      itemId: item.id,
-                      issueId: item.issueId,
-                      summary: item.previousSummary,
-                    })),
-                }
-            }
-          } catch {
-            /* Child status remains usable if queue access is unavailable. */
-          }
-          return toolSuccess('Direct child status.', {
-            children: result.data,
-            ...(dispatch ? { dispatch } : { dispatchUnavailable: true }),
-          })
-        }
         if (name === 'session_start') {
           if (
             config.principal &&
@@ -321,7 +310,7 @@ export function registerAgentSessionTools(
                 : {}),
               issueKey: a.issue,
               goalId: a.goal,
-              parentSessionId: a.parent,
+              ...(a.parent ? { parent: { sessionId: a.parent } } : {}),
               identity: {
                 harness:
                   a.parent && a.harness
@@ -375,7 +364,7 @@ export function registerAgentSessionTools(
                 url,
                 a.parent
                   ? brief
-                  : 'Pre-create worker sessions with parent only without native hooks or a launcher. Launch other harnesses through eight76 agent run; it creates the child.',
+                  : 'To give another agent work, use delegate or launch it with the Brief id in its prompt.',
                 ...(identityWarning ? [identityWarning] : []),
                 `next: keep using your own todo tool; send plan progress with session_update${guidance}`,
               ].join('\n'),

@@ -63,7 +63,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 194 tools', async () => {
+  it('builds server with instructions and registers all 204 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -75,24 +75,20 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(203)
+    expect(toolsRes.tools.length).toBe(196)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
+        'runtime_capabilities_get',
+        'delegate',
+        'delegation_status',
+        'delegation_wait',
+        'delegation_cancel',
         'access_request',
         'access_request_get',
         'access_grant',
-        'orchestration_status',
-        'delegation_prepare',
-        'delegation_bind',
-        'delegation_runtime_update',
-        'worker_delegate',
-        'dispatch_enqueue',
-        'dispatch_list',
-        'dispatch_retry',
-        'dispatch_start',
-        'dispatch_config',
         'agent_routing_get',
         'agent_routing_config',
+        'route_health_list',
         'run_workflow_apply',
         'execution_report_promote',
         'session_start',
@@ -113,9 +109,6 @@ describe('server', () => {
         'execution_timeline_get',
         'execution_turns_list',
         'execution_create',
-        'execution_delegate',
-        'delegation_token_create',
-        'delegation_token_revoke',
         'execution_report',
         'execution_report_get',
         'execution_report_submit',
@@ -303,6 +296,10 @@ describe('server', () => {
       'access_request',
       'access_request_get',
       'brief_context',
+      'delegate',
+      'delegation_cancel',
+      'delegation_status',
+      'delegation_wait',
       'docs_check',
       'execution_report_get',
       'execution_report_submit',
@@ -382,7 +379,6 @@ describe('server', () => {
       'run_steps_get',
       'briefs_list',
       'briefs_get',
-      'brief_context',
       'decisions_list',
       'decisions_get',
       'acceptance_criteria_list',
@@ -404,6 +400,13 @@ describe('server', () => {
         name.startsWith('github_')
       )
     }
+
+    const briefContext = toolMap.get('brief_context')
+    expect(briefContext?.annotations).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+    })
 
     const creationTools = [
       'project_create',
@@ -502,8 +505,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(203)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(203)
+    expect(toolsRes.tools.length).toBe(196)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(196)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
@@ -567,7 +570,7 @@ describe('server', () => {
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    expect(buildServerInstructions()).toContain('optional guidance')
+    expect(buildServerInstructions()).toContain('876 never blocks your work')
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)

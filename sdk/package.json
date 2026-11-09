@@ -10,6 +10,18 @@
   },
   "sideEffects": false,
   "exports": {
+    "./agent-daemon": {
+      "projects-source": "./src/agent-daemon/index.ts",
+      "types": "./dist/agent-daemon/index.d.ts",
+      "import": "./dist/agent-daemon/index.js",
+      "default": "./dist/agent-daemon/index.js"
+    },
+    "./agent-lineage": {
+      "projects-source": "./src/agent-lineage.ts",
+      "types": "./dist/agent-lineage.d.ts",
+      "import": "./dist/agent-lineage.js",
+      "default": "./dist/agent-lineage.js"
+    },
     "./agent-configuration": {
       "projects-source": "./src/agent-configuration.ts",
       "types": "./dist/agent-configuration.d.ts",
@@ -27,6 +39,12 @@
       "types": "./dist/agent-end-reason.d.ts",
       "import": "./dist/agent-end-reason.js",
       "default": "./dist/agent-end-reason.js"
+    },
+    "./agent-tools/build-provenance": {
+      "projects-source": "./src/agent-tools/build-provenance.ts",
+      "types": "./dist/agent-tools/build-provenance.d.ts",
+      "import": "./dist/agent-tools/build-provenance.js",
+      "default": "./dist/agent-tools/build-provenance.js"
     },
     "./agent-session-state": {
       "projects-source": "./src/agent-session-state.ts",
@@ -141,6 +159,24 @@
       "types": "./dist/contracts.d.ts",
       "import": "./dist/contracts.js",
       "default": "./dist/contracts.js"
+    },
+    "./delegations": {
+      "projects-source": "./src/delegations.ts",
+      "types": "./dist/delegations.d.ts",
+      "import": "./dist/delegations.js",
+      "default": "./dist/delegations.js"
+    },
+    "./route-health": {
+      "projects-source": "./src/route-health.ts",
+      "types": "./dist/route-health.d.ts",
+      "import": "./dist/route-health.js",
+      "default": "./dist/route-health.js"
+    },
+    "./notices": {
+      "projects-source": "./src/notices.ts",
+      "types": "./dist/notices.d.ts",
+      "import": "./dist/notices.js",
+      "default": "./dist/notices.js"
     },
     "./runtime/display-state": {
       "projects-source": "./src/runtime/display-state.ts",
@@ -321,6 +357,12 @@
       "types": "./dist/delivery-brief.d.ts",
       "import": "./dist/delivery-brief.js",
       "default": "./dist/delivery-brief.js"
+    },
+    "./delivery-capabilities": {
+      "projects-source": "./src/delivery-capabilities.ts",
+      "types": "./dist/delivery-capabilities.d.ts",
+      "import": "./dist/delivery-capabilities.js",
+      "default": "./dist/delivery-capabilities.js"
     },
     "./delivery-catalog": {
       "projects-source": "./src/delivery-catalog.ts",

@@ -17,6 +17,7 @@ import {
 } from '../../platform/timestamps.js'
 import { resolveEnabledTenant } from '../delivery/delivery.service.js'
 import { ensurePolicy } from '../delivery/delivery.policy-repository.js'
+import { providers } from '../../providers/index.js'
 import * as projects from '../projects/index.js'
 import * as repository from './agent-capture.repository.js'
 import { SOURCE_APP_ID, storage } from './agent-capture.storage.js'
@@ -377,6 +378,18 @@ export async function initializeCapture(
     }
   }
 
+  if (input.kind === 'transcript') {
+    const capabilities =
+      await providers.runtimeFeatures.getCapabilities(organizationId)
+    if (!capabilities.transcriptUpload) {
+      return failure(
+        getError('projects/capability-unavailable', {
+          params: { capability: 'Session transcript upload' },
+        })
+      )
+    }
+  }
+
   if (mode === 'raw-restricted') {
     if (input.kind === 'transcript') {
       const row = previous
@@ -664,6 +677,18 @@ export async function finalizeCapture(
         description: 'The requested capture does not exist.',
       })
     )
+
+  if (transcript) {
+    const capabilities =
+      await providers.runtimeFeatures.getCapabilities(organizationId)
+    if (!capabilities.transcriptUpload) {
+      return failure(
+        getError('projects/capability-unavailable', {
+          params: { capability: 'Session transcript upload' },
+        })
+      )
+    }
+  }
 
   if (
     record.captureStatus === 'captured' ||

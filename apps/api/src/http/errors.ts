@@ -7,16 +7,6 @@ export const PROJECTS_ERRORS = {
       'This client is older than the Projects API supports. Update it and restart the harness.',
     httpStatus: 426 as HttpStatusCode,
   },
-  'projects/delegation-mcp-unavailable': {
-    message:
-      'MCP_UNAVAILABLE: the selected host cannot deliver Projects credentials.',
-    httpStatus: 422 as HttpStatusCode,
-  },
-  'agent-sessions/unfinished-dispatch': {
-    message:
-      'Resolve queued, running, or blocked dispatch items before completing this session.',
-    httpStatus: 409 as HttpStatusCode,
-  },
   'agent-sessions/unfinished-children': {
     message: 'Unfinished child executions require acknowledgement.',
     httpStatus: 409 as HttpStatusCode,
@@ -384,6 +374,10 @@ export const PROJECTS_ERRORS = {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/execution-parent-not-found': {
+    message: 'The parent execution could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/harness-session-not-found': {
     message: 'The harness session could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -450,9 +444,29 @@ export const PROJECTS_ERRORS = {
       'The accepting execution must be a different execution in the same run.',
     httpStatus: 422 as HttpStatusCode,
   },
-  'projects/execution-parent-run-mismatch': {
-    message: 'Parent and child executions must belong to the same run.',
+  'projects/execution-brief-run-mismatch': {
+    message:
+      "Brief {briefKey} belongs to Run {briefRunId}, not Run {runId}. Omit runId to use the Brief's Run.",
     httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/runtime-status-terminal': {
+    message:
+      'Execution {executionId} already ended as {status}; its process status cannot change.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-attempt-conflict': {
+    message:
+      'This session is already working on Brief {currentBriefKey}, so it cannot join Brief {briefKey}. Finish the current Brief first, or start a separate worker.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/brief-closed': {
+    message:
+      'Brief {briefKey} is closed. Create a new Brief if the assignment changed, or reopen this one.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/capability-unavailable': {
+    message: '{capability} is not available in this edition of 876 Projects.',
+    httpStatus: 403 as HttpStatusCode,
   },
   'projects/execution-parent-cycle': {
     message: 'Execution parent relationships cannot contain cycles.',
@@ -1511,6 +1525,8 @@ export type ProjectsError = {
 }
 
 export type ErrorOptions = {
+  message?: string
+  params?: Record<string, string | number>
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
@@ -1522,9 +1538,15 @@ export function getError(
   options?: ErrorOptions
 ): ProjectsError {
   const definition = PROJECTS_ERRORS[code]
+  let message: string = options?.message ?? definition.message
+  if (options?.params) {
+    for (const [key, value] of Object.entries(options.params)) {
+      message = message.replaceAll(`{${key}}`, String(value))
+    }
+  }
   return {
     code,
-    message: definition.message,
+    message,
     httpStatus: definition.httpStatus,
     ...(options?.param ? { param: options.param } : {}),
     ...(options?.description ? { description: options.description } : {}),

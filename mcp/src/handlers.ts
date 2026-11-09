@@ -17,7 +17,18 @@ import {
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
 import { delimitUntrusted } from './coordination-tools.js'
-import { withSessionActivity } from './agent-session-tools.js'
+import {
+  withSessionActivity,
+  getCurrentSession,
+  setCurrentSession,
+  getCurrentPidEntry,
+  getCurrentPidHomeDir,
+} from './agent-session-tools.js'
+import {
+  resolveLineage,
+  parentInput,
+  updatePidEntry,
+} from '@876/projects/agent-lineage'
 import { discoverProjectIdentity } from './project-identity-discovery.js'
 import { z } from 'zod'
 
@@ -34,17 +45,13 @@ import {
   truncationReasonLabel,
 } from './continuation.js'
 import { collectGoalMembers } from './goal-members.js'
-import {
-  MAX_DELEGATION_DEPTH,
-  ROLE_CAPABILITIES,
-} from '@876/projects/agent-authority'
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 
 import { hasWriteScope, PROJECTS_WRITE_SCOPE, type Config } from './config.js'
 import {
   callerIdentityError,
   effectiveCallerExecutionId,
   effectiveAuthorityRole,
-  notOwnParentError,
   requireReadCapability,
   requireWriteCapability,
   requireExecutionWrite,
@@ -65,6 +72,7 @@ import {
   formatCustomRecord,
   formatExecution,
   formatExecutionReport,
+  formatExecutionReportLine,
   formatExecutionReportList,
   formatCustomRecordList,
   formatCycle,
@@ -187,10 +195,7 @@ import {
   decisionsUpdateSchema,
   executionContextSchema,
   executionCreateSchema,
-  executionDelegateSchema,
   executionUpdateSchema,
-  delegationTokenCreateSchema,
-  delegationTokenRevokeSchema,
   aiCatalogAttributionResolveSchema,
   aiCatalogHarnessGetSchema,
   aiCatalogHarnessesListSchema,
@@ -1771,9 +1776,7 @@ export async function handleCyclesList(
     ...(parsed.data.projectId !== undefined
       ? { projectId: parsed.data.projectId }
       : {}),
-    ...(parsed.data.teamId !== undefined
-      ? { teamId: parsed.data.teamId }
-      : {}),
+    ...(parsed.data.teamId !== undefined ? { teamId: parsed.data.teamId } : {}),
     ...(parsed.data.current
       ? { status: 'active' as const }
       : parsed.data.status !== undefined
@@ -3038,12 +3041,56 @@ export async function handleBriefContext(
 ): Promise<ToolResult> {
   const parsed = briefContextSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
+  let warning = ''
+  let attempt: number | undefined
+  try {
+    const entry = getCurrentPidEntry()
+    const pidHome = getCurrentPidHomeDir()
+    const lineage = await resolveLineage({
+      env: process.env,
+      homeDir: pidHome,
+      selfNativeRef: entry?.nativeRef,
+      selfHarnessPid: entry?.pid,
+    })
+    const joined = await client.delivery.briefs.attempt(
+      config.organizationId,
+      parsed.data.brief,
+      {
+        sessionId: config.principal?.grant.executionId ?? getCurrentSession(),
+        ...(entry ? { nativeRef: entry.nativeRef } : {}),
+        ...(lineage.kind === 'parent'
+          ? { parent: parentInput(lineage.parent) }
+          : {}),
+      }
+    )
+    if (joined.error) throw new Error(joined.error.message)
+    const id = joined.data.execution.id
+    setCurrentSession(id)
+    attempt = joined.data.attempt
+    if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
+    // Best effort: a session without a process record yet cannot be marked
+    // connected, and that never makes the join itself fail.
+    await client.delivery.delegation
+      .runtimeUpdate(config.organizationId, id, { runtimeStatus: 'connected' })
+      .catch(() => undefined)
+  } catch {
+    warning =
+      '\nWarning: 876 could not complete the Brief join; assignment context is still available.'
+  }
   const result = await client.delivery.briefs.context(
     config.organizationId,
     parsed.data.brief
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(result.data.markdown, { briefContext: result.data })
+  const markdown =
+    warning && result.data.markdown.length + warning.length > 12000
+      ? `${result.data.markdown.slice(0, 12000 - warning.length)}${warning}`
+      : `${result.data.markdown}${warning}`
+  return toolSuccess(markdown, {
+    briefContext: result.data,
+    ...(attempt !== undefined ? { attempt } : {}),
+    attempts: result.data.attempts ?? [],
+  })
 }
 
 export async function handleDecisionsList(
@@ -3172,73 +3219,6 @@ export async function handleExecutionCreate(
   })
 }
 
-export async function handleExecutionDelegate(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = executionDelegateSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  // Constrained delegation: the caller may only parent children to itself,
-  // inside its own run and delegation depth. Orchestrators placing
-  // arbitrary executions use execution_create instead.
-  const caller = effectiveCallerExecutionId(config)
-  if (caller === null) return callerIdentityError()
-  const { parentExecutionId, role, ...input } = parsed.data
-  if (parentExecutionId !== caller) return notOwnParentError()
-  const parent = await client.delivery.executions.retrieve(
-    config.organizationId,
-    caller
-  )
-  if (parent.error !== null) return toolError(parent.error)
-  const childDepth = parent.data.delegationDepth + 1
-  if (childDepth > MAX_DELEGATION_DEPTH)
-    return toolError({
-      code: 'projects/execution-max-depth',
-      message: `Delegating from depth ${parent.data.delegationDepth} would exceed the maximum delegation depth of ${MAX_DELEGATION_DEPTH}.`,
-    })
-  const delegateAuthz = requireWriteCapability(config, 'execution.delegate', {
-    executionId: caller,
-    runId: parent.data.runId,
-  })
-  if (delegateAuthz) return delegateAuthz
-  // The child scope is subset of the grant: assigned step/brief must belong
-  // to the granted run.
-  if (input.stepId) {
-    const step = await client.delivery.steps.retrieve(
-      config.organizationId,
-      input.stepId
-    )
-    if (step.error !== null) return toolError(step.error)
-    const stepAuthz = requireWriteCapability(config, 'execution.delegate', {
-      executionId: caller,
-      runId: step.data.runId,
-    })
-    if (stepAuthz) return stepAuthz
-  }
-  if (input.briefId) {
-    const brief = await client.delivery.briefs.retrieve(
-      config.organizationId,
-      input.briefId
-    )
-    if (brief.error !== null) return toolError(brief.error)
-    const briefAuthz = requireWriteCapability(config, 'execution.delegate', {
-      executionId: caller,
-      runId: brief.data.runId,
-    })
-    if (briefAuthz) return briefAuthz
-  }
-  const result = await client.delivery.executions.create(
-    config.organizationId,
-    parent.data.runId,
-    { ...input, parentExecutionId: caller, role }
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatExecution(result.data), {
-    execution: result.data,
-  })
-}
-
 export async function handleExecutionContext(
   client: ProjectsOperatorClient,
   config: Config,
@@ -3329,59 +3309,6 @@ export async function handleExecutionContext(
     `Capabilities: ${context.allowedCapabilities.length} granted`,
   ]
   return toolSuccess(lines.join('\n'), { context })
-}
-
-export async function handleDelegationTokenCreate(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = delegationTokenCreateSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const { execution, ...input } = parsed.data
-  const resolved = await client.delivery.executions.retrieve(
-    config.organizationId,
-    execution
-  )
-  if (resolved.error !== null) return toolError(resolved.error)
-  // Minting new authority is orchestrator-only: workers hold
-  // execution.delegate for child creation but never execution.manage, so
-  // even self-targeted issuance denies for credentialed workers.
-  const issueAuthz = requireWriteCapability(config, 'execution.manage', {
-    executionId: resolved.data.id,
-    runId: resolved.data.runId,
-  })
-  if (issueAuthz) return issueAuthz
-  const result = await client.delivery.delegation.issue(
-    config.organizationId,
-    resolved.data.id,
-    input
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(
-    `Delegation token ${result.data.id} issued for execution ${result.data.executionId}; expires at ${result.data.expiresAt}. Raw token (shown once, never stored): ${result.data.token}`,
-    { token: result.data }
-  )
-}
-
-export async function handleDelegationTokenRevoke(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const parsed = delegationTokenRevokeSchema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const revokeAuthz = requireWriteCapability(config, 'execution.manage')
-  if (revokeAuthz) return revokeAuthz
-  const result = await client.delivery.delegation.revoke(
-    config.organizationId,
-    parsed.data.tokenId
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(
-    `Delegation token ${parsed.data.tokenId} revoked: ${result.data.revoked}.`,
-    { revoked: result.data.revoked }
-  )
 }
 
 export async function handleExecutionUpdate(
@@ -3634,7 +3561,7 @@ export async function handleExecutionReportSubmit(
     )
   )
   if (created.error !== null) return toolError(created.error)
-  return toolSuccess(formatExecutionReport(created.data), {
+  return toolSuccess(formatExecutionReportLine(created.data), {
     report: created.data,
   })
 }

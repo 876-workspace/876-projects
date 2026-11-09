@@ -27,7 +27,7 @@ it('reads and updates organization routing policy through the Projects API', asy
   ).toEqual({ codex: 'native-model' })
   expect(
     (await client.agentConfiguration.updateRouting('org', policy)).data
-  ).toEqual(policy)
+  ).toEqual({ ...policy, profilesByRole: {} })
   expect(String(fetch.mock.calls[0]?.[0])).toContain(
     '/organizations/org/agent-routing'
   )

@@ -22,6 +22,25 @@ export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
 export type AgentSessionState = 'active' | 'idle' | 'stalled' | 'ended'
 export const AGENT_SESSION_ACTIVE_MS = 2 * 60_000
 export const AGENT_SESSION_IDLE_MS = 15 * 60_000
+export const AGENT_PROCESS_STALE_MS = 180_000
+export const AGENT_PROCESS_LOST_MS = 600_000
+export const RUNTIME_STATUSES = [
+  'pending',
+  'starting',
+  'connected',
+  'running',
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+] as const
+export type RuntimeStatus = (typeof RUNTIME_STATUSES)[number]
+export const EXECUTION_RUNTIME_STATUSES = RUNTIME_STATUSES
+export type ExecutionRuntimeStatus = RuntimeStatus
+export const RUNTIME_AUTHORITIES = ['projects', 'external', 'observed'] as const
+export type RuntimeAuthority = (typeof RUNTIME_AUTHORITIES)[number]
+export const EXECUTION_RUNTIME_AUTHORITIES = RUNTIME_AUTHORITIES
+export type ExecutionRuntimeAuthority = RuntimeAuthority
 export type AgentIdentitySource = 'observed' | 'reported'
 export type AgentSessionTaskStatus =
   'pending' | 'in_progress' | 'done' | 'skipped'
@@ -96,7 +115,15 @@ export interface AgentSession {
     provider: string
     authority: string
     accessMode: string | null
+    /** Daemon-written facts such as `resume` and `transcriptPath`. */
+    metadata?: Record<string, unknown> | null
   } | null
+  processStatus?: RuntimeStatus | null
+  processHeartbeatAt?: string | null
+  processAuthority?: RuntimeAuthority | null
+  briefId?: string | null
+  attempt?: number | null
+  nativeRef?: string | null
   taskCounts: { total: number; done: number }
   currentTask: string | null
   tasks?: AgentSessionTask[]
@@ -144,20 +171,55 @@ export function isFailedLaunch(input: {
   )
 }
 
-/** Pure; used by API and UI. ended if outcome/finishedAt; else by lastActivityAt age. */
+const TERMINAL_RUNTIME_STATUSES: readonly RuntimeStatus[] = [
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+]
+const LIVE_RUNTIME_STATUSES: readonly RuntimeStatus[] = [
+  'starting',
+  'connected',
+  'running',
+]
+
+/** Pure; used by API and UI. ended if outcome/finishedAt or terminal process; else by process heartbeat and lastActivityAt age. */
 export function agentSessionState(
   input: {
     endedAt: string | null
     lastActivityAt: string | null
     startedAt: string
+    process?: { status: RuntimeStatus; heartbeatAt: string | null } | null
   },
   now = Date.now()
 ): AgentSessionState {
   if (input.endedAt) return 'ended'
+  const process = input.process
+  if (process && TERMINAL_RUNTIME_STATUSES.includes(process.status))
+    return 'ended'
   const age = now - Date.parse(input.lastActivityAt ?? input.startedAt)
+  if (
+    process &&
+    LIVE_RUNTIME_STATUSES.includes(process.status) &&
+    process.heartbeatAt !== null &&
+    now - Date.parse(process.heartbeatAt) < AGENT_PROCESS_STALE_MS
+  ) {
+    return age < AGENT_SESSION_ACTIVE_MS ? 'active' : 'idle'
+  }
+  // A process the owner watches but no longer confirms is not trusted as live,
+  // however recent the last tool activity was.
+  if (
+    process &&
+    LIVE_RUNTIME_STATUSES.includes(process.status) &&
+    process.heartbeatAt !== null
+  )
+    return 'stalled'
   if (age < AGENT_SESSION_ACTIVE_MS) return 'active'
   return age < AGENT_SESSION_IDLE_MS ? 'idle' : 'stalled'
 }
+
+export type AgentSessionParentInput =
+  { sessionId: string } | { nativeRef: string }
 
 export interface StartAgentSessionInput {
   title: string // ≤ 200 chars
@@ -167,7 +229,9 @@ export interface StartAgentSessionInput {
   projectKey?: string // either; required for a root session
   issueKey?: string // ONLY when the user explicitly names existing work; otherwise a new Issue is always created
   goalId?: string // goal id; links the new Issue
-  parentSessionId?: string // child session: no new Issue/Run; nests under parent
+  parent?: AgentSessionParentInput // child session: nests under parent
+  nativeRef?: string // <harness>:<nativeSessionId>[#<agentId>]
+  briefId?: string // starts child as an attempt on this Brief
   summary?: string // optional Issue description lead
   identity?: {
     harness?: string

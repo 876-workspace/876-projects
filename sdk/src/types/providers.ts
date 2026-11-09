@@ -10,6 +10,7 @@ import type { StorageOperations } from '../host-contracts/storage.js'
 import type { TimeOperations } from '../host-contracts/time.js'
 import type { WorkOperations } from '../host-contracts/work.js'
 import type { WorkspaceOperations } from '../host-contracts/workspace.js'
+import type { RuntimeCapabilities } from '../delivery-capabilities.js'
 
 export interface TeamEntitlements {
   maxTeams: number | null
@@ -243,4 +244,9 @@ export interface TimeProvider {
     actorUserId?: string
     requestId?: string
   }): TimeOperations
+}
+
+/** Runtime features and capabilities advertised by this Projects edition. */
+export interface RuntimeFeaturesProvider {
+  getCapabilities(organizationId: string): Promise<RuntimeCapabilities>
 }

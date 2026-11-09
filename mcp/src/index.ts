@@ -1,6 +1,6 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
-import { mcpClientIdentity } from './build-info.js'
+import { mcpClientIdentity, mcpStaleBuildWarning } from './build-info.js'
 import { loadConfig } from './config.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
 import {
@@ -38,6 +38,9 @@ async function main() {
   console.error(
     `876 Projects MCP server running on stdio (MCP 2026-07-28 + legacy), revision ${identity.revision}, client contract ${identity.contract}`
   )
+
+  const staleBuild = mcpStaleBuildWarning()
+  if (staleBuild) console.error(staleBuild)
 
   const shutdown = async () => {
     try {

@@ -16,6 +16,13 @@ export const HOOK_HARNESSES: HookHarness[] = [
 
 export type HookEvent =
   | {
+      kind: 'delegate-launch'
+      nativeId: string
+      payload: unknown
+      toolUseId: string
+      description?: string
+    }
+  | {
       kind: 'session-start'
       nativeId: string
       source?: string
@@ -37,6 +44,15 @@ export type HookEvent =
       role?: string
       agentId?: string
       transcriptPath?: string
+      /** Set for a `Stop` event; true when a Stop hook already continued this turn. */
+      stop?: { hookActive: boolean }
+    }
+  | {
+      /** Notice-only PostToolUse/AfterTool entry: no bookkeeping, just notices. */
+      kind: 'notices'
+      nativeId: string
+      toolName: string
+      agentId?: string
     }
   | {
       kind: 'tool'
@@ -172,8 +188,21 @@ export function normalizeHookPayload(
             effort,
             agentId: str(p.agent_id),
             ...(transcriptPath ? { transcriptPath } : {}),
+            stop: { hookActive: p.stop_hook_active === true },
           }
         : { kind: 'ignore' }
+    case 'posttoolusenotices':
+    case 'aftertoolnotices': {
+      const toolName = str(p.tool_name) ?? str(p.toolName) ?? str(p.tool)
+      return toolName
+        ? {
+            kind: 'notices',
+            nativeId,
+            toolName,
+            agentId: str(p.agent_id) ?? str(p.agentId),
+          }
+        : { kind: 'ignore' }
+    }
     case 'posttooluse': {
       const toolName = str(p.tool_name) ?? str(p.toolName) ?? str(p.tool)
       if (!toolName) return { kind: 'ignore' }
@@ -198,6 +227,14 @@ export function normalizeHookPayload(
       // alias. The prompt is deliberately not read.
       const toolName = str(p.tool_name)
       const toolUseId = str(p.tool_use_id)
+      if (harness === 'claude-code' && toolName === 'Bash' && toolUseId)
+        return {
+          kind: 'delegate-launch',
+          nativeId,
+          payload,
+          toolUseId,
+          description: str(rec(p.tool_input).description),
+        }
       if (!toolName || !toolUseId || !isAgentTool(toolName))
         return { kind: 'ignore' }
       const input = rec(p.tool_input)
@@ -392,6 +429,11 @@ export function applyTaskTool(
 /** True when the tool is the 876 `session_start` MCP tool. */
 export function isSessionStartTool(toolName: string): boolean {
   return /(^|__|\.|:|-|_)session_start$/.test(toolName) && /876/.test(toolName)
+}
+
+/** True when the tool is the 876 `delegate` MCP tool. */
+export function isDelegateTool(toolName: string): boolean {
+  return /(^|__|\.|:|-|_)delegate$/.test(toolName) && /876/.test(toolName)
 }
 
 /** Find a structured `sessionId` in an MCP tool response of any common shape. */

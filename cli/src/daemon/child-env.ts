@@ -1,0 +1,64 @@
+/** Orchestrator-side secrets that must never reach a child environment. */
+export const STRIPPED_ORCHESTRATOR_VARS = [
+  'API_876_SECRET_KEY',
+  'PROJECTS_INTERNAL_KEY',
+] as const
+
+/** Child-scoped vars the launcher owns; stale values are never inherited. */
+export const CHILD_SCOPED_VARS = [
+  'PROJECTS_DELEGATION_TOKEN',
+  'PROJECTS_EXECUTION_ID',
+  'PROJECTS_RUN_ID',
+  'PROJECTS_ISSUE_ID',
+  'PROJECTS_BRIEF_ID',
+  'PROJECTS_CALLER_EXECUTION_ID',
+  'PROJECTS_WORKER_PROJECT_ID',
+  'PROJECTS_WORKER_RUN_ID',
+  'PROJECTS_WORKER_ISSUE_IDS',
+  'PROJECTS_HARNESS_SESSION_ID',
+  'PROJECTS_EXTERNAL_SESSION_ID',
+  'PROJECTS_OBSERVER_ID',
+  'PROJECTS_OBSERVER_CREDENTIAL',
+  'PROJECTS_SCOPES',
+  'CODEX_SESSION_ID',
+  'CODEX_THREAD_ID',
+] as const
+
+/**
+ * Telemetry vars the launcher manages: never inherited from the
+ * orchestrator environment (no silent endpoint/credential reuse), but
+ * overridable via --env as a diagnostics escape hatch.
+ */
+export const MANAGED_TELEMETRY_VARS = [
+  'OTEL_EXPORTER_OTLP_LOGS_ENDPOINT',
+  'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT',
+  'OTEL_EXPORTER_OTLP_HEADERS',
+] as const
+
+const RESERVED_CHILD_VARS = new Set<string>([
+  ...CHILD_SCOPED_VARS,
+  ...STRIPPED_ORCHESTRATOR_VARS,
+])
+
+export function buildChildEnv(
+  base: Record<string, string | undefined>,
+  injection: Record<string, string>,
+  extra: Record<string, string> = {}
+): { env: Record<string, string>; error: string | null } {
+  for (const key of Object.keys(extra)) {
+    if (RESERVED_CHILD_VARS.has(key))
+      return { env: {}, error: `--env must not override reserved ${key}` }
+  }
+  const env: Record<string, string> = {}
+  for (const [key, value] of Object.entries(base)) {
+    if (value === undefined) continue
+    if (
+      (STRIPPED_ORCHESTRATOR_VARS as readonly string[]).includes(key) ||
+      (CHILD_SCOPED_VARS as readonly string[]).includes(key) ||
+      (MANAGED_TELEMETRY_VARS as readonly string[]).includes(key)
+    )
+      continue
+    env[key] = value
+  }
+  return { env: { ...env, ...injection, ...extra }, error: null }
+}
