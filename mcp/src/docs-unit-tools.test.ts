@@ -9,6 +9,7 @@ import {
   docsPathHash,
   docsManifestFiles,
   docsUnitsBatchId,
+  formatDocsCheck,
   registerDocsUnitTools,
 } from './docs-unit-tools.js'
 import { config, createClient } from './handlers.test-fixtures.js'
@@ -111,6 +112,8 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     owners: [],
     requirements: [],
     rejected: [],
+    decisions: [],
+    staleFromDecisions: [],
   }
   const check = vi
     .spyOn(client.docs, 'checkUnits')
@@ -223,6 +226,8 @@ it('passes noImpact and the explicit run, and renders open requirements compactl
         req('c', 'no-impact', 'informational'),
       ],
       rejected: [{ path: 'x.ts', message: 'Reason too generic' }],
+      decisions: [],
+      staleFromDecisions: [],
     },
     error: null,
   } as never)
@@ -244,4 +249,51 @@ it('passes noImpact and the explicit run, and renders open requirements compactl
   expect(text).toContain('rejected x.ts: Reason too generic')
   expect(text).toContain('TEMPLATE-ENDPOINT')
   expect(text).not.toContain('TEMPLATE-MODULE')
+})
+
+it('formats governing decisions and stale pages according to §13', () => {
+  const profile = {
+    containers: [],
+    classifiedAt: '2026-10-24T00:00:00Z',
+    detectorVersion: '2',
+  }
+  const data = {
+    profile,
+    repoWrites: false,
+    covered: [],
+    missing: [],
+    templates: {},
+    owners: [],
+    requirements: [],
+    rejected: [],
+    decisions: [
+      {
+        path: 'src/server.ts',
+        decisions: [
+          {
+            id: 'dec_1',
+            displayId: 'D03',
+            planKey: 'P01',
+            title: 'Use TypeScript strict mode',
+            status: 'accepted',
+          },
+        ],
+      },
+    ],
+    staleFromDecisions: [
+      {
+        pageId: 'page_456',
+        title: 'Coding Guidelines',
+        decisionIds: ['dec_1'],
+        labels: ['P01/D03 Use TypeScript strict mode [superseded]'],
+      },
+    ],
+  }
+  const text = formatDocsCheck(data)
+  expect(text).toContain(
+    'Decisions for src/server.ts: P01/D03 Use TypeScript strict mode [accepted]'
+  )
+  expect(text).toContain(
+    'Possibly stale because a Decision changed: Coding Guidelines (page_456). Review it against P01/D03 Use TypeScript strict mode [superseded].'
+  )
 })

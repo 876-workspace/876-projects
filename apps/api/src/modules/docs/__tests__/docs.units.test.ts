@@ -17,8 +17,23 @@ vi.mock('../docs.units.repository.js', () => ({
   writeBatch: vi.fn(),
   anchors: (value: unknown) => value ?? [],
 }))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    docsPage: { findMany: vi.fn(async () => []) },
+    docsRevision: { findUnique: vi.fn(async () => null) },
+  },
+}))
+vi.mock('../../delivery/delivery.attribution.js', () => ({
+  resolveChangeRepository: vi.fn(async () => null),
+}))
+vi.mock('../../delivery/delivery.decision-references.js', () => ({
+  listForTarget: vi.fn(async () => ({ data: [], error: null })),
+}))
 import { DOCS_MESSAGES } from '@876/projects/contracts'
 import * as repository from '../docs.units.repository.js'
+import { prisma } from '../../../db/index.js'
+import { resolveChangeRepository } from '../../delivery/delivery.attribution.js'
+import { listForTarget } from '../../delivery/delivery.decision-references.js'
 import {
   checkUnits,
   missingUnit,
@@ -202,4 +217,142 @@ it('publishes and forwards replay status', async () => {
     .mockResolvedValueOnce({ published: [], replayed: true })
   expect((await writeUnits('o', 'p', input)).data?.replayed).toBe(false)
   expect((await writeUnits('o', 'p', input)).data?.replayed).toBe(true)
+})
+
+it('returns an accepted D03 code-path reference governing a path', async () => {
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: null,
+    repoWrites: false,
+    pages: [],
+  })
+  vi.mocked(resolveChangeRepository).mockResolvedValueOnce({
+    id: 'repo_1',
+  } as never)
+  vi.mocked(listForTarget).mockResolvedValueOnce({
+    data: [
+      {
+        reference: {
+          id: 'ref_1',
+          tenantId: 't',
+          decisionId: 'dec_1',
+          targetType: 'code-path',
+          targetId: 'repo_1:src/core.ts',
+          targetBlockId: '',
+          relation: 'governs',
+          pinnedRevision: null,
+          provenance: 'native',
+          createdByUserId: null,
+          createdByExecutionId: null,
+          createdAt: 1000,
+        },
+        decision: {
+          id: 'dec_1',
+          displayId: 'D03',
+          planKey: 'P01',
+          title: 'Core Architecture',
+          status: 'accepted',
+          updatedAt: 1000,
+        },
+      },
+    ] as never,
+    error: null,
+  })
+
+  const result = await checkUnits('o', 'p', {
+    paths: [{ path: 'src/core.ts' }],
+  })
+
+  expect(result.data?.decisions).toEqual([
+    {
+      path: 'src/core.ts',
+      decisions: [
+        {
+          id: 'dec_1',
+          displayId: 'D03',
+          planKey: 'P01',
+          title: 'Core Architecture',
+          status: 'accepted',
+        },
+      ],
+    },
+  ])
+})
+
+it('lists a doc page with a stale section and a superseded linked Decision', async () => {
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: null,
+    repoWrites: false,
+    pages: [],
+  })
+  vi.mocked(resolveChangeRepository).mockResolvedValueOnce(null)
+  vi.mocked(prisma.docsPage.findMany).mockResolvedValueOnce([
+    {
+      id: 'page_1',
+      title: 'Guide',
+      publishedRevisionId: null,
+      revisions: [],
+      sections: [{ updatedAt: 50n }],
+    },
+  ] as never)
+  vi.mocked(listForTarget).mockResolvedValueOnce({
+    data: [
+      {
+        reference: {
+          id: 'ref_2',
+          tenantId: 't',
+          decisionId: 'dec_2',
+          targetType: 'doc',
+          targetId: 'page_1',
+          targetBlockId: '',
+          relation: 'documents',
+          pinnedRevision: null,
+          provenance: 'native',
+          createdByUserId: null,
+          createdByExecutionId: null,
+          createdAt: 1000,
+        },
+        decision: {
+          id: 'dec_2',
+          displayId: 'D03',
+          planKey: 'P01',
+          title: 'Guide Decision',
+          status: 'superseded',
+          updatedAt: 200,
+        },
+      },
+    ] as never,
+    error: null,
+  })
+
+  const result = await checkUnits('o', 'p', {
+    paths: [],
+  })
+
+  expect(result.data?.staleFromDecisions).toEqual([
+    {
+      pageId: 'page_1',
+      title: 'Guide',
+      decisionIds: ['dec_2'],
+      labels: ['P01/D03 Guide Decision [superseded]'],
+    },
+  ])
+})
+
+it('recovers gracefully with empty arrays when decision lookup fails', async () => {
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: null,
+    repoWrites: false,
+    pages: [],
+  })
+  vi.mocked(resolveChangeRepository).mockRejectedValueOnce(
+    new Error('DB failure')
+  )
+
+  const result = await checkUnits('o', 'p', {
+    paths: [{ path: 'src/file.ts' }],
+  })
+
+  expect(result.error).toBeNull()
+  expect(result.data?.decisions).toEqual([])
+  expect(result.data?.staleFromDecisions).toEqual([])
 })

@@ -56,6 +56,15 @@ export function createSoftwareRouter(): Router {
     [requireInternalKey, requireModules('documentation')],
     controller.detail
   )
+  router.get(
+    [
+      '/:entityRef/decisions',
+      '/entities/:entityId/decisions',
+      '/software/entities/:entityId/decisions',
+    ],
+    [requireInternalKey, requireModules('documentation')],
+    controller.decisions
+  )
   router.post(
     '/:entityRef/review',
     [requireInternalKey, requireModules('documentation')],

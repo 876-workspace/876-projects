@@ -53,4 +53,16 @@ describe('software transport', () => {
       softwareEntityListSchema
     )
   })
+  it('requests entity decisions', async () => {
+    await resource.entityDecisions('org_1', 'entity_1')
+    expect(mock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/software/entities/entity_1/decisions',
+        signal: undefined,
+      },
+      expect.anything()
+    )
+  })
 })

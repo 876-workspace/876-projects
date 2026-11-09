@@ -33,7 +33,7 @@ import {
   type SoftwareBindingReviewInput,
   type SoftwareSeedInput,
 } from '../types/software.js'
-import type { RequestOptions } from '../types.js'
+import { appliedDecisionSchema, type RequestOptions } from '../types.js'
 
 function root(organizationId: string, projectId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}/software-entities`
@@ -157,6 +157,40 @@ export function createSoftwareResource(runtime: Runtime) {
           signal: options.signal,
         },
         softwareEntityDetailSchema
+      )
+    },
+    entityDecisions(
+      organizationId: string,
+      entityIdOrProjectId: string,
+      entityIdOrOptions?: string | RequestOptions,
+      options: RequestOptions = {}
+    ) {
+      let projectId: string | undefined
+      let entityId: string
+      let requestOptions: RequestOptions = options
+
+      if (typeof entityIdOrOptions === 'string') {
+        projectId = entityIdOrProjectId
+        entityId = entityIdOrOptions
+      } else {
+        entityId = entityIdOrProjectId
+        if (entityIdOrOptions && typeof entityIdOrOptions === 'object') {
+          requestOptions = entityIdOrOptions
+        }
+      }
+
+      const path = projectId
+        ? `${root(organizationId, projectId)}/${encodeURIComponent(entityId)}/decisions`
+        : `/v1/organizations/${encodeURIComponent(organizationId)}/software/entities/${encodeURIComponent(entityId)}/decisions`
+
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path,
+          signal: requestOptions.signal,
+        },
+        z.array(appliedDecisionSchema)
       )
     },
     upsert(
