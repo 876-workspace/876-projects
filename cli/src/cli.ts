@@ -48,6 +48,7 @@ import {
   type PreflightResult,
 } from './daemon/preflight.js'
 import { commandGuidance } from './guidance-archive.js'
+import { recordCommitCommand } from './commits.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -330,7 +331,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3|guidance>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3|guidance|commits>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -348,6 +349,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
+  )
+  out.log(
+    "       commits record [<sha>] --run <runId>   Record a commit's files for attribution"
   )
   return 2
 }
@@ -880,6 +884,17 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'commits') {
+    if (command !== 'record') return usage(out)
+    return recordCommitCommand(
+      rest.filter((a): a is string => a !== undefined),
+      {
+        cwd: process.cwd(),
+        api: await resolveDelegationApi(env.homeDir),
+        print: (line: string) => out.log(line),
+      }
     )
   }
   if (group !== 'mcp') return usage(out)

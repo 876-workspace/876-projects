@@ -10,6 +10,7 @@ export type OutboxOp =
   | { kind: 'runtime-update'; body: object }
   | { kind: 'report'; body: object }
   | { kind: 'end-session'; body: object }
+  | { kind: 'changes'; body: object }
 
 export type QueuedOp = OutboxOp & {
   /** Idempotency key: a pending op with the same key is replaced or kept. */

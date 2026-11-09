@@ -105,14 +105,24 @@ export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
       return !result.error
     },
     async deliver(op) {
-      const path =
-        op.kind === 'bind'
-          ? DAEMON_ENDPOINTS.bind(op.executionId)
-          : op.kind === 'runtime-update'
-            ? DAEMON_ENDPOINTS.runtimeUpdate(op.executionId)
-            : op.kind === 'report'
-              ? DAEMON_ENDPOINTS.report(op.executionId)
-              : DAEMON_ENDPOINTS.endSession(op.executionId)
+      let path: string
+      switch (op.kind) {
+        case 'bind':
+          path = DAEMON_ENDPOINTS.bind(op.executionId)
+          break
+        case 'runtime-update':
+          path = DAEMON_ENDPOINTS.runtimeUpdate(op.executionId)
+          break
+        case 'report':
+          path = DAEMON_ENDPOINTS.report(op.executionId)
+          break
+        case 'end-session':
+          path = DAEMON_ENDPOINTS.endSession(op.executionId)
+          break
+        case 'changes':
+          path = DAEMON_ENDPOINTS.changes(op.executionId)
+          break
+      }
       const result = await http.post<{ id?: string }>(
         path,
         op.body,

@@ -227,6 +227,12 @@ MCP registration; adapters translate it into each harness's native format.
 
 Archives the repository's `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, and `.agents/rules/**` / `.agents/skills/**` markdown files in 876 as project-scope guidance mirrored from git `HEAD`. Mirrored guidance is archived for reference and never delivered to agents. Files containing secrets or exceeding 128 KiB are skipped locally.
 
+## Commit attribution
+
+`eight76 commits record [<sha>] --run <runId>`
+
+Records the files a commit touched, so 876 can show which agent changed them.
+
 ## Supported harnesses
 
 Claude Code, Codex, OpenCode, Cline, Antigravity (`agy`).

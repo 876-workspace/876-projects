@@ -22,6 +22,7 @@ import {
   captureBaseline,
   changesSince,
   checkScope,
+  remoteUrl,
   type Changes,
   type ScopeCheck,
 } from './baseline.js'
@@ -642,6 +643,21 @@ export class Engine {
     })
     let reportId = workerReport?.id ?? null
     if (executionId) {
+      if (changes && entry.baseline) {
+        await outbox.enqueue(`changes:${executionId}`, executionId, {
+          kind: 'changes',
+          body: {
+            ...(await remoteUrl(entry.baseline.root).then((url) =>
+              url ? { remoteUrl: url } : {}
+            )),
+            baseRevision: entry.baseline.head,
+            truncated: changes.paths.length > 2000,
+            paths: changes.paths
+              .slice(0, 2000)
+              .map((path) => ({ path, status: 'modified' })),
+          },
+        })
+      }
       if (owesReport && !workerReport) {
         const harness =
           (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
