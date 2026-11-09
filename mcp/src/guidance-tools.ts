@@ -15,6 +15,7 @@ import {
   systemGuidanceSeed,
   type GuidanceResolveInput,
   type GuidanceResolveResult,
+  type GuidanceTargetResult,
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import type { Config } from './config.js'
@@ -129,6 +130,21 @@ export async function resolveAssignmentGuidance(
   }
 }
 
+export function targetLines(
+  targets?: readonly GuidanceTargetResult[] | null
+): string[] {
+  if (!targets || targets.length === 0) return []
+  return targets.map((target) => {
+    const harness = target.input.harness ?? 'any'
+    const model = target.input.model ?? 'any'
+    return target.resolved === null
+      ? `Target ${harness}/${model}: model not in the catalog; no model guidance`
+      : target.guidance.length
+        ? `Target ${harness}/${model}: ${target.guidance.map((g) => g.slug).join(', ')}`
+        : `Target ${harness}/${model}: no model guidance`
+  })
+}
+
 export function registerGuidanceTools(
   server: McpServer,
   client: ProjectsOperatorClient,
@@ -139,7 +155,7 @@ export function registerGuidanceTools(
     'guidance_resolve',
     {
       description:
-        'Resolve required workflow cards before authorized work and at role, topology, resume, verification or reconciliation boundaries. Execution identity selects harness guidance. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures remain visibly degraded and do not block authorized engineering.',
+        "Resolve the guidance and settings that apply to your work: call it at startup and at role, topology, resume, verification or reconciliation boundaries. Your Execution selects harness and model guidance; pass model if you have no Execution. When you plan delegation, pass targets (harness and model of each candidate worker) to get each one's guidance before you write its Brief. No guidance for a target is a normal empty result. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures stay visibly degraded and never block authorized work.",
       inputSchema: guidanceResolveInputSchema,
       outputSchema: guidanceResolveResultSchema,
       annotations: { readOnlyHint: true },
@@ -159,12 +175,14 @@ export function registerGuidanceTools(
         input.mode === 'catalog' || result.required.length === 0
           ? [...result.required, ...result.recommended, ...result.optional]
           : result.required
-      const existingText = listed
+      const cardLines = listed
         .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
         .join('\n')
       const line = settingsLine(result.preferences ?? [], getFeatures())
       return toolSuccess(
-        [line, existingText].filter(Boolean).join('\n'),
+        [line, cardLines, ...targetLines(result.targets)]
+          .filter(Boolean)
+          .join('\n'),
         result
       )
     })

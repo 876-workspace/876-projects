@@ -1398,7 +1398,7 @@ export function registerProjectTools(
     'brief_context',
     {
       description:
-        'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements and earlier attempts) and records you as an attempt on the Brief. Call it first.',
+        'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements, earlier attempts, the report contract and any guidance for your model) and records you as an attempt on the Brief. Call it first.',
       inputSchema: briefContextSchema,
       outputSchema: briefContextOutputSchema,
       annotations: {

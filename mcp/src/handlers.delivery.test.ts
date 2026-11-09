@@ -818,22 +818,24 @@ describe('delivery handlers', () => {
           completedAt: 1700000050,
         },
       ]
-      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
-        data: {
-          object: 'projects.brief-context',
-          issue: mockIssue,
-          run: mockRun,
-          brief: mockBrief,
-          step: mockStep,
-          decisions: [mockDecision],
-          dependencies: [],
-          criteria: [mockCriterion],
-          checks: [mockCheck],
-          attempts: attemptsList,
-          markdown: '# Brief context',
-        },
-        error: null,
-      })
+      const contextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [mockDecision],
+            dependencies: [],
+            criteria: [mockCriterion],
+            checks: [mockCheck],
+            attempts: attemptsList,
+            markdown: '# Brief context',
+          },
+          error: null,
+        })
 
       const joined = await handleBriefContext(client, config, {
         brief: 'impbrf_1',
@@ -842,6 +844,9 @@ describe('delivery handlers', () => {
         sessionId: undefined,
         nativeRef: 'codex:native_1',
         parent: { nativeRef: 'claude-code:parent_sess' },
+      })
+      expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        executionId: 'agex_joined',
       })
       expect(getCurrentSession()).toBe('agex_joined')
       expect(runtimeSpy).toHaveBeenCalledWith('org_test_123', 'agex_joined', {
@@ -863,24 +868,31 @@ describe('delivery handlers', () => {
           message: 'attempt endpoint unavailable',
         },
       } as never)
-      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
-        data: {
-          object: 'projects.brief-context',
-          issue: mockIssue,
-          run: mockRun,
-          brief: mockBrief,
-          step: mockStep,
-          decisions: [mockDecision],
-          dependencies: [],
-          criteria: [mockCriterion],
-          checks: [mockCheck],
-          markdown: 'x'.repeat(12000),
-        },
-        error: null,
-      })
+      const fallbackContextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [mockDecision],
+            dependencies: [],
+            criteria: [mockCriterion],
+            checks: [mockCheck],
+            markdown: 'x'.repeat(12000),
+          },
+          error: null,
+        })
       const fallback = await handleBriefContext(client, config, {
         brief: 'impbrf_1',
       })
+      expect(fallbackContextSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {}
+      )
       expect(textOf(fallback)).toContain(
         'Warning: 876 could not complete the Brief join; assignment context is still available.'
       )
@@ -889,6 +901,127 @@ describe('delivery handlers', () => {
       setCurrentPidEntry(null)
       setCurrentSession(undefined)
       await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('handleBriefContext passes { executionId: <joined id> } to briefs.context when the join succeeds, and {} when it fails', async () => {
+    try {
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_custom_joined' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+      const contextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [],
+            dependencies: [],
+            criteria: [],
+            checks: [],
+            attempts: [],
+            markdown: '# Brief context',
+          },
+          error: null,
+        })
+
+      await handleBriefContext(client, config, { brief: 'impbrf_1' })
+      expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        sessionId: undefined,
+      })
+      expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        executionId: 'agex_custom_joined',
+      })
+      expect(getCurrentSession()).toBe('agex_custom_joined')
+
+      // Failure case 1: attempt endpoint returns an error object
+      setCurrentSession(undefined)
+      const errorAttemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: null,
+          error: { code: 'projects/not-found', message: 'attempt failed' },
+        } as never)
+      const fallbackContextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [],
+            dependencies: [],
+            criteria: [],
+            checks: [],
+            attempts: [],
+            markdown: '# Fallback brief context',
+          },
+          error: null,
+        })
+
+      await handleBriefContext(client, config, { brief: 'impbrf_1' })
+      expect(errorAttemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        sessionId: undefined,
+      })
+      expect(fallbackContextSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {}
+      )
+
+      // Failure case 2: attempt rejects with an exception
+      setCurrentSession(undefined)
+      const rejectAttemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockRejectedValueOnce(new Error('network error'))
+      const rejectFallbackContextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [],
+            dependencies: [],
+            criteria: [],
+            checks: [],
+            attempts: [],
+            markdown: '# Reject fallback brief context',
+          },
+          error: null,
+        })
+
+      await handleBriefContext(client, config, { brief: 'impbrf_1' })
+      expect(rejectAttemptSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {
+          sessionId: undefined,
+        }
+      )
+      expect(rejectFallbackContextSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {}
+      )
+    } finally {
+      setCurrentSession(undefined)
+      setCurrentPidEntry(null)
     }
   })
 

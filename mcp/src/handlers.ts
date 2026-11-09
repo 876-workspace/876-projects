@@ -3043,6 +3043,7 @@ export async function handleBriefContext(
   if (!parsed.success) return invalidArguments(parsed.error)
   let warning = ''
   let attempt: number | undefined
+  let executionId: string | undefined
   try {
     const entry = getCurrentPidEntry()
     const pidHome = getCurrentPidHomeDir()
@@ -3065,6 +3066,7 @@ export async function handleBriefContext(
     )
     if (joined.error) throw new Error(joined.error.message)
     const id = joined.data.execution.id
+    executionId = id
     setCurrentSession(id)
     attempt = joined.data.attempt
     if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
@@ -3079,7 +3081,8 @@ export async function handleBriefContext(
   }
   const result = await client.delivery.briefs.context(
     config.organizationId,
-    parsed.data.brief
+    parsed.data.brief,
+    executionId ? { executionId } : {}
   )
   if (result.error !== null) return toolError(result.error)
   const markdown =

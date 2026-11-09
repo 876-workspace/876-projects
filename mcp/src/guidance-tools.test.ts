@@ -10,10 +10,11 @@ import {
   systemGuidanceSeed,
   guidanceArtifactSchema,
   guidanceRevisionSchema,
+  type GuidanceTargetResult,
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import { issueDevelopmentLinksOutputSchema } from './schemas.js'
-import { clearGuidanceCaches } from './guidance-tools.js'
+import { clearGuidanceCaches, targetLines } from './guidance-tools.js'
 
 describe('guidance protocol and populated contracts', () => {
   const directories: string[] = []
@@ -349,5 +350,288 @@ describe('guidance protocol and populated contracts', () => {
       await client.close()
       await server.close()
     }
+  })
+
+  it('appends target lines after card lines in guidance_resolve text output', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-targets', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+    fetchMock.mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [
+              {
+                slug: 'workflows/core',
+                name: 'Core workflow',
+                description: 'Core workflow card',
+                kind: 'guide',
+                guidanceId: 'gdnc_core',
+                revisionId: 'gdrv_core',
+                revision: 1,
+                digest:
+                  'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+                enforcement: 'mandatory',
+                card: {
+                  summary: 'Core workflow summary',
+                  rules: ['Follow instructions'],
+                },
+                scopeType: 'system',
+                scopeId: 'sys',
+                trustTier: 'system',
+                fetchWith: 'guidance_get',
+              },
+            ],
+            recommended: [],
+            optional: [],
+            preferences: [
+              {
+                key: 'planning.repoStorage',
+                value: 'ask',
+                source: 'project',
+                sourceScopeId: 'prj_1',
+                lockedBy: null,
+                revision: 1,
+                enforced: true,
+              },
+            ],
+            targets: [
+              {
+                input: { harness: 'claude', model: 'sonnet' },
+                resolved: {
+                  harnessKey: 'claude',
+                  modelKey: 'sonnet',
+                  modelFamily: 'anthropic',
+                },
+                guidance: [
+                  {
+                    slug: 'guidance/claude',
+                    name: 'Claude Guidance',
+                    description: 'Claude rules',
+                    kind: 'harness-guide',
+                    guidanceId: 'g1',
+                    revisionId: 'r1',
+                    revision: 1,
+                    digest:
+                      'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+                    enforcement: 'recommended',
+                    card: { summary: 'Claude rules', rules: [] },
+                    scopeType: 'system',
+                    scopeId: 'sys',
+                    trustTier: 'system',
+                    fetchWith: 'guidance_get',
+                  },
+                ],
+              },
+              {
+                input: { harness: 'codex', model: 'gpt-5' },
+                resolved: {
+                  harnessKey: 'codex',
+                  modelKey: 'gpt-5',
+                  modelFamily: 'openai',
+                },
+                guidance: [],
+              },
+              {
+                input: { harness: 't3', model: 'unresolved' },
+                resolved: null,
+                guidance: [],
+              },
+            ],
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    )
+    try {
+      const tool = await client.callTool({
+        name: 'guidance_resolve',
+        arguments: {
+          model: 'gemini-3.8-flash-high',
+          targets: [
+            { harness: 'claude', model: 'sonnet' },
+            { harness: 'codex', model: 'gpt-5' },
+            { harness: 't3', model: 'unresolved' },
+          ],
+        },
+      })
+      expect(tool.isError).toBeFalsy()
+      expect(fetchMock).toHaveBeenCalled()
+      const requestBody = JSON.parse(
+        (fetchMock.mock.calls[0][1] as RequestInit).body as string
+      )
+      expect(requestBody.model).toBe('gemini-3.8-flash-high')
+      expect(requestBody.targets).toEqual([
+        { harness: 'claude', model: 'sonnet' },
+        { harness: 'codex', model: 'gpt-5' },
+        { harness: 't3', model: 'unresolved' },
+      ])
+      const text = (tool.content[0] as { text: string }).text
+      expect(text).toBe(
+        'Project settings: plans in repo: ask\n' +
+          'workflows/core (gdrv_core): Core workflow summary\n' +
+          'Target claude/sonnet: guidance/claude\n' +
+          'Target codex/gpt-5: no model guidance\n' +
+          'Target t3/unresolved: model not in the catalog; no model guidance'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+
+  it('registered descriptions equal the guidance/tools.md strings for guidance_resolve and brief_context', async () => {
+    const { client: operator } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'descriptions-test', version: '1' })
+    await client.connect(ct)
+    try {
+      const { tools } = await client.listTools()
+      const guidanceResolveTool = tools.find(
+        (t) => t.name === 'guidance_resolve'
+      )
+      const briefContextTool = tools.find((t) => t.name === 'brief_context')
+
+      expect(guidanceResolveTool).toBeDefined()
+      expect(guidanceResolveTool!.description).toBe(
+        "Resolve the guidance and settings that apply to your work: call it at startup and at role, topology, resume, verification or reconciliation boundaries. Your Execution selects harness and model guidance; pass model if you have no Execution. When you plan delegation, pass targets (harness and model of each candidate worker) to get each one's guidance before you write its Brief. No guidance for a target is a normal empty result. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures stay visibly degraded and never block authorized work."
+      )
+
+      expect(briefContextTool).toBeDefined()
+      expect(briefContextTool!.description).toBe(
+        'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements, earlier attempts, the report contract and any guidance for your model) and records you as an attempt on the Brief. Call it first.'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
+})
+
+describe('targetLines', () => {
+  it('returns the exact three line forms (guidance, none, unresolved), with any for a missing harness or model', () => {
+    const targets: GuidanceTargetResult[] = [
+      // 1. With guidance
+      {
+        input: { harness: 'claude', model: 'claude-sonnet-5-5' },
+        resolved: {
+          harnessKey: 'claude',
+          modelKey: 'claude-sonnet-5-5',
+          modelFamily: 'anthropic',
+        },
+        guidance: [
+          {
+            slug: 'guidance/claude-rules',
+            name: 'Claude Rules',
+            description: 'Rules for Claude',
+            kind: 'harness-guide',
+            guidanceId: 'gdnc_1',
+            revisionId: 'gdrv_1',
+            revision: 1,
+            digest: 'sha256:111',
+            enforcement: 'recommended',
+            card: { summary: 'Claude rules summary', rules: [] },
+            scopeType: 'system',
+            scopeId: 'sys',
+            locked: false,
+            sourceMode: 'projects',
+            sourcePath: null,
+            trustTier: 'system',
+            fetchWith: 'guidance_get',
+          },
+          {
+            slug: 'guidance/second-rule',
+            name: 'Second Rule',
+            description: 'Another rule',
+            kind: 'harness-guide',
+            guidanceId: 'gdnc_2',
+            revisionId: 'gdrv_2',
+            revision: 1,
+            digest: 'sha256:222',
+            enforcement: 'recommended',
+            card: { summary: 'Second rule summary', rules: [] },
+            scopeType: 'system',
+            scopeId: 'sys',
+            locked: false,
+            sourceMode: 'projects',
+            sourcePath: null,
+            trustTier: 'system',
+            fetchWith: 'guidance_get',
+          },
+        ],
+      },
+      // 2. Without guidance
+      {
+        input: { harness: 'codex', model: 'gpt-5' },
+        resolved: {
+          harnessKey: 'codex',
+          modelKey: 'gpt-5',
+          modelFamily: 'openai',
+        },
+        guidance: [],
+      },
+      // 3. Unresolved (model not in catalog)
+      {
+        input: { harness: 't3', model: 'custom-unresolved-model' },
+        resolved: null,
+        guidance: [],
+      },
+      // 4. Missing harness and model (defaults to any/any)
+      {
+        input: {},
+        resolved: {
+          harnessKey: null,
+          modelKey: null,
+          modelFamily: null,
+        },
+        guidance: [],
+      },
+      // 5. Missing harness only
+      {
+        input: { model: 'claude-opus' },
+        resolved: null,
+        guidance: [],
+      },
+      // 6. Missing model only
+      {
+        input: { harness: 'gemini' },
+        resolved: {
+          harnessKey: 'gemini',
+          modelKey: null,
+          modelFamily: 'google',
+        },
+        guidance: [],
+      },
+    ]
+
+    const lines = targetLines(targets)
+    expect(lines).toEqual([
+      'Target claude/claude-sonnet-5-5: guidance/claude-rules, guidance/second-rule',
+      'Target codex/gpt-5: no model guidance',
+      'Target t3/custom-unresolved-model: model not in the catalog; no model guidance',
+      'Target any/any: no model guidance',
+      'Target any/claude-opus: model not in the catalog; no model guidance',
+      'Target gemini/any: no model guidance',
+    ])
+  })
+
+  it('returns empty array when targets is empty or null/undefined', () => {
+    expect(targetLines([])).toEqual([])
+    expect(targetLines(undefined)).toEqual([])
+    expect(targetLines(null)).toEqual([])
   })
 })

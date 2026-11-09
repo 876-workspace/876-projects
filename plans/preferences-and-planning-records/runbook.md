@@ -116,7 +116,7 @@ For every report (the watcher in §6 announces it):
    - small → fix them yourself;
    - non-critical but not small → agy fixer continuation;
    - critical (security, edition boundary, data, wrong contract) → Sonnet subagent continuation.
-5. Record every defect as a finding **before** any fix is delegated. Fixes are delegated to Gemini (any agy account) only against a recorded finding and its required fix; a Sonnet subagent takes a fix only for a critical finding. Append to the report:
+5. **One review only**: the orchestrator reviews once. Do not run a second review pass by another model. Record every defect as a finding **before** any fix is delegated. Fixes are delegated to Gemini (any agy account) only against a recorded finding and its required fix; a Sonnet subagent takes a fix only for a critical finding. Append to the report:
 
 ```markdown
 ## Orchestrator review (attempt N)
