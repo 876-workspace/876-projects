@@ -148,6 +148,7 @@ export {
   briefListSchema,
   runDependencySchema,
   runDependencyListSchema,
+  decisionAlternativesSchema,
   decisionSchema,
   decisionListSchema,
   decisionInboxItemSchema,

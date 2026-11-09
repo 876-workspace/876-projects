@@ -69,6 +69,7 @@ import {
   claimCoordinatorBodySchema,
   phaseParamsSchema,
   planDecisionParamsSchema,
+  planDecisionNumberParamsSchema,
   createDependencyBodySchema,
   createExecutionBodySchema,
   createRepositoryBodySchema,
@@ -735,6 +736,9 @@ export async function listDecisions(req: Request, res: Response) {
 const agentCaller = (req: Request, res: Response) =>
   isAgentCaller((name) => req.header(name), res.locals)
 
+const actorUserId = (req: Request, res: Response) =>
+  getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null
+
 export async function createDecision(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -743,7 +747,10 @@ export async function createDecision(req: Request, res: Response) {
       params.organizationId,
       params.runId,
       createDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     ),
     201
   )
@@ -768,7 +775,10 @@ export async function createPlanDecision(req: Request, res: Response) {
       params.organizationId,
       { planId: params.planId },
       createScopedDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     ),
     201
   )
@@ -793,7 +803,10 @@ export async function createPhaseDecision(req: Request, res: Response) {
       params.organizationId,
       { phaseId: params.phaseId },
       createScopedDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     ),
     201
   )
@@ -844,6 +857,18 @@ export async function retrieveDecision(req: Request, res: Response) {
   )
 }
 
+export async function retrieveDecisionByNumber(req: Request, res: Response) {
+  const params = planDecisionNumberParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveDecisionByNumber(
+      params.organizationId,
+      params.planId,
+      params.number
+    )
+  )
+}
+
 export async function updateDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -852,7 +877,10 @@ export async function updateDecision(req: Request, res: Response) {
       params.organizationId,
       params.decisionId,
       updateDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     )
   )
 }

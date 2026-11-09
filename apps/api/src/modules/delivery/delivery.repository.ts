@@ -1003,6 +1003,7 @@ export async function listDecisionsByRun(
 ): Promise<DecisionRow[]> {
   const rows = await prisma.decision.findMany({
     where: { tenantId, runId },
+    include: { plan: { select: { key: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as DecisionRow[]
@@ -1014,6 +1015,7 @@ export async function listDecisionsByScope(
 ): Promise<DecisionRow[]> {
   const rows = await prisma.decision.findMany({
     where: { tenantId, ...scope },
+    include: { plan: { select: { key: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as DecisionRow[]
@@ -1025,6 +1027,19 @@ export async function retrieveDecision(
 ): Promise<DecisionRow | null> {
   const row = await prisma.decision.findFirst({
     where: { id, tenantId },
+    include: { plan: { select: { key: true } } },
+  })
+  return row as DecisionRow | null
+}
+
+export async function retrieveDecisionByNumber(
+  tenantId: string,
+  planId: string,
+  number: number
+): Promise<DecisionRow | null> {
+  const row = await prisma.decision.findFirst({
+    where: { tenantId, planId, number },
+    include: { plan: { select: { key: true } } },
   })
   return row as DecisionRow | null
 }
@@ -1032,21 +1047,127 @@ export async function retrieveDecision(
 export async function createDecision(params: {
   id: string
   tenantId: string
+  projectId: string
   runId: string | null
   planId?: string | null
   phaseId?: string | null
   stepId: string | null
   title: string
   kind: string
-  createdByExecutionId: string | null
+  createdByExecutionId?: string | null
   decisionMarkdown: string
   rationaleMarkdown: string
+  contextMarkdown?: string
+  alternatives?: unknown
+  consequencesMarkdown?: string
+  verificationMarkdown?: string
   status: string
+  decidedAt?: bigint | null
+  decidedByUserId?: string | null
+  decidedByExecutionId?: string | null
+  provenance?: string
+  sourceRef?: string | null
+  revisionAuthor: { userId: string | null; executionId: string | null }
   createdAt: bigint
   updatedAt: bigint
 }): Promise<DecisionRow> {
-  const row = await prisma.decision.create({ data: params })
-  return row as DecisionRow
+  let attempts = 0
+  while (attempts < 3) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const lockKey = params.planId
+          ? `decision-number:${params.tenantId}:plan:${params.planId}`
+          : `decision-number:${params.tenantId}:project:${params.projectId}`
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`
+
+        const whereClause = params.planId
+          ? { tenantId: params.tenantId, planId: params.planId }
+          : {
+              tenantId: params.tenantId,
+              projectId: params.projectId,
+              planId: null,
+            }
+        const aggregate = await tx.decision.aggregate({
+          where: whereClause,
+          _max: { number: true },
+        })
+        const nextNumber = (aggregate._max.number ?? 0) + 1
+
+        const row = await tx.decision.create({
+          data: {
+            id: params.id,
+            tenantId: params.tenantId,
+            projectId: params.projectId,
+            number: nextNumber,
+            runId: params.runId,
+            planId: params.planId ?? null,
+            phaseId: params.phaseId ?? null,
+            stepId: params.stepId,
+            title: params.title,
+            kind: params.kind,
+            createdByUserId: params.revisionAuthor.userId ?? null,
+            createdByExecutionId:
+              params.revisionAuthor.executionId ??
+              params.createdByExecutionId ??
+              null,
+            decisionMarkdown: params.decisionMarkdown,
+            rationaleMarkdown: params.rationaleMarkdown,
+            contextMarkdown: params.contextMarkdown ?? '',
+            alternatives: (params.alternatives ?? []) as Prisma.InputJsonValue,
+            consequencesMarkdown: params.consequencesMarkdown ?? '',
+            verificationMarkdown: params.verificationMarkdown ?? '',
+            status: params.status,
+            decidedAt: params.decidedAt ?? null,
+            decidedByUserId: params.decidedByUserId ?? null,
+            decidedByExecutionId: params.decidedByExecutionId ?? null,
+            provenance: params.provenance ?? 'native',
+            sourceRef: params.sourceRef ?? null,
+            currentRevision: 1,
+            createdAt: params.createdAt,
+            updatedAt: params.updatedAt,
+          },
+          include: {
+            plan: {
+              select: { key: true },
+            },
+          },
+        })
+
+        await tx.decisionRevision.create({
+          data: {
+            id: generateId('decisionRevision'),
+            tenantId: params.tenantId,
+            decisionId: params.id,
+            revision: 1,
+            title: params.title,
+            decisionMarkdown: params.decisionMarkdown,
+            rationaleMarkdown: params.rationaleMarkdown,
+            contextMarkdown: params.contextMarkdown ?? '',
+            alternatives: (params.alternatives ?? []) as Prisma.InputJsonValue,
+            consequencesMarkdown: params.consequencesMarkdown ?? '',
+            verificationMarkdown: params.verificationMarkdown ?? '',
+            note: null,
+            createdByUserId: params.revisionAuthor.userId ?? null,
+            createdByExecutionId: params.revisionAuthor.executionId ?? null,
+            createdAt: params.createdAt,
+          },
+        })
+
+        return row as DecisionRow
+      })
+    } catch (error: unknown) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002' &&
+        attempts < 2
+      ) {
+        attempts++
+        continue
+      }
+      throw error
+    }
+  }
+  throw new Error('createDecision failed to allocate a unique number')
 }
 
 export async function updateDecision(
@@ -1056,21 +1177,75 @@ export async function updateDecision(
     kind?: string
     decisionMarkdown?: string
     rationaleMarkdown?: string | null
+    contextMarkdown?: string
+    alternatives?: unknown
+    consequencesMarkdown?: string
+    verificationMarkdown?: string
     stepId?: string | null
     status?: string
     supersededById?: string | null
+    decidedAt?: bigint | null
+    decidedByUserId?: string | null
+    decidedByExecutionId?: string | null
+    revision?: {
+      note: string | null
+      userId: string | null
+      executionId: string | null
+    }
     updatedAt: bigint
   }
 ): Promise<DecisionRow> {
-  const { rationaleMarkdown, ...rest } = params
+  const { rationaleMarkdown, revision, ...rest } = params
+  const updateData = {
+    ...rest,
+    ...(rationaleMarkdown !== undefined
+      ? { rationaleMarkdown: rationaleMarkdown ?? '' }
+      : {}),
+    ...(revision ? { currentRevision: { increment: 1 } } : {}),
+  } as Prisma.DecisionUncheckedUpdateInput
+
+  if (revision) {
+    return await prisma.$transaction(async (tx) => {
+      const row = await tx.decision.update({
+        where: { id },
+        data: updateData,
+        include: {
+          plan: {
+            select: { key: true },
+          },
+        },
+      })
+      await tx.decisionRevision.create({
+        data: {
+          id: generateId('decisionRevision'),
+          tenantId: row.tenantId,
+          decisionId: row.id,
+          revision: row.currentRevision,
+          title: row.title,
+          decisionMarkdown: row.decisionMarkdown,
+          rationaleMarkdown: row.rationaleMarkdown,
+          contextMarkdown: row.contextMarkdown,
+          alternatives: row.alternatives as Prisma.InputJsonValue,
+          consequencesMarkdown: row.consequencesMarkdown,
+          verificationMarkdown: row.verificationMarkdown,
+          note: revision.note ?? null,
+          createdByUserId: revision.userId ?? null,
+          createdByExecutionId: revision.executionId ?? null,
+          createdAt: row.updatedAt,
+        },
+      })
+      return row as DecisionRow
+    })
+  }
+
   const row = await prisma.decision.update({
     where: { id },
-    data: {
-      ...rest,
-      ...(rationaleMarkdown !== undefined
-        ? { rationaleMarkdown: rationaleMarkdown ?? '' }
-        : {}),
-    } as Prisma.DecisionUncheckedUpdateInput,
+    data: updateData,
+    include: {
+      plan: {
+        select: { key: true },
+      },
+    },
   })
   return row as DecisionRow
 }

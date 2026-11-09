@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { disconnectDb, prisma } from '../../db/index.js'
+import { createDecision } from './delivery.repository.js'
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'decision records database migration',
@@ -257,6 +258,46 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         await client.query('ROLLBACK')
         await client.end()
       }
+    })
+
+    it('concurrent creates in one Plan end with numbers 1-5, none duplicated', async () => {
+      const planConcurrent = `plan_conc_${suffix}`
+      await prisma.plan.create({
+        data: {
+          id: planConcurrent,
+          tenantId,
+          projectId,
+          key: 'pconc',
+          title: 'Concurrent Plan',
+          kind: 'plan',
+          createdAt: at,
+          updatedAt: at,
+        },
+      })
+      const creates = Array.from({ length: 5 }, (_, i) =>
+        createDecision({
+          id: `impdec_conc_${suffix}_${i}`,
+          tenantId,
+          projectId,
+          planId: planConcurrent,
+          runId: null,
+          stepId: null,
+          title: `Concurrent Decision ${i + 1}`,
+          kind: 'decision',
+          createdByExecutionId: null,
+          decisionMarkdown: `Decide ${i + 1}`,
+          rationaleMarkdown: 'Because',
+          status: 'proposed',
+          revisionAuthor: { userId: null, executionId: null },
+          createdAt: at + BigInt(i),
+          updatedAt: at + BigInt(i),
+        })
+      )
+      const results = await Promise.all(creates)
+      const numbers = results
+        .map((r) => r.number)
+        .sort((a, b) => (a ?? 0) - (b ?? 0))
+      expect(numbers).toEqual([1, 2, 3, 4, 5])
     })
   }
 )

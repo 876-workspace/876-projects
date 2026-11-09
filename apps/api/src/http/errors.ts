@@ -385,6 +385,29 @@ export const PROJECTS_ERRORS = {
     message: 'This project requires a person to approve decisions.',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/decision-number-unknown': {
+    message: 'Plan {plan} has no Decision {number}.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/decision-plan-required': {
+    message: 'A Decision number such as {number} needs the plan it belongs to.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/decision-transition-invalid': {
+    message:
+      'A {from} Decision cannot become {to}. Proposed Decisions are accepted or rejected; accepted Decisions are superseded by a newer Decision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/decision-reference-invalid': {
+    message:
+      'The link target {targetType} {targetId} does not exist in this organization, or the relation is not allowed for it.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/decision-supersede-invalid': {
+    message:
+      'A Decision can only be superseded by a different, accepted or proposed Decision in the same project.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/execution-required': {
     message: 'This operation requires an identified root Execution.',
     httpStatus: 409 as HttpStatusCode,

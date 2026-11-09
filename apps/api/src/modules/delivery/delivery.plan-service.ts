@@ -798,7 +798,7 @@ export async function createDecision(
   organizationId: string,
   runId: string,
   body: CreateDecisionBody,
-  options: { agentCaller?: boolean } = {}
+  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -829,6 +829,14 @@ export async function createDecision(
     agentCaller: options.agentCaller,
   })
   if (approval !== null) return { data: null, error: approval }
+  if (body.status === 'superseded') {
+    return {
+      data: null,
+      error: getError('projects/decision-transition-invalid', {
+        params: { from: 'new', to: 'superseded' },
+      }),
+    }
+  }
   const scope = await resolveDecisionScope(tenantId, {
     runId: run.data.id,
     runProjectId: run.data.projectId,
@@ -837,9 +845,20 @@ export async function createDecision(
   })
   if (scope.error !== null) return scope
   const timestamp = now()
+  const isImported = body.provenance === 'imported'
+  const isDecided =
+    (body.status === 'accepted' || body.status === 'rejected') && !isImported
+  const decidedAt = isDecided ? timestamp : null
+  const decidedByExecutionId = isDecided ? (body.executionId ?? null) : null
+  const decidedByUserId = isDecided ? (options.actorUserId ?? null) : null
+  const revisionAuthor = {
+    userId: options.actorUserId ?? null,
+    executionId: body.executionId ?? null,
+  }
   const row = await repository.createDecision({
     id: generateId('decision'),
     tenantId,
+    projectId: run.data.projectId,
     runId: run.data.id,
     planId: scope.data.planId,
     phaseId: scope.data.phaseId,
@@ -849,7 +868,17 @@ export async function createDecision(
     createdByExecutionId: body.executionId ?? null,
     decisionMarkdown: body.decisionMarkdown,
     rationaleMarkdown: body.rationaleMarkdown ?? '',
+    contextMarkdown: body.contextMarkdown ?? '',
+    alternatives: body.alternatives ?? [],
+    consequencesMarkdown: body.consequencesMarkdown ?? '',
+    verificationMarkdown: body.verificationMarkdown ?? '',
     status: body.status ?? 'proposed',
+    decidedAt,
+    decidedByUserId,
+    decidedByExecutionId,
+    provenance: body.provenance ?? 'native',
+    sourceRef: body.sourceRef ?? null,
+    revisionAuthor,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -902,7 +931,7 @@ export async function updateDecision(
   organizationId: string,
   decisionId: string,
   body: UpdateDecisionBody,
-  options: { agentCaller?: boolean } = {}
+  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -955,42 +984,54 @@ export async function updateDecision(
         error: getError('projects/run-step-not-found'),
       }
   }
-  if (
-    (body.status === 'superseded' ||
-      (body.status === undefined && existing.status === 'superseded')) &&
-    body.supersededById !== undefined &&
-    body.supersededById !== null
-  ) {
-    const target = await repository.retrieveDecision(
-      tenantId,
-      body.supersededById
-    )
-    if (
-      !target ||
-      target.runId !== existing.runId ||
-      (target.planId ?? null) !== (existing.planId ?? null) ||
-      (target.phaseId ?? null) !== (existing.phaseId ?? null) ||
-      target.id === existing.id
-    )
+
+  if (body.status !== undefined && body.status !== existing.status) {
+    const isAllowedTransition =
+      (existing.status === 'proposed' &&
+        (body.status === 'accepted' || body.status === 'rejected')) ||
+      (existing.status === 'accepted' && body.status === 'superseded')
+    if (!isAllowedTransition) {
+      return {
+        data: null,
+        error: getError('projects/decision-transition-invalid', {
+          params: { from: existing.status, to: body.status },
+        }),
+      }
+    }
+  }
+
+  const finalStatus = body.status ?? existing.status
+  if (finalStatus === 'superseded') {
+    const supersededById =
+      body.supersededById !== undefined
+        ? body.supersededById
+        : existing.supersededById
+    if (!supersededById) {
       return {
         data: null,
         error: getError('projects/invalid-request', {
-          description:
-            'A decision can only be superseded by another decision in the same scope.',
+          description: 'Superseding a decision requires supersededById.',
         }),
       }
-  }
-  if (
-    body.status === 'superseded' &&
-    body.supersededById === undefined &&
-    existing.supersededById === null
-  )
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        description: 'Superseding a decision requires supersededById.',
-      }),
     }
+    const target = await repository.retrieveDecision(tenantId, supersededById)
+    const existingProjectId =
+      existing.projectId ??
+      run?.data.projectId ??
+      (await resolveDecisionProjectId(tenantId, existing))
+    if (
+      !target ||
+      target.projectId !== existingProjectId ||
+      target.id === existing.id ||
+      !(target.status === 'proposed' || target.status === 'accepted')
+    ) {
+      return {
+        data: null,
+        error: getError('projects/decision-supersede-invalid'),
+      }
+    }
+  }
+
   const projectId =
     run?.data.projectId ?? (await resolveDecisionProjectId(tenantId, existing))
   if (projectId) {
@@ -1006,6 +1047,42 @@ export async function updateDecision(
   const rationale = noteText
     ? `${existing.rationaleMarkdown.trimEnd()}${existing.rationaleMarkdown ? '\n\n' : ''}Review note: ${noteText}`
     : undefined
+
+  const isTransitionToDecided =
+    (body.status === 'accepted' || body.status === 'rejected') &&
+    body.status !== existing.status
+  const decidedFields = isTransitionToDecided
+    ? {
+        decidedAt: now(),
+        decidedByExecutionId: body.executionId ?? null,
+        decidedByUserId: options.actorUserId ?? null,
+      }
+    : {}
+
+  const hasTextDiff =
+    (body.title !== undefined && body.title !== existing.title) ||
+    (body.decisionMarkdown !== undefined &&
+      body.decisionMarkdown !== existing.decisionMarkdown) ||
+    (body.rationaleMarkdown !== undefined &&
+      (body.rationaleMarkdown ?? '') !== existing.rationaleMarkdown) ||
+    (body.contextMarkdown !== undefined &&
+      body.contextMarkdown !== (existing.contextMarkdown ?? '')) ||
+    (body.alternatives !== undefined &&
+      JSON.stringify(body.alternatives) !==
+        JSON.stringify(existing.alternatives ?? [])) ||
+    (body.consequencesMarkdown !== undefined &&
+      body.consequencesMarkdown !== (existing.consequencesMarkdown ?? '')) ||
+    (body.verificationMarkdown !== undefined &&
+      body.verificationMarkdown !== (existing.verificationMarkdown ?? ''))
+
+  const revision = hasTextDiff
+    ? {
+        note: body.revisionNote ?? null,
+        userId: options.actorUserId ?? null,
+        executionId: body.executionId ?? null,
+      }
+    : undefined
+
   const row = await repository.updateDecision(existing.id, {
     ...(body.title !== undefined ? { title: body.title } : {}),
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
@@ -1017,11 +1094,25 @@ export async function updateDecision(
       : body.rationaleMarkdown !== undefined
         ? { rationaleMarkdown: body.rationaleMarkdown }
         : {}),
+    ...(body.contextMarkdown !== undefined
+      ? { contextMarkdown: body.contextMarkdown }
+      : {}),
+    ...(body.alternatives !== undefined
+      ? { alternatives: body.alternatives }
+      : {}),
+    ...(body.consequencesMarkdown !== undefined
+      ? { consequencesMarkdown: body.consequencesMarkdown }
+      : {}),
+    ...(body.verificationMarkdown !== undefined
+      ? { verificationMarkdown: body.verificationMarkdown }
+      : {}),
     ...(body.stepId !== undefined ? { stepId: body.stepId } : {}),
     ...(body.status !== undefined ? { status: body.status } : {}),
     ...(body.supersededById !== undefined
       ? { supersededById: body.supersededById }
       : {}),
+    ...decidedFields,
+    ...(revision ? { revision } : {}),
     updatedAt: now(),
   })
   const decisionEvent =
@@ -1042,5 +1133,39 @@ export async function updateDecision(
       ...resolveEventActor({ executionId: body.executionId }),
       metadata: { fromStatus: existing.status, toStatus: row.status },
     })
+  return { data: serializeDecision(row), error: null }
+}
+
+export async function retrieveDecisionByNumber(
+  organizationId: string,
+  planId: string,
+  numberText: string
+): Promise<ServiceResult<SerializedDecision>> {
+  const match = /^D?0*(\d+)$/i.exec(numberText.trim())
+  if (!match) {
+    return {
+      data: null,
+      error: getError('projects/decision-number-unknown', {
+        params: { plan: planId, number: numberText },
+      }),
+    }
+  }
+  const decisionNumber = parseInt(match[1], 10)
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const row = await repository.retrieveDecisionByNumber(
+    tenantResolution.data.id,
+    planId,
+    decisionNumber
+  )
+  if (!row) {
+    return {
+      data: null,
+      error: getError('projects/decision-number-unknown', {
+        params: { plan: planId, number: numberText },
+      }),
+    }
+  }
   return { data: serializeDecision(row), error: null }
 }

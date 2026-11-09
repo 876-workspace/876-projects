@@ -333,6 +333,11 @@ export function createDeliveryRouter(): Router {
     controller.createPlanDecision
   )
   router.get(
+    '/delivery/plans/:planId/decisions/by-number/:number',
+    [requireInternalKey, requireModules('delivery')],
+    controller.retrieveDecisionByNumber
+  )
+  router.get(
     '/delivery/phases/:phaseId/decisions',
     [requireInternalKey, requireModules('delivery')],
     controller.listPhaseDecisions

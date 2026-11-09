@@ -4716,6 +4716,15 @@ export type CreateRunDependencyInput = {
   executionId?: string | null
 }
 
+export const decisionAlternativesSchema = z
+  .array(
+    z.object({
+      option: z.string().trim().min(1).max(500),
+      reason: z.string().trim().min(1).max(5000),
+    })
+  )
+  .max(20)
+
 export const decisionSchema = z.object({
   object: z.literal('projects.decision'),
   id: z.string(),
@@ -4733,6 +4742,20 @@ export const decisionSchema = z.object({
   rationaleMarkdown: z.string(),
   status: decisionStatusSchema,
   supersededById: z.string().nullable(),
+  projectId: z.string().nullable(),
+  number: z.number().int().nullable(),
+  displayId: z.string().nullable(),
+  planKey: z.string().nullable(),
+  contextMarkdown: z.string(),
+  alternatives: decisionAlternativesSchema,
+  consequencesMarkdown: z.string(),
+  verificationMarkdown: z.string(),
+  decidedAt: z.number().nullable(),
+  decidedByUserId: z.string().nullable(),
+  decidedByExecutionId: z.string().nullable(),
+  provenance: z.enum(['native', 'imported']),
+  sourceRef: z.string().nullable(),
+  currentRevision: z.number().int(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -4767,10 +4790,16 @@ export type CreateDecisionInput = {
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown: string
   rationaleMarkdown?: string
+  contextMarkdown?: string
+  alternatives?: z.infer<typeof decisionAlternativesSchema>
+  consequencesMarkdown?: string
+  verificationMarkdown?: string
   stepId?: string | null
   planId?: string | null
   phaseId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
+  provenance?: 'native' | 'imported'
+  sourceRef?: string
   executionId?: string | null
 }
 /** Decision owned by a Plan or phase, with no Run (and so no step). */
@@ -4783,11 +4812,16 @@ export type UpdateDecisionInput = {
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown?: string
   rationaleMarkdown?: string | null
+  contextMarkdown?: string
+  alternatives?: z.infer<typeof decisionAlternativesSchema>
+  consequencesMarkdown?: string
+  verificationMarkdown?: string
   stepId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   supersededById?: string | null
   /** Short note from a person accepting or rejecting. */
   reviewNote?: string
+  revisionNote?: string
   executionId?: string | null
 }
 

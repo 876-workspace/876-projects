@@ -5,6 +5,7 @@ import {
   RUNTIME_AUTHORITIES,
   upsertRouteHealthInputSchema,
   listRouteHealthQuerySchema,
+  decisionAlternativesSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -763,6 +764,12 @@ export const createDecisionBodySchema = z.strictObject({
     .default('decision'),
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
+  contextMarkdown: z.string().max(50000).optional(),
+  alternatives: decisionAlternativesSchema.optional(),
+  consequencesMarkdown: z.string().max(50000).optional(),
+  verificationMarkdown: z.string().max(50000).optional(),
+  provenance: z.enum(['native', 'imported']).optional(),
+  sourceRef: z.string().trim().min(1).max(500).optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   planId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -780,6 +787,12 @@ export const createScopedDecisionBodySchema = createDecisionBodySchema.omit({
 export const planDecisionParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   planId: z.string().trim().min(1),
+})
+
+export const planDecisionNumberParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  planId: z.string().trim().min(1),
+  number: z.string().trim().min(1),
 })
 
 export const phaseParamsSchema = z.strictObject({
@@ -820,11 +833,16 @@ export const updateDecisionBodySchema = z
       .optional(),
     decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
     rationaleMarkdown: z.string().max(50000).nullable().optional(),
+    contextMarkdown: z.string().max(50000).optional(),
+    alternatives: decisionAlternativesSchema.optional(),
+    consequencesMarkdown: z.string().max(50000).optional(),
+    verificationMarkdown: z.string().max(50000).optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
     /** Short note from a person accepting or rejecting; appended to the rationale. */
     reviewNote: z.string().trim().max(500).optional(),
+    revisionNote: z.string().trim().max(500).optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
