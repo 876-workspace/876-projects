@@ -65,7 +65,6 @@ Goal verification line in `delegation_status` text per Codex child: `goal: creat
 | Notice kind             | Text                                                                                               |
 | ----------------------- | -------------------------------------------------------------------------------------------------- |
 | `policy.model-denied`   | `{child} runs on {model}, which this project does not allow. It was not stopped; review its work.` |
-| `policy.feature-denied` | `{child} used {feature}, which is not allowed here. It was not stopped; review its usage.`         |
 | `usage.budget-warning`  | `Estimated usage for {scope} reached {percent}% of the {period} budget ({amount} {currency}).`     |
 
 ## 9. Report contract lines in the formatted Brief (Phase 03, SDK `sdk/src/delivery-brief.ts`)
@@ -101,3 +100,80 @@ Warning code `MODEL_UNRESOLVED` in `guidance_resolve` results, one per unresolve
 When `decisions_create` succeeds but adding its references fails, the success text gets the line:
 
 `Decision created, but its links failed: {message}`
+
+## 11. Attribution lines (Phase 09)
+
+`code_attribution_get` by path, one line per change, newest first:
+
+`{date} {harness}/{model} ({effort}) on Brief {briefKey} in Run "{runTitle}": {status} {path}{commitsSuffix}`
+
+- `{date}` is `YYYY-MM-DD HH:MM` UTC of the change.
+- Missing values print `unknown` (harness, model), and `(…)` is omitted when the effort is unknown.
+- `on Brief {briefKey}` is omitted when there is no Brief.
+- `{commitsSuffix}` is ` → commits {short shas joined with ", "}`, or empty.
+- A commit with no attributed execution prints `{date} commit {shortSha} in Run "{runTitle}": {status} {path}`.
+- With no changes: `No recorded agent changes for {path}.`
+
+By execution: first line `{harness}/{model} ({effort}) changed {count} files{truncated}:`. `{truncated}` is ` (list truncated)` when the change was truncated, and empty otherwise. Then one `- {status} {path}` line per path, then `Commits: {short shas joined with ", "}` when there are commits.
+
+`eight76 commits record` prints: `Recorded commit {shortSha} ({count} files) on Run {runId}.` On failure it prints `Could not record commit {shortSha}: {message}` and exits 1. Without stored credentials it prints `Could not record commit {shortSha}: not logged in to 876 Projects` and exits 1.
+
+## 12. Brief context blocks (Phase 05, API `brief_context` Markdown)
+
+Appended to the `brief_context` Markdown in this order, each only when it has content. These go after the existing content and before §2 (model guidance).
+
+```
+## Size
+
+This Brief is {size}. {sizeSentence}
+```
+
+`{sizeSentence}` per size:
+- small: `Follow it literally: every step names its file and function; do not make design choices.`
+- medium: `Design is fixed by its Decisions; make only local choices and record them in your report.`
+- large: `Work within its Decisions; record every architectural choice you make in your report.`
+
+```
+## Parent Brief
+
+{parentKey} "{parentTitle}". This Brief implements these sections of it:
+
+### {section heading}
+
+{section text}
+```
+
+(One `###` block per cited section. When a section is not found in the parent: `### {heading}` followed by `Section not found in the parent Brief; ask the orchestrator.`)
+
+```
+## Shared rules
+
+{body of the Run's shared-rules Brief}
+```
+
+```
+## Binding Decisions
+
+- {displayId} {title} (revision {pinnedRevision}): {decision text, first 1000 characters}
+```
+
+When a binding Decision was superseded after the snapshot, the line ends with ` Superseded by {newDisplayId}; ask the orchestrator before relying on it.`
+
+```
+## From earlier phases
+
+- {briefKey}: {section heading}: {section text, first 1500 characters}
+```
+
+(One line per "Not done" or "Notes for the orchestrator" section found in the latest final report of each Brief this Brief depends on.)
+
+```
+## Settings for this Brief
+
+{settings line from §1, built from the Brief's snapshot}
+```
+
+### Planning folder CLI extras (Phase 07c)
+
+- Too many files: `Too many files in {dir} (more than 500).`
+- Export refusing to overwrite: `exists: {path}` (one line per file, exit code 3).

@@ -546,3 +546,7 @@ Done (Phase 00, committed as the phase 00 commit; report `reports/00-orchestrato
 - `codex exec` has no goal flag. The goal comes from the prompt line plus `create_goal`, and must be verified from the session record (D09).
 - The hosted API extension entry must export the same `ApiExtensions` shape. Phase 16's new slot needs a matching monorepo change in the same wave.
 - `preference_values` has a CHECK constraint on `scope_type`. 01a replaces it; do not skip that step when reviewing.
+
+### Brief-writing rule (user, 2026-11-09)
+
+A phase that is split into child briefs gets a **short index file only**: goal, the decisions that apply (ids plus the binding line), the child brief table (file, what, worker), the order, and the phase-level "done when". All implementation detail (context, contracts, code, tests) lives **once**, in the child briefs. A phase that is not split gets one detailed brief and no index. Phases 01–06, 09, 13 and 14 were written before this rule and duplicate detail between the phase file and its children; they are left as they are, and the **child briefs are authoritative** where the two differ. Phases 07, 08, 10, 11, 12 and 16 follow the rule.
