@@ -44,6 +44,7 @@ const none: ApiExtensions = {
   publicRouters: [],
   guidanceSources: [],
   jobs: [],
+  preferenceDefinitions: [],
 }
 
 describe('Community API extension manifest', () => {
@@ -157,6 +158,7 @@ describe('portal host port', () => {
       ],
       guidanceSources: [],
       jobs: [],
+      preferenceDefinitions: [],
     })
     expect(app).toBeDefined()
     expect(seen).toHaveBeenCalledWith(helpers.portalHost)

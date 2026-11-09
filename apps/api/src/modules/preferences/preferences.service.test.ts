@@ -55,6 +55,7 @@ vi.mock('./preferences.repository.js', () => ({
 
 import * as service from './preferences.service.js'
 import { preferenceDefinitions } from '@876/projects/preferences'
+import { allPreferenceDefinitions } from '../../extensions/preference-definitions.js'
 import { setProvidersForTest } from '../../providers/index.js'
 
 const defs = [
@@ -348,6 +349,32 @@ describe('preferences service', () => {
       expect(d.jsonSchema === null || typeof d.jsonSchema === 'object').toBe(
         true
       )
+  })
+  it('includes an extension definition passed through the test seam', () => {
+    const fake = definePreference({
+      key: 'extension.test_seam',
+      description: 'Extension setting seam test.',
+      scopes: ['organization'],
+      schema: z.string(),
+      default: 'seam',
+      group: 'planning',
+      label: 'Extension Test Seam',
+      enforced: false,
+      agentVisible: true,
+      agentLabel: 'test-seam',
+    })
+    const definitionsWithFake = allPreferenceDefinitions([fake])
+    const result = service.definitions(definitionsWithFake)
+    expect(result.some((d) => d.key === 'extension.test_seam')).toBe(true)
+    const entry = result.find((d) => d.key === 'extension.test_seam')
+    expect(entry).toMatchObject({
+      key: 'extension.test_seam',
+      description: 'Extension setting seam test.',
+      label: 'Extension Test Seam',
+      agentLabel: 'test-seam',
+      agentVisible: true,
+      default: 'seam',
+    })
   })
 
   describe('applyProfile', () => {

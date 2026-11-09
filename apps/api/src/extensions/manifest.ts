@@ -12,4 +12,5 @@ export const apiExtensions: ApiExtensions = {
   publicRouters: [],
   guidanceSources: [],
   jobs: [],
+  preferenceDefinitions: [],
 }

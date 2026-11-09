@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import {
-  preferenceDefinitions,
   findPreferenceDefinition,
   resolvePreference,
   findPreferenceProfile,
@@ -11,6 +10,7 @@ import {
   type PreferenceWriteInput,
   type ResolvedPreference,
 } from '@876/projects/preferences'
+import { preferenceDefinitionsWithExtensions } from '../../extensions/preference-definitions.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
@@ -82,7 +82,7 @@ export async function list(
   organizationId: string,
   context: PreferenceContext,
   actor: PreferenceActor,
-  definitions: Definitions = preferenceDefinitions
+  definitions: Definitions = preferenceDefinitionsWithExtensions
 ) {
   if (!mayRead(actor, context.userId))
     return getError('projects/preference-forbidden')
@@ -109,7 +109,7 @@ export async function retrieve(
   key: string,
   context: PreferenceContext,
   actor: PreferenceActor,
-  definitions: Definitions = preferenceDefinitions
+  definitions: Definitions = preferenceDefinitionsWithExtensions
 ) {
   const definition = findPreferenceDefinition(key, definitions)
   if (!definition) return getError('projects/preference-unknown')
@@ -169,7 +169,7 @@ export async function set(
   key: string,
   input: PreferenceWriteInput & { projectId?: string },
   actor: PreferenceActor,
-  definitions: Definitions = preferenceDefinitions
+  definitions: Definitions = preferenceDefinitionsWithExtensions
 ) {
   const definition = findPreferenceDefinition(key, definitions)
   if (!definition) return getError('projects/preference-unknown')
@@ -239,7 +239,7 @@ export async function clear(
   key: string,
   input: PreferenceDeleteInput,
   actor: PreferenceActor,
-  definitions: Definitions = preferenceDefinitions
+  definitions: Definitions = preferenceDefinitionsWithExtensions
 ) {
   const definition = findPreferenceDefinition(key, definitions)
   if (!definition) return getError('projects/preference-unknown')
@@ -276,7 +276,9 @@ function jsonSchemaOf(definition: PreferenceDefinition) {
   }
 }
 
-export function definitions(source: Definitions = preferenceDefinitions) {
+export function definitions(
+  source: Definitions = preferenceDefinitionsWithExtensions
+) {
   return source.map((d) => ({
     key: d.key,
     description: d.description,
@@ -296,7 +298,7 @@ export function definitions(source: Definitions = preferenceDefinitions) {
 export async function agentPreferences(
   organizationId: string,
   projectId: string | undefined,
-  source: Definitions = preferenceDefinitions
+  source: Definitions = preferenceDefinitionsWithExtensions
 ) {
   try {
     const visible = source.filter((d) => d.agentVisible)
@@ -326,7 +328,7 @@ export async function resolveForProject(
   organizationId: string,
   projectId: string,
   keys: readonly string[],
-  source: Definitions = preferenceDefinitions
+  source: Definitions = preferenceDefinitionsWithExtensions
 ): Promise<ResolvedPreference[]> {
   try {
     const selected = keys
@@ -360,7 +362,7 @@ export const serviceActor: PreferenceActor = {
 export async function applyProfile(
   organizationId: string,
   profileKey: string,
-  definitions: Definitions = preferenceDefinitions
+  definitions: Definitions = preferenceDefinitionsWithExtensions
 ) {
   const profile = findPreferenceProfile(profileKey)
   if (!profile) {
