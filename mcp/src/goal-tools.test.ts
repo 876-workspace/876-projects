@@ -102,7 +102,7 @@ describe('goal_update', () => {
 })
 
 describe('goal tool policy', () => {
-  it('lets agents read goals and only the orchestrator write them', () => {
+  it('lets agents read and write goals alongside the orchestrator', () => {
     for (const name of ['goal_get', 'goals_list']) {
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'read',
@@ -116,7 +116,7 @@ describe('goal tool policy', () => {
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'write',
         capability: 'goal.manage',
-        profiles: ['orchestrator'],
+        profiles: ['agent', 'orchestrator'],
       })
       expect(TOOL_FEATURES[name]).toBe('goals')
     }

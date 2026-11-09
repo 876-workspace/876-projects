@@ -19,6 +19,8 @@ Installs into: `apps/api/src/http/errors.ts` (API codes) and the MCP/CLI error r
 | `projects/profile-not-found`            | 05    | `No launch profile named "{profile}" on this machine. Available: {profiles}. Add one with eight76 profiles add.`                                                          |
 | `projects/no-healthy-route`             | 05    | `No healthy route for role {role}: {reasons}. Wait for {earliestReset} or add a profile with eight76 profiles add.`                                                       |
 | `projects/not-process-owner`            | 05    | `876 did not start this worker ({authority}), so it cannot stop it. Stop it where it runs (its terminal, T3 Code or its harness).`                                        |
+| `projects/daemon-unreachable`          | 05    | `876 could not reach its local agent daemon, so it cannot stop this worker. Start it with eight76 daemon start, or stop the worker where it runs.`                       |
+| `projects/daemon-error`                 | 05    | `The local agent daemon failed: {detail}. The Brief and child task are recorded; check eight76 daemon status, then retry.`                                              |
 | `projects/capability-unavailable`       | 09    | `{capability} is not available in this edition of 876 Projects.`                                                                                                          |
 | `projects/t3-not-connected`             | 10    | `876 is not connected to T3 Code at {url}. Run eight76 t3 connect --url {url} --pairing-code <code> (create the code in T3 Code under Settings → Sharing & access).`      |
 

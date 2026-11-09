@@ -17,6 +17,14 @@ const repository = vi.hoisted(() => ({
   create: vi.fn(),
   draft: vi.fn(),
   release: vi.fn(),
+  retrievePlatform: vi.fn(),
+  revisions: vi.fn(),
+  serviceActor: vi.fn().mockImplementation((actorId: string) => ({
+    actorId,
+    serviceAppId: actorId,
+    operatorId: null,
+    operatorName: actorId,
+  })),
   projectBelongsToTenant: vi.fn(),
   teamBelongsToTenant: vi.fn(),
   leadTeamId: vi.fn(),
@@ -238,5 +246,40 @@ describe('tenant-aware guidance creation', () => {
       actor,
       'console'
     )
+  })
+
+  it('drafts seed artifacts including troubleshooting without auto-publishing non-cards', async () => {
+    repository.retrievePlatform.mockImplementation(async (slug: string) => ({
+      id: `art_${slug}`,
+      slug,
+      scopeType: 'system',
+      canaryRevisionId: null,
+      stableRevisionId: null,
+    }))
+    repository.revisions.mockResolvedValue([])
+    repository.draft.mockImplementation(async (guidanceId: string) => ({
+      revision: { id: `rev_${guidanceId}`, revision: 1 },
+      drift: false,
+    }))
+    repository.release.mockResolvedValue({ error: null })
+
+    const results = await service.syncSeed()
+    expect(results).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          slug: 'projects/troubleshooting/route-suspended',
+          state: 'drafted',
+        }),
+        expect.objectContaining({
+          slug: 'projects/troubleshooting/delegate-environment',
+          state: 'drafted',
+        }),
+      ])
+    )
+    const releaseCalls = repository.release.mock.calls
+    for (const [guidanceId] of releaseCalls) {
+      expect(guidanceId).toMatch(/projects\/cards\//)
+      expect(guidanceId).not.toMatch(/projects\/troubleshooting\//)
+    }
   })
 })

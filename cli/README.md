@@ -27,7 +27,7 @@ No platform keys are ever requested; the published skill file
 @876/projects@latest connect` and then `doctor`. See
 [../docs/architecture/agent-connect.md] for the design.
 
-Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses. Hooks start assigned work on the first nonempty todo write in that project, then mirror changes including clears. Connection and prompt events do not create cards; prompts reuse an existing binding and record activity without publishing chat text. Review/trust the new hooks in the harness when required. See the [agent guide](../docs/projects/mcp-agent-guide.md) for the per-harness mappings and platform limits.
+Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses. Users must re-run `eight76 setup` after upgrading eight76 to install new hook entries (such as notice injection and context hooks). Hooks start assigned work on the first nonempty todo write in that project, then mirror changes including clears. Connection and prompt events do not create cards; prompts reuse an existing binding and record activity without publishing chat text. Review/trust the new hooks in the harness when required. See the [agent guide](../docs/projects/mcp-agent-guide.md) for the per-harness mappings and platform limits.
 
 The credential file is versioned. Version 1 is the legacy flat platform-key
 shape written by `login`; version 2 adds an OAuth `connect` session (per-user
@@ -154,55 +154,23 @@ print one stderr warning for a stale CLI build. Hooks never build, never print
 build messages and never deny a tool call. See
 [../scripts/agent-tools/README.md](../scripts/agent-tools/README.md).
 
-## Delegated launch
+## Delegation architecture
 
-```bash
-eight76 agent run codex --run <runId> --parent-execution <execId> \
-  --issue <issueId> --task <taskId> --brief <briefId> --ensure -- codex exec "Implement the assigned work"
-```
+Delegation in 876 Projects is handled by two first-class paths:
 
-`agent run` starts a detached supervisor and returns after server activity
-confirms the child connected (or the startup timeout expires). With a task and
-Brief, it prepares a scoped assignment before starting the supervisor. The
-supervisor owns termination, credential
-refresh, and reconciliation. `--json` returns the execution ID and startup
-status. `agent delegate` builds the harness command from the assignment:
+- **Managed delegation** (`eight76 delegate`, `delegate` MCP tool): The 876 daemon validates preflight, selects a healthy route, launches the worker in its own process group, monitors PIDs and heartbeats, and files synthetic recovery reports on abnormal exit.
+- **Observed delegation** (native launches): Workers attach by context inheritance (`PROJECTS_PARENT_SESSION`), process ancestry walk against `~/.876/pids/`, or `brief_context` claim.
 
-```bash
-eight76 agent delegate --run <runId> --parent-execution <execId> \
-  --issue <issueId> --task <taskId> --brief <briefId> --harness codex --json
-```
+Related commands:
 
-The launcher strips orchestrator credentials from the child environment. A
-tracked `agent run` without a task or Brief uses legacy execution preparation.
-`--degraded` launches explicitly untracked; `--dry-run` runs the
-preflight only. Degraded foreground launches exit with the child's exit code.
-`--task` links the child to a task assigned to the parent orchestrator.
+- `eight76 delegate`: Launch a managed worker.
+- `eight76 wait`: Block asynchronously on the next terminal child event.
+- `eight76 children`: List child executions and their runtime status.
+- `eight76 cancel`: Cancel a managed execution.
+- `eight76 daemon`: Manage the background daemon service.
+- `eight76 profiles`: Configure host-local launch profiles in `~/.876/profiles.json`.
 
-A delegated worker is named after its work, not its harness or the Run: the
-Projects API resolves the name from the worker's session title, then the linked
-Brief title, Task title, assigned Issue title and plan tasks. So `--brief` and
-`--task` (set from `agent delegate` and the dispatch queue) are what name a
-launch; there is no separate `--name`. Give Briefs and Tasks descriptive titles.
-
-The Run queue is configured and populated through the Projects SDK or MCP
-`dispatch_config` and `dispatch_enqueue` tools. Start its detached supervisor
-with `eight76 agent dispatch --run <runId> --parent-execution <execId>`.
-Retries use the configured model profiles and keep the assigned worktree.
-After resolving a blocker, `dispatch_retry` can requeue the item and append
-retry profiles without discarding its attempt history.
-
-An organization can set its preferred harness order and model keys through
-the SDK's `agentConfiguration.updateRouting` or MCP `agent_routing_config`.
-`agent delegate --harness auto --model auto` selects an installed executable
-in that order and resolves the model through an active AI-catalog binding.
-If no configured model is available, automatic model selection fails with
-`MODEL_UNSUPPORTED`; no model identifier is guessed. For `agent run`, automatic
-routing requires `--prompt` instead of an explicit command.
-
-Tracked launches need the same environment as the Projects MCP:
-`PROJECTS_API_URL`, `PROJECTS_ORGANIZATION_ID`, `API_876_SECRET_KEY`
-(or `PROJECTS_INTERNAL_KEY`), and `API_URL` for service-token exchange.
+See [Agent delegation architecture](../docs/architecture/agent-delegation.md) for full design and lifecycle rules.
 
 ## Launch profiles
 
@@ -266,6 +234,6 @@ tracked launches supply the worker protocol and reconcile process termination.
 
 ```bash
 eight76 setup --dry-run
-eight76 agent run agy --run <runId> --parent-execution <execId> \
-  --issue <issueId> -- agy --print "Implement the assigned issue" --model <model> --effort high
+eight76 delegate --task "Implement the assigned issue" \
+  --harness agy --model <model> --effort high --issue <issueId>
 ```

@@ -61,7 +61,7 @@ describe('vocabulary manifest coverage', () => {
 
   it('directs Brief copy to the objective field, never goal', () => {
     expect(vocabulary.brief.agentDefinition).toContain('(use objective)')
-    expect(vocabulary.brief.agentDefinition).toContain('avoid "goal"')
+    expect(vocabulary.brief.agentDefinition).toContain('Avoid "goal"')
     expect(vocabulary.brief.agentDefinition).not.toContain('instruction/scope')
   })
 })

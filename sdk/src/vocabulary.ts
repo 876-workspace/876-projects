@@ -124,9 +124,10 @@ export const vocabulary = {
   brief: {
     layer: 'execution',
     label: { singular: 'Brief', plural: 'Briefs' },
-    definition: 'A bounded instruction assigned to an Execution.',
+    definition:
+      'A bounded, reusable assignment. Each Execution assigned to it is one attempt; retries reuse the Brief.',
     agentDefinition:
-      'Brief is the input to an Execution; avoid "goal" in Brief copy (use objective).',
+      'Brief is the input to an Execution; a retry is a new Execution on the same Brief, not a new Brief. Avoid "goal" in Brief copy (use objective).',
     notToBeConfusedWith: [],
     since: 3,
   },

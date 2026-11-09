@@ -480,7 +480,7 @@ export function registerDelegateTools(
       } catch (err) {
         return toolError(
           'projects/daemon-error',
-          err instanceof Error ? err.message : String(err)
+          `The local agent daemon failed: ${err instanceof Error ? err.message : String(err)}. The Brief and child task are recorded; check eight76 daemon status, then retry.`
         )
       }
 
@@ -682,7 +682,7 @@ export function registerDelegateTools(
       if (!daemonClient) {
         return toolError(
           'projects/daemon-unreachable',
-          'The daemon is not running, so nothing can be cancelled.'
+          '876 could not reach its local agent daemon, so it cannot stop this worker. Start it with eight76 daemon start, or stop the worker where it runs.'
         )
       }
 
@@ -704,7 +704,7 @@ export function registerDelegateTools(
       } catch (err) {
         return toolError(
           'projects/daemon-error',
-          err instanceof Error ? err.message : String(err)
+          `The local agent daemon failed: ${err instanceof Error ? err.message : String(err)}. The Brief and child task are recorded; check eight76 daemon status, then retry.`
         )
       }
     })

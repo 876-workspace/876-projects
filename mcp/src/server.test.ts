@@ -582,7 +582,7 @@ describe('server', () => {
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    expect(buildServerInstructions()).toContain('optional guidance')
+    expect(buildServerInstructions()).toContain('876 never blocks your work')
 
     for (const name of ['issue_create', 'issue_update']) {
       const tool = toolMap.get(name)

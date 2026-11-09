@@ -19,7 +19,7 @@ class InstallerTest(unittest.TestCase):
             first = path.read_text()
             result = json.loads(first)
             self.assertEqual(result["autoMode"]["soft_deny"], initial["autoMode"]["soft_deny"])
-            self.assertEqual(result["permissions"]["allow"], ["existing", "mcp__876-projects__*", "Bash(gh pr merge:*)", "Bash(eight76 agent run:*)", "Bash(codex exec:*)", "Bash(node /tmp/orch/mcp-call.mjs:*)"])
+            self.assertEqual(result["permissions"]["allow"], ["existing", "mcp__876-projects__*", "Bash(gh pr merge:*)", "Bash(eight76 delegate:*)", "Bash(eight76 wait:*)", "Bash(eight76 children:*)", "Bash(codex exec:*)", "Bash(node /tmp/orch/mcp-call.mjs:*)"])
             self.assertEqual(result["autoMode"]["allow"].count("$defaults"), 1)
             self.assertTrue(result["other"])
             self.assertEqual(json.loads(next(path.parent.glob("settings.json.bak.*")).read_text()), initial)

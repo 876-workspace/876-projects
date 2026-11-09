@@ -37,6 +37,10 @@ async function setup(
   overrides: Partial<Config> = {}
 ) {
   const { client: operator } = createClient()
+  vi.spyOn(operator.delivery.executions.notices, 'list').mockResolvedValue({
+    data: { object: 'list', data: [] },
+    error: null,
+  } as never)
   const session = (id: string) => ({
     id,
     runId: 'imprun_1',
@@ -318,7 +322,7 @@ describe('agent sessions', () => {
         const changed = vi.spyOn(s.server, 'sendToolListChanged')
         expect(
           (await s.client.listTools()).tools.map((t) => t.name)
-        ).not.toContain('plan_create')
+        ).not.toContain('plan_history')
         const result = await s.client.callTool({
           name,
           arguments:
@@ -922,12 +926,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 32 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 53 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(32)
+      expect(tools).toHaveLength(53)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -935,7 +939,8 @@ describe('agent surface budgets', () => {
           (t.description?.length ?? 0),
         0
       )
-      expect(chars).toBeLessThanOrEqual(40000)
+      // Raised from 45000 for D16 organizing tools (Phase 07).
+      expect(chars).toBeLessThanOrEqual(76000)
       // The server ships the short charter followed by the bundled fallback for the profile.
       expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({
@@ -944,15 +949,19 @@ describe('agent surface budgets', () => {
       expect(resource.contents[0]).toHaveProperty('text', WORKER_INSTRUCTIONS)
       // Workers finish their scope instead of stopping after investigation,
       // without overriding the user's own instructions or the brief.
-      expect(WORKER_INSTRUCTIONS).toMatch(/investigation alone is not a result/)
-      expect(WORKER_INSTRUCTIONS).toMatch(/named blocker/)
+      expect(WORKER_INSTRUCTIONS).toMatch(/Investigation alone is not a result/)
+      expect(WORKER_INSTRUCTIONS).toMatch(/"partial" naming the blocker/)
       expect(WORKER_INSTRUCTIONS).toMatch(
-        /^876 Projects is optional guidance\. The user's own instructions and your brief win/
+        /user's instructions and your Brief win/
       )
-      expect(WORKER_INSTRUCTIONS).toContain('Do not run git write operations')
+      expect(WORKER_INSTRUCTIONS).toContain(
+        'Do not commit, push, switch branches, stash or reset'
+      )
       for (const [instructions, budget] of [
-        [AGENT_INSTRUCTIONS, 300],
-        [WORKER_INSTRUCTIONS, 210],
+        // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
+        // Brief join and report rules.
+        [AGENT_INSTRUCTIONS, 320],
+        [WORKER_INSTRUCTIONS, 320],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(

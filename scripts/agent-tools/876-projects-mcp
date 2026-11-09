@@ -14,9 +14,10 @@ fi
 repo="${PROJECTS_REPO_DIR:-$recorded}"
 
 export INIT_CWD="${INIT_CWD:-$PWD}"
-# Full tool set by default (user request 2026-11-07); an explicit profile still
-# wins. Phase 07 of the agent-delegation plan removes this default.
-export PROJECTS_MCP_PROFILE="${PROJECTS_MCP_PROFILE:-full}"
+# An explicit profile still wins; defaults to the agent profile inside the server.
+if [[ -n "${PROJECTS_MCP_PROFILE:-}" ]]; then
+  export PROJECTS_MCP_PROFILE
+fi
 
 cd "$repo/mcp" || exit 1
 if [[ ! -f dist/index.js ]]; then

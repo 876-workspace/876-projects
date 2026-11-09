@@ -87,3 +87,8 @@ Description: Start tracked work when you have no session yet. Hooks, launchers a
 ## `orchestration_status` (removed, Phase 08)
 
 Replaced by `delegation_status`, which returns the same children with process status, work result and review state. Remove the tool and its tool-policy entries; update tests.
+
+
+## `session_start` parameter `parent` (Phase 07)
+
+`Session id of the agent that launched you. Records who delegated the work; your Run comes from your Brief, else the parent's Run.`

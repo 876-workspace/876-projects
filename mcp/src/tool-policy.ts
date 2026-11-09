@@ -264,24 +264,30 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'followup.propose',
     'append-only proposal; creates no mutation on an existing target'
   ),
-  run_steps_update: workerWrite(
-    'issue.progress.write',
-    'retrieve args.step and authorize its authoritative step.runId',
-    MINIMAL_PROFILES
+  run_steps_update: withAgent(
+    workerWrite(
+      'issue.progress.write',
+      'retrieve args.step and authorize its authoritative step.runId',
+      MINIMAL_PROFILES
+    )
   ),
-  decisions_create: workerWrite(
-    'decision.propose',
-    'authorize args.run against the run grant',
-    MINIMAL_PROFILES
+  decisions_create: withAgent(
+    workerWrite(
+      'decision.propose',
+      'authorize args.run against the run grant',
+      MINIMAL_PROFILES
+    )
   ),
   phase_note_add: workerWriteUnscoped(
     'delivery.self.create',
     'append-only handoff note on a plan phase; mutates no existing record'
   ),
-  verification_create: workerWrite(
-    'verification.self.create',
-    'authorize args.run and require args.executionId to equal the caller',
-    MINIMAL_PROFILES
+  verification_create: withAgent(
+    workerWrite(
+      'verification.self.create',
+      'authorize args.run and require args.executionId to equal the caller',
+      MINIMAL_PROFILES
+    )
   ),
   verification_update: workerWrite(
     'verification.self.update',
@@ -333,8 +339,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   runs_list: orchestratorRead('run.read'),
   issue_delivery_projection: read('issue.read'),
   runs_get: orchestratorRead('run.read'),
-  briefs_list: orchestratorRead('run.read'),
-  briefs_get: orchestratorRead('run.read'),
+  briefs_list: withAgent(orchestratorRead('run.read')),
+  briefs_get: withAgent(orchestratorRead('run.read')),
   decisions_get: orchestratorRead('run.read'),
   execution_report_get: withAgent(read('run.read')),
   issue_development_links: orchestratorRead('issue.read'),
@@ -395,18 +401,20 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'goal.manage',
     'Project named by args.project'
   ),
-  goal_create: orchestratorWrite('goal.manage'),
-  goal_update: orchestratorWrite('goal.manage'),
-  plan_create: orchestratorWrite(
-    'documentation.manage',
-    'draft planning documents live over plans, not runs'
+  goal_create: withAgent(orchestratorWrite('goal.manage')),
+  goal_update: withAgent(orchestratorWrite('goal.manage')),
+  plan_create: withAgent(
+    orchestratorWrite(
+      'documentation.manage',
+      'draft planning documents live over plans, not runs'
+    )
   ),
-  plan_update: orchestratorWrite('documentation.manage'),
+  plan_update: withAgent(orchestratorWrite('documentation.manage')),
   plan_artifact_create: orchestratorWrite('documentation.manage'),
   plan_artifact_upload: orchestratorWrite('documentation.manage'),
   plan_artifact_publish: orchestratorWrite('documentation.manage'),
   plan_links_update: orchestratorWrite('documentation.manage'),
-  plan_phase_create: orchestratorWrite('documentation.manage'),
+  plan_phase_create: withAgent(orchestratorWrite('documentation.manage')),
   plan_phase_update: orchestratorWrite('documentation.manage'),
   plan_coordinator_claim: orchestratorWrite(
     'documentation.manage',
@@ -414,27 +422,27 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   plan_supersede: orchestratorWrite('documentation.manage'),
 
-  runs_create: orchestratorWrite('run.create'),
-  runs_update: orchestratorWrite(
-    'run.update',
-    'args.run identifies the mutated run'
+  runs_create: withAgent(orchestratorWrite('run.create')),
+  runs_update: withAgent(
+    orchestratorWrite('run.update', 'args.run identifies the mutated run')
   ),
   runs_complete: orchestratorWrite(
     'run.complete',
     'args.run identifies the completed run'
   ),
-  issue_plan_upsert: orchestratorWrite('run.update'),
-  run_steps_create: orchestratorWrite('run.update'),
-  briefs_create: orchestratorWrite(
-    'execution.delegate',
-    'briefs stage delegated work'
+  issue_plan_upsert: withAgent(orchestratorWrite('run.update')),
+  run_steps_create: withAgent(orchestratorWrite('run.update')),
+  briefs_create: withAgent(
+    orchestratorWrite('execution.delegate', 'briefs stage delegated work')
   ),
-  briefs_update: orchestratorWrite('execution.delegate'),
+  briefs_update: withAgent(orchestratorWrite('execution.delegate')),
   run_workflow_apply: orchestratorWrite('execution.delegate'),
   execution_report_promote: orchestratorWrite('documentation.manage'),
-  decisions_update: orchestratorWrite(
-    'decision.manage',
-    'args.decision identifies the mutated decision'
+  decisions_update: withAgent(
+    orchestratorWrite(
+      'decision.manage',
+      'args.decision identifies the mutated decision'
+    )
   ),
   development_policy_update: orchestratorWrite('policy.manage'),
   // Execution creation is orchestrator-only; workers delegate children of

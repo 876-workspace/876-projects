@@ -37,8 +37,10 @@ first nonempty native todo write in the configured project starts assigned work;
 an explicit `session_start` can claim an Issue before that. Later prompts reuse
 the same bound Execution and record server activity without injecting context.
 Explicit `PROJECTS_PROJECT_ID` or `PROJECTS_PROJECT_KEY` overrides the saved
-project. Hooks need working credentials and API connectivity. Re-run setup after
-upgrading eight76, and review/trust the installed hooks in the harness when required.
+project. Hooks need working credentials and API connectivity. Users must re-run
+`eight76 setup` after upgrading eight76 to install the new hook entries (such
+as orchestrator notice hooks), and review/trust the installed hooks in the harness
+when required.
 
 Use the session id injected by the hooks; do not call `session_start` again.
 `session_start` remains available when hooks are unavailable. Hooks bind an
@@ -85,24 +87,22 @@ OpenCode's documented deletion event is not a CLI-exit notification; abrupt
 termination and harnesses without shutdown callbacks cannot guarantee an end hook.
 These are integration limits, not evidence that work completed.
 
-For a different harness/CLI, launch through `eight76 agent run`; do not launch the
-binary directly or pre-create an additional session. The launcher creates the
-child Execution on the parent's Run and supplies scoped credentials:
+For cross-harness delegation, launch through `eight76 delegate` or the `delegate` MCP
+tool; or launch the harness directly using an observed native command. Managed delegation
+creates or reuses the Brief, runs preflight validation, selects a healthy route, launches the
+worker, and supplies scoped credentials:
 
 ```bash
-eight76 agent run codex --run <runId> --parent-execution <executionId> \
-  --issue <issueId> --task <taskId> --ensure -- codex "Implement the assigned change"
+eight76 delegate --task "Implement the assigned change" \
+  --harness codex --model o3-mini --issue <issueId>
 ```
 
-The child's installed hooks bind `PROJECTS_EXECUTION_ID`, publish its own identity,
-and synchronize its todos. They must not create a root Issue/Run or use saved
-operator credentials instead of `PROJECTS_DELEGATION_TOKEN`. The launcher observes
-process termination and reconciles the actual outcome; the delegated root's
-SessionEnd hook leaves that outcome to the launcher. Native same-harness
-subagents use the harness's child lifecycle hooks where exposed. For delegation
-without native hooks or the launcher, pre-create a child with
-`session_start(parent=your session id, title=assignment, plan)` and pass its
-returned workerBrief to that worker.
+The child's installed hooks bind `PROJECTS_EXECUTION_ID` (or attach through `PROJECTS_PARENT_SESSION`
+or process ancestry), publish its identity, and synchronize its todos. Retries reuse the same Brief
+as sequential attempts on that Brief (`POST /delivery/briefs/:briefId/attempts`). The launcher
+observes process termination and reconciles the actual outcome; ungraceful exits receive a synthetic
+recovery report. For full architecture and lifecycle details, see
+`docs/architecture/agent-delegation.md`.
 
 Every delegated unit submits a written report with `execution_report_submit(execution=child session id, bodyMarkdown, status="final", result)` before `session_end`. Reports are existing Execution Reports attached to the session's Execution and shared Run, never standalone Issues. If a worker lacks Projects access, it returns its written report and outcome/changed-paths/summary trailer; the orchestrator submits the report and ends that child session. Requested release or aggregate reports attach to the main session in the same way. Read them with `execution_reports_list` and `execution_report_get`; fetch `guidance_get(slug="projects/workflows")` for details.
 
