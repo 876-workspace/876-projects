@@ -531,13 +531,12 @@ Done (Phase 00, committed as the phase 00 commit; report `reports/00-orchestrato
 - Phase briefs **01, 02, 03, 04, 13, 14** and child briefs **01a–01d, 02a–02c, 03a–03c, 04a–04e, 13a–13c, 14a** (all of Wave 1).
 - Monorepo PRs: #941 was already merged; #942 was closed because its commits were already on `main` through #944. #108 (self-host Docker) and #81 (stale, conflicting) were left open.
 
-**Still to write, in this order**, before the briefs that need them are launched:
+**All briefs are written** (Waves 1–3: phases 01–14 and 16 with their child briefs; phase 11 is a single brief; 15 is the orchestrator's). Remaining orchestrator tasks:
 
-1. Child briefs **04b, 04c, 04d, 04e** (design is complete in `briefs/04-decisions.md`; confirm file and function names against the code after 04a lands).
-2. Phase brief **14** and child brief **14a** (edition feature map in code; plan §19, D18). The doc already exists, so the test must compare against it.
-3. Phase brief **13** and child briefs **13a** (hosted `runtimeFeatures` provider: add `runtimeFeatures` to `HostedProviderSet` in `packages/projects-hosted/src/providers/entry.ts` on monorepo `origin/main`, with `modelGuidance: true` and the other capabilities `false` until their Cloud work exists), **13b** (Console editor `apps/console/src/app/(app)/apps/[slug]/guidance/_components/guidance-editor.tsx`: kind `model-guide` and three list fields `modelDevelopers`, `modelFamilies`, `models`, next to the existing `harnesses` field), and **13c** (pin bump to the accepted Community commit with `scripts/projects-source.mjs`, the vendored SDK refresh, and `pnpm check:projects-sdk-drift`). Then create the `models/gemini-flash` model guide in Console (`guidance/model-guides.md`).
-4. Phase briefs **05, 06, 07, 08, 09, 10, 11, 12, 16**, with child briefs written just before each wave, against the code earlier phases produced.
-5. The **876 storage copy** (§18.4): create the records and fill runbook §7. Wait until Wave 1's briefs are final, so the copy is not immediately stale.
+1. Run Phase 13a (pin and SDK refresh) after Phase 02 is accepted and pushed.
+2. Do the **876 storage copy** (§18.4) and fill runbook §7.
+3. Do the checks named in the runbook notes (real `codex exec` goal after 06c; `plans/agent-delegation` import after 07c).
+4. Phase 15: docs, install check of every `guidance/` text, final report, Cloud follow-up spec.
 
 ### Known pitfalls
 

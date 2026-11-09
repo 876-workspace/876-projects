@@ -39,7 +39,42 @@ One writer per working tree at a time. Run the briefs of a wave in this order; e
 | 16    | 14a   | Gemini                                    | —                                                                                                                |
 | —     | 13a–c | orchestrator (13a pin), Gemini (13b, 13c) | **Any Community brief**: separate repository `/root/projects/876`. Starts after Phase 02 is accepted and pushed. |
 
-**Wave 2** (05, 06, 07, 09, 11) and **Wave 3** (08, 10, 12, 16, 15): the orchestrator writes the child briefs right before the wave starts (plan §13, §20). Order: 09 → 05 → 06 → 07 → 11, then 08 → 10 → 16 → 12 → 15.
+**Wave 2** (child briefs written; run in this order, one writer at a time):
+
+| Order | Brief | Worker | Notes |
+| ----- | ----- | ------ | ----- |
+| 1 | 09a | Gemini | |
+| 2 | 09b | Gemini | |
+| 3 | 09c | Gemini | |
+| 4 | 05a | Gemini | |
+| 5 | 05b | Gemini | |
+| 6 | 05c | Gemini | |
+| 7 | 06a | Gemini | |
+| 8 | 06b | **Sonnet** | enforcement across API and daemon |
+| 9 | 06c | Gemini | orchestrator then runs one real `codex exec` child to confirm `goal: created` |
+| 10 | 07a | Gemini | |
+| 11 | 07b | Gemini | |
+| 12 | 07c | Gemini | orchestrator then imports a copy of `plans/agent-delegation` into a scratch project |
+| 13 | 11 | Gemini | single brief |
+
+**Wave 3**:
+
+| Order | Brief | Worker | Notes |
+| ----- | ----- | ------ | ----- |
+| 1 | 08a | **Sonnet** | dedupe and money math |
+| 2 | 08b | Gemini | |
+| 3 | 08c | Gemini | |
+| 4 | 10a | Gemini | |
+| 5 | 10b | Gemini | |
+| 6 | 16a | Gemini | |
+| 7 | 16b | Gemini | |
+| 8 | 16c | Gemini | monorepo half after an orchestrator pin bump (as 13a) |
+| 9 | 12a | Gemini | |
+| 10 | 12b | **Sonnet** | shared Markdown renderer |
+| 11 | 12c | Gemini | |
+| 12 | 15 | orchestrator | docs, install check, final report, Cloud follow-up spec |
+
+Sonnet briefs overall: 01c, 02b, 04a, 06b, 08a, 12b.
 
 ## 3. Launch
 
@@ -100,13 +135,13 @@ Notes for later briefs: …
 | ----- | -------------------------------------------- | ------- | ------------- | ----------- | -------------------------------------------------------- | --------------- |
 | 00    | orchestrator (claude-code / Opus 5.5 / high) | 1       | 2026-11-09    | 2026-11-09  | complete (see `reports/00-orchestrator-setup-report.md`) | phase 00 commit |
 | 01a   | agy2                                         | 1       | 2026-11-09 16:02 | 2026-11-09 16:05 | accepted                                           | phase 01 commit |
-| 01b   | agy2                                         |         |               |             |                                                          |                 |
+| 01b   | agy2 | 1 | 2026-11-09 16:17 | 2026-11-09 16:26 | accepted | phase commit |
 | 01c   | Sonnet                                       |         |               |             |                                                          |                 |
 | 01d   | agy2                                         |         |               |             |                                                          |                 |
 | 02a   | agy2                                         |         |               |             |                                                          |                 |
 | 02b   | Sonnet                                       |         |               |             |                                                          |                 |
 | 02c   | agy2                                         |         |               |             |                                                          |                 |
-| 03a   | agy2                                         |         |               |             |                                                          |                 |
+| 03a   | agy2 | 1 | 2026-11-09 16:17 | 2026-11-09 16:26 | accepted | phase commit |
 | 03b   | agy2                                         |         |               |             |                                                          |                 |
 | 03c   | agy2                                         |         |               |             |                                                          |                 |
 | 04a   | Sonnet                                       |         |               |             |                                                          |                 |
@@ -118,6 +153,32 @@ Notes for later briefs: …
 | 13b   | agy2                                         |         |               |             |                                                          |                 |
 | 13c   | agy2                                         |         |               |             |                                                          |                 |
 | 14a   | agy2                                         |         |               |             |                                                          |                 |
+
+| 09a | agy2 |  |  |  |  |  |
+| 09b | agy2 |  |  |  |  |  |
+| 09c | agy2 |  |  |  |  |  |
+| 05a | agy2 |  |  |  |  |  |
+| 05b | agy2 |  |  |  |  |  |
+| 05c | agy2 |  |  |  |  |  |
+| 06a | agy2 |  |  |  |  |  |
+| 06b | Sonnet |  |  |  |  |  |
+| 06c | agy2 |  |  |  |  |  |
+| 07a | agy2 |  |  |  |  |  |
+| 07b | agy2 |  |  |  |  |  |
+| 07c | agy2 |  |  |  |  |  |
+| 11 | agy2 |  |  |  |  |  |
+| 08a | Sonnet |  |  |  |  |  |
+| 08b | agy2 |  |  |  |  |  |
+| 08c | agy2 |  |  |  |  |  |
+| 10a | agy2 |  |  |  |  |  |
+| 10b | agy2 |  |  |  |  |  |
+| 16a | agy2 |  |  |  |  |  |
+| 16b | agy2 |  |  |  |  |  |
+| 16c | agy2 |  |  |  |  |  |
+| 12a | agy2 |  |  |  |  |  |
+| 12b | Sonnet |  |  |  |  |  |
+| 12c | agy2 |  |  |  |  |  |
+| 15 | orchestrator |  |  |  |  |  |
 
 Add one row per further attempt (fixes are new attempts on the same brief).
 
