@@ -37,7 +37,7 @@ One writer per working tree at a time. Run the briefs of a wave in this order; e
 | 14    | 04d   | Gemini                                    | —                                                                                                                |
 | 15    | 04e   | Gemini                                    | —                                                                                                                |
 | 16    | 14a   | Gemini                                    | —                                                                                                                |
-| —     | 13a–c | Gemini (13a, 13b), orchestrator (13c pin) | **Any Community brief**: separate repository `/root/projects/876`. Starts after Phase 02 is accepted and pushed. |
+| —     | 13a–c | orchestrator (13a pin), Gemini (13b, 13c) | **Any Community brief**: separate repository `/root/projects/876`. Starts after Phase 02 is accepted and pushed. |
 
 **Wave 2** (05, 06, 07, 09, 11) and **Wave 3** (08, 10, 12, 16, 15): the orchestrator writes the child briefs right before the wave starts (plan §13, §20). Order: 09 → 05 → 06 → 07 → 11, then 08 → 10 → 16 → 12 → 15.
 
@@ -114,9 +114,9 @@ Notes for later briefs: …
 | 04c   | agy2                                         |         |               |             |                                                          |                 |
 | 04d   | agy2                                         |         |               |             |                                                          |                 |
 | 04e   | agy2                                         |         |               |             |                                                          |                 |
-| 13a   | agy2                                         |         |               |             |                                                          |                 |
+| 13a   | orchestrator                                 |         |               |             |                                                          |                 |
 | 13b   | agy2                                         |         |               |             |                                                          |                 |
-| 13c   | orchestrator                                 |         |               |             |                                                          |                 |
+| 13c   | agy2                                         |         |               |             |                                                          |                 |
 | 14a   | agy2                                         |         |               |             |                                                          |                 |
 
 Add one row per further attempt (fixes are new attempts on the same brief).

@@ -86,3 +86,18 @@ Warning code `MODEL_UNRESOLVED` in `guidance_resolve` results, one per unresolve
 
 - `eight76 plans import` summary: `Imported {folder}: {created} created, {updated} updated, {unchanged} unchanged, {staged} staged, {conflicts} conflicts.` followed by one line per conflict `conflict: {path}: {reason}` and per staged report `staged: {path}: {reason}`.
 - `eight76 guidance import-repo` summary: `Archived {count} instruction files from {repository}@{shortSha} ({skipped} skipped: {reasons}). They are stored, not delivered to agents.`
+
+## 10. Decision text formats (Phase 04, MCP `mcp/src/format.ts`)
+
+- One Decision: `{displayId} [{status}] {title} (ID: {id})`. `{displayId}` is `D08`; when the Decision's Plan differs from the context (lists across a project), it is `{planKey}/D08`. Project-scoped Decisions without a Plan show `D08` alone.
+- Empty list: `0 Decisions found.`
+- Reference line: `{relation} {targetType} {targetId}` followed by `#{targetBlockId}` when a block id is set, and ` (pinned r{pinnedRevision})` when pinned.
+- Referenced-by line: `referenced by {displayId} ({relation})`.
+- History line: `r{revision} {YYYY-MM-DD} {author}: {note}`. `{author}` is the user id, the execution id, or `unknown`; `{note}` is `(no note)` when empty. After the revisions: `supersedes: {displayIds joined with ", "}` and `superseded by: {displayId}`, each only when present.
+- Impact: first line `Impact of {displayId}: {docs} doc pages, {briefs} open Briefs, {issues} Issues, {goals} Goals, {plans} Plans, {phases} phases, {softwareEntities} software entities, {codePaths} code paths, {pullRequests} pull requests, {conflicts} conflicting Decisions.` Then one line per item: `- {type} {title or path or id} ({relation})`. With nothing linked, the single line `Nothing links to {displayId} yet.`
+
+### Create with links (Phase 04e)
+
+When `decisions_create` succeeds but adding its references fails, the success text gets the line:
+
+`Decision created, but its links failed: {message}`

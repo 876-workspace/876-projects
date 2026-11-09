@@ -528,7 +528,7 @@ Done (Phase 00, committed as the phase 00 commit; report `reports/00-orchestrato
 - `plan.md` revision 3, decisions D01–D18, `runbook.md`, `briefs/00-shared-rules.md`, `tools/report-watch.sh`.
 - All agent-facing text in `guidance/`: orchestrator and worker defaults, templates and contract data, preference texts, Codex goal harness guide, Gemini model guide (Cloud), tool and parameter descriptions for every phase, error messages, runtime text.
 - `docs/architecture/editions-feature-map.md` and the `AGENTS.md` routing row (D18).
-- Phase briefs **01, 02, 03, 04** and child briefs **01a, 01b, 01c, 01d, 02a, 02b, 02c, 03a, 03b, 03c, 04a**.
+- Phase briefs **01, 02, 03, 04, 13, 14** and child briefs **01a–01d, 02a–02c, 03a–03c, 04a–04e, 13a–13c, 14a** (all of Wave 1).
 - Monorepo PRs: #941 was already merged; #942 was closed because its commits were already on `main` through #944. #108 (self-host Docker) and #81 (stale, conflicting) were left open.
 
 **Still to write, in this order**, before the briefs that need them are launched:
