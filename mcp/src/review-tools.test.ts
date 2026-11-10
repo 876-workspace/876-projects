@@ -24,6 +24,11 @@ const REVIEW_TOOLS = [
   'review_findings_list',
   'finding_update',
   'correction_create',
+  'review_machine_scan',
+  'escaped_defect_record',
+  'review_quality',
+  'review_unreviewed',
+  'review_patterns',
 ] as const
 
 async function connectTestMcp(
@@ -749,39 +754,20 @@ describe('review MCP tools (17d)', () => {
           section ?? ''
         )?.[1]
         expect(expected).toBeTruthy()
-        expect(listed.find((t) => t.name === name)?.description).toBe(expected)
+        const tool = listed.find((t) => t.name === name)
+        expect(tool?.description).toBe(expected)
+        const rows = [
+          ...(section ?? '')
+            .split('\n## ')[0]!
+            .matchAll(/^\| `([^`]+)` \| `(.*)` \|$/gm),
+        ]
+        for (const [, param, text] of rows) {
+          const [top, nested] = param!.split('[].')
+          const root = (tool?.inputSchema.properties as any)?.[top!]
+          const prop = nested ? root?.items?.properties?.[nested] : root
+          expect(prop?.description, `${name}.${param}`).toBe(text)
+        }
       }
-    } finally {
-      await close()
-    }
-  })
-
-  it('registers review_quality and review_unreviewed with the brief descriptions', async () => {
-    const { mcpClient, close } = await connectTestMcp()
-    try {
-      const listed = (await mcpClient.listTools()).tools
-      expect(listed.find((t) => t.name === 'review_quality')?.description).toBe(
-        'Per model, effort and harness: reviewed work, first-pass acceptance, findings, rework, repair success and measured usage, with sample sizes. Unreviewed work is shown as unknown.'
-      )
-      expect(
-        listed.find((t) => t.name === 'review_unreviewed')?.description
-      ).toBe(
-        'Finished Executions with a report and no review, so nothing is accepted by default.'
-      )
-    } finally {
-      await close()
-    }
-  })
-
-  it('registers review_patterns with the brief description', async () => {
-    const { mcpClient, close } = await connectTestMcp()
-    try {
-      const listed = (await mcpClient.listTools()).tools
-      expect(
-        listed.find((t) => t.name === 'review_patterns')?.description
-      ).toBe(
-        'Recurring confirmed finding categories by model family, with supporting finding ids and counts.'
-      )
     } finally {
       await close()
     }

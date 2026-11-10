@@ -49,6 +49,16 @@ export function listPageLinksForTarget(
 ) {
   return repository.listPageLinksForTarget(...args)
 }
+export function findPageSummary(
+  ...args: Parameters<typeof repository.findPageSummary>
+) {
+  return repository.findPageSummary(...args)
+}
+export function markSectionsPossiblyStale(
+  ...args: Parameters<typeof repository.markSectionsPossiblyStale>
+) {
+  return repository.markSectionsPossiblyStale(...args)
+}
 export function listPageTitles(
   ...args: Parameters<typeof repository.listPageTitles>
 ) {

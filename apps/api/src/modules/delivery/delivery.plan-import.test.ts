@@ -40,6 +40,9 @@ vi.mock('../issues/issues.service.js', () => ({
   retrieve: mocks.issuesRetrieve,
 }))
 
+vi.mock('../plans/index.js', () => ({
+  findPlanBySourceRef: mocks.repositoryFindPlanBySourceRef,
+}))
 vi.mock('../plans/plans.service.js', () => ({
   create: mocks.plansCreate,
   retrieve: mocks.plansRetrieve,
@@ -78,7 +81,6 @@ vi.mock('./delivery.report-service.js', () => ({
 
 vi.mock('./delivery.repository.js', () => ({
   retrieveProjectInTenant: mocks.repositoryRetrieveProjectInTenant,
-  findPlanBySourceRef: mocks.repositoryFindPlanBySourceRef,
   retrieveProjectRunBySourceRef: mocks.repositoryRetrieveProjectRunBySourceRef,
   countBriefExecutions: mocks.repositoryCountBriefExecutions,
   listDependenciesByRun: mocks.repositoryListDependenciesByRun,

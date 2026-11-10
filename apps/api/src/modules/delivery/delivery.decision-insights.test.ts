@@ -11,24 +11,27 @@ const mocks = vi.hoisted(() => ({
   listReferencesToTarget: vi.fn(),
   targetExists: vi.fn(),
   prismaDecisionFindMany: vi.fn(),
-  prismaDocsPageFindFirst: vi.fn(),
+  findPageSummary: vi.fn(),
   prismaBriefFindFirst: vi.fn(),
   prismaIssueFindFirst: vi.fn(),
   prismaGoalFindFirst: vi.fn(),
-  prismaPlanFindFirst: vi.fn(),
+  findPlanSummary: vi.fn(),
   prismaPlanPhaseFindFirst: vi.fn(),
   prismaSoftwareEntityFindFirst: vi.fn(),
   prismaRepositoryFindFirst: vi.fn(),
   prismaCodePullRequestFindFirst: vi.fn(),
 }))
 
+vi.mock('../docs/index.js', () => ({
+  findPageSummary: mocks.findPageSummary,
+}))
+vi.mock('../plans/index.js', () => ({
+  findPlanSummary: mocks.findPlanSummary,
+}))
 vi.mock('../../db/index.js', () => ({
   prisma: {
     decision: {
       findMany: mocks.prismaDecisionFindMany,
-    },
-    docsPage: {
-      findFirst: mocks.prismaDocsPageFindFirst,
     },
     brief: {
       findFirst: mocks.prismaBriefFindFirst,
@@ -38,9 +41,6 @@ vi.mock('../../db/index.js', () => ({
     },
     goal: {
       findFirst: mocks.prismaGoalFindFirst,
-    },
-    plan: {
-      findFirst: mocks.prismaPlanFindFirst,
     },
     planPhase: {
       findFirst: mocks.prismaPlanPhaseFindFirst,
@@ -178,11 +178,11 @@ describe('delivery.decision-insights service (04d)', () => {
     mocks.listReferencesToTarget.mockResolvedValue([])
     mocks.targetExists.mockResolvedValue(true)
     mocks.prismaDecisionFindMany.mockResolvedValue([])
-    mocks.prismaDocsPageFindFirst.mockResolvedValue(null)
+    mocks.findPageSummary.mockResolvedValue(null)
     mocks.prismaBriefFindFirst.mockResolvedValue(null)
     mocks.prismaIssueFindFirst.mockResolvedValue(null)
     mocks.prismaGoalFindFirst.mockResolvedValue(null)
-    mocks.prismaPlanFindFirst.mockResolvedValue(null)
+    mocks.findPlanSummary.mockResolvedValue(null)
     mocks.prismaPlanPhaseFindFirst.mockResolvedValue(null)
     mocks.prismaSoftwareEntityFindFirst.mockResolvedValue(null)
     mocks.prismaRepositoryFindFirst.mockResolvedValue(null)
@@ -304,8 +304,8 @@ describe('delivery.decision-insights service (04d)', () => {
         }),
       ])
 
-      mocks.prismaDocsPageFindFirst.mockImplementation(async ({ where }) => {
-        if (where.id === 'doc_1')
+      mocks.findPageSummary.mockImplementation(async (_tenantId, id) => {
+        if (id === 'doc_1')
           return {
             id: 'doc_1',
             title: 'Architecture Guide',
@@ -343,8 +343,8 @@ describe('delivery.decision-insights service (04d)', () => {
           return { id: 'goal_1', name: 'Q4 Milestone', status: 'open' }
         return null
       })
-      mocks.prismaPlanFindFirst.mockImplementation(async ({ where }) => {
-        if (where.id === 'plan_1')
+      mocks.findPlanSummary.mockImplementation(async (_tenantId, id) => {
+        if (id === 'plan_1')
           return { id: 'plan_1', title: 'Plan 1', status: 'active' }
         return null
       })

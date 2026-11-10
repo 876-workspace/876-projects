@@ -1,11 +1,13 @@
 export {
   countProjectUnitPagesByStatus,
   docsPageExists,
+  findPageSummary,
   findPageProvenanceSource,
   listEntityDocs,
   listPageLinksForTarget,
   listPageTitles,
   listProjectUnitPages,
+  markSectionsPossiblyStale,
 } from './docs.reads.js'
 export { writeReportDraft } from './docs.report-draft.js'
 export {

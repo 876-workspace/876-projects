@@ -1,18 +1,92 @@
-import { type BriefSnapshot } from '@876/projects'
+import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as repository from './delivery.repository.js'
 import { serializeDecision } from './delivery.serializers.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant, resolveRun } from './delivery.service.js'
-import { providers } from '../../providers/index.js'
 import {
+  modelGuidanceEnabled,
   modelGuidanceForExecution,
   resolve as resolveGuidanceService,
 } from '../guidance/guidance.service.js'
-import { workIntentByBriefKind } from './delivery.context-service.js'
 import { getLogger } from '../../platform/logger.js'
 
 const log = getLogger('brief-snapshot')
+
+const workIntentByBriefKind = {
+  research: 'investigation',
+  design: 'planning',
+  plan: 'planning',
+  implementation: 'implementation',
+  review: 'review',
+  verification: 'verification',
+  other: 'implementation',
+} as const
+
+export type BriefWorkIntent =
+  (typeof workIntentByBriefKind)[keyof typeof workIntentByBriefKind]
+
+/** Work intent guidance is resolved for, from a Brief's kind. */
+export function workIntentForBriefKind(
+  kind: string | null | undefined
+): BriefWorkIntent {
+  return kind && kind in workIntentByBriefKind
+    ? workIntentByBriefKind[kind as keyof typeof workIntentByBriefKind]
+    : 'implementation'
+}
+
+/** The stored snapshot when it is valid; anything else counts as no snapshot. */
+export function parseBriefSnapshot(raw: unknown): BriefSnapshot | null {
+  const parsed = briefSnapshotSchema.safeParse(raw)
+  return parsed.success ? parsed.data : null
+}
+
+/** A validated snapshot as the JSON column value. */
+export function snapshotJson(snapshot: BriefSnapshot): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(snapshot)) as Prisma.InputJsonValue
+}
+
+/**
+ * Decisions that bind a Brief at their current revisions: those that reference
+ * it, plus the accepted Decisions of its Phase, ordered by display id.
+ */
+export async function gatherBriefDecisions(
+  tenantId: string,
+  brief: { id: string; phaseId: string | null }
+): Promise<BriefSnapshot['decisions']> {
+  const byId = new Map<string, BriefSnapshot['decisions'][number]>()
+  const pin = (row: Parameters<typeof serializeDecision>[0]) => {
+    const serialized = serializeDecision(row)
+    byId.set(row.id, {
+      id: row.id,
+      displayId: serialized.displayId ?? null,
+      revision: serialized.currentRevision ?? 1,
+    })
+  }
+  const references = await repository.listReferencesToTarget(
+    tenantId,
+    'brief',
+    brief.id
+  )
+  for (const ref of references) {
+    const dec = await repository.retrieveDecision(tenantId, ref.decisionId)
+    if (dec) pin(dec)
+  }
+  if (brief.phaseId) {
+    const phaseDecisions = await repository.listDecisionsByScope(tenantId, {
+      phaseId: brief.phaseId,
+    })
+    for (const dec of phaseDecisions) {
+      if (dec.status === 'accepted' && !byId.has(dec.id)) pin(dec)
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) =>
+      (a.displayId ?? '').localeCompare(b.displayId ?? '') ||
+      a.id.localeCompare(b.id)
+  )
+}
 
 export async function takeBriefSnapshot(
   organizationId: string,
@@ -29,51 +103,7 @@ export async function takeBriefSnapshot(
       'delegation.briefSizeLimits',
     ])
 
-    const decisionsById = new Map<
-      string,
-      { id: string; displayId: string | null; revision: number }
-    >()
-
-    const references = await repository.listReferencesToTarget(
-      tenantId,
-      'brief',
-      brief.id
-    )
-    for (const ref of references) {
-      const dec = await repository.retrieveDecision(tenantId, ref.decisionId)
-      if (dec) {
-        const serialized = serializeDecision(dec)
-        decisionsById.set(dec.id, {
-          id: dec.id,
-          displayId: serialized.displayId,
-          revision: serialized.currentRevision,
-        })
-      }
-    }
-
-    if (brief.phaseId) {
-      const phaseDecisions = await repository.listDecisionsByScope(tenantId, {
-        phaseId: brief.phaseId,
-      })
-      for (const dec of phaseDecisions) {
-        if (dec.status === 'accepted') {
-          const serialized = serializeDecision(dec)
-          if (!decisionsById.has(dec.id)) {
-            decisionsById.set(dec.id, {
-              id: dec.id,
-              displayId: serialized.displayId,
-              revision: serialized.currentRevision,
-            })
-          }
-        }
-      }
-    }
-
-    const decisions = Array.from(decisionsById.values()).sort(
-      (a, b) =>
-        (a.displayId ?? '').localeCompare(b.displayId ?? '') ||
-        a.id.localeCompare(b.id)
-    )
+    const decisions = await gatherBriefDecisions(tenantId, brief)
 
     return {
       takenAt,
@@ -100,15 +130,7 @@ export async function deliveredGuidance(
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) return []
 
-    let modelGuidanceOn = false
-    try {
-      const capabilities =
-        await providers.runtimeFeatures.getCapabilities(organizationId)
-      modelGuidanceOn = Boolean(capabilities?.modelGuidance)
-    } catch {
-      modelGuidanceOn = false
-    }
-    if (!modelGuidanceOn) return []
+    if (!(await modelGuidanceEnabled(organizationId))) return []
 
     const execution = await repository.retrieveExecution(
       tenant.data.id,
@@ -119,24 +141,10 @@ export async function deliveredGuidance(
     const run = await resolveRun(tenant.data.id, execution.runId)
     if (run.error || !run.data) return []
 
-    let workIntent:
-      | 'investigation'
-      | 'planning'
-      | 'implementation'
-      | 'review'
-      | 'verification' = 'implementation'
-    if (execution.briefId) {
-      const brief = await repository.retrieveBrief(
-        tenant.data.id,
-        execution.briefId
-      )
-      if (brief?.kind && brief.kind in workIntentByBriefKind) {
-        workIntent =
-          workIntentByBriefKind[
-            brief.kind as keyof typeof workIntentByBriefKind
-          ]
-      }
-    }
+    const brief = execution.briefId
+      ? await repository.retrieveBrief(tenant.data.id, execution.briefId)
+      : null
+    const workIntent = workIntentForBriefKind(brief?.kind)
 
     const modelGuidesResult = await modelGuidanceForExecution(organizationId, {
       executionId,

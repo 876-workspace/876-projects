@@ -586,3 +586,29 @@ export function listPlanAssociationsForTarget(
     take,
   })
 }
+
+export function findPlanSummary(tenantId: string, planId: string) {
+  return prisma.plan.findFirst({
+    where: { tenantId, id: planId },
+    select: { id: true, title: true, status: true },
+  })
+}
+
+export function findPlanByKey(
+  tenantId: string,
+  projectId: string,
+  key: string
+) {
+  return prisma.plan.findFirst({
+    where: { tenantId, projectId, key },
+    select: { id: true },
+  })
+}
+
+export function findPlanBySourceRef(
+  tenantId: string,
+  projectId: string,
+  sourceRef: string
+) {
+  return prisma.plan.findFirst({ where: { tenantId, projectId, sourceRef } })
+}

@@ -54,6 +54,9 @@ export async function listReviews(req: Request, res: Response) {
 const listFindingsQuery = z.object({
   execution: z.string().optional(),
   brief: z.string().optional(),
+  run: z.string().optional(),
+  model: z.string().optional(),
+  correction: z.string().optional(),
   status: z.string().optional(),
   severity: z.string().optional(),
   category: z.string().optional(),

@@ -601,6 +601,48 @@ describe('brief context builder (05c)', () => {
       '## Parent Brief\n\n05-parent "Parent Brief Title". This Brief implements these sections of it:\n\n### Missing Section\n\nSection not found in the parent Brief; ask the orchestrator.'
     )
   })
+  it('skips dependency notes that only say none', async () => {
+    const depBrief = {
+      ...mocks.brief,
+      id: 'brief_dep',
+      key: 'dep-brief',
+      title: 'Dependency',
+    }
+    const childBrief = { ...mocks.brief, id: 'brief_child' }
+    mocks.retrieveBrief.mockImplementation(
+      async (_tenantId: string, id: string) =>
+        id === 'brief_child' ? childBrief : id === 'brief_dep' ? depBrief : null
+    )
+    mocks.listBriefsByRun.mockResolvedValue([depBrief, childBrief])
+    mocks.listDependenciesByRun.mockResolvedValue([
+      {
+        id: 'dep_1',
+        tenantId: 'tenant',
+        runId: 'run',
+        fromType: 'brief',
+        fromId: 'brief_child',
+        toType: 'brief',
+        toId: 'brief_dep',
+        createdAt: 1,
+      },
+    ])
+    mocks.predecessor.mockResolvedValue({
+      id: 'rep_dep',
+      kind: 'implementation',
+      summary: 's',
+      result: 'completed',
+      bodyMarkdown:
+        '## Not done\n\nnone\n\n## Notes for the orchestrator\n\nKeep the migration order.',
+    })
+    const result = await getBriefContext('org', 'brief_child')
+    expect(result.data?.dependencyNotes).toEqual([
+      {
+        briefKey: 'dep-brief',
+        heading: 'Notes for the orchestrator',
+        text: 'Keep the migration order.',
+      },
+    ])
+  })
 })
 
 describe('brief context corrections (17d)', () => {
@@ -763,6 +805,18 @@ describe('brief context corrections (17d)', () => {
     expect(result.data?.markdown).toContain(
       'F01 (major, correctness): Missing input validation'
     )
+  })
+
+  it('rejects correction without an executionId as an input error and binds nothing', async () => {
+    const result = await getBriefContext('org', 'brief', {
+      correction: 'tsk_corr_1',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(result.error?.description).toBe(
+      'executionId is required with correction.'
+    )
+    expect(mocks.bindExecutionToCorrectionTask).not.toHaveBeenCalled()
   })
 
   it('omits correction and ## Correction for an Execution on the same Brief that is not assigned to the Correction', async () => {

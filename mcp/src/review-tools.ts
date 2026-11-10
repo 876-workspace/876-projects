@@ -148,79 +148,85 @@ export const reviewFindingsListInputSchema = z
       .trim()
       .min(1)
       .optional()
-      .describe('Filter findings by reviewed Execution ID.'),
+      .describe('Only findings of this reviewed Execution.'),
     brief: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Filter findings by Brief ID.'),
+      .describe('Only findings on this Brief.'),
     run: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Filter findings by Run ID.'),
+      .describe('Only findings on Executions of this Run.'),
     status: z
       .enum(FINDING_STATUSES)
       .optional()
-      .describe('Filter findings by lifecycle status.'),
+      .describe('open, addressed, verified or dismissed.'),
     severity: z
       .enum(FINDING_SEVERITIES)
       .optional()
-      .describe('Filter findings by severity.'),
+      .describe('critical, major, minor or suggestion.'),
     category: z
       .enum(FINDING_CATEGORIES)
       .optional()
-      .describe('Filter findings by category.'),
+      .describe('One of the finding categories.'),
     model: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Filter findings by model key.'),
+      .describe('Only findings on Executions of this model key.'),
   })
   .strict()
 
 export const findingUpdateInputSchema = z
   .object({
-    finding: z.string().trim().min(1).describe('Finding ID to transition.'),
+    finding: z.string().trim().min(1).describe('The finding to change.'),
     status: z
       .enum(FINDING_STATUSES)
       .describe(
-        'Target finding status (addressed, verified, open, dismissed).'
+        'addressed: a corrective attempt fixed it. verified: you confirmed the fix. open: the fix did not work. dismissed: it is not a defect to fix.'
       ),
     note: z
       .string()
       .nullable()
       .optional()
-      .describe('Markdown note explaining the transition.'),
+      .describe(
+        'What you checked or why you dismissed it. Required to verify without a Verification, and to dismiss.'
+      ),
     executionId: z
       .string()
       .trim()
       .min(1)
       .nullable()
       .optional()
-      .describe('Execution ID that addressed or verified the finding.'),
+      .describe(
+        'The Execution that corrected the finding. Required to mark it addressed unless you give a Correction.'
+      ),
     verificationId: z
       .string()
       .trim()
       .min(1)
       .nullable()
       .optional()
-      .describe('Verification ID proving the fix.'),
+      .describe('The Verification record that proves the fix.'),
     correctionTaskId: z
       .string()
       .trim()
       .min(1)
       .nullable()
       .optional()
-      .describe('Correction task ID associated with the transition.'),
+      .describe('The Correction that addressed the finding.'),
     dismissReason: z
       .enum(FINDING_DISMISS_REASONS)
       .nullable()
       .optional()
-      .describe('Reason when dismissing a finding.'),
+      .describe(
+        'review_error, out_of_scope, accepted_risk or duplicate. Required to dismiss.'
+      ),
   })
   .strict()
 
@@ -352,32 +358,104 @@ export async function handleEscapedDefectRecord(
 
 export const reviewQualityInputSchema = z
   .object({
-    since: z.string().trim().min(1).optional().describe('since'),
-    until: z.string().trim().min(1).optional().describe('until'),
-    project: z.string().trim().min(1).optional().describe('project'),
-    briefSize: z.string().trim().min(1).optional().describe('briefSize'),
-    briefKind: z.string().trim().min(1).optional().describe('briefKind'),
-    harness: z.string().trim().min(1).optional().describe('harness'),
-    model: z.string().trim().min(1).optional().describe('model'),
-    effort: z.string().trim().min(1).optional().describe('effort'),
-    guidance: z.string().trim().min(1).optional().describe('guidance'),
-    role: z.enum(QUALITY_ROLES).optional().describe('role'),
+    since: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only work created at or after this time (ISO 8601).'),
+    until: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only work created before this time (ISO 8601).'),
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only work in this Project.'),
+    briefSize: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only Briefs of this size: small, medium or large.'),
+    briefKind: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only Briefs of this kind.'),
+    harness: z.string().trim().min(1).optional().describe('Only this harness.'),
+    model: z.string().trim().min(1).optional().describe('Only this model key.'),
+    effort: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only this reasoning effort.'),
+    guidance: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Split results by the revision of this guidance slug that each Execution received.'
+      ),
+    role: z
+      .enum(QUALITY_ROLES)
+      .optional()
+      .describe(
+        'originating: the model that did the work. correcting: the model that repaired it.'
+      ),
   })
   .strict()
 
 export const reviewUnreviewedInputSchema = z
   .object({
-    project: z.string().trim().min(1).optional().describe('project'),
-    since: z.string().trim().min(1).optional().describe('since'),
-    role: z.string().trim().min(1).optional().describe('role'),
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only Executions in this Project.'),
+    since: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only Executions finished at or after this time (ISO 8601).'),
+    role: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only Executions with this role.'),
   })
   .strict()
 
 export const reviewPatternsInputSchema = z
   .object({
-    since: z.string().trim().min(1).optional().describe('since'),
-    minCount: z.number().int().min(1).optional().describe('minCount'),
-    minBriefs: z.number().int().min(1).optional().describe('minBriefs'),
+    since: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Only findings created at or after this time (ISO 8601).'),
+    minCount: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Smallest number of findings that makes a pattern. Default 3.'),
+    minBriefs: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Smallest number of distinct Briefs. Default 2.'),
   })
   .strict()
 
@@ -578,7 +656,7 @@ export function registerReviewTools(
     'review_quality',
     {
       description:
-        'Per model, effort and harness: reviewed work, first-pass acceptance, findings, rework, repair success and measured usage, with sample sizes. Unreviewed work is shown as unknown.',
+        'Per model, effort and harness: reviewed work, first-pass acceptance, findings, rework, repair success and measured usage, with sample sizes. Unreviewed work is shown as unknown. Costs are estimates from the usage ledger, not bills.',
       inputSchema: reviewQualityInputSchema,
       outputSchema: modelQualitySchema,
       annotations: READ_ONLY_ANNOTATIONS,

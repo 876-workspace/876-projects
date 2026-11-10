@@ -239,6 +239,32 @@ none.
     expect(contract.artifactType).toBe('research-sources')
   })
 
+  it('extractSections ignores heading-like lines inside fenced code', () => {
+    const markdown = [
+      '## Run',
+      '',
+      '```sh',
+      '# install',
+      '## not a heading',
+      'pnpm install',
+      '```',
+      '',
+      'After the fence.',
+      '',
+      '## Next',
+      '',
+      'Other.',
+      '',
+    ].join('\n')
+    expect(extractSections(markdown, ['Run', 'not a heading'])).toEqual([
+      {
+        heading: 'Run',
+        text: '```sh\n# install\n## not a heading\npnpm install\n```\n\nAfter the fence.',
+      },
+      { heading: 'not a heading', text: null },
+    ])
+  })
+
   it('extractSections extracts a found section, returns null for a missing one, and includes nested headings until the same or higher level', () => {
     const markdown = `# Phase 5
 

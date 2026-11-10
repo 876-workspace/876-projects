@@ -174,6 +174,9 @@ describe('resources — reviews', () => {
     const result = await client.reviews.findings.list('org_1', {
       execution: 'agex_1',
       severity: 'major',
+      run: 'run_1',
+      model: 'gpt-x',
+      correction: 'itask_1',
     })
     expect(result.error).toBeNull()
     expect(result.data).toHaveLength(1)
@@ -182,6 +185,9 @@ describe('resources — reviews', () => {
     const [calledUrl] = fetch.mock.calls[0]
     expect(String(calledUrl)).toContain('execution=agex_1')
     expect(String(calledUrl)).toContain('severity=major')
+    expect(String(calledUrl)).toContain('run=run_1')
+    expect(String(calledUrl)).toContain('model=gpt-x')
+    expect(String(calledUrl)).toContain('correction=itask_1')
   })
 
   it('findings.retrieve GETs finding by ID', async () => {

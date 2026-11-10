@@ -96,20 +96,13 @@ export async function runMachineScan(
   if (outside.length > 0) candidates.push(scopeFinding(outside))
 
   const existing = new Set<string>()
-  for (const review of await repository.listReviewsForExecution(
-    tenantId,
-    executionId
-  )) {
-    if (review.provenance !== 'machine') continue
-    const stored = await repository.retrieveReviewBySourceRef(
-      tenantId,
-      review.sourceRef ?? ''
-    )
-    for (const finding of stored?.findings ?? []) {
-      for (const item of (finding.evidence as FindingEvidence[]) ?? []) {
-        if (item.kind === 'note' && item.text.startsWith(KEY_PREFIX)) {
-          existing.add(item.text.slice(KEY_PREFIX.length))
-        }
+  for (const finding of await repository.listFindings(tenantId, {
+    executionId,
+  })) {
+    if (finding.provenance !== 'machine') continue
+    for (const item of (finding.evidence as FindingEvidence[]) ?? []) {
+      if (item.kind === 'note' && item.text.startsWith(KEY_PREFIX)) {
+        existing.add(item.text.slice(KEY_PREFIX.length))
       }
     }
   }

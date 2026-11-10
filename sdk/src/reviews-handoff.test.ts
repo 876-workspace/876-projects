@@ -26,38 +26,69 @@ type World = {
   >
 }
 
-function clientFor(world: World): ProjectsClient {
+type Fail = Partial<
+  Record<'task' | 'findings' | 'attempts' | 'attribution', boolean>
+>
+const ok = <T>(data: T) => ({ data, error: null })
+const fail = () => ({ data: null, error: { message: 'boom' } })
+
+function clientFor(world: World, failing: Fail = {}): ProjectsClient {
   return {
     delivery: {
       tasks: {
-        retrieve: async (_o: string, id: string) => ({
-          id,
-          assignedExecutionId: null,
-          content: null,
-          ...world.tasks[id],
-        }),
-        attempts: async (_o: string, id: string) => ({
-          data: (world.attempts[id] ?? []).map((executionId) => ({
-            executionId,
-          })),
-        }),
+        retrieve: async (_o: string, id: string) =>
+          failing.task
+            ? fail()
+            : ok({
+                id,
+                assignedExecutionId: null,
+                content: null,
+                ...world.tasks[id],
+              }),
+        attempts: async (_o: string, id: string) =>
+          failing.attempts
+            ? fail()
+            : ok({
+                object: 'list',
+                data: (world.attempts[id] ?? []).map((executionId) => ({
+                  executionId,
+                })),
+              }),
       },
       executions: {
         reports: {
-          list: async (_o: string, executionId: string) => ({
-            data: (world.reports[executionId] ?? []).map((id) => ({ id })),
-          }),
+          list: async (_o: string, executionId: string) =>
+            ok({
+              object: 'list',
+              data: (world.reports[executionId] ?? []).map((id) => ({ id })),
+            }),
         },
       },
       attribution: {
-        get: async (_o: string, q: { executionId: string }) => ({
-          change: world.changes[q.executionId] ?? null,
-        }),
+        get: async (_o: string, q: { executionId: string }) =>
+          failing.attribution
+            ? fail()
+            : ok({ change: world.changes[q.executionId] ?? null }),
       },
     },
     reviews: {
-      findings: { list: async () => world.findings },
-      reports: { work: async (_o: string, id: string) => world.work[id] },
+      findings: {
+        list: async (_o: string, query?: { correction?: string }) =>
+          failing.findings
+            ? fail()
+            : ok(
+                world.findings.filter(
+                  (finding) =>
+                    !query?.correction ||
+                    finding.remediations.some(
+                      (r) => r.correctionTaskId === query.correction
+                    )
+                )
+              ),
+      },
+      reports: {
+        work: async (_o: string, id: string) => ok(world.work[id]),
+      },
     },
   } as unknown as ProjectsClient
 }
@@ -149,8 +180,8 @@ describe('getCorrectionHandoff', () => {
       'org',
       h.correctiveReportIds[0]
     )
-    expect((src as unknown as { model: string }).model).toBe('gemini')
-    expect((fix as unknown as { model: string }).model).toBe('sonnet')
+    expect((src.data as unknown as { model: string }).model).toBe('gemini')
+    expect((fix.data as unknown as { model: string }).model).toBe('sonnet')
   })
 
   it('5. source and corrective report ids never overlap', async () => {
@@ -165,7 +196,7 @@ describe('getCorrectionHandoff', () => {
     const client = clientFor(w)
     await getCorrectionHandoff(client, 'org', 'c1')
     const list = await client.reviews.findings.list('org')
-    expect(list.every((f) => f.status !== 'verified')).toBe(true)
+    expect((list.data ?? []).every((f) => f.status !== 'verified')).toBe(true)
   })
 
   it('7. three failed attempts keep three Executions and Reports under one Correction', async () => {
@@ -207,5 +238,31 @@ describe('getCorrectionHandoff', () => {
     expect(h.sourceRevision).toBe('h1')
     expect(h.baseRevision).toBe('b1')
     expect(h.evidenceStatus).toBe('available')
+  })
+
+  it('throws with the error message when the task cannot be read', async () => {
+    await expect(
+      getCorrectionHandoff(clientFor(base(), { task: true }), 'org', 'c1')
+    ).rejects.toThrow(/boom/)
+  })
+
+  it('a failed findings read is never available', async () => {
+    const h = await getCorrectionHandoff(
+      clientFor(base(), { findings: true }),
+      'org',
+      'c1'
+    )
+    expect(h.evidenceStatus).not.toBe('available')
+    expect(h.findingIds).toEqual([])
+  })
+
+  it('a failed attribution read gives a null sourceRevision', async () => {
+    const h = await getCorrectionHandoff(
+      clientFor(base(), { attribution: true }),
+      'org',
+      'c1'
+    )
+    expect(h.sourceRevision).toBeNull()
+    expect(h.evidenceStatus).not.toBe('available')
   })
 })

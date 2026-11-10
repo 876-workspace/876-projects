@@ -16,6 +16,7 @@ import * as reviewsService from '../reviews/index.js'
 import * as runTasks from '../run-tasks/index.js'
 import * as issuesService from '../issues/issues.service.js'
 import * as plansService from '../plans/plans.service.js'
+import { findPlanBySourceRef } from '../plans/index.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
 import * as planService from './delivery.plan-service.js'
@@ -274,7 +275,7 @@ export async function importPlanningFolder(
 
   // Step 4: Plan
   const planSourceRef = `plan:${input.folder}`
-  const existingPlan = await repository.findPlanBySourceRef(
+  const existingPlan = await findPlanBySourceRef(
     tenantId,
     projectId,
     planSourceRef

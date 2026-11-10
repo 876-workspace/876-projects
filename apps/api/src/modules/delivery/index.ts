@@ -22,5 +22,12 @@ export * from './delivery.lifecycle.js'
 export * from './delivery.managed-delegation-service.js'
 export * from './delivery.route-health-service.js'
 export { buildPhaseDocsDraft } from './delivery.phase-docs-draft.js'
-export { listQualityExecutions } from './delivery.quality-source.js'
-export type { QualityExecutionRow } from './delivery.quality-source.js'
+export {
+  listQualityExecutions,
+  retrieveQualityExecution,
+} from './delivery.quality-source.js'
+export type {
+  QualityExecutionFilter,
+  QualityExecutionRow,
+} from './delivery.quality-source.js'
+export * from './delivery.review-source.js'

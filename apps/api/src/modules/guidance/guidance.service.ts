@@ -53,7 +53,7 @@ const selectedRevisionId = (
 export const list = repository.list
 
 /** Model guidance is a Cloud capability; a provider error counts as off. */
-async function modelGuidanceEnabled(organizationId: string) {
+export async function modelGuidanceEnabled(organizationId: string) {
   try {
     return (await providers.runtimeFeatures.getCapabilities(organizationId))
       .modelGuidance

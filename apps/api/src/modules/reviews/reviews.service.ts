@@ -7,11 +7,13 @@ import {
   type ServiceResult,
 } from '../delivery/delivery.service.js'
 import {
-  retrieveExecution,
-  retrieveBrief,
-  retrieveRun,
-} from '../delivery/delivery.repository.js'
-import { createTask, retrieveTask } from '../run-tasks/index.js'
+  listExecutionIdsForFindings,
+  retrieveBriefForReview,
+  retrieveExecutionForReview,
+  retrieveRunForReview,
+  retrieveVerificationForReview,
+} from '../delivery/delivery.review-source.js'
+import { createTask, deleteTask, retrieveTask } from '../run-tasks/index.js'
 import {
   executionReviewSchema,
   findingRemediationSchema,
@@ -31,54 +33,12 @@ import {
   type ReviewFinding,
   type UpdateFindingInput,
 } from '@876/projects/reviews'
+import { hasSecret, secretFieldError } from './reviews.secrets.js'
 import * as repository from './reviews.repository.js'
 
 export type ReviewActor = {
   userId?: string | null
   executionId?: string | null
-}
-
-const SECRET_PATTERNS: RegExp[] = [
-  /\b[a-z][a-z0-9+.-]*:\/\/[^\s/@]+@[^\s]*/gi,
-  /\bhttps?:\/\/[^\s]*[?&](?:token|key|secret|sig|signature|password|auth|access_token)=[^\s]*/gi,
-  /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/g,
-  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g,
-  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
-  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
-  /\bAKIA[0-9A-Z]{16}\b/g,
-  /\bAIza[0-9A-Za-z_-]{30,}\b/g,
-  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/g,
-  /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*/g,
-  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi,
-  /\b[\w.-]*(?:secret|token|password|passwd|api[_-]?key|credential|authorization)[\w.-]*\s*[:=]\s*\S+/gi,
-]
-
-// Long opaque tokens are secrets, but commit SHAs, content hashes and file
-// paths are routine in reviews and must not be refused.
-const OPAQUE_TOKEN = /[A-Za-z0-9+_-]{40,}={0,2}/g
-const HEX_DIGEST = /^[0-9a-f]{40,128}$/i
-
-function hasOpaqueToken(text: string): boolean {
-  for (const match of text.matchAll(OPAQUE_TOKEN)) {
-    const token = match[0]
-    if (HEX_DIGEST.test(token)) continue
-    // Identifiers such as long_snake_case_names have no digits.
-    if (!/\d/.test(token) || !/[A-Za-z]/.test(token)) continue
-    return true
-  }
-  return false
-}
-
-function hasSecret(text: string | null | undefined): boolean {
-  if (!text) return false
-  if (hasOpaqueToken(text)) return true
-  for (const pattern of SECRET_PATTERNS) {
-    pattern.lastIndex = 0
-    if (pattern.test(text)) {
-      return true
-    }
-  }
-  return false
 }
 
 function findSecretField(body: ExecutionReviewSubmitInput): string | null {
@@ -181,7 +141,7 @@ export async function submitExecutionReview(
   if (tenant.error !== null) return tenant
   const tenantId = tenant.data.id
 
-  const execution = await retrieveExecution(tenantId, body.execution)
+  const execution = await retrieveExecutionForReview(tenantId, body.execution)
   if (!execution) {
     return { data: null, error: getError('projects/execution-not-found') }
   }
@@ -203,17 +163,7 @@ export async function submitExecutionReview(
   }
 
   const secretField = findSecretField(body)
-  if (secretField) {
-    const reason = `${secretField} contains sensitive data`
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        message: `The request could not be processed: ${reason}`,
-        reason,
-        description: reason,
-      }),
-    }
-  }
+  if (secretField) return { data: null, error: secretFieldError(secretField) }
 
   if (body.sourceRef) {
     const existing = await repository.retrieveReviewBySourceRef(
@@ -239,14 +189,18 @@ export async function submitExecutionReview(
 
 async function persistReview(
   tenantId: string,
-  execution: NonNullable<Awaited<ReturnType<typeof retrieveExecution>>>,
+  execution: NonNullable<
+    Awaited<ReturnType<typeof retrieveExecutionForReview>>
+  >,
   actor: ReviewActor,
   body: ExecutionReviewSubmitInput,
-  provenance: 'manual' | 'imported'
+  provenance: 'manual' | 'imported',
+  /** Imported findings: their recorded states are written with the review. */
+  recorded: RecordedFindingState[] = []
 ): Promise<ExecutionReviewSubmitResult> {
   let briefContentHash: string | null = null
   if (execution.briefId) {
-    const brief = await retrieveBrief(tenantId, execution.briefId)
+    const brief = await retrieveBriefForReview(tenantId, execution.briefId)
     if (brief && typeof brief.bodyMarkdown === 'string') {
       briefContentHash = createHash('sha256')
         .update(brief.bodyMarkdown)
@@ -258,6 +212,7 @@ async function persistReview(
   const reviewId = generateId('executionReview')
 
   const findingsData: repository.ReviewFindingRow[] = []
+  const remediationsData: repository.FindingRemediationRow[] = []
   for (let i = 0; i < (body.findings ?? []).length; i++) {
     const f = body.findings[i]
     const evidenceList: unknown[] = [...(f.evidence ?? [])]
@@ -265,8 +220,31 @@ async function persistReview(
       evidenceList.push({ kind: 'criterion', text: f.requirement })
     }
 
+    const state = recorded[i]
+    const findingId = generateId('reviewFinding')
+    if (state && state.status !== 'open') {
+      const base = {
+        id: generateId('findingRemediation'),
+        tenantId,
+        findingId,
+        correctionTaskId: null,
+        executionId: state.executionId,
+        verificationId: null,
+        noteMarkdown: null,
+        createdAt: nowSec,
+      }
+      remediationsData.push({ ...base, outcome: 'addressed' })
+      if (state.status === 'verified') {
+        remediationsData.push({
+          ...base,
+          id: generateId('findingRemediation'),
+          outcome: 'verified',
+          noteMarkdown: 'imported from report',
+        })
+      }
+    }
     findingsData.push({
-      id: generateId('reviewFinding'),
+      id: findingId,
       tenantId,
       reviewId,
       executionId: execution.id,
@@ -276,7 +254,7 @@ async function persistReview(
       descriptionMarkdown: f.description ?? '',
       category: f.category,
       severity: f.severity,
-      status: 'open',
+      status: state?.status ?? 'open',
       cause: f.cause ?? 'unknown',
       attribution: f.attribution ?? 'unknown',
       evidence: evidenceList,
@@ -312,7 +290,8 @@ async function persistReview(
   try {
     created = await repository.createReviewWithFindings(
       reviewData,
-      findingsData
+      findingsData,
+      remediationsData
     )
   } catch (error) {
     // A concurrent submit with the same sourceRef won the unique index:
@@ -326,8 +305,21 @@ async function persistReview(
 
   return {
     review: serializeExecutionReview(created.review),
-    findings: created.findings.map(serializeReviewFinding),
+    findings: created.findings.map((finding) =>
+      serializeReviewFinding({
+        ...finding,
+        remediations: remediationsData.filter(
+          (remediation) => remediation.findingId === finding.id
+        ),
+      })
+    ),
   }
+}
+
+/** A finding state read from a report, written in the same transaction as the review. */
+type RecordedFindingState = {
+  status: 'open' | 'addressed' | 'verified'
+  executionId: string
 }
 
 export type ImportedReviewFinding = ExecutionReviewSubmitFinding & {
@@ -366,7 +358,7 @@ export async function importExecutionReview(
   if (tenant.error !== null) return tenant
   const tenantId = tenant.data.id
 
-  const execution = await retrieveExecution(tenantId, input.execution)
+  const execution = await retrieveExecutionForReview(tenantId, input.execution)
   if (!execution) {
     return { data: null, error: getError('projects/execution-not-found') }
   }
@@ -432,43 +424,40 @@ export async function importExecutionReview(
     })),
   }
   const secretField = findSecretField(body)
-  if (secretField) {
-    const reason = `${secretField} contains sensitive data`
-    return {
-      data: null,
-      error: getError('projects/invalid-request', {
-        message: `The request could not be processed: ${reason}`,
-        reason,
-        description: reason,
-      }),
+  if (secretField) return { data: null, error: secretFieldError(secretField) }
+
+  const recorded: RecordedFindingState[] = []
+  for (const wanted of input.findings) {
+    let executionId = execution.id
+    if (wanted.status !== 'open' && wanted.remediationExecutionId) {
+      const remediator = await retrieveExecutionForReview(
+        tenantId,
+        wanted.remediationExecutionId
+      )
+      if (remediator) executionId = remediator.id
+      else
+        problems.push(
+          `Finding "${wanted.title}" names the fixing Execution ${wanted.remediationExecutionId}, which does not exist; recorded against the reviewed Execution.`
+        )
     }
+    recorded.push({ status: wanted.status, executionId })
   }
 
-  const created = await persistReview(tenantId, execution, {}, body, 'imported')
-  const findings: ReviewFinding[] = []
-  for (let i = 0; i < created.findings.length; i++) {
-    let finding = created.findings[i]
-    const wanted = input.findings[i]
-    if (wanted.status !== 'open') {
-      const addressed = await updateFinding(organizationId, {}, finding.id, {
-        status: 'addressed',
-        executionId: wanted.remediationExecutionId ?? execution.id,
-      })
-      if (addressed.error !== null) return addressed
-      finding = addressed.data
-      if (wanted.status === 'verified') {
-        const verified = await updateFinding(organizationId, {}, finding.id, {
-          status: 'verified',
-          note: 'imported from report',
-        })
-        if (verified.error !== null) return verified
-        finding = verified.data
-      }
-    }
-    findings.push(finding)
-  }
+  const created = await persistReview(
+    tenantId,
+    execution,
+    {},
+    body,
+    'imported',
+    recorded
+  )
   return {
-    data: { action: 'created', review: created.review, findings, problems },
+    data: {
+      action: 'created',
+      review: created.review,
+      findings: created.findings,
+      problems,
+    },
     error: null,
   }
 }
@@ -511,6 +500,9 @@ export async function listFindings(
   filters: {
     execution?: string
     brief?: string
+    run?: string
+    model?: string
+    correction?: string
     status?: string
     severity?: string
     category?: string
@@ -520,9 +512,24 @@ export async function listFindings(
   if (tenant.error !== null) return tenant
   const tenantId = tenant.data.id
 
+  // A Run or model names Executions, not findings: resolve them through
+  // Delivery, then narrow to the one Execution filter when both are given.
+  let executionIds: string[] | undefined
+  if (filters.run || filters.model) {
+    executionIds = await listExecutionIdsForFindings(tenantId, {
+      runId: filters.run,
+      model: filters.model,
+    })
+    if (filters.execution) {
+      executionIds = executionIds.filter((id) => id === filters.execution)
+    }
+    if (executionIds.length === 0) return { data: [], error: null }
+  }
+
   const rows = await repository.listFindings(tenantId, {
-    executionId: filters.execution,
+    ...(executionIds ? { executionIds } : { executionId: filters.execution }),
     briefId: filters.brief,
+    correctionTaskId: filters.correction,
     status: filters.status,
     severity: filters.severity,
     category: filters.category,
@@ -533,6 +540,7 @@ export async function listFindings(
   }
 }
 
+/** The Issue an Execution works on: its Brief's Run, else its own assignment or Run. */
 async function resolveIssueIdForExecution(
   tenantId: string,
   execution: {
@@ -541,32 +549,21 @@ async function resolveIssueIdForExecution(
     assignedIssueId?: string | null
   },
   fallbackBriefId?: string | null
-): Promise<{ issueId: string | null; runId: string | null }> {
-  let executionIssueId: string | null = null
-  let executionRunId: string | null = execution.runId ?? null
+): Promise<string | null> {
   const briefId = execution.briefId ?? fallbackBriefId ?? null
   if (briefId) {
-    const brief = await retrieveBrief(tenantId, briefId)
-    if (brief) {
-      executionRunId = brief.runId ?? executionRunId
-      const briefIssueId =
-        (brief as { issueId?: string | null }).issueId ?? null
-      if (briefIssueId) {
-        executionIssueId = briefIssueId
-      } else if (brief.runId) {
-        const run = await retrieveRun(tenantId, brief.runId)
-        executionIssueId = run?.issueId ?? null
-      }
+    const brief = await retrieveBriefForReview(tenantId, briefId)
+    if (brief?.runId) {
+      const run = await retrieveRunForReview(tenantId, brief.runId)
+      if (run?.issueId) return run.issueId
     }
   }
-  if (!executionIssueId) {
-    executionIssueId = execution.assignedIssueId ?? null
-    if (!executionIssueId && executionRunId) {
-      const run = await retrieveRun(tenantId, executionRunId)
-      executionIssueId = run?.issueId ?? null
-    }
+  if (execution.assignedIssueId) return execution.assignedIssueId
+  if (execution.runId) {
+    const run = await retrieveRunForReview(tenantId, execution.runId)
+    return run?.issueId ?? null
   }
-  return { issueId: executionIssueId, runId: executionRunId }
+  return null
 }
 
 export async function createCorrection(
@@ -610,16 +607,15 @@ export async function createCorrection(
     if (firstFinding.linkedIssueId) {
       issueId = firstFinding.linkedIssueId
     } else {
-      const execution = await retrieveExecution(
+      const execution = await retrieveExecutionForReview(
         tenantId,
         firstFinding.executionId
       )
-      const resolved = await resolveIssueIdForExecution(
+      issueId = await resolveIssueIdForExecution(
         tenantId,
         execution ?? {},
         firstFinding.briefId
       )
-      issueId = resolved.issueId
     }
   }
   if (!issueId) {
@@ -658,8 +654,15 @@ export async function createCorrection(
     })
   )
 
-  const createdRemediations =
-    await repository.createRemediations(remediationRows)
+  // The task and its remediation rows are written by different modules; if
+  // the rows fail, cancel the task so no orphan Correction is left behind.
+  let createdRemediations: repository.FindingRemediationRow[]
+  try {
+    createdRemediations = await repository.createRemediations(remediationRows)
+  } catch (error) {
+    await deleteTask(organizationId, taskResult.data.id)
+    throw error
+  }
 
   return {
     data: {
@@ -668,6 +671,34 @@ export async function createCorrection(
     },
     error: null,
   }
+}
+
+/** Names the first executionId, correctionTaskId or verificationId that is not in the tenant. */
+async function findUnknownReference(
+  organizationId: string,
+  tenantId: string,
+  body: UpdateFindingInput
+): Promise<string | null> {
+  if (body.executionId?.trim()) {
+    const execution = await retrieveExecutionForReview(
+      tenantId,
+      body.executionId
+    )
+    if (!execution) return 'executionId'
+  }
+  if (body.correctionTaskId?.trim()) {
+    const task = await retrieveTask(organizationId, body.correctionTaskId)
+    if (task.error !== null || task.data.taskClass !== 'correction')
+      return 'correctionTaskId'
+  }
+  if (body.verificationId?.trim()) {
+    const verification = await retrieveVerificationForReview(
+      tenantId,
+      body.verificationId
+    )
+    if (!verification) return 'verificationId'
+  }
+  return null
 }
 
 export async function updateFinding(
@@ -683,6 +714,20 @@ export async function updateFinding(
   const finding = await repository.retrieveFinding(tenantId, findingId)
   if (!finding) {
     return { data: null, error: getError('projects/finding-not-found') }
+  }
+
+  const unknownReference = await findUnknownReference(
+    organizationId,
+    tenantId,
+    body
+  )
+  if (unknownReference) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: `${unknownReference} does not exist in this organization.`,
+      }),
+    }
   }
 
   const from = finding.status
@@ -715,6 +760,7 @@ export async function updateFinding(
     outcome = 'verified'
   } else if (from === 'addressed' && to === 'open') {
     outcome = 'unsuccessful'
+    dismissReason = null
   } else if ((from === 'open' || from === 'addressed') && to === 'dismissed') {
     const hasNote = Boolean(body.note?.trim())
     const hasReason = Boolean(body.dismissReason)
@@ -777,7 +823,7 @@ export async function bindExecutionToCorrection(
   if (tenant.error !== null) return tenant
   const tenantId = tenant.data.id
 
-  const execution = await retrieveExecution(tenantId, body.executionId)
+  const execution = await retrieveExecutionForReview(tenantId, body.executionId)
   if (!execution) {
     return {
       data: null,
@@ -802,29 +848,7 @@ export async function bindExecutionToCorrection(
     }
   }
 
-  let executionIssueId: string | null = null
-  let executionRunId: string | null = execution.runId ?? null
-  if (execution.briefId) {
-    const brief = await retrieveBrief(tenantId, execution.briefId)
-    if (brief) {
-      executionRunId = brief.runId ?? executionRunId
-      const briefIssueId =
-        (brief as { issueId?: string | null }).issueId ?? null
-      if (briefIssueId) {
-        executionIssueId = briefIssueId
-      } else if (brief.runId) {
-        const run = await retrieveRun(tenantId, brief.runId)
-        executionIssueId = run?.issueId ?? null
-      }
-    }
-  }
-  if (!executionIssueId) {
-    executionIssueId = execution.assignedIssueId ?? null
-    if (!executionIssueId && executionRunId) {
-      const run = await retrieveRun(tenantId, executionRunId)
-      executionIssueId = run?.issueId ?? null
-    }
-  }
+  const executionIssueId = await resolveIssueIdForExecution(tenantId, execution)
 
   if (!executionIssueId || taskResult.data.issueId !== executionIssueId) {
     return {
@@ -840,6 +864,18 @@ export async function bindExecutionToCorrection(
     tenantId,
     body.correctionTaskId
   )
+
+  if (execution.taskId && execution.taskId !== body.correctionTaskId) {
+    const bound = await retrieveTask(organizationId, execution.taskId)
+    if (bound.error === null && bound.data.taskClass === 'correction') {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'The Execution is already bound to another Correction.',
+        }),
+      }
+    }
+  }
 
   if (execution.taskId === body.correctionTaskId) {
     const existingRemediations = correctionFindings
@@ -879,7 +915,7 @@ export async function bindExecutionToCorrection(
   const bound = await repository.bindExecutionToCorrectionTask({
     tenantId,
     executionId: body.executionId,
-    runId: executionRunId ?? '',
+    runId: execution.runId,
     correctionTaskId: body.correctionTaskId,
     nowSec,
     remediations: remediationRows,

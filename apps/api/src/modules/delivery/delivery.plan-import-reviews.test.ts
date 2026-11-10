@@ -15,6 +15,9 @@ vi.mock('../issues/issues.service.js', () => ({
   create: async () => ({ data: { id: 'iss_1' }, error: null }),
   retrieve: vi.fn(),
 }))
+vi.mock('../plans/index.js', () => ({
+  findPlanBySourceRef: async () => null,
+}))
 vi.mock('../plans/plans.service.js', () => ({
   create: async () => ({ data: { id: 'plan_1' }, error: null }),
   retrieve: vi.fn(),
@@ -53,7 +56,6 @@ vi.mock('../reviews/index.js', () => ({
 vi.mock('../run-tasks/index.js', () => ({ retrieveTask: mocks.retrieveTask }))
 vi.mock('./delivery.repository.js', () => ({
   retrieveProjectInTenant: async () => ({ id: 'prj_1' }),
-  findPlanBySourceRef: async () => null,
   retrieveProjectRunBySourceRef: async () => null,
   countBriefExecutions: async () => 0,
   listDependenciesByRun: async () => [],

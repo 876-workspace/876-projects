@@ -1,6 +1,7 @@
 import { getLogger } from '../../platform/logger.js'
 import { getError } from '../../http/errors.js'
-import { prisma } from '../../db/index.js'
+import { markSectionsPossiblyStale } from '../docs/index.js'
+import { findPlanByKey } from '../plans/index.js'
 import { matchesGuidancePath } from '@876/projects/guidance'
 import { parseDecisionMentions } from '@876/projects/decision-mentions'
 import type {
@@ -249,7 +250,7 @@ export async function syncDecisionMentions(
     for (const mention of mentions) {
       let decision: DecisionRow | null = null
       if (mention.planKey) {
-        const plan = await repository.findPlanByKey(
+        const plan = await findPlanByKey(
           tenantId,
           source.projectId,
           mention.planKey
@@ -320,15 +321,11 @@ export async function markDecisionDocsStale(
     const docRefs = references.filter((ref) => ref.targetType === 'doc')
     let total = 0
     for (const ref of docRefs) {
-      const result = await prisma.docsSection.updateMany({
-        where: {
-          tenantId,
-          pageId: ref.targetId,
-          ...(ref.targetBlockId ? { key: ref.targetBlockId } : {}),
-        },
-        data: { possiblyStale: true },
-      })
-      total += result.count
+      total += await markSectionsPossiblyStale(
+        tenantId,
+        ref.targetId,
+        ref.targetBlockId || null
+      )
     }
     return total
   } catch (error) {

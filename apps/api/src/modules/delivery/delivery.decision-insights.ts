@@ -1,4 +1,6 @@
 import { prisma } from '../../db/index.js'
+import { findPageSummary } from '../docs/index.js'
+import { findPlanSummary } from '../plans/index.js'
 import { getError } from '../../http/errors.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import * as repository from './delivery.repository.js'
@@ -201,10 +203,7 @@ export async function decisionImpact(
 
   for (const ref of references) {
     if (ref.targetType === 'doc') {
-      const doc = await prisma.docsPage.findFirst({
-        where: { id: ref.targetId, tenantId },
-        select: { id: true, title: true, lifecycle: true },
-      })
+      const doc = await findPageSummary(tenantId, ref.targetId)
       if (!doc) continue
       docs.push({
         type: 'doc',
@@ -260,10 +259,7 @@ export async function decisionImpact(
         relation: ref.relation as ImpactItem['relation'],
       })
     } else if (ref.targetType === 'plan') {
-      const plan = await prisma.plan.findFirst({
-        where: { id: ref.targetId, tenantId },
-        select: { id: true, title: true, status: true },
-      })
+      const plan = await findPlanSummary(tenantId, ref.targetId)
       if (!plan) continue
       plans.push({
         type: 'plan',

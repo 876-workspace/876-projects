@@ -12,15 +12,14 @@ const mocks = vi.hoisted(() => ({
   listReferencesToTarget: vi.fn(),
   listCodePathReferences: vi.fn(),
   deleteParsedReferencesExcept: vi.fn(),
-  docsSectionUpdateMany: vi.fn(),
+  markSectionsPossiblyStale: vi.fn(),
 }))
 
-vi.mock('../../db/index.js', () => ({
-  prisma: {
-    docsSection: {
-      updateMany: mocks.docsSectionUpdateMany,
-    },
-  },
+vi.mock('../docs/index.js', () => ({
+  markSectionsPossiblyStale: mocks.markSectionsPossiblyStale,
+}))
+vi.mock('../plans/index.js', () => ({
+  findPlanByKey: mocks.findPlanByKey,
 }))
 
 vi.mock('./delivery.service.js', () => ({
@@ -30,7 +29,6 @@ vi.mock('./delivery.service.js', () => ({
 vi.mock('./delivery.repository.js', () => ({
   retrieveDecision: mocks.retrieveDecision,
   retrieveDecisionByNumber: mocks.retrieveDecisionByNumber,
-  findPlanByKey: mocks.findPlanByKey,
   targetExists: mocks.targetExists,
   upsertDecisionReference: mocks.upsertDecisionReference,
   deleteDecisionReferences: mocks.deleteDecisionReferences,
@@ -121,7 +119,7 @@ describe('delivery.decision-references service (04c)', () => {
     )
     mocks.deleteDecisionReferences.mockResolvedValue({ count: 1 })
     mocks.deleteParsedReferencesExcept.mockResolvedValue({ count: 0 })
-    mocks.docsSectionUpdateMany.mockResolvedValue({ count: 1 })
+    mocks.markSectionsPossiblyStale.mockResolvedValue(1)
   })
 
   it('adds a governs link to a Brief', async () => {
@@ -407,16 +405,17 @@ describe('delivery.decision-references service (04c)', () => {
         targetBlockId: '',
       }),
     ])
-    mocks.docsSectionUpdateMany.mockResolvedValueOnce({ count: 3 })
+    mocks.markSectionsPossiblyStale.mockResolvedValueOnce(3)
 
     const total1 = await markDecisionDocsStale(tenantId, 'dec_1')
     expect(total1).toBe(3)
-    expect(mocks.docsSectionUpdateMany).toHaveBeenCalledWith({
-      where: { tenantId, pageId: 'page_P' },
-      data: { possiblyStale: true },
-    })
+    expect(mocks.markSectionsPossiblyStale).toHaveBeenCalledWith(
+      tenantId,
+      'page_P',
+      null
+    )
 
-    mocks.docsSectionUpdateMany.mockClear()
+    mocks.markSectionsPossiblyStale.mockClear()
     mocks.listDecisionReferences.mockResolvedValueOnce([
       mockRefRow('ref_2', {
         targetType: 'doc',
@@ -424,14 +423,15 @@ describe('delivery.decision-references service (04c)', () => {
         targetBlockId: 'api',
       }),
     ])
-    mocks.docsSectionUpdateMany.mockResolvedValueOnce({ count: 1 })
+    mocks.markSectionsPossiblyStale.mockResolvedValueOnce(1)
 
     const total2 = await markDecisionDocsStale(tenantId, 'dec_1')
     expect(total2).toBe(1)
-    expect(mocks.docsSectionUpdateMany).toHaveBeenCalledWith({
-      where: { tenantId, pageId: 'page_P', key: 'api' },
-      data: { possiblyStale: true },
-    })
+    expect(mocks.markSectionsPossiblyStale).toHaveBeenCalledWith(
+      tenantId,
+      'page_P',
+      'api'
+    )
   })
 
   it('markDecisionDocsStale swallows a repository error and returns 0', async () => {
@@ -444,7 +444,7 @@ describe('delivery.decision-references service (04c)', () => {
     mocks.listDecisionReferences.mockResolvedValueOnce([
       mockRefRow('ref_1', { targetType: 'doc', targetId: 'page_P' }),
     ])
-    mocks.docsSectionUpdateMany.mockRejectedValueOnce(
+    mocks.markSectionsPossiblyStale.mockRejectedValueOnce(
       new Error('DB failure updating sections')
     )
     const result2 = await markDecisionDocsStale(tenantId, 'dec_1')

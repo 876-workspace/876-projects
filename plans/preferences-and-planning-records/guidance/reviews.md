@@ -39,6 +39,18 @@ Description:
 List review findings with execution, brief, run, status, severity, category and model filters. Returns titles, severities, causes and statuses without descriptions.
 ```
 
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `execution` | `Only findings of this reviewed Execution.` |
+| `brief` | `Only findings on this Brief.` |
+| `run` | `Only findings on Executions of this Run.` |
+| `status` | `open, addressed, verified or dismissed.` |
+| `severity` | `critical, major, minor or suggestion.` |
+| `category` | `One of the finding categories.` |
+| `model` | `Only findings on Executions of this model key.` |
+
 ## MCP tool: `finding_update`
 
 Description:
@@ -46,6 +58,18 @@ Description:
 ```text
 Update one finding: mark it addressed with the Execution or Verification that corrected it, verified once you confirmed the fix, or dismissed with a reason. Verified needs a Verification record or your own note on what you ran. Requires projects:write.
 ```
+
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `finding` | `The finding to change.` |
+| `status` | `addressed: a corrective attempt fixed it. verified: you confirmed the fix. open: the fix did not work. dismissed: it is not a defect to fix.` |
+| `note` | `What you checked or why you dismissed it. Required to verify without a Verification, and to dismiss.` |
+| `executionId` | `The Execution that corrected the finding. Required to mark it addressed unless you give a Correction.` |
+| `verificationId` | `The Verification record that proves the fix.` |
+| `correctionTaskId` | `The Correction that addressed the finding.` |
+| `dismissReason` | `review_error, out_of_scope, accepted_risk or duplicate. Required to dismiss.` |
 
 ## MCP tool: `correction_create`
 
@@ -157,3 +181,58 @@ Parameter descriptions:
 | `execution` | `The Execution that introduced it, when you know it.` |
 | `title` | `Short name for the defect.` |
 | `description` | `What went wrong and what the Brief required instead.` |
+
+## MCP tool: `review_quality`
+
+Description:
+
+```text
+Per model, effort and harness: reviewed work, first-pass acceptance, findings, rework, repair success and measured usage, with sample sizes. Unreviewed work is shown as unknown. Costs are estimates from the usage ledger, not bills.
+```
+
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `since` | `Only work created at or after this time (ISO 8601).` |
+| `until` | `Only work created before this time (ISO 8601).` |
+| `project` | `Only work in this Project.` |
+| `briefSize` | `Only Briefs of this size: small, medium or large.` |
+| `briefKind` | `Only Briefs of this kind.` |
+| `harness` | `Only this harness.` |
+| `model` | `Only this model key.` |
+| `effort` | `Only this reasoning effort.` |
+| `guidance` | `Split results by the revision of this guidance slug that each Execution received.` |
+| `role` | `originating: the model that did the work. correcting: the model that repaired it.` |
+
+## MCP tool: `review_unreviewed`
+
+Description:
+
+```text
+Finished Executions with a report and no review, so nothing is accepted by default.
+```
+
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `project` | `Only Executions in this Project.` |
+| `since` | `Only Executions finished at or after this time (ISO 8601).` |
+| `role` | `Only Executions with this role.` |
+
+## MCP tool: `review_patterns`
+
+Description:
+
+```text
+Recurring confirmed finding categories by model family, with supporting finding ids and counts.
+```
+
+Parameter descriptions:
+
+| Parameter | Text |
+| --------- | ---- |
+| `since` | `Only findings created at or after this time (ISO 8601).` |
+| `minCount` | `Smallest number of findings that makes a pattern. Default 3.` |
+| `minBriefs` | `Smallest number of distinct Briefs. Default 2.` |

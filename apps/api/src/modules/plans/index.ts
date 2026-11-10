@@ -1,6 +1,9 @@
 export { createPlansRouter } from './plans.routes.js'
 export {
+  findPlanByKey,
+  findPlanBySourceRef,
   findPlanRevisionBody,
+  findPlanSummary,
   findPlanTitle,
   listPlanAssociationsForTarget,
   listPlanTitles,
@@ -42,3 +45,4 @@ export {
   recordEndCheckpointSafely,
 } from './plan-phases.checkpoint.js'
 export { resolvePhase } from './plan-phases.service.js'
+export { countPhaseProgress } from './plan-phases.progress.js'

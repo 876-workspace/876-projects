@@ -64,6 +64,10 @@ let mockBrief: MockBrief | null = null
 const executionsStore: MockExecution[] = []
 const runsStore: MockRun[] = []
 const reportsStore: MockReport[] = []
+const verificationIds = new Set<string>()
+/** Executions that exist but are not otherwise modelled in a test. */
+const fixerExecutionIds = new Set(['agex_fix', 'agex_fix_1', 'agex_fix_2'])
+const runExecutions: { runId: string; model: string; id: string }[] = []
 
 function findExecution(tenantId: string, id: string): MockExecution | null {
   if (
@@ -73,9 +77,13 @@ function findExecution(tenantId: string, id: string): MockExecution | null {
   ) {
     return mockExecution
   }
-  return (
-    executionsStore.find((e) => e.tenantId === tenantId && e.id === id) ?? null
+  const stored = executionsStore.find(
+    (e) => e.tenantId === tenantId && e.id === id
   )
+  if (stored) return stored
+  return fixerExecutionIds.has(id)
+    ? { id, tenantId, runId: 'imprun_1', briefId: null }
+    : null
 }
 
 function attachRemediations(f: ReviewFindingRow) {
@@ -96,17 +104,30 @@ vi.mock('../delivery/delivery.service.js', () => ({
   }),
 }))
 
-vi.mock('../delivery/delivery.repository.js', () => ({
-  retrieveExecution: vi.fn(async (tenantId: string, id: string) => {
+vi.mock('../delivery/delivery.review-source.js', () => ({
+  retrieveVerificationForReview: vi.fn(async (tenantId: string, id: string) =>
+    tenantId === 'tenant_1' && verificationIds.has(id) ? { id } : null
+  ),
+  listExecutionIdsForFindings: vi.fn(
+    async (_tenantId: string, filter: { runId?: string; model?: string }) =>
+      runExecutions
+        .filter(
+          (e) =>
+            (!filter.runId || e.runId === filter.runId) &&
+            (!filter.model || e.model === filter.model)
+        )
+        .map((e) => e.id)
+  ),
+  retrieveExecutionForReview: vi.fn(async (tenantId: string, id: string) => {
     return findExecution(tenantId, id)
   }),
-  retrieveBrief: vi.fn(async (tenantId: string, id: string) => {
+  retrieveBriefForReview: vi.fn(async (tenantId: string, id: string) => {
     if (mockBrief && mockBrief.tenantId === tenantId && mockBrief.id === id) {
       return mockBrief
     }
     return null
   }),
-  retrieveRun: vi.fn(async (tenantId: string, id: string) => {
+  retrieveRunForReview: vi.fn(async (tenantId: string, id: string) => {
     return runsStore.find((r) => r.tenantId === tenantId && r.id === id) ?? null
   }),
 }))
@@ -163,6 +184,10 @@ vi.mock('../run-tasks/index.js', () => ({
       return { data: task, error: null }
     }
   ),
+  deleteTask: vi.fn(async (_organizationId: string, taskId: string) => ({
+    data: { id: taskId, deleted: true },
+    error: null,
+  })),
   retrieveTask: vi.fn(async (_organizationId: string, taskId: string) => {
     const task = tasksStore.find((t) => t.id === taskId)
     if (!task) {
@@ -174,8 +199,13 @@ vi.mock('../run-tasks/index.js', () => ({
 
 vi.mock('./reviews.repository.js', () => ({
   createReviewWithFindings: vi.fn(
-    async (review: ExecutionReviewRow, findings: ReviewFindingRow[]) => {
+    async (
+      review: ExecutionReviewRow,
+      findings: ReviewFindingRow[],
+      remediations: FindingRemediationRow[] = []
+    ) => {
       reviewsStore.push({ ...review })
+      remediationsStore.push(...remediations.map((r) => ({ ...r })))
       const createdFindings = findings.map((f) => ({ ...f }))
       findingsStore.push(...createdFindings)
       return {
@@ -346,6 +376,7 @@ vi.mock('./reviews.repository.js', () => ({
 
 import * as repository from './reviews.repository.js'
 import * as service from './reviews.service.js'
+import * as runTasks from '../run-tasks/index.js'
 
 describe('reviews.service', () => {
   beforeEach(() => {
@@ -357,6 +388,10 @@ describe('reviews.service', () => {
     executionsStore.length = 0
     runsStore.length = 0
     reportsStore.length = 0
+    runExecutions.length = 0
+    verificationIds.clear()
+    verificationIds.add('verchk_1')
+    verificationIds.add('verchk_final')
     runsStore.push({
       id: 'imprun_1',
       tenantId: 'tenant_1',
@@ -1577,6 +1612,227 @@ describe('reviews.service', () => {
       expect(changed.data?.action).toBe('conflict')
       expect(reviewsStore).toHaveLength(1)
       expect(reviewsStore[0].summaryMarkdown).toBe('ok')
+    })
+  })
+
+  describe('final fix pass: references, atomicity and filters', () => {
+    async function seedFinding() {
+      const submitted = await service.submitExecutionReview(
+        'org_1',
+        { executionId: 'agex_reviewer' },
+        {
+          execution: 'agex_123',
+          verdict: 'changes_requested',
+          summary: 'One finding',
+          findings: [
+            {
+              title: 'F1',
+              description: 'Defect',
+              category: 'incorrect-implementation',
+              severity: 'major',
+            },
+          ],
+        }
+      )
+      return submitted.data!.findings[0]
+    }
+
+    it('updateFinding rejects an executionId, correctionTaskId or verificationId that is not in the tenant', async () => {
+      const finding = await seedFinding()
+      for (const [field, value] of [
+        ['executionId', 'agex_missing'],
+        ['correctionTaskId', 'itask_missing'],
+      ] as const) {
+        const result = await service.updateFinding('org_1', {}, finding.id, {
+          status: 'addressed',
+          [field]: value,
+        })
+        expect(result.data).toBeNull()
+        expect(result.error?.code).toBe('projects/invalid-request')
+        expect(result.error?.description).toBe(
+          `${field} does not exist in this organization.`
+        )
+      }
+      expect(repository.updateFindingWithRemediation).not.toHaveBeenCalled()
+
+      const addressed = await service.updateFinding('org_1', {}, finding.id, {
+        status: 'addressed',
+        executionId: 'agex_fix_1',
+      })
+      expect(addressed.error).toBeNull()
+      const unknownVerification = await service.updateFinding(
+        'org_1',
+        {},
+        finding.id,
+        { status: 'verified', verificationId: 'verchk_missing' }
+      )
+      expect(unknownVerification.error?.description).toBe(
+        'verificationId does not exist in this organization.'
+      )
+    })
+
+    it('reopening an addressed finding clears the dismiss reason', async () => {
+      const finding = await seedFinding()
+      await service.updateFinding('org_1', {}, finding.id, {
+        status: 'addressed',
+        executionId: 'agex_fix_1',
+      })
+      await service.updateFinding('org_1', {}, finding.id, { status: 'open' })
+      expect(repository.updateFindingWithRemediation).toHaveBeenLastCalledWith(
+        'tenant_1',
+        finding.id,
+        expect.objectContaining({ status: 'open', dismissReason: null }),
+        expect.objectContaining({ outcome: 'unsuccessful' })
+      )
+    })
+
+    it('createCorrection cancels the task when the remediation rows fail', async () => {
+      const finding = await seedFinding()
+      vi.mocked(repository.createRemediations).mockRejectedValueOnce(
+        new Error('db down')
+      )
+      await expect(
+        service.createCorrection(
+          'org_1',
+          {},
+          {
+            issueId: 'iss_1',
+            title: 'Fix',
+            description: 'Fix it',
+            findingIds: [finding.id],
+          }
+        )
+      ).rejects.toThrow('db down')
+      expect(runTasks.deleteTask).toHaveBeenCalledWith(
+        'org_1',
+        tasksStore[0].id
+      )
+    })
+
+    it('bindExecutionToCorrection attempts on the Execution Run and refuses a different Correction', async () => {
+      const finding = await seedFinding()
+      const make = (title: string) =>
+        service.createCorrection(
+          'org_1',
+          {},
+          {
+            issueId: 'iss_1',
+            title,
+            description: 'Fix',
+            findingIds: [finding.id],
+          }
+        )
+      const c1 = await make('C1')
+      const c2 = await make('C2')
+      executionsStore.push({
+        id: 'agex_bind',
+        tenantId: 'tenant_1',
+        runId: 'imprun_1',
+        briefId: null,
+        taskId: null,
+      })
+      const first = await service.bindExecutionToCorrection(
+        'org_1',
+        {},
+        { executionId: 'agex_bind', correctionTaskId: c1.data!.task.id }
+      )
+      expect(first.error).toBeNull()
+      expect(repository.bindExecutionToCorrectionTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          executionId: 'agex_bind',
+          runId: 'imprun_1',
+          correctionTaskId: c1.data!.task.id,
+        })
+      )
+      const second = await service.bindExecutionToCorrection(
+        'org_1',
+        {},
+        { executionId: 'agex_bind', correctionTaskId: c2.data!.task.id }
+      )
+      expect(second.data).toBeNull()
+      expect(second.error?.description).toBe(
+        'The Execution is already bound to another Correction.'
+      )
+      expect(repository.bindExecutionToCorrectionTask).toHaveBeenCalledTimes(1)
+    })
+
+    it('listFindings resolves run and model to Execution ids and passes the correction filter', async () => {
+      const finding = await seedFinding()
+      runExecutions.push(
+        { runId: 'imprun_1', model: 'gemini-2.5-pro', id: 'agex_123' },
+        { runId: 'imprun_2', model: 'other', id: 'agex_other' }
+      )
+      const byRun = await service.listFindings('org_1', { run: 'imprun_1' })
+      expect(repository.listFindings).toHaveBeenLastCalledWith(
+        'tenant_1',
+        expect.objectContaining({ executionIds: ['agex_123'] })
+      )
+      expect(byRun.data?.map((f) => f.id)).toEqual([finding.id])
+
+      const noMatch = await service.listFindings('org_1', {
+        run: 'imprun_1',
+        model: 'other',
+      })
+      expect(noMatch.data).toEqual([])
+
+      const narrowed = await service.listFindings('org_1', {
+        run: 'imprun_1',
+        execution: 'agex_other',
+      })
+      expect(narrowed.data).toEqual([])
+
+      await service.listFindings('org_1', { correction: 'itask_1' })
+      expect(repository.listFindings).toHaveBeenLastCalledWith(
+        'tenant_1',
+        expect.objectContaining({ correctionTaskId: 'itask_1' })
+      )
+    })
+
+    it('importExecutionReview writes statuses and remediation rows in the same call as the review', async () => {
+      const result = await service.importExecutionReview('org_1', {
+        execution: 'agex_123',
+        sourceRef: 'plan/reports/r.md#review-1',
+        verdict: 'changes_requested',
+        summary: 'ok',
+        findings: [
+          {
+            title: 'A',
+            description: 'a',
+            category: 'missing-test',
+            severity: 'minor',
+            cause: 'implementation',
+            attribution: 'unknown',
+            evidence: [],
+            status: 'addressed',
+            remediationExecutionId: 'agex_fix_1',
+          },
+          {
+            title: 'B',
+            description: 'b',
+            category: 'missing-test',
+            severity: 'minor',
+            cause: 'implementation',
+            attribution: 'unknown',
+            evidence: [],
+            status: 'verified',
+            remediationExecutionId: 'agex_missing',
+          },
+        ],
+      })
+      expect(repository.createReviewWithFindings).toHaveBeenCalledTimes(1)
+      const [, findings, remediations] = vi.mocked(
+        repository.createReviewWithFindings
+      ).mock.calls[0]
+      expect(findings.map((f) => f.status)).toEqual(['addressed', 'verified'])
+      expect(
+        remediations.map((r) => [r.findingId, r.outcome, r.executionId])
+      ).toEqual([
+        [findings[0].id, 'addressed', 'agex_fix_1'],
+        [findings[1].id, 'addressed', 'agex_123'],
+        [findings[1].id, 'verified', 'agex_123'],
+      ])
+      expect(result.data?.problems).toHaveLength(1)
+      expect(result.data?.findings[0].remediations).toHaveLength(1)
     })
   })
 })

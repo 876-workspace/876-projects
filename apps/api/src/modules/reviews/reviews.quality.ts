@@ -4,6 +4,7 @@ import type {
   QualityRole,
   UnreviewedExecutions,
 } from '@876/projects/reviews'
+import { getError } from '../../http/errors.js'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import {
   listQualityExecutions,
@@ -76,10 +77,12 @@ function workOf(row: QualityExecutionRow): Work {
 function effectiveReview(
   reviews: Review[]
 ): { review: Review; by: 'human' | 'agent' } | null {
-  // An escaped-defect record is a later bug report, not a verdict on the work.
+  // An escaped-defect record is a later bug report, and a machine scan only
+  // lists possible defects; neither is a verdict on the work.
   const decisive = reviews.filter(
     (r) =>
       r.verdict !== 'inconclusive' &&
+      r.provenance !== 'machine' &&
       !r.sourceRef?.startsWith(ESCAPED_SOURCE_PREFIX)
   )
   const latest = (list: Review[]) =>
@@ -215,10 +218,26 @@ export async function computeModelQuality(
   tenantId: string,
   filter: ModelQualityFilter
 ): Promise<ModelQuality> {
-  const [all, reviews, remediations] = await Promise.all([
-    listQualityExecutions(tenantId),
-    repository.listReviewsWithFindingsForTenant(tenantId),
-    repository.listRemediationsForTenant(tenantId),
+  // Project and time bounds are applied by the query. A Brief's first attempt
+  // must be found among all its Executions, so when a time bound could cut
+  // attempts off, the Briefs' Executions are read again without it.
+  const inRange = await listQualityExecutions(tenantId, {
+    projectId: filter.project,
+    since: filter.since,
+    until: filter.until,
+  })
+  const timeBounded = filter.since !== undefined || filter.until !== undefined
+  const briefIds = [
+    ...new Set(inRange.flatMap((row) => (row.briefId ? [row.briefId] : []))),
+  ]
+  const all =
+    timeBounded && briefIds.length > 0
+      ? await listQualityExecutions(tenantId, { briefIds })
+      : inRange
+  const scopeIds = inRange.map((row) => row.id)
+  const [reviews, remediations] = await Promise.all([
+    repository.listReviewsWithFindingsForTenant(tenantId, scopeIds),
+    repository.listRemediationsForTenant(tenantId, scopeIds),
   ])
   const firstIds = firstAttemptIds(all)
   const reviewsByExecution = new Map<string, Review[]>()
@@ -242,14 +261,11 @@ export async function computeModelQuality(
 
   const familyOf = modelFamilyResolver(tenantId)
 
-  const inScope = all.filter((row) => {
+  const inScope = inRange.filter((row) => {
     if (filter.role === 'correcting' && !remediationsByExecution.has(row.id))
       return false
-    if (filter.project && row.projectId !== filter.project) return false
     if (filter.briefSize && row.briefSize !== filter.briefSize) return false
     if (filter.briefKind && row.briefKind !== filter.briefKind) return false
-    if (filter.since !== undefined && row.createdAt < filter.since) return false
-    if (filter.until !== undefined && row.createdAt > filter.until) return false
     const model = row.modelKey ?? row.rawModelIdentifier
     if (filter.model && model !== filter.model) return false
     if (filter.harness && row.harnessKey !== filter.harness) return false
@@ -412,18 +428,19 @@ export async function listUnreviewedExecutions(
   tenantId: string,
   filter: { project?: string; since?: bigint; role?: string }
 ): Promise<UnreviewedExecutions> {
-  const [all, reviews] = await Promise.all([
-    listQualityExecutions(tenantId),
-    repository.listReviewsWithFindingsForTenant(tenantId),
-  ])
+  const all = await listQualityExecutions(tenantId, {
+    projectId: filter.project,
+    role: filter.role,
+    since: filter.since,
+    hasReport: true,
+  })
+  const reviews = await repository.listReviewsWithFindingsForTenant(
+    tenantId,
+    all.map((row) => row.id)
+  )
   const reviewed = new Set(reviews.map((r) => r.executionId))
   const items = all
-    .filter((row) => row.hasReport && !reviewed.has(row.id))
-    .filter((row) => !filter.project || row.projectId === filter.project)
-    .filter((row) => !filter.role || row.role === filter.role)
-    .filter(
-      (row) => filter.since === undefined || row.createdAt >= filter.since
-    )
+    .filter((row) => !reviewed.has(row.id))
     .sort((a, b) =>
       a.createdAt === b.createdAt ? 0 : a.createdAt < b.createdAt ? 1 : -1
     )
@@ -439,10 +456,21 @@ export async function listUnreviewedExecutions(
   return { items }
 }
 
-function toSeconds(value: string | undefined): bigint | undefined {
-  if (!value) return undefined
+/** Seconds for an ISO date or timestamp; an unreadable value is a 400, never ignored. */
+export function parseTimeBound(
+  value: string | undefined,
+  field: string
+): ServiceResult<bigint | undefined> {
+  if (!value) return { data: undefined, error: null }
   const ms = Date.parse(value)
-  return Number.isNaN(ms) ? undefined : BigInt(Math.floor(ms / 1000))
+  if (Number.isNaN(ms))
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: `${field} is not a valid date.`,
+      }),
+    }
+  return { data: BigInt(Math.floor(ms / 1000)), error: null }
 }
 
 export async function modelQuality(
@@ -462,11 +490,15 @@ export async function modelQuality(
 ): Promise<ServiceResult<ModelQuality>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
+  const since = parseTimeBound(query.since, 'since')
+  if (since.error !== null) return since
+  const until = parseTimeBound(query.until, 'until')
+  if (until.error !== null) return until
   return {
     data: await computeModelQuality(tenant.data.id, {
       ...query,
-      since: toSeconds(query.since),
-      until: toSeconds(query.until),
+      since: since.data,
+      until: until.data,
     }),
     error: null,
   }
@@ -478,10 +510,12 @@ export async function unreviewedExecutions(
 ): Promise<ServiceResult<UnreviewedExecutions>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
+  const since = parseTimeBound(query.since, 'since')
+  if (since.error !== null) return since
   return {
     data: await listUnreviewedExecutions(tenant.data.id, {
       ...query,
-      since: toSeconds(query.since),
+      since: since.data,
     }),
     error: null,
   }

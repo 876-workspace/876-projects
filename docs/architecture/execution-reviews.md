@@ -16,7 +16,7 @@ Call `execution_review_submit` with the Execution, verdict, summary and findings
 
 ## Correction context
 
-A correction Execution receives a Correction context block listing the findings it must fix. When the repository cannot supply it, the fallback is a plain Markdown list of finding titles and descriptions in the Brief.
+`brief_context` adds a `## Correction` block, and a `correction` object with the Correction task's description and its open findings, only when the joined Execution is assigned to a Correction (the `correction` parameter, which needs `executionId`). Other Executions on the same Brief do not receive it.
 
 ## Quality figures
 
@@ -24,4 +24,4 @@ Quality figures (`review_quality`) are per model, effort and harness over review
 
 ## Finding patterns
 
-`GET /reviews/patterns` and `review_patterns` group confirmed or probable `implementation` findings that are not dismissed by category and model family. A group with at least 3 findings across at least 2 Briefs is a pattern. Everything above is shared between Community and Cloud. The guidance suggestion on a pattern is Cloud-only (capability `modelGuidance`); Community shows counts and `suggestion: null`. Suggestions are reviewed and published by a person; nothing is written to guidance automatically.
+`GET /reviews/patterns` and `review_patterns` group confirmed or probable `implementation` findings (the fixed suggestion text says "confirmed" for both) that are not dismissed by category and model family. A group with at least 3 findings across at least 2 Briefs is a pattern. Everything above is shared between Community and Cloud. The guidance suggestion on a pattern is Cloud-only (capability `modelGuidance`); Community shows counts and `suggestion: null`. Suggestions are reviewed and published by a person; nothing is written to guidance automatically.

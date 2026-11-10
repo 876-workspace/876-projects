@@ -5,7 +5,7 @@ import {
 } from '../delivery/index.js'
 import type { ServiceResult } from '../delivery/index.js'
 import { providers } from '../../providers/index.js'
-import { modelFamilyResolver } from './reviews.quality.js'
+import { modelFamilyResolver, parseTimeBound } from './reviews.quality.js'
 import * as repository from './reviews.repository.js'
 
 export type FindingPatternFilter = {
@@ -14,7 +14,8 @@ export type FindingPatternFilter = {
   minBriefs?: number
 }
 
-const SUGGESTION =
+/** Exact text of the pattern suggestion in guidance/reviews.md. */
+export const SUGGESTION =
   'This kind of finding ({category}) was confirmed {count} times on {model family} in {briefs} Briefs. Consider adding a rule to its model guidance. Supporting findings: {ids}.'
 
 function suggestionText(pattern: {
@@ -54,10 +55,10 @@ export async function computeFindingPatterns(
 ): Promise<FindingPatterns> {
   const minCount = filter.minCount ?? 3
   const minBriefs = filter.minBriefs ?? 2
-  const [executions, findings] = await Promise.all([
-    listQualityExecutions(tenantId),
-    repository.listFindings(tenantId),
-  ])
+  const findings = await repository.listFindings(tenantId)
+  const executions = await listQualityExecutions(tenantId, {
+    executionIds: [...new Set(findings.map((finding) => finding.executionId))],
+  })
   const familyOf = modelFamilyResolver(tenantId)
   const byExecution = new Map(executions.map((row) => [row.id, row]))
   const groups = new Map<
@@ -129,10 +130,11 @@ export async function findingPatterns(
 ): Promise<ServiceResult<FindingPatterns>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
-  const ms = query.since ? Date.parse(query.since) : Number.NaN
+  const since = parseTimeBound(query.since, 'since')
+  if (since.error !== null) return since
   return {
     data: await computeFindingPatterns(tenant.data.id, {
-      since: Number.isNaN(ms) ? undefined : BigInt(Math.floor(ms / 1000)),
+      since: since.data,
       minCount: query.minCount,
       minBriefs: query.minBriefs,
       suggest: await modelGuidanceEnabled(organizationId),

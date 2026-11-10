@@ -6,6 +6,10 @@ import {
 import { formatBrief, formatRunHandoff } from '@876/projects/delivery-brief'
 import { extractSections, reportSectionsForKind } from '@876/projects/guidance'
 import {
+  gatherBriefDecisions,
+  workIntentForBriefKind,
+} from './delivery.brief-snapshot.js'
+import {
   findPreferenceDefinition,
   type ResolvedPreference,
 } from '@876/projects/preferences'
@@ -634,15 +638,10 @@ export async function getRunContext(
   }
 }
 
-export const workIntentByBriefKind = {
-  research: 'investigation',
-  design: 'planning',
-  plan: 'planning',
-  implementation: 'implementation',
-  review: 'review',
-  verification: 'verification',
-  other: 'implementation',
-} as const
+/** A report section that says nothing: empty, "none", "n/a" or a dash. */
+function isEmptyNote(text: string): boolean {
+  return /^(none|n\/a|nothing|-+)?\.?$/i.test(text.trim())
+}
 
 const SIZE_SENTENCES = {
   small:
@@ -717,11 +716,19 @@ export async function getBriefContext(
   const issue = issueResult.data
 
   if (options.correction) {
+    if (!options.executionId) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'executionId is required with correction.',
+        }),
+      }
+    }
     const bound = await bindExecutionToCorrection(
       organizationId,
-      { executionId: options.executionId ?? null },
+      { executionId: options.executionId },
       {
-        executionId: options.executionId ?? '',
+        executionId: options.executionId,
         correctionTaskId: options.correction,
       }
     )
@@ -834,7 +841,6 @@ export async function getBriefContext(
         phaseId: serializedBrief.phaseId,
         runId: run.data.id,
         briefId: briefRow.id,
-        briefs,
       })
     : null
   const briefDocs = await docs.briefDocsRequirements(
@@ -941,55 +947,9 @@ export async function getBriefContext(
     ? sharedRulesBrief.bodyMarkdown.slice(0, 20000)
     : null
 
-  let pinnedDecisions: Array<{
-    id: string
-    displayId: string | null
-    revision: number
-  }>
-  if (snapshot) {
-    pinnedDecisions = snapshot.decisions
-  } else {
-    const byId = new Map<
-      string,
-      { id: string; displayId: string | null; revision: number }
-    >()
-    const references = await repository.listReferencesToTarget(
-      tenant.id,
-      'brief',
-      briefRow.id
-    )
-    for (const ref of references) {
-      const dec = await repository.retrieveDecision(tenant.id, ref.decisionId)
-      if (dec) {
-        const serialized = serializeDecision(dec)
-        byId.set(dec.id, {
-          id: dec.id,
-          displayId: serialized.displayId ?? null,
-          revision: serialized.currentRevision ?? 1,
-        })
-      }
-    }
-    if (briefRow.phaseId) {
-      const phaseDecisions = await repository.listDecisionsByScope(tenant.id, {
-        phaseId: briefRow.phaseId,
-      })
-      for (const dec of phaseDecisions) {
-        if (dec.status === 'accepted' && !byId.has(dec.id)) {
-          const serialized = serializeDecision(dec)
-          byId.set(dec.id, {
-            id: dec.id,
-            displayId: serialized.displayId ?? null,
-            revision: serialized.currentRevision ?? 1,
-          })
-        }
-      }
-    }
-    pinnedDecisions = Array.from(byId.values()).sort(
-      (a, b) =>
-        (a.displayId ?? '').localeCompare(b.displayId ?? '') ||
-        a.id.localeCompare(b.id)
-    )
-  }
+  const pinnedDecisions = snapshot
+    ? snapshot.decisions
+    : await gatherBriefDecisions(tenant.id, briefRow)
 
   const bindingDecisions: NonNullable<BriefContextPayload['bindingDecisions']> =
     []
@@ -1060,7 +1020,7 @@ export async function getBriefContext(
         ...target.synonyms,
       ])
       const found = extracted.find((item) => item.text !== null)
-      if (found && found.text !== null) {
+      if (found && found.text !== null && !isEmptyNote(found.text)) {
         dependencyNotes.push({
           briefKey: depBrief.key,
           heading: target.heading,
@@ -1120,10 +1080,7 @@ export async function getBriefContext(
     ? await modelGuidanceForExecution(organizationId, {
         executionId: options.executionId,
         projectId: run.data.projectId,
-        workIntent:
-          workIntentByBriefKind[
-            serializedBrief.kind as keyof typeof workIntentByBriefKind
-          ] ?? 'implementation',
+        workIntent: workIntentForBriefKind(serializedBrief.kind),
       })
     : null
 

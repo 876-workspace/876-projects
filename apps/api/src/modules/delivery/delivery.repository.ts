@@ -1,5 +1,6 @@
 import { getError } from '../../http/errors.js'
-import { resolvePlanById } from '../plans/index.js'
+import { findPlanSummary, resolvePlanById } from '../plans/index.js'
+import { findPageSummary } from '../docs/index.js'
 import { getLogger } from '../../platform/logger.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
@@ -882,27 +883,6 @@ export async function retrievePlanScope(tenantId: string, planId: string) {
   return plan ? { id: plan.id, projectId: plan.projectId } : null
 }
 
-export async function findPlanByKey(
-  tenantId: string,
-  projectId: string,
-  key: string
-): Promise<{ id: string } | null> {
-  return prisma.plan.findFirst({
-    where: { tenantId, projectId, key },
-    select: { id: true },
-  })
-}
-
-export async function findPlanBySourceRef(
-  tenantId: string,
-  projectId: string,
-  sourceRef: string
-) {
-  return prisma.plan.findFirst({
-    where: { tenantId, projectId, sourceRef },
-  })
-}
-
 export async function retrieveProjectInTenant(
   tenantId: string,
   projectId: string
@@ -1602,12 +1582,7 @@ export async function targetExists(
 ): Promise<boolean> {
   switch (targetType) {
     case 'plan':
-      return Boolean(
-        await prisma.plan.findFirst({
-          where: { id: targetId, tenantId },
-          select: { id: true },
-        })
-      )
+      return Boolean(await findPlanSummary(tenantId, targetId))
     case 'phase':
       return Boolean(
         await prisma.planPhase.findFirst({
@@ -1637,12 +1612,7 @@ export async function targetExists(
         })
       )
     case 'doc':
-      return Boolean(
-        await prisma.docsPage.findFirst({
-          where: { id: targetId, tenantId },
-          select: { id: true },
-        })
-      )
+      return Boolean(await findPageSummary(tenantId, targetId))
     case 'software-entity':
       return Boolean(
         await prisma.softwareEntity.findFirst({
@@ -1705,6 +1675,28 @@ export async function listExecutionsByRun(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as ExecutionRow[]
+}
+
+export async function listExecutionIdsByRunAndModel(
+  tenantId: string,
+  filter: { runId?: string; model?: string }
+): Promise<string[]> {
+  const rows = await prisma.execution.findMany({
+    where: {
+      tenantId,
+      ...(filter.runId ? { runId: filter.runId } : {}),
+      ...(filter.model
+        ? {
+            OR: [
+              { modelKey: filter.model },
+              { rawModelIdentifier: filter.model },
+            ],
+          }
+        : {}),
+    },
+    select: { id: true },
+  })
+  return rows.map((row) => row.id)
 }
 
 export async function retrieveExecution(

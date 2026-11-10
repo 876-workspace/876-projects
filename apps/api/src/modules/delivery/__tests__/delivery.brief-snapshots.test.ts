@@ -91,6 +91,8 @@ vi.mock('../../preferences/index.js', () => ({
 }))
 
 vi.mock('../../guidance/guidance.service.js', () => ({
+  modelGuidanceEnabled: async () =>
+    Boolean((await mocks.getCapabilities())?.modelGuidance),
   modelGuidanceForExecution: mocks.modelGuidanceForExecution,
   resolve: mocks.resolveGuidance,
 }))
@@ -464,7 +466,17 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
     it('copies snapshot and fills guidance with delivered harness and model guides when creating Execution', async () => {
       const briefSnapshot = {
         takenAt: 1000,
-        preferences: [{ key: 'writing.style', value: 'concise' }],
+        preferences: [
+          {
+            key: 'writing.style',
+            value: 'concise',
+            source: 'project',
+            sourceScopeId: 'prj_1',
+            lockedBy: null,
+            revision: 1,
+            enforced: false,
+          },
+        ],
         decisions: [{ id: 'd1', displayId: 'D01', revision: 1 }],
         guidance: [],
       }
@@ -597,6 +609,70 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
           guidance: [],
         })
       )
+    })
+
+    it('copies a valid Brief snapshot to the new Execution and passes it to createExecution', async () => {
+      const briefSnapshot = {
+        takenAt: 1000,
+        preferences: [],
+        decisions: [{ id: 'd1', displayId: 'D01', revision: 1 }],
+        guidance: [],
+      }
+      storedBriefs.set(
+        'b_1',
+        makeBriefRow('b_1', { status: 'ready', snapshot: briefSnapshot })
+      )
+      mocks.createExecution.mockImplementation(async (params) =>
+        makeExecutionRow(params.id, { briefId: params.briefId })
+      )
+      mocks.updateExecutionSnapshot.mockImplementation(async (_t, id) =>
+        makeExecutionRow(id, { briefId: 'b_1' })
+      )
+      await joinBriefAttempt('org_1', 'b_1', {})
+      expect(mocks.createExecution).toHaveBeenCalledWith(
+        expect.objectContaining({ briefSnapshot })
+      )
+    })
+
+    it('records delivered guidance on an Execution of a Brief without a snapshot', async () => {
+      storedBriefs.set(
+        'b_1',
+        makeBriefRow('b_1', { status: 'ready', snapshot: null })
+      )
+      mocks.createExecution.mockImplementation(async (params) =>
+        makeExecutionRow(params.id, { briefId: params.briefId })
+      )
+      mocks.updateExecutionSnapshot.mockImplementation(async (_t, id) =>
+        makeExecutionRow(id, { briefId: 'b_1' })
+      )
+      const result = await joinBriefAttempt('org_1', 'b_1', {})
+      expect(result.error).toBeNull()
+      expect(mocks.createExecution).toHaveBeenCalledWith(
+        expect.objectContaining({ briefSnapshot: null })
+      )
+      expect(mocks.updateExecutionSnapshot).toHaveBeenCalledWith(
+        'ten_1',
+        expect.any(String),
+        expect.objectContaining({
+          preferences: [],
+          decisions: [],
+          guidance: [],
+        })
+      )
+    })
+
+    it('keeps the new Execution when recording guidance fails', async () => {
+      storedBriefs.set(
+        'b_1',
+        makeBriefRow('b_1', { status: 'ready', snapshot: null })
+      )
+      mocks.createExecution.mockImplementation(async (params) =>
+        makeExecutionRow(params.id, { briefId: params.briefId })
+      )
+      mocks.updateExecutionSnapshot.mockRejectedValue(new Error('db down'))
+      const result = await joinBriefAttempt('org_1', 'b_1', {})
+      expect(result.error).toBeNull()
+      expect(result.data?.created).toBe(true)
     })
 
     it('does not touch snapshot when joinBriefAttempt reuses an Execution', async () => {

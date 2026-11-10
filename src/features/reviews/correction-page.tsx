@@ -24,7 +24,7 @@ export async function CorrectionPage({
 }) {
   const [task, all] = await Promise.all([
     projects.delivery.tasks.retrieve(orgId, taskId),
-    projects.reviews.findings.list(orgId),
+    projects.reviews.findings.list(orgId, { correction: taskId }),
   ])
   const failure = task.error ?? all.error
   if (failure)
@@ -34,11 +34,7 @@ export async function CorrectionPage({
         description={failure.message}
       />
     )
-  const findings = all.data
-    .filter((finding) =>
-      finding.remediations.some((r) => r.correctionTaskId === taskId)
-    )
-    .sort((a, b) => a.position - b.position)
+  const findings = [...all.data].sort((a, b) => a.position - b.position)
   const remediations = findings.flatMap((finding) =>
     finding.remediations.filter((r) => r.correctionTaskId === taskId)
   )

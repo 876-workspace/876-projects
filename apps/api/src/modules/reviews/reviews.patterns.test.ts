@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('../delivery/index.js', () => ({
-  listQualityExecutions: async () => state.executions,
+  listQualityExecutions: vi.fn(async () => state.executions),
   resolveEnabledTenant: async () => ({ data: { id: 't1' }, error: null }),
 }))
 vi.mock('../ai-catalog/index.js', () => ({
@@ -21,8 +21,9 @@ vi.mock('./reviews.repository.js', () => ({
 }))
 const { setProvidersForTest } = await import('../../providers/index.js')
 
-const { computeFindingPatterns, findingPatterns } =
+const { computeFindingPatterns, findingPatterns, SUGGESTION } =
   await import('./reviews.patterns.js')
+const { listQualityExecutions } = await import('../delivery/index.js')
 
 function finding(n: number, over: Record<string, unknown> = {}) {
   return {
@@ -86,7 +87,39 @@ describe('computeFindingPatterns', () => {
   })
 })
 
+describe('findingPatterns input', () => {
+  it('reads only the Executions named by findings', async () => {
+    await computeFindingPatterns('t1', { suggest: false })
+    expect(listQualityExecutions).toHaveBeenLastCalledWith('t1', {
+      executionIds: ['e1'],
+    })
+  })
+
+  it('rejects an unreadable since with invalid-request instead of ignoring it', async () => {
+    const result = await findingPatterns('o1', { since: 'last tuesday-ish' })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(result.error?.description).toBe('since is not a valid date.')
+  })
+
+  it('accepts a readable since', async () => {
+    const result = await findingPatterns('o1', { since: '2026-01-01' })
+    expect(result.error).toBeNull()
+  })
+})
+
 describe('findingPatterns suggestion', () => {
+  it('equals the text in guidance/reviews.md', () => {
+    const guidance = readFileSync(
+      new URL(
+        '../../../../../plans/preferences-and-planning-records/guidance/reviews.md',
+        import.meta.url
+      ),
+      'utf8'
+    )
+    expect(guidance).toContain(`\n${SUGGESTION}\n`)
+  })
+
   it('is null when model guidance is off and exact when on', async () => {
     const off = await findingPatterns('o1', {})
     expect(off.data?.patterns[0]).toMatchObject({ count: 3, suggestion: null })

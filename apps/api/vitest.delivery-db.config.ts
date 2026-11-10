@@ -35,7 +35,7 @@ export default defineConfig({
       'src/modules/delivery/__tests__/delivery.agent-delegation-lifecycle.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.managed-delegations.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.notices.integration.test.ts',
-      'src/modules/delivery/delivery.decision-migration.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.decision-migration.integration.test.ts',
       'src/modules/delivery/delivery.attribution-migration.integration.test.ts',
       'src/modules/delivery/delivery.usage-migration.integration.test.ts',
     ],

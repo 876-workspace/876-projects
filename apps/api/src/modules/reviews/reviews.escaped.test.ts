@@ -7,10 +7,13 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: async () => ({ data: { id: 't1' }, error: null }),
-  listQualityExecutions: async () => [
-    { id: 'exe_1', projectId: 'p1', briefId: 'brf_1' },
-    { id: 'exe_other', projectId: 'p2', briefId: null },
-  ],
+  retrieveQualityExecution: vi.fn(async (_tenantId: string, id: string) => {
+    const rows = [
+      { id: 'exe_1', projectId: 'p1', briefId: 'brf_1' },
+      { id: 'exe_other', projectId: 'p2', briefId: null },
+    ]
+    return rows.find((row) => row.id === id) ?? null
+  }),
 }))
 vi.mock('../issues/index.js', () => ({
   retrieve: async (_org: string, id: string) =>
@@ -36,6 +39,7 @@ vi.mock('../../http/errors.js', () => ({
 }))
 
 import * as repository from './reviews.repository.js'
+import { retrieveQualityExecution } from '../delivery/index.js'
 import { recordEscapedDefect } from './reviews.escaped.js'
 
 const input = { issueId: 'iss_1', title: 'Wrong total', description: 'Bad.' }
@@ -78,6 +82,33 @@ describe('recordEscapedDefect', () => {
       code: 'projects/invalid-request',
       reason:
         'Name the Execution that introduced the defect; if you do not know it, say so in the Issue instead.',
+    })
+    expect(repository.createReviewWithFindings).not.toHaveBeenCalled()
+  })
+
+  it('looks the Execution up by id instead of listing the tenant', async () => {
+    await recordEscapedDefect('org', {}, { ...input, executionId: 'exe_1' })
+    expect(retrieveQualityExecution).toHaveBeenCalledWith('t1', 'exe_1')
+  })
+
+  it('refuses a title or description that holds a secret and writes nothing', async () => {
+    const secret = `ghp_${'a'.repeat(36)}`
+    const inTitle = await recordEscapedDefect(
+      'org',
+      {},
+      { ...input, title: secret, executionId: 'exe_1' }
+    )
+    expect(inTitle.error).toMatchObject({
+      code: 'projects/invalid-request',
+      reason: 'title contains sensitive data',
+    })
+    const inDescription = await recordEscapedDefect(
+      'org',
+      {},
+      { ...input, description: `token=${secret}`, executionId: 'exe_1' }
+    )
+    expect(inDescription.error).toMatchObject({
+      reason: 'description contains sensitive data',
     })
     expect(repository.createReviewWithFindings).not.toHaveBeenCalled()
   })

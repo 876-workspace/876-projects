@@ -3,7 +3,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import {
   resolveEnabledTenant,
-  listQualityExecutions,
+  retrieveQualityExecution,
 } from '../delivery/index.js'
 import type { ServiceResult } from '../delivery/index.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
@@ -12,6 +12,7 @@ import type {
   ExecutionReviewSubmitResult,
 } from '@876/projects/reviews'
 import * as repository from './reviews.repository.js'
+import { hasSecret, secretFieldError } from './reviews.secrets.js'
 import { ESCAPED_SOURCE_PREFIX } from './reviews.quality.js'
 import {
   serializeExecutionReview,
@@ -36,6 +37,13 @@ export async function recordEscapedDefect(
   if (tenant.error !== null) return tenant
   const tenantId = tenant.data.id
 
+  if (hasSecret(input.title)) {
+    return { data: null, error: secretFieldError('title') }
+  }
+  if (hasSecret(input.description)) {
+    return { data: null, error: secretFieldError('description') }
+  }
+
   const issue = await retrieveIssue(organizationId, input.issueId)
   if (issue.error !== null) return { data: null, error: issue.error }
 
@@ -50,9 +58,7 @@ export async function recordEscapedDefect(
     }
   }
 
-  const execution = (await listQualityExecutions(tenantId)).find(
-    (row) => row.id === input.executionId
-  )
+  const execution = await retrieveQualityExecution(tenantId, input.executionId)
   if (!execution) {
     return { data: null, error: getError('projects/execution-not-found') }
   }

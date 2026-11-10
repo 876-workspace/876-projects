@@ -187,6 +187,7 @@ export function createReviewsResource(runtime: Runtime) {
           execution?: string
           brief?: string
           run?: string
+          correction?: string
           status?: string
           severity?: string
           category?: string
@@ -203,6 +204,7 @@ export function createReviewsResource(runtime: Runtime) {
               ...(query.execution ? { execution: query.execution } : {}),
               ...(query.brief ? { brief: query.brief } : {}),
               ...(query.run ? { run: query.run } : {}),
+              ...(query.correction ? { correction: query.correction } : {}),
               ...(query.status ? { status: query.status } : {}),
               ...(query.severity ? { severity: query.severity } : {}),
               ...(query.category ? { category: query.category } : {}),

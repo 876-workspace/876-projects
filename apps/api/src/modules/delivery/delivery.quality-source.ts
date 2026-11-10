@@ -42,11 +42,38 @@ function parseSnapshotGuidance(
  * the model-quality queries need. Reads the ExecutionUsage rollup; never
  * recomputes usage.
  */
+export type QualityExecutionFilter = {
+  executionId?: string
+  executionIds?: string[]
+  briefIds?: string[]
+  projectId?: string
+  role?: string
+  /** Seconds, inclusive. */
+  since?: bigint
+  until?: bigint
+  hasReport?: boolean
+}
+
 export async function listQualityExecutions(
-  tenantId: string
+  tenantId: string,
+  filter: QualityExecutionFilter = {}
 ): Promise<QualityExecutionRow[]> {
+  const created: { gte?: bigint; lte?: bigint } = {}
+  if (filter.since !== undefined) created.gte = filter.since
+  if (filter.until !== undefined) created.lte = filter.until
   const rows = await prisma.execution.findMany({
-    where: { tenantId },
+    where: {
+      tenantId,
+      ...(filter.executionId ? { id: filter.executionId } : {}),
+      ...(filter.executionIds ? { id: { in: filter.executionIds } } : {}),
+      ...(filter.briefIds ? { briefId: { in: filter.briefIds } } : {}),
+      ...(filter.projectId ? { run: { projectId: filter.projectId } } : {}),
+      ...(filter.role ? { role: filter.role } : {}),
+      ...(created.gte !== undefined || created.lte !== undefined
+        ? { createdAt: created }
+        : {}),
+      ...(filter.hasReport ? { reports: { some: {} } } : {}),
+    },
     select: {
       id: true,
       role: true,
@@ -67,7 +94,7 @@ export async function listQualityExecutions(
     },
   })
   const usage = await prisma.executionUsage.findMany({
-    where: { tenantId },
+    where: { tenantId, executionId: { in: rows.map((row) => row.id) } },
     select: {
       executionId: true,
       inputTokens: true,
@@ -106,4 +133,13 @@ export async function listQualityExecutions(
         : null,
     }
   })
+}
+
+/** One Execution with its quality facts, by id. */
+export async function retrieveQualityExecution(
+  tenantId: string,
+  executionId: string
+): Promise<QualityExecutionRow | null> {
+  const [row] = await listQualityExecutions(tenantId, { executionId })
+  return row ?? null
 }

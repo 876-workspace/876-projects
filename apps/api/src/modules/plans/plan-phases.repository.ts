@@ -178,3 +178,24 @@ export function listNotes(
     take: limit,
   })
 }
+
+/** Brief counts per Phase and status, for Phase progress. */
+export async function countBriefsByPhase(
+  tenantId: string,
+  phaseIds: string[]
+): Promise<Map<string, { status: string; count: number }[]>> {
+  const byPhase = new Map<string, { status: string; count: number }[]>()
+  if (phaseIds.length === 0) return byPhase
+  const grouped = await prisma.brief.groupBy({
+    by: ['phaseId', 'status'],
+    where: { tenantId, phaseId: { in: phaseIds } },
+    _count: { _all: true },
+  })
+  for (const entry of grouped) {
+    if (!entry.phaseId) continue
+    const list = byPhase.get(entry.phaseId) ?? []
+    list.push({ status: entry.status, count: entry._count._all })
+    byPhase.set(entry.phaseId, list)
+  }
+  return byPhase
+}

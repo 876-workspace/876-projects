@@ -1,5 +1,4 @@
 import type { ProjectsClient } from './client.js'
-import type { ReviewFinding } from './types/reviews.js'
 
 export type CorrectionHandoff = {
   originalBriefId: string
@@ -29,22 +28,41 @@ export async function getCorrectionHandoff(
   organizationId: string,
   correctionTaskId: string
 ): Promise<CorrectionHandoff> {
-  const [task, attempts, allFindings] = await Promise.all([
+  const [taskResult, attemptsResult, findingsResult] = await Promise.all([
     client.delivery.tasks.retrieve(organizationId, correctionTaskId),
     client.delivery.tasks.attempts(organizationId, correctionTaskId),
-    client.reviews.findings.list(organizationId),
+    client.reviews.findings.list(organizationId, {
+      correction: correctionTaskId,
+    }),
   ])
 
-  const findings: ReviewFinding[] = allFindings.filter((finding) =>
-    finding.remediations.some(
-      (remediation) => remediation.correctionTaskId === correctionTaskId
+  if (taskResult.error || !taskResult.data) {
+    throw new Error(
+      `Cannot read Correction task ${correctionTaskId}: ${
+        taskResult.error?.message ?? 'no data returned'
+      }`
     )
-  )
+  }
+  const task = taskResult.data
+
+  // A failed read is missing data, never an empty success.
+  let failedReads = 0
+  let successfulReads = 0
+  const note = (ok: boolean) => {
+    if (ok) successfulReads += 1
+    else failedReads += 1
+  }
+
+  const findings = findingsResult.data ?? []
+  note(findingsResult.data !== null && !findingsResult.error)
+  const attempts = attemptsResult.error ? [] : (attemptsResult.data?.data ?? [])
+  note(!attemptsResult.error && Boolean(attemptsResult.data))
+
   const sourceExecutionIds = unique(
     findings.map((finding) => finding.executionId)
   )
   const correctiveExecutionIds = unique([
-    ...attempts.data.map((attempt) => attempt.executionId),
+    ...attempts.map((attempt) => attempt.executionId),
     ...findings.flatMap((finding) =>
       finding.remediations
         .filter(
@@ -61,17 +79,23 @@ export async function getCorrectionHandoff(
         client.delivery.executions.reports.list(organizationId, executionId)
       )
     )
-    return Promise.all(
-      lists
-        .flatMap((list) => list.data)
-        .map(async (report) => ({
-          id: report.id,
-          classification: await client.reviews.reports.work(
-            organizationId,
-            report.id
-          ),
-        }))
+    const reports = lists.flatMap((list) => {
+      note(!list.error && Boolean(list.data))
+      return list.data?.data ?? []
+    })
+    const classified = await Promise.all(
+      reports.map(async (report) => {
+        const classification = await client.reviews.reports.work(
+          organizationId,
+          report.id
+        )
+        note(!classification.error && Boolean(classification.data))
+        return classification.data
+          ? [{ id: report.id, work: classification.data.work }]
+          : []
+      })
     )
+    return classified.flat()
   }
   const [sourceReports, correctiveReports] = await Promise.all([
     classifiedReports(sourceExecutionIds),
@@ -83,7 +107,9 @@ export async function getCorrectionHandoff(
       const result = await client.delivery.attribution.get(organizationId, {
         executionId,
       })
-      return 'change' in result ? (result.change ?? null) : null
+      note(!result.error && Boolean(result.data))
+      const data = result.data
+      return data && 'change' in data ? (data.change ?? null) : null
     })
   )
   const headRevisions = attributions.map(
@@ -99,11 +125,15 @@ export async function getCorrectionHandoff(
   ]
   const satisfied = checks.filter(Boolean).length
   const evidenceStatus: CorrectionHandoff['evidenceStatus'] =
-    checks.length > 0 && satisfied === checks.length
-      ? 'available'
-      : satisfied > 0
+    failedReads > 0
+      ? successfulReads > 0
         ? 'partial'
         : 'unavailable'
+      : checks.length > 0 && satisfied === checks.length
+        ? 'available'
+        : satisfied > 0
+          ? 'partial'
+          : 'unavailable'
 
   return {
     originalBriefId: findings.find((finding) => finding.briefId)?.briefId ?? '',
@@ -112,10 +142,10 @@ export async function getCorrectionHandoff(
     correctiveExecutionIds,
     findingIds: findings.map((finding) => finding.id),
     sourceReportIds: sourceReports
-      .filter((report) => report.classification.work !== 'corrective')
+      .filter((report) => report.work !== 'corrective')
       .map((report) => report.id),
     correctiveReportIds: correctiveReports
-      .filter((report) => report.classification.work === 'corrective')
+      .filter((report) => report.work === 'corrective')
       .map((report) => report.id),
     sourceRevision: headRevisions.find((revision) => revision !== null) ?? null,
     baseRevision: baseRevisions.find((revision) => revision !== null) ?? null,

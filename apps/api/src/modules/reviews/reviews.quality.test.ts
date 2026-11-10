@@ -8,21 +8,52 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('../delivery/index.js', () => ({
-  listQualityExecutions: async () => state.executions,
+  listQualityExecutions: vi.fn(
+    async (
+      _tenantId: string,
+      filter: {
+        projectId?: string
+        since?: bigint
+        until?: bigint
+        briefIds?: string[]
+        role?: string
+        hasReport?: boolean
+      } = {}
+    ) =>
+      (state.executions as QualityExecutionRow[]).filter(
+        (row) =>
+          (!filter.projectId || row.projectId === filter.projectId) &&
+          (filter.since === undefined || row.createdAt >= filter.since) &&
+          (filter.until === undefined || row.createdAt <= filter.until) &&
+          (!filter.briefIds ||
+            (row.briefId !== null && filter.briefIds.includes(row.briefId))) &&
+          (!filter.role || row.role === filter.role) &&
+          (!filter.hasReport || row.hasReport)
+      )
+  ),
   resolveEnabledTenant: async () => ({ data: { id: 't1' }, error: null }),
 }))
 vi.mock('../ai-catalog/index.js', () => ({
   resolveCatalogModel: async () => ({ modelFamily: 'fam' }),
 }))
 vi.mock('./reviews.repository.js', () => ({
-  listReviewsWithFindingsForTenant: async () => state.reviews,
-  listRemediationsForTenant: async () => state.remediations,
+  listReviewsWithFindingsForTenant: vi.fn(async () => state.reviews),
+  listRemediationsForTenant: vi.fn(async () => state.remediations),
 }))
 
+import { listQualityExecutions } from '../delivery/index.js'
+import * as repository from './reviews.repository.js'
 import {
   computeModelQuality,
+  modelQuality,
   listUnreviewedExecutions,
 } from './reviews.quality.js'
+
+beforeEach(() => {
+  vi.mocked(listQualityExecutions).mockClear()
+  vi.mocked(repository.listReviewsWithFindingsForTenant).mockClear()
+  vi.mocked(repository.listRemediationsForTenant).mockClear()
+})
 
 let seq = 0
 function exec(over: Partial<QualityExecutionRow> = {}): QualityExecutionRow {
@@ -169,6 +200,40 @@ describe('computeModelQuality', () => {
     })
   })
 
+  it('pushes project and window into the query and scopes reviews to the Executions read', async () => {
+    const first = exec({ briefId: 'bw', createdAt: 100n })
+    const retry = exec({ briefId: 'bw', createdAt: 5000n })
+    state.executions = [first, retry]
+    await only({ project: 'p1', since: 4000n, until: 9000n })
+    expect(listQualityExecutions).toHaveBeenCalledWith('t1', {
+      projectId: 'p1',
+      since: 4000n,
+      until: 9000n,
+    })
+    // Attempts before the window are still needed to find the first attempt.
+    expect(listQualityExecutions).toHaveBeenCalledWith('t1', {
+      briefIds: ['bw'],
+    })
+    expect(repository.listReviewsWithFindingsForTenant).toHaveBeenCalledWith(
+      't1',
+      [retry.id]
+    )
+    expect(repository.listRemediationsForTenant).toHaveBeenCalledWith('t1', [
+      retry.id,
+    ])
+    // The retry is not the first attempt, so it is rework and not first-pass.
+    expect((await only({ since: 4000n }))[0].reworkExecutions).toBe(1)
+  })
+
+  it('rejects an unreadable since or until', async () => {
+    const result = await modelQuality('org', {
+      role: 'originating',
+      until: 'soon',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.description).toBe('until is not a valid date.')
+  })
+
   it('filters by brief size, harness, effort and window', async () => {
     const a = exec({
       briefSize: 'L',
@@ -199,6 +264,51 @@ describe('computeModelQuality', () => {
     expect(g).toMatchObject({
       firstPassAccepted: 1,
       reviewers: { human: 1, agent: 0 },
+    })
+  })
+
+  it('lets a later human accepted review override a machine review in the effective verdict', async () => {
+    const a = exec()
+    state.executions = [a]
+    state.reviews = [
+      review(
+        a.id,
+        'inconclusive',
+        [{ cause: 'unknown', attribution: 'unknown' }],
+        {
+          provenance: 'machine',
+          reviewerExecutionId: null,
+        }
+      ),
+    ]
+    expect((await only())[0]).toMatchObject({ reviewed: 0, unreviewed: 1 })
+
+    state.reviews = [
+      ...state.reviews,
+      review(a.id, 'accepted', [], {
+        provenance: 'manual',
+        reviewerUserId: 'u',
+        reviewerExecutionId: null,
+      }),
+    ]
+    expect((await only())[0]).toMatchObject({
+      reviewed: 1,
+      firstPassAccepted: 1,
+      reviewers: { human: 1, agent: 0 },
+    })
+
+    // Even a machine review that carried a verdict would not decide the work.
+    state.reviews = [
+      review(a.id, 'changes_requested', [], {
+        provenance: 'machine',
+        reviewerExecutionId: null,
+        createdAt: 9000n,
+      }),
+      ...state.reviews.slice(1),
+    ]
+    expect((await only())[0]).toMatchObject({
+      reviewed: 1,
+      firstPassAccepted: 1,
     })
   })
 

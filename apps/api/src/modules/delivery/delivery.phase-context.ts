@@ -1,4 +1,6 @@
 import { nullableFromDbUnixSeconds } from '../../platform/timestamps.js'
+import type { PlanPhaseProgress } from '@876/projects'
+import { countPhaseProgress } from '../plans/index.js'
 import * as takeover from './delivery.takeover-repository.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 
@@ -62,30 +64,6 @@ export type CompactAttempt = {
   finishedAt: number | null
 }
 
-export type PhaseProgress = {
-  briefs: number
-  completed: number
-  failed: number
-  open: number
-}
-
-export function countPhaseProgress(
-  rows: readonly { status: string; count?: number }[]
-): PhaseProgress {
-  let briefs = 0
-  let completed = 0
-  let failed = 0
-  let open = 0
-  for (const row of rows) {
-    const n = row.count ?? 1
-    briefs += n
-    if (row.status === 'completed') completed += n
-    else if (row.status === 'failed') failed += n
-    else if (row.status !== 'superseded') open += n
-  }
-  return { briefs, completed, failed, open }
-}
-
 export type BriefPhaseContext = {
   id: string
   number: number
@@ -97,7 +75,7 @@ export type BriefPhaseContext = {
   decisions: CompactDecision[]
   notes: CompactPhaseNote[]
   attempts: CompactAttempt[]
-  progress: PhaseProgress
+  progress: PlanPhaseProgress
   verifyNotice: string
 }
 
@@ -255,11 +233,6 @@ export async function buildBriefPhaseContext(
     phaseId: string
     runId: string
     briefId: string
-    briefs?: readonly {
-      id?: string
-      phaseId?: string | null
-      status: string
-    }[]
   }
 ): Promise<BriefPhaseContext | null> {
   const phase = await takeover.retrievePhase(tenantId, input.phaseId)
@@ -283,16 +256,6 @@ export async function buildBriefPhaseContext(
       takeover.listPhaseBriefHeads(tenantId, [phase.id]),
     ])
   const byId = new Map(issues.map((issue) => [issue.id, issue]))
-  const briefRows: { id?: string; status: string }[] = []
-  const seenBriefIds = new Set<string>()
-  for (const row of [...phaseBriefs, ...(input.briefs ?? [])]) {
-    if (row.phaseId !== undefined && row.phaseId !== phase.id) continue
-    if (row.id) {
-      if (seenBriefIds.has(row.id)) continue
-      seenBriefIds.add(row.id)
-    }
-    briefRows.push(row)
-  }
   return {
     id: phase.id,
     number: phase.number,
@@ -323,7 +286,7 @@ export async function buildBriefPhaseContext(
       )
       .slice(0, PHASE_ATTEMPTS_LIMIT)
       .map(compactAttempt),
-    progress: countPhaseProgress(briefRows),
+    progress: countPhaseProgress(phaseBriefs),
     verifyNotice: VERIFY_STATE_NOTICE,
   }
 }

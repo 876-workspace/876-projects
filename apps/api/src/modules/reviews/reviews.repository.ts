@@ -1,7 +1,6 @@
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
-import { writeTaskAttempt } from '../run-tasks/run-task.attempt.repository.js'
-import type { TaskAttemptRow } from '../run-tasks/run-task.repository.js'
+import { startCorrectionAttempt } from '../run-tasks/index.js'
 
 export type ExecutionReviewRow = {
   id: string
@@ -84,6 +83,10 @@ export type ReportClassificationRow = {
 
 export type ListFindingsFilters = {
   executionId?: string
+  /** Findings of any of these Executions (resolved from a Run or model filter). */
+  executionIds?: string[]
+  /** Findings with a remediation on this Correction task. */
+  correctionTaskId?: string
   briefId?: string
   status?: string
   severity?: string
@@ -92,7 +95,8 @@ export type ListFindingsFilters = {
 
 export async function createReviewWithFindings(
   review: ExecutionReviewRow,
-  findings: ReviewFindingRow[]
+  findings: ReviewFindingRow[],
+  remediations: FindingRemediationRow[] = []
 ): Promise<{ review: ExecutionReviewRow; findings: ReviewFindingRow[] }> {
   return prisma.$transaction(async (tx) => {
     const createdReview = await tx.executionReview.create({
@@ -104,6 +108,11 @@ export async function createReviewWithFindings(
         data: finding as Prisma.ReviewFindingUncheckedCreateInput,
       })
       createdFindings.push(createdFinding as ReviewFindingRow)
+    }
+    for (const remediation of remediations) {
+      await tx.findingRemediation.create({
+        data: remediation as Prisma.FindingRemediationUncheckedCreateInput,
+      })
     }
     return {
       review: createdReview as ExecutionReviewRow,
@@ -174,6 +183,16 @@ export async function listFindings(
     where: {
       tenantId,
       ...(filters.executionId ? { executionId: filters.executionId } : {}),
+      ...(filters.executionIds
+        ? { executionId: { in: filters.executionIds } }
+        : {}),
+      ...(filters.correctionTaskId
+        ? {
+            remediations: {
+              some: { tenantId, correctionTaskId: filters.correctionTaskId },
+            },
+          }
+        : {}),
       ...(filters.briefId ? { briefId: filters.briefId } : {}),
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.severity ? { severity: filters.severity } : {}),
@@ -269,10 +288,7 @@ export async function bindExecutionToCorrectionTask(params: {
   correctionTaskId: string
   nowSec: bigint
   remediations: FindingRemediationRow[]
-}): Promise<{
-  attempt: TaskAttemptRow
-  remediations: FindingRemediationRow[]
-}> {
+}): Promise<{ remediations: FindingRemediationRow[] }> {
   return prisma.$transaction(async (tx) => {
     await tx.execution.update({
       where: { id: params.executionId },
@@ -288,18 +304,12 @@ export async function bindExecutionToCorrectionTask(params: {
         updatedAt: params.nowSec,
       },
     })
-    const attempt = await writeTaskAttempt(tx, {
+    await startCorrectionAttempt(tx, {
       tenantId: params.tenantId,
       taskId: params.correctionTaskId,
       runId: params.runId,
       executionId: params.executionId,
-      status: 'in-progress',
       startedAt: params.nowSec,
-      completedAt: null,
-      failureReason: null,
-      updatedAt: params.nowSec,
-      retry: true,
-      sourceRef: `correction-bind:${params.correctionTaskId}:${params.executionId}`,
     })
     const createdRemediations: FindingRemediationRow[] = []
     for (const remediation of params.remediations) {
@@ -308,10 +318,7 @@ export async function bindExecutionToCorrectionTask(params: {
       })
       createdRemediations.push(row as FindingRemediationRow)
     }
-    return {
-      attempt: attempt as TaskAttemptRow,
-      remediations: createdRemediations,
-    }
+    return { remediations: createdRemediations }
   })
 }
 
@@ -350,10 +357,14 @@ export async function retrieveReportForClassification(
 }
 
 export async function listReviewsWithFindingsForTenant(
-  tenantId: string
+  tenantId: string,
+  executionIds?: string[]
 ): Promise<Array<ExecutionReviewRow & { findings: ReviewFindingRow[] }>> {
   const rows = await prisma.executionReview.findMany({
-    where: { tenantId },
+    where: {
+      tenantId,
+      ...(executionIds ? { executionId: { in: executionIds } } : {}),
+    },
     include: { findings: true },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
@@ -361,10 +372,14 @@ export async function listReviewsWithFindingsForTenant(
 }
 
 export async function listRemediationsForTenant(
-  tenantId: string
+  tenantId: string,
+  executionIds?: string[]
 ): Promise<FindingRemediationRow[]> {
   const rows = await prisma.findingRemediation.findMany({
-    where: { tenantId },
+    where: {
+      tenantId,
+      ...(executionIds ? { executionId: { in: executionIds } } : {}),
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as FindingRemediationRow[]

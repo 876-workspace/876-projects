@@ -40,7 +40,11 @@ import {
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
 import { recordClientUsage } from './delivery.usage.js'
-import { deliveredGuidance } from './delivery.brief-snapshot.js'
+import {
+  deliveredGuidance,
+  parseBriefSnapshot,
+  snapshotJson,
+} from './delivery.brief-snapshot.js'
 import { resolveIssue } from '../issues/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
@@ -1490,6 +1494,7 @@ export async function joinBriefAttempt(
       ? movedNativeRef.slice(0, movedNativeRef.indexOf(':')).toLowerCase()
       : null)
 
+  const briefSnapshot = parseBriefSnapshot(brief.snapshot)
   const createdRow = await repository.createExecution({
     id: executionId,
     tenantId,
@@ -1497,7 +1502,7 @@ export async function joinBriefAttempt(
     assignedIssueId: run.data.issueId,
     stepId: brief.stepId,
     briefId: brief.id,
-    briefSnapshot: (brief.snapshot as never) ?? null,
+    briefSnapshot: briefSnapshot ? snapshotJson(briefSnapshot) : null,
     parentExecutionId,
     delegationDepth: ancestry.depth,
     harnessSessionId: caller?.harnessSessionId ?? null,
@@ -1541,20 +1546,25 @@ export async function joinBriefAttempt(
     return { data: null, error: getError('projects/run-immutable') }
 
   let executionRow = createdRow
-  if (brief.snapshot) {
+  // A Brief without a snapshot still records the guidance it delivered. If
+  // the update fails the Execution keeps the Brief's copy: it must not be
+  // lost, and a retry would create a second one.
+  try {
     const delivered = await deliveredGuidance(organizationId, createdRow.id)
-    const baseSnapshot =
-      typeof brief.snapshot === 'object' && brief.snapshot !== null
-        ? (brief.snapshot as Record<string, unknown>)
-        : {}
-    const filledSnapshot = {
-      ...baseSnapshot,
-      guidance: delivered,
-    }
     executionRow = await repository.updateExecutionSnapshot(
       tenantId,
       createdRow.id,
-      filledSnapshot as never
+      snapshotJson({
+        takenAt: briefSnapshot?.takenAt ?? Number(timestamp),
+        preferences: briefSnapshot?.preferences ?? [],
+        decisions: briefSnapshot?.decisions ?? [],
+        guidance: delivered,
+      })
+    )
+  } catch (error) {
+    log.warn(
+      { err: error, executionId: createdRow.id },
+      'delivered guidance could not be recorded on the Execution'
     )
   }
 

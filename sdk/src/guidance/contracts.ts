@@ -979,8 +979,18 @@ const normalize = (text: string) =>
 
 type Heading = { level: number; title: string; line: number }
 
+/** Headings outside fenced code blocks; a `#` line inside a fence is code. */
 function headings(markdown: string): Heading[] {
+  let fence: string | null = null
   return markdown.split('\n').flatMap((text, line) => {
+    const marker = /^\s*(`{3,}|~{3,})/.exec(text)?.[1]
+    if (marker) {
+      if (fence === null) fence = marker[0]!
+      else if (marker[0] === fence[0] && marker.length >= fence.length)
+        fence = null
+      return []
+    }
+    if (fence !== null) return []
     const match = /^(#{1,6})\s+(.+?)\s*#*\s*$/.exec(text)
     return match
       ? [{ level: match[1]!.length, title: normalize(match[2]!), line }]

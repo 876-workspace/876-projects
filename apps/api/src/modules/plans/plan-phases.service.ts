@@ -1,4 +1,3 @@
-import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -7,10 +6,8 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import { validateExecutionAuthor } from '../collaboration/index.js'
-import {
-  countPhaseProgress,
-  type PhaseProgress,
-} from '../delivery/delivery.phase-context.js'
+import type { PlanPhaseProgress } from '@876/projects'
+import { countPhaseProgress } from './plan-phases.progress.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import type {
@@ -36,7 +33,7 @@ export type SerializedPlanPhase = {
   status: string
   position: number
   issueIds: string[]
-  progress: PhaseProgress
+  progress: PlanPhaseProgress
   createdByUserId: string | null
   createdByExecutionId: string | null
   createdAt: number
@@ -60,10 +57,8 @@ const AUTO_NUMBER_ATTEMPTS = 3
 const DEFAULT_NOTES_LIMIT = 20
 
 export function serializePhase(
-  row: repository.PlanPhaseRow & {
-    briefs?: readonly { status: string; count?: number }[]
-  },
-  briefs?: readonly { status: string; count?: number }[]
+  row: repository.PlanPhaseRow,
+  briefs: readonly { status: string; count?: number }[] = []
 ): SerializedPlanPhase {
   return {
     object: 'projects.plan-phase',
@@ -78,32 +73,12 @@ export function serializePhase(
     status: row.status,
     position: row.position,
     issueIds: row.issues.map((link) => link.issueId),
-    progress: countPhaseProgress(briefs ?? row.briefs ?? []),
+    progress: countPhaseProgress(briefs),
     createdByUserId: row.createdByUserId,
     createdByExecutionId: row.createdByExecutionId,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
-}
-
-async function briefCountsByPhase(
-  tenantId: string,
-  phaseIds: string[]
-): Promise<Map<string, { status: string; count: number }[]>> {
-  const byPhase = new Map<string, { status: string; count: number }[]>()
-  if (phaseIds.length === 0) return byPhase
-  const grouped = await prisma.brief.groupBy({
-    by: ['phaseId', 'status'],
-    where: { tenantId, phaseId: { in: phaseIds } },
-    _count: { _all: true },
-  })
-  for (const entry of grouped) {
-    if (!entry.phaseId) continue
-    const list = byPhase.get(entry.phaseId) ?? []
-    list.push({ status: entry.status, count: entry._count._all })
-    byPhase.set(entry.phaseId, list)
-  }
-  return byPhase
 }
 
 export function serializeNote(
@@ -192,7 +167,7 @@ export async function listPhases(
   const plan = await resolvePlan(organizationId, projectRef, planId)
   if (plan.error) return plan
   const rows = await repository.listPhases(plan.data.tenantId, plan.data.planId)
-  const counts = await briefCountsByPhase(
+  const counts = await repository.countBriefsByPhase(
     plan.data.tenantId,
     rows.map((row) => row.id)
   )
@@ -215,7 +190,7 @@ export async function retrievePhase(
     phaseId
   )
   if (resolved.error) return resolved
-  const counts = await briefCountsByPhase(resolved.data.tenantId, [
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
     resolved.data.phase.id,
   ])
   return {
@@ -318,7 +293,9 @@ export async function updatePhase(
     ...input,
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
-  const counts = await briefCountsByPhase(resolved.data.tenantId, [row.id])
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
+    row.id,
+  ])
   return { data: serializePhase(row, counts.get(row.id)), error: null }
 }
 
@@ -350,7 +327,9 @@ export async function setPhaseIssues(
     unique,
     toDbUnixSeconds(nowUnixSeconds())
   )
-  const counts = await briefCountsByPhase(resolved.data.tenantId, [row.id])
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
+    row.id,
+  ])
   return { data: serializePhase(row, counts.get(row.id)), error: null }
 }
 

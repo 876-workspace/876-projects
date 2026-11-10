@@ -2,11 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { Client } from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { disconnectDb, prisma } from '../../db/index.js'
+import { disconnectDb, prisma } from '../../../db/index.js'
 import {
   createDecision,
   upsertDecisionReference,
-} from './delivery.repository.js'
+} from '../delivery.repository.js'
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'decision records database migration',
@@ -186,7 +186,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('backfills project, number and decided_at from the migration SQL', async () => {
       const sql = await readFile(
         new URL(
-          '../../../prisma/migrations/20261109130000_decision_records/migration.sql',
+          '../../../../prisma/migrations/20261109130000_decision_records/migration.sql',
           import.meta.url
         ),
         'utf8'

@@ -24,12 +24,12 @@ const mocks = vi.hoisted(() => ({
   executionReport: {
     findFirst: vi.fn(),
   },
-  writeTaskAttempt: vi.fn(),
+  startCorrectionAttempt: vi.fn(),
   transaction: vi.fn(),
 }))
 
-vi.mock('../run-tasks/run-task.attempt.repository.js', () => ({
-  writeTaskAttempt: mocks.writeTaskAttempt,
+vi.mock('../run-tasks/index.js', () => ({
+  startCorrectionAttempt: mocks.startCorrectionAttempt,
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -312,6 +312,67 @@ describe('reviews.repository', () => {
       },
       orderBy: [{ createdAt: 'asc' }, { position: 'asc' }],
     })
+  })
+
+  it('listFindings filters by Execution ids and by Correction task', async () => {
+    mocks.reviewFinding.findMany.mockResolvedValueOnce([])
+    await repository.listFindings('tenant_1', {
+      executionIds: ['agex_1', 'agex_2'],
+      correctionTaskId: 'itask_1',
+    })
+    expect(mocks.reviewFinding.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenantId: 'tenant_1',
+          executionId: { in: ['agex_1', 'agex_2'] },
+          remediations: {
+            some: { tenantId: 'tenant_1', correctionTaskId: 'itask_1' },
+          },
+        },
+      })
+    )
+  })
+
+  it('createReviewWithFindings writes remediation rows in the same transaction', async () => {
+    mocks.executionReview.create.mockResolvedValueOnce({ id: 'exrev_1' })
+    mocks.reviewFinding.create.mockResolvedValueOnce({ id: 'rfind_1' })
+    const remediation = {
+      id: 'frem_1',
+      tenantId: 'tenant_1',
+      findingId: 'rfind_1',
+    } as repository.FindingRemediationRow
+    await repository.createReviewWithFindings(
+      { id: 'exrev_1' } as repository.ExecutionReviewRow,
+      [{ id: 'rfind_1' } as repository.ReviewFindingRow],
+      [remediation]
+    )
+    expect(mocks.transaction).toHaveBeenCalledTimes(1)
+    expect(mocks.findingRemediation.create).toHaveBeenCalledWith({
+      data: remediation,
+    })
+  })
+
+  it('bindExecutionToCorrectionTask starts the attempt inside the transaction', async () => {
+    mocks.findingRemediation.create.mockResolvedValue({ id: 'frem_1' })
+    const result = await repository.bindExecutionToCorrectionTask({
+      tenantId: 'tenant_1',
+      executionId: 'agex_1',
+      runId: 'run_1',
+      correctionTaskId: 'itask_1',
+      nowSec: 10n,
+      remediations: [{ id: 'frem_1' } as repository.FindingRemediationRow],
+    })
+    expect(mocks.startCorrectionAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ execution: mocks.execution }),
+      {
+        tenantId: 'tenant_1',
+        taskId: 'itask_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        startedAt: 10n,
+      }
+    )
+    expect(result.remediations).toHaveLength(1)
   })
 
   it('updateFindingWithRemediation updates finding status and creates remediation in one transaction', async () => {
