@@ -25,6 +25,8 @@ const scopeQuery = z.object({
   scopeId: z.string().min(1).nullable().default(null),
 })
 export async function resolve(req: Request, res: Response) {
+  if (!(await authorizeGuidanceRead(req, res)))
+    return sendProjectsError(res, 'projects/forbidden')
   return sendProjectsResult(
     res,
     await service.resolve(
@@ -47,6 +49,7 @@ export async function retrieve(req: Request, res: Response) {
   const q = z
     .object({
       revision: z.coerce.number().int().positive().optional(),
+      revisionId: z.string().min(1).optional(),
       channel: z.enum(['stable', 'canary']).default('stable'),
       projectId: z.string().min(1).optional(),
     })
@@ -57,7 +60,7 @@ export async function retrieve(req: Request, res: Response) {
   )
 }
 export async function list(req: Request, res: Response) {
-  if (!(await authorizeGuidanceRead(req)))
+  if (!(await authorizeGuidanceRead(req, res)))
     return sendProjectsError(res, 'projects/forbidden')
   return sendProjectsResult(
     res,
@@ -65,7 +68,7 @@ export async function list(req: Request, res: Response) {
   )
 }
 export async function detail(req: Request, res: Response) {
-  if (!(await authorizeGuidanceRead(req)))
+  if (!(await authorizeGuidanceRead(req, res)))
     return sendProjectsError(res, 'projects/forbidden')
   const p = params.extend({ slug: z.string() }).parse(req.params)
   return sendProjectsResult(
@@ -73,7 +76,26 @@ export async function detail(req: Request, res: Response) {
     await service.detail(p.organizationId, p.slug, scopeQuery.parse(req.query))
   )
 }
-async function authorizeGuidanceRead(req: Request): Promise<boolean> {
+export async function revision(req: Request, res: Response) {
+  if (!(await authorizeGuidanceRead(req, res)))
+    return sendProjectsError(res, 'projects/forbidden')
+  const p = z
+    .object({
+      organizationId: z.string(),
+      revisionId: z.string(),
+      slug: z.string().optional(),
+    })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieveRevision(p.organizationId, p.revisionId, p.slug)
+  )
+}
+async function authorizeGuidanceRead(
+  req: Request,
+  res?: Response
+): Promise<boolean> {
+  if (res?.locals?.projectsAuth?.role === 'worker') return true
   const decision = await authorizeAnyProjectsScope(req, [
     'guidance.read',
     'projects.platform.manage',

@@ -65,6 +65,87 @@ describe('guidance publication permissions', () => {
     expect(denied.status).toBe(403)
   })
 
+  it('allows reading published revision by id with guidance.read and refuses operators without it', async () => {
+    as({ userId: 'u_read', permissions: ['guidance.read'] }, ['guidance.read'])
+    vi.spyOn(service, 'retrieveRevision').mockResolvedValue({
+      artifact: { slug: 'test' } as never,
+      revision: { id: 'r1', bodyMarkdown: '# Test' } as never,
+    })
+    const allowed = await request(createApp())
+      .get('/v1/organizations/org_1/guidance-admin/revisions/r1')
+      .set('x-876-service-token', 'token')
+    expect(allowed.status).toBe(200)
+
+    as({ userId: 'u_none', permissions: [] }, ['guidance.read'])
+    const denied = await request(createApp())
+      .get('/v1/organizations/org_1/guidance-admin/revisions/r1')
+      .set('x-876-service-token', 'token')
+    expect(denied.status).toBe(403)
+  })
+
+  it('operator-authorized model preview returns identity + warning; unauthorized caller refused', async () => {
+    as({ userId: 'u_preview', permissions: ['guidance.read'] }, [
+      'guidance.read',
+    ])
+    vi.spyOn(service, 'resolve').mockResolvedValue({
+      model: {
+        requested: 'unknown-model-x',
+        modelKey: null,
+        modelFamily: null,
+        modelDeveloper: null,
+        resolved: false,
+      },
+      warnings: [
+        {
+          code: 'MODEL_UNRESOLVED',
+          message:
+            'Model unknown-model-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+        },
+      ],
+      required: [],
+      recommended: [],
+      optional: [],
+      coreVersion: 1,
+      repoContract: 'current',
+      harnessUnknown: false,
+      stale: false,
+      guidanceDegraded: false,
+      resolutionVersion: '1',
+      version: 1,
+      preferences: [],
+      targets: [],
+      compliance: { tasks: 'unknown', evidence: 'unknown' },
+    } as never)
+
+    const allowed = await request(createApp())
+      .post('/v1/organizations/org_1/guidance/resolve')
+      .set('x-876-service-token', 'token')
+      .send({ model: 'unknown-model-x', repoContract: 'current' })
+    expect(allowed.status).toBe(200)
+    expect(allowed.body.data.model).toEqual({
+      requested: 'unknown-model-x',
+      modelKey: null,
+      modelFamily: null,
+      modelDeveloper: null,
+      resolved: false,
+    })
+    expect(allowed.body.data.warnings).toEqual([
+      {
+        code: 'MODEL_UNRESOLVED',
+        message:
+          'Model unknown-model-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+      },
+    ])
+
+    // Unauthorized operator without guidance.read is refused
+    as({ userId: 'u_no_read', permissions: [] }, ['guidance.read'])
+    const denied = await request(createApp())
+      .post('/v1/organizations/org_1/guidance/resolve')
+      .set('x-876-service-token', 'token')
+      .send({ model: 'unknown-model-x' })
+    expect(denied.status).toBe(403)
+  })
+
   it('requires guidance.draft for creating artifacts and drafting revisions', async () => {
     as({ userId: 'u_read', permissions: ['guidance.read'] })
     const createSpy = vi.spyOn(service, 'create')

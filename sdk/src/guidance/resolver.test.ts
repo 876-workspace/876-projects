@@ -378,6 +378,7 @@ describe('scoped guidance resolution', () => {
 })
 
 describe('model guidance resolution', () => {
+  const base = entries.find((e) => e.artifact.slug === 'projects-core')!
   const G: GuidanceModelIdentity = {
     modelKey: 'gemini-3.8-flash-high',
     modelFamily: 'gemini-3.8-flash',
@@ -396,7 +397,6 @@ describe('model guidance resolution', () => {
     } = {},
     kind: 'model-guide' | 'harness-guide' = 'model-guide'
   ) => {
-    const base = entries.find((e) => e.artifact.slug === 'projects-core')!
     return {
       artifact: {
         ...base.artifact,
@@ -574,9 +574,211 @@ describe('model guidance resolution', () => {
       modelFamilies: ['gemini-*'],
       modelDevelopers: ['google'],
     })
+    const resBoth = resolveGuidance([both], parsed(), {}, G)
+    expect(resBoth.recommended[0]?.modelMatch).toBe('model')
+    expect(resBoth.recommended[0]?.matchedBy).toEqual([
+      'developer',
+      'family',
+      'model',
+    ])
+  })
+
+  it('15. developer+model match-any: matches if either matches; matchedBy lists both levels while appearing once', () => {
+    // Matches by developer AND model
+    const bothLevels = modelGuide('mg_both', 'models/dev-and-mod', {
+      modelDevelopers: ['google'],
+      models: ['gemini-3.8-flash-high'],
+    })
+    const res1 = resolveGuidance([bothLevels], parsed(), {}, G)
+    expect(res1.recommended).toHaveLength(1)
+    expect(res1.recommended[0]?.slug).toBe('models/dev-and-mod')
+    expect(res1.recommended[0]?.modelMatch).toBe('model')
+    expect(res1.recommended[0]?.matchedBy).toEqual(['developer', 'model'])
+
+    // Matches by developer only (match-any)
+    const devOnly = modelGuide('mg_dev_only', 'models/dev-only', {
+      modelDevelopers: ['google'],
+      models: ['non-matching-model'],
+    })
+    const res2 = resolveGuidance([devOnly], parsed(), {}, G)
+    expect(res2.recommended).toHaveLength(1)
+    expect(res2.recommended[0]?.modelMatch).toBe('developer')
+    expect(res2.recommended[0]?.matchedBy).toEqual(['developer'])
+
+    // Matches by model only (match-any)
+    const modOnly = modelGuide('mg_mod_only', 'models/mod-only', {
+      modelDevelopers: ['non-matching-dev'],
+      models: ['gemini-3.8-flash-high'],
+    })
+    const res3 = resolveGuidance([modOnly], parsed(), {}, G)
+    expect(res3.recommended).toHaveLength(1)
+    expect(res3.recommended[0]?.modelMatch).toBe('model')
+    expect(res3.recommended[0]?.matchedBy).toEqual(['model'])
+  })
+
+  it('16. multi-model keys: matches when identity modelKey is in models array', () => {
+    const multi = modelGuide('mg_multi', 'models/multi', {
+      models: ['claude-3-5-sonnet', 'gemini-3.8-flash-high', 'gpt-4o'],
+    })
+    const res = resolveGuidance([multi], parsed(), {}, G)
+    expect(res.recommended).toHaveLength(1)
+    expect(res.recommended[0]?.modelMatch).toBe('model')
+    expect(res.recommended[0]?.matchedBy).toEqual(['model'])
+  })
+
+  it('17. canary vs stable revision selection: picks respective revision and falls back when canary is null', () => {
+    const art = {
+      ...base.artifact,
+      id: 'g_channels',
+      slug: 'models/channel-test',
+      kind: 'model-guide' as const,
+      status: 'published' as const,
+      stableRevisionId: 'rev_stable',
+      canaryRevisionId: 'rev_canary',
+    }
+    const revStable = {
+      ...base.revision,
+      id: 'rev_stable',
+      guidanceId: 'g_channels',
+      revision: 1,
+      enforcement: 'recommended' as const,
+      applicability: {
+        ...base.revision.applicability,
+        modelDevelopers: ['google'],
+      },
+    }
+    const revCanary = {
+      ...base.revision,
+      id: 'rev_canary',
+      guidanceId: 'g_channels',
+      revision: 2,
+      enforcement: 'recommended' as const,
+      applicability: {
+        ...base.revision.applicability,
+        modelDevelopers: ['google'],
+      },
+    }
+    const entriesWithRevs = [
+      { artifact: art, revision: revStable },
+      { artifact: art, revision: revCanary },
+    ]
+
+    const stableRes = resolveGuidance(
+      entriesWithRevs,
+      parsed({ channel: 'stable' }),
+      {},
+      G
+    )
+    expect(stableRes.recommended).toHaveLength(1)
+    expect(stableRes.recommended[0]?.revisionId).toBe('rev_stable')
+    expect(stableRes.recommended[0]?.revision).toBe(1)
+
+    const canaryRes = resolveGuidance(
+      entriesWithRevs,
+      parsed({ channel: 'canary' }),
+      {},
+      G
+    )
+    expect(canaryRes.recommended).toHaveLength(1)
+    expect(canaryRes.recommended[0]?.revisionId).toBe('rev_canary')
+    expect(canaryRes.recommended[0]?.revision).toBe(2)
+
+    // Fallback when canaryRevisionId is null
+    const artNoCanary = { ...art, canaryRevisionId: null }
+    const fallbackRes = resolveGuidance(
+      [{ artifact: artNoCanary, revision: revStable }],
+      parsed({ channel: 'canary' }),
+      {},
+      G
+    )
+    expect(fallbackRes.recommended).toHaveLength(1)
+    expect(fallbackRes.recommended[0]?.revisionId).toBe('rev_stable')
+  })
+
+  it('18. draft integrity: draft revisions and retired artifacts are absent in stable and canary', () => {
+    const art = {
+      ...base.artifact,
+      id: 'g_draft_test',
+      slug: 'models/draft-test',
+      kind: 'model-guide' as const,
+      status: 'published' as const,
+      stableRevisionId: 'rev_pub',
+      canaryRevisionId: null,
+    }
+    const pubRev = {
+      ...base.revision,
+      id: 'rev_pub',
+      guidanceId: 'g_draft_test',
+      revision: 1,
+      enforcement: 'recommended' as const,
+      applicability: {
+        ...base.revision.applicability,
+        modelDevelopers: ['google'],
+      },
+    }
+    const unpublishedDraftRev = {
+      ...base.revision,
+      id: 'rev_draft_saved',
+      guidanceId: 'g_draft_test',
+      revision: 2,
+      enforcement: 'recommended' as const,
+      applicability: {
+        ...base.revision.applicability,
+        modelDevelopers: ['google'],
+      },
+    }
+    const entries = [
+      { artifact: art, revision: pubRev },
+      { artifact: art, revision: unpublishedDraftRev },
+    ]
+
+    const stableRes = resolveGuidance(
+      entries,
+      parsed({ channel: 'stable' }),
+      {},
+      G
+    )
+    expect(stableRes.recommended).toHaveLength(1)
+    expect(stableRes.recommended[0]?.revisionId).toBe('rev_pub')
+
+    const canaryRes = resolveGuidance(
+      entries,
+      parsed({ channel: 'canary' }),
+      {},
+      G
+    )
+    expect(canaryRes.recommended).toHaveLength(1)
+    expect(canaryRes.recommended[0]?.revisionId).toBe('rev_pub')
+
+    // Retired artifact is excluded in both channels
+    const retiredArt = { ...art, status: 'retired' as const }
     expect(
-      resolveGuidance([both], parsed(), {}, G).recommended[0]?.modelMatch
-    ).toBe('model')
+      resolveGuidance(
+        [{ artifact: retiredArt, revision: pubRev }],
+        parsed({ channel: 'stable' }),
+        {},
+        G
+      ).recommended
+    ).toHaveLength(0)
+    expect(
+      resolveGuidance(
+        [{ artifact: retiredArt, revision: pubRev }],
+        parsed({ channel: 'canary' }),
+        {},
+        G
+      ).recommended
+    ).toHaveLength(0)
+  })
+
+  it('19. resolve result surfaces per-model identity in result.model', () => {
+    const res = resolveGuidance([], parsed({ model: 'my-custom-model' }), {}, G)
+    expect(res.model).toEqual({
+      requested: 'my-custom-model',
+      modelKey: 'gemini-3.8-flash-high',
+      modelFamily: 'gemini-3.8-flash',
+      modelDeveloper: 'google',
+      resolved: true,
+    })
   })
 
   it('14. catalog mode lists unmatched model guides when modelGuidance is on, without a modelMatch', () => {

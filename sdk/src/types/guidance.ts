@@ -326,13 +326,17 @@ export const guidanceResolveInputSchema = z
       .describe('Error code the failed tool returned.'),
   })
   .strict()
+export const modelMatchSchema = z.enum(['developer', 'family', 'model'])
+export type ModelMatch = z.infer<typeof modelMatchSchema>
+
 export const resolvedGuidanceSchema = z
   .object({
     slug: z.string(),
     name: z.string(),
     description: z.string().default(''),
     kind: guidanceKindSchema,
-    modelMatch: z.enum(['developer', 'family', 'model']).optional(),
+    modelMatch: modelMatchSchema.optional(),
+    matchedBy: z.array(modelMatchSchema).optional(),
     guidanceId: z.string(),
     revisionId: z.string(),
     revision: z.number(),
@@ -349,6 +353,18 @@ export const resolvedGuidanceSchema = z
     fetchWith: z.literal('guidance_get'),
   })
   .loose()
+export type ResolvedGuidance = z.infer<typeof resolvedGuidanceSchema>
+
+export const guidanceResolvedModelSchema = z
+  .object({
+    requested: z.string().nullable(),
+    modelKey: z.string().nullable(),
+    modelFamily: z.string().nullable(),
+    modelDeveloper: z.string().nullable(),
+    resolved: z.boolean(),
+  })
+  .loose()
+export type GuidanceResolvedModel = z.infer<typeof guidanceResolvedModelSchema>
 
 export const guidanceTargetResultSchema = z.object({
   input: z.object({
@@ -391,6 +407,7 @@ export const guidanceResolveResultSchema = z
     ),
     /** Agent-visible settings for the resolved project (plan §9). */
     preferences: z.array(resolvedPreferenceSchema).default([]),
+    model: guidanceResolvedModelSchema.nullable().optional(),
     targets: z.array(guidanceTargetResultSchema).default([]),
   })
   .loose()

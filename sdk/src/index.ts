@@ -851,3 +851,21 @@ export type {
   ResolvedPreference,
 } from './types/preferences.js'
 export type { PreferenceDefinitionSummary } from './resources/preferences.js'
+export type {
+  ModelMatch,
+  GuidanceResolvedModel,
+  ResolvedGuidance,
+  GuidanceResolveResult,
+  GuidanceTargetResult,
+  GuidanceArtifact,
+  GuidanceRevision,
+} from './types/guidance.js'
+export {
+  modelMatchSchema,
+  guidanceResolvedModelSchema,
+  resolvedGuidanceSchema,
+  guidanceResolveResultSchema,
+  guidanceTargetResultSchema,
+  guidanceArtifactSchema,
+  guidanceRevisionSchema,
+} from './types/guidance.js'

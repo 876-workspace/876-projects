@@ -29,11 +29,14 @@ import {
 } from '../delivery/index.js'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
+import { getLogger } from '../../platform/logger.js'
 import { providers } from '../../providers/index.js'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import * as repository from './guidance.repository.js'
 import { agentPreferences } from '../preferences/index.js'
 import { sourcedGuidance } from './guidance.sources.js'
+
+const log = getLogger('guidance')
 
 type GuidanceActor = repository.GuidanceActor
 
@@ -137,13 +140,35 @@ export async function retrieve(
   slug: string,
   options: {
     revision?: number
+    revisionId?: string
     channel?: 'stable' | 'canary'
     projectId?: string
   } = {}
 ) {
-  const { revision: revisionNumber, channel = 'stable', projectId } = options
+  const {
+    revision: revisionNumber,
+    revisionId,
+    channel = 'stable',
+    projectId,
+  } = options
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant.error
+  if (revisionId) {
+    const entry = await repository.retrieveRevisionById(
+      organizationId,
+      revisionId
+    )
+    if (!entry || entry.artifact.slug !== slug)
+      return getError('projects/guidance-not-found')
+    if (!(await repository.wasPublished(entry.artifact.id, entry.revision.id)))
+      return getError('projects/guidance-not-found')
+    if (
+      guidanceBodyDigest(entry.revision.bodyMarkdown) !==
+      entry.revision.checksum
+    )
+      throw new Error('Guidance integrity violation')
+    return entry
+  }
   const scopes = await scopesFor(tenant.data.id, organizationId, { projectId })
   const rows = (await repository.candidates(organizationId, slug)).filter(
     (row) =>
@@ -163,6 +188,29 @@ export async function retrieve(
   if (guidanceBodyDigest(revision.bodyMarkdown) !== revision.checksum)
     throw new Error('Guidance integrity violation')
   return { artifact, revision }
+}
+
+export async function retrieveRevision(
+  organizationId: string,
+  revisionId: string,
+  slug?: string
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+  const entry = await repository.retrieveRevisionById(
+    organizationId,
+    revisionId
+  )
+  if (!entry) return getError('projects/guidance-not-found')
+  if (slug && entry.artifact.slug !== slug)
+    return getError('projects/guidance-not-found')
+  if (!(await repository.wasPublished(entry.artifact.id, entry.revision.id)))
+    return getError('projects/guidance-not-found')
+  if (
+    guidanceBodyDigest(entry.revision.bodyMarkdown) !== entry.revision.checksum
+  )
+    throw new Error('Guidance integrity violation')
+  return entry
 }
 export async function resolve(
   organizationId: string,
@@ -220,6 +268,36 @@ export async function resolve(
     teamIds: input.teamIds,
   })
   const result = resolveGuidance(entries, input, scopes, callerIdentity)
+  const requestedModel =
+    input.model ??
+    execution?.data.rawModelIdentifier ??
+    execution?.data.modelKey ??
+    null
+  const callerResolved = Boolean(
+    callerIdentity &&
+    (callerIdentity.modelKey !== null ||
+      callerIdentity.modelFamily !== null ||
+      callerIdentity.modelDeveloper !== null)
+  )
+  const callerUnresolved =
+    Boolean(requestedModel) && modelGuidance && !callerResolved
+  if (callerUnresolved) {
+    result.warnings.push({
+      code: 'MODEL_UNRESOLVED',
+      message: `Model ${requestedModel} is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.`,
+    })
+  }
+  if (requestedModel) {
+    result.model = {
+      requested: requestedModel,
+      modelKey: callerIdentity?.modelKey ?? null,
+      modelFamily: callerIdentity?.modelFamily ?? null,
+      modelDeveloper: callerIdentity?.modelDeveloper ?? null,
+      resolved: callerResolved,
+    }
+  } else {
+    result.model = null
+  }
   if (input.targets?.length) {
     for (const target of input.targets) {
       const identity = await modelIdentity(
@@ -298,9 +376,14 @@ export async function resolve(
   }
   return result
 }
+export type ModelGuidanceDeliveryStatus =
+  'delivered' | 'none' | 'unresolved' | 'disabled' | 'failed'
+
 /**
  * Model guides for the model running an Execution, for `brief_context`.
- * Never throws; returns nothing when Model guidance is off or the model is unknown.
+ * Never throws; returns status `failed` on error, `disabled` when capability is off,
+ * `unresolved` when model is unknown, `none` when resolved with no guides,
+ * or `delivered` when guides apply.
  */
 export async function modelGuidanceForExecution(
   organizationId: string,
@@ -312,21 +395,46 @@ export async function modelGuidanceForExecution(
 ): Promise<{
   model: string | null
   guidance: GuidanceResolveResult['required']
+  status: ModelGuidanceDeliveryStatus
 }> {
-  const empty = { model: null, guidance: [] }
   try {
     const tenant = await resolveEnabledTenant(organizationId)
-    if (tenant.error) return empty
-    if (!(await modelGuidanceEnabled(organizationId))) return empty
+    if (tenant.error) {
+      log.error('Failed to resolve tenant for model guidance', {
+        organizationId,
+        executionId: input.executionId,
+        error: tenant.error,
+      })
+      return { model: null, guidance: [], status: 'failed' }
+    }
+    if (!(await modelGuidanceEnabled(organizationId))) {
+      return { model: null, guidance: [], status: 'disabled' }
+    }
     const execution = await retrieveExecution(organizationId, input.executionId)
-    if (execution.error) return empty
+    if (execution.error) {
+      log.error('Failed to retrieve execution for model guidance', {
+        organizationId,
+        executionId: input.executionId,
+        error: execution.error,
+      })
+      return { model: null, guidance: [], status: 'failed' }
+    }
     const identity = await modelIdentity(tenant.data.id, execution.data, true)
     if (
       identity.modelKey === null &&
       identity.modelFamily === null &&
       identity.modelDeveloper === null
-    )
-      return empty
+    ) {
+      return {
+        model:
+          execution.data.modelKey ?? execution.data.rawModelIdentifier ?? null,
+        guidance: [],
+        status: 'unresolved',
+      }
+    }
+    // D1: Brief Context delivers stable channel only. Canary is observable through preview
+    // and explicit guidance_resolve. Canary must not silently change production agent behavior.
+    // D2: Delivery role is worker for Brief Context executions; Brief Context does not guess other roles.
     const resolveInput = guidanceResolveInputSchema.parse({
       workIntent: input.workIntent,
       role: 'worker',
@@ -348,17 +456,38 @@ export async function modelGuidanceForExecution(
       }),
       identity
     )
-    return {
-      model:
-        identity.modelKey ?? identity.modelFamily ?? identity.modelDeveloper,
-      guidance: sortModelGuides(
-        [...result.required, ...result.recommended, ...result.optional].filter(
-          (item) => item.kind === 'model-guide'
-        )
-      ),
+    const allGuides = [
+      ...result.required,
+      ...result.recommended,
+      ...result.optional,
+    ].filter((item) => item.kind === 'model-guide')
+
+    // Confirm each model-guide appears once (artifact dedupe) and order
+    // developer -> family -> model -> slug.
+    const seen = new Set<string>()
+    const uniqueGuides: typeof allGuides = []
+    for (const item of allGuides) {
+      if (!seen.has(item.slug)) {
+        seen.add(item.slug)
+        uniqueGuides.push(item)
+      }
     }
-  } catch {
-    return empty
+    const sortedGuides = sortModelGuides(uniqueGuides)
+    const model =
+      identity.modelKey ?? identity.modelFamily ?? identity.modelDeveloper
+
+    return {
+      model,
+      guidance: sortedGuides,
+      status: sortedGuides.length > 0 ? 'delivered' : 'none',
+    }
+  } catch (error) {
+    log.error('Failed to resolve model guidance for execution', {
+      error,
+      organizationId,
+      executionId: input.executionId,
+    })
+    return { model: null, guidance: [], status: 'failed' }
   }
 }
 /**
