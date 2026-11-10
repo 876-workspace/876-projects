@@ -15,7 +15,12 @@ import type {
   Verification,
 } from '@876/projects/contracts'
 import { formatBrief } from '@876/projects/delivery-brief'
-import { executionCreateSchema, runsCompleteSchema } from './schemas.js'
+import {
+  briefsCreateSchema,
+  briefsUpdateSchema,
+  executionCreateSchema,
+  runsCompleteSchema,
+} from './schemas.js'
 import { registerProjectTools } from './tool-definitions.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -158,6 +163,9 @@ describe('delivery handlers', () => {
     forbiddenPaths: ['apps/console'],
     recommendedCapability: null,
     position: 0,
+    size: null,
+    parentBriefId: null,
+    parentSections: [],
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -176,6 +184,20 @@ describe('delivery handlers', () => {
     rationaleMarkdown: 'Matches conventions.',
     status: 'accepted',
     supersededById: null,
+    projectId: 'prj_1',
+    number: 1,
+    displayId: 'D01',
+    planKey: null,
+    contextMarkdown: '',
+    alternatives: [],
+    consequencesMarkdown: '',
+    verificationMarkdown: '',
+    decidedAt: null,
+    decidedByUserId: null,
+    decidedByExecutionId: null,
+    provenance: 'native',
+    sourceRef: null,
+    currentRevision: 1,
     createdAt: 1788400000,
     updatedAt: 1788400000,
   }
@@ -671,6 +693,83 @@ describe('delivery handlers', () => {
     })
   })
 
+  it('briefs_create and briefs_update pass size, parentBriefId, and parentSections through', async () => {
+    const createSpy = vi
+      .spyOn(client.delivery.briefs, 'create')
+      .mockResolvedValueOnce({ data: mockBrief, error: null })
+    await handleBriefsCreate(client, config, {
+      run: 'imprun_1',
+      key: 'child-brief',
+      title: 'Child brief',
+      bodyMarkdown: 'Implement child.',
+      size: 'small',
+      parentBriefId: 'impbrf_parent',
+      parentSections: ['Contracts', 'Schema'],
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      key: 'child-brief',
+      title: 'Child brief',
+      bodyMarkdown: 'Implement child.',
+      size: 'small',
+      parentBriefId: 'impbrf_parent',
+      parentSections: ['Contracts', 'Schema'],
+    })
+
+    const updateSpy = vi
+      .spyOn(client.delivery.briefs, 'update')
+      .mockResolvedValueOnce({ data: mockBrief, error: null })
+    await handleBriefsUpdate(client, config, {
+      brief: 'impbrf_1',
+      size: 'medium',
+      parentBriefId: 'impbrf_parent_2',
+      parentSections: ['Overview'],
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+      size: 'medium',
+      parentBriefId: 'impbrf_parent_2',
+      parentSections: ['Overview'],
+    })
+  })
+
+  it('briefs tool descriptions and parameter descriptions match tools.md §Phase 05', () => {
+    const calls: Array<{ name: string; def: { description: string } }> = []
+    const fakeServer = {
+      registerTool: (name: string, def: { description: string }) => {
+        calls.push({ name, def })
+      },
+    }
+    registerProjectTools(fakeServer as unknown as McpServer, client, config)
+    const createTool = calls.find((c) => c.name === 'briefs_create')
+    const updateTool = calls.find((c) => c.name === 'briefs_update')
+
+    expect(createTool?.def.description).toBe(
+      'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls brief_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.'
+    )
+    expect(updateTool?.def.description).toBe(
+      'Update a Brief, including its kind and size before execution starts. Requires the projects:write scope.'
+    )
+
+    expect(briefsCreateSchema.shape.size.description).toBe(
+      'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+    )
+    expect(briefsCreateSchema.shape.parentBriefId.description).toBe(
+      'The larger Brief this Brief implements part of.'
+    )
+    expect(briefsCreateSchema.shape.parentSections.description).toBe(
+      'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+    )
+
+    expect(briefsUpdateSchema.shape.size.description).toBe(
+      'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+    )
+    expect(briefsUpdateSchema.shape.parentBriefId.description).toBe(
+      'The larger Brief this Brief implements part of.'
+    )
+    expect(briefsUpdateSchema.shape.parentSections.description).toBe(
+      'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+    )
+  })
+
   it('brief_context output stays within 12000 chars for a large fixture', async () => {
     const filler = 'x'.repeat(5000)
     const markdown = formatBrief({
@@ -818,22 +917,24 @@ describe('delivery handlers', () => {
           completedAt: 1700000050,
         },
       ]
-      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
-        data: {
-          object: 'projects.brief-context',
-          issue: mockIssue,
-          run: mockRun,
-          brief: mockBrief,
-          step: mockStep,
-          decisions: [mockDecision],
-          dependencies: [],
-          criteria: [mockCriterion],
-          checks: [mockCheck],
-          attempts: attemptsList,
-          markdown: '# Brief context',
-        },
-        error: null,
-      })
+      const contextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [mockDecision],
+            dependencies: [],
+            criteria: [mockCriterion],
+            checks: [mockCheck],
+            attempts: attemptsList,
+            markdown: '# Brief context',
+          },
+          error: null,
+        })
 
       const joined = await handleBriefContext(client, config, {
         brief: 'impbrf_1',
@@ -842,6 +943,9 @@ describe('delivery handlers', () => {
         sessionId: undefined,
         nativeRef: 'codex:native_1',
         parent: { nativeRef: 'claude-code:parent_sess' },
+      })
+      expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        executionId: 'agex_joined',
       })
       expect(getCurrentSession()).toBe('agex_joined')
       expect(runtimeSpy).toHaveBeenCalledWith('org_test_123', 'agex_joined', {
@@ -863,24 +967,31 @@ describe('delivery handlers', () => {
           message: 'attempt endpoint unavailable',
         },
       } as never)
-      vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
-        data: {
-          object: 'projects.brief-context',
-          issue: mockIssue,
-          run: mockRun,
-          brief: mockBrief,
-          step: mockStep,
-          decisions: [mockDecision],
-          dependencies: [],
-          criteria: [mockCriterion],
-          checks: [mockCheck],
-          markdown: 'x'.repeat(12000),
-        },
-        error: null,
-      })
+      const fallbackContextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [mockDecision],
+            dependencies: [],
+            criteria: [mockCriterion],
+            checks: [mockCheck],
+            markdown: 'x'.repeat(12000),
+          },
+          error: null,
+        })
       const fallback = await handleBriefContext(client, config, {
         brief: 'impbrf_1',
       })
+      expect(fallbackContextSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {}
+      )
       expect(textOf(fallback)).toContain(
         'Warning: 876 could not complete the Brief join; assignment context is still available.'
       )
@@ -889,6 +1000,127 @@ describe('delivery handlers', () => {
       setCurrentPidEntry(null)
       setCurrentSession(undefined)
       await rm(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('handleBriefContext passes { executionId: <joined id> } to briefs.context when the join succeeds, and {} when it fails', async () => {
+    try {
+      const attemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: {
+            execution: { ...mockExecution, id: 'agex_custom_joined' },
+            brief: mockBrief,
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        })
+      const contextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [],
+            dependencies: [],
+            criteria: [],
+            checks: [],
+            attempts: [],
+            markdown: '# Brief context',
+          },
+          error: null,
+        })
+
+      await handleBriefContext(client, config, { brief: 'impbrf_1' })
+      expect(attemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        sessionId: undefined,
+      })
+      expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        executionId: 'agex_custom_joined',
+      })
+      expect(getCurrentSession()).toBe('agex_custom_joined')
+
+      // Failure case 1: attempt endpoint returns an error object
+      setCurrentSession(undefined)
+      const errorAttemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockResolvedValueOnce({
+          data: null,
+          error: { code: 'projects/not-found', message: 'attempt failed' },
+        } as never)
+      const fallbackContextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [],
+            dependencies: [],
+            criteria: [],
+            checks: [],
+            attempts: [],
+            markdown: '# Fallback brief context',
+          },
+          error: null,
+        })
+
+      await handleBriefContext(client, config, { brief: 'impbrf_1' })
+      expect(errorAttemptSpy).toHaveBeenCalledWith('org_test_123', 'impbrf_1', {
+        sessionId: undefined,
+      })
+      expect(fallbackContextSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {}
+      )
+
+      // Failure case 2: attempt rejects with an exception
+      setCurrentSession(undefined)
+      const rejectAttemptSpy = vi
+        .spyOn(client.delivery.briefs, 'attempt')
+        .mockRejectedValueOnce(new Error('network error'))
+      const rejectFallbackContextSpy = vi
+        .spyOn(client.delivery.briefs, 'context')
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.brief-context',
+            issue: mockIssue,
+            run: mockRun,
+            brief: mockBrief,
+            step: mockStep,
+            decisions: [],
+            dependencies: [],
+            criteria: [],
+            checks: [],
+            attempts: [],
+            markdown: '# Reject fallback brief context',
+          },
+          error: null,
+        })
+
+      await handleBriefContext(client, config, { brief: 'impbrf_1' })
+      expect(rejectAttemptSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {
+          sessionId: undefined,
+        }
+      )
+      expect(rejectFallbackContextSpy).toHaveBeenCalledWith(
+        'org_test_123',
+        'impbrf_1',
+        {}
+      )
+    } finally {
+      setCurrentSession(undefined)
+      setCurrentPidEntry(null)
     }
   })
 
@@ -1097,6 +1329,51 @@ describe('delivery handlers', () => {
       sourceRef: 'codex-run-123:final',
     })
     expect(textOf(result)).toContain('agexrpt_1')
+    expect(textOf(result)).not.toContain('Report check (does not block):')
+  })
+
+  it('execution_report_submit appends findings paragraph when findings are returned', async () => {
+    const reportWithFindings: ExecutionReport = {
+      ...mockReport,
+      findings: [
+        {
+          code: 'missing-required',
+          sectionKey: 'not-done',
+          text: 'Missing: Not done.',
+        },
+      ],
+    }
+    vi.spyOn(
+      client.delivery.executions.reports,
+      'create'
+    ).mockResolvedValueOnce({
+      data: reportWithFindings,
+      error: null,
+    })
+    const result = await handleExecutionReportSubmit(client, config, {
+      execution: 'agex_1',
+      bodyMarkdown: '## Summary\nDone',
+      status: 'final',
+      result: 'completed',
+    })
+    expect(textOf(result)).toContain(
+      '\n\nReport check (does not block): Missing: Not done.'
+    )
+  })
+
+  it('execution_report_submit tool description matches tools.md contract', () => {
+    const calls: Array<{ name: string; def: { description: string } }> = []
+    const fakeServer = {
+      registerTool: (name: string, def: { description: string }) => {
+        calls.push({ name, def })
+      },
+    }
+    registerProjectTools(fakeServer as unknown as McpServer, client, config)
+    const tool = calls.find((c) => c.name === 'execution_report_submit')
+    expect(tool).toBeDefined()
+    expect(tool?.def.description).toBe(
+      'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before session_end. The report follows the report contract from brief_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.'
+    )
   })
 
   it('verification_create records the check', async () => {

@@ -428,6 +428,7 @@ describe('session transcript Run segments', () => {
             transcriptUpload: true,
             remoteContinue: true,
             cloudRunners: true,
+            modelGuidance: false,
             traceRetentionDays: 30,
           }
         },

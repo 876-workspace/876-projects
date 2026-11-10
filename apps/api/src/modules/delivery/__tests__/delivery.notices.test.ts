@@ -8,8 +8,11 @@ import {
 } from '../../../test/fake-service-auth.js'
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 
-const { repository, shared } = vi.hoisted(() => ({
+const { repository, shared, catalog, prefs } = vi.hoisted(() => ({
+  catalog: { resolveCatalogModel: vi.fn() },
+  prefs: { resolveForProject: vi.fn() },
   repository: {
+    retrieveRun: vi.fn(),
     retrieveExecution: vi.fn(),
     retrieveExecutionWithContext: vi.fn(),
     retrieveLatestReport: vi.fn(),
@@ -27,6 +30,8 @@ const { repository, shared } = vi.hoisted(() => ({
 
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => shared)
+vi.mock('../../ai-catalog/index.js', () => catalog)
+vi.mock('../../preferences/index.js', () => prefs)
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({
     id: 'prjten_test_1',
@@ -40,12 +45,14 @@ import {
   formatResetTime,
   listExecutionNotices,
   markExecutionNoticesSeen,
+  produceBudgetWarningNotice,
   produceChildConnectedNotice,
   produceChildExitedNotice,
   produceChildLostNotice,
   produceChildQuestionNotice,
   produceChildReportNotice,
   produceChildUnconfirmedNotice,
+  producePolicyModelDeniedNotice,
   produceRouteHealthNotices,
   produceScopeViolationNotice,
 } from '../delivery.notice-service.js'
@@ -547,6 +554,163 @@ describe('ExecutionNotice producers and endpoints', () => {
       )
       expect(result.error).toBeNull()
       expect(result.data).toEqual([])
+    })
+  })
+})
+
+describe('producePolicyModelDeniedNotice', () => {
+  const execution = {
+    id: 'exec_child',
+    runId: 'run_1',
+    parentExecutionId: 'exec_parent',
+    harnessKey: 'agy',
+    rawModelIdentifier: 'gemini-3.8-flash-high',
+    brief: { key: 'B-7' },
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    repository.retrieveRun.mockResolvedValue({
+      id: 'run_1',
+      projectId: 'prj_1',
+    })
+    catalog.resolveCatalogModel.mockResolvedValue({
+      canonicalModelKey: 'gemini-3.8-flash-high',
+      modelFamily: 'gemini-3.8-flash',
+    })
+    repository.createExecutionNotice.mockImplementation(async (n) => n)
+  })
+
+  it('tells the parent once, with the exact text', async () => {
+    prefs.resolveForProject.mockResolvedValue([
+      { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+    ])
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    expect(repository.createExecutionNotice).toHaveBeenCalledTimes(1)
+    expect(repository.createExecutionNotice).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'policy.model-denied',
+        recipientExecutionId: 'exec_parent',
+        summary:
+          'B-7 runs on gemini-3.8-flash-high, which this project does not allow. It was not stopped; review its work.',
+      })
+    )
+    expect(catalog.resolveCatalogModel).toHaveBeenCalledWith(
+      expect.objectContaining({ recordObservation: false })
+    )
+  })
+
+  it('a repeated connected update writes the same dedupe key and returns no second notice', async () => {
+    prefs.resolveForProject.mockResolvedValue([
+      { key: 'delegation.models.denied', value: [{ family: 'gemini-*' }] },
+    ])
+    const seen = new Set<string>()
+    repository.createExecutionNotice.mockImplementation(async (n) => {
+      if (seen.has(n.dedupeKey)) return null
+      seen.add(n.dedupeKey)
+      return n
+    })
+    const params = { organizationId: 'org_1', tenantId: 'tnt_1', execution }
+    const first = await producePolicyModelDeniedNotice(params)
+    const second = await producePolicyModelDeniedNotice(params)
+    expect(first).toMatchObject({ dedupeKey: 'model-denied:exec_child' })
+    expect(second).toBeNull()
+    expect(
+      repository.createExecutionNotice.mock.calls.map((c) => c[0].dedupeKey)
+    ).toEqual(['model-denied:exec_child', 'model-denied:exec_child'])
+  })
+
+  it('skips the catalog lookup when the project has no allow or deny rules', async () => {
+    prefs.resolveForProject.mockResolvedValue([
+      {
+        key: 'delegation.briefSizeLimits',
+        value: [{ selector: { family: 'gemini-*' }, maxSize: 'small' }],
+      },
+    ])
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    expect(catalog.resolveCatalogModel).not.toHaveBeenCalled()
+    expect(repository.createExecutionNotice).not.toHaveBeenCalled()
+  })
+
+  it('creates nothing for an allowed model', async () => {
+    prefs.resolveForProject.mockResolvedValue([
+      { key: 'delegation.models.allowed', value: [{ harness: 'agy' }] },
+    ])
+    await producePolicyModelDeniedNotice({
+      organizationId: 'org_1',
+      tenantId: 'tnt_1',
+      execution,
+    })
+    expect(repository.createExecutionNotice).not.toHaveBeenCalled()
+  })
+})
+
+describe('produceBudgetWarningNotice', () => {
+  it('notifies each open orchestrator of the project once, with the recipient in the dedupe key', async () => {
+    repository.findOpenParentExecutionIds.mockResolvedValueOnce([
+      'exec_parent',
+      'exec_parent_2',
+    ])
+    repository.createExecutionNotice.mockImplementation(async (n) => n)
+
+    const notices = await produceBudgetWarningNotice({
+      tenantId: 'tnt_1',
+      scopeKey: 'prj_1',
+      projectId: 'prj_1',
+      scope: 'Core Platform',
+      month: '2026-04',
+      percent: 80,
+      period: 'month',
+      amount: 200,
+      currency: 'USD',
+      timestamp: 1700000000n,
+    })
+
+    expect(repository.findOpenParentExecutionIds).toHaveBeenCalledWith({
+      tenantId: 'tnt_1',
+      sinceCreatedAt: 1700000000n - 86400n,
+      limit: 50,
+      projectId: 'prj_1',
+    })
+    expect(notices).toHaveLength(2)
+    expect(notices[0]).toMatchObject({
+      tenantId: 'tnt_1',
+      recipientExecutionId: 'exec_parent',
+      subjectExecutionId: null,
+      kind: 'usage.budget-warning',
+      summary:
+        'Estimated usage for Core Platform reached 80% of the month budget (200 USD).',
+      dedupeKey: 'budget:prj_1:2026-04:80:exec_parent',
+      createdAt: 1700000000n,
+    })
+    expect(notices[1]?.dedupeKey).toBe('budget:prj_1:2026-04:80:exec_parent_2')
+  })
+
+  it('does not scope recipients by project for an organization budget', async () => {
+    repository.findOpenParentExecutionIds.mockResolvedValueOnce([])
+    const notices = await produceBudgetWarningNotice({
+      tenantId: 'tnt_1',
+      scopeKey: 'org',
+      scope: 'organization',
+      month: '2026-04',
+      percent: 50,
+      period: 'month',
+      amount: 10,
+      currency: 'USD',
+      timestamp: 1700000000n,
+    })
+    expect(notices).toEqual([])
+    expect(repository.findOpenParentExecutionIds).toHaveBeenCalledWith({
+      tenantId: 'tnt_1',
+      sinceCreatedAt: 1700000000n - 86400n,
+      limit: 50,
     })
   })
 })

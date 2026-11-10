@@ -14,6 +14,7 @@
     "./client-compat",
     "./code",
     "./contracts",
+    "./decision-mentions",
     "./delivery-brief",
     "./delivery-catalog",
     "./docs-classify",
@@ -22,6 +23,7 @@
     "./document-quality",
     "./exhibits",
     "./extensions",
+    "./finding-mentions",
     "./external-work-items",
     "./formal-issue",
     "./guidance",
@@ -34,6 +36,9 @@
     "./portal",
     "./post-display-title",
     "./preferences",
+    "./reviews",
+    "./planning-folder",
+    "./agent-features",
     "./product",
     "./project-execution",
     "./project-identity",
@@ -63,7 +68,12 @@
     "./teamspaces",
     "./vocabulary",
     "./vocabulary-analytics",
-    "./work-item-icons"
+    "./work-item-icons",
+    "./delegations",
+    "./delivery-capabilities",
+    "./notices",
+    "./delegation-policy",
+    "./route-health"
   ],
   "nodeUtilities": [
     "./agent-daemon",
@@ -74,7 +84,8 @@
     "./guidance/digest",
     "./runtime/claude-otlp",
     "./runtime/codex-otlp",
-    "./runtime/otlp-shared"
+    "./runtime/otlp-shared",
+    "./agent-lineage"
   ],
   "transitionalHosted": {
     "exports": ["./shared/*", "./shared/core/countries.json"],

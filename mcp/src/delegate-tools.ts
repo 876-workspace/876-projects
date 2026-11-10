@@ -121,7 +121,11 @@ export function formatDelegationStatusLines(child: DelegationStatus): string {
   }
 
   const line2 = `  report: ${reportStr}   review: ${reviewStr}   next: ${nextStepStr}`
-  return `${line1}\n${line2}`
+  const lines = [line1, line2]
+  if (child.harness === 'codex' && child.goal) {
+    lines.push(`goal: ${child.goal}`)
+  }
+  return lines.join('\n')
 }
 
 const TERMINAL_STATUSES = new Set([

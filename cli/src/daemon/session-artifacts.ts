@@ -6,6 +6,7 @@ import type { AgentSession, RuntimeCapabilities } from '@876/projects'
 
 import { inspectAgentToolsBuilds } from '../build-currency.js'
 import type { DaemonApi } from './api.js'
+import { codexGoalState } from './codex-goal.js'
 import { buildResumeMetadata, identifySession } from './resume.js'
 import type { Entry } from './state.js'
 
@@ -153,6 +154,12 @@ export function createSessionArtifacts(options: SessionArtifactsOptions) {
       identity.harness,
       identity.nativeSessionId
     )
+    // Only a worker that was asked for a goal can be missing one.
+    if (
+      entry.launch?.goalRequested &&
+      (identity.harness === 'codex' || identity.harness === 'codex-cli')
+    )
+      metadata.goal = await codexGoalState(transcriptPath)
     if (!transcriptPath) return metadata
     metadata.transcriptPath = transcriptPath
 

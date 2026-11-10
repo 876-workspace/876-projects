@@ -1,0 +1,84 @@
+model ExecutionReview {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  executionId         String  @map("execution_id")
+  sourceReportId      String? @map("source_report_id")
+  reviewerUserId      String? @map("reviewer_user_id")
+  reviewerExecutionId String? @map("reviewer_execution_id")
+  verdict             String
+  summaryMarkdown     String  @default("") @map("summary_markdown")
+  reviewedRevision    String? @map("reviewed_revision")
+  reviewedCriteria    Json    @default("[]") @map("reviewed_criteria")
+  verificationIds     Json    @default("[]") @map("verification_ids")
+  briefContentHash    String? @map("brief_content_hash")
+  provenance          String  @default("manual")
+  escaped             Boolean @default(false)
+  sourceRef           String? @map("source_ref")
+  createdAt           BigInt  @map("created_at")
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  execution Execution       @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  findings  ReviewFinding[]
+
+  @@unique([tenantId, sourceRef])
+  @@index([tenantId, executionId])
+  @@map("projects_execution_reviews")
+}
+
+model ReviewFinding {
+  id                  String  @id
+  tenantId            String  @map("tenant_id")
+  reviewId            String  @map("review_id")
+  executionId         String  @map("execution_id")
+  briefId             String? @map("brief_id")
+  position            Int
+  title               String
+  descriptionMarkdown String  @default("") @map("description_markdown")
+  category            String
+  severity            String
+  status              String  @default("open")
+  cause               String  @default("unknown")
+  attribution         String  @default("unknown")
+  evidence            Json    @default("[]")
+  criterionId         String? @map("criterion_id")
+  provenance          String  @default("manual")
+  escaped             Boolean @default(false)
+  machineKey          String? @map("machine_key")
+  updatedByUserId     String? @map("updated_by_user_id")
+  updatedByExecutionId String? @map("updated_by_execution_id")
+  linkedIssueId       String? @map("linked_issue_id")
+  dismissReason       String? @map("dismiss_reason")
+  createdAt           BigInt  @map("created_at")
+  updatedAt           BigInt  @map("updated_at")
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  review       ExecutionReview      @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  remediations FindingRemediation[]
+
+  @@unique([reviewId, position])
+  @@unique([reviewId, machineKey])
+  @@index([tenantId, executionId])
+  @@index([tenantId, status])
+  @@map("projects_review_findings")
+}
+
+model FindingRemediation {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  findingId        String  @map("finding_id")
+  correctionTaskId String? @map("correction_task_id")
+  executionId      String? @map("execution_id")
+  verificationId   String? @map("verification_id")
+  outcome          String
+  noteMarkdown     String? @map("note_markdown")
+  createdAt        BigInt  @map("created_at")
+
+  tenant         Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  finding        ReviewFinding @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  correctionTask RunTask?      @relation(fields: [correctionTaskId], references: [id], onDelete: SetNull)
+  execution      Execution?    @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  verification   Verification? @relation(fields: [verificationId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, findingId])
+  @@map("projects_finding_remediations")
+}

@@ -17,6 +17,7 @@ vi.mock('./manifest.js', () => ({
         entries: async () => [entry('mandatory'), entry('optional')],
       },
     ],
+    preferenceDefinitions: [],
   },
 }))
 

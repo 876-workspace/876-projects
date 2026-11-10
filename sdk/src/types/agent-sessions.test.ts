@@ -15,6 +15,7 @@ import {
   reportContract,
   reportContractSchema,
 } from '../brief-kind.js'
+import { RECOVERY_REPORT_SECTIONS } from '../guidance/contracts.js'
 import { AGENT_END_REASONS, END_REASON_COPY } from '../agent-end-reason.js'
 
 describe('agentSessionState', () => {
@@ -164,8 +165,12 @@ describe('agentSessionState', () => {
     )
     expect(reportContract('recovery')).toEqual({
       kind: 'recovery',
+      template: 'recovery',
+      sections: RECOVERY_REPORT_SECTIONS.map((s) => ({
+        ...s,
+        synonyms: [...s.synonyms],
+      })),
       description: RECOVERY_REPORT_CONTRACT_DESCRIPTION,
-      requiredSections: ['Exit', 'Changes', 'Checks', 'Next action'],
       artifactType: null,
     })
     expect(reportContractSchema.parse(reportContract('recovery')).kind).toBe(

@@ -6,6 +6,7 @@ import type {
   ListProjectsQuery,
   UpdateIssueInput,
   UpdateProjectInput,
+  Decision,
 } from '@876/projects/contracts'
 import {
   lintComment,
@@ -80,8 +81,13 @@ import {
   formatHealthReport,
   formatBrief,
   formatBriefList,
+  formatAttributionByPath,
+  formatAttributionByExecution,
   formatDecision,
   formatDecisionList,
+  formatDecisionReferences,
+  formatDecisionHistory,
+  formatDecisionImpact,
   formatRun,
   formatRunList,
   formatRunStep,
@@ -193,6 +199,10 @@ import {
   decisionsCreateSchema,
   decisionsGetSchema,
   decisionsUpdateSchema,
+  decisionReferencesUpdateSchema,
+  decisionReferencesListSchema,
+  decisionHistorySchema,
+  decisionImpactGetSchema,
   executionContextSchema,
   executionCreateSchema,
   executionUpdateSchema,
@@ -213,6 +223,7 @@ import {
   acceptanceCriteriaGetSchema,
   acceptanceCriteriaUpdateSchema,
   acceptanceCriteriaDeleteSchema,
+  codeAttributionGetSchema,
   developmentPolicyGetSchema,
   developmentPolicyAdoptV2Schema,
   developmentPolicyUpdateSchema,
@@ -223,7 +234,7 @@ import {
   issuePlansUpsertSchema,
 } from './schemas.js'
 
-async function resolveProjectId(
+export async function resolveProjectId(
   client: ProjectsOperatorClient,
   organizationId: string,
   projectOrKey: string
@@ -3043,6 +3054,7 @@ export async function handleBriefContext(
   if (!parsed.success) return invalidArguments(parsed.error)
   let warning = ''
   let attempt: number | undefined
+  let executionId: string | undefined
   try {
     const entry = getCurrentPidEntry()
     const pidHome = getCurrentPidHomeDir()
@@ -3061,10 +3073,17 @@ export async function handleBriefContext(
         ...(lineage.kind === 'parent'
           ? { parent: parentInput(lineage.parent) }
           : {}),
+        ...(parsed.data.correction
+          ? { correction: parsed.data.correction }
+          : {}),
       }
     )
-    if (joined.error) throw new Error(joined.error.message)
+    if (joined.error) {
+      if (parsed.data.correction) return toolError(joined.error)
+      throw new Error(joined.error.message)
+    }
     const id = joined.data.execution.id
+    executionId = id
     setCurrentSession(id)
     attempt = joined.data.attempt
     if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
@@ -3079,7 +3098,11 @@ export async function handleBriefContext(
   }
   const result = await client.delivery.briefs.context(
     config.organizationId,
-    parsed.data.brief
+    parsed.data.brief,
+    {
+      ...(executionId ? { executionId } : {}),
+      ...(parsed.data.correction ? { correction: parsed.data.correction } : {}),
+    }
   )
   if (result.error !== null) return toolError(result.error)
   const markdown =
@@ -3093,6 +3116,63 @@ export async function handleBriefContext(
   })
 }
 
+export async function resolveDecisionRef(
+  client: ProjectsOperatorClient,
+  config: Config,
+  decision: string,
+  plan?: string
+): Promise<Decision | ToolResult> {
+  const trimmed = decision.trim()
+  if (/^D?\d+$/i.test(trimmed)) {
+    if (!plan) {
+      return toolError(
+        'projects/decision-plan-required',
+        `A Decision number such as ${trimmed} needs the plan it belongs to.`
+      )
+    }
+    let planId = plan
+    if (!planId.startsWith('plan_')) {
+      const projectsRes = await client.projects.list(config.organizationId, {
+        limit: 100,
+        includeArchived: true,
+      })
+      if (projectsRes.data?.data) {
+        for (const proj of projectsRes.data.data) {
+          const plansRes = await client.plans.list(
+            config.organizationId,
+            proj.id,
+            { limit: 100 }
+          )
+          if (plansRes.data?.data) {
+            const found = plansRes.data.data.find(
+              (p) =>
+                (p as { key?: string }).key?.toUpperCase() ===
+                  planId.toUpperCase() || p.id === planId
+            )
+            if (found) {
+              planId = found.id
+              break
+            }
+          }
+        }
+      }
+    }
+    const result = await client.delivery.decisions.byNumber(
+      config.organizationId,
+      planId,
+      trimmed
+    )
+    if (result.error !== null) return toolError(result.error)
+    return result.data
+  }
+  const result = await client.delivery.decisions.retrieve(
+    config.organizationId,
+    trimmed
+  )
+  if (result.error !== null) return toolError(result.error)
+  return result.data
+}
+
 export async function handleDecisionsList(
   client: ProjectsOperatorClient,
   config: Config,
@@ -3100,7 +3180,30 @@ export async function handleDecisionsList(
 ): Promise<ToolResult> {
   const parsed = decisionsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { run, plan, phase } = parsed.data
+  const { run, plan, phase, project, status } = parsed.data
+  if (project) {
+    const resolvedProject = await resolveProjectId(
+      client,
+      config.organizationId,
+      project
+    )
+    if (resolvedProject.error !== null) return toolError(resolvedProject.error)
+    const statuses = status?.length
+      ? status
+      : (['proposed', 'accepted', 'rejected', 'superseded'] as const)
+    const result = await client.delivery.decisions.listForProject(
+      config.organizationId,
+      resolvedProject.id,
+      { status: [...statuses] }
+    )
+    if (result.error !== null) return toolError(result.error)
+    return toolSuccess(formatDecisionList(result.data), {
+      decisions: result.data.data,
+      totalCount: result.data.total_count,
+      hasMore: result.data.has_more,
+    })
+  }
+
   const result = run
     ? await client.delivery.decisions.list(config.organizationId, run)
     : phase
@@ -3110,7 +3213,9 @@ export async function handleDecisionsList(
         )
       : await client.delivery.planDecisions.list(config.organizationId, plan!)
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatDecisionList(result.data), {
+  const contextPlanId =
+    plan ?? result.data.data.find((d) => d.planId)?.planId ?? null
+  return toolSuccess(formatDecisionList(result.data, contextPlanId), {
     decisions: result.data.data,
     totalCount: result.data.total_count,
     hasMore: result.data.has_more,
@@ -3124,7 +3229,7 @@ export async function handleDecisionsCreate(
 ): Promise<ToolResult> {
   const parsed = decisionsCreateSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const { run, plan, phase, stepId, ...input } = parsed.data
+  const { run, plan, phase, stepId, references, ...input } = parsed.data
   const decisionAuthz = requireWriteCapability(config, 'decision.propose', {
     runId: run,
   })
@@ -3155,7 +3260,27 @@ export async function handleDecisionsCreate(
           input
         )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatDecision(result.data), {
+
+  let linkWarning: string | null = null
+  if (references && references.length > 0) {
+    const currentExecutionId =
+      config.principal?.grant.executionId ?? getCurrentSession() ?? null
+    const refResult = await client.delivery.decisions.references.update(
+      config.organizationId,
+      result.data.id,
+      {
+        add: references,
+        executionId: currentExecutionId,
+      }
+    )
+    if (refResult.error !== null) {
+      linkWarning = `Decision created, but its links failed: ${refResult.error.message}`
+    }
+  }
+
+  const baseText = formatDecision(result.data, result.data.planId)
+  const text = linkWarning ? `${baseText}\n${linkWarning}` : baseText
+  return toolSuccess(text, {
     decision: result.data,
   })
 }
@@ -3172,8 +3297,25 @@ export async function handleDecisionsGet(
     parsed.data.decision
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatDecision(result.data), {
+  const refsResult = await client.delivery.decisions.references.list(
+    config.organizationId,
+    result.data.id
+  )
+  const decisionText = formatDecision(result.data, result.data.planId)
+  if (
+    refsResult.error === null &&
+    (refsResult.data.references.length > 0 ||
+      refsResult.data.referencedBy.length > 0)
+  ) {
+    const formattedRefs = formatDecisionReferences(refsResult.data)
+    return toolSuccess(`${decisionText}\n${formattedRefs}`, {
+      decision: result.data,
+      references: refsResult.data,
+    })
+  }
+  return toolSuccess(decisionText, {
     decision: result.data,
+    ...(refsResult.data ? { references: refsResult.data } : {}),
   })
 }
 
@@ -3193,8 +3335,140 @@ export async function handleDecisionsUpdate(
     input
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatDecision(result.data), {
+  return toolSuccess(formatDecision(result.data, result.data.planId), {
     decision: result.data,
+  })
+}
+
+export async function handleDecisionReferencesUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const decisionAuthz = requireWriteCapability(config, 'decision.manage')
+  if (decisionAuthz) return decisionAuthz
+  const parsed = decisionReferencesUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const resolved = await resolveDecisionRef(
+    client,
+    config,
+    parsed.data.decision,
+    parsed.data.plan
+  )
+  if ('content' in resolved) return resolved
+  const currentExecutionId =
+    config.principal?.grant.executionId ?? getCurrentSession() ?? null
+  const result = await client.delivery.decisions.references.update(
+    config.organizationId,
+    resolved.id,
+    {
+      add: parsed.data.add,
+      remove: parsed.data.remove,
+      executionId: currentExecutionId,
+    }
+  )
+  if (result.error !== null) return toolError(result.error)
+  const text = formatDecisionReferences(result.data)
+  return toolSuccess(text || 'Decision references updated.', {
+    references: result.data.references,
+    referencedBy: result.data.referencedBy,
+  })
+}
+
+export async function handleDecisionReferencesList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = decisionReferencesListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  if (parsed.data.decision) {
+    const resolved = await resolveDecisionRef(
+      client,
+      config,
+      parsed.data.decision,
+      parsed.data.plan
+    )
+    if ('content' in resolved) return resolved
+    const result = await client.delivery.decisions.references.list(
+      config.organizationId,
+      resolved.id
+    )
+    if (result.error !== null) return toolError(result.error)
+    return toolSuccess(formatDecisionReferences(result.data), {
+      references: result.data.references,
+      referencedBy: result.data.referencedBy,
+    })
+  }
+
+  const result = await client.delivery.decisions.references.forTarget(
+    config.organizationId,
+    {
+      targetType: parsed.data.targetType!,
+      targetId: parsed.data.targetId!,
+      relation: parsed.data.relation,
+    }
+  )
+  if (result.error !== null) return toolError(result.error)
+  const decisions = result.data.map((item) => item.decision)
+  const list = {
+    data: decisions,
+    total_count: decisions.length,
+    has_more: false,
+  }
+  return toolSuccess(formatDecisionList(list), {
+    decisions,
+    appliedDecisions: result.data,
+  })
+}
+
+export async function handleDecisionHistory(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = decisionHistorySchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const resolved = await resolveDecisionRef(
+    client,
+    config,
+    parsed.data.decision,
+    parsed.data.plan
+  )
+  if ('content' in resolved) return resolved
+  const result = await client.delivery.decisions.history(
+    config.organizationId,
+    resolved.id
+  )
+  if (result.error !== null) return toolError(result.error)
+  const displayId = resolved.displayId ?? resolved.id
+  return toolSuccess(formatDecisionHistory(result.data, displayId), {
+    history: result.data,
+  })
+}
+
+export async function handleDecisionImpactGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = decisionImpactGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const resolved = await resolveDecisionRef(
+    client,
+    config,
+    parsed.data.decision,
+    parsed.data.plan
+  )
+  if ('content' in resolved) return resolved
+  const result = await client.delivery.decisions.impact(
+    config.organizationId,
+    resolved.id
+  )
+  if (result.error !== null) return toolError(result.error)
+  const displayId = resolved.displayId ?? resolved.id
+  return toolSuccess(formatDecisionImpact(result.data, displayId), {
+    impact: result.data,
   })
 }
 
@@ -3561,7 +3835,11 @@ export async function handleExecutionReportSubmit(
     )
   )
   if (created.error !== null) return toolError(created.error)
-  return toolSuccess(formatExecutionReportLine(created.data), {
+  let text = formatExecutionReportLine(created.data)
+  if (created.data.findings?.length) {
+    text += `\n\nReport check (does not block): ${created.data.findings.map((f) => f.text).join(' ')}`
+  }
+  return toolSuccess(text, {
     report: created.data,
   })
 }
@@ -3715,4 +3993,44 @@ export async function handleAcceptanceCriteriaDelete(
   return toolSuccess(`Deleted criterion ${result.data.id}.`, {
     criterion: result.data,
   })
+}
+
+export async function handleCodeAttributionGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = codeAttributionGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+
+  if (parsed.data.execution) {
+    const result = await client.delivery.attribution.get(
+      config.organizationId,
+      { executionId: parsed.data.execution }
+    )
+    if (result.error !== null) return toolError(result.error)
+    if (!('execution' in result.data)) {
+      return toolError(
+        'projects/invalid-attribution-result',
+        'Expected execution attribution result'
+      )
+    }
+    const text = formatAttributionByExecution(result.data)
+    return toolSuccess(text, result.data)
+  }
+
+  const result = await client.delivery.attribution.get(config.organizationId, {
+    repositoryId: parsed.data.repository!,
+    path: parsed.data.path!,
+    ...(parsed.data.limit !== undefined ? { limit: parsed.data.limit } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  if (!('items' in result.data)) {
+    return toolError(
+      'projects/invalid-attribution-result',
+      'Expected path attribution items'
+    )
+  }
+  const text = formatAttributionByPath(parsed.data.path!, result.data.items)
+  return toolSuccess(text, result.data)
 }

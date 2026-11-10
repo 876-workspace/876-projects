@@ -34,6 +34,7 @@ import * as workStructure from '../work-structure/index.js'
 import * as delivery from '../delivery/index.js'
 import * as collaboration from '../collaboration/index.js'
 import * as planArtifacts from '../plan-artifacts/index.js'
+import { syncDecisionMentions } from '../delivery/delivery.decision-references.js'
 import { planWorkSchema, type PlanWorkInput } from '@876/projects/contracts'
 import { type PlanExport } from '@876/projects/contracts'
 import { planLineageSchema } from '@876/projects/contracts'
@@ -266,13 +267,15 @@ export function create<T extends CreatePlanInput>(
   organizationId: string,
   projectRef: string,
   input: T,
-  captureId?: string
+  captureId?: string,
+  sourceRef?: string
 ): Promise<ServiceResult<T extends { dryRun: true } ? PlanDryRun : Plan>>
 export async function create(
   organizationId: string,
   projectRef: string,
   input: CreatePlanInput,
-  captureId?: string
+  captureId?: string,
+  sourceRef?: string
 ) {
   const body = planCreateSchema.parse(input)
   const resolved = await scope(organizationId, projectRef)
@@ -326,7 +329,8 @@ export async function create(
         content.data.format === 'richdoc' ? content.data.doc.version : null,
     },
     timestamp(),
-    captureId
+    captureId,
+    sourceRef ?? null
   )
   if (result.error) {
     const error = getError('projects/invalid-request', {
@@ -337,7 +341,28 @@ export async function create(
       : { data: null, error }
   }
   if (body.dryRun) return { data: dryRunResult(content), error: null }
-  return retrieve(organizationId, resolved.data.projectId, result.planId!)
+  const retrieved = await retrieve(
+    organizationId,
+    resolved.data.projectId,
+    result.planId!
+  )
+  if (retrieved.data && content.data.body) {
+    await syncDecisionMentions(
+      resolved.data.tenantId,
+      {
+        targetType: 'plan',
+        targetId: retrieved.data.id,
+        projectId: resolved.data.projectId,
+        planId: retrieved.data.id,
+        markdown: content.data.body,
+      },
+      {
+        userId: null,
+        executionId: body.authorExecutionId ?? null,
+      }
+    )
+  }
+  return retrieved
 }
 
 export async function history(
@@ -486,7 +511,24 @@ export async function update(
         : { valid: true, issues: [], content: latest.content ?? latest.body },
       error: null,
     }
-  return retrieve(organizationId, projectRef, current.data.id)
+  const retrieved = await retrieve(organizationId, projectRef, current.data.id)
+  if (retrieved.data && content?.data?.body) {
+    await syncDecisionMentions(
+      current.data.page.tenantId,
+      {
+        targetType: 'plan',
+        targetId: retrieved.data.id,
+        projectId: current.data.projectId,
+        planId: retrieved.data.id,
+        markdown: content.data.body,
+      },
+      {
+        userId: null,
+        executionId: body.authorExecutionId ?? null,
+      }
+    )
+  }
+  return retrieved
 }
 
 export async function linksUpdate(

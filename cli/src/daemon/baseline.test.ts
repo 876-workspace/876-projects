@@ -4,7 +4,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { captureBaseline, changesSince, checkScope } from './baseline.js'
+import {
+  captureBaseline,
+  changesSince,
+  checkScope,
+  remoteUrl,
+} from './baseline.js'
 
 let repo: string
 const git = (...args: string[]) =>
@@ -51,6 +56,16 @@ describe('baseline and changes', () => {
   it('reports no changes for an untouched tree', async () => {
     const baseline = (await captureBaseline(repo))!
     expect(await changesSince(baseline)).toEqual({ paths: [], diffStat: '' })
+  })
+
+  it('returns remote url of origin when set, or null when missing/outside git', async () => {
+    expect(await remoteUrl(repo)).toBeNull()
+    git('remote', 'add', 'origin', 'https://github.com/example/repo.git\n')
+    expect(await remoteUrl(repo)).toBe('https://github.com/example/repo.git')
+
+    const plain = await mkdtemp(join(tmpdir(), '876-remote-plain-'))
+    expect(await remoteUrl(plain)).toBeNull()
+    await rm(plain, { recursive: true })
   })
 })
 

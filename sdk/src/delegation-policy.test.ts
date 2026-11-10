@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { checkModelPolicy, selectorMatches } from './delegation-policy.js'
+
+const id = {
+  harnessKey: 'agy',
+  modelKey: 'gemini-3.8-flash-high',
+  rawModel: 'gemini-3.8-flash-high-raw',
+  modelFamily: 'gemini-3.8-flash',
+}
+const none = { allowed: [], denied: [], sizeLimits: [] }
+
+describe('selectorMatches', () => {
+  it('matches harness, model key, raw id and family', () => {
+    expect(selectorMatches({ harness: 'agy' }, id)).toBe(true)
+    expect(selectorMatches({ harness: 'codex' }, id)).toBe(false)
+    expect(selectorMatches({ model: 'gemini-3.8-flash-high' }, id)).toBe(true)
+    expect(selectorMatches({ model: 'gemini-3.8-flash-high-raw' }, id)).toBe(
+      true
+    )
+    expect(selectorMatches({ model: 'other' }, id)).toBe(false)
+    expect(selectorMatches({ family: 'gemini-3.8-flash' }, id)).toBe(true)
+    expect(selectorMatches({ family: 'gemini-*' }, id)).toBe(true)
+    expect(selectorMatches({ family: 'gpt-*' }, id)).toBe(false)
+    expect(
+      selectorMatches({ family: 'gemini-*' }, { ...id, modelFamily: null })
+    ).toBe(false)
+  })
+})
+
+describe('checkModelPolicy', () => {
+  it('denies before allowing', () => {
+    const rules = {
+      ...none,
+      allowed: [{ harness: 'agy' }],
+      denied: [{ family: 'gemini-*' }],
+    }
+    expect(checkModelPolicy(id, rules, null)).toEqual({
+      ok: false,
+      code: 'model-denied',
+    })
+  })
+  it('applies the allow list only when it is not empty', () => {
+    expect(checkModelPolicy(id, none, null)).toEqual({ ok: true })
+    expect(
+      checkModelPolicy(id, { ...none, allowed: [{ harness: 'codex' }] }, null)
+    ).toEqual({ ok: false, code: 'model-not-allowed' })
+  })
+  it('checks size limits', () => {
+    const rules = {
+      ...none,
+      sizeLimits: [
+        { selector: { family: 'gemini-3.8-flash' }, maxSize: 'small' as const },
+      ],
+    }
+    expect(checkModelPolicy(id, rules, 'small')).toEqual({ ok: true })
+    expect(checkModelPolicy(id, rules, 'large')).toEqual({
+      ok: false,
+      code: 'brief-too-large',
+      maxSize: 'small',
+    })
+    expect(checkModelPolicy(id, rules, null)).toEqual({ ok: true })
+  })
+})

@@ -17,6 +17,9 @@ import * as projects from '../projects/index.js'
 import * as repository from './docs.units.repository.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { evaluateRequirements } from './docs.requirements.js'
+import { prisma } from '../../db/index.js'
+import { resolveChangeRepository } from '../delivery/delivery.attribution.js'
+import { listForTarget } from '../delivery/delivery.decision-references.js'
 
 export function suggestedKind(path: string): DocsUnitKind {
   if (/(?:^|[/.])routes?(?:[/.]|$)/.test(path)) return 'endpoint'
@@ -180,6 +183,168 @@ export async function checkUnits(
   for (const r of evaluated)
     if (r.status === 'open') templates[r.kind] = compactDocsTemplate(r.kind)
   for (const m of missing) templates[m.kind] = compactDocsTemplate(m.kind)
+
+  let decisions: z.infer<typeof docsCheckUnitsResultSchema>['decisions'] = []
+  let staleFromDecisions: z.infer<
+    typeof docsCheckUnitsResultSchema
+  >['staleFromDecisions'] = []
+  try {
+    const repo = await resolveChangeRepository(tenantId, projectId, {
+      repositoryId: input.repositoryId,
+    })
+    if (repo) {
+      for (const p of input.paths) {
+        if (decisions.length >= 20) break
+        const targetRes = await listForTarget(organizationId, {
+          targetType: 'code-path',
+          targetId: `${repo.id}:${p.path}`,
+        })
+        if (targetRes.data && targetRes.data.length > 0) {
+          const uniqueDecisions: Array<{
+            id: string
+            displayId: string | null
+            planKey: string | null
+            title: string
+            status: string
+          }> = []
+          for (const item of targetRes.data) {
+            const d = item.decision
+            if (d && (d.status === 'accepted' || d.status === 'proposed')) {
+              if (!uniqueDecisions.some((existing) => existing.id === d.id)) {
+                uniqueDecisions.push({
+                  id: d.id,
+                  displayId: d.displayId ?? null,
+                  planKey: d.planKey ?? null,
+                  title: d.title,
+                  status: d.status,
+                })
+              }
+            }
+          }
+          if (uniqueDecisions.length > 0) {
+            decisions.push({
+              path: p.path,
+              decisions: uniqueDecisions,
+            })
+          }
+        }
+      }
+    }
+
+    const pagesWithStaleSections = await prisma.docsPage.findMany({
+      where: {
+        tenantId,
+        projectId,
+        sections: {
+          some: {
+            possiblyStale: true,
+          },
+        },
+      },
+      select: {
+        id: true,
+        title: true,
+        publishedRevisionId: true,
+        revisions: {
+          where: {
+            publishedAt: { not: null },
+          },
+          orderBy: { publishedAt: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            publishedAt: true,
+          },
+        },
+        sections: {
+          where: {
+            possiblyStale: true,
+          },
+          select: {
+            updatedAt: true,
+          },
+        },
+      },
+      take: 100,
+    })
+
+    for (const page of pagesWithStaleSections) {
+      if (staleFromDecisions.length >= 50) break
+      let publishedAtSec: number | null = null
+      if (page.revisions[0]?.publishedAt) {
+        publishedAtSec = Number(page.revisions[0].publishedAt)
+      } else if (page.publishedRevisionId) {
+        const rev = await prisma.docsRevision.findUnique({
+          where: { id: page.publishedRevisionId },
+          select: { publishedAt: true },
+        })
+        if (rev?.publishedAt) {
+          publishedAtSec = Number(rev.publishedAt)
+        }
+      }
+
+      const maxSectionUpdatedAtSec =
+        page.sections.length > 0
+          ? Math.max(...page.sections.map((s) => Number(s.updatedAt)))
+          : -1
+
+      const docDecisionsResult = await listForTarget(organizationId, {
+        targetType: 'doc',
+        targetId: page.id,
+      })
+
+      if (docDecisionsResult.data && docDecisionsResult.data.length > 0) {
+        const matchingDecisions: Array<{
+          id: string
+          displayId: string | null
+          planKey: string | null
+          title: string
+          status: string
+        }> = []
+
+        for (const item of docDecisionsResult.data) {
+          const d = item.decision
+          if (!d) continue
+          const isSupersededOrRejected =
+            d.status === 'superseded' || d.status === 'rejected'
+          let isUpdatedLater = false
+          if (publishedAtSec !== null) {
+            isUpdatedLater = d.updatedAt > publishedAtSec
+          } else if (maxSectionUpdatedAtSec >= 0) {
+            isUpdatedLater = d.updatedAt > maxSectionUpdatedAtSec
+          }
+          if (isSupersededOrRejected || isUpdatedLater) {
+            if (!matchingDecisions.some((existing) => existing.id === d.id)) {
+              matchingDecisions.push({
+                id: d.id,
+                displayId: d.displayId ?? null,
+                planKey: d.planKey ?? null,
+                title: d.title,
+                status: d.status,
+              })
+            }
+          }
+        }
+
+        if (matchingDecisions.length > 0) {
+          staleFromDecisions.push({
+            pageId: page.id,
+            title: page.title,
+            decisionIds: matchingDecisions.map((d) => d.id),
+            labels: matchingDecisions.map((d) => {
+              const idPart = d.displayId ?? d.id
+              const prefix = d.planKey ? `${d.planKey}/${idPart}` : idPart
+              return `${prefix} ${d.title} [${d.status}]`
+            }),
+          })
+        }
+      }
+    }
+  } catch {
+    decisions = []
+    staleFromDecisions = []
+  }
+
   return {
     data: docsCheckUnitsResultSchema.parse({
       profile: state.profile,
@@ -190,6 +355,8 @@ export async function checkUnits(
       owners,
       requirements: evaluated.map(({ container: _c, ...r }) => r),
       rejected,
+      decisions,
+      staleFromDecisions,
     }),
     error: null,
   }

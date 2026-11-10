@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   tenants: { resolveTenant: vi.fn() },
   projects: { resolveProject: vi.fn() },
   repository: { resolvePageRef: vi.fn() },
+  delivery: { syncDecisionMentions: vi.fn() },
   revisions: {
     getRevisionWithSections: vi.fn(),
     getPageSections: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../docs.repository.js', () => mocks.repository)
 vi.mock('../docs.revisions.repository.js', () => mocks.revisions)
+vi.mock('../../delivery/delivery.decision-references.js', () => mocks.delivery)
 
 const service = await import('../docs.revisions.js')
 
@@ -214,6 +216,42 @@ describe('publishDraft', () => {
       mergeRevision: 'sha',
     })
     expect(missing.error?.code).toBe('projects/docs-revision-not-found')
+  })
+
+  it('syncs decision mentions on publication with relation documents (10a)', async () => {
+    mocks.revisions.getRevisionWithSections.mockResolvedValue({
+      revision: revisionRow(),
+      sections: [
+        sectionRow({
+          bodyMarkdown: 'Mentions [[decision:PLANKEY/D01]] in body',
+        }),
+      ],
+    })
+    mocks.revisions.publishRevision.mockResolvedValue({
+      revision: revisionRow({ state: 'published' }),
+      sections: [
+        sectionRow({
+          bodyMarkdown: 'Mentions [[decision:PLANKEY/D01]] in body',
+        }),
+      ],
+    })
+
+    const result = await service.publishDraft('org_1', 'prj_1', 'drv_1', {
+      mergeRevision: 'sha_1',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.delivery.syncDecisionMentions).toHaveBeenCalledWith(
+      'ten_1',
+      {
+        targetType: 'doc',
+        targetId: 'dpg_1',
+        projectId: 'prj_1',
+        planId: null,
+        markdown: 'Mentions [[decision:PLANKEY/D01]] in body',
+        relation: 'documents',
+      },
+      expect.objectContaining({ executionId: 'agex_1' })
+    )
   })
 })
 

@@ -1,3 +1,4 @@
+import { isSemanticTaskClass } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { resolveFinalizationReadiness } from './delivery.completion.js'
 import { canonicalTaskAttempts } from '../run-tasks/index.js'
@@ -60,8 +61,8 @@ export async function listRunReadiness(tenantId: string, runIds: string[]) {
           criteria: run.issue.acceptanceCriteria,
           steps: run.steps,
           taskAttempts: canonicalTaskAttempts(
-            [...latest.values()].filter(
-              (attempt) => attempt.task.taskClass !== 'system'
+            [...latest.values()].filter((attempt) =>
+              isSemanticTaskClass(attempt.task.taskClass)
             )
           ),
           reports: [],

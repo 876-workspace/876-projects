@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { AgentSessionsData } from '@/features/delivery/components/agent-sessions-data'
+import { QualitySummaryData } from '@/features/reviews/quality-summary-data'
 import { LifecycleHealthData } from '@/features/delivery/components/lifecycle-health-data'
 import {
   requireAppAccess,
@@ -54,6 +55,19 @@ export default async function DeliveryLandingPage() {
       <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
         <LifecycleHealthData orgId={orgId} />
       </Suspense>
+      <section aria-labelledby="delivery-quality">
+        <h2
+          id="delivery-quality"
+          className="text-fg text-small mb-1 font-medium"
+        >
+          Review quality
+        </h2>
+        <ProjectsCard>
+          <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
+            <QualitySummaryData orgId={orgId} />
+          </Suspense>
+        </ProjectsCard>
+      </section>
     </div>
   )
 }

@@ -23,7 +23,9 @@ const {
   sessionsMod,
   wikiWrites,
   admissionMod,
+  usageMod,
 } = vi.hoisted(() => ({
+  usageMod: { recordClientUsage: vi.fn() },
   tenantsMod: { resolveTenant: vi.fn() },
   admissionMod: {
     requireExecutionAdmission: vi.fn(),
@@ -62,7 +64,6 @@ const {
     retrieveExecution: vi.fn(),
     retrieveExecutionBySourceRef: vi.fn(),
     createExecution: vi.fn(),
-    upsertExecutionUsage: vi.fn(),
     updateExecutionIfStatus: vi.fn(),
   },
   policyRepository: { ensurePolicy: vi.fn() },
@@ -117,6 +118,9 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../../projects/index.js', () => projectsMod)
 vi.mock('../../issues/index.js', () => issuesMod)
 vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.usage.js', () => ({
+  recordClientUsage: usageMod.recordClientUsage,
+}))
 vi.mock('../delivery.admission.service.js', () => admissionMod)
 vi.mock('../delivery.policy-repository.js', () => policyRepository)
 vi.mock('../delivery.event-write.js', () => eventWrite)
@@ -966,7 +970,9 @@ describe('dependencies', () => {
 
 describe('decisions', () => {
   it('requires supersededById when superseding', async () => {
-    repository.retrieveDecision.mockResolvedValue(decisionRow())
+    repository.retrieveDecision.mockResolvedValue(
+      decisionRow({ status: 'accepted' })
+    )
     repository.retrieveRun.mockResolvedValue(runRow())
     const result = await planService.updateDecision('org_1', 'impdec_1', {
       status: 'superseded',
@@ -1793,12 +1799,10 @@ describe('executions', () => {
     })
     expect(result.error).toBeNull()
     expect(result.data?.id).toBe('agex_9')
-    expect(repository.upsertExecutionUsage).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        executionId: 'agex_9',
-        outputTokens: 350,
-      })
+    expect(usageMod.recordClientUsage).toHaveBeenCalledWith(
+      tenant.id,
+      'agex_9',
+      { outputTokens: 350 }
     )
   })
 

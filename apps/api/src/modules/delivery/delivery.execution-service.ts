@@ -39,8 +39,15 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { recordClientUsage } from './delivery.usage.js'
+import {
+  deliveredGuidance,
+  parseBriefSnapshot,
+  snapshotJson,
+} from './delivery.brief-snapshot.js'
 import { resolveIssue } from '../issues/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
+import { bindExecutionToCorrection } from '../reviews/reviews.service.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
 import { resolveTenantSession } from '../harness-sessions/index.js'
 import {
@@ -120,15 +127,7 @@ async function applyUsage(
   usage: ExecutionUsageInput | null | undefined
 ) {
   if (!usage) return
-  const timestamp = now()
-  await repository.upsertExecutionUsage({
-    ...usage,
-    id: generateId('executionUsage'),
-    tenantId,
-    executionId,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-  })
+  await recordClientUsage(tenantId, executionId, usage)
 }
 
 function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
@@ -347,6 +346,9 @@ export async function createExecution(
     launchProvenance?: Parameters<
       typeof repository.createExecution
     >[0]['launchProvenance']
+    identitySources?: Parameters<
+      typeof repository.createExecution
+    >[0]['identitySources']
   } = {}
 ): Promise<ServiceResult<SerializedExecution>> {
   const selection = effectiveRuntimeSelection(body)
@@ -543,6 +545,9 @@ export async function createExecution(
       modelDeveloperOrgKey: attribution.modelDeveloperOrgKey,
       harnessOrgKey: attribution.harnessOrgKey,
       runtimeConfiguration: attribution.runtimeConfiguration,
+      ...(options.identitySources
+        ? { identitySources: options.identitySources }
+        : {}),
       status: 'queued',
       startedAt: nullableToDbUnixSeconds(body.startedAt),
       createdAt: timestamp,
@@ -1272,6 +1277,15 @@ export async function joinBriefAttempt(
 
   // Rule 3: caller already on this Brief -> return it, created: false.
   if (caller && caller.briefId === brief.id) {
+    if (body.correction) {
+      const bound = await bindExecutionToCorrection(
+        organizationId,
+        { executionId: caller.id },
+        { executionId: caller.id, correctionTaskId: body.correction }
+      )
+      if (bound.error !== null) return { data: null, error: bound.error }
+      caller = { ...caller, taskId: body.correction }
+    }
     const attempts = await repository.listBriefExecutions(tenantId, brief.id)
     const attempt = Math.max(
       1,
@@ -1373,6 +1387,16 @@ export async function joinBriefAttempt(
       role,
       updatedAt: timestamp,
     })
+    let finalCaller = updatedCaller
+    if (body.correction) {
+      const bound = await bindExecutionToCorrection(
+        organizationId,
+        { executionId: updatedCaller.id },
+        { executionId: updatedCaller.id, correctionTaskId: body.correction }
+      )
+      if (bound.error !== null) return { data: null, error: bound.error }
+      finalCaller = { ...updatedCaller, taskId: body.correction }
+    }
     const updatedBrief = await repository.updateBrief(brief.id, {
       issuedAt: brief.issuedAt ?? timestamp,
       status: nextBriefStatus,
@@ -1381,11 +1405,11 @@ export async function joinBriefAttempt(
     const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
     const attempt = Math.max(
       1,
-      allAttempts.findIndex((item) => item.id === updatedCaller.id) + 1
+      allAttempts.findIndex((item) => item.id === finalCaller.id) + 1
     )
     return {
       data: {
-        execution: serializeExecution(updatedCaller),
+        execution: serializeExecution(finalCaller),
         brief: serializeBrief(updatedBrief),
         attempt,
         created: false,
@@ -1470,6 +1494,7 @@ export async function joinBriefAttempt(
       ? movedNativeRef.slice(0, movedNativeRef.indexOf(':')).toLowerCase()
       : null)
 
+  const briefSnapshot = parseBriefSnapshot(brief.snapshot)
   const createdRow = await repository.createExecution({
     id: executionId,
     tenantId,
@@ -1477,6 +1502,7 @@ export async function joinBriefAttempt(
     assignedIssueId: run.data.issueId,
     stepId: brief.stepId,
     briefId: brief.id,
+    briefSnapshot: briefSnapshot ? snapshotJson(briefSnapshot) : null,
     parentExecutionId,
     delegationDepth: ancestry.depth,
     harnessSessionId: caller?.harnessSessionId ?? null,
@@ -1519,6 +1545,39 @@ export async function joinBriefAttempt(
   if (!createdRow)
     return { data: null, error: getError('projects/run-immutable') }
 
+  let executionRow = createdRow
+  // A Brief without a snapshot still records the guidance it delivered. If
+  // the update fails the Execution keeps the Brief's copy: it must not be
+  // lost, and a retry would create a second one.
+  try {
+    const delivered = await deliveredGuidance(organizationId, createdRow.id)
+    executionRow = await repository.updateExecutionSnapshot(
+      tenantId,
+      createdRow.id,
+      snapshotJson({
+        takenAt: briefSnapshot?.takenAt ?? Number(timestamp),
+        preferences: briefSnapshot?.preferences ?? [],
+        decisions: briefSnapshot?.decisions ?? [],
+        guidance: delivered,
+      })
+    )
+  } catch (error) {
+    log.warn(
+      { err: error, executionId: createdRow.id },
+      'delivered guidance could not be recorded on the Execution'
+    )
+  }
+
+  if (body.correction) {
+    const bound = await bindExecutionToCorrection(
+      organizationId,
+      { executionId: executionRow.id },
+      { executionId: executionRow.id, correctionTaskId: body.correction }
+    )
+    if (bound.error !== null) return { data: null, error: bound.error }
+    executionRow = { ...executionRow, taskId: body.correction }
+  }
+
   const updatedBrief = await repository.updateBrief(brief.id, {
     issuedAt: brief.issuedAt ?? timestamp,
     status: nextBriefStatus,
@@ -1531,7 +1590,7 @@ export async function joinBriefAttempt(
   )
   return {
     data: {
-      execution: serializeExecution(createdRow),
+      execution: serializeExecution(executionRow),
       brief: serializeBrief(updatedBrief),
       attempt,
       created: true,

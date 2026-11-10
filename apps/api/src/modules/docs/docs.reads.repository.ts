@@ -398,3 +398,22 @@ export function listPageLinksForTarget(
     take,
   })
 }
+
+export function findPageSummary(tenantId: string, pageId: string) {
+  return prisma.docsPage.findFirst({
+    where: { id: pageId, tenantId },
+    select: { id: true, title: true, lifecycle: true },
+  })
+}
+
+export async function markSectionsPossiblyStale(
+  tenantId: string,
+  pageId: string,
+  sectionKey: string | null
+): Promise<number> {
+  const result = await prisma.docsSection.updateMany({
+    where: { tenantId, pageId, ...(sectionKey ? { key: sectionKey } : {}) },
+    data: { possiblyStale: true },
+  })
+  return result.count
+}

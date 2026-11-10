@@ -15,6 +15,7 @@ describe('runtime_capabilities_get tool', () => {
         transcriptUpload: false,
         remoteContinue: false,
         cloudRunners: false,
+        modelGuidance: false,
         traceRetentionDays: null,
       },
       error: null,

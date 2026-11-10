@@ -218,6 +218,25 @@ export const PROJECTS_ERRORS = {
     message: 'Preference value does not match the definition schema.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/preference-revision-conflict': {
+    message:
+      'This setting changed since you read it (now revision {revision}). Read it again and reapply your change.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/preference-forbidden': {
+    message:
+      'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/preference-locked': {
+    message:
+      'This setting is locked by the {lockedBy} and cannot be changed at a narrower scope.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/preference-profile-unknown': {
+    message: 'Settings profile {profile} does not exist.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/guidance-not-found': {
     message: 'Published guidance or revision was not found.',
     httpStatus: 404 as HttpStatusCode,
@@ -235,6 +254,11 @@ export const PROJECTS_ERRORS = {
     message:
       'The protected Core must remain mandatory with universal applicability.',
     httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/guidance-mirrored-not-publishable': {
+    message:
+      'Mirrored repository instructions are archived, not delivered; the repository files are the source.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/capture-not-found': {
     message: 'The capture could not be found.',
@@ -334,6 +358,10 @@ export const PROJECTS_ERRORS = {
     message: 'The Run could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/run-title-required': {
+    message: 'Give the Run a title that says what it delivers.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/run-plan-revision-conflict': {
     message: 'The Run is pinned to a different plan revision.',
     httpStatus: 409 as HttpStatusCode,
@@ -354,6 +382,31 @@ export const PROJECTS_ERRORS = {
     message: 'An executed brief cannot change its assigned instructions.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/brief-parent-invalid': {
+    message:
+      'The parent Brief must belong to the same Run and cannot be this Brief or one of its children.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/brief-size-exceeds-route': {
+    message:
+      'Brief {briefKey} is {size}, but {model} takes at most {maxSize} Briefs in this project. Choose another target, split the Brief, or change the size limit setting.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/model-not-allowed': {
+    message:
+      '{model} is not allowed to work on this project. Allowed: {allowed}.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/delegation-limit-reached': {
+    message:
+      'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/usage-budget-exceeded': {
+    message:
+      'The {scope} usage budget for {period} is used up ({spent} of {amount} {currency}, estimated). New delegations are blocked until the next period or until an admin raises the budget.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -365,6 +418,29 @@ export const PROJECTS_ERRORS = {
   'projects/decision-approval-required': {
     message: 'This project requires a person to approve decisions.',
     httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/decision-number-unknown': {
+    message: 'Plan {plan} has no Decision {number}.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/decision-plan-required': {
+    message: 'A Decision number such as {number} needs the plan it belongs to.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/decision-transition-invalid': {
+    message:
+      'A {from} Decision cannot become {to}. Proposed Decisions are accepted or rejected; accepted Decisions are superseded by a newer Decision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/decision-reference-invalid': {
+    message:
+      'The link target {targetType} {targetId} does not exist in this organization, or the relation is not allowed for it.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/decision-supersede-invalid': {
+    message:
+      'A Decision can only be superseded by a different, accepted or proposed Decision in the same project.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/execution-required': {
     message: 'This operation requires an identified root Execution.',
@@ -408,6 +484,10 @@ export const PROJECTS_ERRORS = {
   'projects/plan-phase-number-conflict': {
     message: 'A phase with this number already exists in the Plan.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/plan-import-invalid': {
+    message: 'The planning folder cannot be imported: {reason}',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/run-task-not-found': {
     message: 'The implementation task could not be found.',
@@ -467,6 +547,11 @@ export const PROJECTS_ERRORS = {
   'projects/capability-unavailable': {
     message: '{capability} is not available in this edition of 876 Projects.',
     httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/model-guide-applicability-required': {
+    message:
+      'A model guide must name at least one model developer, model family or model in its applicability.',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/execution-parent-cycle': {
     message: 'Execution parent relationships cannot contain cycles.',
@@ -539,6 +624,29 @@ export const PROJECTS_ERRORS = {
   'projects/execution-report-supersession-invalid': {
     message:
       'A report can only supersede an existing report from the same execution.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/review-self-review': {
+    message:
+      'A review must come from someone other than the Execution it assesses.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/review-open-blocking-findings': {
+    message:
+      'An accepted verdict cannot carry open critical or major findings. Resolve or dismiss them, or use changes_requested.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/finding-not-found': {
+    message: 'That finding does not exist or you cannot read it.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/finding-invalid-transition': {
+    message: 'That finding cannot move from {from} to {to}.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/finding-verification-required': {
+    message:
+      'Marking a finding verified needs a Verification record or a note on what you ran.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/invalid-execution-route': {
@@ -1527,6 +1635,7 @@ export type ProjectsError = {
 export type ErrorOptions = {
   message?: string
   params?: Record<string, string | number>
+  reason?: string
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
@@ -1539,10 +1648,12 @@ export function getError(
 ): ProjectsError {
   const definition = PROJECTS_ERRORS[code]
   let message: string = options?.message ?? definition.message
-  if (options?.params) {
-    for (const [key, value] of Object.entries(options.params)) {
-      message = message.replaceAll(`{${key}}`, String(value))
-    }
+  const params = {
+    ...options?.params,
+    ...(options?.reason !== undefined ? { reason: options.reason } : {}),
+  }
+  for (const [key, value] of Object.entries(params)) {
+    message = message.replaceAll(`{${key}}`, String(value))
   }
   return {
     code,

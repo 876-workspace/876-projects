@@ -1,0 +1,529 @@
+import { parse as parseYaml } from 'yaml'
+import {
+  mapReviewVerdict,
+  parseOrchestratorReviews,
+  type ParsedCorrection,
+  type ParsedFinding,
+  type ParsedReview,
+} from './planning-folder-review.js'
+
+export {
+  mapReviewVerdict,
+  parseOrchestratorReviews,
+  type ParsedCorrection,
+  type ParsedFinding,
+  type ParsedReview,
+}
+
+export type FolderFile = { path: string; content: string }
+
+export type ParsedBrief = {
+  path: string
+  key: string
+  number: number
+  letter: string | null
+  slug: string
+  title: string
+  size: 'small' | 'medium' | 'large' | null
+  parentKey: string | null
+  parentSections: string[]
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  dependsOn: string[]
+  isSharedRules: boolean
+  body: string
+}
+
+export type ParsedDecision = {
+  path: string
+  number: number
+  title: string
+  status: 'proposed' | 'accepted' | 'rejected' | 'superseded'
+  supersedes: number | null
+  body: string
+  sections: {
+    context: string
+    decision: string
+    rationale: string
+    alternatives: string
+    consequences: string
+    verification: string
+  }
+}
+
+export type ParsedReport = {
+  path: string
+  briefKey: string
+  status: 'complete' | 'partial' | 'blocked' | 'unknown'
+  result: string | null
+  worker: {
+    harness: string
+    account: string | null
+    model: string
+    effort: string | null
+  } | null
+  attempt: number
+  started: string | null
+  ended: string | null
+  body: string
+  reviews: ParsedReview[]
+}
+
+export type ParsedFolder = {
+  plan: { title: string; body: string } | null
+  briefs: ParsedBrief[]
+  decisions: ParsedDecision[]
+  reports: ParsedReport[]
+  attachments: FolderFile[]
+  manifest: unknown | null
+  problems: { path: string; message: string }[]
+}
+
+function parseFrontMatter(content: string): {
+  frontMatter: Record<string, unknown>
+  body: string
+} {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
+  if (!match) {
+    return { frontMatter: {}, body: content }
+  }
+  try {
+    const parsed = parseYaml(match[1])
+    return {
+      frontMatter:
+        parsed && typeof parsed === 'object'
+          ? (parsed as Record<string, unknown>)
+          : {},
+      body: content.slice(match[0].length),
+    }
+  } catch {
+    return { frontMatter: {}, body: content.slice(match[0].length) }
+  }
+}
+
+function parseBriefSize(val: unknown): 'small' | 'medium' | 'large' | null {
+  if (typeof val !== 'string') return null
+  const s = val.trim().toLowerCase()
+  if (s === 'small' || s === 's') return 'small'
+  if (s === 'medium' || s === 'm') return 'medium'
+  if (s === 'large' || s === 'l') return 'large'
+  return null
+}
+
+function toStringArray(val: unknown): string[] {
+  if (!Array.isArray(val)) return []
+  return val.map((item) => String(item))
+}
+
+function toIsoOrString(val: unknown): string | null {
+  if (val == null) return null
+  if (val instanceof Date) return val.toISOString()
+  return String(val)
+}
+
+function extractDecisionSections(markdown: string): ParsedDecision['sections'] {
+  const sections: ParsedDecision['sections'] = {
+    context: '',
+    decision: '',
+    rationale: '',
+    alternatives: '',
+    consequences: '',
+    verification: '',
+  }
+
+  const lines = markdown.split(/\r?\n/)
+  let currentKey: keyof ParsedDecision['sections'] | null = null
+  let currentLines: string[] = []
+
+  function flush(): void {
+    if (currentKey) {
+      sections[currentKey] = currentLines.join('\n').trim()
+    }
+    currentKey = null
+    currentLines = []
+  }
+
+  for (const line of lines) {
+    const headingMatch = line.match(/^##\s+(.+)$/)
+    if (headingMatch) {
+      flush()
+      const title = headingMatch[1].trim()
+      if (/^context\b/i.test(title)) {
+        currentKey = 'context'
+      } else if (/^decision\b/i.test(title)) {
+        currentKey = 'decision'
+      } else if (/^(?:rationale|why)\b/i.test(title)) {
+        currentKey = 'rationale'
+      } else if (/^(?:alternatives\s+considered|alternatives)\b/i.test(title)) {
+        currentKey = 'alternatives'
+      } else if (/^consequences\b/i.test(title)) {
+        currentKey = 'consequences'
+      } else if (/^verification\b/i.test(title)) {
+        currentKey = 'verification'
+      }
+    } else if (currentKey) {
+      currentLines.push(line)
+    }
+  }
+  flush()
+
+  return sections
+}
+
+const BRIEF_FILE_RE = /^(\d{2})([a-z]?)-([a-z0-9-]+)\.md$/
+const DECISION_FILE_RE = /^D(\d{2,3})-([a-z0-9-]+)\.md$/
+const REPORT_FILE_RE = /^(.+)-report\.md$/
+const WORKER_LINE_RE =
+  /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
+
+type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
+  explicitParent: string | null
+}
+
+export function parsePlanningFolder(
+  files: readonly FolderFile[]
+): ParsedFolder {
+  let plan: ParsedFolder['plan'] = null
+  let manifest: ParsedFolder['manifest'] = null
+  const rawBriefs: RawBrief[] = []
+  const decisions: ParsedDecision[] = []
+  const reports: ParsedReport[] = []
+  const attachments: FolderFile[] = []
+  const problems: ParsedFolder['problems'] = []
+
+  for (const file of files) {
+    const normPath = file.path.replace(/\\/g, '/').replace(/^\.?\//, '')
+
+    // tools/ is ignored
+    if (normPath.startsWith('tools/') || normPath === 'tools') {
+      continue
+    }
+
+    if (normPath === 'plan.md') {
+      const { body } = parseFrontMatter(file.content)
+      const headingMatch = body.match(/^#\s+(.+)$/m)
+      const title = headingMatch ? headingMatch[1].trim() : 'Plan'
+      plan = { title, body }
+      continue
+    }
+
+    if (normPath === 'manifest.json') {
+      try {
+        manifest = JSON.parse(file.content)
+      } catch (err: unknown) {
+        problems.push({
+          path: normPath,
+          message: err instanceof Error ? err.message : String(err),
+        })
+      }
+      continue
+    }
+
+    if (normPath.startsWith('briefs/') || normPath.startsWith('chunks/')) {
+      const fileName = normPath.split('/').pop()!
+      const match = fileName.match(BRIEF_FILE_RE)
+      if (!match) {
+        problems.push({
+          path: normPath,
+          message: 'Brief file name must be NN-slug.md or NNa-slug.md.',
+        })
+        continue
+      }
+
+      const { frontMatter, body } = parseFrontMatter(file.content)
+      const key = fileName.slice(0, -3)
+      const number = parseInt(match[1], 10)
+      const letter = match[2] ? match[2] : null
+      const slug = match[3]
+      const isSharedRules = number === 0 && slug === 'shared-rules'
+
+      const headingMatch = body.match(/^#\s+(.+)$/m)
+      const title = headingMatch ? headingMatch[1].trim() : ''
+
+      const size = parseBriefSize(frontMatter.size)
+      const explicitParent =
+        frontMatter.parent != null ? String(frontMatter.parent).trim() : null
+      const parentSections = toStringArray(frontMatter.parentSections)
+      const scopePaths = toStringArray(frontMatter.scopePaths)
+      const forbiddenPaths = toStringArray(frontMatter.forbiddenPaths)
+      const dependsOn = toStringArray(frontMatter.dependsOn)
+
+      rawBriefs.push({
+        path: normPath,
+        key,
+        number,
+        letter,
+        slug,
+        title,
+        size,
+        explicitParent,
+        parentSections,
+        scopePaths,
+        forbiddenPaths,
+        dependsOn,
+        isSharedRules,
+        body,
+      })
+      continue
+    }
+
+    if (normPath.startsWith('decisions/')) {
+      const fileName = normPath.split('/').pop()!
+      const match = fileName.match(DECISION_FILE_RE)
+      if (match) {
+        const number = parseInt(match[1], 10)
+        const { frontMatter, body } = parseFrontMatter(file.content)
+
+        const headingMatch = body.match(/^#\s+(.+)$/m)
+        const rawTitle = headingMatch ? headingMatch[1].trim() : ''
+        const title = rawTitle
+          .replace(/^D\d{1,4}(?:\s*[:—–-]\s*|\s+)/i, '')
+          .trim()
+
+        let status: ParsedDecision['status'] = 'proposed'
+        const fmStatus =
+          typeof frontMatter.status === 'string'
+            ? frontMatter.status.trim().toLowerCase()
+            : null
+        if (
+          fmStatus === 'proposed' ||
+          fmStatus === 'accepted' ||
+          fmStatus === 'rejected' ||
+          fmStatus === 'superseded'
+        ) {
+          status = fmStatus
+        } else {
+          const statusLine = body.match(
+            /^Status:\s*(proposed|accepted|rejected|superseded)/im
+          )
+          if (statusLine) {
+            status = statusLine[1].toLowerCase() as ParsedDecision['status']
+          } else {
+            const statusSection = body.match(/^##\s+Status\s*\n+([a-z]+)/im)
+            if (
+              statusSection &&
+              (statusSection[1].toLowerCase() === 'proposed' ||
+                statusSection[1].toLowerCase() === 'accepted' ||
+                statusSection[1].toLowerCase() === 'rejected' ||
+                statusSection[1].toLowerCase() === 'superseded')
+            ) {
+              status =
+                statusSection[1].toLowerCase() as ParsedDecision['status']
+            }
+          }
+        }
+
+        let supersedes: number | null = null
+        if (typeof frontMatter.supersedes === 'number') {
+          supersedes = frontMatter.supersedes
+        } else if (typeof frontMatter.supersedes === 'string') {
+          const numMatch = frontMatter.supersedes.match(/\d+/)
+          supersedes = numMatch ? parseInt(numMatch[0], 10) : null
+        }
+
+        const sections = extractDecisionSections(body)
+
+        decisions.push({
+          path: normPath,
+          number,
+          title,
+          status,
+          supersedes,
+          body,
+          sections,
+        })
+      }
+      continue
+    }
+
+    if (normPath.startsWith('reports/')) {
+      const fileName = normPath.split('/').pop()!
+      const match = fileName.match(REPORT_FILE_RE)
+      if (match) {
+        const briefKey = match[1]
+        const { frontMatter, body } = parseFrontMatter(file.content)
+
+        let status: ParsedReport['status'] = 'unknown'
+        const fmStatus =
+          typeof frontMatter.status === 'string'
+            ? frontMatter.status.trim().toLowerCase()
+            : null
+        if (
+          fmStatus === 'complete' ||
+          fmStatus === 'partial' ||
+          fmStatus === 'blocked' ||
+          fmStatus === 'unknown'
+        ) {
+          status = fmStatus
+        } else {
+          const statusLine = body.match(
+            /^Status:\s*(complete|partial|blocked)/im
+          )
+          if (statusLine) {
+            status = statusLine[1].toLowerCase() as ParsedReport['status']
+          }
+        }
+
+        let worker: ParsedReport['worker'] = null
+        if (
+          frontMatter.worker &&
+          typeof frontMatter.worker === 'object' &&
+          !Array.isArray(frontMatter.worker)
+        ) {
+          const w = frontMatter.worker as Record<string, unknown>
+          worker = {
+            harness: String(w.harness ?? ''),
+            account: w.account != null ? String(w.account) : null,
+            model: String(w.model ?? ''),
+            effort: w.effort != null ? String(w.effort) : null,
+          }
+        } else {
+          const workerMatch = body.match(WORKER_LINE_RE)
+          if (workerMatch) {
+            worker = {
+              harness: workerMatch[1].trim(),
+              account: null,
+              model: workerMatch[2].trim(),
+              effort: workerMatch[3] ? workerMatch[3].trim() : null,
+            }
+          }
+        }
+
+        let attempt = 1
+        if (
+          frontMatter.attempt != null &&
+          !Number.isNaN(Number(frontMatter.attempt))
+        ) {
+          attempt = Number(frontMatter.attempt)
+        }
+
+        const result =
+          frontMatter.result != null ? String(frontMatter.result) : null
+        const started = toIsoOrString(frontMatter.started)
+        const ended = toIsoOrString(frontMatter.ended)
+
+        reports.push({
+          path: normPath,
+          briefKey,
+          status,
+          result,
+          worker,
+          attempt,
+          started,
+          ended,
+          body,
+          reviews: parseOrchestratorReviews(body),
+        })
+      }
+      continue
+    }
+
+    // Attachments: any other folder, and any other top-level file
+    attachments.push({ path: normPath, content: file.content })
+  }
+
+  // Resolve parentKey for briefs
+  const briefs: ParsedBrief[] = rawBriefs.map((b) => {
+    let parentKey: string | null = null
+    if (b.explicitParent) {
+      parentKey = b.explicitParent
+    } else if (b.letter !== null) {
+      const parentBrief = rawBriefs.find(
+        (candidate) =>
+          candidate.number === b.number && candidate.letter === null
+      )
+      if (parentBrief) {
+        parentKey = parentBrief.key
+      } else {
+        problems.push({
+          path: b.path,
+          message: 'Child brief has no parent phase brief.',
+        })
+      }
+    }
+    const parsedBrief: Omit<RawBrief, 'explicitParent'> = {
+      path: b.path,
+      key: b.key,
+      number: b.number,
+      letter: b.letter,
+      slug: b.slug,
+      title: b.title,
+      size: b.size,
+      parentSections: b.parentSections,
+      scopePaths: b.scopePaths,
+      forbiddenPaths: b.forbiddenPaths,
+      dependsOn: b.dependsOn,
+      isSharedRules: b.isSharedRules,
+      body: b.body,
+    }
+    return { ...parsedBrief, parentKey }
+  })
+
+  // Sort
+  briefs.sort((a, b) => {
+    if (a.number !== b.number) {
+      return a.number - b.number
+    }
+    if (a.letter === null && b.letter !== null) return -1
+    if (a.letter !== null && b.letter === null) return 1
+    if (a.letter !== null && b.letter !== null) {
+      const cmp = a.letter.localeCompare(b.letter)
+      if (cmp !== 0) return cmp
+    }
+    return a.slug.localeCompare(b.slug)
+  })
+
+  decisions.sort((a, b) => a.number - b.number)
+  reports.sort((a, b) => a.briefKey.localeCompare(b.briefKey))
+  attachments.sort((a, b) => a.path.localeCompare(b.path))
+
+  return {
+    plan,
+    briefs,
+    decisions,
+    reports,
+    attachments,
+    manifest,
+    problems,
+  }
+}
+
+/** The folder name for an import whose files were passed without one: a slug of the plan's heading. */
+export function planFolderName(files: readonly FolderFile[]): string {
+  const plan = files.find((file) => file.path === 'plan.md')
+  const heading = plan?.content.match(/^#\s+(.+)$/m)?.[1] ?? ''
+  const slug = heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  return slug || 'import'
+}
+
+/** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
+export function formatPlanImportSummary(
+  folder: string,
+  items: readonly { path: string; action: string; reason?: string }[],
+  problems: readonly { path: string; message: string }[] = []
+): string {
+  const count = (action: string) =>
+    items.filter((item) => item.action === action).length
+  const lines = [
+    `Imported ${folder}: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('staged')} staged, ${count('conflict')} conflicts.`,
+  ]
+  for (const item of items) {
+    if (item.action === 'conflict') {
+      lines.push(`conflict: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  for (const item of items) {
+    if (item.action === 'staged') {
+      lines.push(`staged: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  for (const problem of problems) {
+    lines.push(`problem: ${problem.path}: ${problem.message}`)
+  }
+  return lines.join('\n')
+}

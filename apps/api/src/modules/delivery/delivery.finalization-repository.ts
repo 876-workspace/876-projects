@@ -1,5 +1,9 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { tenantIdFromRow, type TenantId } from '@876/projects/contracts'
+import {
+  isSemanticTaskClass,
+  tenantIdFromRow,
+  type TenantId,
+} from '@876/projects/contracts'
 import { runFinalizationSnapshotV1Schema } from '@876/projects/contracts'
 import type {
   CompleteRunInput,
@@ -259,7 +263,9 @@ export function withRunCompletionWrite<T>(
             policy,
             reports: [],
             taskAttempts: canonicalTaskAttempts(
-              taskAttempts.filter((task) => task.task.taskClass !== 'system')
+              taskAttempts.filter((task) =>
+                isSemanticTaskClass(task.task.taskClass)
+              )
             ),
           }
         },

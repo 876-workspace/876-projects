@@ -64,6 +64,13 @@ export async function captureBaseline(cwd: string): Promise<Baseline | null> {
   }
 }
 
+export async function remoteUrl(root: string): Promise<string | null> {
+  return git(root, ['remote', 'get-url', 'origin']).then(
+    (output) => output.trim() || null,
+    () => null
+  )
+}
+
 export type Changes = { paths: string[]; diffStat: string }
 
 /** Paths changed since the baseline, excluding dirt that existed before it. */

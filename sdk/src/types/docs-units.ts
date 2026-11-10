@@ -50,6 +50,7 @@ export const docsCheckUnitsInputSchema = z.strictObject({
     .max(200),
   profile: docsProjectProfileSchema.optional(),
   runId: z.string().min(1).max(200).optional(),
+  repositoryId: z.string().min(1).max(200).optional(),
   noImpact: z
     .array(
       z.strictObject({
@@ -129,6 +130,32 @@ export const docsCheckUnitsResultSchema = z.object({
     .default([]),
   rejected: z
     .array(z.object({ path: z.string(), message: z.string() }))
+    .default([]),
+  decisions: z
+    .array(
+      z.object({
+        path: z.string(),
+        decisions: z.array(
+          z.object({
+            id: z.string(),
+            displayId: z.string().nullable(),
+            planKey: z.string().nullable(),
+            title: z.string(),
+            status: z.string(),
+          })
+        ),
+      })
+    )
+    .default([]),
+  staleFromDecisions: z
+    .array(
+      z.object({
+        pageId: z.string(),
+        title: z.string(),
+        decisionIds: z.array(z.string()),
+        labels: z.array(z.string()).default([]),
+      })
+    )
     .default([]),
 })
 export const docsWriteUnitsResultSchema = z.object({

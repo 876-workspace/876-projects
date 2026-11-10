@@ -21,4 +21,5 @@ export type {
   WorkProvider,
   TimeProvider,
   RuntimeFeaturesProvider,
+  PreferencePolicyProvider,
 } from './types/providers.js'

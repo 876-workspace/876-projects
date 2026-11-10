@@ -4,6 +4,7 @@ import { Markdown } from '@/components/ui/components/markdown'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ExecutionReviewSection } from '@/features/reviews/execution-review-section'
 import { loadExecutionDetail } from '../lib/load-execution-detail.js'
 import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 import { ExecutionAttribution } from './execution-attribution.js'
@@ -23,12 +24,12 @@ function SectionTitle({ title }: { title: string }) {
 
 export async function ExecutionDetailData({
   orgId,
-
+  canReview,
   params,
   searchParams,
 }: {
   orgId: string
-
+  canReview: boolean
   params: Promise<{ executionId: string }>
   searchParams: Promise<{ reportCursor?: string }>
 }) {
@@ -224,6 +225,16 @@ export async function ExecutionDetailData({
           ) : (
             <p className="text-fg text-small">No brief assigned.</p>
           )}
+        </ProjectsCard>
+      </section>
+      <section id="review" className="flex flex-col gap-3">
+        <ProjectsCard>
+          <SectionTitle title="Review" />
+          <ExecutionReviewSection
+            orgId={orgId}
+            executionId={execution.id}
+            canWrite={canReview}
+          />
         </ProjectsCard>
       </section>
       <section className="flex flex-col gap-3">

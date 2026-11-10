@@ -16,6 +16,9 @@ eight76 mcp sync
 eight76 mcp ensure codex
 eight76 resume <executionId> [--print]
 eight76 t3 connect --url <environment url> --pairing-code <code>
+eight76 guidance import-repo --project <id|key> [--repo <path>]
+eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]
+eight76 plans export <planId> <folder> --project <id|key> [--force]
 ```
 
 `connect` is the one-step setup: it discovers the authorization server at
@@ -219,6 +222,25 @@ const detections = await discoverHarnesses(hostEnvironmentFromProcess())
 
 `CANONICAL_PROJECTS_MCP` is the 876-owned source of truth for the Projects
 MCP registration; adapters translate it into each harness's native format.
+
+## Instruction archive
+
+`eight76 guidance import-repo --project <id|key> [--repo <path>]`
+
+Archives the repository's `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, and `.agents/rules/**` / `.agents/skills/**` markdown files in 876 as project-scope guidance mirrored from git `HEAD`. Mirrored guidance is archived for reference and never delivered to agents. Files containing secrets or exceeding 128 KiB are skipped locally.
+
+## Commit attribution
+
+`eight76 commits record [<sha>] --run <runId>`
+
+Records the files a commit touched, so 876 can show which agent changed them.
+
+## Planning folders
+
+`eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]`
+`eight76 plans export <planId> <folder> --project <id|key> [--force]`
+
+Import a planning folder into 876 as a Plan with phases, Briefs, Decisions, and Execution Reports. Write a Plan and its Briefs, Decisions, and manifest back to a planning folder.
 
 ## Supported harnesses
 

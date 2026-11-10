@@ -44,6 +44,12 @@ async function bumpVersion(tx: Tx, organizationId: string | null, at: bigint) {
   })
 }
 
+/** Advance the organization's guidance version (preference writes reuse the signal). */
+export async function bumpGuidanceVersion(organizationId: string) {
+  const at = BigInt(Math.floor(Date.now() / 1000))
+  await prisma.$transaction((tx) => bumpVersion(tx, organizationId, at))
+}
+
 /** Published-version signal: platform plus organization counters; it only increases. */
 export async function publishedVersion(organizationId: string) {
   const rows = await prisma.guidanceVersion.findMany({
@@ -438,4 +444,30 @@ export async function runProjectId(tenantId: string, runId: string) {
     select: { projectId: true },
   })
   return run?.projectId
+}
+
+export async function updateSource(
+  id: string,
+  data: {
+    sourceRevision?: string | null
+    sourceChecksum?: string | null
+    sourceSyncedAt?: number | bigint | null
+    sourceRepositoryId?: string | null
+    sourcePath?: string | null
+  }
+) {
+  const at = BigInt(Math.floor(Date.now() / 1000))
+  return prisma.guidanceArtifact.update({
+    where: { id },
+    data: {
+      ...data,
+      sourceSyncedAt:
+        data.sourceSyncedAt !== undefined
+          ? data.sourceSyncedAt === null
+            ? null
+            : BigInt(data.sourceSyncedAt)
+          : undefined,
+      updatedAt: at,
+    },
+  })
 }

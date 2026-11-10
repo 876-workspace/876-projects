@@ -44,6 +44,11 @@ export const DAEMON_ENDPOINTS = {
     `/delivery/executions/${encodeURIComponent(executionId)}/reports`,
   endSession: (executionId: string) =>
     `/delivery/agent-sessions/${encodeURIComponent(executionId)}/end`,
+  changes: (executionId: string) =>
+    `/delivery/executions/${encodeURIComponent(executionId)}/changes`,
+  usage: (executionId: string) =>
+    `/delivery/executions/${encodeURIComponent(executionId)}/usage`,
+  limits: () => `/delivery/limit-snapshots`,
 }
 
 const OFFLINE = { code: 'network/offline', message: 'Projects is unreachable.' }

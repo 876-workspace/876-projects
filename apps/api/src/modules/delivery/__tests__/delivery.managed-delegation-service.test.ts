@@ -1,38 +1,56 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Prisma } from '../../../db/generated/prisma/client.js'
+import { OpenChildLimitReachedError } from '../delivery.delegation-errors.js'
 
-const { repository, shared, executionService, aiCatalog, issues } = vi.hoisted(
-  () => ({
-    repository: {
-      retrieveExecution: vi.fn(),
-      findDelegationSnapshotBySourceRef: vi.fn(),
-      retrieveBrief: vi.fn(),
-      listBriefExecutions: vi.fn(),
-      listRunsByIssue: vi.fn(),
-      createManagedDelegation: vi.fn(),
-      listDelegationSnapshotsByParent: vi.fn(),
-    },
-    shared: {
-      resolveEnabledTenant: vi.fn(),
-      resolveRun: vi.fn(),
-      assertRunMutable: vi.fn(() => null),
-    },
-    executionService: {
-      resolveDelegationDepth: vi.fn(),
-    },
-    aiCatalog: {
-      attributeExecutionRuntime: vi.fn(),
-    },
-    issues: {
-      resolveIssue: vi.fn(),
-    },
-  })
-)
+const {
+  repository,
+  shared,
+  executionService,
+  aiCatalog,
+  issues,
+  preferences,
+  usage,
+} = vi.hoisted(() => ({
+  repository: {
+    retrieveExecution: vi.fn(),
+    findDelegationSnapshotBySourceRef: vi.fn(),
+    retrieveBrief: vi.fn(),
+    listBriefExecutions: vi.fn(),
+    listRunsByIssue: vi.fn(),
+    createManagedDelegation: vi.fn(),
+    listDelegationSnapshotsByParent: vi.fn(),
+    countOpenChildren: vi.fn(),
+  },
+  shared: {
+    resolveEnabledTenant: vi.fn(),
+    resolveRun: vi.fn(),
+    assertRunMutable: vi.fn(() => null),
+  },
+  executionService: {
+    resolveDelegationDepth: vi.fn(),
+  },
+  aiCatalog: {
+    attributeExecutionRuntime: vi.fn(),
+    resolveCatalogModel: vi.fn(),
+  },
+  preferences: {
+    resolveForProject: vi.fn(),
+  },
+  issues: {
+    resolveIssue: vi.fn(),
+  },
+  usage: {
+    budgetStatus: vi.fn(),
+  },
+}))
 
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.execution-service.js', () => executionService)
 vi.mock('../../ai-catalog/index.js', () => aiCatalog)
 vi.mock('../../issues/index.js', () => issues)
+vi.mock('../../preferences/index.js', () => preferences)
+vi.mock('../delivery.usage.js', () => usage)
 
 const {
   createDelegation,
@@ -61,10 +79,18 @@ describe('delivery.managed-delegation-service', () => {
         status: 'implementing',
         issueId: 'iss_1',
         delegationMaxDepth: 3,
+        projectId: 'prj_1',
       },
       error: null,
     })
     executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
+    repository.countOpenChildren.mockResolvedValue(0)
+    preferences.resolveForProject.mockResolvedValue([])
+    usage.budgetStatus.mockResolvedValue(null)
+    aiCatalog.resolveCatalogModel.mockResolvedValue({
+      canonicalModelKey: 'gemini-3.8-flash-high',
+      modelFamily: 'gemini-3.8-flash',
+    })
     aiCatalog.attributeExecutionRuntime.mockResolvedValue({
       harnessKey: 'codex',
       modelKey: 'gpt-5.4',
@@ -356,6 +382,182 @@ describe('delivery.managed-delegation-service', () => {
         'exec_parent',
         'child_1'
       )
+    })
+  })
+  describe('createDelegation policy enforcement', () => {
+    const pref = (key: string, value: unknown) => ({ key, value })
+    const withPrefs = (...list: { key: string; value: unknown }[]) =>
+      preferences.resolveForProject.mockResolvedValue(list)
+
+    it('refuses an explicit denied model with the exact message', async () => {
+      withPrefs(pref('delegation.models.denied', [{ family: 'gemini-*' }]))
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { model: 'gemini-3.8-flash-high' },
+      })
+      expect(result.error?.code).toBe('projects/model-not-allowed')
+      expect(result.error?.message).toBe(
+        'gemini-3.8-flash-high is not allowed to work on this project. Allowed: all except denied.'
+      )
+      expect(aiCatalog.resolveCatalogModel).toHaveBeenCalledWith(
+        expect.objectContaining({ recordObservation: false })
+      )
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('refuses a large Brief on a route limited to small', async () => {
+      repository.retrieveBrief.mockResolvedValue({
+        id: 'brief_1',
+        key: 'B-1',
+        runId: 'run_parent',
+        title: 'Big',
+        status: 'ready',
+        issuedAt: 1n,
+        stepId: null,
+        closedAt: null,
+        kind: 'implementation',
+        size: 'large',
+      })
+      repository.listBriefExecutions.mockResolvedValue([])
+      withPrefs(
+        pref('delegation.briefSizeLimits', [
+          { selector: { family: 'gemini-3.8-flash' }, maxSize: 'small' },
+        ])
+      )
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_1',
+        target: { model: 'gemini-3.8-flash-high' },
+      })
+      expect(result.error?.code).toBe('projects/brief-size-exceeds-route')
+      expect(result.error?.message).toBe(
+        'Brief B-1 is large, but gemini-3.8-flash-high takes at most small Briefs in this project. Choose another target, split the Brief, or change the size limit setting.'
+      )
+    })
+
+    it('lets an allowed target pass', async () => {
+      withPrefs(pref('delegation.models.allowed', [{ harness: 'codex' }]))
+      repository.createManagedDelegation.mockResolvedValueOnce(null)
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { harness: 'codex', model: 'gpt-5.4' },
+      })
+      expect(result.error?.code).not.toBe('projects/model-not-allowed')
+      expect(repository.createManagedDelegation).toHaveBeenCalled()
+    })
+
+    it('uses the smaller of the Run and preference depth limits', async () => {
+      withPrefs(pref('delegation.maxDepth', 1))
+      executionService.resolveDelegationDepth.mockResolvedValue({ depth: 2 })
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+      })
+      expect(result.error?.code).toBe('projects/execution-max-depth')
+    })
+
+    it('refuses when the parent already has the maximum open workers', async () => {
+      withPrefs(pref('delegation.maxConcurrentWorkers', 2))
+      repository.countOpenChildren.mockResolvedValue(2)
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+      })
+      expect(result.error?.code).toBe('projects/delegation-limit-reached')
+      expect(result.error?.message).toBe(
+        'This delegation would exceed the project limit: 2 workers at once. Wait for a worker to finish or ask for a higher limit.'
+      )
+    })
+
+    describe('usage budget', () => {
+      const status = (mode: string, spent: string) => ({
+        budget: { period: 'month', amount: 50, currency: 'USD', mode },
+        spent: new Prisma.Decimal(spent),
+        scope: 'organization',
+        month: '2026-11',
+      })
+      const request = () =>
+        createDelegation('org_1', {
+          parentExecutionId: 'exec_parent',
+          task: 'Do something',
+        })
+
+      it('refuses a delegation when a block-delegation budget is used up', async () => {
+        usage.budgetStatus.mockResolvedValue(status('block-delegation', '50'))
+        const result = await request()
+        expect(result.error?.code).toBe('projects/usage-budget-exceeded')
+        expect(result.error?.message).toBe(
+          'The organization usage budget for 2026-11 is used up (50.00 of 50 USD, estimated). New delegations are blocked until the next period or until an admin raises the budget.'
+        )
+        expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+      })
+
+      it('allows a delegation over a warn-mode budget', async () => {
+        usage.budgetStatus.mockResolvedValue(status('warn', '80'))
+        repository.createManagedDelegation.mockResolvedValueOnce(null)
+        const result = await request()
+        expect(result.error?.code).not.toBe('projects/usage-budget-exceeded')
+      })
+
+      it('allows a delegation under a block-delegation budget', async () => {
+        usage.budgetStatus.mockResolvedValue(status('block-delegation', '10'))
+        repository.createManagedDelegation.mockResolvedValueOnce(null)
+        const result = await request()
+        expect(result.error?.code).not.toBe('projects/usage-budget-exceeded')
+      })
+
+      it('fails open when the budget lookup throws', async () => {
+        usage.budgetStatus.mockRejectedValue(new Error('boom'))
+        repository.createManagedDelegation.mockResolvedValueOnce(null)
+        const result = await request()
+        expect(result.error?.code).not.toBe('projects/usage-budget-exceeded')
+      })
+    })
+
+    it('passes the worker limit into the create transaction and maps the race to the limit error', async () => {
+      withPrefs(pref('delegation.maxConcurrentWorkers', 2))
+      repository.countOpenChildren.mockResolvedValue(1)
+      repository.createManagedDelegation.mockRejectedValueOnce(
+        new OpenChildLimitReachedError()
+      )
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+      })
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({ maxOpenChildren: 2 })
+      )
+      expect(result.error?.code).toBe('projects/delegation-limit-reached')
+      expect(result.error?.message).toBe(
+        'This delegation would exceed the project limit: 2 workers at once. Wait for a worker to finish or ask for a higher limit.'
+      )
+    })
+
+    it('leaves a harness-only target to the daemon instead of matching model rules against no model', async () => {
+      withPrefs(pref('delegation.models.allowed', [{ model: 'gpt-5.4' }]))
+      repository.createManagedDelegation.mockResolvedValueOnce(null)
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { harness: 'codex' },
+      })
+      expect(result.error?.code).not.toBe('projects/model-not-allowed')
+      expect(aiCatalog.resolveCatalogModel).not.toHaveBeenCalled()
+      expect(repository.createManagedDelegation).toHaveBeenCalled()
+    })
+
+    it('does not check a profile-only target on the server', async () => {
+      withPrefs(pref('delegation.models.allowed', [{ harness: 'nobody' }]))
+      repository.createManagedDelegation.mockResolvedValueOnce(null)
+      await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Do something',
+        target: { profile: 'fast-check' },
+      })
+      expect(aiCatalog.resolveCatalogModel).not.toHaveBeenCalled()
+      expect(repository.createManagedDelegation).toHaveBeenCalled()
     })
   })
 })

@@ -118,6 +118,24 @@
       "import": "./dist/preferences/index.js",
       "default": "./dist/preferences/index.js"
     },
+    "./reviews": {
+      "projects-source": "./src/reviews.ts",
+      "types": "./dist/reviews.d.ts",
+      "import": "./dist/reviews.js",
+      "default": "./dist/reviews.js"
+    },
+    "./planning-folder": {
+      "projects-source": "./src/planning-folder.ts",
+      "types": "./dist/planning-folder.d.ts",
+      "import": "./dist/planning-folder.js",
+      "default": "./dist/planning-folder.js"
+    },
+    "./agent-features": {
+      "projects-source": "./src/agent-features.ts",
+      "types": "./dist/agent-features.d.ts",
+      "import": "./dist/agent-features.js",
+      "default": "./dist/agent-features.js"
+    },
     "./document-quality": {
       "projects-source": "./src/document-quality.ts",
       "types": "./dist/document-quality.d.ts",
@@ -160,6 +178,18 @@
       "import": "./dist/contracts.js",
       "default": "./dist/contracts.js"
     },
+    "./decision-mentions": {
+      "projects-source": "./src/decision-mentions.ts",
+      "types": "./dist/decision-mentions.d.ts",
+      "import": "./dist/decision-mentions.js",
+      "default": "./dist/decision-mentions.js"
+    },
+    "./finding-mentions": {
+      "projects-source": "./src/finding-mentions.ts",
+      "types": "./dist/finding-mentions.d.ts",
+      "import": "./dist/finding-mentions.js",
+      "default": "./dist/finding-mentions.js"
+    },
     "./delegations": {
       "projects-source": "./src/delegations.ts",
       "types": "./dist/delegations.d.ts",
@@ -171,6 +201,12 @@
       "types": "./dist/route-health.d.ts",
       "import": "./dist/route-health.js",
       "default": "./dist/route-health.js"
+    },
+    "./delegation-policy": {
+      "projects-source": "./src/delegation-policy.ts",
+      "types": "./dist/delegation-policy.d.ts",
+      "import": "./dist/delegation-policy.js",
+      "default": "./dist/delegation-policy.js"
     },
     "./notices": {
       "projects-source": "./src/notices.ts",
@@ -498,6 +534,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json"
   },
   "dependencies": {
+    "yaml": "2.9.1",
     "zod": "4.4.3"
   },
   "devDependencies": {

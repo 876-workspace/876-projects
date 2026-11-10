@@ -2,7 +2,9 @@ import type {
   ExecutionReport,
   ExecutionReportSummary,
   ExecutionReportKind,
+  BriefKind,
 } from '@876/projects/contracts'
+import { evaluateReport, type ReportFinding } from '@876/projects/guidance'
 import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -24,6 +26,11 @@ import type {
   ListExecutionReportsQuery,
 } from './delivery.schemas.js'
 import { produceChildReportNotice } from './delivery.notice-service.js'
+import { getLogger } from '../../platform/logger.js'
+import { runMachineScan } from '../reviews/index.js'
+import { getAttribution } from './delivery.attribution.js'
+
+const log = getLogger('delivery-report-service')
 
 export function defaultReportKind(role: string): ExecutionReportKind {
   switch (role) {
@@ -39,6 +46,18 @@ export function defaultReportKind(role: string): ExecutionReportKind {
       return 'verification'
     default:
       return 'general'
+  }
+}
+
+function evaluateReportFindings(
+  bodyMarkdown: string,
+  kind: string
+): ReportFinding[] {
+  if (kind === 'recovery') return []
+  try {
+    return evaluateReport(bodyMarkdown, kind as BriefKind)
+  } catch {
+    return []
   }
 }
 
@@ -165,11 +184,12 @@ export async function createExecutionReport(
   }
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
+  let kind: ExecutionReportKind | undefined
   const result = await repository.withReportWrite(
     tenant.data.id,
     executionId,
     async (store) => {
-      const kind =
+      kind =
         body.kind ??
         (store.briefKind
           ? briefKindSchema.parse(store.briefKind)
@@ -193,7 +213,16 @@ export async function createExecutionReport(
         if (existing)
           return sameSubmission(existing, body, kind) ||
             (existing.kind === 'recovery' && kind === 'recovery')
-            ? { data: serializeExecutionReport(existing), error: null }
+            ? {
+                data: {
+                  ...serializeExecutionReport(existing),
+                  findings: evaluateReportFindings(
+                    existing.bodyMarkdown,
+                    existing.kind
+                  ),
+                },
+                error: null,
+              }
             : {
                 data: null,
                 error: getError('projects/execution-report-source-conflict'),
@@ -211,7 +240,16 @@ export async function createExecutionReport(
       const legacy = await preserveLegacyExecutionReport(store)
       if (body.sourceRef && legacy?.sourceRef === body.sourceRef) {
         return sameSubmission(legacy, body, kind)
-          ? { data: serializeExecutionReport(legacy), error: null }
+          ? {
+              data: {
+                ...serializeExecutionReport(legacy),
+                findings: evaluateReportFindings(
+                  legacy.bodyMarkdown,
+                  legacy.kind
+                ),
+              },
+              error: null,
+            }
           : {
               data: null,
               error: getError('projects/execution-report-source-conflict'),
@@ -292,7 +330,13 @@ export async function createExecutionReport(
           txClient: store.txClient,
         })
       }
-      return { data: serializeExecutionReport(row), error: null }
+      return {
+        data: {
+          ...serializeExecutionReport(row),
+          findings: evaluateReportFindings(body.bodyMarkdown, kind!),
+        },
+        error: null,
+      }
     }
   )
   return (
@@ -349,7 +393,13 @@ export async function finalizeExecutionReport(
           (body.bodyMarkdown === undefined ||
             row.bodyMarkdown === body.bodyMarkdown)
         return identical
-          ? { data: serializeExecutionReport(row), error: null }
+          ? {
+              data: {
+                ...serializeExecutionReport(row),
+                findings: evaluateReportFindings(row.bodyMarkdown, row.kind),
+              },
+              error: null,
+            }
           : { data: null, error: getError('projects/execution-report-final') }
       }
       if (row.status !== 'partial')
@@ -378,9 +428,32 @@ export async function finalizeExecutionReport(
         metadata: { sequence: final.sequence, result: final.result },
         occurredAt: timestamp,
       })
-      return { data: serializeExecutionReport(final), error: null }
+      return {
+        data: {
+          ...serializeExecutionReport(final),
+          findings: evaluateReportFindings(final.bodyMarkdown, final.kind),
+        },
+        error: null,
+      }
     }
   )
+  if (result?.data) {
+    void runMachineScan(organizationId, existing.executionId)
+      .then((scan) => {
+        if (scan.error !== null) {
+          log.warn(
+            { executionId: existing.executionId, error: scan.error },
+            'machine scan after report finalize failed'
+          )
+        }
+      })
+      .catch((error: unknown) => {
+        log.warn(
+          { executionId: existing.executionId, err: error },
+          'machine scan after report finalize threw'
+        )
+      })
+  }
   return (
     result ?? {
       data: null,
@@ -474,6 +547,69 @@ export async function listReportsByRun(
       items: rows.slice(0, limit).map(serializeExecutionReport),
       hasMore: rows.length > limit,
       totalCount: null,
+    },
+    error: null,
+  }
+}
+
+export type MachineScanFacts = {
+  executionId: string
+  briefId: string | null
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  verifications: Array<{
+    id: string
+    name: string
+    kind: string
+    status: string
+    summary: string
+  }>
+  changedPaths: string[]
+}
+
+/**
+ * Recorded facts for one Execution: its verifications (those tied to the
+ * Execution, or to its Brief and Run when they name no Execution), the Brief's
+ * scope globs and the paths its recorded change touched.
+ */
+export async function readMachineScanFacts(
+  organizationId: string,
+  executionId: string
+): Promise<ServiceResult<MachineScanFacts>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return tenant
+  const execution = await delivery.retrieveExecution(
+    tenant.data.id,
+    executionId
+  )
+  if (!execution)
+    return { data: null, error: getError('projects/execution-not-found') }
+  const brief = execution.briefId
+    ? await delivery.retrieveBrief(tenant.data.id, execution.briefId)
+    : null
+  const checks = await delivery.listChecksByRun(tenant.data.id, execution.runId)
+  const attribution = await getAttribution(organizationId, { executionId })
+  if (attribution.error !== null) return attribution
+  return {
+    data: {
+      executionId: execution.id,
+      briefId: execution.briefId ?? null,
+      scopePaths: brief?.scopePaths ?? [],
+      forbiddenPaths: brief?.forbiddenPaths ?? [],
+      verifications: checks
+        .filter((check) =>
+          check.executionId
+            ? check.executionId === execution.id
+            : (check.briefId ?? null) === (execution.briefId ?? null)
+        )
+        .map((check) => ({
+          id: check.id,
+          name: check.name,
+          kind: check.kind,
+          status: check.status,
+          summary: check.summary,
+        })),
+      changedPaths: attribution.data.paths.map((p) => p.path),
     },
     error: null,
   }

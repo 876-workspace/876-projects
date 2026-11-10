@@ -54,9 +54,19 @@ export type DaemonApi = {
     signal: AbortSignal
   ): Promise<DaemonCommand[] | null>
   ackCommand?(commandId: string): Promise<boolean>
+  preferences?(
+    projectId: string,
+    keys: string[]
+  ): Promise<Array<{ key: string; value: unknown }> | null>
+  /** The effective `usage.tracking` for the person running the daemon; false when unknown. */
+  usageTrackingEnabled?(projectId: string): Promise<boolean>
 }
 
-export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
+/** `userId` is the person this daemon runs for; their personal setting applies. */
+export function createDaemonApi(
+  http: DaemonHttpApi,
+  userId: string | null = null
+): DaemonApi {
   const read = () => AbortSignal.timeout(READ_TIMEOUT_MS)
   return {
     async session(executionId) {
@@ -104,15 +114,51 @@ export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
       )
       return !result.error
     },
+    async preferences(projectId, keys) {
+      const query = `projectId=${encodeURIComponent(projectId)}&keys=${encodeURIComponent(keys.join(','))}`
+      const result = await http.get<Array<{ key: string; value: unknown }>>(
+        `/preferences?${query}`,
+        read()
+      )
+      return result.data ?? null
+    },
+    async usageTrackingEnabled(projectId) {
+      // Without a person the user-scope value cannot be resolved: fail closed.
+      if (!userId) return false
+      const query = `projectId=${encodeURIComponent(projectId)}&userId=${encodeURIComponent(userId)}&keys=usage.tracking`
+      const result = await http.get<Array<{ key: string; value: unknown }>>(
+        `/preferences?${query}`,
+        read()
+      )
+      if (result.error || !result.data) return false
+      const match = result.data.find((p) => p.key === 'usage.tracking')
+      return match ? match.value === 'on' : false
+    },
     async deliver(op) {
-      const path =
-        op.kind === 'bind'
-          ? DAEMON_ENDPOINTS.bind(op.executionId)
-          : op.kind === 'runtime-update'
-            ? DAEMON_ENDPOINTS.runtimeUpdate(op.executionId)
-            : op.kind === 'report'
-              ? DAEMON_ENDPOINTS.report(op.executionId)
-              : DAEMON_ENDPOINTS.endSession(op.executionId)
+      let path: string
+      switch (op.kind) {
+        case 'bind':
+          path = DAEMON_ENDPOINTS.bind(op.executionId)
+          break
+        case 'runtime-update':
+          path = DAEMON_ENDPOINTS.runtimeUpdate(op.executionId)
+          break
+        case 'report':
+          path = DAEMON_ENDPOINTS.report(op.executionId)
+          break
+        case 'end-session':
+          path = DAEMON_ENDPOINTS.endSession(op.executionId)
+          break
+        case 'changes':
+          path = DAEMON_ENDPOINTS.changes(op.executionId)
+          break
+        case 'usage':
+          path = DAEMON_ENDPOINTS.usage(op.executionId)
+          break
+        case 'limits':
+          path = DAEMON_ENDPOINTS.limits()
+          break
+      }
       const result = await http.post<{ id?: string }>(
         path,
         op.body,
@@ -137,6 +183,7 @@ export function createDaemonApi(http: DaemonHttpApi): DaemonApi {
 export type DaemonCredentials = {
   baseUrl: string
   organizationId: string
+  userId: string | null
   credential: ServiceCredential
 }
 
@@ -149,6 +196,7 @@ export async function resolveDaemonCredentials(
     return {
       baseUrl: stored.projectsApiUrl,
       organizationId: stored.organizationId,
+      userId: stored.userId || null,
       credential: createProjectsServiceCredential({
         secretKey: stored.apiKey,
         baseUrl: stored.projectsApiUrl,
@@ -160,6 +208,7 @@ export async function resolveDaemonCredentials(
   return {
     baseUrl: connect.session.projectsApiUrl ?? connect.session.origin,
     organizationId,
+    userId: connect.session.userId ?? null,
     credential: createConnectServiceCredential(() =>
       readConnectAccessToken(homeDir).then((read) => read?.accessToken ?? null)
     ),
@@ -170,5 +219,7 @@ export async function resolveDaemonApi(
   homeDir: string
 ): Promise<DaemonApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
-  return credentials ? createDaemonApi(createDaemonHttpApi(credentials)) : null
+  return credentials
+    ? createDaemonApi(createDaemonHttpApi(credentials), credentials.userId)
+    : null
 }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../db/index.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import {
   preferenceValueSchema,
   type PreferenceScopeType,
@@ -18,59 +19,139 @@ function toValue(
 
 export async function listValues(
   organizationId: string,
-  keys?: readonly string[]
+  keys?: readonly string[],
+  scope: { excludeUserIdsOtherThan?: string | null } = {}
 ) {
   const rows = await prisma.preferenceValue.findMany({
     where: { organizationId, ...(keys ? { key: { in: [...keys] } } : {}) },
     orderBy: [{ key: 'asc' }, { scopeType: 'asc' }, { scopeId: 'asc' }],
   })
-  return rows.map(toValue)
+  const { excludeUserIdsOtherThan } = scope
+  return rows
+    .filter(
+      (row) =>
+        excludeUserIdsOtherThan === undefined ||
+        row.scopeType !== 'user' ||
+        row.scopeId === excludeUserIdsOtherThan
+    )
+    .map(toValue)
 }
 
-export async function upsertValue(input: {
+type Identity = {
   organizationId: string
   key: string
   scopeType: PreferenceScopeType
   scopeId: string
-  value: unknown
-  locked: boolean
-  updatedBy: string | null
-}) {
-  const now = BigInt(Math.floor(Date.now() / 1000))
-  const { value, ...identity } = input
-  const where = {
+}
+type Actor = { actorUserId: string | null; actorAppId: string | null }
+type Conflict = { conflict: true; revision: number }
+
+const uniqueKey = (input: Identity) => ({
+  organizationId_key_scopeType_scopeId: {
     organizationId: input.organizationId,
     key: input.key,
     scopeType: input.scopeType,
     scopeId: input.scopeId,
-  }
-  const row = await prisma.preferenceValue.upsert({
-    where: { organizationId_key_scopeType_scopeId: where },
-    create: {
-      id: `pref_${randomUUID()}`,
-      ...identity,
-      value: value as never,
-      createdAt: now,
-      updatedAt: now,
-    },
-    update: {
-      value: value as never,
-      locked: input.locked,
-      updatedBy: input.updatedBy,
-      updatedAt: now,
-    },
+  },
+})
+
+export async function upsertValue(
+  input: Identity &
+    Actor & {
+      value: unknown
+      locked: boolean
+      updatedBy: string | null
+      expectedRevision?: number
+    }
+): Promise<Conflict | { conflict: false; value: PreferenceValue }> {
+  const now = BigInt(Math.floor(Date.now() / 1000))
+  const { value, expectedRevision, actorUserId, actorAppId, ...identity } =
+    input
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.preferenceValue.findUnique({
+      where: uniqueKey(input),
+    })
+    if (
+      expectedRevision !== undefined &&
+      (existing?.revision ?? 0) !== expectedRevision
+    )
+      return { conflict: true as const, revision: existing?.revision ?? 0 }
+    const row = existing
+      ? await tx.preferenceValue.update({
+          where: uniqueKey(input),
+          data: {
+            value: value as never,
+            locked: input.locked,
+            updatedBy: input.updatedBy,
+            updatedAt: now,
+            revision: { increment: 1 },
+          },
+        })
+      : await tx.preferenceValue.create({
+          data: {
+            id: `pref_${randomUUID()}`,
+            ...identity,
+            value: value as never,
+            revision: 1,
+            createdAt: now,
+            updatedAt: now,
+          },
+        })
+    await tx.preferenceAudit.create({
+      data: {
+        id: `prefaud_${randomUUID()}`,
+        organizationId: input.organizationId,
+        key: input.key,
+        scopeType: input.scopeType,
+        scopeId: input.scopeId,
+        action: 'set',
+        previousValue: (existing?.value ?? Prisma.DbNull) as never,
+        value: value as never,
+        locked: input.locked,
+        revision: row.revision,
+        actorUserId,
+        actorAppId,
+        createdAt: now,
+      },
+    })
+    return { conflict: false as const, value: toValue(row) }
   })
-  return toValue(row)
 }
 
-export async function removeValue(input: {
-  organizationId: string
-  key: string
-  scopeType: PreferenceScopeType
-  scopeId: string
-}) {
-  const { count } = await prisma.preferenceValue.deleteMany({ where: input })
-  return count > 0
+export async function removeValue(
+  input: Identity & Actor & { expectedRevision?: number }
+): Promise<Conflict | { conflict: false; cleared: boolean }> {
+  const now = BigInt(Math.floor(Date.now() / 1000))
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.preferenceValue.findUnique({
+      where: uniqueKey(input),
+    })
+    if (
+      input.expectedRevision !== undefined &&
+      (existing?.revision ?? 0) !== input.expectedRevision
+    )
+      return { conflict: true as const, revision: existing?.revision ?? 0 }
+    if (!existing) return { conflict: false as const, cleared: false }
+    await tx.preferenceValue.delete({ where: uniqueKey(input) })
+    await tx.preferenceAudit.create({
+      data: {
+        id: `prefaud_${randomUUID()}`,
+        organizationId: input.organizationId,
+        key: input.key,
+        scopeType: input.scopeType,
+        scopeId: input.scopeId,
+        action: 'clear',
+        previousValue: existing.value as never,
+        value: Prisma.DbNull,
+        locked: existing.locked,
+        revision: existing.revision,
+        actorUserId: input.actorUserId,
+        actorAppId: input.actorAppId,
+        createdAt: now,
+      },
+    })
+    return { conflict: false as const, cleared: true }
+  })
 }
 
 /** The project's lead team (`role = 'lead'`) within the tenant, if any. */

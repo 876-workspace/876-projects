@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { PREFERENCE_CATALOG, modelSelectorSchema } from './catalog.js'
+
+describe('PREFERENCE_CATALOG', () => {
+  it('keys are unique', () => {
+    const keys = PREFERENCE_CATALOG.map((d) => d.key)
+    const unique = new Set(keys)
+    expect(unique.size).toBe(keys.length)
+  })
+
+  it('every default parses with its schema', () => {
+    for (const def of PREFERENCE_CATALOG) {
+      const parsed = def.schema.safeParse(def.default)
+      expect(parsed.success, `default for ${def.key} failed validation`).toBe(
+        true
+      )
+    }
+  })
+
+  it('every agentVisible definition has agentLabel and display, and display(default) returns a non-empty string', () => {
+    for (const def of PREFERENCE_CATALOG) {
+      if (def.agentVisible) {
+        expect(def.agentLabel, `${def.key} missing agentLabel`).toBeDefined()
+        expect(typeof def.agentLabel).toBe('string')
+        expect(def.agentLabel!.length).toBeGreaterThan(0)
+        expect(def.display, `${def.key} missing display`).toBeDefined()
+        expect(typeof def.display).toBe('function')
+        const displayed = def.display!(def.default)
+        expect(typeof displayed).toBe('string')
+        expect(displayed.length).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('keys equal the exact ordered list', () => {
+    const expected = [
+      'planning.repoStorage',
+      'planning.repoFolder',
+      'planning.recordsIn876',
+      'planning.phaseNumbering',
+      'planning.useGoals',
+      'planning.useCycles',
+      'planning.useMilestones',
+      'writing.style',
+      'plans.detailLevel',
+      'briefs.detailLevel',
+      'briefs.requireGoal',
+      'reports.style',
+      'delegation.models.allowed',
+      'delegation.models.denied',
+      'delegation.briefSizeLimits',
+      'delegation.maxDepth',
+      'delegation.maxConcurrentWorkers',
+      'delegation.autoFallback',
+      'usage.tracking',
+      'usage.caution',
+      'usage.budget',
+      'liveView.include',
+      'agents.feature.codex-goals',
+      'agents.feature.codex-goals.personal',
+      'agents.feature.claude-workflow',
+      'agents.feature.claude-workflow.personal',
+      'agents.feature.claude-cloud-review',
+      'agents.feature.claude-cloud-review.personal',
+    ]
+    expect(PREFERENCE_CATALOG.map((d) => d.key)).toEqual(expected)
+  })
+
+  it('modelSelectorSchema rejects {}', () => {
+    const parsed = modelSelectorSchema.safeParse({})
+    expect(parsed.success).toBe(false)
+  })
+
+  it('planning.repoFolder rejects /abs and a/../b', () => {
+    const repoFolderDef = PREFERENCE_CATALOG.find(
+      (d) => d.key === 'planning.repoFolder'
+    )
+    expect(repoFolderDef).toBeDefined()
+    expect(repoFolderDef!.schema.safeParse('/abs').success).toBe(false)
+    expect(repoFolderDef!.schema.safeParse('a/../b').success).toBe(false)
+    expect(repoFolderDef!.schema.safeParse('plans').success).toBe(true)
+    expect(repoFolderDef!.schema.safeParse('deep/nested/plans').success).toBe(
+      true
+    )
+  })
+
+  it('no description, label or agentLabel contains trigger words', () => {
+    const forbidden = ['ultra' + 'code', 'ultra' + 'think']
+    for (const def of PREFERENCE_CATALOG) {
+      for (const word of forbidden) {
+        expect(def.description.toLowerCase()).not.toContain(word)
+        expect(def.label.toLowerCase()).not.toContain(word)
+        if (def.agentLabel) {
+          expect(def.agentLabel.toLowerCase()).not.toContain(word)
+        }
+      }
+    }
+  })
+})

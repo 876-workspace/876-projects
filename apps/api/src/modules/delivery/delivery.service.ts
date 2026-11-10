@@ -417,7 +417,11 @@ export async function listRuns(
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const issue = await resolveIssue(organizationId, issueRef)
   if (!issue) return { data: null, error: getError('projects/issue-not-found') }
-  const rows = await repository.listRunsByIssue(resolved.data.id, issue.id, limit)
+  const rows = await repository.listRunsByIssue(
+    resolved.data.id,
+    issue.id,
+    limit
+  )
   const milestones = await readRunMilestones(
     resolved.data.id,
     rows.map((row) => row.id)
@@ -452,6 +456,9 @@ export async function createRun(
   issueRef: string,
   body: CreateRunBody
 ): Promise<ServiceResult<CreateRunResult>> {
+  if (!body.title?.trim() || /^run\s*#?\s*\d+$/i.test(body.title.trim())) {
+    return { data: null, error: getError('projects/run-title-required') }
+  }
   const resolved = await resolveEnabledTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const issue = await resolveIssue(organizationId, issueRef)
@@ -648,6 +655,12 @@ export async function updateRun(
   runId: string,
   body: UpdateRunBody
 ): Promise<ServiceResult<SerializedRun>> {
+  if (
+    body.title !== undefined &&
+    (!body.title.trim() || /^run\s*#?\s*\d+$/i.test(body.title.trim()))
+  ) {
+    return { data: null, error: getError('projects/run-title-required') }
+  }
   if (
     body.declaredWait &&
     (body.declaredWait.expectedUntil <= nowUnixSeconds() ||

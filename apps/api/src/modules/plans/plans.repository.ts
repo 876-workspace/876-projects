@@ -100,7 +100,8 @@ export async function createPlan(
   projectId: string,
   input: z.output<typeof planCreateSchema> & ResolvedPlanContent,
   timestamp: bigint,
-  captureId?: string
+  captureId?: string,
+  sourceRef: string | null = null
 ) {
   return prisma.$transaction(async (tx) => {
     if (input.associations.some((link) => link.relation === 'primary_plan'))
@@ -186,7 +187,7 @@ export async function createPlan(
         summary: input.summary ?? null,
         kind: input.kind,
         status: input.status,
-        sourceRef: null,
+        sourceRef,
         currentRevisionId: revisionId,
         createdAt: timestamp,
         updatedAt: timestamp,

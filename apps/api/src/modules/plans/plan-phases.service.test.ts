@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   validateExecutionAuthor: vi.fn(),
   repo: {
     listPhases: vi.fn(),
+    countBriefsByPhase: vi.fn(),
     retrievePhase: vi.fn(),
     maxPhaseNumber: vi.fn(),
     phaseNumberExists: vi.fn(),
@@ -64,6 +65,7 @@ beforeEach(() => {
   mocks.resolveProject.mockResolvedValue({ id: 'prj_1' })
   mocks.resolvePlanId.mockResolvedValue({ plan: { id: 'plan_1' } })
   mocks.validateExecutionAuthor.mockResolvedValue(null)
+  mocks.repo.countBriefsByPhase.mockResolvedValue(new Map())
   mocks.repo.issueIdsInProject.mockImplementation(
     async (_t: string, _p: string, ids: string[]) => new Set(ids)
   )
@@ -238,5 +240,36 @@ describe('phase notes', () => {
         .sort()
     expect(noteOps(service)).toEqual(['addNote', 'listNotes', 'serializeNote'])
     expect(noteOps(actual)).toEqual(['createNote', 'listNotes'])
+  })
+})
+
+describe('phase progress', () => {
+  it('computes progress counts for a phase with completed, failed, running and superseded Briefs', async () => {
+    mocks.repo.listPhases.mockResolvedValue([phaseRow({ id: 'pphase_1' })])
+    mocks.repo.countBriefsByPhase.mockResolvedValue(
+      new Map([
+        [
+          'pphase_1',
+          [
+            { status: 'completed', count: 1 },
+            { status: 'failed', count: 1 },
+            { status: 'running', count: 1 },
+            { status: 'superseded', count: 1 },
+          ],
+        ],
+      ])
+    )
+
+    const result = await service.listPhases('org', 'prj_1', 'plan_1')
+    expect(result.error).toBeNull()
+    expect(mocks.repo.countBriefsByPhase).toHaveBeenCalledWith('ten_1', [
+      'pphase_1',
+    ])
+    expect(result.data?.[0]?.progress).toEqual({
+      briefs: 4,
+      completed: 1,
+      failed: 1,
+      open: 1,
+    })
   })
 })

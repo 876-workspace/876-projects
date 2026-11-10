@@ -94,6 +94,7 @@ export const delegationStatusSchema = z.object({
   latestTerminalReason: z.string().optional(),
   hasPendingQuestion: z.boolean(),
   waitTimedOut: z.boolean().optional(),
+  goal: z.enum(['created', 'missing', 'unknown']).optional(),
 })
 export type DelegationStatus = z.infer<typeof delegationStatusSchema>
 
@@ -375,6 +376,22 @@ function resolveProfile(
   return undefined
 }
 
+function resolveGoal(
+  binding: DelegationStatusBindingInput | null
+): 'created' | 'missing' | 'unknown' | undefined {
+  if (
+    binding?.metadata &&
+    typeof binding.metadata === 'object' &&
+    !Array.isArray(binding.metadata)
+  ) {
+    const goal = (binding.metadata as { goal?: unknown }).goal
+    if (goal === 'created' || goal === 'missing' || goal === 'unknown') {
+      return goal
+    }
+  }
+  return undefined
+}
+
 /**
  * Produces the canonical delegation status shape shared by the delegations API,
  * orchestration status, daemon supervisor, and MCP delegate tools.
@@ -412,6 +429,7 @@ export function toDelegationStatus(
   }
 
   const profile = resolveProfile(execution, resolvedBinding)
+  const goal = resolveGoal(resolvedBinding)
   const harness =
     resolvedBinding?.harness ??
     execution.harnessKey ??
@@ -468,6 +486,7 @@ export function toDelegationStatus(
     ...(isTerminal ? { latestTerminalStatus: status } : {}),
     ...(latestTerminalAt !== undefined ? { latestTerminalAt } : {}),
     ...(latestTerminalReason !== undefined ? { latestTerminalReason } : {}),
+    ...(goal !== undefined ? { goal } : {}),
     hasPendingQuestion,
   }
 }

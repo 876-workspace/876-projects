@@ -2,6 +2,7 @@ import { projects } from '@/lib/clients/projects'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TracesToSection, type TraceLinkItem } from './traces-to-section.js'
+import { runLabel } from '@/features/delivery/lib/run-label'
 
 export async function IssueTracesToData({
   orgId,
@@ -53,7 +54,10 @@ export async function IssueTracesToData({
     items.push({
       id: run.id,
       kind: 'run',
-      label: `Run #${run.number}`,
+      label: runLabel({
+        title: run.title,
+        number: run.number,
+      }),
       meta: run.status,
       href: `/runs/${encodeURIComponent(run.id)}`,
     })

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { resolvedPreferenceSchema } from './preferences.js'
 
 export const guidanceEnforcementSchema = z.enum([
   'mandatory',
@@ -22,6 +23,7 @@ export const guidanceKindSchema = z.enum([
   'rule',
   'guide',
   'harness-guide',
+  'model-guide',
   'reference',
   'template',
   'preference',
@@ -34,6 +36,13 @@ export const guidanceApplicabilitySchema = z
     roles: z.array(z.string()).default([]),
     executionPatterns: z.array(z.string()).default([]),
     harnesses: z.array(z.string()).default([]),
+    // Model guides (kind model-guide, Cloud only), broad to specific:
+    // developer organization keys (anthropic, google), model families (a
+    // trailing * matches by prefix, e.g. gemini-*), canonical model keys.
+    // Ignored for every other kind.
+    modelDevelopers: z.array(z.string().min(1).max(100)).max(20).default([]),
+    modelFamilies: z.array(z.string().min(1).max(200)).max(50).default([]),
+    models: z.array(z.string().min(1).max(200)).max(50).default([]),
     recoveryOnly: z.boolean().default(false),
     paths: z.array(z.string().min(1).max(300)).max(50).default([]),
     // Troubleshooting guidance: attach only when the named tool failed and/or
@@ -79,7 +88,7 @@ export const guidanceArtifactInputObjectSchema = z
   .object({
     slug: z
       .string()
-      .regex(/^[a-z0-9-]+(?:\/[a-z0-9-]+)*$/)
+      .regex(/^[a-z0-9._-]+(?:\/[a-z0-9._-]+)*$/)
       .max(160),
     name: z.string().min(1).max(200),
     description: z.string().max(1000),
@@ -156,6 +165,9 @@ const guidanceResponseApplicabilitySchema = z
     roles: z.array(z.string()).default([]),
     executionPatterns: z.array(z.string()).default([]),
     harnesses: z.array(z.string()).default([]),
+    modelDevelopers: z.array(z.string()).default([]),
+    modelFamilies: z.array(z.string()).default([]),
+    models: z.array(z.string()).default([]),
     recoveryOnly: z.boolean().default(false),
     paths: z.array(z.string()).default([]),
     tools: z.array(z.string()).default([]),
@@ -237,6 +249,28 @@ export const guidanceResolveInputSchema = z
       .boolean()
       .default(false)
       .describe('True at resume, takeover or degraded tracking recovery.'),
+    model: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe(
+        'Your model identifier when no Execution is known, for example claude-sonnet-5-5; ignored when the Execution has a model.'
+      ),
+    targets: z
+      .array(
+        z
+          .object({
+            harness: z.string().min(1).max(100).optional(),
+            model: z.string().min(1).max(200).optional(),
+          })
+          .strict()
+      )
+      .max(10)
+      .optional()
+      .describe(
+        'Candidate workers you plan to delegate to; each gets its own resolved model and guidance in targets.'
+      ),
     channel: z
       .enum(['stable', 'canary'])
       .default('stable')
@@ -298,6 +332,7 @@ export const resolvedGuidanceSchema = z
     name: z.string(),
     description: z.string().default(''),
     kind: guidanceKindSchema,
+    modelMatch: z.enum(['developer', 'family', 'model']).optional(),
     guidanceId: z.string(),
     revisionId: z.string(),
     revision: z.number(),
@@ -314,6 +349,23 @@ export const resolvedGuidanceSchema = z
     fetchWith: z.literal('guidance_get'),
   })
   .loose()
+
+export const guidanceTargetResultSchema = z.object({
+  input: z.object({
+    harness: z.string().optional(),
+    model: z.string().optional(),
+  }),
+  resolved: z
+    .object({
+      harnessKey: z.string().nullable(),
+      modelKey: z.string().nullable(),
+      modelFamily: z.string().nullable(),
+    })
+    .nullable(),
+  guidance: z.array(resolvedGuidanceSchema),
+})
+export type GuidanceTargetResult = z.infer<typeof guidanceTargetResultSchema>
+
 export const guidanceResolveResultSchema = z
   .object({
     compliance: z
@@ -337,6 +389,9 @@ export const guidanceResolveResultSchema = z
     warnings: z.array(
       z.object({ code: z.string(), message: z.string() }).loose()
     ),
+    /** Agent-visible settings for the resolved project (plan §9). */
+    preferences: z.array(resolvedPreferenceSchema).default([]),
+    targets: z.array(guidanceTargetResultSchema).default([]),
   })
   .loose()
 export type GuidanceArtifact = z.infer<typeof guidanceArtifactSchema>
@@ -366,3 +421,48 @@ export const GUIDANCE_PERMISSIONS = [
   'guidance.publish',
 ] as const
 export type GuidancePermission = (typeof GUIDANCE_PERMISSIONS)[number]
+
+export const instructionArchiveFileSchema = z
+  .object({
+    path: z.string().min(1).max(1024),
+    content: z.string().max(131072),
+  })
+  .strict()
+
+export const instructionArchiveInputSchema = z
+  .object({
+    repositoryId: z.string().min(1).optional(),
+    remoteUrl: z.string().min(1).max(2000).optional(),
+    revision: z.string().min(7).max(64),
+    files: z.array(instructionArchiveFileSchema).max(300),
+  })
+  .strict()
+
+export const instructionArchiveSkippedSchema = z
+  .object({
+    path: z.string(),
+    reason: z.string(),
+  })
+  .loose()
+
+export const instructionArchiveResultSchema = z
+  .object({
+    archived: z.number().int().nonnegative(),
+    updated: z.number().int().nonnegative(),
+    unchanged: z.number().int().nonnegative(),
+    skipped: z.array(instructionArchiveSkippedSchema),
+  })
+  .loose()
+
+export type InstructionArchiveFile = z.infer<
+  typeof instructionArchiveFileSchema
+>
+export type InstructionArchiveInput = z.infer<
+  typeof instructionArchiveInputSchema
+>
+export type InstructionArchiveSkipped = z.infer<
+  typeof instructionArchiveSkippedSchema
+>
+export type InstructionArchiveResult = z.infer<
+  typeof instructionArchiveResultSchema
+>

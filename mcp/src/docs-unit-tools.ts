@@ -41,6 +41,24 @@ export function formatDocsCheck(data: CheckData): string {
       ([kind]) => templateKinds.size === 0 || templateKinds.has(kind as never)
     )
     .map(([, text]) => text)
+  const decisionLines: string[] = []
+  for (const entry of data.decisions ?? []) {
+    if (entry.decisions && entry.decisions.length > 0) {
+      const labels = entry.decisions.map((d) => {
+        const idPart =
+          d.displayId !== null && d.displayId !== undefined ? d.displayId : d.id
+        const prefix = d.planKey ? `${d.planKey}/${idPart}` : idPart
+        return `${prefix} ${d.title} [${d.status}]`
+      })
+      decisionLines.push(`Decisions for ${entry.path}: ${labels.join(', ')}`)
+    }
+  }
+  const staleLines: string[] = []
+  for (const stale of data.staleFromDecisions ?? []) {
+    staleLines.push(
+      `Possibly stale because a Decision changed: ${stale.title} (${stale.pageId}). Review it against ${stale.labels.join(', ')}.`
+    )
+  }
   return [
     header,
     ...open.map(
@@ -49,6 +67,8 @@ export function formatDocsCheck(data: CheckData): string {
     ),
     ...data.rejected.map((r) => `rejected ${r.path}: ${r.message}`),
     ...templates,
+    ...decisionLines,
+    ...staleLines,
   ].join('\n')
 }
 

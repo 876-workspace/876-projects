@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+
 import type {
   DaemonEvent,
   DaemonPaths,
@@ -22,11 +26,23 @@ import {
   captureBaseline,
   changesSince,
   checkScope,
+  remoteUrl,
   type Changes,
   type ScopeCheck,
 } from './baseline.js'
 import { classifyExit, type ExitClassification } from './classify.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
+import { identifySession } from './resume.js'
+import { findTranscript } from './session-artifacts.js'
+import {
+  accountRef,
+  buildFingerprint,
+  readClaudeSession,
+  readCodexAccountId,
+  readCodexRollout,
+  type HistoryUsageObservation,
+  type LimitInput,
+} from './usage-readers.js'
 import type { Journal } from './journal.js'
 import type { Delivery, Outbox, QueuedOp } from './outbox.js'
 import {
@@ -129,6 +145,16 @@ export class Engine {
   private readonly pollingStartup = new Map<string, number>()
   private readonly consumed = new Map<string, number>()
   private readonly finalizing = new Set<string>()
+  private heartbeatTicks = 0
+  /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
+  private readonly usageCaptures = new Map<
+    string,
+    {
+      running: Promise<void> | null
+      transcriptPath: string | null
+      posted: number
+    }
+  >()
   private readonly queuedReason = new Map<string, string>()
   private waiters: Waiter[] = []
   private routeEvents: DaemonEvent[] = []
@@ -182,7 +208,12 @@ export class Engine {
     every(timing.pollMs, () => this.poll())
     every(timing.scanMs, () => this.scan())
     every(timing.heartbeatMs, () =>
-      queueHeartbeats(this.entries(), this.options.outbox)
+      queueHeartbeats(
+        this.entries(),
+        this.options.outbox,
+        (entry) => this.scheduleUsageCapture(entry),
+        ++this.heartbeatTicks
+      )
     )
     every(timing.admissionMs, () => this.admitQueued())
     every(1000, () => this.options.outbox.flush())
@@ -324,6 +355,7 @@ export class Engine {
         after: params.after ?? [],
         minMemoryMb: params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
         profile: params.profile ?? null,
+        goalRequested: params.goalRequested ?? false,
       },
       deadlineAt: null,
       startupUnconfirmed: false,
@@ -642,6 +674,21 @@ export class Engine {
     })
     let reportId = workerReport?.id ?? null
     if (executionId) {
+      if (changes && entry.baseline) {
+        await outbox.enqueue(`changes:${executionId}`, executionId, {
+          kind: 'changes',
+          body: {
+            ...(await remoteUrl(entry.baseline.root).then((url) =>
+              url ? { remoteUrl: url } : {}
+            )),
+            baseRevision: entry.baseline.head,
+            truncated: changes.paths.length > 2000,
+            paths: changes.paths
+              .slice(0, 2000)
+              .map((path) => ({ path, status: 'modified' })),
+          },
+        })
+      }
       if (owesReport && !workerReport) {
         const harness =
           (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
@@ -714,6 +761,10 @@ export class Engine {
           },
         })
       await outbox.flush()
+      // After the report and end of session, so a slow transcript never delays them.
+      await this.usageCaptureState(entry.id).running
+      await this.captureUsage(entry, session)
+      this.usageCaptures.delete(entry.id)
     }
     const seq = this.state.eventSeq + 1
     await this.record({
@@ -915,6 +966,136 @@ export class Engine {
       }
       this.waiters.push(waiter)
     })
+  }
+
+  private async isUsageTrackingEnabled(projectId: string): Promise<boolean> {
+    const api = this.options.api()
+    if (!api?.usageTrackingEnabled) return false
+    try {
+      return await api.usageTrackingEnabled(projectId)
+    } catch {
+      return false
+    }
+  }
+
+  /** Periodic capture runs beside the heartbeat loop, never inside it, one at a time per entry. */
+  private scheduleUsageCapture(entry: Entry): void {
+    const state = this.usageCaptureState(entry.id)
+    if (state.running) return
+    state.running = this.captureUsage(entry).finally(() => {
+      state.running = null
+    })
+  }
+
+  private usageCaptureState(entryId: string) {
+    let state = this.usageCaptures.get(entryId)
+    if (!state) {
+      state = { running: null, transcriptPath: null, posted: 0 }
+      this.usageCaptures.set(entryId, state)
+    }
+    return state
+  }
+
+  private async captureUsage(
+    entry: Entry,
+    existingSession?: AgentSession | null
+  ): Promise<void> {
+    const executionId = entry.executionId
+    if (!executionId) return
+    const state = this.usageCaptureState(entry.id)
+    try {
+      const api = this.options.api()
+      const session =
+        existingSession ?? (await api?.session(executionId)) ?? null
+      if (!session?.projectId) return
+
+      const trackingOn = await this.isUsageTrackingEnabled(session.projectId)
+      if (!trackingOn) return
+
+      const identity = identifySession(entry)
+      if (!identity) return
+
+      const isCodex =
+        identity.harness === 'codex' || identity.harness === 'codex-cli'
+      const isClaude =
+        identity.harness === 'claude' || identity.harness === 'claude-code'
+      if (!isCodex && !isClaude) return
+
+      state.transcriptPath ??= await findTranscript(
+        this.options.homeDir,
+        identity.harness,
+        identity.nativeSessionId
+      )
+      const transcriptPath = state.transcriptPath
+      if (!transcriptPath) return
+
+      const content = await readFile(transcriptPath, 'utf8').catch(() => null)
+      if (!content) return
+
+      const fingerprint = buildFingerprint(
+        this.options.hostId,
+        identity.harness,
+        dirname(transcriptPath)
+      )
+
+      let observations: HistoryUsageObservation[] = []
+      let limits: LimitInput[] = []
+
+      if (isCodex) {
+        // Limits belong to an account; without a real account id they are not recorded.
+        const accountId = await readCodexAccountId(this.options.homeDir)
+        const parsed = readCodexRollout(content, {
+          sessionId: identity.nativeSessionId,
+          fallbackModel: session.identity.model.value ?? undefined,
+          hostId: this.options.hostId,
+          accountRef: accountId
+            ? accountRef(this.options.hostId, accountId)
+            : '',
+          fingerprint,
+          harnessKey: 'codex',
+        })
+        observations = parsed.observations
+        limits = accountId ? parsed.limits : []
+      } else if (isClaude) {
+        const parsed = readClaudeSession(content, {
+          sessionId: identity.nativeSessionId,
+          fingerprint,
+          harnessKey: 'claude-code',
+        })
+        observations = parsed.observations
+      }
+
+      // Only readings after the ones already posted are sent; the server also dedupes.
+      const fresh = observations.slice(state.posted)
+      if (fresh.length > 0) {
+        const lastEventId = fresh[fresh.length - 1]!.sourceEventId
+        const lastSha1 = createHash('sha1').update(lastEventId).digest('hex')
+        const chunks: HistoryUsageObservation[][] = []
+        for (let i = 0; i < fresh.length; i += 500) {
+          chunks.push(fresh.slice(i, i + 500))
+        }
+        const baseKey = `usage:${executionId}:${lastSha1}`
+        for (let k = 0; k < chunks.length; k++) {
+          const key = chunks.length > 1 ? `${baseKey}#${k + 1}` : baseKey
+          await this.options.outbox.enqueue(key, executionId, {
+            kind: 'usage',
+            body: { observations: chunks[k] },
+          })
+        }
+        state.posted = observations.length
+      }
+
+      if (limits.length > 0) {
+        const observedAt = limits[0]!.observedAt
+        const limitKey = `limits:${this.options.hostId}:${observedAt}`
+        await this.options.outbox.enqueue(limitKey, executionId, {
+          kind: 'limits',
+          body: { snapshots: limits },
+        })
+      }
+    } catch (error) {
+      this.options.log(`usage capture failed for ${entry.id}: ${String(error)}`)
+    }
   }
 }
 

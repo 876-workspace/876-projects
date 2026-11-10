@@ -81,6 +81,13 @@ import {
   briefSchema as briefPayloadSchema,
   runContextSchema as runContextPayloadSchema,
   decisionSchema as decisionPayloadSchema,
+  decisionReferenceSchema as decisionReferencePayloadSchema,
+  decisionHistorySchema as decisionHistoryPayloadSchema,
+  decisionImpactSchema as decisionImpactPayloadSchema,
+  decisionReferenceInputSchema,
+  decisionReferenceRemoveSchema,
+  decisionTargetTypeSchema,
+  decisionRelationSchema,
   runHandoffSchema as runHandoffPayloadSchema,
   runSchema as runPayloadSchema,
   issuePlanSchema as issuePlanPayloadSchema,
@@ -2215,7 +2222,14 @@ export const runsCreateSchema = z
         'Explicitly supersede an abandoned Run on this Issue; fresh runtime presence prevents supersession.'
       ),
     ref: deliveryRunRef('The issue ID or identifier that owns the run.'),
-    title: z.string().trim().min(1).max(300).describe('Run title.'),
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .describe(
+        'What the Run delivers, in plain words; shown wherever the Run appears.'
+      ),
     strategy: deliveryStatusField(
       deliveryRunStrategies,
       'Execution strategy for the run.'
@@ -3026,6 +3040,27 @@ export const briefsCreateSchema = z
       .optional()
       .describe('Suggested harness capability for dispatch.'),
     position: deliveryPositionField('Zero-based dispatch position.'),
+    size: z
+      .enum(['small', 'medium', 'large'])
+      .nullable()
+      .optional()
+      .describe(
+        'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+      ),
+    parentBriefId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('The larger Brief this Brief implements part of.'),
+    parentSections: z
+      .array(z.string().trim().min(1).max(200))
+      .max(20)
+      .optional()
+      .describe(
+        'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+      ),
     executionId: deliveryExecutionField,
   })
   .strict()
@@ -3071,6 +3106,27 @@ export const briefsUpdateSchema = z
       .optional()
       .describe('New recommended capability, or null to clear it.'),
     position: deliveryPositionField('New zero-based dispatch position.'),
+    size: z
+      .enum(['small', 'medium', 'large'])
+      .nullable()
+      .optional()
+      .describe(
+        'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+      ),
+    parentBriefId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('The larger Brief this Brief implements part of.'),
+    parentSections: z
+      .array(z.string().trim().min(1).max(200))
+      .max(20)
+      .optional()
+      .describe(
+        'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
+      ),
     executionId: deliveryExecutionField,
   })
   .strict()
@@ -3082,6 +3138,14 @@ export const briefsDeleteSchema = z
 export const briefContextSchema = z
   .object({
     brief: deliveryRunRef('Brief id from your prompt or PROJECTS_BRIEF_ID.'),
+    correction: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'The Correction you were asked to carry out, when your prompt names one next to the Brief. Without it you receive no correction context.'
+      ),
   })
   .strict()
 
@@ -3092,6 +3156,20 @@ const hasDecisionScope = (value: {
   phase?: string | null
 }) => Boolean(value.run || value.plan || value.phase)
 
+const listDecisionScopeMessage =
+  'Provide at least one of run, plan, phase or project.'
+const hasListDecisionScope = (value: {
+  run?: string
+  plan?: string | null
+  phase?: string | null
+  project?: string | null
+}) => Boolean(value.run || value.plan || value.phase || value.project)
+
+const decisionAlternativeItemSchema = z.object({
+  option: z.string().trim().min(1).max(500),
+  reason: z.string().trim().min(1).max(5000),
+})
+
 export const decisionsListSchema = z
   .object({
     run: deliveryRunRef('The Run ID.').optional(),
@@ -3101,9 +3179,22 @@ export const decisionsListSchema = z
     phase: deliveryRunRef(
       'The Plan phase ID; lists Decisions scoped to the phase.'
     ).optional(),
+    project: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Project id or key; lists every Decision in the project.'),
+    status: z
+      .array(deliveryDecisionStatuses)
+      .optional()
+      .describe(
+        'Only Decisions with these statuses; project lists default to all.'
+      ),
   })
   .strict()
-  .refine(hasDecisionScope, { message: decisionScopeMessage })
+  .refine(hasListDecisionScope, { message: listDecisionScopeMessage })
+
 export const decisionsCreateSchema = z
   .object({
     run: deliveryRunRef(
@@ -3116,17 +3207,43 @@ export const decisionsCreateSchema = z
       .describe(
         'Whether this records a decision, plan deviation, constraint, or assumption.'
       ),
+    contextMarkdown: z
+      .string()
+      .trim()
+      .max(50000)
+      .optional()
+      .describe(
+        'The problem, evidence and constraints that made this choice necessary.'
+      ),
     decisionMarkdown: z
       .string()
       .trim()
       .min(1)
       .max(50000)
-      .describe('The decision in Markdown.'),
+      .describe('What was chosen, stated so it can be checked.'),
     rationaleMarkdown: z
       .string()
       .max(50000)
       .optional()
-      .describe('Why this decision was made.'),
+      .describe('Why this option over the alternatives.'),
+    alternatives: z
+      .array(decisionAlternativeItemSchema)
+      .max(20)
+      .optional()
+      .describe('Options you rejected, each with the reason.'),
+    consequencesMarkdown: z
+      .string()
+      .trim()
+      .max(50000)
+      .optional()
+      .describe('What follows from this choice, including costs and limits.'),
+    references: z
+      .array(decisionReferenceInputSchema)
+      .max(50)
+      .optional()
+      .describe(
+        'Records and code this Decision governs or relates to; see decision_references_update.'
+      ),
     stepId: deliveryStepIdField('Step this decision belongs to.'),
     plan: z
       .string()
@@ -3154,15 +3271,25 @@ export const decisionsCreateSchema = z
   })
   .strict()
   .refine(hasDecisionScope, { message: decisionScopeMessage })
+
 export const decisionsGetSchema = z
   .object({
     decision: deliveryRunRef('The implementation decision ID.'),
   })
   .strict()
+
 export const decisionsUpdateSchema = z
   .object({
     decision: deliveryRunRef('The implementation decision ID.'),
     title: deliveryTitleField('New decision title.'),
+    contextMarkdown: z
+      .string()
+      .trim()
+      .max(50000)
+      .optional()
+      .describe(
+        'The problem, evidence and constraints that made this choice necessary.'
+      ),
     decisionMarkdown: z
       .string()
       .trim()
@@ -3176,6 +3303,23 @@ export const decisionsUpdateSchema = z
       .nullable()
       .optional()
       .describe('New rationale, or null to clear it.'),
+    alternatives: z
+      .array(decisionAlternativeItemSchema)
+      .max(20)
+      .optional()
+      .describe('Options you rejected, each with the reason.'),
+    consequencesMarkdown: z
+      .string()
+      .trim()
+      .max(50000)
+      .optional()
+      .describe('What follows from this choice, including costs and limits.'),
+    revisionNote: z
+      .string()
+      .trim()
+      .max(500)
+      .optional()
+      .describe('What this edit changed, shown in the Decision history.'),
     stepId: deliveryStepIdField('New owning step, or null to detach.'),
     status: deliveryStatusField(
       deliveryDecisionStatuses,
@@ -3189,6 +3333,114 @@ export const decisionsUpdateSchema = z
       .optional()
       .describe('Decision that supersedes this one.'),
     executionId: deliveryExecutionField,
+  })
+  .strict()
+
+export const decisionReferencesUpdateSchema = z
+  .object({
+    decision: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Decision id, or a plan-scoped number such as D04 together with plan.'
+      ),
+    plan: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Plan id or key, required when decision is a number such as D04.'
+      ),
+    add: z
+      .array(decisionReferenceInputSchema)
+      .max(50)
+      .optional()
+      .describe(
+        'Links to add. targetType is plan, phase, brief, issue, goal, doc, software-entity, code-path, pull-request or decision. For code-path, targetId is "<repository id>:<path glob>".'
+      ),
+    remove: z
+      .array(decisionReferenceRemoveSchema)
+      .max(50)
+      .optional()
+      .describe('Links to remove.'),
+  })
+  .strict()
+
+export const decisionReferencesListSchema = z
+  .object({
+    decision: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Decision id, or a plan-scoped number such as D04 together with plan.'
+      ),
+    plan: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Plan id or key, required when decision is a number such as D04.'
+      ),
+    targetType: decisionTargetTypeSchema
+      .optional()
+      .describe('Target type, for example doc, issue, or code-path.'),
+    targetId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Target id, or "<repository id>:<path glob>".'),
+    relation: decisionRelationSchema
+      .optional()
+      .describe('Only links with this relation.'),
+  })
+  .strict()
+  .refine((val) => Boolean(val.decision || (val.targetType && val.targetId)), {
+    message: 'Provide either decision, or both targetType and targetId.',
+  })
+
+export const decisionHistorySchema = z
+  .object({
+    decision: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Decision id, or a plan-scoped number such as D04 together with plan.'
+      ),
+    plan: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Plan id or key, required when decision is a number such as D04.'
+      ),
+  })
+  .strict()
+
+export const decisionImpactGetSchema = z
+  .object({
+    decision: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        'Decision id, or a plan-scoped number such as D04 together with plan.'
+      ),
+    plan: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Plan id or key, required when decision is a number such as D04.'
+      ),
   })
   .strict()
 
@@ -3858,6 +4110,21 @@ export const decisionsListOutputSchema = z.object({
 export const decisionOutputSchema = z.object({
   decision: decisionPayloadSchema,
 })
+export const decisionReferencesOutputSchema = z.object({
+  references: z.array(decisionReferencePayloadSchema),
+  referencedBy: z.array(decisionReferencePayloadSchema),
+})
+export const decisionReferencesListOutputSchema = z.object({
+  references: z.array(decisionReferencePayloadSchema).optional(),
+  referencedBy: z.array(decisionReferencePayloadSchema).optional(),
+  decisions: z.array(decisionPayloadSchema).optional(),
+})
+export const decisionHistoryOutputSchema = z.object({
+  history: decisionHistoryPayloadSchema,
+})
+export const decisionImpactOutputSchema = z.object({
+  impact: decisionImpactPayloadSchema,
+})
 export const executionOutputSchema = z.object({
   execution: executionPayloadSchema,
 })
@@ -3906,6 +4173,53 @@ export const acceptanceCriterionDeletedOutputSchema = z.object({
   criterion: deletedPayloadSchema,
 })
 
+export const codeAttributionGetSchema = z
+  .strictObject({
+    repository: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Repository id; required with path.'),
+    path: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .optional()
+      .describe('File path relative to the repository root.'),
+    execution: z.string().trim().min(1).optional().describe('Execution id.'),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Maximum entries; default 50.'),
+  })
+  .refine(
+    (args) => {
+      const isPath = Boolean(args.repository && args.path && !args.execution)
+      const isExec = Boolean(args.execution && !args.repository && !args.path)
+      return isPath || isExec
+    },
+    {
+      message:
+        'Query must specify either execution, or both repository and path.',
+    }
+  )
+
+export const codeAttributionGetOutputSchema = z.object({
+  items: z.array(z.record(z.string(), z.unknown())).optional(),
+  execution: z.record(z.string(), z.unknown()).optional(),
+  brief: z.record(z.string(), z.unknown()).nullable().optional(),
+  run: z.record(z.string(), z.unknown()).nullable().optional(),
+  change: z.record(z.string(), z.unknown()).nullable().optional(),
+  truncated: z.boolean().optional(),
+  paths: z.array(z.record(z.string(), z.unknown())).optional(),
+  commits: z.array(z.record(z.string(), z.unknown())).optional(),
+})
+
 export type RepositoriesListArgs = z.infer<typeof repositoriesListSchema>
 export type RepositoriesCreateArgs = z.infer<typeof repositoriesCreateSchema>
 export type RepositoriesGetArgs = z.infer<typeof repositoriesGetSchema>
@@ -3932,6 +4246,14 @@ export type DecisionsListArgs = z.infer<typeof decisionsListSchema>
 export type DecisionsCreateArgs = z.infer<typeof decisionsCreateSchema>
 export type DecisionsGetArgs = z.infer<typeof decisionsGetSchema>
 export type DecisionsUpdateArgs = z.infer<typeof decisionsUpdateSchema>
+export type DecisionReferencesUpdateArgs = z.infer<
+  typeof decisionReferencesUpdateSchema
+>
+export type DecisionReferencesListArgs = z.infer<
+  typeof decisionReferencesListSchema
+>
+export type DecisionHistoryArgs = z.infer<typeof decisionHistorySchema>
+export type DecisionImpactGetArgs = z.infer<typeof decisionImpactGetSchema>
 export type ExecutionCreateArgs = z.infer<typeof executionCreateSchema>
 export type ExecutionUpdateArgs = z.infer<typeof executionUpdateSchema>
 export type ExecutionReportArgs = z.infer<typeof executionReportSchema>
@@ -3952,3 +4274,4 @@ export type AcceptanceCriteriaUpdateArgs = z.infer<
 export type AcceptanceCriteriaDeleteArgs = z.infer<
   typeof acceptanceCriteriaDeleteSchema
 >
+export type CodeAttributionGetArgs = z.infer<typeof codeAttributionGetSchema>

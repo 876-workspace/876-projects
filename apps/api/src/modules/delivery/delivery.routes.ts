@@ -333,6 +333,11 @@ export function createDeliveryRouter(): Router {
     controller.createPlanDecision
   )
   router.get(
+    '/delivery/plans/:planId/decisions/by-number/:number',
+    [requireInternalKey, requireModules('delivery')],
+    controller.retrieveDecisionByNumber
+  )
+  router.get(
     '/delivery/phases/:phaseId/decisions',
     [requireInternalKey, requireModules('delivery')],
     controller.listPhaseDecisions
@@ -358,9 +363,34 @@ export function createDeliveryRouter(): Router {
     controller.claimPlanCoordinator
   )
   router.get(
+    '/delivery/projects/:projectId/decisions/checks',
+    [requireInternalKey, requireModules('delivery')],
+    controller.decisionChecks
+  )
+  router.get(
     '/delivery/projects/:projectId/decisions',
     [requireInternalKey, requireModules('delivery')],
     controller.listProjectDecisions
+  )
+  router.post(
+    '/delivery/executions/:executionId/usage',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordUsage
+  )
+  router.post(
+    '/delivery/limit-snapshots',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordLimitSnapshots
+  )
+  router.get(
+    '/delivery/usage/summary',
+    [requireInternalKey, requireModules('delivery')],
+    controller.usageSummary
+  )
+  router.post(
+    '/delivery/projects/:projectId/plan-imports',
+    [requireInternalKey, requireModules('delivery')],
+    controller.importPlan
   )
   router.get(
     '/delivery/decisions/:decisionId',
@@ -371,6 +401,31 @@ export function createDeliveryRouter(): Router {
     '/delivery/decisions/:decisionId',
     [requireInternalKey, requireModules('delivery')],
     controller.updateDecision
+  )
+  router.get(
+    '/delivery/decisions/:decisionId/revisions',
+    [requireInternalKey, requireModules('delivery')],
+    controller.decisionHistory
+  )
+  router.get(
+    '/delivery/decisions/:decisionId/impact',
+    [requireInternalKey, requireModules('delivery')],
+    controller.decisionImpact
+  )
+  router.get(
+    '/delivery/decisions/:decisionId/references',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDecisionReferences
+  )
+  router.patch(
+    '/delivery/decisions/:decisionId/references',
+    [requireInternalKey, requireModules('delivery')],
+    controller.updateDecisionReferences
+  )
+  router.get(
+    '/delivery/decision-references',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listTargetDecisionReferences
   )
 
   router.get(
@@ -543,6 +598,22 @@ export function createDeliveryRouter(): Router {
     '/delivery/acceptance-criteria/:criterionId',
     [requireInternalKey, requireModules('delivery')],
     controller.deleteCriterion
+  )
+
+  router.post(
+    '/delivery/executions/:executionId/changes',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordExecutionChange
+  )
+  router.post(
+    '/delivery/runs/:runId/commits',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordCommit
+  )
+  router.get(
+    '/delivery/attribution',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getAttribution
   )
 
   return router

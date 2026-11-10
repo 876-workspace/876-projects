@@ -107,7 +107,7 @@ export async function listProjectDecisions(
           issue: { select: { identifier: true } },
         },
       },
-      plan: { select: { title: true } },
+      plan: { select: { title: true, key: true } },
       phase: { select: { number: true, title: true } },
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -126,7 +126,7 @@ export async function listProjectDecisions(
   const data = rows.map((row) => {
     const { run, plan, phase, ...decision } = row
     return {
-      ...serializeDecision(decision as unknown as DecisionRow),
+      ...serializeDecision({ ...decision, plan } as unknown as DecisionRow),
       scope: describeDecisionScope(row, { run, plan, phase }),
       author: describeDecisionAuthor(
         row,

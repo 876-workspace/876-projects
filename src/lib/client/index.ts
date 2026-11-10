@@ -39,6 +39,7 @@ import {
 } from './collaboration.js'
 import { onboarding } from './onboarding.js'
 import { remindersClient } from './reminders.js'
+import { reviewsClient } from './reviews.js'
 import { workflowsClient } from './workflows.js'
 import {
   importJobsClient,
@@ -83,6 +84,7 @@ export const client = {
   events: eventsClient,
   finance: financeClient,
   reminders: remindersClient,
+  reviews: reviewsClient,
   follows: followsClient,
   discussions: discussionsClient,
   clientGrants: clientGrantsClient,

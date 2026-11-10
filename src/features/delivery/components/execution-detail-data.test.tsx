@@ -5,6 +5,11 @@ const mocks = vi.hoisted(() => ({ load: vi.fn() }))
 vi.mock('../lib/load-execution-detail.js', () => ({
   loadExecutionDetail: mocks.load,
 }))
+vi.mock('@/features/reviews/execution-review-section', () => ({
+  ExecutionReviewSection: (props: { canWrite: boolean }) => (
+    <p>{props.canWrite ? 'Review writable' : 'Review read-only'}</p>
+  ),
+}))
 const { ExecutionDetailData } = await import('./execution-detail-data.js')
 function execution(id: string, overrides: Partial<Execution> = {}) {
   return executionSchema.parse({
@@ -78,6 +83,7 @@ it('renders historical attribution, failure and parent navigation without fake e
   render(
     await ExecutionDetailData({
       orgId: 'org',
+      canReview: false,
       params: Promise.resolve({ executionId: 'worker' }),
       searchParams: Promise.resolve({}),
     })
@@ -89,12 +95,14 @@ it('renders historical attribution, failure and parent navigation without fake e
   ).toHaveAttribute('href', '/runs/executions/parent')
   expect(screen.getByText('No reports on this page.')).toBeInTheDocument()
   expect(screen.getByText('No brief assigned.')).toBeInTheDocument()
+  expect(screen.getByText('Review read-only')).toBeInTheDocument()
 })
 it('renders a primary error without a misleading execution summary', async () => {
   mocks.load.mockResolvedValue(unavailable)
   render(
     await ExecutionDetailData({
       orgId: 'org',
+      canReview: false,
       params: Promise.resolve({ executionId: 'missing' }),
       searchParams: Promise.resolve({}),
     })

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { applyCardFeatures, GUIDANCE_CARD_SLUGS } from './delivery.js'
+import {
+  applyCardFeatures,
+  featureFilterApplies,
+  GUIDANCE_CARD_SLUGS,
+} from './delivery.js'
 import { systemGuidanceSeed } from './seed.js'
 
 const on = {
@@ -45,5 +49,11 @@ describe('card feature filtering', () => {
         { ...on, liveSessions: false }
       )
     ).toBeNull()
+  })
+  it('exempts templates, harness guides and model guides from feature filtering', () => {
+    expect(featureFilterApplies('template')).toBe(false)
+    expect(featureFilterApplies('harness-guide')).toBe(false)
+    expect(featureFilterApplies('model-guide')).toBe(false)
+    expect(featureFilterApplies('rule')).toBe(true)
   })
 })

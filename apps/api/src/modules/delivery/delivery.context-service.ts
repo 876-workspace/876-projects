@@ -4,14 +4,26 @@ import {
   type ExternalTrackingReference,
 } from '@876/projects/external-work-items'
 import { formatBrief, formatRunHandoff } from '@876/projects/delivery-brief'
+import { extractSections, reportSectionsForKind } from '@876/projects/guidance'
+import {
+  gatherBriefDecisions,
+  workIntentForBriefKind,
+} from './delivery.brief-snapshot.js'
+import {
+  findPreferenceDefinition,
+  type ResolvedPreference,
+} from '@876/projects/preferences'
+import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
 import { getError } from '../../http/errors.js'
 import * as developmentLinks from '../development-links/index.js'
 import * as docs from '../docs/index.js'
 import * as issues from '../issues/index.js'
 import * as comments from '../comments/index.js'
+import { agentPreferences } from '../preferences/index.js'
 import * as reports from './delivery.report-repository.js'
 import { reportContract } from '@876/projects/contracts'
 import * as tenants from '../tenants/index.js'
+import { modelGuidanceForExecution } from '../guidance/guidance.service.js'
 import { gateChecks } from './delivery.completion.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -57,6 +69,10 @@ import {
   effectiveTaskProjection,
 } from '@876/projects/contracts'
 import * as runTaskService from '../run-tasks/index.js'
+import {
+  bindExecutionToCorrection,
+  listCorrectionFindings,
+} from '../reviews/index.js'
 import { getPlan } from './delivery.plan-doc-service.js'
 import { z } from 'zod'
 import {
@@ -124,6 +140,47 @@ export type BriefContextPayload = {
   phase?: BriefPhaseContext
   /** Docs requirements predicted from the Brief's scope paths. */
   docs: docs.BriefDocs
+  /** Model guides for the caller's model; present only with Model guidance on. */
+  modelGuidance?: Awaited<
+    ReturnType<typeof modelGuidanceForExecution>
+  >['guidance']
+  snapshot?: BriefSnapshot | null
+  size?: 'small' | 'medium' | 'large' | null
+  parent?: {
+    id: string
+    key: string
+    title: string
+    sections: Array<{ heading: string; text: string | null }>
+  } | null
+  sharedRules?: string | null
+  bindingDecisions?: Array<{
+    id: string
+    displayId: string | null
+    title: string
+    revision: number
+    text: string
+    supersededBy: { id: string; displayId: string | null } | null
+  }>
+  dependencyNotes?: Array<{
+    briefKey: string
+    heading: string
+    text: string
+  }>
+  settings?: ResolvedPreference[]
+  correction?: {
+    taskId: string
+    description: string
+    findings: Array<{
+      id: string
+      label: string
+      severity: string
+      category: string
+      title: string
+      description: string
+      requirement?: string
+      evidence: Array<Record<string, unknown>>
+    }>
+  }
   markdown: string
 }
 
@@ -581,9 +638,64 @@ export async function getRunContext(
   }
 }
 
+/** A report section that says nothing: empty, "none", "n/a" or a dash. */
+function isEmptyNote(text: string): boolean {
+  return /^(none|n\/a|nothing|-+)?\.?$/i.test(text.trim())
+}
+
+const SIZE_SENTENCES = {
+  small:
+    'Follow it literally: every step names its file and function; do not make design choices.',
+  medium:
+    'Design is fixed by its Decisions; make only local choices and record them in your report.',
+  large:
+    'Work within its Decisions; record every architectural choice you make in your report.',
+} as const
+
+function settingsLineFor(preferences: readonly ResolvedPreference[]): string {
+  const items: string[] = []
+  for (const preference of preferences) {
+    const definition = findPreferenceDefinition(preference.key)
+    if (
+      !definition?.agentVisible ||
+      !definition.agentLabel ||
+      !definition.display
+    )
+      continue
+    items.push(
+      `${definition.agentLabel}: ${definition.display(preference.value)}`
+    )
+  }
+  return items.length ? `Project settings: ${items.join(' · ')}` : ''
+}
+
+function formatModelGuidance(
+  model: string | null,
+  guidance: Awaited<ReturnType<typeof modelGuidanceForExecution>>['guidance']
+) {
+  return [
+    `## Guidance for your model (${model})`,
+    guidance
+      .map((item) =>
+        [
+          `- ${item.card.summary}`,
+          ...item.card.rules.map((rule) => `  - ${rule}`),
+        ].join('\n')
+      )
+      .join('\n'),
+    guidance
+      .map(
+        (item) =>
+          `Read the full text with guidance_get("${item.slug}") if you need it.`
+      )
+      .join('\n'),
+  ].join('\n\n')
+}
+
 export async function getBriefContext(
   organizationId: string,
-  briefId: string
+  briefId: string,
+  options: { executionId?: string; correction?: string } = {}
 ): Promise<ServiceResult<BriefContextPayload>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -602,6 +714,96 @@ export async function getBriefContext(
   if (issueResult.error !== null)
     return { data: null, error: getError('projects/issue-not-found') }
   const issue = issueResult.data
+
+  if (options.correction) {
+    if (!options.executionId) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          description: 'executionId is required with correction.',
+        }),
+      }
+    }
+    const bound = await bindExecutionToCorrection(
+      organizationId,
+      { executionId: options.executionId },
+      {
+        executionId: options.executionId,
+        correctionTaskId: options.correction,
+      }
+    )
+    if (bound.error !== null) {
+      return { data: null, error: bound.error }
+    }
+  }
+
+  let correction: BriefContextPayload['correction'] | undefined
+  if (options.executionId || options.correction) {
+    const executionRow = options.executionId
+      ? await repository.retrieveExecution(tenant.id, options.executionId)
+      : null
+    const assignedTaskId = executionRow?.taskId ?? options.correction ?? null
+    if (assignedTaskId) {
+      const taskResult = await runTaskService.retrieveTask(
+        organizationId,
+        assignedTaskId
+      )
+      if (
+        taskResult.error === null &&
+        taskResult.data &&
+        taskResult.data.taskClass === 'correction'
+      ) {
+        const correctionFindings = await listCorrectionFindings(
+          tenant.id,
+          taskResult.data.id
+        )
+        const unverifiedFindings = [...correctionFindings]
+          .filter(
+            (finding) =>
+              finding.status !== 'verified' && finding.status !== 'dismissed'
+          )
+          .sort((a, b) => a.position - b.position)
+        if (unverifiedFindings.length > 0) {
+          correction = {
+            taskId: taskResult.data.id,
+            description: taskResult.data.description,
+            findings: unverifiedFindings.map((finding) => {
+              const rawEvidence = Array.isArray(finding.evidence)
+                ? (finding.evidence as Array<Record<string, unknown>>)
+                : []
+              const criterion = rawEvidence.find(
+                (item) =>
+                  item &&
+                  typeof item === 'object' &&
+                  item.kind === 'criterion' &&
+                  typeof item.text === 'string'
+              )
+              const requirement =
+                (finding as { requirement?: string | null }).requirement ??
+                (criterion ? String(criterion.text) : undefined)
+              const description =
+                typeof finding.descriptionMarkdown === 'string'
+                  ? finding.descriptionMarkdown
+                  : typeof (finding as { description?: string }).description ===
+                      'string'
+                    ? (finding as { description: string }).description
+                    : ''
+              return {
+                id: finding.id,
+                label: `F${String(finding.position + 1).padStart(2, '0')}`,
+                severity: finding.severity,
+                category: finding.category,
+                title: finding.title,
+                description,
+                ...(requirement ? { requirement } : {}),
+                evidence: rawEvidence,
+              }
+            }),
+          }
+        }
+      }
+    }
+  }
 
   const [steps, briefs, decisions, dependencies, criteria, checks] =
     await Promise.all([
@@ -715,7 +917,172 @@ export async function getBriefContext(
       status: check.status,
       summary: check.summary,
     })),
+    ...(correction ? { correction } : {}),
   })
+
+  const snapshot = briefRow.snapshot
+    ? briefSnapshotSchema.catch(null).parse(briefRow.snapshot)
+    : null
+  const size =
+    (briefRow.size as 'small' | 'medium' | 'large' | null | undefined) ?? null
+  const parentRow = briefRow.parentBriefId
+    ? await repository.retrieveBrief(tenant.id, briefRow.parentBriefId)
+    : null
+  const parent = parentRow
+    ? {
+        id: parentRow.id,
+        key: parentRow.key,
+        title: parentRow.title,
+        sections: extractSections(
+          parentRow.bodyMarkdown,
+          briefRow.parentSections ?? []
+        ),
+      }
+    : null
+  const sharedRulesBrief = briefs.find(
+    (candidate) =>
+      candidate.key === 'shared-rules' && candidate.id !== briefRow.id
+  )
+  const sharedRules = sharedRulesBrief
+    ? sharedRulesBrief.bodyMarkdown.slice(0, 20000)
+    : null
+
+  const pinnedDecisions = snapshot
+    ? snapshot.decisions
+    : await gatherBriefDecisions(tenant.id, briefRow)
+
+  const bindingDecisions: NonNullable<BriefContextPayload['bindingDecisions']> =
+    []
+  for (const pin of pinnedDecisions) {
+    const decRow = await repository.retrieveDecision(tenant.id, pin.id)
+    if (!decRow) continue
+    const dec = serializeDecision(decRow)
+    let supersededBy: { id: string; displayId: string | null } | null = null
+    if (dec.status === 'superseded' && dec.supersededById) {
+      const supRow = await repository.retrieveDecision(
+        tenant.id,
+        dec.supersededById
+      )
+      if (supRow) {
+        const sup = serializeDecision(supRow)
+        supersededBy = {
+          id: sup.id,
+          displayId: sup.displayId ?? null,
+        }
+      }
+    }
+    // Show the revision the Brief is pinned to, not the current text.
+    const pinnedRevision = (
+      await repository.listDecisionRevisions(tenant.id, dec.id)
+    ).find((revision) => revision.revision === pin.revision)
+    bindingDecisions.push({
+      id: dec.id,
+      displayId: dec.displayId ?? pin.displayId ?? null,
+      title: pinnedRevision?.title ?? dec.title,
+      revision: pin.revision,
+      text: (
+        pinnedRevision?.decisionMarkdown ??
+        dec.decisionMarkdown ??
+        ''
+      ).slice(0, 1000),
+      supersededBy,
+    })
+  }
+
+  const implSections = reportSectionsForKind('implementation').sections
+  const noteTargets = (['not-done', 'handoff'] as const)
+    .map((key) => implSections.find((s) => s.key === key))
+    .filter((s): s is NonNullable<typeof s> => s !== undefined)
+  const dependencyBriefIds = serializedDependencies
+    .filter(
+      (dep) =>
+        dep.fromType === 'brief' &&
+        dep.fromId === briefRow.id &&
+        dep.toType === 'brief'
+    )
+    .map((dep) => dep.toId)
+  const dependencyNotes: NonNullable<BriefContextPayload['dependencyNotes']> =
+    []
+  for (const depBriefId of dependencyBriefIds) {
+    const depBrief =
+      briefs.find((b) => b.id === depBriefId) ??
+      (await repository.retrieveBrief(tenant.id, depBriefId))
+    if (!depBrief) continue
+    const depReport = await reports.latestFinalReportForBrief(
+      tenant.id,
+      run.data.id,
+      depBrief.id
+    )
+    if (!depReport?.bodyMarkdown) continue
+    for (const target of noteTargets) {
+      const extracted = extractSections(depReport.bodyMarkdown, [
+        target.heading,
+        ...target.synonyms,
+      ])
+      const found = extracted.find((item) => item.text !== null)
+      if (found && found.text !== null && !isEmptyNote(found.text)) {
+        dependencyNotes.push({
+          briefKey: depBrief.key,
+          heading: target.heading,
+          text: found.text.slice(0, 1500),
+        })
+      }
+    }
+  }
+
+  const settings =
+    snapshot?.preferences ??
+    (await agentPreferences(organizationId, run.data.projectId))
+  const settingsLine = settingsLineFor(settings)
+  const contextBlocks = [
+    size ? `## Size\n\nThis Brief is ${size}. ${SIZE_SENTENCES[size]}` : '',
+    parent
+      ? [
+          '## Parent Brief',
+          `${parent.key} "${parent.title}". This Brief implements these sections of it:`,
+          ...parent.sections.map(
+            (section) =>
+              `### ${section.heading}\n\n${
+                section.text ??
+                'Section not found in the parent Brief; ask the orchestrator.'
+              }`
+          ),
+        ].join('\n\n')
+      : '',
+    sharedRules ? `## Shared rules\n\n${sharedRules}` : '',
+    bindingDecisions.length
+      ? [
+          '## Binding Decisions',
+          bindingDecisions
+            .map(
+              (decision) =>
+                `- ${decision.displayId ?? decision.id} ${decision.title} (revision ${decision.revision}): ${decision.text}${
+                  decision.supersededBy
+                    ? ` Superseded by ${decision.supersededBy.displayId ?? decision.supersededBy.id}; ask the orchestrator before relying on it.`
+                    : ''
+                }`
+            )
+            .join('\n'),
+        ].join('\n\n')
+      : '',
+    dependencyNotes.length
+      ? [
+          '## From earlier phases',
+          dependencyNotes
+            .map((note) => `- ${note.briefKey}: ${note.heading}: ${note.text}`)
+            .join('\n'),
+        ].join('\n\n')
+      : '',
+    settingsLine ? `## Settings for this Brief\n\n${settingsLine}` : '',
+  ].filter(Boolean)
+
+  const modelGuides = options.executionId
+    ? await modelGuidanceForExecution(organizationId, {
+        executionId: options.executionId,
+        projectId: run.data.projectId,
+        workIntent: workIntentForBriefKind(serializedBrief.kind),
+      })
+    : null
 
   return {
     data: {
@@ -734,27 +1101,46 @@ export async function getBriefContext(
       checks: briefChecks,
       ...(phase ? { phase } : {}),
       docs: briefDocs,
+      ...(modelGuides?.guidance.length
+        ? { modelGuidance: modelGuides.guidance }
+        : {}),
+      snapshot,
+      size,
+      parent,
+      sharedRules,
+      bindingDecisions,
+      dependencyNotes,
+      settings,
+      ...(correction ? { correction } : {}),
       markdown: [
-        phase ? formatPhaseSection(phase).slice(0, 6000) : '',
-        predecessorReport
-          ? `## Predecessor final report\n\n${predecessorReport.kind}: ${predecessorReport.summary}`
+        [
+          phase ? formatPhaseSection(phase).slice(0, 6000) : '',
+          predecessorReport
+            ? `## Predecessor final report\n\n${predecessorReport.kind}: ${predecessorReport.summary}`
+            : '',
+          commentResult.data.items.length
+            ? `## Issue comments\n\n${commentResult.data.items
+                .map((comment) =>
+                  comment.actorType === 'untrusted-external'
+                    ? delimitUntrustedExternal(comment.body)
+                    : comment.body
+                )
+                .join('\n\n')
+                .slice(0, 3000)}`
+            : '',
+          docs.formatBriefDocs(briefDocs),
+          markdown,
+        ]
+          .filter(Boolean)
+          .join('\n\n')
+          .slice(0, 12000),
+        ...contextBlocks,
+        modelGuides?.guidance.length
+          ? formatModelGuidance(modelGuides.model, modelGuides.guidance)
           : '',
-        commentResult.data.items.length
-          ? `## Issue comments\n\n${commentResult.data.items
-              .map((comment) =>
-                comment.actorType === 'untrusted-external'
-                  ? delimitUntrustedExternal(comment.body)
-                  : comment.body
-              )
-              .join('\n\n')
-              .slice(0, 3000)}`
-          : '',
-        docs.formatBriefDocs(briefDocs),
-        markdown,
       ]
         .filter(Boolean)
-        .join('\n\n')
-        .slice(0, 12000),
+        .join('\n\n'),
     },
     error: null,
   }

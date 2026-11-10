@@ -5,6 +5,7 @@ import {
   RUNTIME_AUTHORITIES,
   upsertRouteHealthInputSchema,
   listRouteHealthQuerySchema,
+  decisionAlternativesSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -457,7 +458,7 @@ export const linkRepositoryBodySchema = z.strictObject({
 
 export const createRunBodySchema = z.strictObject({
   supersedesRunId: z.string().trim().min(1).optional(),
-  title: requiredText(300),
+  title: z.string().max(300),
   strategy: runStrategySchema.optional(),
   baseBranch: z.string().trim().min(1).max(200).nullable().optional(),
   workingBranch: z.string().trim().min(1).max(200).nullable().optional(),
@@ -482,7 +483,7 @@ export const updateRunBodySchema = z
       })
       .nullable()
       .optional(),
-    title: z.string().trim().min(1).max(300).optional(),
+    title: z.string().max(300).optional(),
     status: runStatusSchema.optional(),
     strategy: runStrategySchema.optional(),
     baseBranch: z.string().trim().min(1).max(200).nullable().optional(),
@@ -682,44 +683,55 @@ export type UpsertPlanBody = z.infer<typeof upsertPlanBodySchema>
 export type PlanQuery = z.infer<typeof planQuerySchema>
 export type PlanHistoryQuery = z.infer<typeof planHistoryQuerySchema>
 
-export const createBriefBodySchema = z.strictObject({
-  kind: briefKindSchema.optional(),
-  key: z
-    .string()
-    .trim()
-    .min(1)
-    .max(100)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
-      message: 'A brief key must be kebab-case.',
-    }),
-  title: requiredText(300),
-  bodyMarkdown: z.string().trim().min(1).max(100000),
-  objective: z.string().trim().min(1).max(500).nullable().optional(),
-  predecessorBriefId: z.string().trim().min(1).nullable().optional(),
-  lineageKind: z
-    .enum(['continuation', 'follow-up', 'replacement'])
-    .nullable()
-    .optional(),
-  continuationReason: z.string().trim().max(1000).nullable().optional(),
-  stepId: z.string().trim().min(1).nullable().optional(),
-  /** Plan phase this Brief implements; survives across Runs. */
-  phaseId: z.string().trim().min(1).nullable().optional(),
-  status: briefStatusSchema.optional(),
-  scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
-  forbiddenPaths: z
-    .array(z.string().trim().min(1).max(500))
-    .max(100)
-    .optional(),
-  recommendedCapability: z
-    .string()
-    .trim()
-    .min(1)
-    .max(200)
-    .nullable()
-    .optional(),
-  position: z.number().int().min(0).optional(),
-  ...executionIdField,
-})
+export const createBriefBodySchema = z
+  .strictObject({
+    kind: briefKindSchema.optional(),
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, {
+        message: 'A brief key must be kebab-case.',
+      }),
+    title: requiredText(300),
+    bodyMarkdown: z.string().trim().min(1).max(100000),
+    objective: z.string().trim().min(1).max(500).nullable().optional(),
+    predecessorBriefId: z.string().trim().min(1).nullable().optional(),
+    lineageKind: z
+      .enum(['continuation', 'follow-up', 'replacement'])
+      .nullable()
+      .optional(),
+    continuationReason: z.string().trim().max(1000).nullable().optional(),
+    stepId: z.string().trim().min(1).nullable().optional(),
+    /** Plan phase this Brief implements; survives across Runs. */
+    phaseId: z.string().trim().min(1).nullable().optional(),
+    status: briefStatusSchema.optional(),
+    scopePaths: z.array(z.string().trim().min(1).max(500)).max(100).optional(),
+    forbiddenPaths: z
+      .array(z.string().trim().min(1).max(500))
+      .max(100)
+      .optional(),
+    recommendedCapability: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional(),
+    position: z.number().int().min(0).optional(),
+    size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+    parentBriefId: z.string().trim().min(1).nullable().optional(),
+    parentSections: z
+      .array(z.string().trim().min(1).max(200))
+      .max(20)
+      .optional(),
+    ...executionIdField,
+  })
+  .refine((b) => !b.parentSections?.length || Boolean(b.parentBriefId), {
+    message: 'parentSections require parentBriefId.',
+    path: ['parentSections'],
+  })
 
 export const updateBriefBodySchema = z
   .strictObject({
@@ -742,6 +754,12 @@ export const updateBriefBodySchema = z
       .nullable()
       .optional(),
     position: z.number().int().min(0).optional(),
+    size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+    parentBriefId: z.string().trim().min(1).nullable().optional(),
+    parentSections: z
+      .array(z.string().trim().min(1).max(200))
+      .max(20)
+      .optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -763,6 +781,13 @@ export const createDecisionBodySchema = z.strictObject({
     .default('decision'),
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
+  contextMarkdown: z.string().max(50000).optional(),
+  alternatives: decisionAlternativesSchema.optional(),
+  consequencesMarkdown: z.string().max(50000).optional(),
+  verificationMarkdown: z.string().max(50000).optional(),
+  provenance: z.enum(['native', 'imported']).optional(),
+  sourceRef: z.string().trim().min(1).max(500).optional(),
+  number: z.number().int().positive().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   planId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -780,6 +805,12 @@ export const createScopedDecisionBodySchema = createDecisionBodySchema.omit({
 export const planDecisionParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   planId: z.string().trim().min(1),
+})
+
+export const planDecisionNumberParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  planId: z.string().trim().min(1),
+  number: z.string().trim().min(1),
 })
 
 export const phaseParamsSchema = z.strictObject({
@@ -820,11 +851,16 @@ export const updateDecisionBodySchema = z
       .optional(),
     decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
     rationaleMarkdown: z.string().max(50000).nullable().optional(),
+    contextMarkdown: z.string().max(50000).optional(),
+    alternatives: decisionAlternativesSchema.optional(),
+    consequencesMarkdown: z.string().max(50000).optional(),
+    verificationMarkdown: z.string().max(50000).optional(),
     stepId: z.string().trim().min(1).nullable().optional(),
     status: decisionStatusSchema.optional(),
     supersededById: z.string().trim().min(1).nullable().optional(),
     /** Short note from a person accepting or rejecting; appended to the rationale. */
     reviewNote: z.string().trim().max(500).optional(),
+    revisionNote: z.string().trim().max(500).optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -1054,6 +1090,7 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   parent: briefAttemptParentSchema.optional(),
   continuationOfExecutionId: requiredText(200).nullish(),
   continuationNote: z.string().trim().max(2000).nullish(),
+  correction: requiredText(200).nullish(),
   identity: briefAttemptIdentitySchema.optional(),
 })
 

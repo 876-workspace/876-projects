@@ -10,6 +10,7 @@ import {
 } from '@/design-system/primitives/projects-section-header'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { IssueAgentWorkSummary } from '@/features/projects/components/issue-agent-work-summary'
+import { runLabel } from '@/features/delivery/lib/run-label'
 
 const RUN_TONE: Record<Run['status'], StatusTone> = {
   proposed: 'neutral',
@@ -95,7 +96,11 @@ export async function IssueImplementationData({
                     {run.title}
                   </h3>
                   <p className="text-fg-muted text-caption mt-1 font-mono">
-                    Run #{run.number}
+                    {runLabel({
+                      issueIdentifier: issueRef,
+                      title: run.title,
+                      number: run.number,
+                    })}
                   </p>
                 </div>
                 <StatusDot tone={RUN_TONE[run.status]}>

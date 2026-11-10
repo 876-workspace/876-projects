@@ -1,5 +1,6 @@
 import type { RequestHandler, Router } from 'express'
 import type { GuidanceEntry } from '@876/projects/guidance'
+import type { PreferenceDefinition } from '@876/projects/preferences'
 import type { requireModules } from '../http/module-access.js'
 import type { PortalHost } from './portal-host.js'
 import type { authorizeProjectsScope } from '../http/scoped-auth.js'
@@ -71,4 +72,5 @@ export type ApiExtensions = {
   publicRouters: readonly ApiRouterExtension[]
   guidanceSources: readonly GuidanceSource[]
   jobs: readonly ApiJobExtension[]
+  preferenceDefinitions: readonly PreferenceDefinition[]
 }

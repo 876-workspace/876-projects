@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { layoutConditionSchema } from '../layouts/index.js'
+import { layoutConditionSchema } from '../layouts/layouts.schemas.js'
 import { DEVELOPMENT_TRIGGERS } from './automation.development.js'
 
 export const organizationParamsSchema = z.strictObject({

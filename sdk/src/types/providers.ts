@@ -250,3 +250,10 @@ export interface TimeProvider {
 export interface RuntimeFeaturesProvider {
   getCapabilities(organizationId: string): Promise<RuntimeCapabilities>
 }
+
+export interface PreferencePolicyProvider {
+  /** Profile applied once when the organization's Projects tenant is created. */
+  profileFor(organizationId: string): Promise<string>
+  /** Settings the edition locks for this organization (Phase 16b). */
+  locks(organizationId: string): Promise<{ key: string; value: unknown }[]>
+}

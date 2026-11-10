@@ -11,6 +11,9 @@ import {
   isSemanticTaskClass,
   pillForStepKind,
   selectLiveHeadline,
+  SEMANTIC_TASK_CLASSES,
+  TASK_CLASSES,
+  taskClassSchema,
   type AuthorizationEvent,
 } from './work-structure.js'
 
@@ -190,10 +193,14 @@ describe('step kinds and task classes', () => {
     expect(isSemanticStepKind(null)).toBe(false)
   })
 
-  it('excludes system tasks from semantic progress', () => {
+  it('excludes system tasks from semantic progress and includes correction', () => {
+    expect(TASK_CLASSES).toContain('correction')
+    expect(taskClassSchema.safeParse('correction').success).toBe(true)
+    expect(SEMANTIC_TASK_CLASSES).toContain('correction')
     expect(isSemanticTaskClass('work')).toBe(true)
     expect(isSemanticTaskClass('verification')).toBe(true)
     expect(isSemanticTaskClass('integration')).toBe(true)
+    expect(isSemanticTaskClass('correction')).toBe(true)
     expect(isSemanticTaskClass('system')).toBe(false)
     expect(isSemanticTaskClass(null)).toBe(true)
   })

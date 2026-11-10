@@ -184,4 +184,21 @@ describe('eight76 mcp', () => {
     expect(output).toContain('agent-tools:build')
     expect(output).not.toContain('PROJECTS_MCP_REFRESH')
   })
+
+  it('prints commits record help in usage and dispatches to commits record', async () => {
+    const env = await emptyEnv()
+    const out = collector()
+    const code = await runCli(['commits', '--help'], env, out)
+    expect(code).toBe(2)
+    expect(out.lines.join('\n')).toContain(
+      "commits record [<sha>] --run <runId>   Record a commit's files for attribution"
+    )
+
+    const recordOut = collector()
+    const recordCode = await runCli(['commits', 'record'], env, recordOut)
+    expect(recordCode).toBe(2)
+    expect(recordOut.lines.join('\n')).toContain(
+      'Usage: eight76 commits record [<sha>] --run <runId>'
+    )
+  })
 })

@@ -10,9 +10,13 @@ import { registerGitHubTools } from './github-tools.js'
 import { registerCodeTools } from './code-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
+import { registerPreferenceTools } from './preference-tools.js'
+import { registerReviewTools } from './review-tools.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
+import { registerPlanImportTools } from './plan-import-tools.js'
+import { registerUsageTools } from './usage-tools.js'
 import { registerGoalWriteTools } from './goal-tools.js'
 import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
 import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools.js'
@@ -28,6 +32,7 @@ import { withToolErrorBoundary } from './format.js'
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaDelete,
+  handleCodeAttributionGet,
   handleAcceptanceCriteriaGet,
   handleAcceptanceCriteriaList,
   handleAcceptanceCriteriaUpdate,
@@ -80,6 +85,10 @@ import {
   handleDecisionsGet,
   handleDecisionsList,
   handleDecisionsUpdate,
+  handleDecisionReferencesUpdate,
+  handleDecisionReferencesList,
+  handleDecisionHistory,
+  handleDecisionImpactGet,
   handleRunHandoff,
   handleRunsComplete,
   handleRunsCreate,
@@ -228,6 +237,14 @@ import {
   decisionsListSchema,
   decisionsUpdateSchema,
   decisionOutputSchema,
+  decisionReferencesUpdateSchema,
+  decisionReferencesOutputSchema,
+  decisionReferencesListSchema,
+  decisionReferencesListOutputSchema,
+  decisionHistorySchema,
+  decisionHistoryOutputSchema,
+  decisionImpactGetSchema,
+  decisionImpactOutputSchema,
   runHandoffOutputSchema,
   runHandoffSchema,
   runsCompleteSchema,
@@ -313,6 +330,8 @@ import {
   workItemTypesListSchema,
   workspaceGetOutputSchema,
   workspaceGetSchema,
+  codeAttributionGetSchema,
+  codeAttributionGetOutputSchema,
 } from './schemas.js'
 
 const READ_ONLY_ANNOTATIONS = {
@@ -350,12 +369,15 @@ export function registerProjectTools(
   registerCodeTools(server, client, config)
   registerReconciliationCandidateTools(server, client, config)
   registerPlanningTools(server, client, config)
+  registerPlanImportTools(server, client, config)
+  registerUsageTools(server, client, config)
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerCoordinationTools(server, client, config)
   registerInitiativeTools(server, client, config)
   registerRecordAttachmentTools(server, client, config)
   registerGuidanceTools(server, client, config, getFeatures)
+  registerPreferenceTools(server, client, config)
   registerRuntimeTimelineTools(server, client, config)
   registerResearchWorkflowTools(server, client, config)
   registerSoftwareTools(server, client, config)
@@ -1086,7 +1108,7 @@ export function registerProjectTools(
     'runs_create',
     {
       description:
-        'Start a Run for an issue. executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines/changes. Runs auto-number per issue; repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
+        'Start a Run for an issue. Give it a title that says its outcome, never "Run 1". executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines or changes. Repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
       inputSchema: runsCreateSchema,
       outputSchema: runOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1345,7 +1367,7 @@ export function registerProjectTools(
     'briefs_create',
     {
       description:
-        'Create a bounded worker Brief with an optional kind (defaults to implementation), scope, forbidden paths and predecessor lineage. Pass only its id to the delegate, which pulls brief_context. Executed instructions and kind are immutable; create a successor when they change. Requires projects:write.',
+        'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls brief_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.',
       inputSchema: briefsCreateSchema,
       outputSchema: briefOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1371,7 +1393,7 @@ export function registerProjectTools(
     'briefs_update',
     {
       description:
-        'Update a Brief, including its kind before execution starts. Requires the projects:write scope.',
+        'Update a Brief, including its kind and size before execution starts. Requires the projects:write scope.',
       inputSchema: briefsUpdateSchema,
       outputSchema: briefOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1396,7 +1418,7 @@ export function registerProjectTools(
     'brief_context',
     {
       description:
-        'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements and earlier attempts) and records you as an attempt on the Brief. Call it first.',
+        'Worker entry point. Returns your assignment (Brief, Issues, Decisions, scope, verification, docs requirements, earlier attempts, the report contract and any guidance for your model) and records you as an attempt on the Brief. Call it first.',
       inputSchema: briefContextSchema,
       outputSchema: briefContextOutputSchema,
       annotations: {
@@ -1413,7 +1435,7 @@ export function registerProjectTools(
     'decisions_list',
     {
       description:
-        'List Decisions with their rationale recorded for a Run, or scoped to a Plan or Plan phase. Provide run, plan or phase.',
+        'List Decisions for a Run, a Plan, a Plan phase or a whole project. Provide run, plan, phase or project; filter project lists by status.',
       inputSchema: decisionsListSchema,
       outputSchema: decisionsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1426,7 +1448,7 @@ export function registerProjectTools(
     'decisions_create',
     {
       description:
-        'Record a decision for a Run, or for a Plan or Plan phase when no run is given (phase wins over plan). Provide run, plan or phase. Requires the projects:write scope.',
+        "Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. Decisions in a Plan are numbered D01, D02, … in order. Agents propose; whether an agent may accept depends on the project's decision approval setting. Link the Decision to what it governs with references. Requires the projects:write scope.",
       inputSchema: decisionsCreateSchema,
       outputSchema: decisionOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1439,7 +1461,7 @@ export function registerProjectTools(
     'decisions_get',
     {
       description:
-        'Retrieve one implementation decision with its status and rationale.',
+        'Retrieve one Decision with its status, rationale, alternatives, consequences, current revision, and what it references and is referenced by.',
       inputSchema: decisionsGetSchema,
       outputSchema: decisionOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1452,12 +1474,70 @@ export function registerProjectTools(
     'decisions_update',
     {
       description:
-        'Update an implementation decision. Superseding requires supersededById pointing at another decision in the same run. Requires the projects:write scope.',
+        "Update a Decision. Editing its text creates a new revision; changing the choice itself should supersede it instead: create the new Decision, then set supersededById here. Accepting or rejecting follows the project's decision approval setting. Requires the projects:write scope.",
       inputSchema: decisionsUpdateSchema,
       outputSchema: decisionOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleDecisionsUpdate(client, config, args))
+  )
+
+  // 63a. decision_references_update
+  server.registerTool(
+    'decision_references_update',
+    {
+      description:
+        'Add or remove links between a Decision and what it governs: Plans, phases, Briefs, Issues, Goals, doc pages, software entities, code paths (repository and path glob), pull requests or other Decisions. A link records how they relate: governs, implements, documents, supports or conflicts-with. Requires the projects:write scope.',
+      inputSchema: decisionReferencesUpdateSchema,
+      outputSchema: decisionReferencesOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDecisionReferencesUpdate(client, config, args)
+    )
+  )
+
+  // 63b. decision_references_list
+  server.registerTool(
+    'decision_references_list',
+    {
+      description:
+        'List links of one Decision, or find the Decisions that apply to a record or file. Pass decision to see what it governs; pass targetType and targetId (for example a doc page, an Issue, or code-path "<repository id>:<path>") to see which Decisions apply to it.',
+      inputSchema: decisionReferencesListSchema,
+      outputSchema: decisionReferencesListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDecisionReferencesList(client, config, args)
+    )
+  )
+
+  // 63c. decision_history
+  server.registerTool(
+    'decision_history',
+    {
+      description:
+        'List the revisions of a Decision with who changed it, when and why, and the supersede chain before and after it.',
+      inputSchema: decisionHistorySchema,
+      outputSchema: decisionHistoryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleDecisionHistory(client, config, args))
+  )
+
+  // 63d. decision_impact_get
+  server.registerTool(
+    'decision_impact_get',
+    {
+      description:
+        'List what may need review because of a Decision: linked doc pages, open Briefs, Issues, software entities, code paths and Decisions that conflict with it. Nothing is changed. Use it before superseding or rejecting an accepted Decision.',
+      inputSchema: decisionImpactGetSchema,
+      outputSchema: decisionImpactOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDecisionImpactGet(client, config, args)
+    )
   )
 
   // 64. execution_create
@@ -1636,7 +1716,7 @@ export function registerProjectTools(
     'execution_report_submit',
     {
       description:
-        'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before session_end. Retrying the same sourceRef returns the existing report. Requires projects:write.',
+        'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before session_end. The report follows the report contract from brief_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.',
       inputSchema: executionReportSubmitSchema,
       outputSchema: executionReportOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1749,4 +1829,21 @@ export function registerProjectTools(
       handleAcceptanceCriteriaDelete(client, config, args)
     )
   )
+
+  // 74. code_attribution_get
+  server.registerTool(
+    'code_attribution_get',
+    {
+      description:
+        "Show which agent sessions changed a file or which files an agent session changed: harness, model, Brief, Run and commit for each change. Pass path (with repository) for a file's history, or execution for one session's changes.",
+      inputSchema: codeAttributionGetSchema,
+      outputSchema: codeAttributionGetOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCodeAttributionGet(client, config, args)
+    )
+  )
+
+  registerReviewTools(server, client, config)
 }

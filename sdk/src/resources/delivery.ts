@@ -96,6 +96,11 @@ import {
   decisionListSchema,
   decisionInboxListSchema,
   decisionSchema,
+  decisionReferencesSchema,
+  appliedDecisionSchema,
+  decisionHistorySchema,
+  decisionImpactSchema,
+  decisionCheckSchema,
   runDependencyListSchema,
   runDependencySchema,
   runHandoffSchema,
@@ -127,6 +132,8 @@ import {
   type CreateDecisionInput,
   type ListProjectDecisionsInput,
   type CreateScopedDecisionInput,
+  type DecisionReferenceInput,
+  type DecisionReferenceRemove,
   type CreateRunDependencyInput,
   type CreateIssuePlanInput,
   type CreateRunInput,
@@ -148,6 +155,20 @@ import {
   type UpdateRepositoryInput,
   type UpdateVerificationInput,
   runtimeCapabilitiesSchema,
+  attributionSchema,
+  commitRecordSchema,
+  executionChangeResultSchema,
+  type GetAttributionQuery,
+  type RecordCommitInput,
+  type RecordExecutionChangeInput,
+  planImportResultSchema,
+  type PlanImportInput,
+  type RecordUsageInput,
+  type RecordLimitSnapshotsInput,
+  type UsageSummaryQuery,
+  recordUsageResultSchema,
+  recordLimitSnapshotsResultSchema,
+  usageSummarySchema,
 } from '../types.js'
 
 function joinFilter(value: string | string[]): string {
@@ -746,13 +767,22 @@ export function createDeliveryResource(
     context(
       organizationId: string,
       briefId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & {
+        executionId?: string
+        correction?: string
+      } = {}
     ) {
+      const search = new URLSearchParams()
+      if (options.executionId) search.set('executionId', options.executionId)
+      if (options.correction) search.set('correction', options.correction)
+      const qs = search.toString()
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context`,
+          path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context${
+            qs ? `?${qs}` : ''
+          }`,
           signal: options.signal,
         },
         briefContextSchema
@@ -1023,6 +1053,131 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         decisionSchema
+      )
+    },
+    byNumber(
+      organizationId: string,
+      planId: string,
+      number: number | string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/plans/${encodeURIComponent(planId)}/decisions/by-number/${encodeURIComponent(String(number))}`,
+          signal: options.signal,
+        },
+        decisionSchema
+      )
+    },
+    references: {
+      update(
+        organizationId: string,
+        decisionId: string,
+        input: {
+          add?: DecisionReferenceInput[]
+          remove?: DecisionReferenceRemove[]
+          executionId?: string | null
+        },
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PATCH',
+            path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/references`,
+            body: input,
+            signal: options.signal,
+          },
+          decisionReferencesSchema
+        )
+      },
+      list(
+        organizationId: string,
+        decisionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/references`,
+            signal: options.signal,
+          },
+          decisionReferencesSchema
+        )
+      },
+      forTarget(
+        organizationId: string,
+        query: {
+          targetType: string
+          targetId: string
+          relation?: string
+        },
+        options: RequestOptions = {}
+      ) {
+        const queryParams = new URLSearchParams({
+          targetType: query.targetType,
+          targetId: query.targetId,
+        })
+        if (query.relation) {
+          queryParams.set('relation', query.relation)
+        }
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/decision-references?${queryParams.toString()}`,
+            signal: options.signal,
+          },
+          z.array(appliedDecisionSchema)
+        )
+      },
+    },
+    history(
+      organizationId: string,
+      decisionId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/revisions`,
+          signal: options.signal,
+        },
+        decisionHistorySchema
+      )
+    },
+    impact(
+      organizationId: string,
+      decisionId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/decisions/${encodeURIComponent(decisionId)}/impact`,
+          signal: options.signal,
+        },
+        decisionImpactSchema
+      )
+    },
+    checks(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions/checks`,
+          signal: options.signal,
+        },
+        z.array(decisionCheckSchema)
       )
     },
   }
@@ -2615,6 +2770,134 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           runTaskDeletedSchema
+        )
+      },
+    },
+    attribution: {
+      recordExecutionChange(
+        organizationId: string,
+        executionId: string,
+        body: RecordExecutionChangeInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/changes`,
+            body,
+            signal: options.signal,
+          },
+          executionChangeResultSchema
+        )
+      },
+      recordCommit(
+        organizationId: string,
+        runId: string,
+        body: RecordCommitInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/commits`,
+            body,
+            signal: options.signal,
+          },
+          commitRecordSchema
+        )
+      },
+      get(
+        organizationId: string,
+        query: GetAttributionQuery,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/attribution`,
+            query: query as Record<
+              string,
+              string | number | boolean | undefined
+            >,
+            signal: options.signal,
+          },
+          attributionSchema
+        )
+      },
+    },
+    usage: {
+      record(
+        organizationId: string,
+        executionId: string,
+        body: RecordUsageInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/usage`,
+            body,
+            signal: options.signal,
+          },
+          recordUsageResultSchema
+        )
+      },
+      recordLimits(
+        organizationId: string,
+        body: RecordLimitSnapshotsInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/limit-snapshots`,
+            body,
+            signal: options.signal,
+          },
+          recordLimitSnapshotsResultSchema
+        )
+      },
+      summary(
+        organizationId: string,
+        query: UsageSummaryQuery,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/usage/summary`,
+            query: query as Record<
+              string,
+              string | number | boolean | undefined
+            >,
+            signal: options.signal,
+          },
+          usageSummarySchema
+        )
+      },
+    },
+    planImports: {
+      create(
+        organizationId: string,
+        projectId: string,
+        body: PlanImportInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/plan-imports`,
+            body,
+            signal: options.signal,
+          },
+          planImportResultSchema
         )
       },
     },

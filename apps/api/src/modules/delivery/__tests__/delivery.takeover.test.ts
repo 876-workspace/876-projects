@@ -135,6 +135,13 @@ vi.mock('../delivery.repository.js', () => ({
   listProjectBriefLineage: async () => [],
   listChecksByRun: async () => [],
   listBriefAttemptSummaries: async () => [],
+  listReferencesToTarget: async () => [],
+  listDecisionsByScope: async () => [],
+  retrieveDecision: async (_t: string, id: string) =>
+    store.decisions.find((d) => d.id === id) ?? null,
+}))
+vi.mock('../../preferences/index.js', () => ({
+  agentPreferences: async () => [],
 }))
 vi.mock('../delivery.serializers.js', () => ({
   serializeBrief: (row: unknown) => row,
@@ -283,6 +290,29 @@ describe('takeover after a usage limit', () => {
     ])
     expect(result.data!.markdown).toContain('Verify the repository state')
     expect(result.data!.markdown).toContain('Schema done')
+    expect(section.progress).toEqual({
+      briefs: 2,
+      completed: 0,
+      failed: 0,
+      open: 1,
+    })
+  })
+
+  it('computes phase progress counts for completed, failed, running and superseded Briefs', async () => {
+    store.briefs = [
+      brief('brief_completed', 'run_1', 100, { status: 'completed' }),
+      brief('brief_failed', 'run_1', 200, { status: 'failed' }),
+      brief('brief_running', 'run_1', 300, { status: 'running' }),
+      brief('brief_superseded', 'run_1', 400, { status: 'superseded' }),
+    ]
+    const result = await getBriefContext('org', 'brief_running')
+    expect(result.error).toBeNull()
+    expect(result.data!.phase!.progress).toEqual({
+      briefs: 4,
+      completed: 1,
+      failed: 1,
+      open: 1,
+    })
   })
 
   it('leaves Briefs without a phase unchanged', async () => {

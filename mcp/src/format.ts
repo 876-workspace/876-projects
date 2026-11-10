@@ -25,6 +25,9 @@ import type {
   BriefList,
   Decision,
   DecisionList,
+  DecisionReference,
+  DecisionHistory,
+  DecisionImpact,
   Run,
   RunList,
   RunStep,
@@ -909,13 +912,124 @@ export function formatBriefList(list: BriefList): string {
   return list.data.map(formatBrief).join('\n')
 }
 
-export function formatDecision(decision: Decision): string {
-  return `[${decision.status}] ${decision.title} (ID: ${decision.id})`
+export function formatDecision(
+  decision: Decision,
+  contextPlanId?: string | null
+): string {
+  if (!decision.displayId) {
+    return `[${decision.status}] ${decision.title} (ID: ${decision.id})`
+  }
+  const label =
+    contextPlanId === decision.planId || !decision.planKey
+      ? decision.displayId
+      : `${decision.planKey}/${decision.displayId}`
+  return `${label} [${decision.status}] ${decision.title} (ID: ${decision.id})`
 }
 
-export function formatDecisionList(list: DecisionList): string {
-  if (list.data.length === 0) return '0 implementation decisions found.'
-  return list.data.map(formatDecision).join('\n')
+export function formatDecisionList(
+  list:
+    | DecisionList
+    | { data: Decision[]; total_count?: number | null; has_more?: boolean },
+  contextPlanId?: string | null
+): string {
+  if (list.data.length === 0) return '0 Decisions found.'
+  return list.data.map((d) => formatDecision(d, contextPlanId)).join('\n')
+}
+
+export function formatDecisionReferences(
+  data: {
+    references: DecisionReference[]
+    referencedBy: DecisionReference[]
+  },
+  displayIdOf: (decisionId: string) => string = (id) => id
+): string {
+  const lines: string[] = []
+  for (const ref of data.references) {
+    const block = ref.targetBlockId ? `#${ref.targetBlockId}` : ''
+    const pinned =
+      ref.pinnedRevision !== null && ref.pinnedRevision !== undefined
+        ? ` (pinned r${ref.pinnedRevision})`
+        : ''
+    lines.push(
+      `${ref.relation} ${ref.targetType} ${ref.targetId}${block}${pinned}`
+    )
+  }
+  for (const ref of data.referencedBy) {
+    const disp = displayIdOf(ref.decisionId)
+    lines.push(`referenced by ${disp} (${ref.relation})`)
+  }
+  return lines.join('\n')
+}
+
+function formatTimestampDate(timestamp: number): string {
+  const ms = timestamp > 1e11 ? timestamp : timestamp * 1000
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+export function formatDecisionHistory(
+  history: DecisionHistory,
+  _displayId?: string
+): string {
+  const lines: string[] = []
+  for (const rev of history.revisions) {
+    const dateStr = formatTimestampDate(rev.createdAt)
+    const author = rev.createdByUserId ?? rev.createdByExecutionId ?? 'unknown'
+    const note = rev.note && rev.note.trim() ? rev.note.trim() : '(no note)'
+    lines.push(`r${rev.revision} ${dateStr} ${author}: ${note}`)
+  }
+  if (history.supersedes && history.supersedes.length > 0) {
+    const supersedesList = history.supersedes
+      .map((d) => d.displayId ?? d.id)
+      .join(', ')
+    lines.push(`supersedes: ${supersedesList}`)
+  }
+  if (history.supersededBy) {
+    const supersededByDisplay =
+      history.supersededBy.displayId ?? history.supersededBy.id
+    lines.push(`superseded by: ${supersededByDisplay}`)
+  }
+  return lines.join('\n')
+}
+
+export function formatDecisionImpact(
+  impact: DecisionImpact,
+  displayId: string
+): string {
+  const allItems = [
+    ...(impact.docs ?? []),
+    ...(impact.briefs ?? []),
+    ...(impact.issues ?? []),
+    ...(impact.goals ?? []),
+    ...(impact.plans ?? []),
+    ...(impact.phases ?? []),
+    ...(impact.softwareEntities ?? []),
+    ...(impact.codePaths ?? []),
+    ...(impact.pullRequests ?? []),
+    ...(impact.conflicts ?? []),
+  ]
+  if (allItems.length === 0) {
+    return `Nothing links to ${displayId} yet.`
+  }
+
+  const docsCount = impact.docs?.length ?? 0
+  const briefsCount = impact.briefs?.length ?? 0
+  const issuesCount = impact.issues?.length ?? 0
+  const goalsCount = impact.goals?.length ?? 0
+  const plansCount = impact.plans?.length ?? 0
+  const phasesCount = impact.phases?.length ?? 0
+  const entitiesCount = impact.softwareEntities?.length ?? 0
+  const codePathsCount = impact.codePaths?.length ?? 0
+  const prsCount = impact.pullRequests?.length ?? 0
+  const conflictsCount = impact.conflicts?.length ?? 0
+
+  const header = `Impact of ${displayId}: ${docsCount} doc pages, ${briefsCount} open Briefs, ${issuesCount} Issues, ${goalsCount} Goals, ${plansCount} Plans, ${phasesCount} phases, ${entitiesCount} software entities, ${codePathsCount} code paths, ${prsCount} pull requests, ${conflictsCount} conflicting Decisions.`
+
+  const lines = [header]
+  for (const item of allItems) {
+    const label = item.label || item.id
+    lines.push(`- ${item.type} ${label} (${item.relation})`)
+  }
+  return lines.join('\n')
 }
 
 export function formatExecution(execution: Execution): string {
@@ -973,4 +1087,154 @@ export function formatAcceptanceCriterionList(
 ): string {
   if (list.data.length === 0) return '0 acceptance criteria found.'
   return list.data.map(formatAcceptanceCriterion).join('\n')
+}
+
+function formatAttributionUtcDate(seconds: number): string {
+  const d = new Date(Math.floor(seconds) * 1000)
+  return d.toISOString().slice(0, 16).replace('T', ' ')
+}
+
+export type AttributionCommit = {
+  sha: string
+  committedAt: number
+}
+
+export type AttributionPathItem = {
+  kind: 'execution' | 'commit'
+  observedAt: number
+  status: string
+  path: string
+  execution?: {
+    id: string
+    role: string
+    harnessKey: string | null
+    modelKey: string | null
+    rawModelIdentifier?: string | null
+    reasoningEffort: string | null
+    briefId: string | null
+    runId: string
+    startedAt?: number | null
+    endedAt?: number | null
+  } | null
+  brief?: {
+    id: string
+    key: string
+    title: string
+  } | null
+  run?: {
+    id: string
+    title: string
+  } | null
+  commit?: AttributionCommit
+  commits?: AttributionCommit[]
+}
+
+export type ExecutionAttributionResult = {
+  execution: {
+    id: string
+    role: string
+    harnessKey: string | null
+    modelKey: string | null
+    rawModelIdentifier?: string | null
+    reasoningEffort: string | null
+    briefId: string | null
+    runId: string
+    startedAt?: number | null
+    endedAt?: number | null
+  }
+  brief?: {
+    id: string
+    key: string
+    title: string
+  } | null
+  run?: {
+    id: string
+    title: string
+  } | null
+  change?: {
+    id: string
+    repositoryId: string
+    baseRevision: string | null
+    observedAt: number
+    truncated: boolean
+  } | null
+  truncated?: boolean
+  paths: Array<{
+    path: string
+    status: string
+  }>
+  commits: AttributionCommit[]
+}
+
+export function formatAttributionByPath(
+  path: string,
+  items: AttributionPathItem[]
+): string {
+  if (!items || items.length === 0) {
+    return `No recorded agent changes for ${path}.`
+  }
+
+  const lines = items.map((item) => {
+    const date = formatAttributionUtcDate(
+      item.commit?.committedAt ?? item.observedAt
+    )
+    const runTitle = item.run?.title ?? 'unknown'
+
+    if (item.kind === 'commit' || !item.execution) {
+      const shortSha = item.commit?.sha.slice(0, 7) ?? 'unknown'
+      return `${date} commit ${shortSha} in Run "${runTitle}": ${item.status} ${item.path}`
+    }
+
+    const harness = item.execution.harnessKey?.trim() || 'unknown'
+    const model =
+      item.execution.modelKey?.trim() ||
+      item.execution.rawModelIdentifier?.trim() ||
+      'unknown'
+    const effortPart = item.execution.reasoningEffort?.trim()
+      ? ` (${item.execution.reasoningEffort.trim()})`
+      : ''
+    const briefPart = item.brief?.key?.trim()
+      ? ` on Brief ${item.brief.key.trim()}`
+      : ''
+    const commitsSuffix =
+      item.commits && item.commits.length > 0
+        ? ` → commits ${item.commits.map((c) => c.sha.slice(0, 7)).join(', ')}`
+        : ''
+
+    return `${date} ${harness}/${model}${effortPart}${briefPart} in Run "${runTitle}": ${item.status} ${item.path}${commitsSuffix}`
+  })
+
+  return lines.join('\n')
+}
+
+export function formatAttributionByExecution(
+  result: ExecutionAttributionResult
+): string {
+  const harness = result.execution.harnessKey?.trim() || 'unknown'
+  const model =
+    result.execution.modelKey?.trim() ||
+    result.execution.rawModelIdentifier?.trim() ||
+    'unknown'
+  const effortPart = result.execution.reasoningEffort?.trim()
+    ? ` (${result.execution.reasoningEffort.trim()})`
+    : ''
+  const count = result.paths.length
+  const isTruncated = Boolean(result.truncated || result.change?.truncated)
+  const truncated = isTruncated ? ' (list truncated)' : ''
+
+  const lines = [
+    `${harness}/${model}${effortPart} changed ${count} files${truncated}:`,
+  ]
+
+  for (const p of result.paths) {
+    lines.push(`- ${p.status} ${p.path}`)
+  }
+
+  if (result.commits && result.commits.length > 0) {
+    lines.push(
+      `Commits: ${result.commits.map((c) => c.sha.slice(0, 7)).join(', ')}`
+    )
+  }
+
+  return lines.join('\n')
 }

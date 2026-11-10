@@ -11,15 +11,17 @@ export interface PreferenceResolveContext {
   projectId?: string | undefined
   /** Ordered by precedence: the project's lead team first. */
   teamIds?: readonly string[] | undefined
+  /** Personal values apply only to this user. */
+  userId?: string | undefined
 }
 
 type Override = Pick<
   PreferenceValue,
-  'key' | 'scopeType' | 'scopeId' | 'value' | 'locked'
+  'key' | 'scopeType' | 'scopeId' | 'value' | 'locked' | 'revision'
 >
 
 /**
- * Pure effective-value computation: project > team > organization > default.
+ * Pure effective-value computation: user > project > team > organization > default.
  * A locked value at a broader scope wins over any narrower value; when several
  * broader values are locked the broadest (organization over team) wins.
  * Rows that do not apply to the context are ignored.
@@ -27,8 +29,24 @@ type Override = Pick<
 export function resolvePreference(
   definition: PreferenceDefinition,
   overrides: readonly Override[],
-  context: PreferenceResolveContext
+  context: PreferenceResolveContext,
+  editionLocks: readonly { key: string; value: unknown }[] = []
 ): ResolvedPreference {
+  const lock = editionLocks.find(
+    (l) =>
+      l.key === definition.key && definition.schema.safeParse(l.value).success
+  )
+  if (lock) {
+    return {
+      key: definition.key,
+      value: lock.value,
+      source: 'edition',
+      sourceScopeId: null,
+      lockedBy: 'edition',
+      revision: null,
+      enforced: definition.enforced,
+    }
+  }
   const teamIds = context.teamIds ?? []
   const applicable: Override[] = []
   for (const row of overrides) {
@@ -40,6 +58,8 @@ export function resolvePreference(
       if (row.scopeId !== context.organizationId) continue
     } else if (row.scopeType === 'team') {
       if (!teamIds.includes(row.scopeId)) continue
+    } else if (row.scopeType === 'user') {
+      if (!context.userId || row.scopeId !== context.userId) continue
     } else if (!context.projectId || row.scopeId !== context.projectId) {
       continue
     }
@@ -68,6 +88,8 @@ export function resolvePreference(
       source: 'default',
       sourceScopeId: null,
       lockedBy: null,
+      revision: null,
+      enforced: definition.enforced,
     }
   }
   const overrodeNarrower =
@@ -84,15 +106,18 @@ export function resolvePreference(
     source: winner.scopeType satisfies PreferenceScopeType,
     sourceScopeId: winner.scopeId,
     lockedBy: overrodeNarrower ? winner.scopeType : null,
+    revision: winner.revision,
+    enforced: definition.enforced,
   }
 }
 
 export function resolvePreferences(
   definitions: readonly PreferenceDefinition[],
   overrides: readonly Override[],
-  context: PreferenceResolveContext
+  context: PreferenceResolveContext,
+  editionLocks: readonly { key: string; value: unknown }[] = []
 ): ResolvedPreference[] {
   return definitions.map((definition) =>
-    resolvePreference(definition, overrides, context)
+    resolvePreference(definition, overrides, context, editionLocks)
   )
 }

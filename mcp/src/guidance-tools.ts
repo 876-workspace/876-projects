@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
+  featureFilterApplies,
   guidanceResolveInputSchema,
   guidanceResolveResultSchema,
   guidanceArtifactSchema,
@@ -15,6 +16,7 @@ import {
   systemGuidanceSeed,
   type GuidanceResolveInput,
   type GuidanceResolveResult,
+  type GuidanceTargetResult,
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import type { Config } from './config.js'
@@ -28,6 +30,7 @@ import {
 import { GUIDANCE_CORE_VERSION } from './guidance-instructions.js'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { settingsLine } from './preference-tools.js'
 
 const resolutions = new Map<
   string,
@@ -128,6 +131,21 @@ export async function resolveAssignmentGuidance(
   }
 }
 
+export function targetLines(
+  targets?: readonly GuidanceTargetResult[] | null
+): string[] {
+  if (!targets || targets.length === 0) return []
+  return targets.map((target) => {
+    const harness = target.input.harness ?? 'any'
+    const model = target.input.model ?? 'any'
+    return target.resolved === null
+      ? `Target ${harness}/${model}: model not in the catalog; no model guidance`
+      : target.guidance.length
+        ? `Target ${harness}/${model}: ${target.guidance.map((g) => g.slug).join(', ')}`
+        : `Target ${harness}/${model}: no model guidance`
+  })
+}
+
 export function registerGuidanceTools(
   server: McpServer,
   client: ProjectsOperatorClient,
@@ -138,7 +156,7 @@ export function registerGuidanceTools(
     'guidance_resolve',
     {
       description:
-        'Resolve required workflow cards before authorized work and at role, topology, resume, verification or reconciliation boundaries. Execution identity selects harness guidance. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures remain visibly degraded and do not block authorized engineering.',
+        "Resolve the guidance and settings that apply to your work: call it at startup and at role, topology, resume, verification or reconciliation boundaries. Your Execution selects harness and model guidance; pass model if you have no Execution. When you plan delegation, pass targets (harness and model of each candidate worker) to get each one's guidance before you write its Brief. No guidance for a target is a normal empty result. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures stay visibly degraded and never block authorized work.",
       inputSchema: guidanceResolveInputSchema,
       outputSchema: guidanceResolveResultSchema,
       annotations: { readOnlyHint: true },
@@ -146,8 +164,9 @@ export function registerGuidanceTools(
     withToolErrorBoundary(async (input) => {
       const resolved = await resolveAssignmentGuidance(client, config, input)
       const applies = (card: (typeof resolved.required)[number]) =>
-        guidanceCardEnabled(card.slug, getFeatures()) &&
-        !mentionsDisabledFeature(JSON.stringify(card), getFeatures())
+        !featureFilterApplies(card.kind) ||
+        (guidanceCardEnabled(card.slug, getFeatures()) &&
+          !mentionsDisabledFeature(JSON.stringify(card), getFeatures()))
       const result = {
         ...resolved,
         required: resolved.required.filter(applies),
@@ -158,9 +177,13 @@ export function registerGuidanceTools(
         input.mode === 'catalog' || result.required.length === 0
           ? [...result.required, ...result.recommended, ...result.optional]
           : result.required
+      const cardLines = listed
+        .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
+        .join('\n')
+      const line = settingsLine(result.preferences ?? [], getFeatures())
       return toolSuccess(
-        listed
-          .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
+        [line, cardLines, ...targetLines(result.targets)]
+          .filter(Boolean)
           .join('\n'),
         result
       )
@@ -207,6 +230,7 @@ export function registerGuidanceTools(
         cached.revision.revision === input.revision
       ) {
         if (
+          featureFilterApplies(cached.artifact.kind) &&
           mentionsDisabledFeature(cached.revision.bodyMarkdown, getFeatures())
         )
           return toolError(
@@ -223,7 +247,10 @@ export function registerGuidanceTools(
       )
       if (response.error) return toolError(response.error)
       const body = response.data
-      if (mentionsDisabledFeature(body.revision.bodyMarkdown, getFeatures()))
+      if (
+        featureFilterApplies(body.artifact.kind) &&
+        mentionsDisabledFeature(body.revision.bodyMarkdown, getFeatures())
+      )
         return toolError(
           'projects/guidance-unavailable',
           'Guidance is unavailable for the enabled features.'
@@ -271,7 +298,10 @@ export function registerGuidanceResources(
     )
     if (response.error) throw new Error(response.error.message)
     const body = response.data.revision
-    if (mentionsDisabledFeature(body.bodyMarkdown, getFeatures()))
+    if (
+      featureFilterApplies(response.data.artifact.kind) &&
+      mentionsDisabledFeature(body.bodyMarkdown, getFeatures())
+    )
       throw new Error('Guidance is unavailable for the enabled features.')
     if (guidanceBodyDigest(body.bodyMarkdown) !== body.checksum)
       throw new Error('Guidance integrity violation')

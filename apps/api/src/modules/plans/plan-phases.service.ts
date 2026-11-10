@@ -6,6 +6,8 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import { validateExecutionAuthor } from '../collaboration/index.js'
+import type { PlanPhaseProgress } from '@876/projects'
+import { countPhaseProgress } from './plan-phases.progress.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import type {
@@ -31,6 +33,7 @@ export type SerializedPlanPhase = {
   status: string
   position: number
   issueIds: string[]
+  progress: PlanPhaseProgress
   createdByUserId: string | null
   createdByExecutionId: string | null
   createdAt: number
@@ -54,7 +57,8 @@ const AUTO_NUMBER_ATTEMPTS = 3
 const DEFAULT_NOTES_LIMIT = 20
 
 export function serializePhase(
-  row: repository.PlanPhaseRow
+  row: repository.PlanPhaseRow,
+  briefs: readonly { status: string; count?: number }[] = []
 ): SerializedPlanPhase {
   return {
     object: 'projects.plan-phase',
@@ -69,6 +73,7 @@ export function serializePhase(
     status: row.status,
     position: row.position,
     issueIds: row.issues.map((link) => link.issueId),
+    progress: countPhaseProgress(briefs),
     createdByUserId: row.createdByUserId,
     createdByExecutionId: row.createdByExecutionId,
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -162,7 +167,14 @@ export async function listPhases(
   const plan = await resolvePlan(organizationId, projectRef, planId)
   if (plan.error) return plan
   const rows = await repository.listPhases(plan.data.tenantId, plan.data.planId)
-  return { data: rows.map(serializePhase), error: null }
+  const counts = await repository.countBriefsByPhase(
+    plan.data.tenantId,
+    rows.map((row) => row.id)
+  )
+  return {
+    data: rows.map((row) => serializePhase(row, counts.get(row.id))),
+    error: null,
+  }
 }
 
 export async function retrievePhase(
@@ -178,7 +190,16 @@ export async function retrievePhase(
     phaseId
   )
   if (resolved.error) return resolved
-  return { data: serializePhase(resolved.data.phase), error: null }
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
+    resolved.data.phase.id,
+  ])
+  return {
+    data: serializePhase(
+      resolved.data.phase,
+      counts.get(resolved.data.phase.id)
+    ),
+    error: null,
+  }
 }
 
 export async function createPhase(
@@ -272,7 +293,10 @@ export async function updatePhase(
     ...input,
     updatedAt: toDbUnixSeconds(nowUnixSeconds()),
   })
-  return { data: serializePhase(row), error: null }
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
+    row.id,
+  ])
+  return { data: serializePhase(row, counts.get(row.id)), error: null }
 }
 
 /** Replaces the phase's Issue links with exactly `issueIds`. */
@@ -303,7 +327,10 @@ export async function setPhaseIssues(
     unique,
     toDbUnixSeconds(nowUnixSeconds())
   )
-  return { data: serializePhase(row), error: null }
+  const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
+    row.id,
+  ])
+  return { data: serializePhase(row, counts.get(row.id)), error: null }
 }
 
 /** Notes are append-only: this module exposes no update or delete. */

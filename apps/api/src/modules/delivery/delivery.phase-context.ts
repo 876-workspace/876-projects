@@ -1,4 +1,6 @@
 import { nullableFromDbUnixSeconds } from '../../platform/timestamps.js'
+import type { PlanPhaseProgress } from '@876/projects'
+import { countPhaseProgress } from '../plans/index.js'
 import * as takeover from './delivery.takeover-repository.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 
@@ -73,6 +75,7 @@ export type BriefPhaseContext = {
   decisions: CompactDecision[]
   notes: CompactPhaseNote[]
   attempts: CompactAttempt[]
+  progress: PlanPhaseProgress
   verifyNotice: string
 }
 
@@ -226,26 +229,32 @@ export function formatPhaseSection(phase: BriefPhaseContext): string {
 /** Builds the bounded phase section of brief_context; null if the phase is gone. */
 export async function buildBriefPhaseContext(
   tenantId: string,
-  input: { phaseId: string; runId: string; briefId: string }
+  input: {
+    phaseId: string
+    runId: string
+    briefId: string
+  }
 ): Promise<BriefPhaseContext | null> {
   const phase = await takeover.retrievePhase(tenantId, input.phaseId)
   if (!phase) return null
   const issueIds = phase.issues.map((link) => link.issueId)
-  const [issues, decisions, notes, checkpoint, executions] = await Promise.all([
-    takeover.listIssueSummaries(tenantId, issueIds),
-    takeover.listApplicableDecisions(
-      tenantId,
-      { runId: input.runId, planId: phase.planId, phaseId: phase.id },
-      100
-    ),
-    takeover.listPhaseNotes(tenantId, phase.id, PHASE_NOTES_LIMIT),
-    takeover.latestPhaseCheckpoint(tenantId, phase.id),
-    takeover.listPhaseExecutions(
-      tenantId,
-      [phase.id],
-      PHASE_ATTEMPTS_LIMIT + 5
-    ),
-  ])
+  const [issues, decisions, notes, checkpoint, executions, phaseBriefs] =
+    await Promise.all([
+      takeover.listIssueSummaries(tenantId, issueIds),
+      takeover.listApplicableDecisions(
+        tenantId,
+        { runId: input.runId, planId: phase.planId, phaseId: phase.id },
+        100
+      ),
+      takeover.listPhaseNotes(tenantId, phase.id, PHASE_NOTES_LIMIT),
+      takeover.latestPhaseCheckpoint(tenantId, phase.id),
+      takeover.listPhaseExecutions(
+        tenantId,
+        [phase.id],
+        PHASE_ATTEMPTS_LIMIT + 5
+      ),
+      takeover.listPhaseBriefHeads(tenantId, [phase.id]),
+    ])
   const byId = new Map(issues.map((issue) => [issue.id, issue]))
   return {
     id: phase.id,
@@ -277,6 +286,7 @@ export async function buildBriefPhaseContext(
       )
       .slice(0, PHASE_ATTEMPTS_LIMIT)
       .map(compactAttempt),
+    progress: countPhaseProgress(phaseBriefs),
     verifyNotice: VERIFY_STATE_NOTICE,
   }
 }

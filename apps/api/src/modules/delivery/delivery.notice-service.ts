@@ -7,7 +7,14 @@ import {
   nullableFromDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
+import {
+  checkModelPolicy,
+  DELEGATION_RULE_KEYS,
+  delegationRulesFromPreferences,
+} from '@876/projects/delegation-policy'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
+import { resolveCatalogModel } from '../ai-catalog/index.js'
+import { resolveForProject } from '../preferences/index.js'
 import type { DelegationCallerPrincipal } from './delivery.managed-delegation-service.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
@@ -109,6 +116,85 @@ export async function produceChildConnectedNotice(params: {
     },
     dedupeKey: `connected:${params.execution.id}`,
     createdAt,
+  })
+}
+
+/**
+ * A child attached on a model the project does not allow. The child is never
+ * stopped or changed; the parent is told once.
+ */
+export async function producePolicyModelDeniedNotice(params: {
+  organizationId: string
+  tenantId: string
+  execution: {
+    id: string
+    runId: string
+    parentExecutionId: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    rawModelIdentifier?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const { execution } = params
+  const parentExecutionId = execution.parentExecutionId
+  if (!parentExecutionId) return null
+
+  const run = await repository.retrieveRun(params.tenantId, execution.runId)
+  if (!run) return null
+  const rules = delegationRulesFromPreferences(
+    await resolveForProject(
+      params.organizationId,
+      run.projectId,
+      DELEGATION_RULE_KEYS
+    )
+  )
+  // Without allow or deny rules nothing can be denied: skip the catalog lookup.
+  if (rules.allowed.length === 0 && rules.denied.length === 0) return null
+  const harnessKey =
+    execution.runtimeBinding?.harness ?? execution.harnessKey ?? null
+  const rawModel =
+    execution.runtimeBinding?.model ?? execution.rawModelIdentifier ?? null
+  const catalog = await resolveCatalogModel({
+    tenantId: params.tenantId,
+    modelKey: execution.modelKey,
+    rawModelIdentifier: rawModel,
+    harnessKey,
+    recordObservation: false,
+  })
+  const verdict = checkModelPolicy(
+    {
+      harnessKey,
+      modelKey:
+        catalog.canonicalModelKey ?? execution.canonicalModelKey ?? null,
+      rawModel,
+      modelFamily: catalog.modelFamily,
+    },
+    rules,
+    null
+  )
+  if (verdict.ok || verdict.code === 'brief-too-large') return null
+
+  const child = execution.brief?.key ?? execution.id
+  const model =
+    rawModel ?? execution.canonicalModelKey ?? execution.modelKey ?? ''
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: execution.id,
+    kind: 'policy.model-denied',
+    summary:
+      `${child} runs on ${model}, which this project does not allow. It was not stopped; review its work.`.slice(
+        0,
+        300
+      ),
+    payload: { childExecutionId: execution.id, model },
+    dedupeKey: `model-denied:${execution.id}`,
+    createdAt: params.timestamp ?? toDbUnixSeconds(nowUnixSeconds()),
   })
 }
 
@@ -544,6 +630,62 @@ export async function produceRouteHealthNotices(params: {
   }
 
   return createdCount
+}
+
+/**
+ * Notifies every open orchestrator Execution of the budget's project (or of the
+ * tenant for an organization budget). The recipient is part of the dedupe key,
+ * so each orchestrator receives each threshold once per month.
+ */
+export async function produceBudgetWarningNotice(params: {
+  tenantId: string
+  scopeKey: string
+  scope: string
+  month: string
+  percent: number
+  period: string
+  amount: number
+  currency: string
+  projectId?: string
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow[]> {
+  const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
+  const recipients = await repository.findOpenParentExecutionIds({
+    tenantId: params.tenantId,
+    sinceCreatedAt: createdAt - 86400n,
+    limit: 50,
+    ...(params.projectId ? { projectId: params.projectId } : {}),
+  })
+
+  const summary =
+    `Estimated usage for ${params.scope} reached ${params.percent}% of the ${params.period} budget (${params.amount} ${params.currency}).`.slice(
+      0,
+      300
+    )
+  const created: repository.ExecutionNoticeRow[] = []
+  for (const recipientId of recipients) {
+    const notice = await repository.createExecutionNotice({
+      id: generateId('executionNotice'),
+      tenantId: params.tenantId,
+      recipientExecutionId: recipientId,
+      subjectExecutionId: null,
+      kind: 'usage.budget-warning',
+      summary,
+      payload: {
+        scope: params.scope,
+        scopeKey: params.scopeKey,
+        month: params.month,
+        percent: params.percent,
+        period: params.period,
+        amount: params.amount,
+        currency: params.currency,
+      },
+      dedupeKey: `budget:${params.scopeKey}:${params.month}:${params.percent}:${recipientId}`,
+      createdAt,
+    })
+    if (notice) created.push(notice)
+  }
+  return created
 }
 
 export async function listExecutionNotices(

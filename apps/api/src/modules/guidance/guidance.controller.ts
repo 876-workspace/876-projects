@@ -6,12 +6,15 @@ import {
   guidanceResolveInputSchema,
   guidanceDeliverInputSchema,
   guidanceScopeTypeSchema,
+  instructionArchiveInputSchema,
   type GuidancePermission,
 } from '@876/projects/guidance'
+import * as repository from './guidance.repository.js'
 import type { GuidanceActor } from './guidance.repository.js'
 import { authorizeAnyProjectsScope } from '../../http/scoped-auth.js'
 import { sendProjectsResult, sendProjectsError } from '../../http/result.js'
 import * as service from './guidance.service.js'
+import { archiveInstructions as archiveInstructionsService } from './guidance.instruction-archive.js'
 
 const params = z.object({
   organizationId: z.string(),
@@ -162,5 +165,15 @@ export async function mutate(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.release(organizationId, slug, scope, input, actor)
+  )
+}
+
+export async function archiveInstructions(req: Request, res: Response) {
+  const p = params.extend({ projectId: z.string().min(1) }).parse(req.params)
+  const body = instructionArchiveInputSchema.parse(req.body)
+  const actor = repository.serviceActor('instruction-archive')
+  return sendProjectsResult(
+    res,
+    await archiveInstructionsService(p.organizationId, p.projectId, body, actor)
   )
 }

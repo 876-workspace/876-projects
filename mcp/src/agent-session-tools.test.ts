@@ -864,12 +864,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 52 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 56 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(52)
+      expect(tools).toHaveLength(56)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -877,8 +877,8 @@ describe('agent surface budgets', () => {
           (t.description?.length ?? 0),
         0
       )
-      // Raised from 45000 for D16 organizing tools (Phase 07).
-      expect(chars).toBeLessThanOrEqual(76000)
+      // Raised from 45000 for D16 organizing tools (Phase 07), then to 84000 for the decision reference tools (Phase 04e).
+      expect(chars).toBeLessThanOrEqual(84000)
       // The server ships the short charter followed by the bundled fallback for the profile.
       expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({
@@ -899,7 +899,7 @@ describe('agent surface budgets', () => {
         // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
         // Brief join and report rules.
         [AGENT_INSTRUCTIONS, 320],
-        [WORKER_INSTRUCTIONS, 320],
+        [WORKER_INSTRUCTIONS, 450],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(

@@ -8,6 +8,7 @@ import {
   runPlanAdoptionSchema,
   executionSchema,
   runDocumentationEvidenceSchema,
+  decisionAlternativesSchema,
   type Execution,
   type ExecutionReport,
   type ExecutionReportSummary,
@@ -187,6 +188,10 @@ export type BriefRow = {
   forbiddenPaths: string[]
   recommendedCapability: string | null
   position: number
+  size?: string | null
+  parentBriefId?: string | null
+  parentSections?: string[]
+  snapshot?: unknown
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -205,20 +210,33 @@ export type RunDependencyRow = {
 export type DecisionRow = {
   id: string
   tenantId: string
+  projectId?: string | null
   runId: string | null
   planId?: string | null
   phaseId?: string | null
   stepId: string | null
+  number?: number | null
   title: string
   kind: string
   createdByUserId: string | null
   createdByExecutionId: string | null
   decisionMarkdown: string
   rationaleMarkdown: string
+  contextMarkdown?: string
+  alternatives?: unknown
+  consequencesMarkdown?: string
+  verificationMarkdown?: string
   status: string
   supersededById: string | null
+  decidedAt?: DbTime | null
+  decidedByUserId?: string | null
+  decidedByExecutionId?: string | null
+  provenance?: string
+  sourceRef?: string | null
+  currentRevision?: number
   createdAt: DbTime
   updatedAt: DbTime
+  plan?: { key: string } | null
 }
 
 export type ExecutionRow = {
@@ -433,6 +451,9 @@ export type SerializedBrief = {
   forbiddenPaths: string[]
   recommendedCapability: string | null
   position: number
+  size: 'small' | 'medium' | 'large' | null
+  parentBriefId: string | null
+  parentSections: string[]
   createdAt: number
   updatedAt: number
 }
@@ -491,6 +512,20 @@ export type SerializedDecision = {
   supersededById: string | null
   createdAt: number
   updatedAt: number
+  projectId: string | null
+  number: number | null
+  displayId: string | null
+  planKey: string | null
+  contextMarkdown: string
+  alternatives: { option: string; reason: string }[]
+  consequencesMarkdown: string
+  verificationMarkdown: string
+  decidedAt: number | null
+  decidedByUserId: string | null
+  decidedByExecutionId: string | null
+  provenance: string
+  sourceRef: string | null
+  currentRevision: number
 }
 
 export type SerializedExecution = Execution
@@ -676,6 +711,9 @@ export function serializeBrief(row: BriefRow): SerializedBrief {
     forbiddenPaths: [...row.forbiddenPaths],
     recommendedCapability: row.recommendedCapability,
     position: row.position,
+    size: (row.size as SerializedBrief['size']) ?? null,
+    parentBriefId: row.parentBriefId ?? null,
+    parentSections: row.parentSections ? [...row.parentSections] : [],
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -716,6 +754,26 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     supersededById: row.supersededById,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
+    projectId: row.projectId ?? null,
+    number: row.number ?? null,
+    displayId:
+      row.number === null || row.number === undefined
+        ? null
+        : `D${String(row.number).padStart(2, '0')}`,
+    planKey: row.plan?.key ?? null,
+    contextMarkdown: row.contextMarkdown ?? '',
+    alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
+    consequencesMarkdown: row.consequencesMarkdown ?? '',
+    verificationMarkdown: row.verificationMarkdown ?? '',
+    decidedAt:
+      row.decidedAt === null || row.decidedAt === undefined
+        ? null
+        : fromDbUnixSeconds(row.decidedAt),
+    decidedByUserId: row.decidedByUserId ?? null,
+    decidedByExecutionId: row.decidedByExecutionId ?? null,
+    provenance: row.provenance ?? 'native',
+    sourceRef: row.sourceRef ?? null,
+    currentRevision: row.currentRevision ?? 1,
   }
 }
 

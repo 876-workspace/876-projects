@@ -5,6 +5,21 @@ import {
   type ProjectsClient,
 } from '@876/projects'
 import type { DelegationStartResult } from '@876/projects/agent-daemon'
+import {
+  AGENT_FEATURES,
+  effectiveFeature,
+  featurePersonalKey,
+  featurePolicyKey,
+  removeTriggerWords,
+  type FeaturePersonal,
+  type FeaturePolicy,
+} from '@876/projects/agent-features'
+import {
+  DELEGATION_RULE_KEYS,
+  delegationRulesFromPreferences,
+  type DelegationRules,
+} from '@876/projects/delegation-policy'
+import { briefSizeSchema, type BriefSize } from '@876/projects/preferences'
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import {
   HARNESS_LAUNCH_PROFILES,
@@ -55,6 +70,8 @@ const FALLBACK_NOTE_PREFIX = 'fallback after'
 /** Project calls the daemon makes for managed delegations. */
 export type DelegationApi = {
   organizationId: string
+  /** The person this daemon runs for; their personal feature choices apply. */
+  userId?: string | null
   projects: ProjectsClient
   launch: LaunchProjectsClient
 }
@@ -65,9 +82,10 @@ export async function resolveDelegationApi(
 ): Promise<DelegationApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
-  const { baseUrl, organizationId, credential } = credentials
+  const { baseUrl, organizationId, userId, credential } = credentials
   return {
     organizationId,
+    userId,
     projects: createProjectsClient({ baseUrl, credential }),
     launch: createLaunchProjectsClient(
       { baseUrl, organizationId },
@@ -86,18 +104,43 @@ export type WorkerPreambleParams = {
 }
 
 /** The worker preamble of `guidance/runtime-text.md` §2. */
+/** The goal objective the worker is asked to create, or null when no goal is requested. */
+function goalObjective({
+  brief,
+  harness,
+  goal,
+}: {
+  brief: { objective?: string | null }
+  harness?: string
+  goal?: FeaturePolicy
+}): string | null {
+  if (harness !== 'codex' || goal !== 'allow') return null
+  return brief.objective?.replace(/\s+/g, ' ').trim() || null
+}
+
 export function buildWorkerPreamble({
   brief,
   cwd,
   continuationNote,
-}: WorkerPreambleParams): string {
+  harness,
+  goal,
+}: WorkerPreambleParams & {
+  harness?: string
+  goal?: FeaturePolicy
+}): string {
   const scope = brief.scopePaths.length
     ? brief.scopePaths.join(', ')
     : 'as the Brief says'
   const forbidden = brief.forbiddenPaths.length
     ? brief.forbiddenPaths.join(', ')
     : 'nothing listed'
+  const objective = goalObjective({ brief, harness, goal })
   return [
+    ...(objective
+      ? [
+          `Before anything else, call create_goal with this objective: ${objective}`,
+        ]
+      : []),
     `You are a delegated worker for 876 Projects on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
     `First call the 876-projects tool brief_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
     `Objective: ${brief.objective || 'as the Brief says'}`,
@@ -144,6 +187,83 @@ export type StartDelegationOptions = DelegationContext & {
   install?: boolean
   /** Hard runtime limit; overrides the profile's. */
   maxRuntimeMs?: number
+}
+
+const parseBriefSize = (size: unknown): BriefSize | null => {
+  const parsed = briefSizeSchema.safeParse(size)
+  return parsed.success ? parsed.data : null
+}
+
+const isFeaturePolicy = (value: unknown): value is FeaturePolicy =>
+  value === 'allow' || value === 'ask' || value === 'disable'
+
+const isFeaturePersonal = (value: unknown): value is FeaturePersonal =>
+  value === 'inherit' || isFeaturePolicy(value)
+
+const FEATURE_KEYS = [
+  ...new Set(['codex-goals', ...AGENT_FEATURES.map((f) => f.key)]),
+]
+
+const PREFERENCE_KEYS = [
+  ...DELEGATION_RULE_KEYS,
+  ...FEATURE_KEYS.flatMap((key) => [
+    featurePolicyKey(key),
+    featurePersonalKey(key),
+  ]),
+]
+
+/** Model and feature rules for the Execution's project; any failure means no rules (fail open). */
+async function fetchDelegationPreferences(
+  projects: ProjectsClient,
+  organizationId: string,
+  runId: string,
+  keys: readonly string[] = PREFERENCE_KEYS,
+  userId?: string | null
+): Promise<{
+  rules?: DelegationRules
+  goal: FeaturePolicy
+  allowedFeatures: string[]
+}> {
+  let raw: readonly { key: string; value: unknown }[] | undefined
+  try {
+    const run = await projects.delivery.runs.retrieve(organizationId, runId)
+    if (!run.error) {
+      const preferences = await projects.preferences.list(organizationId, {
+        projectId: run.data.projectId,
+        keys: [...keys],
+        ...(userId ? { userId } : {}),
+      })
+      if (!preferences.error) raw = preferences.data
+    }
+  } catch {
+    raw = undefined
+  }
+  const policyValue = (key: string, fallback: FeaturePolicy): FeaturePolicy => {
+    const found = raw?.find((p) => p.key === featurePolicyKey(key))?.value
+    return isFeaturePolicy(found) ? found : fallback
+  }
+  // Without a person the personal value cannot be resolved: it stays `inherit`.
+  const personalValue = (key: string): FeaturePersonal => {
+    if (!userId) return 'inherit'
+    const found = raw?.find((p) => p.key === featurePersonalKey(key))?.value
+    return isFeaturePersonal(found) ? found : 'inherit'
+  }
+  const goal = effectiveFeature(
+    policyValue('codex-goals', 'allow'),
+    personalValue('codex-goals')
+  )
+  const allowedFeatures = AGENT_FEATURES.filter(
+    (f) =>
+      effectiveFeature(
+        policyValue(f.key, f.defaultPolicy),
+        personalValue(f.key)
+      ) === 'allow'
+  ).map((f) => f.key)
+  return {
+    rules: raw ? delegationRulesFromPreferences(raw) : undefined,
+    goal,
+    allowedFeatures,
+  }
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
@@ -231,6 +351,13 @@ export async function startDelegation(
     target.profile || target.harness || target.model
   )
   const routing = await projects.agentConfiguration.routing(organizationId)
+  const { rules, goal, allowedFeatures } = await fetchDelegationPreferences(
+    projects,
+    organizationId,
+    execution.runId,
+    PREFERENCE_KEYS,
+    api.userId
+  )
 
   let resolved
   try {
@@ -238,6 +365,8 @@ export async function startDelegation(
       target: hasExplicitTarget ? target : undefined,
       role: execution.role ?? undefined,
       policy: routing.data?.policy,
+      rules,
+      briefSize: parseBriefSize(brief.size),
       now,
     })
   } catch (error) {
@@ -253,21 +382,42 @@ export async function startDelegation(
     )
   }
   const { profileName, profile, suspended } = resolved
+  if (goal === 'ask' && profile.harness === 'codex') {
+    warnings.push(
+      'Codex goal not requested: the codex:goals setting is "ask"; confirm with the user and retry with continuationNote "create a Codex goal".'
+    )
+  }
+  const guardPrompt = (rawPrompt: string): string => {
+    const guarded = removeTriggerWords(rawPrompt, allowedFeatures)
+    for (const word of guarded.removed)
+      warnings.push(
+        `Removed a feature keyword that is not allowed here: ${word}.`
+      )
+    return guarded.text
+  }
 
   if (profile.runtime === 't3') {
     // T3 owns the thread: no local process, preflight or delegation token.
-    const [first, ...rest] = buildWorkerPreamble({
+    const lines = buildWorkerPreamble({
       brief,
       cwd,
       continuationNote: execution.continuationNote,
+      harness: profile.harness,
+      goal,
     }).split('\n')
+    // The brief id goes right after the identity sentence, wherever a goal line puts it.
+    const identity = lines.findIndex((line) =>
+      line.startsWith('You are a delegated worker')
+    )
+    lines.splice(identity + 1, 0, `876 brief: ${brief.id}`)
+    const prompt = guardPrompt(lines.join('\n'))
     const started = await startT3Delegation({
       executionId,
       organizationId,
       projects,
       homeDir: options.homeDir,
       environmentUrl: profile.environmentUrl!,
-      prompt: [first, `876 brief: ${brief.id}`, ...rest].join('\n'),
+      prompt,
       providerInstanceId: profile.providerInstanceId,
       model: profile.model === 'default' ? undefined : profile.model,
       workspaceStrategy: profile.workspaceStrategy,
@@ -371,14 +521,16 @@ export async function startDelegation(
     cwd,
     timeoutMs: maxRuntimeMs,
   }
-  const command = buildDelegatedHarnessCommand(
-    spec,
+  const prompt = guardPrompt(
     buildWorkerPreamble({
       brief,
       cwd,
       continuationNote: execution.continuationNote,
+      harness: profile.harness,
+      goal,
     })
   )
+  const command = buildDelegatedHarnessCommand(spec, prompt)
   if (profile.args?.length) {
     const launchProfile: HarnessLaunchProfile =
       HARNESS_LAUNCH_PROFILES[profile.harness]
@@ -477,6 +629,8 @@ export async function startDelegation(
     maxRuntimeMs,
     minMemoryMb: profile.minMemoryMb,
     profile: profileName,
+    goalRequested:
+      goalObjective({ brief, harness: profile.harness, goal }) !== null,
   })
   return {
     ok: true,
@@ -565,6 +719,13 @@ export async function handleDelegationExit(
     continuationNote?.startsWith(FALLBACK_NOTE_PREFIX)
   )
     return
+  const { rules: fallbackRules } = await fetchDelegationPreferences(
+    api.projects,
+    api.organizationId,
+    failed.data.runId,
+    ['delegation.autoFallback']
+  )
+  if (fallbackRules?.autoFallback === 'never') return
 
   const delegationRole = delegationRoleSchema.safeParse(role)
   const created = await api.projects.delivery.delegations.create(

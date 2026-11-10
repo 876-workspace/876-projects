@@ -859,6 +859,33 @@ export async function createRepositoryChangeWithPaths(
   return created
 }
 
+export async function replaceRepositoryChangePaths(
+  tx: Prisma.TransactionClient,
+  id: string,
+  changeUpdate: {
+    baseRevision?: string | null
+    observedAt: bigint
+    truncated: boolean
+    repositoryId?: string
+    runId?: string
+    executionId?: string | null
+  },
+  paths: Array<
+    Omit<Prisma.RepositoryChangedPathUncheckedCreateInput, 'changeId'>
+  >
+) {
+  await tx.repositoryChangedPath.deleteMany({ where: { changeId: id } })
+  const updated = await tx.repositoryChange.update({
+    where: { id },
+    data: changeUpdate,
+  })
+  for (const path of paths)
+    await tx.repositoryChangedPath.create({
+      data: { ...path, changeId: id },
+    })
+  return updated
+}
+
 export function findBindingLinksForChangedPath(
   tx: Prisma.TransactionClient,
   input: {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  guidanceApplicabilitySchema,
   guidanceResolveInputSchema,
   guidanceRevisionInputSchema,
 } from '../types/guidance.js'
@@ -8,6 +9,8 @@ import {
   guidanceScopeRank,
   resolveGuidance,
   selectGuidanceWinner,
+  targetGuidance,
+  type GuidanceModelIdentity,
 } from './resolver.js'
 import { guidanceBodyDigest } from './digest.js'
 
@@ -54,8 +57,25 @@ describe('published guidance resolution', () => {
       'projects/worker-defaults',
       'projects/workflows',
     ])
-    expect(result.recommended.map((g) => g.slug)).toEqual([
+    expect(result.recommended.map((g) => g.slug).sort()).toEqual([
+      'harnesses/codex/goal',
+      'preferences/brief-detail',
       'preferences/phase-naming',
+      'preferences/titles',
+      'preferences/writing-style',
+      'templates/brief',
+      'templates/brief-small',
+      'templates/decision',
+      'templates/plan',
+      'templates/report-design',
+      'templates/report-implementation',
+      'templates/report-orchestration',
+      'templates/report-plan',
+      'templates/report-research',
+      'templates/report-review',
+      'templates/report-verification',
+      'templates/runbook',
+      'templates/shared-rules',
     ])
     expect(result.warnings).toEqual([])
   })
@@ -120,7 +140,7 @@ describe('published guidance resolution', () => {
     const input = guidanceResolveInputSchema.parse({ harnessKey: 'codex' })
     const winner = (scopes: Parameters<typeof resolveGuidance>[2]) =>
       resolveGuidance(all, input, scopes)
-        .recommended.filter((g) => g.kind === 'preference')
+        .recommended.filter((g) => g.slug === 'preferences/phase-naming')
         .map((g) => g.guidanceId)
     expect(winner({})).toEqual([base.artifact.id])
     expect(winner({ organizationId: 'org_b', projectId: 'proj_b' })).toEqual([
@@ -131,7 +151,7 @@ describe('published guidance resolution', () => {
       'proj-a',
     ])
     const def = resolveGuidance(entries, input).recommended.find(
-      (g) => g.kind === 'preference'
+      (g) => g.slug === 'preferences/phase-naming'
     )!
     expect(def.card.rules.join(' ')).toContain('Phase 1')
     expect(def.card.rules.join(' ')).toContain('M1')
@@ -354,5 +374,247 @@ describe('scoped guidance resolution', () => {
       source: 'labs',
       enforcement: 'recommended',
     })
+  })
+})
+
+describe('model guidance resolution', () => {
+  const G: GuidanceModelIdentity = {
+    modelKey: 'gemini-3.8-flash-high',
+    modelFamily: 'gemini-3.8-flash',
+    modelDeveloper: 'google',
+    modelGuidance: true,
+  }
+
+  const modelGuide = (
+    id: string,
+    slug: string,
+    applicability: {
+      modelDevelopers?: string[]
+      modelFamilies?: string[]
+      models?: string[]
+      harnesses?: string[]
+    } = {},
+    kind: 'model-guide' | 'harness-guide' = 'model-guide'
+  ) => {
+    const base = entries.find((e) => e.artifact.slug === 'projects-core')!
+    return {
+      artifact: {
+        ...base.artifact,
+        id,
+        slug,
+        kind,
+        stableRevisionId: `${id}_r`,
+      },
+      revision: {
+        ...base.revision,
+        id: `${id}_r`,
+        guidanceId: id,
+        enforcement: 'recommended' as const,
+        applicability: { ...base.revision.applicability, ...applicability },
+      },
+    }
+  }
+
+  const parsed = (input = {}) =>
+    guidanceResolveInputSchema.parse({ repoContract: 'current', ...input })
+
+  it('1. A published model-guide with modelFamilies: [gemini-3.8-flash] is returned for G, with modelMatch: family', () => {
+    const mg = modelGuide('mg1', 'models/gemini-flash', {
+      modelFamilies: ['gemini-3.8-flash'],
+    })
+    const res = resolveGuidance([mg], parsed(), {}, G)
+    expect(res.recommended).toHaveLength(1)
+    expect(res.recommended[0]?.slug).toBe('models/gemini-flash')
+    expect(res.recommended[0]?.modelMatch).toBe('family')
+  })
+
+  it('2. The same entry is not returned when modelGuidance: false', () => {
+    const mg = modelGuide('mg1', 'models/gemini-flash', {
+      modelFamilies: ['gemini-3.8-flash'],
+    })
+    const res = resolveGuidance(
+      [mg],
+      parsed(),
+      {},
+      { ...G, modelGuidance: false }
+    )
+    expect(res.recommended).toEqual([])
+  })
+
+  it('3. It is not returned when no identity is passed', () => {
+    const mg = modelGuide('mg1', 'models/gemini-flash', {
+      modelFamilies: ['gemini-3.8-flash'],
+    })
+    const res = resolveGuidance([mg], parsed(), {})
+    expect(res.recommended).toEqual([])
+  })
+
+  it('4. It is not returned when the family differs', () => {
+    const mg = modelGuide('mg1', 'models/gemini-flash', {
+      modelFamilies: ['gemini-3.8-flash'],
+    })
+    const res = resolveGuidance(
+      [mg],
+      parsed(),
+      {},
+      { ...G, modelFamily: 'claude-3-7-sonnet' }
+    )
+    expect(res.recommended).toEqual([])
+  })
+
+  it('5. A model-guide with models: [gemini-3.8-flash-high] matches by key (modelMatch: model)', () => {
+    const mg = modelGuide('mg2', 'models/gemini-flash-high', {
+      models: ['gemini-3.8-flash-high'],
+    })
+    const res = resolveGuidance([mg], parsed(), {}, G)
+    expect(res.recommended).toHaveLength(1)
+    expect(res.recommended[0]?.modelMatch).toBe('model')
+  })
+
+  it('6. A model-guide with modelFamilies: [gemini-*] matches G (family), and one with [claude-*] does not', () => {
+    const mg1 = modelGuide('mg3', 'models/gemini-wildcard', {
+      modelFamilies: ['gemini-*'],
+    })
+    const mg2 = modelGuide('mg4', 'models/claude-wildcard', {
+      modelFamilies: ['claude-*'],
+    })
+    const res = resolveGuidance([mg1, mg2], parsed(), {}, G)
+    expect(res.recommended.map((g) => g.slug)).toEqual([
+      'models/gemini-wildcard',
+    ])
+    expect(res.recommended[0]?.modelMatch).toBe('family')
+  })
+
+  it('7. A model-guide with modelDevelopers: [google] matches G (developer), and one with [anthropic] does not', () => {
+    const mg1 = modelGuide('mg5', 'models/google', {
+      modelDevelopers: ['google'],
+    })
+    const mg2 = modelGuide('mg6', 'models/anthropic', {
+      modelDevelopers: ['anthropic'],
+    })
+    const res = resolveGuidance([mg1, mg2], parsed(), {}, G)
+    expect(res.recommended.map((g) => g.slug)).toEqual(['models/google'])
+    expect(res.recommended[0]?.modelMatch).toBe('developer')
+  })
+
+  it('8. With three guides (developer models/google, family models/gemini-flash, model models/gemini-3.8-flash-high) all matching G, all three are returned, and targetGuidance orders them developer, family, model', () => {
+    const mgDev = modelGuide('mg_dev', 'models/google', {
+      modelDevelopers: ['google'],
+    })
+    const mgFam = modelGuide('mg_fam', 'models/gemini-flash', {
+      modelFamilies: ['gemini-3.8-flash'],
+    })
+    const mgMod = modelGuide('mg_mod', 'models/gemini-3.8-flash-high', {
+      models: ['gemini-3.8-flash-high'],
+    })
+    const res = resolveGuidance([mgFam, mgMod, mgDev], parsed(), {}, G)
+    expect(res.recommended).toHaveLength(3)
+    const targeted = targetGuidance(res)
+    expect(targeted.map((g) => g.slug)).toEqual([
+      'models/google',
+      'models/gemini-flash',
+      'models/gemini-3.8-flash-high',
+    ])
+    expect(targeted.map((g) => g.modelMatch)).toEqual([
+      'developer',
+      'family',
+      'model',
+    ])
+  })
+
+  it('9. In mode: catalog with modelGuidance: false, model guides are absent', () => {
+    const mg = modelGuide('mg1', 'models/gemini-flash', {
+      modelFamilies: ['gemini-3.8-flash'],
+    })
+    const res = resolveGuidance(
+      [mg],
+      guidanceResolveInputSchema.parse({ mode: 'catalog' }),
+      {},
+      { ...G, modelGuidance: false }
+    )
+    expect(res.required).toEqual([])
+    expect(res.recommended).toEqual([])
+    expect(res.optional).toEqual([])
+  })
+
+  it('10. A harness-guide with harnesses: [codex] is unaffected by the model fields, and targetGuidance puts harness guides before model guides', () => {
+    const hg = modelGuide(
+      'hg1',
+      'harness/codex',
+      { harnesses: ['codex'] },
+      'harness-guide'
+    )
+    const mg = modelGuide('mg1', 'models/google', {
+      modelDevelopers: ['google'],
+    })
+    const res = resolveGuidance(
+      [hg, mg],
+      parsed({ harnessKey: 'codex' }),
+      {},
+      G
+    )
+    expect(res.recommended.map((g) => g.slug).sort()).toEqual([
+      'harness/codex',
+      'models/google',
+    ])
+    const targeted = targetGuidance(res)
+    expect(targeted.map((g) => g.slug)).toEqual([
+      'harness/codex',
+      'models/google',
+    ])
+  })
+
+  it('13. a family without a trailing * matches exactly, not by prefix; the most specific level wins', () => {
+    const exact = modelGuide('mg7', 'models/prefixless', {
+      modelFamilies: ['gemini'],
+    })
+    expect(resolveGuidance([exact], parsed(), {}, G).recommended).toEqual([])
+    const both = modelGuide('mg8', 'models/both', {
+      models: ['gemini-3.8-flash-high'],
+      modelFamilies: ['gemini-*'],
+      modelDevelopers: ['google'],
+    })
+    expect(
+      resolveGuidance([both], parsed(), {}, G).recommended[0]?.modelMatch
+    ).toBe('model')
+  })
+
+  it('14. catalog mode lists unmatched model guides when modelGuidance is on, without a modelMatch', () => {
+    const mg = modelGuide('mg1', 'models/claude', {
+      modelFamilies: ['claude-*'],
+    })
+    const res = resolveGuidance(
+      [mg],
+      guidanceResolveInputSchema.parse({ mode: 'catalog' }),
+      {},
+      G
+    )
+    expect(res.recommended).toHaveLength(1)
+    expect(res.recommended[0]?.modelMatch).toBeUndefined()
+  })
+
+  it('11. guidanceResolveInputSchema accepts targets: [{ harness: agy, model: gemini-3.8-flash-high }] and rejects 11 targets', () => {
+    expect(
+      guidanceResolveInputSchema.safeParse({
+        targets: [{ harness: 'agy', model: 'gemini-3.8-flash-high' }],
+      }).success
+    ).toBe(true)
+
+    const elevenTargets = Array.from({ length: 11 }, () => ({
+      harness: 'agy',
+      model: 'gemini-3.8-flash-high',
+    }))
+    expect(
+      guidanceResolveInputSchema.safeParse({
+        targets: elevenTargets,
+      }).success
+    ).toBe(false)
+  })
+
+  it('12. guidanceApplicabilitySchema.parse({}) gives modelDevelopers: [], modelFamilies: [] and models: []', () => {
+    const parsedApp = guidanceApplicabilitySchema.parse({})
+    expect(parsedApp.modelDevelopers).toEqual([])
+    expect(parsedApp.modelFamilies).toEqual([])
+    expect(parsedApp.models).toEqual([])
   })
 })

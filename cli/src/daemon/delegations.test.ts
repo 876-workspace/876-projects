@@ -12,6 +12,12 @@ import type { DaemonApi } from './api.js'
 import { buildWorkerPreamble, type DelegationApi } from './delegations.js'
 import { runDaemon, type RunningDaemon } from './index.js'
 import { writeProfilesConfig } from './profiles.js'
+import { startT3Delegation } from './runtimes/t3.js'
+
+vi.mock('./runtimes/t3.js', async (importActual) => ({
+  ...(await importActual<typeof import('./runtimes/t3.js')>()),
+  startT3Delegation: vi.fn(),
+}))
 
 const TIMING = {
   pollMs: 40,
@@ -62,7 +68,12 @@ type StoredExecution = {
 }
 
 /** A Projects API double that records writes; cast once at this boundary. */
-function fakeApi(executions: StoredExecution[]) {
+function fakeApi(
+  executions: StoredExecution[],
+  preferences: { key: string; value: unknown }[] | Error = [],
+  briefObjective = 'Complete the task',
+  userId: string | null = null
+) {
   const store = new Map(
     executions.map((execution) => [execution.id, execution])
   )
@@ -70,9 +81,11 @@ function fakeApi(executions: StoredExecution[]) {
   const upserts: Record<string, unknown>[] = []
   const created: Record<string, unknown>[] = []
   const runtimeUpdates: { id: string; body: Record<string, unknown> }[] = []
+  const preferenceQueries: { keys?: string[] }[] = []
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
     organizationId: 'org_test',
+    userId,
     projects: {
       delivery: {
         executions: {
@@ -88,13 +101,16 @@ function fakeApi(executions: StoredExecution[]) {
               : { data: null, error: { message: 'not found' } }
           },
         },
+        runs: {
+          retrieve: async () => ok({ id: 'run_test', projectId: 'prj_test' }),
+        },
         briefs: {
           retrieve: async () =>
             ok({
               id: 'brf_42',
               key: 'PRJ-42',
               title: 'Test Brief',
-              objective: 'Complete the task',
+              objective: briefObjective,
               scopePaths: ['src/'],
               forbiddenPaths: [],
             }),
@@ -136,6 +152,14 @@ function fakeApi(executions: StoredExecution[]) {
           },
         },
       },
+      preferences: {
+        list: async (_org: string, query: { keys?: string[] }) => {
+          preferenceQueries.push(query)
+          return preferences instanceof Error
+            ? { data: null, error: { message: preferences.message } }
+            : ok(preferences)
+        },
+      },
       agentConfiguration: {
         routing: async () =>
           ok({
@@ -161,6 +185,7 @@ function fakeApi(executions: StoredExecution[]) {
     upserts,
     created,
     runtimeUpdates,
+    preferenceQueries,
   }
 }
 
@@ -207,6 +232,48 @@ describe('buildWorkerPreamble', () => {
     expect(text).toContain(
       'This continues earlier work on the same Brief: fallback after quota on fast Continue from the existing changes; do not start over.'
     )
+  })
+
+  it('inserts the Codex goal line only for codex with goal allow and a non-empty objective', () => {
+    const withGoal = buildWorkerPreamble({
+      brief: { ...brief, objective: '  Improve \n  parser   performance  ' },
+      cwd: '/w',
+      harness: 'codex',
+      goal: 'allow',
+    })
+    expect(withGoal.split('\n')[0]).toBe(
+      'Before anything else, call create_goal with this objective: Improve parser performance'
+    )
+    expect(withGoal.split('\n')[1]).toBe(
+      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.'
+    )
+
+    expect(
+      buildWorkerPreamble({
+        brief,
+        cwd: '/w',
+        harness: 'codex',
+        goal: 'ask',
+      })
+    ).not.toContain('call create_goal')
+
+    expect(
+      buildWorkerPreamble({
+        brief,
+        cwd: '/w',
+        harness: 'claude',
+        goal: 'allow',
+      })
+    ).not.toContain('call create_goal')
+
+    expect(
+      buildWorkerPreamble({
+        brief: { ...brief, objective: '   ' },
+        cwd: '/w',
+        harness: 'codex',
+        goal: 'allow',
+      })
+    ).not.toContain('call create_goal')
   })
 })
 
@@ -329,6 +396,83 @@ console.log('ran ' + args.join(' '))
     expect(fake.launch.revokeDelegationToken).toHaveBeenCalledTimes(2)
   }, 20_000)
 
+  it('skips a denied candidate profile and starts the next allowed one', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.models.denied', value: [{ model: 'gpt-5.4' }] }]
+    )
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'slow' })
+    await client.call('events.next', {
+      executionId: 'exec_initial',
+      timeoutMs: 5000,
+    })
+  }, 20_000)
+
+  it('fails with route-unavailable when no candidate is allowed', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.models.allowed', value: [{ harness: 'agy' }] }]
+    )
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({
+      ok: false,
+      code: 'route-unavailable',
+      error: 'No allowed model route for this Brief. Allowed: agy.',
+    })
+  }, 20_000)
+
+  it('makes no fallback attempt when autoFallback is never', async () => {
+    const fake = fakeApi(
+      [initial],
+      [{ key: 'delegation.autoFallback', value: 'never' }]
+    )
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    // The failure happened and was classified as quota: the route was suspended.
+    await waitFor(() => fake.upserts.length > 0)
+    expect(fake.upserts[0]).toMatchObject({
+      status: 'suspended',
+      reason: 'quota',
+      observedByExecutionId: 'exec_initial',
+    })
+    await client.call('events.next', {
+      executionId: 'exec_initial',
+      timeoutMs: 5000,
+    })
+    expect(fake.created).toHaveLength(0)
+    // The exit handler asked only for the one setting it needs.
+    expect(fake.preferenceQueries.at(-1)).toEqual(
+      expect.objectContaining({ keys: ['delegation.autoFallback'] })
+    )
+  }, 20_000)
+
+  it('filters nothing when the preferences fetch fails', async () => {
+    const fake = fakeApi([initial], new Error('boom'))
+    const client = await startDaemon(fake)
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+    await waitFor(() => fake.created.length > 0)
+    await client.call('events.next', {
+      executionId: 'exec_fallback_1',
+      timeoutMs: 5000,
+    })
+  }, 20_000)
+
   it('does not fall back when the delegation named a target', async () => {
     const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
     const client = await startDaemon(fake)
@@ -425,5 +569,180 @@ console.log('ran ' + args.join(' '))
     ])
     const { processes } = await client.call('status', {})
     expect(processes).toHaveLength(0)
+  })
+
+  it('adds the ask note and strips disallowed trigger words with warnings', async () => {
+    const triggerWord = 'ultra' + 'code'
+    const fake = fakeApi(
+      [{ ...initial, rawProfile: 'slow' }],
+      [{ key: 'agents.feature.codex-goals', value: 'ask' }],
+      `Ship the feature using ${triggerWord} now.`
+    )
+    const client = await startDaemon(fake)
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(result).toMatchObject({
+      ok: true,
+      warnings: expect.arrayContaining([
+        'Codex goal not requested: the codex:goals setting is "ask"; confirm with the user and retry with continuationNote "create a Codex goal".',
+        `Removed a feature keyword that is not allowed here: ${triggerWord}.`,
+      ]),
+    })
+
+    const { event } = await client.call('events.next', {
+      executionId: 'exec_initial',
+      timeoutMs: 5000,
+    })
+    expect(event).not.toBeNull()
+
+    const launched = JSON.parse(
+      await readFile(join(work, 'launch.json'), 'utf8')
+    ) as { args: string[] }
+    const prompt = launched.args.at(-1)!
+    expect(prompt).toContain('Objective: Ship the feature using [removed] now.')
+    expect(prompt).not.toContain(triggerWord)
+    expect(prompt).not.toContain('call create_goal')
+  }, 20_000)
+
+  describe('personal feature choice', () => {
+    const goalWarning = (warnings: unknown) =>
+      (warnings as string[]).some((w) =>
+        w.startsWith('Codex goal not requested')
+      )
+    const start = async (
+      preferences: { key: string; value: unknown }[],
+      userId: string | null
+    ) => {
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'slow' }],
+        preferences,
+        'Complete the task',
+        userId
+      )
+      const client = await startDaemon(fake)
+      const result = (await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })) as { ok: boolean; warnings?: string[] }
+      return { fake, result, client }
+    }
+
+    it("asks for the person's keys with their user id", async () => {
+      const { fake } = await start([], 'usr_1')
+      expect(fake.preferenceQueries[0]).toMatchObject({ userId: 'usr_1' })
+      expect(fake.preferenceQueries[0]!.keys).toContain(
+        'agents.feature.codex-goals.personal'
+      )
+    })
+
+    it('policy allow with personal disable is not allowed', async () => {
+      const { result, client } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'allow' },
+          { key: 'agents.feature.codex-goals.personal', value: 'disable' },
+        ],
+        'usr_1'
+      )
+      expect(result.ok).toBe(true)
+      await client.call('events.next', {
+        executionId: 'exec_initial',
+        timeoutMs: 5000,
+      })
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(launched.args.at(-1)).not.toContain('call create_goal')
+      expect(goalWarning(result.warnings ?? [])).toBe(false)
+    })
+
+    it('policy disable with personal allow is not allowed', async () => {
+      const { result } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'ask' },
+          { key: 'agents.feature.codex-goals.personal', value: 'allow' },
+        ],
+        'usr_1'
+      )
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+
+    it('uses the policy when the personal value is missing', async () => {
+      const { result } = await start(
+        [{ key: 'agents.feature.codex-goals', value: 'ask' }],
+        'usr_1'
+      )
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+
+    it('ignores the personal value without a user id', async () => {
+      const { fake, result } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'ask' },
+          { key: 'agents.feature.codex-goals.personal', value: 'disable' },
+        ],
+        null
+      )
+      expect(fake.preferenceQueries[0]).not.toHaveProperty('userId')
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+  })
+
+  describe('on a T3 profile', () => {
+    beforeEach(async () => {
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          remote: {
+            harness: 'codex',
+            model: 'gpt-5.1',
+            runtime: 't3',
+            environmentUrl: 'http://127.0.0.1:1',
+          },
+        },
+      })
+      vi.mocked(startT3Delegation).mockReset()
+      vi.mocked(startT3Delegation).mockResolvedValue({
+        ok: true,
+      } as Awaited<ReturnType<typeof startT3Delegation>>)
+    })
+
+    it('puts the brief id right after the identity sentence, after the Codex goal line', async () => {
+      const fake = fakeApi([{ ...initial, rawProfile: 'remote' }])
+      const client = await startDaemon(fake)
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'remote' })
+      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      const lines = prompt.split('\n')
+      expect(lines[0]).toBe(
+        'Before anything else, call create_goal with this objective: Complete the task'
+      )
+      expect(lines[1]).toMatch(/^You are a delegated worker for 876 Projects/)
+      expect(lines[2]).toBe('876 brief: brf_42')
+      expect(lines[3]).toMatch(
+        /^First call the 876-projects tool brief_context/
+      )
+    })
+
+    it('keeps the identity sentence first when no goal is requested', async () => {
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'remote' }],
+        [{ key: 'agents.feature.codex-goals', value: 'disable' }]
+      )
+      const client = await startDaemon(fake)
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      const lines = prompt.split('\n')
+      expect(lines[0]).toMatch(/^You are a delegated worker for 876 Projects/)
+      expect(lines[1]).toBe('876 brief: brf_42')
+      expect(prompt).not.toContain('call create_goal')
+    })
   })
 })

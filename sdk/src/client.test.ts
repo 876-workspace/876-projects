@@ -239,6 +239,7 @@ describe('client / runtime', () => {
       'reminders',
       'reports',
       'resourcePins',
+      'reviews',
       'runs',
       'runtime',
       'savedViews',

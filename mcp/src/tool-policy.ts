@@ -92,6 +92,7 @@ function withAgent(entry: McpToolPolicyEntry): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  code_attribution_get: withAgent(read('issue.read')),
   code_pull_request_get: withAgent(read('issue.read')),
   code_branch_name_get: withAgent(read('issue.read')),
   github_repositories_list: withAgent(read('projects.read')),
@@ -209,6 +210,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ai_catalog_harness_get: read('projects.read'),
   ai_catalog_runtime_options_get: read('projects.read'),
   ai_catalog_attribution_resolve: read('projects.read'),
+  preferences_resolve: read('projects.read', []),
   software_entities_list: read('software.read'),
   software_entity_get: read('software.read'),
   software_context: read('software.read'),
@@ -310,12 +312,20 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   briefs_list: withAgent(orchestratorRead('run.read')),
   briefs_get: withAgent(orchestratorRead('run.read')),
   decisions_get: orchestratorRead('run.read'),
+  decision_references_list: withAgent(orchestratorRead('run.read')),
+  decision_history: read('run.read', []),
+  decision_impact_get: orchestratorRead('run.read'),
+  review_findings_list: orchestratorRead('delivery.review'),
+  review_quality: orchestratorRead('delivery.review'),
+  review_patterns: orchestratorRead('delivery.review'),
+  review_unreviewed: orchestratorRead('delivery.review'),
   execution_report_get: withAgent(read('run.read')),
   issue_development_links: orchestratorRead('issue.read'),
   acceptance_criteria_list: orchestratorRead('issue.read'),
   acceptance_criteria_get: orchestratorRead('issue.read'),
   repositories_list: orchestratorRead('projects.read'),
   repositories_get: orchestratorRead('projects.read'),
+  usage_summary: orchestratorRead('projects.read'),
 
   // ---- Orchestrator extras: writes ----
   issue_create: withAgent(orchestratorWrite('issue.create')),
@@ -389,6 +399,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'Plan coordinator'
   ),
   plan_supersede: orchestratorWrite('documentation.manage'),
+  plan_import: orchestratorWrite('documentation.manage'),
 
   runs_create: withAgent(orchestratorWrite('run.create')),
   runs_update: withAgent(
@@ -412,9 +423,35 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
       'args.decision identifies the mutated decision'
     )
   ),
+  decision_references_update: withAgent(
+    orchestratorWrite(
+      'decision.manage',
+      'args.decision identifies the mutated decision'
+    )
+  ),
   development_policy_update: orchestratorWrite('policy.manage'),
   // Execution creation is orchestrator-only.
   execution_create: orchestratorWrite('execution.create'),
+  execution_review_submit: orchestratorWrite(
+    'delivery.review',
+    'args.execution identifies the reviewed execution'
+  ),
+  review_machine_scan: orchestratorWrite(
+    'delivery.review',
+    'args.execution identifies the scanned execution'
+  ),
+  escaped_defect_record: orchestratorWrite(
+    'delivery.review',
+    'args.execution identifies the Execution that introduced the defect'
+  ),
+  correction_create: orchestratorWrite(
+    'delivery.review',
+    'args.findings identifies the open findings for the correction task'
+  ),
+  finding_update: orchestratorWrite(
+    'delivery.review',
+    'args.finding identifies the finding to transition'
+  ),
   software_entity_upsert: orchestratorWrite(
     'software.manage',
     'args Ref identifies the upserted software entity'

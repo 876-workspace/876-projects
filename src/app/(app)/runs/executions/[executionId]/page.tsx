@@ -7,6 +7,7 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { canAccess } from '@/lib/auth/access-context'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
@@ -19,7 +20,10 @@ export default async function DeliveryExecutionPage({
   params: Promise<{ executionId: string }>
   searchParams: Promise<{ reportCursor?: string }>
 }) {
-  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
+  const access = await requireAppAccess({
+    module: 'delivery',
+    permission: 'delivery.view',
+  })
   const { orgId, userId } = await requireProjectsContext()
   return (
     <div className="projects-page">
@@ -45,7 +49,7 @@ export default async function DeliveryExecutionPage({
       >
         <ExecutionDetailData
           orgId={orgId}
-
+          canReview={canAccess(access, 'projects.edit')}
           params={params}
           searchParams={searchParams}
         />

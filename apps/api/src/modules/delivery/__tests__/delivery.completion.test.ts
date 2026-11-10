@@ -98,6 +98,22 @@ describe('result-aware semantic completion', () => {
     expect(
       resolveFinalizationReadiness({
         ...ready,
+        taskAttempts: [
+          { id: 'task', status: 'pending', taskClass: 'correction' },
+        ],
+      })
+    ).toBe('not-ready')
+    expect(
+      resolveFinalizationReadiness({
+        ...ready,
+        taskAttempts: [
+          { id: 'task', status: 'completed', taskClass: 'correction' },
+        ],
+      })
+    ).toBe('ready')
+    expect(
+      resolveFinalizationReadiness({
+        ...ready,
         run: { ...ready.run, status: 'completed' },
       })
     ).toBe('terminal')

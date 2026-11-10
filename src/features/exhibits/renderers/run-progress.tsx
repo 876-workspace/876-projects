@@ -5,6 +5,7 @@ import type { Execution, Run, RunTask } from '@876/projects/contracts'
 import { useEffect, useState } from 'react'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { deliveryClient } from '@/lib/client/delivery'
+import { runLabel } from '@/features/delivery/lib/run-label'
 
 type RunProgressState =
   | { state: 'loading' }
@@ -146,7 +147,7 @@ export default function RunProgressExhibit({ data }: { data: unknown }) {
             href={runUrl}
             className="text-fg text-body focus-visible:outline-info font-medium hover:underline focus-visible:outline-2"
           >
-            Run #{run.number} · {run.title || label}
+            {runLabel({ title: run.title, number: run.number })}
           </a>
         </div>
         <StatusDot tone={runStatusTone(run.status)}>

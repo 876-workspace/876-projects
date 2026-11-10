@@ -4,6 +4,7 @@ import type { Config } from './config.js'
 import {
   CHECK_INTERVAL_MS,
   DEGRADED_NOTICE,
+  SETTINGS_UPDATED_NOTICE,
   classifyFailure,
   createLiveGuidance,
   updatedNotice,
@@ -108,12 +109,15 @@ describe('live guidance', () => {
     expect(version).toHaveBeenCalledTimes(2)
   })
 
-  it('stays silent when the version moved but nothing applicable changed', async () => {
+  it('shows settings-updated notice when the version moved but no guidance slug changed', async () => {
     const { live, state, advance } = setup()
     await live.decorate('a', ok)
     state.version = 2
     advance(CHECK_INTERVAL_MS + 1)
-    expect(texts(await live.decorate('a', ok))).toEqual(['done'])
+    expect(texts(await live.decorate('a', ok))).toEqual([
+      'done',
+      SETTINGS_UPDATED_NOTICE,
+    ])
   })
 
   it('attaches one troubleshooting card per revision and keeps the error unchanged', async () => {

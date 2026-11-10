@@ -78,6 +78,23 @@ export type BriefMarkdownLink = {
   state: string | null
 }
 
+export type BriefMarkdownCorrectionFinding = {
+  id?: string
+  label: string
+  severity: string
+  category: string
+  title: string
+  description: string
+  requirement?: string | null
+  evidence?: readonly Record<string, unknown>[]
+}
+
+export type BriefMarkdownCorrection = {
+  taskId?: string
+  description: string
+  findings: readonly BriefMarkdownCorrectionFinding[]
+}
+
 export type BriefInput = {
   issue: BriefMarkdownIssue
   run: BriefMarkdownRun
@@ -89,6 +106,7 @@ export type BriefInput = {
   criteria?: readonly BriefMarkdownCriterion[]
   checks?: readonly BriefMarkdownCheck[]
   developmentLinks?: readonly BriefMarkdownLink[]
+  correction?: BriefMarkdownCorrection
 }
 
 export const MAX_IMPLEMENTATION_BRIEF_CHARS = 12000
@@ -328,7 +346,22 @@ export function formatBrief(input: BriefInput): string {
     '## Report Contract',
     '',
     `- Expected report kind: ${focus?.kind ?? 'implementation'}.`,
-    `- Required sections: ${reportContract(focus?.kind).requiredSections.join('; ')}.`,
+    ...(() => {
+      const contract = reportContract(focus?.kind)
+      const required = contract.sections
+        .filter((s) => s.use === 'required')
+        .map((s) => s.heading)
+      const conditional = contract.sections
+        .filter((s) => s.use === 'conditional')
+        .map((s) => s.heading)
+      return [
+        `- Report sections (required): ${required.join('; ')}.`,
+        ...(conditional.length
+          ? [`- Add when relevant: ${conditional.join('; ')}.`]
+          : []),
+        '- Use headings that fit the work; the information must be there.',
+      ]
+    })(),
     ...(focus?.kind === 'research'
       ? [
           '- Submit sources in artifactMetadata: { sources: [{ url, title, claim, verified: boolean }] }, with artifactType: "research-sources". Use HTTP(S) URLs and mark verification truthfully.',
@@ -343,7 +376,95 @@ export function formatBrief(input: BriefInput): string {
     `- Keep follow-up reports under ${REPORT_CAP} characters.`
   )
 
+  if (input.correction) {
+    sections.push('', formatCorrectionBlock(input.correction))
+  }
+
   return capMarkdown(sections.join('\n'))
+}
+
+function formatEvidenceItem(item: Record<string, unknown>): string {
+  const kind = typeof item.kind === 'string' ? item.kind : ''
+  if (kind === 'file' || (!kind && typeof item.path === 'string')) {
+    const path = String(item.path ?? '')
+    const startLine =
+      typeof item.startLine === 'number' ? `:${item.startLine}` : ''
+    const endLine =
+      typeof item.startLine === 'number' &&
+      typeof item.endLine === 'number' &&
+      item.endLine !== item.startLine
+        ? `-${item.endLine}`
+        : ''
+    const revision =
+      typeof item.revision === 'string' && item.revision.length > 0
+        ? ` (${item.revision})`
+        : ''
+    return `${path}${startLine}${endLine}${revision}`
+  }
+  if (kind === 'revision') return `revision ${String(item.sha ?? '')}`
+  if (kind === 'diff') {
+    const range =
+      item.baseRevision || item.headRevision
+        ? ` ${String(item.baseRevision ?? '')}..${String(item.headRevision ?? '')}`
+        : ''
+    const path =
+      typeof item.path === 'string' && item.path.length > 0
+        ? ` ${item.path}`
+        : ''
+    return `diff${range}${path}`
+  }
+  if (kind === 'verification') return `verification ${String(item.id ?? '')}`
+  if (kind === 'decision') return `decision ${String(item.id ?? '')}`
+  if (kind === 'criterion') return `criterion: ${String(item.text ?? '')}`
+  if (kind === 'note') return String(item.text ?? '')
+  return JSON.stringify(item)
+}
+
+function formatCorrectionFinding(
+  finding: BriefMarkdownCorrectionFinding
+): string {
+  const lines: string[] = [
+    `${finding.label} (${finding.severity}, ${finding.category}): ${finding.title}`,
+  ]
+  if (finding.description) {
+    lines.push(finding.description)
+  }
+  const evidenceList = finding.evidence ?? []
+  const criterionItem = evidenceList.find(
+    (item) => item.kind === 'criterion' && typeof item.text === 'string'
+  )
+  const requirement =
+    finding.requirement ??
+    (criterionItem ? String(criterionItem.text) : undefined)
+  if (requirement) {
+    lines.push(`Requirement: ${requirement}`)
+  }
+  const remainingEvidence = evidenceList.filter(
+    (item) =>
+      !(requirement && item.kind === 'criterion' && item.text === requirement)
+  )
+  if (remainingEvidence.length > 0) {
+    lines.push(
+      `Evidence: ${remainingEvidence.map(formatEvidenceItem).join(', ')}`
+    )
+  }
+  return lines.join('\n')
+}
+
+function formatCorrectionBlock(correction: BriefMarkdownCorrection): string {
+  const findingBlocks = correction.findings
+    .map(formatCorrectionFinding)
+    .join('\n\n')
+  return [
+    '## Correction',
+    '',
+    "This is a correction of earlier work on this Brief. Fix only the findings below; the Brief's scope and rules are unchanged.",
+    '',
+    findingBlocks,
+    '',
+    correction.description,
+    'When done, report each finding as addressed with the check you ran.',
+  ].join('\n')
 }
 
 export type RunHandoffInput = {

@@ -47,6 +47,9 @@ import {
   type PreflightCode,
   type PreflightResult,
 } from './daemon/preflight.js'
+import { commandGuidance } from './guidance-archive.js'
+import { recordCommitCommand } from './commits.js'
+import { plansExportCommand, plansImportCommand } from './plans.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -329,7 +332,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -344,6 +347,18 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+  )
+  out.log(
+    "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
+  )
+  out.log(
+    "       commits record [<sha>] --run <runId>   Record a commit's files for attribution"
+  )
+  out.log(
+    '       plans import <folder> --project <id|key> [--issue <key>] [--dry-run]   Import a planning folder into 876'
+  )
+  out.log(
+    '       plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder'
   )
   return 2
 }
@@ -870,6 +885,47 @@ export async function runCli(
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
     )
+  }
+  if (group === 'guidance') {
+    return commandGuidance(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'commits') {
+    if (command !== 'record') return usage(out)
+    return recordCommitCommand(
+      rest.filter((a): a is string => a !== undefined),
+      {
+        cwd: process.cwd(),
+        api: await resolveDelegationApi(env.homeDir),
+        print: (line: string) => out.log(line),
+      }
+    )
+  }
+  if (group === 'plans') {
+    if (command === 'import') {
+      return plansImportCommand(
+        rest.filter((a): a is string => a !== undefined),
+        {
+          cwd: process.cwd(),
+          homeDir: env.homeDir,
+          print: (line: string) => out.log(line),
+        }
+      )
+    }
+    if (command === 'export') {
+      return plansExportCommand(
+        rest.filter((a): a is string => a !== undefined),
+        {
+          cwd: process.cwd(),
+          homeDir: env.homeDir,
+          print: (line: string) => out.log(line),
+        }
+      )
+    }
+    return usage(out)
   }
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')

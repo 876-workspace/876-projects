@@ -7,6 +7,7 @@ import {
   createDelegation,
   listDelegations,
 } from '../delivery.managed-delegation-service.js'
+import { countOpenChildren } from '../delivery.repository.js'
 import {
   listRouteHealth,
   upsertRouteHealth,
@@ -494,6 +495,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         'codex|*|*',
         'codex|*|gpt-5.4',
       ])
+    })
+
+    it('counts only children that are not in a terminal status', async () => {
+      const before = await countOpenChildren(tenantId, parentExecutionId)
+      const child = await createExecution(organizationId, runAId, {
+        role: 'implementer',
+        status: 'running',
+        parentExecutionId,
+      })
+      expect(child.error).toBeNull()
+      expect(await countOpenChildren(tenantId, parentExecutionId)).toBe(
+        before + 1
+      )
+      await prisma.execution.update({
+        where: { id: child.data!.id },
+        data: { status: 'completed' },
+      })
+      expect(await countOpenChildren(tenantId, parentExecutionId)).toBe(before)
     })
   }
 )

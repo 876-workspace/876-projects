@@ -6,7 +6,13 @@ import {
 import type { Request, Response } from 'express'
 import { isOperatorRead } from '../../http/authority.js'
 import { z } from 'zod'
-import { workflowTemplateSchema } from '@876/projects/contracts'
+import {
+  workflowTemplateSchema,
+  decisionReferenceInputSchema,
+  decisionReferenceRemoveSchema,
+  decisionTargetTypeSchema,
+  decisionRelationSchema,
+} from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
 import {
@@ -36,6 +42,17 @@ import * as policyService from './delivery.policy-service.js'
 import * as managedDelegationService from './delivery.managed-delegation-service.js'
 import * as routeHealthService from './delivery.route-health-service.js'
 import * as noticeService from './delivery.notice-service.js'
+import * as decisionReferencesService from './delivery.decision-references.js'
+import * as decisionInsightsService from './delivery.decision-insights.js'
+import * as attributionService from './delivery.attribution.js'
+import { importPlanningFolder } from './delivery.plan-import.js'
+import {
+  planImportInputSchema,
+  recordLimitSnapshotsInputSchema,
+  recordUsageInputSchema,
+  usageSummaryQuerySchema,
+} from '@876/projects'
+import * as usageService from './delivery.usage.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -69,6 +86,7 @@ import {
   claimCoordinatorBodySchema,
   phaseParamsSchema,
   planDecisionParamsSchema,
+  planDecisionNumberParamsSchema,
   createDependencyBodySchema,
   createExecutionBodySchema,
   createRepositoryBodySchema,
@@ -645,9 +663,19 @@ export async function deleteBrief(req: Request, res: Response) {
 
 export async function getBriefContext(req: Request, res: Response) {
   const params = briefParamsSchema.parse(req.params)
+  const query = z
+    .object({
+      executionId: z.string().min(1).optional(),
+      correction: z.string().min(1).optional(),
+    })
+    .parse(req.query)
   return sendProjectsResult(
     res,
-    await contextService.getBriefContext(params.organizationId, params.briefId)
+    await contextService.getBriefContext(
+      params.organizationId,
+      params.briefId,
+      query
+    )
   )
 }
 
@@ -728,6 +756,9 @@ export async function listDecisions(req: Request, res: Response) {
 const agentCaller = (req: Request, res: Response) =>
   isAgentCaller((name) => req.header(name), res.locals)
 
+const actorUserId = (req: Request, res: Response) =>
+  getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null
+
 export async function createDecision(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -736,7 +767,10 @@ export async function createDecision(req: Request, res: Response) {
       params.organizationId,
       params.runId,
       createDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     ),
     201
   )
@@ -761,7 +795,10 @@ export async function createPlanDecision(req: Request, res: Response) {
       params.organizationId,
       { planId: params.planId },
       createScopedDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     ),
     201
   )
@@ -786,7 +823,10 @@ export async function createPhaseDecision(req: Request, res: Response) {
       params.organizationId,
       { phaseId: params.phaseId },
       createScopedDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
     ),
     201
   )
@@ -837,6 +877,18 @@ export async function retrieveDecision(req: Request, res: Response) {
   )
 }
 
+export async function retrieveDecisionByNumber(req: Request, res: Response) {
+  const params = planDecisionNumberParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await planService.retrieveDecisionByNumber(
+      params.organizationId,
+      params.planId,
+      params.number
+    )
+  )
+}
+
 export async function updateDecision(req: Request, res: Response) {
   const params = decisionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -845,7 +897,139 @@ export async function updateDecision(req: Request, res: Response) {
       params.organizationId,
       params.decisionId,
       updateDecisionBodySchema.parse(req.body),
-      { agentCaller: agentCaller(req, res) }
+      {
+        agentCaller: agentCaller(req, res),
+        actorUserId: actorUserId(req, res),
+      }
+    )
+  )
+}
+
+const updateDecisionReferencesBodySchema = z.strictObject({
+  add: z.array(decisionReferenceInputSchema).max(50).optional(),
+  remove: z.array(decisionReferenceRemoveSchema).max(50).optional(),
+  executionId: z.string().trim().min(1).max(200).nullable().optional(),
+})
+
+const listTargetDecisionReferencesQuerySchema = z.object({
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string().trim().min(1).max(1000),
+  relation: decisionRelationSchema.optional(),
+})
+
+export async function updateDecisionReferences(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  const body = updateDecisionReferencesBodySchema.parse(req.body)
+  const actor = {
+    userId: actorUserId(req, res),
+    executionId: body.executionId ?? null,
+  }
+  return sendProjectsResult(
+    res,
+    await decisionReferencesService.updateDecisionReferences(
+      params.organizationId,
+      params.decisionId,
+      body,
+      actor
+    )
+  )
+}
+
+export async function listDecisionReferences(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionReferencesService.listForDecision(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function listTargetDecisionReferences(
+  req: Request,
+  res: Response
+) {
+  const params = orgParamsSchema.parse(req.params)
+  const query = listTargetDecisionReferencesQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await decisionReferencesService.listForTarget(params.organizationId, query)
+  )
+}
+
+export async function decisionHistory(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionInsightsService.decisionHistory(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function decisionImpact(req: Request, res: Response) {
+  const params = decisionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionInsightsService.decisionImpact(
+      params.organizationId,
+      params.decisionId
+    )
+  )
+}
+
+export async function decisionChecks(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await decisionInsightsService.decisionChecks(
+      params.organizationId,
+      params.projectId
+    )
+  )
+}
+
+export async function importPlan(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  const body = planImportInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await importPlanningFolder(params.organizationId, params.projectId, body)
+  )
+}
+
+export async function recordUsage(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.recordUsage(
+      params.organizationId,
+      params.executionId,
+      recordUsageInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function recordLimitSnapshots(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.recordLimitSnapshots(
+      params.organizationId,
+      recordLimitSnapshotsInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function usageSummary(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.usageSummary(
+      params.organizationId,
+      usageSummaryQuerySchema.parse(req.query)
     )
   )
 }
@@ -1406,4 +1590,39 @@ export async function getRuntimeCapabilities(req: Request, res: Response) {
     params.organizationId
   )
   return sendProjectsResult(res, { data: capabilities, error: null })
+}
+
+export async function recordExecutionChange(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  const body = attributionService.recordExecutionChangeBodySchema.parse(
+    req.body
+  )
+  const result = await attributionService.recordExecutionChange(
+    params.organizationId,
+    params.executionId,
+    body
+  )
+  const status = result.data?.recorded ? 201 : 200
+  return sendProjectsResult(res, result, status)
+}
+
+export async function recordCommit(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const body = attributionService.recordCommitBodySchema.parse(req.body)
+  const result = await attributionService.recordCommit(
+    params.organizationId,
+    params.runId,
+    body
+  )
+  return sendProjectsResult(res, result, 201)
+}
+
+export async function getAttribution(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = attributionService.attributionQuerySchema.parse(req.query)
+  const result = await attributionService.getAttribution(
+    params.organizationId,
+    query
+  )
+  return sendProjectsResult(res, result)
 }

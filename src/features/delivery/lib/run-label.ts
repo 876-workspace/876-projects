@@ -1,5 +1,5 @@
 /**
- * Run label by Issue and title. Run numbers count per Issue, so "Run #1"
+ * Run label by Issue and title. Run numbers count per Issue, so "Run 1"
  * alone is ambiguous; the attempt is only worth mentioning after the first.
  */
 export function runLabel({

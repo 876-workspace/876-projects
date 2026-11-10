@@ -69,11 +69,49 @@ const selectedRevisionId = (
     ? (artifact.canaryRevisionId ?? artifact.stableRevisionId)
     : artifact.stableRevisionId
 
+export type GuidanceModelIdentity = {
+  modelKey: string | null
+  modelFamily: string | null
+  modelDeveloper: string | null
+  /** Runtime capability; false drops every model guide. */
+  modelGuidance: boolean
+}
+
+export type ModelMatch = 'developer' | 'family' | 'model'
+
+/** The most specific level at which a model guide matches, or null. */
+export function modelGuideMatch(
+  a: {
+    models: readonly string[]
+    modelFamilies: readonly string[]
+    modelDevelopers: readonly string[]
+  },
+  identity: GuidanceModelIdentity
+): ModelMatch | null {
+  if (identity.modelKey !== null && a.models.includes(identity.modelKey))
+    return 'model'
+  const family = identity.modelFamily
+  if (
+    family !== null &&
+    a.modelFamilies.some((f) =>
+      f.endsWith('*') ? family.startsWith(f.slice(0, -1)) : f === family
+    )
+  )
+    return 'family'
+  if (
+    identity.modelDeveloper !== null &&
+    a.modelDevelopers.includes(identity.modelDeveloper)
+  )
+    return 'developer'
+  return null
+}
+
 // Execution identity must be resolved by the API before entering this pure function.
 export function resolveGuidance(
   entries: GuidanceEntry[],
   input: GuidanceResolveInput,
-  scopes: GuidanceScopes = {}
+  scopes: GuidanceScopes = {},
+  identity?: GuidanceModelIdentity
 ): GuidanceResolveResult {
   const candidates = new Map<string, GuidanceEntry['artifact'][]>()
   for (const { artifact, revision } of entries) {
@@ -106,6 +144,8 @@ export function resolveGuidance(
     resolutionVersion: '1',
     version: 0,
     warnings: [],
+    preferences: [],
+    targets: [],
   }
   for (const { artifact, revision, source } of [...entries].sort((a, b) =>
     a.artifact.slug.localeCompare(b.artifact.slug)
@@ -116,6 +156,12 @@ export function resolveGuidance(
     if (artifact.slug === 'projects-core')
       result.coreVersion = revision.revision
     const a = revision.applicability
+    let modelMatch: ModelMatch | null = null
+    if (artifact.kind === 'model-guide') {
+      if (!identity?.modelGuidance) continue
+      modelMatch = modelGuideMatch(a, identity)
+      if (input.mode !== 'catalog' && modelMatch === null) continue
+    }
     if (
       input.mode !== 'catalog' &&
       ((artifact.kind === 'troubleshooting' &&
@@ -151,6 +197,7 @@ export function resolveGuidance(
       name: artifact.name,
       description: artifact.description,
       kind: artifact.kind,
+      ...(modelMatch ? { modelMatch } : {}),
       guidanceId: artifact.id,
       revisionId: revision.id,
       revision: revision.revision,
@@ -191,4 +238,30 @@ export function resolveGuidance(
       message: `Repository contract is ${input.repoContract}; run 876 projects doctor.`,
     })
   return result
+}
+
+const MATCH_ORDER: Record<ModelMatch, number> = {
+  developer: 0,
+  family: 1,
+  model: 2,
+}
+
+/** Model guides broad to specific (developer, family, model), then by slug. */
+export function sortModelGuides<
+  T extends { slug: string; modelMatch?: ModelMatch },
+>(items: readonly T[]): T[] {
+  return [...items].sort(
+    (x, y) =>
+      MATCH_ORDER[x.modelMatch ?? 'developer'] -
+        MATCH_ORDER[y.modelMatch ?? 'developer'] || x.slug.localeCompare(y.slug)
+  )
+}
+
+/** Guidance for a delegation target: harness guides, then model guides broad to specific. */
+export function targetGuidance(result: GuidanceResolveResult) {
+  const all = [...result.required, ...result.recommended, ...result.optional]
+  return [
+    ...all.filter((item) => item.kind === 'harness-guide'),
+    ...sortModelGuides(all.filter((item) => item.kind === 'model-guide')),
+  ]
 }

@@ -6,6 +6,11 @@ import {
   buildRouteHealthScopeKey,
   type AgentRouteHealth,
 } from '@876/projects/route-health'
+import {
+  checkModelPolicy,
+  type ModelPolicyRules,
+} from '@876/projects/delegation-policy'
+import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 
@@ -183,7 +188,10 @@ export function isRouteSuspended(
 export class ProfileResolutionError extends Error {
   constructor(
     public readonly code:
-      'profile-not-found' | 'route-suspended' | 'no-healthy-route',
+      | 'profile-not-found'
+      | 'route-suspended'
+      | 'no-healthy-route'
+      | 'route-unavailable',
     message: string,
     public readonly details: Record<string, unknown> = {}
   ) {
@@ -208,6 +216,11 @@ export interface ResolveLaunchProfileInput {
   harnessOrder?: string[]
   modelsByHarness?: Record<string, string>
   suspendedRoutes?: AgentRouteHealth[]
+  /** Model rules for the project; absent means nothing is filtered. */
+  rules?: ModelPolicyRules
+  briefSize?: BriefSize | null
+  /** Catalog model family per model name, for family selectors in `rules`. */
+  modelFamilies?: Readonly<Record<string, string | null>>
   now?: number
 }
 
@@ -261,6 +274,35 @@ export function resolveLaunchProfile(
     ...(input.profilesByRole?.['implementer'] ?? []),
   ]
 
+  let policyChecked = 0
+  let policyBlocked = 0
+  const routeAllowed = (harness: string, model: string): boolean => {
+    if (!input.rules) return true
+    const verdict = checkModelPolicy(
+      {
+        harnessKey: harness,
+        modelKey: model,
+        rawModel: model,
+        modelFamily: input.modelFamilies?.[model] ?? null,
+      },
+      input.rules,
+      input.briefSize ?? null
+    )
+    policyChecked += 1
+    if (!verdict.ok) policyBlocked += 1
+    return verdict.ok
+  }
+  const routeUnavailable = (): ProfileResolutionError => {
+    const allowed = input.rules?.allowed.length
+      ? input.rules.allowed.map(formatModelSelector).join(', ')
+      : 'all except denied'
+    return new ProfileResolutionError(
+      'route-unavailable',
+      `No allowed model route for this Brief. Allowed: ${allowed}.`,
+      { allowed }
+    )
+  }
+
   // Case 1: Explicit target.profile
   if (input.target?.profile) {
     const requestedName = input.target.profile
@@ -273,6 +315,8 @@ export function resolveLaunchProfile(
         { profile: requestedName, profiles: Object.keys(profiles) }
       )
     }
+
+    if (!routeAllowed(found.harness, found.model)) throw routeUnavailable()
 
     const { suspended, record } = isRouteSuspended(
       found.harness,
@@ -320,6 +364,7 @@ export function resolveLaunchProfile(
     for (const [name, p] of Object.entries(profiles)) {
       if (p.harness === harness) {
         if (targetModel && p.model !== targetModel) continue
+        if (!routeAllowed(p.harness, p.model)) continue
         const { suspended } = isRouteSuspended(
           p.harness,
           p.account,
@@ -342,6 +387,7 @@ export function resolveLaunchProfile(
       effort: input.target.effort,
       access: input.target.access ?? 'standard',
     }
+    if (!routeAllowed(harness, adHocModel)) throw routeUnavailable()
     const { suspended, record } = isRouteSuspended(
       harness,
       undefined,
@@ -392,6 +438,7 @@ export function resolveLaunchProfile(
   for (const name of candidateNames) {
     const p = profiles[name]
     if (!p) continue // skip non-local profiles
+    if (!routeAllowed(p.harness, p.model)) continue
     const { suspended } = isRouteSuspended(
       p.harness,
       p.account,
@@ -413,7 +460,11 @@ export function resolveLaunchProfile(
     const model = input.modelsByHarness?.[harness]
     // Check local matching profile first
     for (const [name, p] of Object.entries(profiles)) {
-      if (p.harness === harness && (!model || p.model === model)) {
+      if (
+        p.harness === harness &&
+        (!model || p.model === model) &&
+        routeAllowed(p.harness, p.model)
+      ) {
         const { suspended } = isRouteSuspended(
           p.harness,
           p.account,
@@ -428,7 +479,7 @@ export function resolveLaunchProfile(
     }
 
     // Try ad-hoc if model exists
-    if (model) {
+    if (model && routeAllowed(harness, model)) {
       const { suspended } = isRouteSuspended(
         harness,
         undefined,
@@ -449,6 +500,10 @@ export function resolveLaunchProfile(
       }
     }
   }
+
+  // Only when the rules excluded every route; otherwise the real cause (suspended routes) is reported.
+  if (policyChecked > 0 && policyBlocked === policyChecked)
+    throw routeUnavailable()
 
   // No healthy route found
   const suspendedForRole = suspendedRoutes.filter(
@@ -479,6 +534,13 @@ export function resolveLaunchProfile(
   )
 }
 
+type CatalogResolver = {
+  resolve: (
+    orgId: string,
+    input: { harnessKey?: string | null; modelKey?: string | null }
+  ) => Promise<{ data: { model: { family?: string | null } | null } | null }>
+}
+
 export async function resolveProfileWithSdk(
   env: HostEnvironment,
   client: {
@@ -489,6 +551,7 @@ export async function resolveProfileWithSdk(
           query: { active: boolean; harness?: string }
         ) => Promise<{ data: { data: AgentRouteHealth[] } | null }>
       }
+      catalog: CatalogResolver
     }
   },
   orgId: string,
@@ -500,6 +563,8 @@ export async function resolveProfileWithSdk(
       harnessOrder?: string[]
       modelsByHarness?: Record<string, string>
     }
+    rules?: ModelPolicyRules
+    briefSize?: BriefSize | null
     now?: number
   }
 ): Promise<ResolvedProfileResult> {
@@ -508,6 +573,11 @@ export async function resolveProfileWithSdk(
     active: true,
   })
   const suspendedRoutes = healthResponse.data?.data ?? []
+  const modelFamilies = await catalogFamilies(client, orgId, input.rules, [
+    ...Object.values(profilesConfig.profiles).map((p) => p.model),
+    ...Object.values(input.policy?.modelsByHarness ?? {}),
+    ...(input.target?.model ? [input.target.model] : []),
+  ])
   return resolveLaunchProfile({
     target: input.target,
     role: input.role,
@@ -516,6 +586,34 @@ export async function resolveProfileWithSdk(
     harnessOrder: input.policy?.harnessOrder,
     modelsByHarness: input.policy?.modelsByHarness,
     suspendedRoutes,
+    rules: input.rules,
+    briefSize: input.briefSize,
+    modelFamilies,
     now: input.now,
   })
+}
+
+/** Family selectors need the catalog; looked up only when a rule uses one. */
+async function catalogFamilies(
+  client: { delivery: { catalog: CatalogResolver } },
+  orgId: string,
+  rules: ModelPolicyRules | undefined,
+  models: string[]
+): Promise<Record<string, string | null>> {
+  const usesFamily =
+    rules &&
+    [
+      ...rules.allowed,
+      ...rules.denied,
+      ...rules.sizeLimits.map((limit) => limit.selector),
+    ].some((selector) => selector.family)
+  const families: Record<string, string | null> = {}
+  if (!usesFamily) return families
+  for (const model of new Set(models)) {
+    const resolved = await client.delivery.catalog.resolve(orgId, {
+      modelKey: model,
+    })
+    families[model] = resolved.data?.model?.family ?? null
+  }
+  return families
 }

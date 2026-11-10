@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Markdown } from '@/components/ui/components/markdown'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { StatusDot } from '@/design-system/data/status-dot'
+import { ReportReviewContext } from '@/features/reviews/report-review-context'
 import { loadReportDetail } from '../lib/load-report-detail.js'
 import { ExecutionAttribution } from './execution-attribution.js'
 
@@ -152,7 +153,13 @@ export async function ReportDetailData({
         />
       ) : null}
       <div className="max-w-3xl">
-        <Markdown content={report.bodyMarkdown} />
+        <ReportReviewContext
+          orgId={orgId}
+          reportId={report.id}
+          executionId={execution?.id ?? null}
+        >
+          <Markdown content={report.bodyMarkdown} />
+        </ReportReviewContext>
       </div>
       {report.supersedesReportId ? (
         <p className="text-fg text-small">

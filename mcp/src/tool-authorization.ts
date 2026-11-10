@@ -116,6 +116,7 @@ export function withToolAuthorization(
                         input.issueId ??
                         input.ref ??
                         input.execution ??
+                        input.finding ??
                         input.run ??
                         name,
                       missingScope: policy?.capability ?? name,
@@ -173,6 +174,7 @@ export function withToolAuthorization(
                           input.issue ??
                           input.ref ??
                           input.execution ??
+                          input.finding ??
                           input.run ??
                           name,
                         missingScope: policy.capability,

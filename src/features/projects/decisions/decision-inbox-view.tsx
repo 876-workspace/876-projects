@@ -11,6 +11,8 @@ import { ProjectsSectionHeader } from '@/design-system/primitives/projects-secti
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { deliveryClient } from '@/lib/client/delivery'
+import { decisionRecordHref } from '@/features/decisions/decision-log'
+import { decisionStatusLabel } from '@/features/decisions/decision-status'
 import { formatDate } from '@/features/projects/format-date'
 
 export type DecisionInboxViewProps = {
@@ -29,13 +31,6 @@ export function decisionScopeHref(
     return `${project}/plans/${encodeURIComponent(scope.planId)}`
   if (scope.runId) return `/runs/${encodeURIComponent(scope.runId)}`
   return null
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  proposed: 'Proposed',
-  accepted: 'Accepted',
-  rejected: 'Rejected',
-  superseded: 'Replaced',
 }
 
 export function DecisionInboxView({
@@ -142,9 +137,17 @@ function DecisionRow({
   return (
     <ProjectsCard className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h4 className="text-fg text-sm font-semibold">{item.title}</h4>
+        <h4 className="text-fg text-sm font-semibold">
+          {item.displayId ? `${item.displayId} ` : ''}
+          <Link
+            href={decisionRecordHref(projectId, item.id)}
+            className="underline underline-offset-4"
+          >
+            {item.title}
+          </Link>
+        </h4>
         <StatusChip tone={item.status === 'accepted' ? 'positive' : 'neutral'}>
-          {STATUS_LABEL[item.status] ?? item.status}
+          {decisionStatusLabel(item.status)}
         </StatusChip>
       </div>
       <p className="text-fg-muted text-xs">

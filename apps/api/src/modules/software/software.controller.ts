@@ -4,6 +4,7 @@ import { observeProjectSource, listProjectSources } from './software.sources.js'
 import { reconcileDurably } from './software.obligation-service.js'
 
 import { sendProjectsResult } from '../../http/result.js'
+import { listForTarget } from '../delivery/delivery.decision-references.js'
 import {
   bindingBodySchema,
   changeTourQuerySchema,
@@ -203,5 +204,23 @@ export async function reviewBinding(req: Request, res: Response) {
       params.linkId,
       body
     )
+  )
+}
+
+export async function decisions(req: Request, res: Response) {
+  const organizationId =
+    (req.params.organizationId as string | undefined) ??
+    (req.query.organizationId as string | undefined) ??
+    ''
+  const entityId =
+    (req.params.entityId as string | undefined) ??
+    (req.params.entityRef as string | undefined) ??
+    ''
+  return sendProjectsResult(
+    res,
+    await listForTarget(organizationId, {
+      targetType: 'software-entity',
+      targetId: entityId,
+    })
   )
 }

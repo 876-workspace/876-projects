@@ -29,6 +29,7 @@ describe('resources — delivery runtime capabilities', () => {
       transcriptUpload: false,
       remoteContinue: false,
       cloudRunners: false,
+      modelGuidance: false,
       traceRetentionDays: null,
     }
     fetch.mockResolvedValue(jsonResponse(payload))
@@ -45,6 +46,7 @@ describe('resources — delivery runtime capabilities', () => {
         transcriptUpload: true,
         remoteContinue: true,
         cloudRunners: true,
+        modelGuidance: false,
         traceRetentionDays: 30,
       })
     )
@@ -53,6 +55,7 @@ describe('resources — delivery runtime capabilities', () => {
       transcriptUpload: true,
       remoteContinue: true,
       cloudRunners: true,
+      modelGuidance: false,
       traceRetentionDays: 30,
     })
   })

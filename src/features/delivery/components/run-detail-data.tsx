@@ -32,6 +32,7 @@ import { RunTranscriptsPanel } from './run-transcripts-panel.js'
 import { RunRuntimeData } from './run-runtime-data.js'
 import { RunFinalization, RetryIssueLifecycle } from './run-finalization.js'
 import { RunBriefTimeline } from './run-brief-timeline.js'
+import { loadRunReviews } from '@/features/reviews/load-review-data'
 
 async function RunPanelData({
   orgId,
@@ -171,7 +172,24 @@ async function RunPanelData({
       const [briefs, executions, reports] = await Promise.all([sources.briefs, sources.executions, sources.reports])
       const failure = briefs.error ?? executions.error ?? reports.error
       if (failure) return <ProjectsNotice title="Brief timeline could not be loaded" description={failure.message} />
-      return <RunBriefTimeline briefs={briefs.data!.data} executions={executions.data!.data} reports={reports.data!.data} canPromote={canMaintainDocs} />
+      const [taskList, review] = await Promise.all([
+        sources.tasks,
+        loadRunReviews(orgId, run.id, executions.data!.data.map((execution) => execution.id)),
+      ])
+      return (
+        <>
+          {review.error ? <ProjectsNotice title="Reviews unavailable" description={review.error.message} /> : null}
+          <RunBriefTimeline
+            briefs={briefs.data!.data}
+            executions={executions.data!.data}
+            reports={reports.data!.data}
+            reviews={review.error ? null : review.reviews}
+            findings={review.findings}
+            tasks={taskList.data?.data ?? []}
+            canPromote={canMaintainDocs}
+          />
+        </>
+      )
     }
     case 'reports': {
       const [reports] = await Promise.all([sources.reports])

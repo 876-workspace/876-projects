@@ -102,7 +102,7 @@ export async function createScopedDecision(
   organizationId: string,
   scope: Scope,
   body: CreateScopedDecisionBody,
-  options: { agentCaller?: boolean } = {}
+  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
@@ -127,10 +127,33 @@ export async function createScopedDecision(
     agentCaller: options.agentCaller,
   })
   if (approval !== null) return { data: null, error: approval }
+  if (body.status === 'superseded') {
+    return {
+      data: null,
+      error: getError('projects/decision-transition-invalid', {
+        params: { from: 'new', to: 'superseded' },
+      }),
+    }
+  }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  const isImported = body.provenance === 'imported'
+  const isDecided =
+    (body.status === 'accepted' || body.status === 'rejected') && !isImported
+  const decidedAt = isDecided ? timestamp : null
+  const decidedByExecutionId = isDecided ? (body.executionId ?? null) : null
+  const decidedByUserId = isDecided ? (options.actorUserId ?? null) : null
+  const revisionAuthor = {
+    userId: options.actorUserId ?? null,
+    executionId: body.executionId ?? null,
+  }
   const row = await repository.createDecision({
     id: generateId('decision'),
     tenantId,
+    projectId: owner.projectId,
+    number:
+      body.provenance === 'imported'
+        ? (body as { number?: number }).number
+        : undefined,
     runId: null,
     planId: resolved.data.planId,
     phaseId: resolved.data.phaseId,
@@ -140,7 +163,17 @@ export async function createScopedDecision(
     createdByExecutionId: body.executionId ?? null,
     decisionMarkdown: body.decisionMarkdown,
     rationaleMarkdown: body.rationaleMarkdown ?? '',
+    contextMarkdown: body.contextMarkdown ?? '',
+    alternatives: body.alternatives ?? [],
+    consequencesMarkdown: body.consequencesMarkdown ?? '',
+    verificationMarkdown: body.verificationMarkdown ?? '',
     status: body.status ?? 'proposed',
+    decidedAt,
+    decidedByUserId,
+    decidedByExecutionId,
+    provenance: body.provenance ?? 'native',
+    sourceRef: body.sourceRef ?? null,
+    revisionAuthor,
     createdAt: timestamp,
     updatedAt: timestamp,
   })

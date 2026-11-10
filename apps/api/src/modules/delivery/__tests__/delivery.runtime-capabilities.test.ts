@@ -70,6 +70,7 @@ describe('delivery runtime capabilities HTTP contract', () => {
         transcriptUpload: false,
         remoteContinue: false,
         cloudRunners: false,
+        modelGuidance: false,
         traceRetentionDays: null,
       },
       error: null,
@@ -84,6 +85,7 @@ describe('delivery runtime capabilities HTTP contract', () => {
             transcriptUpload: true,
             remoteContinue: true,
             cloudRunners: true,
+            modelGuidance: false,
             traceRetentionDays: 90,
           }
         },
@@ -100,6 +102,7 @@ describe('delivery runtime capabilities HTTP contract', () => {
         transcriptUpload: true,
         remoteContinue: true,
         cloudRunners: true,
+        modelGuidance: false,
         traceRetentionDays: 90,
       },
       error: null,

@@ -1,0 +1,618 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { usageSummaryQuerySchema } from '@876/projects'
+
+const m = vi.hoisted(() => ({
+  createMany: vi.fn(),
+  findMany: vi.fn(),
+  deleteMany: vi.fn(),
+  executionFind: vi.fn(),
+  executionFindMany: vi.fn(),
+  pricingFind: vi.fn(),
+  modelFind: vi.fn(),
+  projectFind: vi.fn(),
+  snapshotFind: vi.fn(),
+  snapshotFindMany: vi.fn(),
+  snapshotCreate: vi.fn(),
+  snapshotUpdate: vi.fn(),
+  upsertExecutionUsage: vi.fn(),
+  retrieveExecution: vi.fn(),
+  retrieveRun: vi.fn(),
+  findOpenParentExecutionIds: vi.fn(),
+  createExecutionNotice: vi.fn(),
+  resolveEnabledTenant: vi.fn(),
+  resolveCatalogModel: vi.fn(),
+  resolveForProject: vi.fn(),
+}))
+
+vi.mock('../../db/index.js', () => ({
+  prisma: {
+    usageObservation: {
+      createMany: m.createMany,
+      findMany: m.findMany,
+      deleteMany: m.deleteMany,
+    },
+    execution: { findFirst: m.executionFind, findMany: m.executionFindMany },
+    $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+    aiModelRoutePricing: { findMany: m.pricingFind },
+    aiModel: { findFirst: m.modelFind },
+    project: { findFirst: m.projectFind },
+    agentLimitSnapshot: {
+      findFirst: m.snapshotFind,
+      findMany: m.snapshotFindMany,
+      create: m.snapshotCreate,
+      update: m.snapshotUpdate,
+    },
+  },
+}))
+vi.mock('./delivery.repository.js', () => ({
+  upsertExecutionUsage: m.upsertExecutionUsage,
+  retrieveExecution: m.retrieveExecution,
+  retrieveRun: m.retrieveRun,
+  findOpenParentExecutionIds: m.findOpenParentExecutionIds,
+  createExecutionNotice: m.createExecutionNotice,
+}))
+vi.mock('./delivery.service.js', () => ({
+  resolveEnabledTenant: m.resolveEnabledTenant,
+}))
+vi.mock('../ai-catalog/index.js', () => ({
+  resolveCatalogModel: m.resolveCatalogModel,
+}))
+vi.mock('../preferences/index.js', () => ({
+  resolveForProject: m.resolveForProject,
+}))
+
+import {
+  checkBudgets,
+  observationCost,
+  recordClientUsage,
+  recordLimitSnapshots,
+  recordUsage,
+  usageSummary,
+} from './delivery.usage.js'
+
+const observation = {
+  source: 'live-event' as const,
+  sourceEventId: 'e1',
+  rawModel: 'claude-x',
+  inputTokens: 1_000_000,
+  cachedInputTokens: 200_000,
+  cacheWriteTokens: 0,
+  outputTokens: 100_000,
+  reasoningTokens: 0,
+  quality: 'reported' as const,
+  observedAt: 1000,
+}
+
+function stored(overrides: Record<string, unknown> = {}) {
+  return {
+    ...observation,
+    executionId: 'ex1',
+    runId: 'r1',
+    projectId: 'p1',
+    harnessKey: 'claude-code',
+    modelKey: 'claude-x',
+    rawModel: 'claude-x',
+    source: 'live-event',
+    sourceFingerprint: null,
+    reportedCost: null,
+    observedAt: 1000n,
+    ...overrides,
+  }
+}
+
+const price = {
+  id: 'price_1',
+  modelKey: 'claude-x',
+  routeKey: 'direct',
+  inputPerMillion: new Prisma.Decimal(3),
+  outputPerMillion: new Prisma.Decimal(15),
+  cachedInputPerMillion: new Prisma.Decimal('0.3'),
+  cacheWritePerMillion: null,
+  currency: 'USD',
+  effectiveFrom: 0n,
+  effectiveTo: null,
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  m.resolveEnabledTenant.mockResolvedValue({ data: { id: 't1' }, error: null })
+  m.retrieveExecution.mockResolvedValue({
+    id: 'ex1',
+    runId: 'r1',
+    harnessKey: 'claude-code',
+    modelKey: 'claude-x',
+    rawModelIdentifier: 'claude-x',
+  })
+  m.retrieveRun.mockResolvedValue({ projectId: 'p1' })
+  m.resolveCatalogModel.mockResolvedValue({ canonicalModelKey: 'claude-x' })
+  m.executionFind.mockResolvedValue({ routeKey: 'direct' })
+  m.executionFindMany.mockResolvedValue([
+    { id: 'ex1', routeKey: 'direct', harnessSession: { userId: 'u1' } },
+  ])
+  m.pricingFind.mockResolvedValue([price])
+  m.createMany.mockResolvedValue({ count: 1 })
+  m.findMany.mockResolvedValue([stored()])
+  m.snapshotFindMany.mockResolvedValue([])
+  m.resolveForProject.mockResolvedValue([])
+  m.projectFind.mockResolvedValue({ name: 'Project Alpha' })
+  m.findOpenParentExecutionIds.mockResolvedValue(['ex_parent'])
+  m.createExecutionNotice.mockImplementation(async (n) => n)
+})
+
+describe('recordUsage', () => {
+  it('counts duplicates and keeps the rollup unchanged', async () => {
+    const first = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    m.createMany.mockResolvedValue({ count: 0 })
+    const second = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    expect(first.data?.inserted).toBe(1)
+    expect(second.data).toMatchObject({ inserted: 0, duplicates: 1 })
+    expect(second.data?.rollup).toEqual(first.data?.rollup)
+    expect(m.createMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skipDuplicates: true })
+    )
+    // The duplicate post inserted nothing, so no budget work is done for it.
+    expect(m.resolveForProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('stores rows with the Execution model as the fallback and rolls up only reported and estimated quality', async () => {
+    const { rawModel: _rawModel, ...withoutModel } = observation
+    await recordUsage('org', 'ex1', { observations: [withoutModel] })
+    expect(m.createMany.mock.calls[0]![0].data[0]).toMatchObject({
+      tenantId: 't1',
+      executionId: 'ex1',
+      projectId: 'p1',
+      rawModel: 'claude-x',
+      modelKey: 'claude-x',
+    })
+    expect(m.resolveCatalogModel).toHaveBeenCalledWith(
+      expect.objectContaining({ rawModelIdentifier: 'claude-x' })
+    )
+    expect(m.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 't1',
+        executionId: 'ex1',
+        quality: { in: ['reported', 'estimated'] },
+      },
+    })
+  })
+
+  it('checks budgets with the organization id, not the tenant id', async () => {
+    await recordUsage('org', 'ex1', { observations: [observation] })
+    expect(m.resolveForProject).toHaveBeenCalledWith('org', 'p1', [
+      'usage.budget',
+    ])
+  })
+
+  it('writes cacheReads and counts a client report only when nothing else describes the Execution', async () => {
+    m.findMany.mockResolvedValue([
+      stored(),
+      stored({ source: 'client-report', inputTokens: 5_000_000 }),
+    ])
+    const result = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    expect(result.data?.rollup).toMatchObject({
+      inputTokens: 1_000_000,
+      requestCount: 1,
+    })
+    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cacheReads: 200_000,
+        cachedInputTokens: 200_000,
+        inputTokens: 1_000_000,
+      })
+    )
+
+    m.findMany.mockResolvedValue([
+      stored({ source: 'client-report', inputTokens: 5_000_000 }),
+    ])
+    const only = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    expect(only.data?.rollup.inputTokens).toBe(5_000_000)
+  })
+
+  it('reports unpriced observations instead of presenting a partial total', async () => {
+    m.findMany.mockResolvedValue([
+      stored(),
+      stored({ modelKey: null, rawModel: 'mystery', inputTokens: 10 }),
+    ])
+    const result = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    expect(result.data?.rollup.calculatedCost).toBeNull()
+    expect(result.data?.rollup.calculatedCurrency).toBeNull()
+    expect(result.data?.rollup.pricingId).toBeNull()
+    expect(result.data?.rollup.unpricedObservations).toBe(1)
+  })
+
+  it('prices tokens with Decimal arithmetic', async () => {
+    const result = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    expect(result.data?.rollup.calculatedCost).toBe('3.96')
+    expect(result.data?.rollup.calculatedCurrency).toBe('USD')
+    expect(result.data?.rollup.pricingId).toBe('price_1')
+  })
+
+  it('bills cache writes once and never goes negative', () => {
+    const writePrice = {
+      ...price,
+      cacheWritePerMillion: new Prisma.Decimal('3.75'),
+    }
+    // input 1500 = 1000 plain + 300 read + 200 write.
+    expect(
+      observationCost(
+        {
+          inputTokens: 1500,
+          cachedInputTokens: 300,
+          cacheWriteTokens: 200,
+          outputTokens: 0,
+        },
+        writePrice
+      ).toString()
+    ).toBe('0.00384')
+    expect(
+      observationCost(
+        {
+          inputTokens: 0,
+          cachedInputTokens: 500,
+          cacheWriteTokens: 0,
+          outputTokens: 0,
+        },
+        writePrice
+      ).toString()
+    ).toBe('0.00015')
+  })
+
+  it('leaves the calculated cost null without a price and keeps the reported cost', async () => {
+    m.pricingFind.mockResolvedValue([])
+    m.findMany.mockResolvedValue([
+      stored({ reportedCost: new Prisma.Decimal('1.5') }),
+    ])
+    const result = await recordUsage('org', 'ex1', {
+      observations: [observation],
+    })
+    expect(result.data?.rollup.calculatedCost).toBeNull()
+    expect(result.data?.rollup.reportedCost).toBe('1.5')
+  })
+})
+
+describe('recordClientUsage', () => {
+  it('replaces its one observation so repeats stay idempotent', async () => {
+    await recordClientUsage('t1', 'ex1', { outputTokens: 5, durationMs: 9 })
+    await recordClientUsage('t1', 'ex1', { outputTokens: 5, durationMs: 9 })
+    expect(m.deleteMany).toHaveBeenCalledTimes(2)
+    expect(m.deleteMany).toHaveBeenCalledWith({
+      where: { tenantId: 't1', executionId: 'ex1', source: 'client-report' },
+    })
+    const rows = m.createMany.mock.calls.map((c) => c[0].data)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveLength(1)
+    expect(rows[0][0]).toMatchObject({
+      source: 'client-report',
+      sourceEventId: 'client:ex1',
+      quality: 'reported',
+      rawModel: 'claude-x',
+      modelKey: 'claude-x',
+    })
+    expect(m.upsertExecutionUsage).toHaveBeenCalledWith(
+      expect.objectContaining({ durationMs: 9 })
+    )
+  })
+})
+
+describe('recordClientUsage with a malformed report', () => {
+  it('skips it instead of failing the Execution update', async () => {
+    await expect(
+      recordClientUsage('t1', 'ex1', {
+        outputTokens: 1,
+        reportedCost: Infinity,
+      })
+    ).resolves.toBeUndefined()
+    expect(m.createMany).not.toHaveBeenCalled()
+  })
+})
+
+describe('recordLimitSnapshots', () => {
+  const snapshot = {
+    hostId: 'h',
+    harnessKey: 'claude-code',
+    accountRef: 'a'.repeat(64),
+    windowKind: 'weekly' as const,
+    scopeModel: null,
+    usedPercent: 10,
+    resetsAt: null,
+    observedAt: 5,
+  }
+
+  it('creates then replaces values for the same key', async () => {
+    m.snapshotFind.mockResolvedValueOnce(null)
+    await recordLimitSnapshots('org', { snapshots: [snapshot] })
+    expect(m.snapshotCreate).toHaveBeenCalledOnce()
+    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 5n })
+    await recordLimitSnapshots('org', {
+      snapshots: [{ ...snapshot, usedPercent: 40 }],
+    })
+    expect(m.snapshotUpdate).toHaveBeenCalledWith({
+      where: { id: 'lmtsnap_1' },
+      data: expect.objectContaining({ usedPercent: 40 }),
+    })
+  })
+
+  it('keeps a newer reading when an older one arrives', async () => {
+    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 99n })
+    await recordLimitSnapshots('org', { snapshots: [snapshot] })
+    expect(m.snapshotUpdate).not.toHaveBeenCalled()
+    expect(m.snapshotCreate).not.toHaveBeenCalled()
+  })
+})
+
+describe('usageSummary', () => {
+  it('groups by model and by day with exact sums and excludes derived observations', async () => {
+    const day1 = BigInt(Math.floor(Date.parse('2026-04-01T12:00:00Z') / 1000))
+    const day2 = BigInt(Math.floor(Date.parse('2026-04-02T12:00:00Z') / 1000))
+    m.findMany.mockResolvedValue([
+      stored({ observedAt: day1 }),
+      stored({ observedAt: day2 }),
+      stored({
+        observedAt: day2,
+        modelKey: 'gpt-5',
+        rawModel: 'gpt-5',
+        inputTokens: 500_000,
+        cachedInputTokens: 0,
+        outputTokens: 50_000,
+      }),
+    ])
+    m.pricingFind.mockImplementation(async ({ where }) =>
+      where.modelKey === 'claude-x' ? [price] : []
+    )
+
+    const byModel = await usageSummary('org', {
+      since: '2026-04-01',
+      until: '2026-04-02',
+      groupBy: 'model',
+    })
+    expect(m.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 't1',
+        quality: { in: ['reported', 'estimated'] },
+        observedAt: {
+          gte: BigInt(Date.parse('2026-04-01T00:00:00Z') / 1000),
+          lt: BigInt(Date.parse('2026-04-03T00:00:00Z') / 1000),
+        },
+      },
+    })
+    expect(byModel.data?.costLabel).toBe('estimate')
+    expect(byModel.data?.groups).toEqual([
+      {
+        key: 'claude-x',
+        inputTokens: 2_000_000,
+        cachedInputTokens: 400_000,
+        cacheWriteTokens: 0,
+        outputTokens: 200_000,
+        reasoningTokens: 0,
+        estimatedCost: 7.92,
+        currency: 'USD',
+        unpricedObservations: 0,
+      },
+      {
+        key: 'gpt-5',
+        inputTokens: 500_000,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
+        outputTokens: 50_000,
+        reasoningTokens: 0,
+        estimatedCost: null,
+        currency: null,
+        unpricedObservations: 1,
+      },
+    ])
+
+    const byDay = await usageSummary('org', {
+      since: '2026-04-01',
+      until: '2026-04-02',
+      groupBy: 'day',
+    })
+    expect(byDay.data?.groups).toEqual([
+      {
+        key: '2026-04-01',
+        inputTokens: 1_000_000,
+        cachedInputTokens: 200_000,
+        cacheWriteTokens: 0,
+        outputTokens: 100_000,
+        reasoningTokens: 0,
+        estimatedCost: 3.96,
+        currency: 'USD',
+        unpricedObservations: 0,
+      },
+      {
+        key: '2026-04-02',
+        inputTokens: 1_500_000,
+        cachedInputTokens: 200_000,
+        cacheWriteTokens: 0,
+        outputTokens: 150_000,
+        reasoningTokens: 0,
+        estimatedCost: null,
+        currency: null,
+        unpricedObservations: 1,
+      },
+    ])
+  })
+
+  it('returns latest limits per (harnessKey, windowKind, scopeModel) without accountRef or hostId', async () => {
+    m.snapshotFindMany.mockResolvedValue([
+      {
+        id: 's2',
+        tenantId: 't1',
+        hostId: 'host_secret',
+        harnessKey: 'claude-code',
+        accountRef: 'b'.repeat(64),
+        windowKind: 'weekly',
+        scopeModel: null,
+        usedPercent: 72,
+        resetsAt: 1776456000n,
+        observedAt: 200n,
+      },
+      {
+        id: 's1',
+        tenantId: 't1',
+        hostId: 'host_old',
+        harnessKey: 'claude-code',
+        accountRef: 'a'.repeat(64),
+        windowKind: 'weekly',
+        scopeModel: null,
+        usedPercent: 30,
+        resetsAt: 1776456000n,
+        observedAt: 100n,
+      },
+    ])
+
+    const res = await usageSummary('org', {
+      since: '2026-04-01',
+      until: '2026-04-02',
+      groupBy: 'model',
+    })
+    expect(res.data?.limits).toEqual([
+      {
+        harnessKey: 'claude-code',
+        windowKind: 'weekly',
+        scopeModel: null,
+        usedPercent: 72,
+        resetsAt: 1776456000,
+        observedAt: 200,
+      },
+    ])
+    expect(res.data?.limits[0]).not.toHaveProperty('accountRef')
+    expect(res.data?.limits[0]).not.toHaveProperty('hostId')
+  })
+})
+
+describe('usage summary query', () => {
+  it('rejects impossible dates, reversed ranges and oversized windows', () => {
+    expect(
+      usageSummaryQuerySchema.safeParse({ since: '2026-13-01' }).success
+    ).toBe(false)
+    expect(
+      usageSummaryQuerySchema.safeParse({ since: '2026-02-30' }).success
+    ).toBe(false)
+    expect(
+      usageSummaryQuerySchema.safeParse({
+        since: '2026-05-02',
+        until: '2026-05-01',
+      }).success
+    ).toBe(false)
+    expect(
+      usageSummaryQuerySchema.safeParse({
+        since: '2024-01-01',
+        until: '2026-01-01',
+      }).success
+    ).toBe(false)
+    expect(
+      usageSummaryQuerySchema.safeParse({
+        since: '2026-05-01',
+        until: '2026-05-02',
+      }).success
+    ).toBe(true)
+  })
+})
+
+describe('checkBudgets', () => {
+  const budget = {
+    key: 'usage.budget',
+    value: {
+      period: 'month',
+      amount: 4,
+      currency: 'USD',
+      warnAtPercent: [50, 80],
+      mode: 'warn',
+    },
+    source: 'project',
+    locked: false,
+  }
+  const monthStart = Math.floor(
+    Date.parse(`${new Date().toISOString().slice(0, 7)}-01T00:00:00Z`) / 1000
+  )
+
+  beforeEach(() => {
+    m.findMany.mockResolvedValue([
+      stored({ observedAt: BigInt(monthStart + 60) }),
+    ])
+  })
+
+  it('produces nothing when no budget is configured', async () => {
+    m.resolveForProject.mockResolvedValue([
+      { key: 'usage.budget', value: null, source: 'default', locked: false },
+    ])
+    const notices = await checkBudgets('org', 't1', 'p1')
+    expect(notices).toEqual([])
+    expect(m.createExecutionNotice).not.toHaveBeenCalled()
+  })
+
+  it('resolves the budget by organization id and notifies the project orchestrators once per threshold', async () => {
+    m.resolveForProject.mockResolvedValue([budget])
+    const seen = new Set<string>()
+    m.createExecutionNotice.mockImplementation(async (n) => {
+      if (seen.has(n.dedupeKey)) return null
+      seen.add(n.dedupeKey)
+      return n
+    })
+
+    // One observation costs 3.96 USD: 99% of the 4 USD budget, past both thresholds.
+    const first = await checkBudgets('org', 't1', 'p1')
+    expect(m.resolveForProject).toHaveBeenCalledWith('org', 'p1', [
+      'usage.budget',
+    ])
+    expect(m.findOpenParentExecutionIds).toHaveBeenCalledWith(
+      expect.objectContaining({ tenantId: 't1', projectId: 'p1' })
+    )
+    expect(first).toHaveLength(2)
+    expect(first[0]).toMatchObject({
+      kind: 'usage.budget-warning',
+      recipientExecutionId: 'ex_parent',
+      summary:
+        'Estimated usage for Project Alpha reached 50% of the month budget (4 USD).',
+      dedupeKey: expect.stringMatching(/^budget:p1:\d{4}-\d{2}:50:ex_parent$/),
+    })
+    expect(first[1]).toMatchObject({
+      summary:
+        'Estimated usage for Project Alpha reached 80% of the month budget (4 USD).',
+    })
+
+    expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
+  })
+
+  it('compares with Decimal arithmetic at the threshold', async () => {
+    // 3.96 USD is exactly 99% of 4 and below 100%.
+    m.resolveForProject.mockResolvedValue([
+      { ...budget, value: { ...budget.value, warnAtPercent: [99, 100] } },
+    ])
+    const notices = await checkBudgets('org', 't1', 'p1')
+    expect(notices.map((n) => n.dedupeKey.split(':')[3])).toEqual(['99'])
+  })
+
+  it('skips a budget whose currency differs from the prices', async () => {
+    m.resolveForProject.mockResolvedValue([
+      { ...budget, value: { ...budget.value, currency: 'EUR' } },
+    ])
+    expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
+    expect(m.createExecutionNotice).not.toHaveBeenCalled()
+  })
+
+  it('does not count unpriced observations as spend', async () => {
+    m.resolveForProject.mockResolvedValue([budget])
+    m.findMany.mockResolvedValue([
+      stored({
+        observedAt: BigInt(monthStart + 60),
+        modelKey: null,
+        rawModel: 'mystery',
+      }),
+    ])
+    expect(await checkBudgets('org', 't1', 'p1')).toEqual([])
+  })
+})

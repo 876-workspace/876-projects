@@ -37,6 +37,8 @@ vi.mock('../delivery/index.js', () => ({
   getCompactRunContext: vi.fn(),
   listReportsByExecution: vi.fn(),
 }))
+const agentPreferences = vi.hoisted(() => vi.fn())
+vi.mock('../preferences/index.js', () => ({ agentPreferences }))
 vi.mock('../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 
 const service = await import('./guidance.service.js')
@@ -152,6 +154,25 @@ describe('tenant-aware guidance reads', () => {
       guidanceResolveInputSchema.parse({ repoContract: 'current' })
     )
     expect(repository.published).toHaveBeenCalledWith('stable', 'org_a')
+  })
+  it('returns agent-visible preferences from resolve', async () => {
+    const entry = {
+      key: 'writing.style',
+      value: 'plain',
+      source: 'default',
+      sourceScopeId: null,
+      lockedBy: null,
+      revision: null,
+      enforced: false,
+    }
+    repository.published.mockResolvedValue([])
+    agentPreferences.mockResolvedValue([entry])
+    const result = await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
+    )
+    expect(agentPreferences).toHaveBeenCalledWith('org_a', 'prj_1')
+    expect(result).toMatchObject({ preferences: [entry] })
   })
 })
 

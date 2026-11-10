@@ -20,6 +20,15 @@ import {
   reportContractSchema,
   type BriefKind,
 } from './brief-kind.js'
+import { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
+export { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
+import { resolvedPreferenceSchema } from './types/preferences.js'
+export type { ResolvedPreference } from './types/preferences.js'
+import { resolvedGuidanceSchema } from './types/guidance.js'
+export {
+  reportFindingSchema,
+  type ReportFinding,
+} from './guidance/contracts.js'
 import { externalTrackingReferenceSchema } from './types/external-work-item.js'
 import type { IssueFilter } from './issue-filters.js'
 import {
@@ -4648,6 +4657,9 @@ export const briefSchema = z.object({
   forbiddenPaths: z.array(z.string()),
   recommendedCapability: z.string().nullable(),
   position: z.number(),
+  size: briefSizeSchema.nullable().default(null),
+  parentBriefId: z.string().nullable().default(null),
+  parentSections: z.array(z.string()).default([]),
   createdAt: z.number(),
   updatedAt: z.number(),
   /** Advisory scope overlaps; only returned by create and update. */
@@ -4673,6 +4685,9 @@ export type CreateBriefInput = {
   forbiddenPaths?: string[]
   recommendedCapability?: string | null
   position?: number
+  size?: BriefSize | null
+  parentBriefId?: string | null
+  parentSections?: string[]
   executionId?: string | null
 }
 export type UpdateBriefInput = {
@@ -4686,6 +4701,9 @@ export type UpdateBriefInput = {
   forbiddenPaths?: string[]
   recommendedCapability?: string | null
   position?: number
+  size?: BriefSize | null
+  parentBriefId?: string | null
+  parentSections?: string[]
   executionId?: string | null
 }
 
@@ -4711,6 +4729,15 @@ export type CreateRunDependencyInput = {
   executionId?: string | null
 }
 
+export const decisionAlternativesSchema = z
+  .array(
+    z.object({
+      option: z.string().trim().min(1).max(500),
+      reason: z.string().trim().min(1).max(5000),
+    })
+  )
+  .max(20)
+
 export const decisionSchema = z.object({
   object: z.literal('projects.decision'),
   id: z.string(),
@@ -4728,6 +4755,20 @@ export const decisionSchema = z.object({
   rationaleMarkdown: z.string(),
   status: decisionStatusSchema,
   supersededById: z.string().nullable(),
+  projectId: z.string().nullable(),
+  number: z.number().int().nullable(),
+  displayId: z.string().nullable(),
+  planKey: z.string().nullable(),
+  contextMarkdown: z.string(),
+  alternatives: decisionAlternativesSchema,
+  consequencesMarkdown: z.string(),
+  verificationMarkdown: z.string(),
+  decidedAt: z.number().nullable(),
+  decidedByUserId: z.string().nullable(),
+  decidedByExecutionId: z.string().nullable(),
+  provenance: z.enum(['native', 'imported']),
+  sourceRef: z.string().nullable(),
+  currentRevision: z.number().int(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -4755,18 +4796,25 @@ export const decisionInboxListSchema = createListSchema(decisionInboxItemSchema)
 export type DecisionInboxList = z.infer<typeof decisionInboxListSchema>
 export type ListProjectDecisionsInput = {
   /** Defaults to `['proposed']`. */
-  status?: z.infer<typeof decisionStatusSchema>[]
+  status?: z.infer<typeof decisionStatusSchema>[] | string[]
 }
 export type CreateDecisionInput = {
   title: string
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown: string
   rationaleMarkdown?: string
+  contextMarkdown?: string
+  alternatives?: z.infer<typeof decisionAlternativesSchema>
+  consequencesMarkdown?: string
+  verificationMarkdown?: string
   stepId?: string | null
   planId?: string | null
   phaseId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
+  provenance?: 'native' | 'imported'
+  sourceRef?: string
   executionId?: string | null
+  references?: DecisionReferenceInput[]
 }
 /** Decision owned by a Plan or phase, with no Run (and so no step). */
 export type CreateScopedDecisionInput = Omit<
@@ -4778,13 +4826,144 @@ export type UpdateDecisionInput = {
   kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
   decisionMarkdown?: string
   rationaleMarkdown?: string | null
+  contextMarkdown?: string
+  alternatives?: z.infer<typeof decisionAlternativesSchema>
+  consequencesMarkdown?: string
+  verificationMarkdown?: string
   stepId?: string | null
   status?: z.infer<typeof decisionStatusSchema>
   supersededById?: string | null
   /** Short note from a person accepting or rejecting. */
   reviewNote?: string
+  revisionNote?: string
   executionId?: string | null
 }
+
+export const decisionTargetTypeSchema = z.enum([
+  'plan',
+  'phase',
+  'brief',
+  'issue',
+  'goal',
+  'doc',
+  'software-entity',
+  'code-path',
+  'pull-request',
+  'decision',
+  'execution',
+  'report',
+])
+export const decisionRelationSchema = z.enum([
+  'governs',
+  'implements',
+  'documents',
+  'supports',
+  'conflicts-with',
+])
+export const decisionReferenceInputSchema = z.strictObject({
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string().trim().min(1).max(1000),
+  targetBlockId: z.string().trim().max(200).optional(),
+  relation: decisionRelationSchema,
+  pinRevision: z.boolean().optional(),
+})
+export const decisionReferenceRemoveSchema = z.strictObject({
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string().trim().min(1).max(1000),
+  relation: decisionRelationSchema,
+})
+export const decisionReferenceSchema = z.object({
+  object: z.literal('projects.decision-reference'),
+  id: z.string(),
+  decisionId: z.string(),
+  targetType: decisionTargetTypeSchema,
+  targetId: z.string(),
+  targetBlockId: z.string(),
+  relation: decisionRelationSchema,
+  pinnedRevision: z.number().int().nullable(),
+  provenance: z.enum(['native', 'imported', 'parsed']),
+  createdAt: z.number(),
+})
+export const decisionReferencesSchema = z.object({
+  references: z.array(decisionReferenceSchema),
+  referencedBy: z.array(decisionReferenceSchema),
+})
+export const appliedDecisionSchema = z.object({
+  reference: decisionReferenceSchema,
+  decision: decisionSchema,
+})
+export type DecisionReference = z.infer<typeof decisionReferenceSchema>
+export type DecisionReferenceInput = z.infer<
+  typeof decisionReferenceInputSchema
+>
+export type DecisionReferenceRemove = z.infer<
+  typeof decisionReferenceRemoveSchema
+>
+export type DecisionReferences = z.infer<typeof decisionReferencesSchema>
+export type AppliedDecision = z.infer<typeof appliedDecisionSchema>
+
+export const decisionRevisionSchema = z.object({
+  object: z.literal('projects.decision-revision'),
+  id: z.string(),
+  decisionId: z.string(),
+  revision: z.number().int(),
+  title: z.string(),
+  decisionMarkdown: z.string(),
+  rationaleMarkdown: z.string(),
+  contextMarkdown: z.string(),
+  alternatives: decisionAlternativesSchema,
+  consequencesMarkdown: z.string(),
+  verificationMarkdown: z.string(),
+  note: z.string().nullable(),
+  createdByUserId: z.string().nullable(),
+  createdByExecutionId: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type DecisionRevision = z.infer<typeof decisionRevisionSchema>
+
+export const decisionHistorySchema = z.object({
+  revisions: z.array(decisionRevisionSchema),
+  supersedes: z.array(decisionSchema),
+  supersededBy: decisionSchema.nullable(),
+})
+export type DecisionHistory = z.infer<typeof decisionHistorySchema>
+
+const impactItem = z.object({
+  type: decisionTargetTypeSchema,
+  id: z.string(),
+  label: z.string(),
+  status: z.string().nullable(),
+  relation: decisionRelationSchema,
+})
+export type ImpactItem = z.infer<typeof impactItem>
+
+export const decisionImpactSchema = z.object({
+  decisionId: z.string(),
+  docs: z.array(impactItem),
+  briefs: z.array(impactItem),
+  issues: z.array(impactItem),
+  goals: z.array(impactItem),
+  plans: z.array(impactItem),
+  phases: z.array(impactItem),
+  softwareEntities: z.array(impactItem),
+  codePaths: z.array(impactItem),
+  pullRequests: z.array(impactItem),
+  conflicts: z.array(impactItem),
+})
+export type DecisionImpact = z.infer<typeof decisionImpactSchema>
+
+export const decisionCheckSchema = z.object({
+  code: z.enum([
+    'conflicting-accepted',
+    'supersede-chain-broken',
+    'superseded-without-successor',
+    'dangling-reference',
+    'duplicate-source',
+  ]),
+  decisionId: z.string(),
+  detail: z.string(),
+})
+export type DecisionCheck = z.infer<typeof decisionCheckSchema>
 
 export const executionSchema = z.object({
   taskId: z.string().nullable().optional(),
@@ -5500,6 +5679,7 @@ export type BriefAttemptInput = {
   parent?: { sessionId: string } | { nativeRef: string }
   continuationOfExecutionId?: string | null
   continuationNote?: string | null
+  correction?: string | null
   identity?: {
     harness?: string
     harnessVersion?: string
@@ -5518,6 +5698,29 @@ export const briefAttemptResultSchema = z.object({
 })
 export type BriefAttemptResult = z.infer<typeof briefAttemptResultSchema>
 
+export const briefSnapshotSchema = z.object({
+  takenAt: z.number(),
+  preferences: z.array(resolvedPreferenceSchema),
+  decisions: z.array(
+    z.object({
+      id: z.string(),
+      displayId: z.string().nullable(),
+      revision: z.number().int(),
+    })
+  ),
+  /** Guidance revisions delivered to the Execution when it joined (D20 follow-up: lets quality be compared before and after a guidance change). Empty on the Brief snapshot, filled on the Execution copy. */
+  guidance: z
+    .array(
+      z.object({
+        slug: z.string(),
+        revisionId: z.string(),
+        kind: z.string(),
+      })
+    )
+    .default([]),
+})
+export type BriefSnapshot = z.infer<typeof briefSnapshotSchema>
+
 export const briefContextSchema = z.object({
   comments: z.array(commentSchema).optional(),
   predecessorReport: z
@@ -5530,6 +5733,7 @@ export const briefContextSchema = z.object({
     .nullable()
     .optional(),
   reportContract: reportContractSchema.optional(),
+  modelGuidance: z.array(resolvedGuidanceSchema).optional(),
   attempts: z.array(briefAttemptSummarySchema).optional(),
   object: z.literal('projects.brief-context'),
   issue: issueSchema,
@@ -5541,6 +5745,68 @@ export const briefContextSchema = z.object({
   criteria: z.array(acceptanceCriterionSchema),
   checks: z.array(verificationSchema),
   phase: briefPhaseContextSchema.optional(),
+  snapshot: briefSnapshotSchema.nullable().optional(),
+  size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+  parent: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      title: z.string(),
+      sections: z.array(
+        z.object({
+          heading: z.string(),
+          text: z.string().nullable(),
+        })
+      ),
+    })
+    .nullable()
+    .optional(),
+  sharedRules: z.string().nullable().optional(),
+  bindingDecisions: z
+    .array(
+      z.object({
+        id: z.string(),
+        displayId: z.string().nullable(),
+        title: z.string(),
+        revision: z.number().int(),
+        text: z.string(),
+        supersededBy: z
+          .object({
+            id: z.string(),
+            displayId: z.string().nullable(),
+          })
+          .nullable(),
+      })
+    )
+    .optional(),
+  dependencyNotes: z
+    .array(
+      z.object({
+        briefKey: z.string(),
+        heading: z.string(),
+        text: z.string(),
+      })
+    )
+    .optional(),
+  settings: z.array(resolvedPreferenceSchema).optional(),
+  correction: z
+    .object({
+      taskId: z.string(),
+      description: z.string(),
+      findings: z.array(
+        z.object({
+          id: z.string(),
+          label: z.string(),
+          severity: z.string(),
+          category: z.string(),
+          title: z.string(),
+          description: z.string(),
+          requirement: z.string().optional(),
+          evidence: z.array(z.record(z.string(), z.unknown())),
+        })
+      ),
+    })
+    .optional(),
   markdown: z.string(),
 })
 export type BriefContext = z.infer<typeof briefContextSchema>
@@ -5558,3 +5824,346 @@ export const runHandoffSchema = z.object({
   markdown: z.string(),
 })
 export type RunHandoff = z.infer<typeof runHandoffSchema>
+
+export const executionChangeResultSchema = z.object({
+  recorded: z.boolean(),
+  changeId: z.string().optional(),
+})
+export type ExecutionChangeResult = z.infer<typeof executionChangeResultSchema>
+
+export const commitRecordSchema = z.object({
+  id: z.string(),
+  repositoryId: z.string(),
+  runId: z.string().nullable().optional(),
+  sha: z.string(),
+  headRevision: z.string().optional(),
+  parentSha: z.string().nullable().optional(),
+  baseRevision: z.string().nullable().optional(),
+  committedAt: z.number().int(),
+  observedAt: z.number().int().optional(),
+  pathCount: z.number().int().optional(),
+})
+export type CommitRecord = z.infer<typeof commitRecordSchema>
+
+export const executionAttributionIdentitySchema = z.object({
+  id: z.string(),
+  role: z.string(),
+  harnessKey: z.string().nullable(),
+  modelKey: z.string().nullable(),
+  rawModelIdentifier: z.string().nullable(),
+  reasoningEffort: z.string().nullable(),
+  briefId: z.string().nullable(),
+  runId: z.string(),
+  startedAt: z.number().int().nullable(),
+  endedAt: z.number().int().nullable(),
+})
+export type ExecutionAttributionIdentity = z.infer<
+  typeof executionAttributionIdentitySchema
+>
+
+export const briefAttributionIdentitySchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  title: z.string(),
+})
+export type BriefAttributionIdentity = z.infer<
+  typeof briefAttributionIdentitySchema
+>
+
+export const runAttributionIdentitySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+})
+export type RunAttributionIdentity = z.infer<
+  typeof runAttributionIdentitySchema
+>
+
+export const commitAttributionItemSchema = z.object({
+  sha: z.string(),
+  committedAt: z.number().int(),
+})
+export type CommitAttributionItem = z.infer<typeof commitAttributionItemSchema>
+
+export const pathAttributionItemSchema = z.object({
+  kind: z.enum(['execution', 'commit']),
+  observedAt: z.number().int(),
+  status: z.string(),
+  path: z.string(),
+  execution: executionAttributionIdentitySchema.optional(),
+  brief: briefAttributionIdentitySchema.nullable().optional(),
+  run: runAttributionIdentitySchema.nullable().optional(),
+  commit: commitAttributionItemSchema.optional(),
+  commits: z.array(commitAttributionItemSchema).optional(),
+})
+export type PathAttributionItem = z.infer<typeof pathAttributionItemSchema>
+
+export const pathAttributionResultSchema = z.object({
+  items: z.array(pathAttributionItemSchema),
+})
+export type PathAttributionResult = z.infer<typeof pathAttributionResultSchema>
+
+export const executionAttributionResultSchema = z.object({
+  execution: executionAttributionIdentitySchema,
+  brief: briefAttributionIdentitySchema.nullable().optional(),
+  run: runAttributionIdentitySchema.nullable().optional(),
+  change: z
+    .object({
+      id: z.string(),
+      repositoryId: z.string(),
+      baseRevision: z.string().nullable(),
+      headRevision: z.string().nullable().optional(),
+      observedAt: z.number().int(),
+      truncated: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+  truncated: z.boolean().optional(),
+  paths: z.array(
+    z.object({
+      path: z.string(),
+      status: z.string(),
+    })
+  ),
+  commits: z.array(commitAttributionItemSchema),
+})
+export type ExecutionAttributionResult = z.infer<
+  typeof executionAttributionResultSchema
+>
+
+export const attributionSchema = z.union([
+  pathAttributionResultSchema,
+  executionAttributionResultSchema,
+])
+export type Attribution = z.infer<typeof attributionSchema>
+
+export type RecordExecutionChangeInput = {
+  repositoryId?: string
+  remoteUrl?: string
+  baseRevision?: string | null
+  truncated?: boolean
+  paths: Array<{
+    path: string
+    status: 'added' | 'modified' | 'deleted' | 'renamed'
+  }>
+}
+
+export type RecordCommitInput = {
+  repositoryId?: string
+  remoteUrl?: string
+  sha: string
+  parentSha?: string | null
+  committedAt: number
+  paths: Array<{
+    path: string
+    oldPath?: string | null
+    status: 'added' | 'modified' | 'deleted' | 'renamed'
+  }>
+}
+
+export type GetAttributionQuery =
+  | {
+      repositoryId: string
+      path: string
+      limit?: number
+    }
+  | {
+      executionId: string
+    }
+
+export const planImportItemSchema = z.object({
+  path: z.string(),
+  kind: z.enum([
+    'plan',
+    'phase',
+    'brief',
+    'decision',
+    'report',
+    'execution',
+    'review',
+  ]),
+  action: z.enum(['created', 'updated', 'unchanged', 'staged', 'conflict']),
+  id: z.string().nullable(),
+  reason: z.string().optional(),
+})
+export type PlanImportItem = z.infer<typeof planImportItemSchema>
+
+export const planImportProblemSchema = z.object({
+  path: z.string(),
+  message: z.string(),
+})
+export type PlanImportProblem = z.infer<typeof planImportProblemSchema>
+
+export const planImportResultSchema = z.object({
+  planId: z.string().nullable(),
+  runId: z.string().nullable(),
+  issueId: z.string().nullable(),
+  items: z.array(planImportItemSchema),
+  problems: z.array(planImportProblemSchema),
+})
+export type PlanImportResult = z.infer<typeof planImportResultSchema>
+
+export const planImportInputSchema = z.strictObject({
+  files: z
+    .array(
+      z.strictObject({
+        path: z.string().min(1).max(500),
+        content: z.string().max(500000),
+      })
+    )
+    .max(500),
+  folder: z.string().min(1).max(200),
+  issue: z.string().min(1).optional(),
+  dryRun: z.boolean().optional(),
+  lastImportedAt: z.number().int().optional(),
+})
+export type PlanImportInput = z.infer<typeof planImportInputSchema>
+
+export const usageObservationInputSchema = z.strictObject({
+  source: z.enum(['history-scan', 'live-event', 'client-report']),
+  sourceEventId: z.string().min(1).max(300),
+  sourceFingerprint: z.string().max(300).optional(),
+  harnessKey: z.string().max(100).optional(),
+  rawModel: z.string().max(200).optional(),
+  inputTokens: z.number().int().nonnegative(),
+  cachedInputTokens: z.number().int().nonnegative().default(0),
+  cacheWriteTokens: z.number().int().nonnegative().default(0),
+  outputTokens: z.number().int().nonnegative(),
+  reasoningTokens: z.number().int().nonnegative().default(0),
+  reportedCost: z.number().nonnegative().optional(),
+  quality: z.enum(['reported', 'derived', 'estimated', 'unavailable']),
+  observedAt: z.number().int(),
+})
+export type UsageObservationInput = z.input<typeof usageObservationInputSchema>
+
+export const recordUsageInputSchema = z.strictObject({
+  observations: z.array(usageObservationInputSchema).max(2000),
+})
+export type RecordUsageInput = z.input<typeof recordUsageInputSchema>
+
+export const recordUsageResultSchema = z.object({
+  inserted: z.number().int(),
+  duplicates: z.number().int(),
+  rollup: z.object({
+    executionId: z.string(),
+    inputTokens: z.number().int(),
+    cachedInputTokens: z.number().int(),
+    cacheWriteTokens: z.number().int(),
+    outputTokens: z.number().int(),
+    reasoningTokens: z.number().int(),
+    requestCount: z.number().int(),
+    reportedCost: z.string().nullable(),
+    calculatedCost: z.string().nullable(),
+    calculatedCurrency: z.string().nullable(),
+    pricingId: z.string().nullable(),
+    unpricedObservations: z.number().int(),
+  }),
+})
+export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
+
+export const limitSnapshotInputSchema = z.strictObject({
+  hostId: z.string().min(1).max(200),
+  harnessKey: z.string().min(1).max(100),
+  accountRef: z.string().regex(/^[0-9a-f]{64}$/),
+  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
+  scopeModel: z.string().max(200).nullable(),
+  usedPercent: z.number().min(0).max(100),
+  resetsAt: z.number().int().nullable(),
+  observedAt: z.number().int(),
+})
+export type LimitSnapshotInput = z.infer<typeof limitSnapshotInputSchema>
+
+export const recordLimitSnapshotsInputSchema = z.strictObject({
+  snapshots: z.array(limitSnapshotInputSchema).max(50),
+})
+export type RecordLimitSnapshotsInput = z.infer<
+  typeof recordLimitSnapshotsInputSchema
+>
+
+export const recordLimitSnapshotsResultSchema = z.object({
+  recorded: z.number().int(),
+})
+export type RecordLimitSnapshotsResult = z.infer<
+  typeof recordLimitSnapshotsResultSchema
+>
+
+export const usageSummaryGroupBySchema = z.enum([
+  'day',
+  'model',
+  'harness',
+  'project',
+  'user',
+  'run',
+])
+export type UsageSummaryGroupBy = z.infer<typeof usageSummaryGroupBySchema>
+
+const USAGE_SUMMARY_MAX_DAYS = 366
+
+/** A YYYY-MM-DD string that is a real calendar date. */
+const calendarDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => {
+    const time = Date.parse(`${value}T00:00:00.000Z`)
+    return (
+      Number.isFinite(time) &&
+      new Date(time).toISOString().slice(0, 10) === value
+    )
+  }, 'Not a calendar date.')
+
+export const usageSummaryQuerySchema = z
+  .strictObject({
+    since: calendarDateSchema,
+    until: calendarDateSchema.optional(),
+    groupBy: usageSummaryGroupBySchema.default('model'),
+    projectId: z.string().min(1).optional(),
+    runId: z.string().min(1).optional(),
+  })
+  .refine((query) => !query.until || query.since <= query.until, {
+    message: 'since must not be after until.',
+    path: ['since'],
+  })
+  .refine(
+    (query) =>
+      !query.until ||
+      (Date.parse(query.until) - Date.parse(query.since)) / 86_400_000 <
+        USAGE_SUMMARY_MAX_DAYS,
+    {
+      message: `The date range must not exceed ${USAGE_SUMMARY_MAX_DAYS} days.`,
+      path: ['until'],
+    }
+  )
+export type UsageSummaryQuery = z.input<typeof usageSummaryQuerySchema>
+
+export const usageSummaryGroupSchema = z.object({
+  key: z.string(),
+  inputTokens: z.number().int(),
+  cachedInputTokens: z.number().int(),
+  cacheWriteTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  reasoningTokens: z.number().int(),
+  estimatedCost: z.number().nullable(),
+  currency: z.string().nullable(),
+  /** Observations in this group without a price; the estimate is null while any exist. */
+  unpricedObservations: z.number().int(),
+})
+export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
+
+export const usageLimitReadingSchema = z.object({
+  harnessKey: z.string(),
+  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
+  scopeModel: z.string().nullable(),
+  usedPercent: z.number(),
+  resetsAt: z.number().int().nullable(),
+  observedAt: z.number().int(),
+})
+export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
+
+export const usageSummarySchema = z.object({
+  since: z.string(),
+  until: z.string(),
+  groupBy: usageSummaryGroupBySchema,
+  costLabel: z.literal('estimate'),
+  groups: z.array(usageSummaryGroupSchema),
+  limits: z.array(usageLimitReadingSchema),
+})
+export type UsageSummary = z.infer<typeof usageSummarySchema>
