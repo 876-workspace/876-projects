@@ -687,6 +687,7 @@ export async function formatModelGuidance(
   guidance: Awaited<ReturnType<typeof modelGuidanceForExecution>>['guidance'],
   options: {
     inlineBudget?: number
+    projectId?: string | null
   } = {}
 ): Promise<{
   markdown: string
@@ -701,6 +702,12 @@ export async function formatModelGuidance(
   const warnings: string[] = []
   const deliveredRevisionIds: string[] = []
   const mandatoryBlocks: string[] = []
+  const retrievalCall = (item: (typeof guidance)[number]) =>
+    `guidance_get(${JSON.stringify({
+      slug: item.slug,
+      revision: item.revision,
+      projectId: options.projectId ?? undefined,
+    })})`
 
   for (const item of mandatory) {
     let body = (
@@ -728,7 +735,7 @@ export async function formatModelGuidance(
         warnings.push('MODEL_GUIDANCE_OVERFLOW')
       }
       mandatoryBlocks.push(
-        `${revHeader}\n\nREQUIRED before starting: call guidance_get("${item.slug}")`
+        `${revHeader}\n\nREQUIRED before starting: call ${retrievalCall(item)}`
       )
     }
   }
@@ -754,11 +761,10 @@ export async function formatModelGuidance(
         )
         .join('\n'),
       compact
-        .map((item) => {
-          const revPart =
-            item.revision !== undefined ? `@r${item.revision}` : ''
-          return `Read the full text with guidance_get("${item.slug}${revPart}") if you need it.`
-        })
+        .map(
+          (item) =>
+            `Read the full text with ${retrievalCall(item)} if you need it.`
+        )
         .join('\n'),
     ].join('\n\n')
     deliveredRevisionIds.push(
@@ -1173,7 +1179,8 @@ export async function getBriefContext(
     if (modelGuides.status === 'delivered') {
       const formatted = await formatModelGuidance(
         modelGuides.model,
-        modelGuides.guidance
+        modelGuides.guidance,
+        { projectId: run.data.projectId }
       )
       modelGuidanceText = formatted.markdown
       modelGuidanceWarnings = formatted.warnings

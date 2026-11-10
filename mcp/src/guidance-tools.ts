@@ -248,6 +248,16 @@ export function registerGuidanceTools(
       if (response.error) return toolError(response.error)
       const body = response.data
       if (
+        body.artifact.slug !== input.slug ||
+        (input.revision !== undefined &&
+          body.revision.revision !== input.revision)
+      ) {
+        return toolError(
+          'projects/guidance-unavailable',
+          'The API did not return the requested guidance revision. Re-resolve before retrying.'
+        )
+      }
+      if (
         featureFilterApplies(body.artifact.kind) &&
         mentionsDisabledFeature(body.revision.bodyMarkdown, getFeatures())
       )

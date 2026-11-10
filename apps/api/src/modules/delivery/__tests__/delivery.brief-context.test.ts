@@ -301,7 +301,13 @@ describe('brief context model guidance', () => {
     })
     expect(result.data?.modelGuidance).toHaveLength(2)
     expect(result.data?.markdown).toMatch(
-      /\n\n## Guidance for your model \(gemini-3\.8-flash-high\)\n\n- Summary of models\/google\n {2}- Rule one\n {2}- Rule two\n- Summary of models\/gemini\n {2}- Rule one\n {2}- Rule two\n\nRead the full text with guidance_get\("models\/google@r1"\) if you need it\.\nRead the full text with guidance_get\("models\/gemini@r2"\) if you need it\.$/
+      /\n\n## Guidance for your model \(gemini-3\.8-flash-high\)\n\n- Summary of models\/google\n {2}- Rule one\n {2}- Rule two\n- Summary of models\/gemini\n {2}- Rule one\n {2}- Rule two/
+    )
+    expect(result.data?.markdown).toContain(
+      'guidance_get({"slug":"models/google","revision":1,"projectId":"project"})'
+    )
+    expect(result.data?.markdown).toContain(
+      'guidance_get({"slug":"models/gemini","revision":2,"projectId":"project"})'
     )
     expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
       'exe_1',
@@ -338,7 +344,7 @@ describe('brief context model guidance', () => {
       '## Guidance for your model (gemini-3.8-flash-high)'
     )
     expect(result.data?.markdown).toContain(
-      'Read the full text with guidance_get("models/gemini-tips@r2") if you need it.'
+      'Read the full text with guidance_get({"slug":"models/gemini-tips","revision":2,"projectId":"project"}) if you need it.'
     )
     expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
       'exe_1',
@@ -356,9 +362,7 @@ describe('brief context model guidance', () => {
     })
     mocks.modelGuidance.mockResolvedValue({
       model: 'gemini-3.8-flash-high',
-      guidance: [
-        card('models/huge-mandatory', 'rev_huge', 1, 'mandatory'),
-      ],
+      guidance: [card('models/huge-mandatory', 'rev_huge', 1, 'mandatory')],
       status: 'delivered',
     })
     const result = await getBriefContext('org', 'brief', {
@@ -366,7 +370,7 @@ describe('brief context model guidance', () => {
     })
     expect(result.data?.warnings).toEqual(['MODEL_GUIDANCE_OVERFLOW'])
     expect(result.data?.markdown).toContain(
-      '### models/huge-mandatory@r1\n\nREQUIRED before starting: call guidance_get("models/huge-mandatory")'
+      '### models/huge-mandatory@r1\n\nREQUIRED before starting: call guidance_get({"slug":"models/huge-mandatory","revision":1,"projectId":"project"})'
     )
     expect(result.data?.markdown).not.toContain('x'.repeat(100))
     // No exposure recorded for guides that overflowed and were not emitted
