@@ -69,10 +69,11 @@ Model instructions balance immediate visibility against token budget constraints
   budget (`MODEL_GUIDANCE_INLINE_CHARS`, default 6,000 characters per Brief Context).
 - **Recommended compact**: Recommended and optional guides are rendered in compact form under
   `## Guidance for your model (<modelId>)` showing only summary, bullet rules, and an explicit
-  fetch pointer (`guidance_get("<slug>@r<n>")`).
+  fetch pointer with separate slug and revision arguments
+  (`guidance_get({"slug":"models/google","revision":3})`).
 - **Overflow retrieval**: If a mandatory guide exceeds the remaining inline character budget, it is
   never silently truncated. Instead, the oversized body is omitted, replaced by an explicit required
-  retrieval directive (`REQUIRED before starting: call guidance_get("<slug>")`), and a
+  retrieval directive using the same revision-pinned arguments, and a
   `MODEL_GUIDANCE_OVERFLOW` warning is recorded in the payload.
 
 ### Delivery status notices
