@@ -1,5 +1,7 @@
 import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { randomUUID } from 'node:crypto'
+import { once } from 'node:events'
+import { createProjectsOperatorClient } from '@876/projects/operator'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../../application.js'
@@ -388,6 +390,59 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect('revision' in revPreview && revPreview.revision.bodyMarkdown).toBe(
         '# Google Instructions R1\nStrict adherence to Google model guidelines.'
       )
+
+      const server = app.listen(0, '127.0.0.1')
+      try {
+        await once(server, 'listening')
+        const address = server.address()
+        if (!address || typeof address === 'string') {
+          throw new Error('Expected a local TCP listener')
+        }
+        const sdk = createProjectsOperatorClient({
+          baseUrl: `http://127.0.0.1:${address.port}`,
+          credential: {
+            headersFor: async () => ({
+              data: { 'x-876-service-token': 'auth-operator-token' },
+              error: null,
+            }),
+          },
+        })
+        const preview = await sdk.guidance.resolve(organizationId, {
+          channel: 'canary',
+          model: 'gemini-3.8-flash',
+        })
+        expect(preview.error).toBeNull()
+        expect(preview.data?.model).toMatchObject({
+          modelKey: 'gemini-3.8-flash',
+          modelDeveloper: 'google',
+          resolved: true,
+        })
+        expect(preview.data?.required).toContainEqual(
+          expect.objectContaining({
+            slug: guideSlug,
+            modelMatch: 'developer',
+            revisionId: r1Id,
+          })
+        )
+
+        const body = await sdk.guidanceAdmin.revision(
+          organizationId,
+          r1Id,
+          guideSlug
+        )
+        expect(body.error).toBeNull()
+        expect(body.data?.revision.bodyMarkdown).toContain(
+          'Google Instructions R1'
+        )
+        const missing = await sdk.guidance.retrieve(organizationId, guideSlug, {
+          revision: 99,
+        })
+        expect(missing.error?.code).toBe('projects/guidance-not-found')
+      } finally {
+        await new Promise<void>((resolve, reject) => {
+          server.close((error) => (error ? reject(error) : resolve()))
+        })
+      }
     })
 
     it('Step 3: Publish stable → Gemini brief_context contains r1 text (mandatory inline); Claude brief_context does not', async () => {
