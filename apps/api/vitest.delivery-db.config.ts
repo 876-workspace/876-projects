@@ -39,6 +39,7 @@ export default defineConfig({
       'src/modules/delivery/delivery.attribution-migration.integration.test.ts',
       'src/modules/delivery/delivery.usage-migration.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.model-guidance.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.publication-refresh.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

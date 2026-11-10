@@ -21,10 +21,15 @@ const repository = vi.hoisted(() => ({
 }))
 vi.mock('./guidance.repository.js', () => repository)
 const delivery = vi.hoisted(() => ({
+  resolveEnabledTenant: vi.fn(async () => ({
+    data: { id: 'ten_a' },
+    error: null,
+  })),
   retrieveExecution: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
-  resolveEnabledTenant: async () => ({ data: { id: 'ten_a' }, error: null }),
+  resolveEnabledTenant: (...args: unknown[]) =>
+    delivery.resolveEnabledTenant(...args),
   retrieveExecution: delivery.retrieveExecution,
   getCompactRunContext: vi.fn(),
   listReportsByExecution: vi.fn(),
@@ -449,6 +454,35 @@ describe('modelGuidanceForExecution', () => {
   it('returns status failed and never throws when repository throws', async () => {
     delivery.retrieveExecution.mockRejectedValue(new Error('boom'))
     expect(await service.modelGuidanceForExecution('org_a', input)).toEqual({
+      model: null,
+      guidance: [],
+      status: 'failed',
+    })
+  })
+  it('handles tenant failure and execution retrieval error with status failed without leaking guides (#23)', async () => {
+    delivery.resolveEnabledTenant.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'projects/tenant-disabled', message: 'Tenant disabled' },
+    })
+    const resTenantFail = await service.modelGuidanceForExecution(
+      'org_a',
+      input
+    )
+    expect(resTenantFail).toEqual({
+      model: null,
+      guidance: [],
+      status: 'failed',
+    })
+
+    delivery.retrieveExecution.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/execution-not-found',
+        message: 'Execution not found',
+      },
+    })
+    const resExecFail = await service.modelGuidanceForExecution('org_a', input)
+    expect(resExecFail).toEqual({
       model: null,
       guidance: [],
       status: 'failed',
