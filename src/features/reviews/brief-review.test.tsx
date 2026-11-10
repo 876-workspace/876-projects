@@ -37,7 +37,7 @@ describe('BriefCorrections', () => {
       title: 'Add the test',
       taskClass: 'correction',
       status: 'in_progress',
-    } as RunTask
+    } as unknown as RunTask
     render(
       <BriefCorrections
         briefId="brief_1"

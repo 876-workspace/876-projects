@@ -25,12 +25,11 @@ export async function CorrectionPage({
     projects.delivery.tasks.retrieve(orgId, taskId),
     projects.reviews.findings.list(orgId, { correction: taskId }),
   ])
-  const failure = task.error ?? all.error
-  if (failure)
+  if (task.error || all.error)
     return (
       <ProjectsNotice
         title="Correction could not be loaded"
-        description={failure.message}
+        description={(task.error ?? all.error)?.message ?? ''}
       />
     )
   const findings = [...all.data].sort((a, b) => a.position - b.position)

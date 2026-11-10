@@ -126,6 +126,9 @@ describe('QualitySummary', () => {
     repairAttempts: 0,
     repairVerified: 0,
     repairRate: null,
+    escapedFindings: 0,
+    acceptedExecutions: 0,
+    escapeRate: null,
     byWork: { implementation: 0, corrective: 0, review: 0 },
     usage: { firstAttempt: null, corrections: null },
   }

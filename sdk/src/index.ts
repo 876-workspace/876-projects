@@ -846,3 +846,8 @@ export * from './docs-requirements.js'
 export * from './types/docs-units.js'
 export * from './types/docs-init.js'
 export * from './product/editions.js'
+export type {
+  PreferenceScopeType,
+  ResolvedPreference,
+} from './types/preferences.js'
+export type { PreferenceDefinitionSummary } from './resources/preferences.js'
