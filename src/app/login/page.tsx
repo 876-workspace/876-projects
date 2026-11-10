@@ -6,6 +6,7 @@ import { resolveRelativeReturnTo } from '@876/projects/shared/core/auth/return-t
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 
+import { REAUTH_PARAM } from '@/lib/auth/reauth'
 import { isAccountUsable } from '@/lib/auth/account-validity'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 
@@ -25,6 +26,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{
     returnTo?: string | string[]
+    [REAUTH_PARAM]?: string
     return_to?: string
     [AUTH_CALLBACK_ERROR_PARAM]?: string | string[]
   }>
@@ -38,8 +40,14 @@ export default async function LoginPage({
     params[AUTH_CALLBACK_ERROR_PARAM]
   )
 
-  const session = await getAuthSession()
-  if (isSignedSession(session) && (await isAccountUsable(session.user.id)))
+  // A cookie whose session Core no longer accepts must not bounce the user away
+  // from the form they need to replace it.
+  const session = params[REAUTH_PARAM] ? null : await getAuthSession()
+  if (
+    session &&
+    isSignedSession(session) &&
+    (await isAccountUsable(session.user.id))
+  )
     redirect(returnTo)
 
   // A failed discovery must not lock everyone out: password sign-in remains.
