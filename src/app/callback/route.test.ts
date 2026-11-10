@@ -114,14 +114,17 @@ describe('GET /callback', () => {
   })
 
   describe('duplicate requests (the mobile failure)', () => {
-    it('sends an already-signed-in visitor into the app without spending a code', async () => {
+    it('exchanges a fresh code even when the old cookie passes local verification', async () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
 
       const response = await GET(createRequest('?code=auth_code_1'))
 
       expect(response.status).toBe(307)
       expect(response.headers.get('location')).toBe(`${ORIGIN}/auth/complete`)
-      expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+      expect(mocks.fetchApiBridge).toHaveBeenCalledTimes(1)
+      expect(response.headers.getSetCookie()).toContain(
+        '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax'
+      )
     })
 
     it('does not bounce an already-signed-in visitor to login when the code is gone', async () => {
@@ -135,6 +138,7 @@ describe('GET /callback', () => {
 
     it('still honours the return-to cookie on the duplicate request', async () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
+      mocks.fetchApiBridge.mockResolvedValue(new Response('{}', { status: 401 }))
 
       const response = await GET(
         createRequest('?code=auth_code_1', {

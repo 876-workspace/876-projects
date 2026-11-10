@@ -48,14 +48,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const code = request.nextUrl.searchParams.get('code')
 
-  // A repeat request carries the cookie the first one set. Both the missing
-  // code and the spent code land here, and in both cases the user is already
-  // signed in — sending them to /login would sign them back out.
-  if (await hasEstablishedSession(request))
-    return continueIntoApp(request, returnTo)
+  if (!code) {
+    if (await hasEstablishedSession(request))
+      return continueIntoApp(request, returnTo)
+    return redirectToLogin(request, 'auth/missing-code', returnTo)
+  }
 
-  if (!code) return redirectToLogin(request, 'auth/missing-code', returnTo)
-
+  // A locally valid cookie can refer to a revoked session. Exchange a fresh
+  // code before falling back to the cookie for a replay of a spent code.
   let apiResponse: Response
   try {
     apiResponse = await fetchProjectsAuth('/auth/callback', {
@@ -76,8 +76,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)
   }
 
-  if (!apiResponse.ok)
+  if (!apiResponse.ok) {
+    if (apiResponse.status === 401 && (await hasEstablishedSession(request)))
+      return continueIntoApp(request, returnTo)
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)
+  }
 
   const response = continueIntoApp(request, returnTo)
   // Raw header appends — do NOT use response.cookies here or the forwarded
