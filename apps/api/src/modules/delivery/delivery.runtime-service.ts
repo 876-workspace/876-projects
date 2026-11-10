@@ -8,6 +8,7 @@ import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   produceChildConnectedNotice,
+  producePolicyModelDeniedNotice,
   produceChildExitedNotice,
   produceChildUnconfirmedNotice,
   produceScopeViolationNotice,
@@ -242,6 +243,12 @@ export async function updateDelegationRuntime(
 
     if (input.runtimeStatus === 'connected') {
       await produceChildConnectedNotice({
+        tenantId: tenant.data.id,
+        execution: execContext,
+        timestamp,
+      })
+      await producePolicyModelDeniedNotice({
+        organizationId,
         tenantId: tenant.data.id,
         execution: execContext,
         timestamp,

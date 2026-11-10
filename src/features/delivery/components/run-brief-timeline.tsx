@@ -3,22 +3,35 @@ import type {
   Brief,
   Execution,
   ExecutionReportSummary,
+  RunTask,
 } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { Markdown } from '@/components/ui/components/markdown'
 import { BriefSizeBadge } from '../brief-size-badge.js'
 import { ExecutionAttribution } from './execution-attribution.js'
 import { PromoteReport } from './promote-report.js'
+import type { ExecutionReview, ReviewFinding } from '@876/projects/reviews'
+import {
+  BriefAttempts,
+  BriefCorrections,
+} from '@/features/reviews/brief-review'
 
 export function RunBriefTimeline({
   briefs,
   executions,
   reports,
+  reviews,
+  findings,
+  tasks,
   canPromote = false,
 }: {
   briefs: Brief[]
   executions: Execution[]
   reports: ExecutionReportSummary[]
+  /** Null when reviews could not be loaded: attempts then say "Review unavailable". */
+  reviews: ExecutionReview[] | null
+  findings: ReviewFinding[]
+  tasks: RunTask[]
   canPromote?: boolean
 }) {
   if (briefs.length === 0)
@@ -49,6 +62,17 @@ export function RunBriefTimeline({
                 <summary className="text-small cursor-pointer">Brief</summary>
                 <Markdown content={brief.bodyMarkdown} />
               </details>
+              <BriefAttempts
+                executions={executions.filter(
+                  (execution) => execution.briefId === brief.id
+                )}
+                reviews={reviews}
+              />
+              <BriefCorrections
+                briefId={brief.id}
+                tasks={tasks}
+                findings={findings}
+              />
               {executions
                 .filter((execution) => execution.briefId === brief.id)
                 .map((execution) => (

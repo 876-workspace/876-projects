@@ -46,6 +46,7 @@ beforeEach(() => {
     data: [
       { status: 'pending', taskClass: 'system' },
       { status: 'completed', taskClass: 'work' },
+      { status: 'completed', taskClass: 'correction' },
     ],
     error: null,
   })
@@ -61,7 +62,7 @@ describe('issue projection evidence collection', () => {
     expect(result.error).toBeNull()
     expect(result.data?.deliveryState).toBe('completed-evidence')
     expect(result.data?.evidence.semanticTasksPending).toBe(0)
-    expect(result.data?.evidence.semanticTasksCompleted).toBe(1)
+    expect(result.data?.evidence.semanticTasksCompleted).toBe(2)
     expect(result.data?.attributionStatus).toBe('unavailable')
     expect(mocks.runs).toHaveBeenCalledWith('tenant_1', 'issue_1')
   })

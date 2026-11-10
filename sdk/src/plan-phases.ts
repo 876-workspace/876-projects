@@ -19,6 +19,14 @@ export const PHASE_NOTE_KINDS = [
 export const phaseNoteKindSchema = z.enum(PHASE_NOTE_KINDS)
 export type PhaseNoteKind = z.infer<typeof phaseNoteKindSchema>
 
+export const planPhaseProgressSchema = z.object({
+  briefs: z.number().int(),
+  completed: z.number().int(),
+  failed: z.number().int(),
+  open: z.number().int(),
+})
+export type PlanPhaseProgress = z.infer<typeof planPhaseProgressSchema>
+
 /** Persistent, plan-owned implementation phase. Displayed as "Phase {number}". */
 export const planPhaseSchema = z.object({
   object: z.literal('projects.plan-phase'),
@@ -33,6 +41,7 @@ export const planPhaseSchema = z.object({
   status: planPhaseStatusSchema,
   position: z.number().int(),
   issueIds: z.array(z.string()),
+  progress: planPhaseProgressSchema.optional(),
   createdByUserId: z.string().nullable(),
   createdByExecutionId: z.string().nullable(),
   createdAt: z.number(),

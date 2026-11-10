@@ -1,0 +1,119 @@
+import { z } from 'zod'
+import type { McpServer } from '@modelcontextprotocol/server'
+import { planImportItemSchema } from '@876/projects'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+import {
+  formatPlanImportSummary,
+  planFolderName,
+} from '@876/projects/planning-folder'
+import type { Config } from './config.js'
+import { hasWriteScope } from './config.js'
+import { requireWriteCapability } from './authorization.js'
+import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { resolveProjectId } from './handlers.js'
+
+export const PLAN_IMPORT_TOOL_NAME = 'plan_import'
+export const PLAN_IMPORT_DESCRIPTION =
+  'Import a planning folder (plan.md, briefs, decisions, reports) into 876 as a Plan with phases, Briefs, Decisions and Execution Reports. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
+
+export const planImportSchema = z.strictObject({
+  project: z.string().describe('Project id or key that owns the Plan.'),
+  files: z
+    .array(
+      z.strictObject({
+        path: z.string(),
+        content: z.string(),
+      })
+    )
+    .max(500)
+    .describe(
+      'Every file of the folder, with paths relative to the folder (for example briefs/01-api.md).'
+    ),
+  issue: z
+    .string()
+    .optional()
+    .describe(
+      "Issue the Plan's Run belongs to; created from plan.md when omitted."
+    ),
+  dryRun: z
+    .boolean()
+    .optional()
+    .describe(
+      'Report what would be created, updated and staged without writing.'
+    ),
+})
+
+export const planImportOutputSchema = z.object({
+  items: z.array(planImportItemSchema),
+  planId: z.string().nullable().optional(),
+  runId: z.string().nullable().optional(),
+  issueId: z.string().nullable().optional(),
+  problems: z
+    .array(z.object({ path: z.string(), message: z.string() }))
+    .optional(),
+})
+
+export function registerPlanImportTools(
+  server: McpServer,
+  client: ProjectsOperatorClient,
+  config: Config
+) {
+  server.registerTool(
+    PLAN_IMPORT_TOOL_NAME,
+    {
+      description: PLAN_IMPORT_DESCRIPTION,
+      inputSchema: planImportSchema,
+      outputSchema: planImportOutputSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config)) {
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      }
+      const authz = requireWriteCapability(config, 'documentation.manage')
+      if (authz) return authz
+
+      const resolved = await resolveProjectId(
+        client,
+        config.organizationId,
+        args.project
+      )
+      if (resolved.error) {
+        return toolError(resolved.error)
+      }
+
+      // The tool has no folder parameter; the plan's heading names it, so two different
+      // plans in one project never share Plan and Run source refs.
+      const folder = planFolderName(args.files)
+      const result = await client.delivery.planImports.create(
+        config.organizationId,
+        resolved.id,
+        {
+          folder,
+          files: args.files,
+          issue: args.issue,
+          dryRun: args.dryRun,
+        }
+      )
+
+      if (result.error) {
+        return toolError(result.error)
+      }
+
+      const summary = formatPlanImportSummary(
+        folder,
+        result.data.items,
+        result.data.problems
+      )
+      return toolSuccess(summary, result.data)
+    })
+  )
+}

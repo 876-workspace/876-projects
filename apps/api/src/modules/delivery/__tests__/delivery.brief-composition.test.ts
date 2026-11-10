@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   retrieveBriefParentChain: vi.fn(),
   listBriefsByRun: vi.fn(),
   briefHasRunningExecution: vi.fn(),
+  countBriefExecutions: vi.fn(),
   listActiveProjectBriefs: vi.fn(),
   listProjectBriefLineage: vi.fn(),
   resolveEnabledTenant: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock('../delivery.repository.js', () => ({
   retrieveBriefParentChain: mocks.retrieveBriefParentChain,
   listBriefsByRun: mocks.listBriefsByRun,
   briefHasRunningExecution: mocks.briefHasRunningExecution,
+  countBriefExecutions: mocks.countBriefExecutions,
   listActiveProjectBriefs: mocks.listActiveProjectBriefs,
   listProjectBriefLineage: mocks.listProjectBriefLineage,
 }))
@@ -84,8 +86,11 @@ function row(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('Brief composition (05a)', () => {
+  let currentRows: Map<string, ReturnType<typeof row>>
+
   beforeEach(() => {
     vi.resetAllMocks()
+    currentRows = new Map()
     mocks.resolveEnabledTenant.mockResolvedValue({
       data: { id: 'ten_1' },
       error: null,
@@ -97,6 +102,22 @@ describe('Brief composition (05a)', () => {
     mocks.validateExecution.mockResolvedValue(null)
     mocks.listBriefsByRun.mockResolvedValue([])
     mocks.briefHasRunningExecution.mockResolvedValue(false)
+    mocks.countBriefExecutions.mockResolvedValue(0)
+    mocks.createBrief.mockImplementation(async (params) => {
+      const r = row(params.id, {
+        ...params,
+        createdAt: 1000n,
+        updatedAt: 1000n,
+      })
+      currentRows.set(params.id, r)
+      return r
+    })
+    mocks.updateBrief.mockImplementation(async (id, params) => {
+      const existing = currentRows.get(id) ?? row(id)
+      const updated = { ...existing, ...params }
+      currentRows.set(id, updated)
+      return updated
+    })
     mocks.listActiveProjectBriefs.mockResolvedValue([])
     mocks.listProjectBriefLineage.mockResolvedValue([])
     mocks.retrieveBriefParentChain.mockResolvedValue([])
@@ -110,13 +131,6 @@ describe('Brief composition (05a)', () => {
       size: 'large',
     })
     mocks.retrieveBrief.mockResolvedValue(parentRow)
-    mocks.createBrief.mockImplementation(async (params) =>
-      row(params.id, {
-        ...params,
-        createdAt: 1000n,
-        updatedAt: 1000n,
-      })
-    )
 
     const result = await createBrief('org', 'run_1', {
       key: 'child-brief',
@@ -302,6 +316,7 @@ describe('Brief composition (05a)', () => {
       })
       mocks.retrieveBrief.mockResolvedValue(existing)
       mocks.briefHasRunningExecution.mockResolvedValue(true)
+      mocks.countBriefExecutions.mockResolvedValue(1)
       mocks.updateBrief.mockImplementation(async (id, params) =>
         row(id, { ...existing, ...params })
       )

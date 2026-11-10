@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   resolveProject: vi.fn(),
   resolvePlanId: vi.fn(),
   validateExecutionAuthor: vi.fn(),
+  briefGroupBy: vi.fn(),
   repo: {
     listPhases: vi.fn(),
     retrievePhase: vi.fn(),
@@ -16,6 +17,14 @@ const mocks = vi.hoisted(() => ({
     replacePhaseIssues: vi.fn(),
     createNote: vi.fn(),
     listNotes: vi.fn(),
+  },
+}))
+
+vi.mock('../../db/index.js', () => ({
+  prisma: {
+    brief: {
+      groupBy: (...args: unknown[]) => mocks.briefGroupBy(...args),
+    },
   },
 }))
 
@@ -64,6 +73,7 @@ beforeEach(() => {
   mocks.resolveProject.mockResolvedValue({ id: 'prj_1' })
   mocks.resolvePlanId.mockResolvedValue({ plan: { id: 'plan_1' } })
   mocks.validateExecutionAuthor.mockResolvedValue(null)
+  mocks.briefGroupBy.mockResolvedValue([])
   mocks.repo.issueIdsInProject.mockImplementation(
     async (_t: string, _p: string, ids: string[]) => new Set(ids)
   )
@@ -238,5 +248,31 @@ describe('phase notes', () => {
         .sort()
     expect(noteOps(service)).toEqual(['addNote', 'listNotes', 'serializeNote'])
     expect(noteOps(actual)).toEqual(['createNote', 'listNotes'])
+  })
+})
+
+describe('phase progress', () => {
+  it('computes progress counts for a phase with completed, failed, running and superseded Briefs', async () => {
+    mocks.repo.listPhases.mockResolvedValue([phaseRow({ id: 'pphase_1' })])
+    mocks.briefGroupBy.mockResolvedValue([
+      { phaseId: 'pphase_1', status: 'completed', _count: { _all: 1 } },
+      { phaseId: 'pphase_1', status: 'failed', _count: { _all: 1 } },
+      { phaseId: 'pphase_1', status: 'running', _count: { _all: 1 } },
+      { phaseId: 'pphase_1', status: 'superseded', _count: { _all: 1 } },
+    ])
+
+    const result = await service.listPhases('org', 'prj_1', 'plan_1')
+    expect(result.error).toBeNull()
+    expect(mocks.briefGroupBy).toHaveBeenCalledWith({
+      by: ['phaseId', 'status'],
+      where: { tenantId: 'ten_1', phaseId: { in: ['pphase_1'] } },
+      _count: { _all: true },
+    })
+    expect(result.data?.[0]?.progress).toEqual({
+      briefs: 4,
+      completed: 1,
+      failed: 1,
+      open: 1,
+    })
   })
 })

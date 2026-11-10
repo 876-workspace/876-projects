@@ -10,7 +10,7 @@ const listValues = vi.hoisted(() => vi.fn())
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: async () => ({ data: { id: 'tenant1' }, error: null }),
 }))
-vi.mock('../guidance/guidance.repository.js', () => ({
+vi.mock('../guidance/index.js', () => ({
   bumpGuidanceVersion: bump,
 }))
 vi.mock('./preferences.repository.js', () => ({

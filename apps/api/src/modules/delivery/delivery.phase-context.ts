@@ -62,6 +62,30 @@ export type CompactAttempt = {
   finishedAt: number | null
 }
 
+export type PhaseProgress = {
+  briefs: number
+  completed: number
+  failed: number
+  open: number
+}
+
+export function countPhaseProgress(
+  rows: readonly { status: string; count?: number }[]
+): PhaseProgress {
+  let briefs = 0
+  let completed = 0
+  let failed = 0
+  let open = 0
+  for (const row of rows) {
+    const n = row.count ?? 1
+    briefs += n
+    if (row.status === 'completed') completed += n
+    else if (row.status === 'failed') failed += n
+    else if (row.status !== 'superseded') open += n
+  }
+  return { briefs, completed, failed, open }
+}
+
 export type BriefPhaseContext = {
   id: string
   number: number
@@ -73,6 +97,7 @@ export type BriefPhaseContext = {
   decisions: CompactDecision[]
   notes: CompactPhaseNote[]
   attempts: CompactAttempt[]
+  progress: PhaseProgress
   verifyNotice: string
 }
 
@@ -226,27 +251,48 @@ export function formatPhaseSection(phase: BriefPhaseContext): string {
 /** Builds the bounded phase section of brief_context; null if the phase is gone. */
 export async function buildBriefPhaseContext(
   tenantId: string,
-  input: { phaseId: string; runId: string; briefId: string }
+  input: {
+    phaseId: string
+    runId: string
+    briefId: string
+    briefs?: readonly {
+      id?: string
+      phaseId?: string | null
+      status: string
+    }[]
+  }
 ): Promise<BriefPhaseContext | null> {
   const phase = await takeover.retrievePhase(tenantId, input.phaseId)
   if (!phase) return null
   const issueIds = phase.issues.map((link) => link.issueId)
-  const [issues, decisions, notes, checkpoint, executions] = await Promise.all([
-    takeover.listIssueSummaries(tenantId, issueIds),
-    takeover.listApplicableDecisions(
-      tenantId,
-      { runId: input.runId, planId: phase.planId, phaseId: phase.id },
-      100
-    ),
-    takeover.listPhaseNotes(tenantId, phase.id, PHASE_NOTES_LIMIT),
-    takeover.latestPhaseCheckpoint(tenantId, phase.id),
-    takeover.listPhaseExecutions(
-      tenantId,
-      [phase.id],
-      PHASE_ATTEMPTS_LIMIT + 5
-    ),
-  ])
+  const [issues, decisions, notes, checkpoint, executions, phaseBriefs] =
+    await Promise.all([
+      takeover.listIssueSummaries(tenantId, issueIds),
+      takeover.listApplicableDecisions(
+        tenantId,
+        { runId: input.runId, planId: phase.planId, phaseId: phase.id },
+        100
+      ),
+      takeover.listPhaseNotes(tenantId, phase.id, PHASE_NOTES_LIMIT),
+      takeover.latestPhaseCheckpoint(tenantId, phase.id),
+      takeover.listPhaseExecutions(
+        tenantId,
+        [phase.id],
+        PHASE_ATTEMPTS_LIMIT + 5
+      ),
+      takeover.listPhaseBriefHeads(tenantId, [phase.id]),
+    ])
   const byId = new Map(issues.map((issue) => [issue.id, issue]))
+  const briefRows: { id?: string; status: string }[] = []
+  const seenBriefIds = new Set<string>()
+  for (const row of [...phaseBriefs, ...(input.briefs ?? [])]) {
+    if (row.phaseId !== undefined && row.phaseId !== phase.id) continue
+    if (row.id) {
+      if (seenBriefIds.has(row.id)) continue
+      seenBriefIds.add(row.id)
+    }
+    briefRows.push(row)
+  }
   return {
     id: phase.id,
     number: phase.number,
@@ -277,6 +323,7 @@ export async function buildBriefPhaseContext(
       )
       .slice(0, PHASE_ATTEMPTS_LIMIT)
       .map(compactAttempt),
+    progress: countPhaseProgress(briefRows),
     verifyNotice: VERIFY_STATE_NOTICE,
   }
 }

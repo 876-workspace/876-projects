@@ -26,6 +26,11 @@ import type {
   ListExecutionReportsQuery,
 } from './delivery.schemas.js'
 import { produceChildReportNotice } from './delivery.notice-service.js'
+import { getLogger } from '../../platform/logger.js'
+import { runMachineScan } from '../reviews/index.js'
+import { getAttribution } from './delivery.attribution.js'
+
+const log = getLogger('delivery-report-service')
 
 export function defaultReportKind(role: string): ExecutionReportKind {
   switch (role) {
@@ -432,6 +437,22 @@ export async function finalizeExecutionReport(
       }
     }
   )
+  if (result?.data) {
+    try {
+      const scan = await runMachineScan(organizationId, existing.executionId)
+      if (scan.error !== null) {
+        log.warn(
+          { executionId: existing.executionId, error: scan.error },
+          'machine scan after report finalize failed'
+        )
+      }
+    } catch (error) {
+      log.warn(
+        { executionId: existing.executionId, err: error },
+        'machine scan after report finalize threw'
+      )
+    }
+  }
   return (
     result ?? {
       data: null,
@@ -525,6 +546,69 @@ export async function listReportsByRun(
       items: rows.slice(0, limit).map(serializeExecutionReport),
       hasMore: rows.length > limit,
       totalCount: null,
+    },
+    error: null,
+  }
+}
+
+export type MachineScanFacts = {
+  executionId: string
+  briefId: string | null
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  verifications: Array<{
+    id: string
+    name: string
+    kind: string
+    status: string
+    summary: string
+  }>
+  changedPaths: string[]
+}
+
+/**
+ * Recorded facts for one Execution: its verifications (those tied to the
+ * Execution, or to its Brief and Run when they name no Execution), the Brief's
+ * scope globs and the paths its recorded change touched.
+ */
+export async function readMachineScanFacts(
+  organizationId: string,
+  executionId: string
+): Promise<ServiceResult<MachineScanFacts>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return tenant
+  const execution = await delivery.retrieveExecution(
+    tenant.data.id,
+    executionId
+  )
+  if (!execution)
+    return { data: null, error: getError('projects/execution-not-found') }
+  const brief = execution.briefId
+    ? await delivery.retrieveBrief(tenant.data.id, execution.briefId)
+    : null
+  const checks = await delivery.listChecksByRun(tenant.data.id, execution.runId)
+  const attribution = await getAttribution(organizationId, { executionId })
+  if (attribution.error !== null) return attribution
+  return {
+    data: {
+      executionId: execution.id,
+      briefId: execution.briefId ?? null,
+      scopePaths: brief?.scopePaths ?? [],
+      forbiddenPaths: brief?.forbiddenPaths ?? [],
+      verifications: checks
+        .filter((check) =>
+          check.executionId
+            ? check.executionId === execution.id
+            : (check.briefId ?? null) === (execution.briefId ?? null)
+        )
+        .map((check) => ({
+          id: check.id,
+          name: check.name,
+          kind: check.kind,
+          status: check.status,
+          summary: check.summary,
+        })),
+      changedPaths: attribution.data.paths.map((p) => p.path),
     },
     error: null,
   }

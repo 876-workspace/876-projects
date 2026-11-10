@@ -315,12 +315,17 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   decision_references_list: withAgent(orchestratorRead('run.read')),
   decision_history: read('run.read', []),
   decision_impact_get: orchestratorRead('run.read'),
+  review_findings_list: orchestratorRead('delivery.review'),
+  review_quality: orchestratorRead('delivery.review'),
+  review_patterns: orchestratorRead('delivery.review'),
+  review_unreviewed: orchestratorRead('delivery.review'),
   execution_report_get: withAgent(read('run.read')),
   issue_development_links: orchestratorRead('issue.read'),
   acceptance_criteria_list: orchestratorRead('issue.read'),
   acceptance_criteria_get: orchestratorRead('issue.read'),
   repositories_list: orchestratorRead('projects.read'),
   repositories_get: orchestratorRead('projects.read'),
+  usage_summary: orchestratorRead('projects.read'),
 
   // ---- Orchestrator extras: writes ----
   issue_create: withAgent(orchestratorWrite('issue.create')),
@@ -394,6 +399,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'Plan coordinator'
   ),
   plan_supersede: orchestratorWrite('documentation.manage'),
+  plan_import: orchestratorWrite('documentation.manage'),
 
   runs_create: withAgent(orchestratorWrite('run.create')),
   runs_update: withAgent(
@@ -426,6 +432,26 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   development_policy_update: orchestratorWrite('policy.manage'),
   // Execution creation is orchestrator-only.
   execution_create: orchestratorWrite('execution.create'),
+  execution_review_submit: orchestratorWrite(
+    'delivery.review',
+    'args.execution identifies the reviewed execution'
+  ),
+  review_machine_scan: orchestratorWrite(
+    'delivery.review',
+    'args.execution identifies the scanned execution'
+  ),
+  escaped_defect_record: orchestratorWrite(
+    'delivery.review',
+    'args.execution identifies the Execution that introduced the defect'
+  ),
+  correction_create: orchestratorWrite(
+    'delivery.review',
+    'args.findings identifies the open findings for the correction task'
+  ),
+  finding_update: orchestratorWrite(
+    'delivery.review',
+    'args.finding identifies the finding to transition'
+  ),
   software_entity_upsert: orchestratorWrite(
     'software.manage',
     'args Ref identifies the upserted software entity'

@@ -18,7 +18,11 @@ import {
   type TrackingPolicySnapshotLike,
 } from './delivery.policy-snapshot.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
-import { DOCS_MESSAGES, runStatusSchema } from '@876/projects/contracts'
+import {
+  DOCS_MESSAGES,
+  isSemanticTaskClass,
+  runStatusSchema,
+} from '@876/projects/contracts'
 import { isExternalProvenance } from '@876/projects/runtime/trust'
 
 export type { TrackingPolicyLike, TrackingPolicySnapshotLike }
@@ -49,7 +53,12 @@ export type RunCompletionState = {
     trackingPolicySnapshot?: string | Record<string, unknown> | null
   }
   steps?: readonly { id: string; status: string }[]
-  taskAttempts?: readonly { id: string; status: string; aliases?: string[] }[]
+  taskAttempts?: readonly {
+    id: string
+    status: string
+    aliases?: string[]
+    taskClass?: string | null
+  }[]
   policy?: TrackingPolicyLike | null
   checks: readonly (Pick<VerificationRow, 'id' | 'status'> & {
     evidenceProvenance?: string | null
@@ -218,7 +227,9 @@ export function resolveResultCompletionBlockers(
     [
       'tasks',
       (state.taskAttempts ?? []).filter(
-        (task) => !['completed', 'canceled'].includes(task.status)
+        (task) =>
+          isSemanticTaskClass(task.taskClass) &&
+          !['completed', 'canceled'].includes(task.status)
       ),
     ],
     [

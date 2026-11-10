@@ -5,7 +5,17 @@ import {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
-import { attributeExecutionRuntime } from '../ai-catalog/index.js'
+import {
+  checkModelPolicy,
+  DELEGATION_RULE_KEYS,
+  delegationRulesFromPreferences,
+} from '@876/projects/delegation-policy'
+import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
+import {
+  attributeExecutionRuntime,
+  resolveCatalogModel,
+} from '../ai-catalog/index.js'
+import { resolveForProject } from '../preferences/index.js'
 import {
   briefKindForRole,
   isBriefClosedForAttempts,
@@ -14,6 +24,7 @@ import {
 } from './brief-attempts.js'
 import { resolveDelegationDepth } from './delivery.execution-service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import * as repository from './delivery.repository.js'
 import { resolveIssue } from '../issues/index.js'
 import type {
@@ -143,6 +154,8 @@ export async function createDelegation(
   let targetRun: repository.RunRow
   let briefId: string
   let briefTitle: string
+  let briefKey: string | null = null
+  let briefSize: BriefSize | null = null
   let briefStepId: string | null = null
   let role: string
   let continuationOfExecutionId: string | null = null
@@ -197,6 +210,8 @@ export async function createDelegation(
     continuationOfExecutionId = resolveLatestBriefAttemptId(priorAttempts)
     briefId = brief.id
     briefTitle = brief.title
+    briefKey = brief.key
+    briefSize = (brief.size as BriefSize | null) ?? null
     briefStepId = brief.stepId
     role = body.role ?? roleForBriefKind(brief.kind)
 
@@ -276,12 +291,76 @@ export async function createDelegation(
     parent.id
   )
   if ('error' in ancestry) return { data: null, error: ancestry.error }
-  if (ancestry.depth > (targetRun.delegationMaxDepth ?? 2)) {
+  const rules = delegationRulesFromPreferences(
+    await resolveForProject(
+      organizationId,
+      targetRun.projectId,
+      DELEGATION_RULE_KEYS
+    )
+  )
+  if (
+    ancestry.depth > Math.min(targetRun.delegationMaxDepth ?? 2, rules.maxDepth)
+  ) {
     return { data: null, error: getError('projects/execution-max-depth') }
+  }
+  if (
+    (await repository.countOpenChildren(tenantId, parent.id)) >=
+    rules.maxConcurrentWorkers
+  ) {
+    return {
+      data: null,
+      error: getError('projects/delegation-limit-reached', {
+        params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
+      }),
+    }
   }
 
   const requestedHarness = body.target?.harness ?? null
   const requestedModel = body.target?.model ?? null
+  // Without a model the route is chosen on the daemon, which checks every rule
+  // (including model families from the catalog) against the profile it picks.
+  if (requestedModel) {
+    const catalog = await resolveCatalogModel({
+      tenantId,
+      rawModelIdentifier: requestedModel,
+      harnessKey: requestedHarness,
+      recordObservation: false,
+    })
+    const verdict = checkModelPolicy(
+      {
+        harnessKey: requestedHarness,
+        modelKey: catalog.canonicalModelKey,
+        rawModel: requestedModel,
+        modelFamily: catalog.modelFamily,
+      },
+      rules,
+      briefSize
+    )
+    if (!verdict.ok) {
+      const model = requestedModel ?? requestedHarness ?? ''
+      return {
+        data: null,
+        error:
+          verdict.code === 'brief-too-large'
+            ? getError('projects/brief-size-exceeds-route', {
+                params: {
+                  briefKey: briefKey ?? '',
+                  size: briefSize ?? '',
+                  model,
+                  maxSize: verdict.maxSize,
+                },
+              })
+            : getError('projects/model-not-allowed', {
+                params: {
+                  model,
+                  allowed: rules.allowed.length
+                    ? rules.allowed.map(formatModelSelector).join(', ')
+                    : 'all except denied',
+                },
+              }),
+      }
+    }
+  }
   const requestedEffort = body.target?.effort ?? null
   const requestedProfile = body.target?.profile ?? null
 
@@ -313,6 +392,7 @@ export async function createDelegation(
       runId: targetRun.id,
       ...(newBrief ? { newBrief } : {}),
       ...(updateBrief ? { updateBrief } : {}),
+      maxOpenChildren: rules.maxConcurrentWorkers,
       execution: {
         id: executionId,
         assignedIssueId: resolvedIssue?.id ?? targetRun.issueId,
@@ -365,6 +445,14 @@ export async function createDelegation(
       eventId: generateId('deliveryEvent'),
     })
   } catch (error) {
+    if (error instanceof OpenChildLimitReachedError) {
+      return {
+        data: null,
+        error: getError('projects/delegation-limit-reached', {
+          params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
+        }),
+      }
+    }
     if (sourceRef && isSourceRefConflict(error)) {
       const existing = await repository.findDelegationSnapshotBySourceRef(
         tenantId,

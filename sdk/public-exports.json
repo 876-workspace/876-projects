@@ -23,6 +23,7 @@
     "./document-quality",
     "./exhibits",
     "./extensions",
+    "./finding-mentions",
     "./external-work-items",
     "./formal-issue",
     "./guidance",
@@ -35,6 +36,7 @@
     "./portal",
     "./post-display-title",
     "./preferences",
+    "./reviews",
     "./planning-folder",
     "./agent-features",
     "./product",
@@ -70,6 +72,7 @@
     "./delegations",
     "./delivery-capabilities",
     "./notices",
+    "./delegation-policy",
     "./route-health"
   ],
   "nodeUtilities": [

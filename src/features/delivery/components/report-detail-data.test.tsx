@@ -2,7 +2,14 @@ import { expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { executionSchema, type Execution } from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({ load: vi.fn() }))
-vi.mock('../lib/load-report-detail.js', () => ({ loadReportDetail: mocks.load }))
+vi.mock('../lib/load-report-detail.js', () => ({
+  loadReportDetail: mocks.load,
+}))
+vi.mock('@/features/reviews/report-review-context', () => ({
+  ReportReviewContext: ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  ),
+}))
 const { ReportDetailData } = await import('./report-detail-data.js')
 function execution(id: string, overrides: Partial<Execution> = {}) {
   return executionSchema.parse({
@@ -125,8 +132,6 @@ it('shows a primary failure without an empty success document', async () => {
       searchParams: Promise.resolve({}),
     })
   )
-  expect(
-    screen.getByText('Run report could not be loaded')
-  ).toBeInTheDocument()
+  expect(screen.getByText('Run report could not be loaded')).toBeInTheDocument()
   expect(screen.queryByText('Report history')).not.toBeInTheDocument()
 })

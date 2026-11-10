@@ -91,14 +91,18 @@ const EXECUTION_TRANSITIONS: Partial<
   ]),
 }
 
-const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
+export const TERMINAL_EXECUTION_STATUS_LIST = [
   'completed',
   'failed',
   'canceled',
   'quota-exhausted',
   'killed',
   'interrupted',
-])
+] as const
+
+const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set(
+  TERMINAL_EXECUTION_STATUS_LIST
+)
 
 export function isTerminalExecutionStatus(status: string): boolean {
   return TERMINAL_EXECUTION_STATUSES.has(status)

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   validateExecution: vi.fn(),
+  countBriefExecutions: vi.fn(),
 }))
 
 vi.mock('../delivery.repository.js', () => ({
@@ -21,6 +22,10 @@ vi.mock('../delivery.repository.js', () => ({
   briefHasRunningExecution: mocks.briefHasRunningExecution,
   listActiveProjectBriefs: mocks.listActiveProjectBriefs,
   listProjectBriefLineage: mocks.listProjectBriefLineage,
+  countBriefExecutions: mocks.countBriefExecutions,
+}))
+vi.mock('../delivery.brief-snapshot.js', () => ({
+  takeBriefSnapshot: vi.fn().mockResolvedValue({}),
 }))
 vi.mock('../delivery.service.js', () => ({
   resolveEnabledTenant: mocks.resolveEnabledTenant,
@@ -34,6 +39,16 @@ vi.mock('../delivery.event-write.js', () => ({
 }))
 
 import { createBrief, updateBrief } from '../delivery.plan-service.js'
+
+function mockCreated(created: Record<string, unknown>) {
+  mocks.createBrief.mockResolvedValue(created)
+  mocks.updateBrief.mockImplementation(
+    async (_id: string, patch: Record<string, unknown>) => ({
+      ...created,
+      ...patch,
+    })
+  )
+}
 
 function row(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -90,7 +105,7 @@ beforeEach(() => {
 
 describe('createBrief overlap warnings', () => {
   it('warns about overlapping active briefs without rejecting', async () => {
-    mocks.createBrief.mockResolvedValue(
+    mockCreated(
       row('new', { status: 'draft', scopePaths: ['apps/api/**'] })
     )
     mocks.listActiveProjectBriefs.mockResolvedValue([
@@ -119,7 +134,7 @@ describe('createBrief overlap warnings', () => {
     mocks.retrieveBrief.mockResolvedValue(
       row('parent', { runId: 'run_1', scopePaths: ['src/a'] })
     )
-    mocks.createBrief.mockResolvedValue(
+    mockCreated(
       row('child', {
         predecessorBriefId: 'parent',
         scopePaths: ['src/a'],
@@ -148,7 +163,7 @@ describe('createBrief overlap warnings', () => {
   })
 
   it('caps warnings at 10 and ignores forbidden paths', async () => {
-    mocks.createBrief.mockResolvedValue(
+    mockCreated(
       row('new', { scopePaths: ['src'], forbiddenPaths: ['src/secret'] })
     )
     mocks.listActiveProjectBriefs.mockResolvedValue([
@@ -167,7 +182,7 @@ describe('createBrief overlap warnings', () => {
   })
 
   it('never fails the write when the overlap lookup throws', async () => {
-    mocks.createBrief.mockResolvedValue(row('new', { scopePaths: ['src'] }))
+    mockCreated(row('new', { scopePaths: ['src'] }))
     mocks.listActiveProjectBriefs.mockRejectedValue(new Error('db down'))
     const result = await createBrief('org', 'run_1', {
       key: 'new',
@@ -183,6 +198,7 @@ describe('updateBrief overlap warnings', () => {
   it('warns and excludes the brief itself and its descendants', async () => {
     const existing = row('me', { scopePaths: ['src/a'] })
     mocks.retrieveBrief.mockResolvedValue(existing)
+    mocks.countBriefExecutions.mockResolvedValue(0)
     mocks.updateBrief.mockResolvedValue({ ...existing, scopePaths: ['src/a'] })
     mocks.listActiveProjectBriefs.mockResolvedValue([
       candidate('me', ['src/a']),

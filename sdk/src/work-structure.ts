@@ -44,6 +44,7 @@ export const TASK_CLASSES = [
   'verification',
   'integration',
   'system',
+  'correction',
 ] as const
 export const taskClassSchema = z.enum(TASK_CLASSES)
 export type TaskClass = z.infer<typeof taskClassSchema>
@@ -55,6 +56,7 @@ export const SEMANTIC_TASK_CLASSES: readonly TaskClass[] = [
   'work',
   'verification',
   'integration',
+  'correction',
 ]
 
 export function isSemanticTaskClass(

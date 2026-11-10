@@ -57,6 +57,8 @@ export type LaunchParams = {
   after?: string[]
   minMemoryMb?: number
   profile?: string
+  /** The worker prompt asked the harness to create a goal. */
+  goalRequested?: boolean
 }
 /** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
 export type DelegationStartResult =

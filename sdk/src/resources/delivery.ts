@@ -161,6 +161,14 @@ import {
   type GetAttributionQuery,
   type RecordCommitInput,
   type RecordExecutionChangeInput,
+  planImportResultSchema,
+  type PlanImportInput,
+  type RecordUsageInput,
+  type RecordLimitSnapshotsInput,
+  type UsageSummaryQuery,
+  recordUsageResultSchema,
+  recordLimitSnapshotsResultSchema,
+  usageSummarySchema,
 } from '../types.js'
 
 function joinFilter(value: string | string[]): string {
@@ -759,16 +767,21 @@ export function createDeliveryResource(
     context(
       organizationId: string,
       briefId: string,
-      options: RequestOptions & { executionId?: string } = {}
+      options: RequestOptions & {
+        executionId?: string
+        correction?: string
+      } = {}
     ) {
+      const search = new URLSearchParams()
+      if (options.executionId) search.set('executionId', options.executionId)
+      if (options.correction) search.set('correction', options.correction)
+      const qs = search.toString()
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/briefs/${encodeURIComponent(briefId)}/context${
-            options.executionId
-              ? `?executionId=${encodeURIComponent(options.executionId)}`
-              : ''
+            qs ? `?${qs}` : ''
           }`,
           signal: options.signal,
         },
@@ -2812,6 +2825,79 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           attributionSchema
+        )
+      },
+    },
+    usage: {
+      record(
+        organizationId: string,
+        executionId: string,
+        body: RecordUsageInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/usage`,
+            body,
+            signal: options.signal,
+          },
+          recordUsageResultSchema
+        )
+      },
+      recordLimits(
+        organizationId: string,
+        body: RecordLimitSnapshotsInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/limit-snapshots`,
+            body,
+            signal: options.signal,
+          },
+          recordLimitSnapshotsResultSchema
+        )
+      },
+      summary(
+        organizationId: string,
+        query: UsageSummaryQuery,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/usage/summary`,
+            query: query as Record<
+              string,
+              string | number | boolean | undefined
+            >,
+            signal: options.signal,
+          },
+          usageSummarySchema
+        )
+      },
+    },
+    planImports: {
+      create(
+        organizationId: string,
+        projectId: string,
+        body: PlanImportInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/plan-imports`,
+            body,
+            signal: options.signal,
+          },
+          planImportResultSchema
         )
       },
     },

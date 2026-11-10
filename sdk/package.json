@@ -118,6 +118,12 @@
       "import": "./dist/preferences/index.js",
       "default": "./dist/preferences/index.js"
     },
+    "./reviews": {
+      "projects-source": "./src/reviews.ts",
+      "types": "./dist/reviews.d.ts",
+      "import": "./dist/reviews.js",
+      "default": "./dist/reviews.js"
+    },
     "./planning-folder": {
       "projects-source": "./src/planning-folder.ts",
       "types": "./dist/planning-folder.d.ts",
@@ -178,6 +184,12 @@
       "import": "./dist/decision-mentions.js",
       "default": "./dist/decision-mentions.js"
     },
+    "./finding-mentions": {
+      "projects-source": "./src/finding-mentions.ts",
+      "types": "./dist/finding-mentions.d.ts",
+      "import": "./dist/finding-mentions.js",
+      "default": "./dist/finding-mentions.js"
+    },
     "./delegations": {
       "projects-source": "./src/delegations.ts",
       "types": "./dist/delegations.d.ts",
@@ -189,6 +201,12 @@
       "types": "./dist/route-health.d.ts",
       "import": "./dist/route-health.js",
       "default": "./dist/route-health.js"
+    },
+    "./delegation-policy": {
+      "projects-source": "./src/delegation-policy.ts",
+      "types": "./dist/delegation-policy.d.ts",
+      "import": "./dist/delegation-policy.js",
+      "default": "./dist/delegation-policy.js"
     },
     "./notices": {
       "projects-source": "./src/notices.ts",

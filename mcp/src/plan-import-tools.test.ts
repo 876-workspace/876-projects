@@ -1,0 +1,253 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { McpServer } from '@modelcontextprotocol/server'
+import {
+  PLAN_IMPORT_DESCRIPTION,
+  PLAN_IMPORT_TOOL_NAME,
+  planImportSchema,
+  registerPlanImportTools,
+} from './plan-import-tools.js'
+import {
+  formatPlanImportSummary,
+  planFolderName,
+} from '@876/projects/planning-folder'
+import { MCP_TOOL_POLICY } from './tool-policy.js'
+import type { Config } from './config.js'
+import type { ProjectsOperatorClient } from '@876/projects/operator'
+
+describe('plan_import tool', () => {
+  it('has exact description and parameter descriptions from tools.md', () => {
+    expect(PLAN_IMPORT_DESCRIPTION).toBe(
+      'Import a planning folder (plan.md, briefs, decisions, reports) into 876 as a Plan with phases, Briefs, Decisions and Execution Reports. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
+    )
+
+    const shape = planImportSchema.shape
+    expect(shape.project.description).toBe(
+      'Project id or key that owns the Plan.'
+    )
+    expect(shape.files.description).toBe(
+      'Every file of the folder, with paths relative to the folder (for example briefs/01-api.md).'
+    )
+    expect(shape.issue.description).toBe(
+      "Issue the Plan's Run belongs to; created from plan.md when omitted."
+    )
+    expect(shape.dryRun.description).toBe(
+      'Report what would be created, updated and staged without writing.'
+    )
+  })
+
+  it('formats the summary with conflicts and staged items exactly per runtime-text §7', () => {
+    const items = [
+      {
+        path: 'plan.md',
+        kind: 'plan' as const,
+        action: 'created' as const,
+        id: 'pln_1',
+      },
+      {
+        path: 'briefs/01.md',
+        kind: 'brief' as const,
+        action: 'updated' as const,
+        id: 'brf_1',
+      },
+      {
+        path: 'briefs/02.md',
+        kind: 'brief' as const,
+        action: 'unchanged' as const,
+        id: 'brf_2',
+      },
+      {
+        path: 'briefs/03.md',
+        kind: 'brief' as const,
+        action: 'conflict' as const,
+        id: 'brf_3',
+        reason: 'The Brief has run; create a new Brief instead.',
+      },
+      {
+        path: 'reports/01-report.md',
+        kind: 'report' as const,
+        action: 'staged' as const,
+        id: null,
+        reason: 'No worker front matter; staged for manual review.',
+      },
+    ]
+
+    const text = formatPlanImportSummary('import', items)
+    expect(text).toBe(
+      [
+        'Imported import: 1 created, 1 updated, 1 unchanged, 1 staged, 1 conflicts.',
+        'conflict: briefs/03.md: The Brief has run; create a new Brief instead.',
+        'staged: reports/01-report.md: No worker front matter; staged for manual review.',
+      ].join('\n')
+    )
+  })
+
+  it('names the folder after the plan heading so different plans never share refs', () => {
+    expect(
+      planFolderName([
+        { path: 'plan.md', content: '# Agent Delegation: v2!\n' },
+      ])
+    ).toBe('agent-delegation-v2')
+    expect(
+      planFolderName([{ path: 'plan.md', content: '# Billing Rework\n' }])
+    ).toBe('billing-rework')
+    expect(planFolderName([{ path: 'plan.md', content: 'no heading' }])).toBe(
+      'import'
+    )
+  })
+
+  it('prints parser problems after the summary lines', () => {
+    expect(
+      formatPlanImportSummary(
+        'plan',
+        [{ path: 'plan.md', action: 'created' }],
+        [
+          {
+            path: 'briefs/x.md',
+            message: 'Child brief has no parent phase brief.',
+          },
+        ]
+      )
+    ).toBe(
+      [
+        'Imported plan: 1 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.',
+        'problem: briefs/x.md: Child brief has no parent phase brief.',
+      ].join('\n')
+    )
+  })
+
+  it('registers tool and executes handler calling planImports.create with the plan folder', async () => {
+    const registeredTools: Record<
+      string,
+      {
+        definition: unknown
+        handler: (args: unknown) => Promise<{
+          content: Array<{ text: string }>
+          structuredContent: { items: unknown[] }
+        }>
+      }
+    > = {}
+    const mockServer = {
+      registerTool: vi.fn((name, def, handler) => {
+        registeredTools[name] = { definition: def, handler }
+      }),
+    } as unknown as McpServer
+
+    const mockCreate = vi.fn().mockResolvedValue({
+      data: {
+        planId: 'pln_100',
+        runId: 'run_200',
+        issueId: 'iss_300',
+        items: [
+          {
+            path: 'plan.md',
+            kind: 'plan',
+            action: 'created',
+            id: 'pln_100',
+          },
+        ],
+        problems: [],
+      },
+      error: null,
+    })
+
+    const mockClient = {
+      projects: {
+        list: vi.fn().mockResolvedValue({
+          data: { data: [{ id: 'prj_1', key: 'TEST' }] },
+          error: null,
+        }),
+      },
+      delivery: {
+        planImports: {
+          create: mockCreate,
+        },
+      },
+    } as unknown as ProjectsOperatorClient
+
+    const config: Config = {
+      organizationId: 'org_1',
+      sessionExecutionId: 'agex_1',
+      scope: 'projects:write',
+      profiles: ['orchestrator'],
+    } as unknown as Config
+
+    registerPlanImportTools(mockServer, mockClient, config)
+
+    expect(mockServer.registerTool).toHaveBeenCalledWith(
+      PLAN_IMPORT_TOOL_NAME,
+      expect.objectContaining({
+        description: PLAN_IMPORT_DESCRIPTION,
+      }),
+      expect.any(Function)
+    )
+
+    const handler = registeredTools[PLAN_IMPORT_TOOL_NAME]?.handler
+    expect(handler).toBeDefined()
+
+    const result = await handler({
+      project: 'TEST',
+      files: [{ path: 'plan.md', content: '# My Plan' }],
+    })
+
+    expect(mockCreate).toHaveBeenCalledWith('org_1', 'prj_1', {
+      folder: 'my-plan',
+      files: [{ path: 'plan.md', content: '# My Plan' }],
+      issue: undefined,
+      dryRun: undefined,
+    })
+
+    expect(result.content[0].text).toBe(
+      'Imported my-plan: 1 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.'
+    )
+    expect(result.structuredContent.items).toHaveLength(1)
+
+    // A different plan in the same project gets its own folder; issue and dryRun pass through.
+    await handler({
+      project: 'TEST',
+      files: [{ path: 'plan.md', content: '# Other Plan' }],
+      issue: 'iss_9',
+      dryRun: true,
+    })
+    expect(mockCreate).toHaveBeenLastCalledWith('org_1', 'prj_1', {
+      folder: 'other-plan',
+      files: [{ path: 'plan.md', content: '# Other Plan' }],
+      issue: 'iss_9',
+      dryRun: true,
+    })
+  })
+
+  it('refuses without the write scope and never calls the API', async () => {
+    const registered: Record<string, (args: unknown) => Promise<unknown>> = {}
+    const server = {
+      registerTool: vi.fn((name, _def, handler) => {
+        registered[name] = handler
+      }),
+    } as unknown as McpServer
+    const create = vi.fn()
+    registerPlanImportTools(
+      server,
+      {
+        delivery: { planImports: { create } },
+      } as unknown as ProjectsOperatorClient,
+      {
+        organizationId: 'org_1',
+        scopes: ['projects:read'],
+        profiles: ['orchestrator'],
+      } as unknown as Config
+    )
+    const result = (await registered[PLAN_IMPORT_TOOL_NAME]!({
+      project: 'prj_1',
+      files: [{ path: 'plan.md', content: '# P' }],
+    })) as { isError?: boolean }
+    expect(result.isError).toBe(true)
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('declares orchestratorWrite policy with documentation.manage capability', () => {
+    const policy = MCP_TOOL_POLICY[PLAN_IMPORT_TOOL_NAME]
+    expect(policy).toBeDefined()
+    expect(policy?.access).toBe('write')
+    expect(policy?.capability).toBe('documentation.manage')
+    expect(policy?.profiles).toEqual(['orchestrator'])
+  })
+})

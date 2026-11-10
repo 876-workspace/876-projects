@@ -41,6 +41,8 @@ export type Entry = {
     after: string[]
     minMemoryMb: number
     profile: string | null
+    /** The worker prompt asked the harness to create a goal. */
+    goalRequested?: boolean
   } | null
   deadlineAt: number | null
   startupUnconfirmed: boolean

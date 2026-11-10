@@ -1,0 +1,6 @@
+{not json at all
+
+   
+{"type": "event_msg", "payload":
+{"type":"event_msg","timestamp":"2026-11-09T12:00:00.000Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":50,"cached_input_tokens":10,"cache_write_input_tokens":5,"output_tokens":25,"reasoning_output_tokens":5}}}}
+{"message": null, "bad": true}

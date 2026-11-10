@@ -1,0 +1,657 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { formatPlanImportSummary } from '@876/projects/planning-folder'
+import type { DelegationApi } from './daemon/delegations.js'
+import { resolveDelegationApi } from './daemon/delegations.js'
+
+export type FolderFile = { path: string; content: string }
+
+export type PlansDeps = {
+  cwd: string
+  homeDir?: string
+  api?: DelegationApi | null
+  print: (line: string) => void
+}
+
+/** The API accepts 500000 characters per file; a file with at most that many bytes always fits. */
+const MAX_FILE_BYTES = 500_000
+
+export function readFolder(dir: string, baseDir: string = dir): FolderFile[] {
+  const result: FolderFile[] = []
+
+  function walk(currentDir: string): void {
+    const entries = fs.readdirSync(currentDir, { withFileTypes: true })
+    entries.sort((a, b) => a.name.localeCompare(b.name))
+
+    for (const entry of entries) {
+      if (entry.isDirectory()) {
+        if (
+          entry.name.startsWith('.') ||
+          entry.name === 'tools' ||
+          entry.name === 'node_modules'
+        ) {
+          continue
+        }
+        walk(path.join(currentDir, entry.name))
+      } else if (entry.isFile()) {
+        // Markdown files and the folder's own manifest; other JSON (package.json) is not plan content.
+        const isManifest =
+          entry.name === 'manifest.json' && currentDir === baseDir
+        if (!entry.name.endsWith('.md') && !isManifest) {
+          continue
+        }
+        const fullPath = path.join(currentDir, entry.name)
+        const stats = fs.statSync(fullPath)
+        if (stats.size > MAX_FILE_BYTES) {
+          continue
+        }
+        const relPath = path
+          .relative(baseDir, fullPath)
+          .split(path.sep)
+          .join('/')
+        const content = fs.readFileSync(fullPath, 'utf8')
+        result.push({ path: relPath, content })
+        if (result.length > 500) {
+          throw new Error(`Too many files in ${dir} (more than 500).`)
+        }
+      }
+    }
+  }
+
+  walk(dir)
+  return result
+}
+
+export function toKebabTitle(title: string): string {
+  return title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+}
+
+export function formatDateYYYYMMDD(secondsOrMs?: number | null): string {
+  if (!secondsOrMs) return new Date().toISOString().slice(0, 10)
+  const ms = secondsOrMs > 1e11 ? secondsOrMs : secondsOrMs * 1000
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+export function formatBriefFile(
+  brief: {
+    key: string
+    title: string
+    bodyMarkdown: string
+    size?: string | null
+    parentSections?: string[] | null
+  },
+  parentKey: string | null
+): string {
+  const hasSize = Boolean(brief.size)
+  const hasParent = Boolean(parentKey)
+  const hasParentSections =
+    Array.isArray(brief.parentSections) && brief.parentSections.length > 0
+
+  if (!hasSize && !hasParent && !hasParentSections) {
+    return brief.bodyMarkdown
+  }
+
+  const fm: string[] = ['---']
+  if (hasSize) {
+    fm.push(`size: ${brief.size}`)
+  }
+  if (hasParent) {
+    fm.push(`parent: ${parentKey}`)
+  }
+  if (hasParentSections) {
+    fm.push('parentSections:')
+    for (const sec of brief.parentSections!) {
+      fm.push(`  - ${sec}`)
+    }
+  }
+  fm.push('---')
+
+  const body = brief.bodyMarkdown.replace(/^\n+/, '')
+  return `${fm.join('\n')}\n\n${body}`
+}
+
+export function formatDecisionFile(decision: {
+  number: number
+  /** The number of the Decision this one replaces; the folder format records one. */
+  supersedes?: number | null
+  title: string
+  status: string
+  contextMarkdown?: string | null
+  decisionMarkdown?: string | null
+  rationaleMarkdown?: string | null
+  alternatives?: unknown
+  consequencesMarkdown?: string | null
+  verificationMarkdown?: string | null
+  decidedAt?: number | null
+  createdAt?: number | null
+}): string {
+  const nn = String(decision.number).padStart(2, '0')
+  const when = decision.decidedAt ?? decision.createdAt
+
+  const fm = [
+    '---',
+    `id: D${nn}`,
+    `status: ${decision.status}`,
+    ...(when ? [`date: ${formatDateYYYYMMDD(when)}`] : []),
+    ...(decision.supersedes ? [`supersedes: ${decision.supersedes}`] : []),
+    '---',
+  ].join('\n')
+
+  const sections: string[] = [
+    `# D${nn}: ${decision.title}`,
+    '',
+    '## Status',
+    '',
+    decision.status,
+    '',
+    '## Context',
+    '',
+    decision.contextMarkdown?.trim() ?? '',
+    '',
+    '## Decision',
+    '',
+    decision.decisionMarkdown?.trim() ?? '',
+    '',
+    '## Rationale',
+    '',
+    decision.rationaleMarkdown?.trim() ?? '',
+  ]
+
+  if (
+    Array.isArray(decision.alternatives) &&
+    decision.alternatives.length > 0
+  ) {
+    const lines = decision.alternatives.map((alt: unknown) => {
+      if (typeof alt === 'string') {
+        return alt.startsWith('- ') ? alt : `- ${alt}`
+      }
+      if (
+        alt &&
+        typeof alt === 'object' &&
+        'option' in alt &&
+        'reason' in alt &&
+        typeof (alt as { option: unknown }).option === 'string' &&
+        typeof (alt as { reason: unknown }).reason === 'string'
+      ) {
+        const item = alt as { option: string; reason: string }
+        return `- ${item.option}: ${item.reason}`
+      }
+      return `- ${JSON.stringify(alt)}`
+    })
+    sections.push('', '## Alternatives considered', '', lines.join('\n'))
+  }
+
+  if (decision.consequencesMarkdown && decision.consequencesMarkdown.trim()) {
+    sections.push(
+      '',
+      '## Consequences',
+      '',
+      decision.consequencesMarkdown.trim()
+    )
+  }
+
+  if (decision.verificationMarkdown && decision.verificationMarkdown.trim()) {
+    sections.push(
+      '',
+      '## Verification',
+      '',
+      decision.verificationMarkdown.trim()
+    )
+  }
+
+  return `${fm}\n\n${sections.join('\n')}\n`
+}
+
+/** The value after a flag; undefined when the flag is absent or followed by another flag. */
+function flagValue(args: string[], flag: string): string | undefined {
+  const index = args.indexOf(flag)
+  const value = index === -1 ? undefined : args[index + 1]
+  return value === undefined || value.startsWith('--') ? undefined : value
+}
+
+async function resolveProjectIdHelper(
+  projectsClient: {
+    retrieve: (
+      org: string,
+      keyOrId: string
+    ) => Promise<{
+      data?: { id: string } | null
+      error: { code: string; message: string } | null
+    }>
+  },
+  organizationId: string,
+  projectOrKey: string
+): Promise<
+  | { id: string; error: null }
+  | { id: null; error: { code: string; message: string } }
+> {
+  if (projectOrKey.startsWith('prj_')) {
+    return { id: projectOrKey, error: null }
+  }
+  const retrieveRes = await projectsClient.retrieve(
+    organizationId,
+    projectOrKey
+  )
+  if (retrieveRes.error !== null) {
+    return { id: null, error: retrieveRes.error }
+  }
+  if (!retrieveRes.data) {
+    return {
+      id: null,
+      error: { code: 'projects/not-found', message: 'Project not found' },
+    }
+  }
+  return { id: retrieveRes.data.id, error: null }
+}
+
+export async function plansImportCommand(
+  args: string[],
+  deps: PlansDeps
+): Promise<number> {
+  const project = flagValue(args, '--project')
+  const issue = flagValue(args, '--issue')
+  const dryRun = args.includes('--dry-run')
+
+  const nonFlagArgs: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--project' || args[i] === '--issue') {
+      i++
+    } else if (args[i] === '--dry-run') {
+      // skip
+    } else if (!args[i]!.startsWith('--')) {
+      nonFlagArgs.push(args[i]!)
+    }
+  }
+
+  const folderArg = nonFlagArgs[0]
+  if (!folderArg || !project || (args.includes('--issue') && !issue)) {
+    deps.print(
+      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]'
+    )
+    return 1
+  }
+
+  const folderPath = path.isAbsolute(folderArg)
+    ? folderArg
+    : path.resolve(deps.cwd, folderArg)
+
+  if (!fs.existsSync(folderPath) || !fs.statSync(folderPath).isDirectory()) {
+    deps.print(`Folder not found: ${folderArg}`)
+    return 1
+  }
+
+  const folderName = path.basename(folderPath)
+
+  let files: FolderFile[]
+  try {
+    files = readFolder(folderPath)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    deps.print(message)
+    return 1
+  }
+
+  let lastImportedAt: number | undefined
+  const manifestFile = files.find((f) => f.path === 'manifest.json')
+  if (manifestFile) {
+    try {
+      const parsed = JSON.parse(manifestFile.content)
+      if (typeof parsed.importedAt === 'number') {
+        lastImportedAt = parsed.importedAt
+      }
+    } catch {
+      // ignore unparseable manifest
+    }
+  }
+
+  const apiFiles = files.filter((f) => f.path !== 'manifest.json')
+
+  const api =
+    deps.api ??
+    (await resolveDelegationApi(deps.homeDir ?? process.env.HOME ?? ''))
+  if (!api) {
+    deps.print('not logged in to 876 Projects')
+    return 1
+  }
+
+  const resolved = await resolveProjectIdHelper(
+    api.projects.projects,
+    api.organizationId,
+    project
+  )
+  if (resolved.error) {
+    deps.print(
+      `Could not resolve project ${project}: ${resolved.error.message}`
+    )
+    return 1
+  }
+  const projectId = resolved.id
+
+  const res = await api.projects.delivery.planImports.create(
+    api.organizationId,
+    projectId,
+    {
+      folder: folderName,
+      files: apiFiles,
+      issue,
+      dryRun,
+      lastImportedAt,
+    }
+  )
+
+  if (res.error) {
+    deps.print(`Could not import ${folderName}: ${res.error.message}`)
+    return 1
+  }
+
+  const result = res.data
+  const summaryLines = formatPlanImportSummary(
+    folderName,
+    result.items,
+    result.problems
+  ).split('\n')
+  for (const line of summaryLines) {
+    deps.print(line)
+  }
+
+  const conflicts = result.items.filter((i) => i.action === 'conflict').length
+  // With conflicts the previous import time stays: advancing it would make the 876-side
+  // edits that caused them look older than the last import, and the next run would overwrite them.
+  const importedAt =
+    conflicts > 0 ? lastImportedAt : Math.floor(Date.now() / 1000)
+  if (!dryRun && importedAt !== undefined) {
+    const manifest = {
+      schemaVersion: 1,
+      importedAt,
+      project,
+      planId: result.planId,
+      runId: result.runId,
+      issueId: result.issueId,
+      files: {} as Record<
+        string,
+        { kind: string; id: string | null; action: string }
+      >,
+    }
+    for (const item of result.items) {
+      manifest.files[item.path] = {
+        kind: item.kind,
+        id: item.id,
+        action: item.action,
+      }
+    }
+    const manifestPath = path.join(folderPath, 'manifest.json')
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify(manifest, null, 2) + '\n',
+      'utf8'
+    )
+  }
+
+  return conflicts > 0 ? 3 : 0
+}
+
+export async function plansExportCommand(
+  args: string[],
+  deps: PlansDeps
+): Promise<number> {
+  const project = flagValue(args, '--project')
+  const force = args.includes('--force')
+
+  const nonFlagArgs: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--project') {
+      i++
+    } else if (args[i] === '--force') {
+      // skip
+    } else if (!args[i]!.startsWith('--')) {
+      nonFlagArgs.push(args[i]!)
+    }
+  }
+
+  const planId = nonFlagArgs[0]
+  const folderArg = nonFlagArgs[1]
+
+  if (!planId || !folderArg || !project) {
+    deps.print(
+      'Usage: eight76 plans export <planId> <folder> --project <id|key> [--force]'
+    )
+    return 1
+  }
+
+  const folderPath = path.isAbsolute(folderArg)
+    ? folderArg
+    : path.resolve(deps.cwd, folderArg)
+
+  const api =
+    deps.api ??
+    (await resolveDelegationApi(deps.homeDir ?? process.env.HOME ?? ''))
+  if (!api) {
+    deps.print('not logged in to 876 Projects')
+    return 1
+  }
+
+  const resolved = await resolveProjectIdHelper(
+    api.projects.projects,
+    api.organizationId,
+    project
+  )
+  if (resolved.error) {
+    deps.print(
+      `Could not resolve project ${project}: ${resolved.error.message}`
+    )
+    return 1
+  }
+  const projectId = resolved.id
+
+  const planRes = await api.projects.plans.retrieve(
+    api.organizationId,
+    projectId,
+    planId
+  )
+  if (planRes.error) {
+    deps.print(`Could not retrieve plan ${planId}: ${planRes.error.message}`)
+    return 1
+  }
+  const plan = planRes.data
+
+  const exportRes = await api.projects.plans.export(
+    api.organizationId,
+    projectId,
+    planId,
+    { format: 'markdown' }
+  )
+  if (exportRes.error) {
+    deps.print(`Could not export plan ${planId}: ${exportRes.error.message}`)
+    return 1
+  }
+  const planBody = exportRes.data.body
+
+  const issueRef =
+    plan.page?.issueId ||
+    plan.associations?.find(
+      (a: { targetType?: string; targetId?: string }) =>
+        a.targetType === 'issue'
+    )?.targetId
+
+  type RunEntry = {
+    id: string
+    issueId?: string | null
+    planId?: string | null
+    createdAt?: number | null
+    number?: number | null
+  }
+
+  let run: RunEntry | null = null
+  if (issueRef) {
+    const runsRes = await api.projects.delivery.runs.list(
+      api.organizationId,
+      issueRef
+    )
+    if (runsRes.error) {
+      deps.print(
+        `Could not list runs for issue ${issueRef}: ${runsRes.error.message}`
+      )
+      return 1
+    }
+    // Only this Plan's Runs: the import sets planId on the Run it creates.
+    const candidateRuns = (runsRes.data.data as RunEntry[]).filter(
+      (r: RunEntry) => r.planId === planId
+    )
+    candidateRuns.sort(
+      (a: RunEntry, b: RunEntry) =>
+        (b.createdAt ?? 0) - (a.createdAt ?? 0) ||
+        (b.number ?? 0) - (a.number ?? 0)
+    )
+    run = candidateRuns[0] ?? null
+  }
+
+  if (!run && plan.pinnedRuns && plan.pinnedRuns.length > 0) {
+    run = { id: plan.pinnedRuns[plan.pinnedRuns.length - 1]!.id }
+  }
+
+  let briefs: Array<{
+    id: string
+    key: string
+    title: string
+    bodyMarkdown: string
+    size?: string | null
+    parentBriefId?: string | null
+    parentSections?: string[] | null
+  }> = []
+  if (run?.id) {
+    const briefsRes = await api.projects.delivery.briefs.list(
+      api.organizationId,
+      run.id
+    )
+    if (briefsRes.error) {
+      deps.print(
+        `Could not list briefs for run ${run.id}: ${briefsRes.error.message}`
+      )
+      return 1
+    }
+    briefs = briefsRes.data?.data ?? []
+  }
+
+  const decisionsRes = await api.projects.delivery.planDecisions.list(
+    api.organizationId,
+    planId
+  )
+  if (decisionsRes.error) {
+    deps.print(
+      `Could not list decisions for plan ${planId}: ${decisionsRes.error.message}`
+    )
+    return 1
+  }
+  const decisions = decisionsRes.data?.data ?? []
+
+  const filesToWrite: Array<{
+    path: string
+    content: string
+    kind: string
+    id: string | null
+  }> = []
+
+  filesToWrite.push({
+    path: 'plan.md',
+    content: planBody,
+    kind: 'plan',
+    id: plan.id,
+  })
+
+  const briefById = new Map(briefs.map((b) => [b.id, b]))
+  for (const b of briefs) {
+    // A key is a file name: one with a path separator or `..` would write outside briefs/.
+    if (/[\\/]|\.\./.test(b.key)) {
+      deps.print(`skipped: brief ${b.id}: key ${b.key} is not a file name`)
+      continue
+    }
+    const parentKey = b.parentBriefId
+      ? (briefById.get(b.parentBriefId)?.key ?? null)
+      : null
+    const content = formatBriefFile(b, parentKey)
+    filesToWrite.push({
+      path: `briefs/${b.key}.md`,
+      content,
+      kind: 'brief',
+      id: b.id,
+    })
+  }
+
+  const numberById = new Map(decisions.map((d) => [d.id, d.number]))
+  for (const d of decisions) {
+    if (!d.number) {
+      deps.print(`skipped: decision ${d.id}: it has no number`)
+      continue
+    }
+    const nn = String(d.number).padStart(2, '0')
+    const kebab = toKebabTitle(d.title)
+    const relPath = `decisions/D${nn}-${kebab}.md`
+    // A Decision supersedes the ones that name it as their replacement.
+    const superseded = decisions
+      .filter((other) => other.supersededById === d.id)
+      .map((other) => numberById.get(other.id))
+      .find((n): n is number => typeof n === 'number')
+    const content = formatDecisionFile({
+      ...d,
+      number: d.number,
+      supersedes: superseded ?? null,
+    })
+    filesToWrite.push({
+      path: relPath,
+      content,
+      kind: 'decision',
+      id: d.id,
+    })
+  }
+
+  const manifest = {
+    schemaVersion: 1,
+    importedAt: Math.floor(Date.now() / 1000),
+    project,
+    planId: plan.id,
+    runId: run?.id ?? null,
+    issueId: run?.issueId ?? plan.page?.issueId ?? null,
+    files: {} as Record<
+      string,
+      { kind: string; id: string | null; action: string }
+    >,
+  }
+  for (const f of filesToWrite) {
+    manifest.files[f.path] = {
+      kind: f.kind,
+      id: f.id,
+      action: 'unchanged',
+    }
+  }
+  filesToWrite.push({
+    path: 'manifest.json',
+    content: JSON.stringify(manifest, null, 2) + '\n',
+    kind: 'manifest',
+    id: null,
+  })
+
+  if (!force) {
+    const existingFiles = filesToWrite.filter((f) =>
+      fs.existsSync(path.join(folderPath, f.path))
+    )
+    if (existingFiles.length > 0) {
+      for (const f of existingFiles) {
+        deps.print(`exists: ${f.path}`)
+      }
+      return 3
+    }
+  }
+
+  for (const f of filesToWrite) {
+    const fullPath = path.join(folderPath, f.path)
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true })
+    fs.writeFileSync(fullPath, f.content, 'utf8')
+  }
+
+  return 0
+}

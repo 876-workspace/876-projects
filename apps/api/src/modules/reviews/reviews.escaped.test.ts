@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const state = vi.hoisted(() => ({
+  stored: new Map<string, { review: any; findings: any[] }>(),
+}))
+
+vi.mock('../delivery/index.js', () => ({
+  resolveEnabledTenant: async () => ({ data: { id: 't1' }, error: null }),
+  listQualityExecutions: async () => [
+    { id: 'exe_1', projectId: 'p1', briefId: 'brf_1' },
+    { id: 'exe_other', projectId: 'p2', briefId: null },
+  ],
+}))
+vi.mock('../issues/index.js', () => ({
+  retrieve: async (_org: string, id: string) =>
+    id === 'iss_1'
+      ? { data: { id: 'iss_1', projectId: 'p1' }, error: null }
+      : { data: null, error: { code: 'projects/issue-not-found' } },
+}))
+vi.mock('./reviews.repository.js', () => ({
+  retrieveReviewBySourceRef: async (_t: string, ref: string) =>
+    state.stored.get(ref) ?? null,
+  createReviewWithFindings: vi.fn(async (review: any, findings: any[]) => {
+    const row = { review, findings }
+    state.stored.set(review.sourceRef, row)
+    return row
+  }),
+}))
+vi.mock('./reviews.service.js', () => ({
+  serializeExecutionReview: (r: any) => r,
+  serializeReviewFinding: (f: any) => f,
+}))
+vi.mock('../../http/errors.js', () => ({
+  getError: (code: string, overrides?: object) => ({ code, ...overrides }),
+}))
+
+import * as repository from './reviews.repository.js'
+import { recordEscapedDefect } from './reviews.escaped.js'
+
+const input = { issueId: 'iss_1', title: 'Wrong total', description: 'Bad.' }
+
+describe('recordEscapedDefect', () => {
+  beforeEach(() => {
+    state.stored.clear()
+    vi.mocked(repository.createReviewWithFindings).mockClear()
+  })
+
+  it('records one escaped finding and is idempotent', async () => {
+    const first = await recordEscapedDefect(
+      'org',
+      {},
+      { ...input, executionId: 'exe_1' }
+    )
+    expect(first.error).toBeNull()
+    expect(first.data?.review).toMatchObject({
+      verdict: 'changes_requested',
+      provenance: 'manual',
+      sourceRef: 'escaped:iss_1:exe_1',
+      summaryMarkdown: 'Defect found after acceptance.',
+    })
+    expect(first.data?.findings).toHaveLength(1)
+    expect(first.data?.findings[0]).toMatchObject({
+      escaped: true,
+      linkedIssueId: 'iss_1',
+      attribution: 'probable',
+      cause: 'implementation',
+      category: 'incorrect-implementation',
+      severity: 'major',
+    })
+    await recordEscapedDefect('org', {}, { ...input, executionId: 'exe_1' })
+    expect(repository.createReviewWithFindings).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects a missing Execution with the exact reason and writes nothing', async () => {
+    const res = await recordEscapedDefect('org', {}, input)
+    expect(res.error).toMatchObject({
+      code: 'projects/invalid-request',
+      reason:
+        'Name the Execution that introduced the defect; if you do not know it, say so in the Issue instead.',
+    })
+    expect(repository.createReviewWithFindings).not.toHaveBeenCalled()
+  })
+
+  it('rejects an Execution from another project', async () => {
+    const res = await recordEscapedDefect(
+      'org',
+      {},
+      { ...input, executionId: 'exe_other' }
+    )
+    expect(res.error).toMatchObject({ code: 'projects/invalid-request' })
+    expect(repository.createReviewWithFindings).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unknown Issue', async () => {
+    const res = await recordEscapedDefect(
+      'org',
+      {},
+      { ...input, issueId: 'iss_x', executionId: 'exe_1' }
+    )
+    expect(res.error).toMatchObject({ code: 'projects/issue-not-found' })
+  })
+
+  it('imports no delegation module or AI client', () => {
+    const source = readFileSync(
+      new URL('./reviews.escaped.ts', import.meta.url),
+      'utf8'
+    )
+    const imports = source.match(/from '[^']+'/g) ?? []
+    expect(
+      imports.filter((i) => /delegat|ai-client|anthropic|openai/i.test(i))
+    ).toEqual([])
+  })
+})

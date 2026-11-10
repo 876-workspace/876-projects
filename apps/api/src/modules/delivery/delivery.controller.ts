@@ -45,6 +45,14 @@ import * as noticeService from './delivery.notice-service.js'
 import * as decisionReferencesService from './delivery.decision-references.js'
 import * as decisionInsightsService from './delivery.decision-insights.js'
 import * as attributionService from './delivery.attribution.js'
+import { importPlanningFolder } from './delivery.plan-import.js'
+import {
+  planImportInputSchema,
+  recordLimitSnapshotsInputSchema,
+  recordUsageInputSchema,
+  usageSummaryQuerySchema,
+} from '@876/projects'
+import * as usageService from './delivery.usage.js'
 import {
   acceptExecutionBodySchema,
   attachExecutionBodySchema,
@@ -656,7 +664,10 @@ export async function deleteBrief(req: Request, res: Response) {
 export async function getBriefContext(req: Request, res: Response) {
   const params = briefParamsSchema.parse(req.params)
   const query = z
-    .object({ executionId: z.string().min(1).optional() })
+    .object({
+      executionId: z.string().min(1).optional(),
+      correction: z.string().min(1).optional(),
+    })
     .parse(req.query)
   return sendProjectsResult(
     res,
@@ -976,6 +987,49 @@ export async function decisionChecks(req: Request, res: Response) {
     await decisionInsightsService.decisionChecks(
       params.organizationId,
       params.projectId
+    )
+  )
+}
+
+export async function importPlan(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  const body = planImportInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await importPlanningFolder(params.organizationId, params.projectId, body)
+  )
+}
+
+export async function recordUsage(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.recordUsage(
+      params.organizationId,
+      params.executionId,
+      recordUsageInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function recordLimitSnapshots(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.recordLimitSnapshots(
+      params.organizationId,
+      recordLimitSnapshotsInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function usageSummary(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.usageSummary(
+      params.organizationId,
+      usageSummaryQuerySchema.parse(req.query)
     )
   )
 }

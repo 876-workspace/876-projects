@@ -5,6 +5,7 @@ import {
   findTemplate,
   renderTemplateBody,
   evaluateReport,
+  extractSections,
 } from './contracts.js'
 import { reportContract, type BriefKind } from '../brief-kind.js'
 
@@ -236,5 +237,44 @@ none.
     const contract = reportContract('research')
     expect(contract.template).toBe('report-research')
     expect(contract.artifactType).toBe('research-sources')
+  })
+
+  it('extractSections extracts a found section, returns null for a missing one, and includes nested headings until the same or higher level', () => {
+    const markdown = `# Phase 5
+
+## A
+
+First section text.
+
+## B
+
+Intro to B.
+
+### B.1
+
+Nested under B.
+
+## C
+
+Final section.
+`
+    expect(extractSections(markdown, ['B', 'Missing', 'B.1', 'C'])).toEqual([
+      {
+        heading: 'B',
+        text: 'Intro to B.\n\n### B.1\n\nNested under B.',
+      },
+      {
+        heading: 'Missing',
+        text: null,
+      },
+      {
+        heading: 'B.1',
+        text: 'Nested under B.',
+      },
+      {
+        heading: 'C',
+        text: 'Final section.',
+      },
+    ])
   })
 })

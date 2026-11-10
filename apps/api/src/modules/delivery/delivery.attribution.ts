@@ -418,6 +418,7 @@ export async function getAttribution(
               id: change.id,
               repositoryId: change.repositoryId,
               baseRevision: change.baseRevision,
+              headRevision: change.headRevision,
               observedAt: fromDbUnixSeconds(change.observedAt),
               truncated: change.truncated,
             }

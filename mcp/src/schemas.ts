@@ -3138,6 +3138,14 @@ export const briefsDeleteSchema = z
 export const briefContextSchema = z
   .object({
     brief: deliveryRunRef('Brief id from your prompt or PROJECTS_BRIEF_ID.'),
+    correction: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'TODO(guidance): Correction task ID to bind this Execution to when joining the Brief.'
+      ),
   })
   .strict()
 

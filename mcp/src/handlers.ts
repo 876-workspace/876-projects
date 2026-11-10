@@ -3073,9 +3073,15 @@ export async function handleBriefContext(
         ...(lineage.kind === 'parent'
           ? { parent: parentInput(lineage.parent) }
           : {}),
+        ...(parsed.data.correction
+          ? { correction: parsed.data.correction }
+          : {}),
       }
     )
-    if (joined.error) throw new Error(joined.error.message)
+    if (joined.error) {
+      if (parsed.data.correction) return toolError(joined.error)
+      throw new Error(joined.error.message)
+    }
     const id = joined.data.execution.id
     executionId = id
     setCurrentSession(id)
@@ -3093,7 +3099,10 @@ export async function handleBriefContext(
   const result = await client.delivery.briefs.context(
     config.organizationId,
     parsed.data.brief,
-    executionId ? { executionId } : {}
+    {
+      ...(executionId ? { executionId } : {}),
+      ...(parsed.data.correction ? { correction: parsed.data.correction } : {}),
+    }
   )
   if (result.error !== null) return toolError(result.error)
   const markdown =

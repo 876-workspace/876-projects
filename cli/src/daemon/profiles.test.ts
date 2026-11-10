@@ -1,7 +1,8 @@
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ModelPolicyRules } from '@876/projects/delegation-policy'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
@@ -15,6 +16,7 @@ import {
   resolveProfileWithSdk,
   writeProfilesConfig,
   type LaunchProfileEntry,
+  ProfileResolutionError,
   type LaunchProfilesConfig,
 } from './profiles.js'
 
@@ -197,6 +199,135 @@ describe('profiles configuration and resolution', () => {
       expect(resolved.isAdHoc).toBe(false)
     })
 
+    const rules = (over: Partial<ModelPolicyRules>): ModelPolicyRules => ({
+      allowed: [],
+      denied: [],
+      sizeLimits: [],
+      ...over,
+    })
+
+    it('skips a denied candidate profile and picks the next allowed one', () => {
+      const resolved = resolveLaunchProfile({
+        role: 'implementer',
+        profilesConfig: baseConfig,
+        profilesByRole: { implementer: ['fast', 'deep'] },
+        rules: rules({ denied: [{ harness: 'agy' }] }),
+        now,
+      })
+      expect(resolved.profileName).toBe('deep')
+    })
+
+    it('skips a candidate whose model is over the Brief size limit', () => {
+      const resolved = resolveLaunchProfile({
+        role: 'implementer',
+        profilesConfig: baseConfig,
+        profilesByRole: { implementer: ['fast', 'deep'] },
+        rules: rules({
+          sizeLimits: [
+            {
+              selector: { model: 'gemini-3.8-flash-high' },
+              maxSize: 'small',
+            },
+          ],
+        }),
+        briefSize: 'large',
+        now,
+      })
+      expect(resolved.profileName).toBe('deep')
+    })
+
+    it('fails with route-unavailable and the exact message when no candidate remains', () => {
+      expect.assertions(2)
+      try {
+        resolveLaunchProfile({
+          role: 'implementer',
+          profilesConfig: baseConfig,
+          profilesByRole: { implementer: ['fast', 'deep'] },
+          rules: rules({ allowed: [{ harness: 'codex' }] }),
+          now,
+        })
+      } catch (error) {
+        expect((error as ProfileResolutionError).code).toBe('route-unavailable')
+        expect((error as Error).message).toBe(
+          'No allowed model route for this Brief. Allowed: codex.'
+        )
+      }
+    })
+
+    it('applies a family size limit to a profile through the catalog family', () => {
+      const resolved = resolveLaunchProfile({
+        role: 'implementer',
+        profilesConfig: baseConfig,
+        profilesByRole: { implementer: ['fast', 'deep'] },
+        rules: rules({
+          sizeLimits: [
+            { selector: { family: 'gemini-3.8-flash' }, maxSize: 'small' },
+          ],
+        }),
+        modelFamilies: { 'gemini-3.8-flash-high': 'gemini-3.8-flash' },
+        briefSize: 'large',
+        now,
+      })
+      expect(resolved.profileName).toBe('deep')
+      // Without the family the same rule cannot match, which is the gap being closed.
+      expect(
+        resolveLaunchProfile({
+          role: 'implementer',
+          profilesConfig: baseConfig,
+          profilesByRole: { implementer: ['fast', 'deep'] },
+          rules: rules({
+            sizeLimits: [
+              { selector: { family: 'gemini-3.8-flash' }, maxSize: 'small' },
+            ],
+          }),
+          briefSize: 'large',
+          now,
+        }).profileName
+      ).toBe('fast')
+    })
+
+    it('reports the suspended route, not a policy failure, when the allowed route is suspended', () => {
+      expect.assertions(1)
+      try {
+        resolveLaunchProfile({
+          role: 'implementer',
+          profilesConfig: baseConfig,
+          profilesByRole: { implementer: ['fast', 'deep'] },
+          rules: rules({ allowed: [{ model: 'gemini-3.8-flash-high' }] }),
+          suspendedRoutes: [
+            {
+              id: 'arth_1',
+              scopeKey: 'agy|*|gemini-3.8-flash-high',
+              harnessKey: 'agy',
+              account: null,
+              model: 'gemini-3.8-flash-high',
+              status: 'suspended',
+              reason: 'quota',
+              resetAt: now + 3600,
+              detail: null,
+              observedAt: now,
+              observedByExecutionId: null,
+              createdAt: now,
+              updatedAt: now,
+            },
+          ],
+          now,
+        })
+      } catch (error) {
+        expect((error as ProfileResolutionError).code).toBe('no-healthy-route')
+      }
+    })
+
+    it('does not filter when no rules are given', () => {
+      const resolved = resolveLaunchProfile({
+        role: 'implementer',
+        profilesConfig: baseConfig,
+        profilesByRole: { implementer: ['fast', 'deep'] },
+        now,
+      })
+      expect(resolved.profileName).toBe('fast')
+    })
+
     it('resolves target.harness to ad-hoc profile when no local profile matches', () => {
       const resolved = resolveLaunchProfile({
         target: { harness: 'codex', model: 'gpt-6-astra' },
@@ -319,8 +450,12 @@ describe('profiles configuration and resolution', () => {
 
     it('works with resolveProfileWithSdk querying route health via SDK', async () => {
       await writeProfilesConfig(env, baseConfig)
+      const resolveCatalog = vi.fn().mockResolvedValue({
+        data: { model: { family: 'gemini-3.8-flash' } },
+      })
       const mockClient = {
         delivery: {
+          catalog: { resolve: resolveCatalog },
           routeHealth: {
             list: async () => ({
               data: {
@@ -358,6 +493,47 @@ describe('profiles configuration and resolution', () => {
       // 'fast' is suspended -> returns 'deep'
       expect(result.profileName).toBe('deep')
       expect(result.profile.model).toBe('claude-3-7-sonnet')
+      // No rule uses a family, so the catalog is not asked.
+      expect(resolveCatalog).not.toHaveBeenCalled()
+    })
+
+    it('asks the catalog for the family of each profile model when a rule uses a family', async () => {
+      await writeProfilesConfig(env, baseConfig)
+      const resolveCatalog = vi.fn(
+        async (_org: string, input: { modelKey?: string | null }) => ({
+          data: {
+            model: {
+              family:
+                input.modelKey === 'gemini-3.8-flash-high'
+                  ? 'gemini-3.8-flash'
+                  : null,
+            },
+          },
+        })
+      )
+      const client = {
+        delivery: {
+          catalog: { resolve: resolveCatalog },
+          routeHealth: { list: async () => ({ data: { data: [] } }) },
+        },
+      }
+      const result = await resolveProfileWithSdk(env, client, 'org_1', {
+        role: 'implementer',
+        policy: { profilesByRole: { implementer: ['fast', 'deep'] } },
+        rules: {
+          allowed: [],
+          denied: [],
+          sizeLimits: [
+            { selector: { family: 'gemini-3.8-flash' }, maxSize: 'small' },
+          ],
+        },
+        briefSize: 'large',
+        now,
+      })
+      expect(resolveCatalog).toHaveBeenCalledWith('org_1', {
+        modelKey: 'gemini-3.8-flash-high',
+      })
+      expect(result.profileName).toBe('deep')
     })
   })
 })

@@ -387,6 +387,21 @@ export const PROJECTS_ERRORS = {
       'The parent Brief must belong to the same Run and cannot be this Brief or one of its children.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/brief-size-exceeds-route': {
+    message:
+      'Brief {briefKey} is {size}, but {model} takes at most {maxSize} Briefs in this project. Choose another target, split the Brief, or change the size limit setting.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/model-not-allowed': {
+    message:
+      '{model} is not allowed to work on this project. Allowed: {allowed}.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/delegation-limit-reached': {
+    message:
+      'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/run-dependency-not-found': {
     message: 'The implementation dependency could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -464,6 +479,10 @@ export const PROJECTS_ERRORS = {
   'projects/plan-phase-number-conflict': {
     message: 'A phase with this number already exists in the Plan.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/plan-import-invalid': {
+    message: 'The planning folder cannot be imported: {reason}',
+    httpStatus: 422 as HttpStatusCode,
   },
   'projects/run-task-not-found': {
     message: 'The implementation task could not be found.',
@@ -600,6 +619,29 @@ export const PROJECTS_ERRORS = {
   'projects/execution-report-supersession-invalid': {
     message:
       'A report can only supersede an existing report from the same execution.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/review-self-review': {
+    message:
+      'A review must come from someone other than the Execution it assesses.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/review-open-blocking-findings': {
+    message:
+      'An accepted verdict cannot carry open critical or major findings. Resolve or dismiss them, or use changes_requested.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/finding-not-found': {
+    message: 'That finding does not exist or you cannot read it.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/finding-invalid-transition': {
+    message: 'That finding cannot move from {from} to {to}.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/finding-verification-required': {
+    message:
+      'Marking a finding verified needs a Verification record or a note on what you ran.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/invalid-execution-route': {
@@ -1588,6 +1630,7 @@ export type ProjectsError = {
 export type ErrorOptions = {
   message?: string
   params?: Record<string, string | number>
+  reason?: string
   param?: string
   description?: string
   blockers?: CompletionBlocker[]
@@ -1600,10 +1643,12 @@ export function getError(
 ): ProjectsError {
   const definition = PROJECTS_ERRORS[code]
   let message: string = options?.message ?? definition.message
-  if (options?.params) {
-    for (const [key, value] of Object.entries(options.params)) {
-      message = message.replaceAll(`{${key}}`, String(value))
-    }
+  const params = {
+    ...options?.params,
+    ...(options?.reason !== undefined ? { reason: options.reason } : {}),
+  }
+  for (const [key, value] of Object.entries(params)) {
+    message = message.replaceAll(`{${key}}`, String(value))
   }
   return {
     code,

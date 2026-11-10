@@ -10,6 +10,7 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.access,
   requireProjectsContext: mocks.context,
 }))
+vi.mock('@/lib/auth/access-context', () => ({ canAccess: () => true }))
 vi.mock('@/features/delivery/components/execution-detail-data', () => ({
   ExecutionDetailData: (props: { orgId: string }) => {
     mocks.data(props)

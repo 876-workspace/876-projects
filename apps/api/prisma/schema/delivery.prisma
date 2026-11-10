@@ -268,6 +268,7 @@ model RunTask {
   // validated in service code and nulled when Docs cut over from Wiki.
   creator          Execution?       @relation("TaskCreator", fields: [createdByExecutionId], references: [id], onDelete: SetNull)
   assignee         Execution?       @relation("TaskAssignee", fields: [assignedExecutionId], references: [id], onDelete: SetNull)
+  findingRemediations FindingRemediation[]
 
   @@unique([tenantId, issueId, key])
   @@unique([tenantId, sourceRef])
@@ -569,6 +570,8 @@ model Execution {
   observedRouteHealths AgentRouteHealth[]        @relation("ExecutionObservedRouteHealth")
   receivedNotices      ExecutionNotice[]         @relation("ExecutionReceivedNotices")
   subjectNotices       ExecutionNotice[]         @relation("ExecutionSubjectNotices")
+  executionReviews     ExecutionReview[]
+  findingRemediations  FindingRemediation[]
 
   @@unique([tenantId, sourceRef])
   @@index([parentExecutionId])
@@ -767,6 +770,7 @@ model ExecutionUsage {
   reportedCurrency   String?  @map("reported_currency")
   calculatedCost     Decimal? @map("calculated_cost") @db.Decimal(18, 8)
   calculatedCurrency String?  @map("calculated_currency")
+  pricingId          String?  @map("pricing_id")
   metadata           Json?
   createdAt          BigInt   @map("created_at")
   updatedAt          BigInt   @map("updated_at")
@@ -775,6 +779,57 @@ model ExecutionUsage {
   execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
 
   @@map("projects_execution_usage")
+}
+
+/// One usage reading for one Execution, deduplicated by its source event.
+model UsageObservation {
+  id                String   @id
+  tenantId          String   @map("tenant_id")
+  executionId       String   @map("execution_id")
+  runId             String?  @map("run_id")
+  projectId         String?  @map("project_id")
+  harnessKey        String?  @map("harness_key")
+  modelKey          String?  @map("model_key")
+  rawModel          String?  @map("raw_model")
+  source            String
+  sourceEventId     String   @map("source_event_id")
+  sourceFingerprint String?  @map("source_fingerprint")
+  inputTokens       Int      @default(0) @map("input_tokens")
+  cachedInputTokens Int      @default(0) @map("cached_input_tokens")
+  cacheWriteTokens  Int      @default(0) @map("cache_write_tokens")
+  outputTokens      Int      @default(0) @map("output_tokens")
+  reasoningTokens   Int      @default(0) @map("reasoning_tokens")
+  reportedCost      Decimal? @map("reported_cost") @db.Decimal(18, 8)
+  quality           String
+  observedAt        BigInt   @map("observed_at")
+  createdAt         BigInt   @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, source, sourceEventId])
+  @@index([tenantId, executionId])
+  @@index([tenantId, projectId, observedAt])
+  @@map("projects_usage_observations")
+}
+
+/// A subscription limit reading for one harness account on one host.
+model AgentLimitSnapshot {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  hostId      String  @map("host_id")
+  harnessKey  String  @map("harness_key")
+  accountRef  String  @map("account_ref")
+  windowKind  String  @map("window_kind")
+  scopeModel  String? @map("scope_model")
+  usedPercent Float   @map("used_percent")
+  resetsAt    BigInt? @map("resets_at")
+  observedAt  BigInt  @map("observed_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, hostId, harnessKey, accountRef, windowKind, scopeModel])
+  @@index([tenantId, harnessKey, observedAt])
+  @@map("projects_agent_limit_snapshots")
 }
 
 model ExecutionReport {
@@ -872,6 +927,7 @@ model Verification {
   step      RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief     Brief?     @relation(fields: [briefId], references: [id], onDelete: SetNull)
   execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
+  findingRemediations FindingRemediation[]
 
   @@index([tenantId, runId])
   @@map("projects_verifications")

@@ -636,3 +636,10 @@ export async function syncSeed() {
   }
   return results
 }
+
+/** Announces a guidance change (for example a preference write) to the organization's agents. */
+export async function bumpGuidanceVersion(
+  organizationId: string
+): Promise<void> {
+  await repository.bumpGuidanceVersion(organizationId)
+}

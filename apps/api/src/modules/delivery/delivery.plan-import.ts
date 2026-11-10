@@ -1,0 +1,1106 @@
+import { createHash } from 'node:crypto'
+import {
+  parsePlanningFolder,
+  type ParsedFinding,
+  type ParsedReport,
+  type ParsedReview,
+} from '@876/projects/planning-folder'
+import type {
+  PlanImportInput,
+  PlanImportItem,
+  PlanImportResult,
+} from '@876/projects'
+import { getError, type ProjectsError } from '../../http/errors.js'
+import * as tenants from '../tenants/index.js'
+import * as reviewsService from '../reviews/index.js'
+import * as runTasks from '../run-tasks/index.js'
+import * as issuesService from '../issues/issues.service.js'
+import * as plansService from '../plans/plans.service.js'
+import * as planPhasesService from '../plans/plan-phases.service.js'
+import * as deliveryService from './delivery.service.js'
+import * as planService from './delivery.plan-service.js'
+import * as phaseService from './delivery.phase-service.js'
+import * as executionService from './delivery.execution-service.js'
+import * as reportService from './delivery.report-service.js'
+import * as repository from './delivery.repository.js'
+import type { SerializedBrief } from './delivery.serializers.js'
+
+type ServiceResult<T> =
+  { data: T; error: null } | { data: null; error: ProjectsError }
+
+const TERMINAL_EXECUTION_STATUSES = new Set([
+  'completed',
+  'failed',
+  'canceled',
+  'cancelled',
+])
+
+const sameList = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((value, index) => value === b[index])
+
+/** Whether a stored report source ref belongs to this report file (any revision). */
+const isReportOfPath = (sourceRef: string | null, path: string) =>
+  sourceRef === path || (sourceRef?.startsWith(`${path}#`) ?? false)
+
+/** A short content hash: a changed report gets a new source ref, so the old one is superseded, not edited. */
+const contentHash = (...parts: unknown[]) =>
+  createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 12)
+
+type PendingReviews = { report: ParsedReport; executionId: string | null }
+
+const FILE_PATH_RE =
+  /^[\w.@-]+(?:\/[\w.@-]+)+(?::\d+(?:-\d+)?)?$|^[\w-]+\.[a-z0-9]{1,10}$/i
+const FINDING_STATUS_RANK = { open: 0, addressed: 1, verified: 2 } as const
+
+/** The finding's state, from the best Correction that names it. */
+function importedFindingStatus(
+  review: ParsedReview,
+  finding: ParsedFinding
+): 'open' | 'addressed' | 'verified' {
+  let best: keyof typeof FINDING_STATUS_RANK = 'open'
+  for (const correction of review.corrections) {
+    if (!correction.addresses.includes(finding.label)) continue
+    const status =
+      correction.status === 'verified'
+        ? 'verified'
+        : correction.status === 'done'
+          ? 'addressed'
+          : 'open'
+    if (FINDING_STATUS_RANK[status] > FINDING_STATUS_RANK[best]) best = status
+  }
+  return best
+}
+
+function findingEvidence(finding: ParsedFinding) {
+  const evidence: (
+    | { kind: 'file'; path: string }
+    | { kind: 'note'; text: string }
+    | { kind: 'revision'; sha: string }
+  )[] = finding.evidence.map((line) =>
+    FILE_PATH_RE.test(line)
+      ? { kind: 'file' as const, path: line }
+      : { kind: 'note' as const, text: line }
+  )
+  if (finding.revision) {
+    evidence.push({ kind: 'revision', sha: finding.revision })
+  }
+  if (finding.verification) {
+    evidence.push({
+      kind: 'note',
+      text: `Verification: ${finding.verification}`,
+    })
+  }
+  return evidence
+}
+
+type ImportReviewContext = {
+  organizationId: string
+  folder: string
+  dryRun: boolean
+  report: ParsedReport
+  executionId: string | null
+  review: ParsedReview
+  runExecutions: { id: string; sourceRef: string | null }[]
+  items: PlanImportItem[]
+  problems: { path: string; message: string }[]
+}
+
+/** The one Execution a report reference names: by id, source ref or report path. */
+function resolveExecutionReference(
+  executions: ImportReviewContext['runExecutions'],
+  reference: string
+): { id: string } | { problem: string } {
+  const ref = reference.replace(/^\.\//, '')
+  const matches = executions.filter(
+    (e) =>
+      e.id === ref ||
+      e.sourceRef === ref ||
+      (e.sourceRef !== null &&
+        (e.sourceRef.endsWith(`/${ref}`) || e.sourceRef.includes(`/${ref}#`)))
+  )
+  if (matches.length === 1) return { id: matches[0].id }
+  return {
+    problem:
+      matches.length === 0
+        ? `No Execution matches "${reference}".`
+        : `More than one Execution matches "${reference}".`,
+  }
+}
+
+async function importReview(
+  ctx: ImportReviewContext
+): Promise<{ error: ProjectsError } | null> {
+  const { report, review, items, problems } = ctx
+  const path = `${report.path}#review-${review.attempt}`
+  const stage = (reason: string, itemPath = path) =>
+    items.push({
+      path: itemPath,
+      kind: 'review',
+      action: 'staged',
+      id: null,
+      reason,
+    })
+  for (const message of review.problems) problems.push({ path, message })
+
+  if (!ctx.executionId) {
+    items.push({ path, kind: 'review', action: 'created', id: null })
+    return null
+  }
+
+  const findings: reviewsService.ImportedReviewFinding[] = []
+  for (const finding of review.findings) {
+    const findingPath = `${path}/${finding.label}`
+    const corrections = review.corrections.filter((c) =>
+      c.addresses.includes(finding.label)
+    )
+    const references: { label: string; value: string | undefined }[] = [
+      { label: 'Source execution', value: finding.sourceExecution },
+      {
+        label: 'Corrective attempt',
+        value:
+          finding.correctiveAttempt ??
+          corrections.find((c) => c.correctiveAttempt)?.correctiveAttempt,
+      },
+    ]
+    const resolved: Record<string, string> = {}
+    let blocked: string | null = null
+    for (const { label, value } of references) {
+      if (!value) continue
+      const match = resolveExecutionReference(ctx.runExecutions, value)
+      if ('problem' in match) {
+        blocked = `${label} of ${finding.label}: ${match.problem}`
+        break
+      }
+      resolved[label] = match.id
+    }
+    const taskId =
+      finding.correctionTask ??
+      corrections.find((c) => c.correctionTask)?.correctionTask
+    if (!blocked && taskId) {
+      const task = await runTasks.retrieveTask(ctx.organizationId, taskId)
+      if (task.error)
+        blocked = `Correction task ${taskId} of ${finding.label} is unknown.`
+    }
+    if (blocked) {
+      stage(blocked, findingPath)
+      problems.push({ path: findingPath, message: blocked })
+      continue
+    }
+
+    const evidence = findingEvidence(finding)
+    if (resolved['Source execution']) {
+      evidence.push({
+        kind: 'note',
+        text: `Source execution: ${resolved['Source execution']}`,
+      })
+    }
+    findings.push({
+      title: finding.title,
+      description: [
+        finding.requiredFix ? `Required fix: ${finding.requiredFix}` : '',
+        finding.expected ? `Expected: ${finding.expected}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      category: finding.category,
+      severity: finding.severity,
+      cause: finding.cause,
+      attribution: 'unknown',
+      evidence,
+      status: importedFindingStatus(review, finding),
+      remediationExecutionId: resolved['Corrective attempt'] ?? null,
+    })
+  }
+
+  const sourceRef = `${ctx.folder}/${path}`
+  if (ctx.dryRun) {
+    items.push({ path, kind: 'review', action: 'created', id: null })
+    return null
+  }
+  const result = await reviewsService.importExecutionReview(
+    ctx.organizationId,
+    {
+      execution: ctx.executionId,
+      sourceRef,
+      verdict: review.verdict,
+      summary: review.summary,
+      findings,
+    }
+  )
+  if (result.error) return { error: result.error }
+  for (const message of result.data.problems) problems.push({ path, message })
+  items.push({
+    path,
+    kind: 'review',
+    action: result.data.action,
+    id: result.data.review.id,
+    ...(result.data.action === 'conflict'
+      ? {
+          reason:
+            'The review text changed since the last import; reviews are append-only.',
+        }
+      : {}),
+  })
+  return null
+}
+
+export async function importPlanningFolder(
+  organizationId: string,
+  projectId: string,
+  input: PlanImportInput
+): Promise<ServiceResult<PlanImportResult>> {
+  const tenantResolution = await tenants.resolveTenant(organizationId)
+  if (tenantResolution.error !== null) {
+    return { data: null, error: tenantResolution.error }
+  }
+  const tenantId = tenantResolution.tenant.id
+  // Every lookup below is scoped to this Project, so it must belong to the organization first.
+  if (!(await repository.retrieveProjectInTenant(tenantId, projectId))) {
+    return { data: null, error: getError('projects/project-not-found') }
+  }
+
+  const parsed = parsePlanningFolder(input.files)
+  if (!parsed.plan) {
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: { reason: 'plan.md is missing.' },
+      }),
+    }
+  }
+
+  const items: PlanImportItem[] = []
+  const problems = [...parsed.problems]
+
+  // Step 4: Plan
+  const planSourceRef = `plan:${input.folder}`
+  const existingPlan = await repository.findPlanBySourceRef(
+    tenantId,
+    projectId,
+    planSourceRef
+  )
+  let planId: string | null = null
+
+  if (!existingPlan) {
+    if (input.dryRun) {
+      items.push({
+        path: 'plan.md',
+        kind: 'plan',
+        action: 'created',
+        id: null,
+      })
+    } else {
+      const createResult = await plansService.create(
+        organizationId,
+        projectId,
+        {
+          title: parsed.plan.title,
+          body: parsed.plan.body,
+          kind: 'project',
+        },
+        undefined,
+        planSourceRef
+      )
+      if (createResult.error) return { data: null, error: createResult.error }
+      planId = createResult.data.id
+      items.push({
+        path: 'plan.md',
+        kind: 'plan',
+        action: 'created',
+        id: planId,
+      })
+    }
+  } else {
+    planId = existingPlan.id
+    const retrieved = await plansService.retrieve(
+      organizationId,
+      projectId,
+      existingPlan.id
+    )
+    if (retrieved.error) return { data: null, error: retrieved.error }
+    const existingBody = retrieved.data.page.body
+    const bodyDiffers = existingBody !== parsed.plan.body
+    if (bodyDiffers) {
+      const isConflict =
+        input.lastImportedAt !== undefined &&
+        Number(existingPlan.updatedAt) > input.lastImportedAt
+      if (isConflict) {
+        items.push({
+          path: 'plan.md',
+          kind: 'plan',
+          action: 'conflict',
+          id: existingPlan.id,
+          reason: 'Edited in 876 since the last import.',
+        })
+      } else if (input.dryRun) {
+        items.push({
+          path: 'plan.md',
+          kind: 'plan',
+          action: 'updated',
+          id: null,
+        })
+      } else {
+        const updateResult = await plansService.update(
+          organizationId,
+          projectId,
+          existingPlan.id,
+          {
+            expectedRevisionId:
+              retrieved.data.page.currentRevisionId ?? undefined,
+            body: parsed.plan.body,
+            title: parsed.plan.title,
+          }
+        )
+        if (updateResult.error) return { data: null, error: updateResult.error }
+        items.push({
+          path: 'plan.md',
+          kind: 'plan',
+          action: 'updated',
+          id: existingPlan.id,
+        })
+      }
+    } else {
+      items.push({
+        path: 'plan.md',
+        kind: 'plan',
+        action: 'unchanged',
+        id: existingPlan.id,
+      })
+    }
+  }
+
+  // Step 5: Issue & Run
+  // Run, Decision and Execution refs are unique per tenant, so they carry the Project.
+  const runSourceRef = `plan-import:${projectId}:${planSourceRef}`
+  const existingRun = await repository.retrieveProjectRunBySourceRef(
+    tenantId,
+    projectId,
+    runSourceRef
+  )
+  let issueId: string | null = null
+
+  if (input.issue) {
+    const resolved = await issuesService.retrieve(organizationId, input.issue)
+    if (resolved.error) return { data: null, error: resolved.error }
+    if (resolved.data.projectId !== projectId) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: { reason: 'The Issue belongs to another Project.' },
+        }),
+      }
+    }
+    issueId = resolved.data.id
+  } else if (existingRun) {
+    issueId = existingRun.issueId
+  } else if (!input.dryRun) {
+    const createIssueResult = await issuesService.create(organizationId, {
+      projectId,
+      title: parsed.plan.title,
+    })
+    if (createIssueResult.error) {
+      return { data: null, error: createIssueResult.error }
+    }
+    issueId = createIssueResult.data.id
+  }
+
+  let runId: string | null = null
+  if (existingRun) {
+    runId = existingRun.id
+  } else if (!input.dryRun && issueId) {
+    const createRunResult = await deliveryService.createRun(
+      organizationId,
+      issueId,
+      {
+        title: parsed.plan.title,
+        sourceRef: runSourceRef,
+        planId: planId ?? undefined,
+        executionPattern: 'orchestrated',
+      }
+    )
+    if (createRunResult.error) {
+      return { data: null, error: createRunResult.error }
+    }
+    runId = createRunResult.data.run.id
+  }
+
+  // Step 6: Phases
+  const phaseBriefs = parsed.briefs.filter(
+    (b) => b.letter === null && !b.isSharedRules
+  )
+  const phasesByNumber = new Map<number, string>()
+  let existingPhases: Array<{ id: string; number: number }> = []
+  if (planId) {
+    const listPhasesRes = await planPhasesService.listPhases(
+      organizationId,
+      projectId,
+      planId
+    )
+    if (listPhasesRes.error) return { data: null, error: listPhasesRes.error }
+    existingPhases = listPhasesRes.data
+  }
+
+  for (const pb of phaseBriefs) {
+    const existingPhase = existingPhases.find((p) => p.number === pb.number)
+    if (existingPhase) {
+      phasesByNumber.set(pb.number, existingPhase.id)
+      items.push({
+        path: pb.path,
+        kind: 'phase',
+        action: 'unchanged',
+        id: existingPhase.id,
+      })
+    } else {
+      const phaseTitle =
+        pb.title
+          .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
+          .trim() || pb.title
+      if (input.dryRun || !planId) {
+        items.push({
+          path: pb.path,
+          kind: 'phase',
+          action: 'created',
+          id: null,
+        })
+      } else {
+        const createPhaseRes = await planPhasesService.createPhase(
+          organizationId,
+          projectId,
+          planId,
+          { number: pb.number, title: phaseTitle }
+        )
+        if (createPhaseRes.error) {
+          return { data: null, error: createPhaseRes.error }
+        }
+        phasesByNumber.set(pb.number, createPhaseRes.data.id)
+        items.push({
+          path: pb.path,
+          kind: 'phase',
+          action: 'created',
+          id: createPhaseRes.data.id,
+        })
+      }
+    }
+  }
+
+  // Step 7: Briefs (2 passes)
+  const pass1 = parsed.briefs.filter(
+    (b) => b.letter === null || b.isSharedRules
+  )
+  const pass2 = parsed.briefs.filter(
+    (b) => b.letter !== null && !b.isSharedRules
+  )
+
+  let existingBriefs: SerializedBrief[] = []
+  if (runId) {
+    const listBriefsRes = await planService.listBriefs(organizationId, runId)
+    if (listBriefsRes.error) return { data: null, error: listBriefsRes.error }
+    existingBriefs = listBriefsRes.data
+  }
+  const existingBriefsByKey = new Map<string, (typeof existingBriefs)[number]>(
+    existingBriefs.map((b) => [b.key, b])
+  )
+  const allBriefsByKey = new Map<string, { id: string | null; key: string }>(
+    existingBriefs.map((b) => [b.key, b])
+  )
+  const unknownParent = (brief: {
+    key: string
+    path: string
+    parentKey: string | null
+  }) => {
+    problems.push({
+      path: brief.path,
+      message: `Brief ${brief.key} names parent ${brief.parentKey}, which is not in the folder.`,
+    })
+  }
+
+  for (const brief of [...pass1, ...pass2]) {
+    const existingBrief = existingBriefsByKey.get(brief.key)
+    if (!existingBrief) {
+      if (input.dryRun || !runId) {
+        allBriefsByKey.set(brief.key, { id: null, key: brief.key })
+        items.push({
+          path: brief.path,
+          kind: 'brief',
+          action: 'created',
+          id: null,
+        })
+      } else {
+        const phaseId = brief.isSharedRules
+          ? null
+          : (phasesByNumber.get(brief.number) ?? null)
+        const parentBriefId = brief.parentKey
+          ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
+          : null
+        if (brief.parentKey && !parentBriefId) unknownParent(brief)
+        const kind = brief.isSharedRules ? 'other' : 'implementation'
+        const createBriefRes = await planService.createBrief(
+          organizationId,
+          runId,
+          {
+            key: brief.key,
+            title: brief.title,
+            bodyMarkdown: brief.body,
+            phaseId,
+            size: brief.size,
+            parentBriefId,
+            parentSections: brief.parentSections,
+            scopePaths: brief.scopePaths,
+            forbiddenPaths: brief.forbiddenPaths,
+            kind,
+            status: 'ready',
+          }
+        )
+        if (createBriefRes.error) {
+          return { data: null, error: createBriefRes.error }
+        }
+        allBriefsByKey.set(brief.key, createBriefRes.data.brief)
+        items.push({
+          path: brief.path,
+          kind: 'brief',
+          action: 'created',
+          id: createBriefRes.data.brief.id,
+        })
+      }
+    } else {
+      const parentKnown = brief.parentKey
+        ? allBriefsByKey.has(brief.parentKey)
+        : true
+      const wantedParentId = brief.parentKey
+        ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
+        : null
+      if (!parentKnown) unknownParent(brief)
+      const differs =
+        existingBrief.bodyMarkdown !== brief.body ||
+        existingBrief.title !== brief.title ||
+        existingBrief.size !== (brief.size ?? null) ||
+        !sameList(existingBrief.scopePaths, brief.scopePaths) ||
+        !sameList(existingBrief.forbiddenPaths, brief.forbiddenPaths) ||
+        !sameList(existingBrief.parentSections, brief.parentSections ?? []) ||
+        // An unknown parent leaves the stored parent alone.
+        (parentKnown && existingBrief.parentBriefId !== wantedParentId)
+      if (differs) {
+        const executionCount = await repository.countBriefExecutions(
+          tenantId,
+          existingBrief.id
+        )
+        if (executionCount > 0) {
+          items.push({
+            path: brief.path,
+            kind: 'brief',
+            action: 'conflict',
+            id: existingBrief.id,
+            reason: 'The Brief has run; create a new Brief instead.',
+          })
+        } else if (input.dryRun) {
+          items.push({
+            path: brief.path,
+            kind: 'brief',
+            action: 'updated',
+            id: null,
+          })
+        } else {
+          const updateBriefRes = await planService.updateBrief(
+            organizationId,
+            existingBrief.id,
+            {
+              title: brief.title,
+              bodyMarkdown: brief.body,
+              size: brief.size,
+              ...(parentKnown ? { parentBriefId: wantedParentId } : {}),
+              parentSections: brief.parentSections,
+              scopePaths: brief.scopePaths,
+              forbiddenPaths: brief.forbiddenPaths,
+            }
+          )
+          if (updateBriefRes.error) {
+            return { data: null, error: updateBriefRes.error }
+          }
+          items.push({
+            path: brief.path,
+            kind: 'brief',
+            action: 'updated',
+            id: existingBrief.id,
+          })
+        }
+      } else {
+        items.push({
+          path: brief.path,
+          kind: 'brief',
+          action: 'unchanged',
+          id: existingBrief.id,
+        })
+      }
+    }
+  }
+
+  // Dependencies
+  if (!input.dryRun && runId) {
+    const existingDeps = await repository.listDependenciesByRun(tenantId, runId)
+    for (const brief of parsed.briefs) {
+      if (brief.dependsOn && brief.dependsOn.length > 0) {
+        const fromBrief = allBriefsByKey.get(brief.key)
+        if (fromBrief?.id) {
+          for (const depKey of brief.dependsOn) {
+            const toBrief = allBriefsByKey.get(depKey)
+            if (toBrief?.id) {
+              const alreadyExists = existingDeps.some(
+                (e) =>
+                  e.fromType === 'brief' &&
+                  e.fromId === fromBrief.id &&
+                  e.toType === 'brief' &&
+                  e.toId === toBrief.id
+              )
+              if (!alreadyExists) {
+                const dependencyRes = await planService.createDependency(
+                  organizationId,
+                  runId,
+                  {
+                    fromType: 'brief',
+                    fromId: fromBrief.id,
+                    toType: 'brief',
+                    toId: toBrief.id,
+                  }
+                )
+                if (dependencyRes.error) {
+                  return { data: null, error: dependencyRes.error }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Step 8: Decisions
+  const sortedDecisions = [...parsed.decisions].sort(
+    (a, b) => a.number - b.number
+  )
+  const decisionsByNumber = new Map<number, string>()
+
+  for (const d of sortedDecisions) {
+    const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.number).padStart(2, '0')}`
+    // A Plan that does not exist yet has no Decisions.
+    const existingDecision = planId
+      ? await repository.findPlanDecisionBySourceRef(
+          tenantId,
+          planId,
+          decisionSourceRef
+        )
+      : null
+
+    if (!existingDecision) {
+      if (input.dryRun || !planId) {
+        items.push({
+          path: d.path,
+          kind: 'decision',
+          action: 'created',
+          id: null,
+        })
+      } else {
+        const createDecRes = await phaseService.createScopedDecision(
+          organizationId,
+          { planId },
+          {
+            title: d.title,
+            decisionMarkdown: d.sections.decision || d.body,
+            rationaleMarkdown: d.sections.rationale || undefined,
+            contextMarkdown: d.sections.context || undefined,
+            consequencesMarkdown: d.sections.consequences || undefined,
+            verificationMarkdown: d.sections.verification || undefined,
+            status: d.status === 'superseded' ? 'accepted' : d.status,
+            provenance: 'imported',
+            sourceRef: decisionSourceRef,
+            number: d.number,
+          }
+        )
+        if (createDecRes.error) {
+          return { data: null, error: createDecRes.error }
+        }
+        decisionsByNumber.set(d.number, createDecRes.data.id)
+        items.push({
+          path: d.path,
+          kind: 'decision',
+          action: 'created',
+          id: createDecRes.data.id,
+        })
+      }
+    } else {
+      decisionsByNumber.set(d.number, existingDecision.id)
+      const incomingMarkdown = d.sections.decision || d.body
+      const differs = existingDecision.decisionMarkdown !== incomingMarkdown
+      if (differs) {
+        const isConflict =
+          input.lastImportedAt !== undefined &&
+          Number(existingDecision.updatedAt) > input.lastImportedAt
+        if (isConflict) {
+          items.push({
+            path: d.path,
+            kind: 'decision',
+            action: 'conflict',
+            id: existingDecision.id,
+            reason: 'Edited in 876 since the last import.',
+          })
+        } else if (input.dryRun) {
+          items.push({
+            path: d.path,
+            kind: 'decision',
+            action: 'updated',
+            id: null,
+          })
+        } else {
+          const updateDecRes = await planService.updateDecision(
+            organizationId,
+            existingDecision.id,
+            {
+              title: d.title,
+              decisionMarkdown: incomingMarkdown,
+              rationaleMarkdown: d.sections.rationale || undefined,
+              contextMarkdown: d.sections.context || undefined,
+              consequencesMarkdown: d.sections.consequences || undefined,
+              verificationMarkdown: d.sections.verification || undefined,
+            }
+          )
+          if (updateDecRes.error) {
+            return { data: null, error: updateDecRes.error }
+          }
+          items.push({
+            path: d.path,
+            kind: 'decision',
+            action: 'updated',
+            id: existingDecision.id,
+          })
+        }
+      } else {
+        items.push({
+          path: d.path,
+          kind: 'decision',
+          action: 'unchanged',
+          id: existingDecision.id,
+        })
+      }
+    }
+  }
+
+  // Supersedes
+  if (!input.dryRun) {
+    for (const d of sortedDecisions) {
+      if (d.supersedes !== null) {
+        const targetId = decisionsByNumber.get(d.supersedes)
+        const currentId = decisionsByNumber.get(d.number)
+        if (targetId && currentId) {
+          const targetDec = await repository.retrieveDecision(
+            tenantId,
+            targetId
+          )
+          if (targetDec && targetDec.supersededById !== currentId) {
+            const supersedeRes = await planService.updateDecision(
+              organizationId,
+              targetId,
+              { status: 'superseded', supersededById: currentId }
+            )
+            if (supersedeRes.error) {
+              return { data: null, error: supersedeRes.error }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Step 9: Reports
+  const pendingReviews: PendingReviews[] = []
+  const stageReviews = (report: ParsedReport, reason: string) => {
+    for (const review of report.reviews) {
+      items.push({
+        path: `${report.path}#review-${review.attempt}`,
+        kind: 'review',
+        action: 'staged',
+        id: null,
+        reason,
+      })
+    }
+  }
+  for (const report of parsed.reports) {
+    const brief = allBriefsByKey.get(report.briefKey)
+    if (!brief) {
+      items.push({
+        path: report.path,
+        kind: 'report',
+        action: 'staged',
+        id: null,
+        reason: `No Brief with key ${report.briefKey}.`,
+      })
+      stageReviews(report, `No Brief with key ${report.briefKey}.`)
+      continue
+    }
+
+    if (!report.worker) {
+      const existingReports = runId
+        ? await repository.listImportedReports(tenantId, { runId }, report.path)
+        : []
+      const existingReport = existingReports.find((r) =>
+        isReportOfPath(r.sourceRef, report.path)
+      )
+      if (existingReport) {
+        items.push({
+          path: report.path,
+          kind: 'report',
+          action: 'unchanged',
+          id: existingReport.id,
+        })
+        pendingReviews.push({ report, executionId: existingReport.executionId })
+      } else {
+        items.push({
+          path: report.path,
+          kind: 'report',
+          action: 'staged',
+          id: null,
+          reason:
+            'No worker recorded; attach it to the right execution in 876.',
+        })
+        stageReviews(
+          report,
+          'No worker recorded; attach it to the right execution in 876.'
+        )
+      }
+      continue
+    }
+
+    const execSourceRef = `report:${projectId}:${input.folder}/${report.path}#${report.attempt}`
+    const existingExec = runId
+      ? await repository.retrieveRunExecutionBySourceRef(
+          tenantId,
+          runId,
+          execSourceRef
+        )
+      : null
+    let executionId: string | null = null
+    const execStatus =
+      report.status === 'complete'
+        ? 'completed'
+        : report.status === 'blocked'
+          ? 'failed'
+          : 'running'
+
+    if (existingExec) {
+      executionId = existingExec.id
+      // A running import leaves the Execution queued or running.
+      const sameStatus =
+        execStatus === 'running'
+          ? existingExec.status === 'queued' ||
+            existingExec.status === 'running'
+          : existingExec.status === execStatus
+      if (sameStatus) {
+        items.push({
+          path: report.path,
+          kind: 'execution',
+          action: 'unchanged',
+          id: existingExec.id,
+        })
+      } else if (
+        (execStatus === 'running' &&
+          TERMINAL_EXECUTION_STATUSES.has(existingExec.status)) ||
+        (input.lastImportedAt !== undefined &&
+          Number(existingExec.updatedAt) > input.lastImportedAt)
+      ) {
+        items.push({
+          path: report.path,
+          kind: 'execution',
+          action: 'conflict',
+          id: existingExec.id,
+          reason: 'Changed in 876 since the last import.',
+        })
+        stageReviews(report, 'Changed in 876 since the last import.')
+        continue
+      } else if (input.dryRun) {
+        items.push({
+          path: report.path,
+          kind: 'execution',
+          action: 'updated',
+          id: null,
+        })
+      } else {
+        const updateExecRes = await executionService.updateExecution(
+          organizationId,
+          existingExec.id,
+          { status: execStatus }
+        )
+        if (updateExecRes.error) {
+          return { data: null, error: updateExecRes.error }
+        }
+        items.push({
+          path: report.path,
+          kind: 'execution',
+          action: 'updated',
+          id: existingExec.id,
+        })
+      }
+    } else if (input.dryRun || !runId) {
+      items.push({
+        path: report.path,
+        kind: 'execution',
+        action: 'created',
+        id: null,
+      })
+    } else {
+      const effort =
+        report.worker.effort === 'low' ||
+        report.worker.effort === 'medium' ||
+        report.worker.effort === 'high' ||
+        report.worker.effort === 'off'
+          ? report.worker.effort
+          : undefined
+      if (!brief.id) {
+        return {
+          data: null,
+          error: getError('projects/plan-import-invalid', {
+            params: { reason: `Brief ${report.briefKey} has no id.` },
+          }),
+        }
+      }
+      const createExecRes = await executionService.createExecution(
+        organizationId,
+        runId,
+        {
+          briefId: brief.id,
+          role: 'implementer',
+          harnessKey: report.worker.harness,
+          rawModelIdentifier: report.worker.model,
+          reasoningEffort: effort,
+          rawReasoningEffort: report.worker.effort ?? undefined,
+          sourceRef: execSourceRef,
+        },
+        {
+          // The identity comes from the report file, not from an observed session.
+          identitySources: {
+            harness: 'reported',
+            ...(report.worker.model ? { model: 'reported' } : {}),
+            ...(report.worker.effort ? { reasoningEffort: 'reported' } : {}),
+          },
+        }
+      )
+      if (createExecRes.error) {
+        return { data: null, error: createExecRes.error }
+      }
+      executionId = createExecRes.data.id
+      if (execStatus !== 'running') {
+        const finishRes = await executionService.updateExecution(
+          organizationId,
+          executionId,
+          { status: execStatus }
+        )
+        if (finishRes.error) return { data: null, error: finishRes.error }
+      }
+      items.push({
+        path: report.path,
+        kind: 'execution',
+        action: 'created',
+        id: executionId,
+      })
+    }
+
+    // Execution Report: a changed file adds a revision that supersedes the last one.
+    const reportStatus = report.status === 'complete' ? 'final' : 'partial'
+    const reportResult =
+      report.status === 'complete'
+        ? report.result === 'completed' ||
+          report.result === 'partial' ||
+          report.result === 'failed'
+          ? report.result
+          : 'completed'
+        : null
+    const reportSourceRef = `${report.path}#${contentHash(report.body, reportStatus, reportResult)}`
+    const importedReports = executionId
+      ? (
+          await repository.listImportedReports(
+            tenantId,
+            { executionId },
+            report.path
+          )
+        ).filter((r) => isReportOfPath(r.sourceRef, report.path))
+      : []
+    const latest = importedReports[0]
+    if (latest?.sourceRef === reportSourceRef) {
+      items.push({
+        path: report.path,
+        kind: 'report',
+        action: 'unchanged',
+        id: latest.id,
+      })
+    } else if (latest?.status === 'superseded') {
+      items.push({
+        path: report.path,
+        kind: 'report',
+        action: 'conflict',
+        id: latest.id,
+        reason: 'Superseded in 876 since the last import.',
+      })
+    } else if (input.dryRun || !executionId) {
+      items.push({
+        path: report.path,
+        kind: 'report',
+        action: latest ? 'updated' : 'created',
+        id: null,
+      })
+    } else {
+      const createReportRes = await reportService.createExecutionReport(
+        organizationId,
+        executionId,
+        {
+          bodyMarkdown: report.body,
+          title: 'Execution Report',
+          summary: report.result ?? '',
+          status: reportStatus,
+          result: reportResult,
+          sourceRef: reportSourceRef,
+          ...(latest ? { supersedesReportId: latest.id } : {}),
+        }
+      )
+      if (createReportRes.error) {
+        return { data: null, error: createReportRes.error }
+      }
+      items.push({
+        path: report.path,
+        kind: 'report',
+        action: latest ? 'updated' : 'created',
+        id: createReportRes.data.id,
+      })
+    }
+    pendingReviews.push({ report, executionId })
+  }
+
+  // Step 10: Reviews, after every Execution of the folder exists, so a review can name another report's Execution.
+  const runExecutions =
+    runId && pendingReviews.some((p) => p.report.reviews.length > 0)
+      ? await repository.listExecutionsByRun(tenantId, runId)
+      : []
+  for (const pending of pendingReviews) {
+    for (const review of pending.report.reviews) {
+      const result = await importReview({
+        organizationId,
+        folder: input.folder,
+        dryRun: input.dryRun === true,
+        report: pending.report,
+        executionId: pending.executionId,
+        review,
+        runExecutions,
+        items,
+        problems,
+      })
+      if (result?.error) return { data: null, error: result.error }
+    }
+  }
+
+  return {
+    data: {
+      planId,
+      runId,
+      issueId,
+      items,
+      problems,
+    },
+    error: null,
+  }
+}

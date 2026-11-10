@@ -214,6 +214,63 @@ describe('formatBrief', () => {
     expect(markdown.length).toBeLessThanOrEqual(MAX_IMPLEMENTATION_BRIEF_CHARS)
     expect(markdown).toContain('## Objective')
   })
+
+  it('renders the exact ## Correction block when correction is present and omits it when absent', () => {
+    const withoutCorrection = formatBrief(briefInput())
+    expect(withoutCorrection).not.toContain('## Correction')
+    expect(withoutCorrection).not.toContain(
+      'This is a correction of earlier work on this Brief.'
+    )
+
+    const withCorrection = formatBrief(
+      briefInput({
+        correction: {
+          taskId: 'tsk_corr_1',
+          description:
+            'Add the missing unit test in `sdk/src/delivery-brief.test.ts`.',
+          findings: [
+            {
+              id: 'fnd_1',
+              label: 'F01',
+              severity: 'major',
+              category: 'missing-test',
+              title: 'Correction block is not tested',
+              description:
+                'No unit test asserts the rendered correction block.',
+              requirement: 'Test 9 must assert the exact block with toBe.',
+              evidence: [
+                {
+                  kind: 'file',
+                  path: 'sdk/src/delivery-brief.test.ts',
+                  startLine: 215,
+                  endLine: 225,
+                },
+              ],
+            },
+          ],
+        },
+      })
+    )
+
+    const correctionSlice = withCorrection.slice(
+      withCorrection.indexOf('## Correction')
+    )
+    expect(correctionSlice).toBe(
+      [
+        '## Correction',
+        '',
+        "This is a correction of earlier work on this Brief. Fix only the findings below; the Brief's scope and rules are unchanged.",
+        '',
+        'F01 (major, missing-test): Correction block is not tested',
+        'No unit test asserts the rendered correction block.',
+        'Requirement: Test 9 must assert the exact block with toBe.',
+        'Evidence: sdk/src/delivery-brief.test.ts:215-225',
+        '',
+        'Add the missing unit test in `sdk/src/delivery-brief.test.ts`.',
+        'When done, report each finding as addressed with the check you ran.',
+      ].join('\n')
+    )
+  })
 })
 
 describe('formatRunHandoff', () => {

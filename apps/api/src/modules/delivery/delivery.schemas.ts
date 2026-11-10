@@ -787,6 +787,7 @@ export const createDecisionBodySchema = z.strictObject({
   verificationMarkdown: z.string().max(50000).optional(),
   provenance: z.enum(['native', 'imported']).optional(),
   sourceRef: z.string().trim().min(1).max(500).optional(),
+  number: z.number().int().positive().optional(),
   stepId: z.string().trim().min(1).nullable().optional(),
   planId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -1089,6 +1090,7 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   parent: briefAttemptParentSchema.optional(),
   continuationOfExecutionId: requiredText(200).nullish(),
   continuationNote: z.string().trim().max(2000).nullish(),
+  correction: requiredText(200).nullish(),
   identity: briefAttemptIdentitySchema.optional(),
 })
 

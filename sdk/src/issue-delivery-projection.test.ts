@@ -355,7 +355,7 @@ describe('deriveIssueDeliveryProjection', () => {
     }
   )
 
-  it('excludes system tasks from semantic progress and completion gates', () => {
+  it('excludes system tasks from semantic progress and completion gates while counting correction tasks', () => {
     const projection = deriveIssueDeliveryProjection(
       baseInput({
         pullRequests: [{ url: 'https://example.test/pr/1', state: 'merged' }],
@@ -363,11 +363,12 @@ describe('deriveIssueDeliveryProjection', () => {
           { status: 'pending', taskClass: 'system' },
           { status: 'completed', taskClass: 'system' },
           { status: 'completed', taskClass: 'work' },
+          { status: 'completed', taskClass: 'correction' },
         ],
       })
     )
     expect(projection.evidence.semanticTasksPending).toBe(0)
-    expect(projection.evidence.semanticTasksCompleted).toBe(1)
+    expect(projection.evidence.semanticTasksCompleted).toBe(2)
     expect(projection.deliveryState).toBe('completed-evidence')
   })
 

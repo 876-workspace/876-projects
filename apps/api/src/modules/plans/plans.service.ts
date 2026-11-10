@@ -267,13 +267,15 @@ export function create<T extends CreatePlanInput>(
   organizationId: string,
   projectRef: string,
   input: T,
-  captureId?: string
+  captureId?: string,
+  sourceRef?: string
 ): Promise<ServiceResult<T extends { dryRun: true } ? PlanDryRun : Plan>>
 export async function create(
   organizationId: string,
   projectRef: string,
   input: CreatePlanInput,
-  captureId?: string
+  captureId?: string,
+  sourceRef?: string
 ) {
   const body = planCreateSchema.parse(input)
   const resolved = await scope(organizationId, projectRef)
@@ -327,7 +329,8 @@ export async function create(
         content.data.format === 'richdoc' ? content.data.doc.version : null,
     },
     timestamp(),
-    captureId
+    captureId,
+    sourceRef ?? null
   )
   if (result.error) {
     const error = getError('projects/invalid-request', {

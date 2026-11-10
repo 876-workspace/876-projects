@@ -1,4 +1,19 @@
 import { parse as parseYaml } from 'yaml'
+import {
+  mapReviewVerdict,
+  parseOrchestratorReviews,
+  type ParsedCorrection,
+  type ParsedFinding,
+  type ParsedReview,
+} from './planning-folder-review.js'
+
+export {
+  mapReviewVerdict,
+  parseOrchestratorReviews,
+  type ParsedCorrection,
+  type ParsedFinding,
+  type ParsedReview,
+}
 
 export type FolderFile = { path: string; content: string }
 
@@ -51,6 +66,7 @@ export type ParsedReport = {
   started: string | null
   ended: string | null
   body: string
+  reviews: ParsedReview[]
 }
 
 export type ParsedFolder = {
@@ -396,6 +412,7 @@ export function parsePlanningFolder(
           started,
           ended,
           body,
+          reviews: parseOrchestratorReviews(body),
         })
       }
       continue
@@ -469,4 +486,45 @@ export function parsePlanningFolder(
     manifest,
     problems,
   }
+}
+
+/** The folder name for an import whose files were passed without one: a slug of the plan's heading. */
+export function planFolderName(files: readonly FolderFile[]): string {
+  const plan = files.find((file) => file.path === 'plan.md')
+  const heading = plan?.content.match(/^#\s+(.+)$/m)?.[1] ?? ''
+  const slug = heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  return slug || 'import'
+}
+
+/** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
+export function formatPlanImportSummary(
+  folder: string,
+  items: readonly { path: string; action: string; reason?: string }[],
+  problems: readonly { path: string; message: string }[] = []
+): string {
+  const count = (action: string) =>
+    items.filter((item) => item.action === action).length
+  const lines = [
+    `Imported ${folder}: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('staged')} staged, ${count('conflict')} conflicts.`,
+  ]
+  for (const item of items) {
+    if (item.action === 'conflict') {
+      lines.push(`conflict: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  for (const item of items) {
+    if (item.action === 'staged') {
+      lines.push(`staged: ${item.path}: ${item.reason ?? ''}`)
+    }
+  }
+  // TODO(guidance): the line format for parser problems is not in runtime-text.md section 7.
+  for (const problem of problems) {
+    lines.push(`problem: ${problem.path}: ${problem.message}`)
+  }
+  return lines.join('\n')
 }

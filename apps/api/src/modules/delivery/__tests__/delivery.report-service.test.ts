@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     retrieveRun: vi.fn(),
   },
   tenant: vi.fn(),
+  scan: vi.fn(),
   admission: {
     requireExecutionAdmission: vi.fn(),
     deriveExecutionAdmission: vi.fn(),
@@ -27,6 +28,8 @@ vi.mock('../delivery.report-repository.js', () => mocks.reports)
 vi.mock('../delivery.repository.js', () => mocks.delivery)
 vi.mock('../delivery.admission.service.js', () => mocks.admission)
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
+vi.mock('../../reviews/index.js', () => ({ runMachineScan: mocks.scan }))
+vi.mock('../delivery.attribution.js', () => ({ getAttribution: vi.fn() }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
 const service = await import('../delivery.report-service.js')
@@ -360,6 +363,16 @@ describe('execution report domain', () => {
       ).error?.code
     ).toBe('projects/execution-report-final')
     expect(store.update).toHaveBeenCalledOnce()
+  })
+
+  it('runs the machine scan after finalizing and still returns the report when it throws', async () => {
+    rows.push(report())
+    mocks.scan.mockRejectedValueOnce(new Error('scan failed'))
+    const result = await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
+      result: 'completed',
+    })
+    expect(mocks.scan).toHaveBeenCalledWith('org_1', 'agex_1')
+    expect(result.data).toMatchObject({ status: 'final' })
   })
 
   it('does not finalize superseded historical reports', async () => {

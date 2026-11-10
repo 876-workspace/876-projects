@@ -372,6 +372,26 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.listProjectDecisions
   )
+  router.post(
+    '/delivery/executions/:executionId/usage',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordUsage
+  )
+  router.post(
+    '/delivery/limit-snapshots',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordLimitSnapshots
+  )
+  router.get(
+    '/delivery/usage/summary',
+    [requireInternalKey, requireModules('delivery')],
+    controller.usageSummary
+  )
+  router.post(
+    '/delivery/projects/:projectId/plan-imports',
+    [requireInternalKey, requireModules('delivery')],
+    controller.importPlan
+  )
   router.get(
     '/delivery/decisions/:decisionId',
     [requireInternalKey, requireModules('delivery')],

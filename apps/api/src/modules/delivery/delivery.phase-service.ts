@@ -150,6 +150,10 @@ export async function createScopedDecision(
     id: generateId('decision'),
     tenantId,
     projectId: owner.projectId,
+    number:
+      body.provenance === 'imported'
+        ? (body as { number?: number }).number
+        : undefined,
     runId: null,
     planId: resolved.data.planId,
     phaseId: resolved.data.phaseId,

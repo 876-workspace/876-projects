@@ -11,6 +11,7 @@ import { createProjectCollaboratorsResource } from './resources/project-collabor
 import { createDocsTeamspacesResource } from './resources/docs-teamspaces.js'
 import { createGuidanceResource } from './resources/guidance.js'
 import { createPreferencesResource } from './resources/preferences.js'
+import { createReviewsResource } from './resources/reviews.js'
 import { createCodeResource } from './resources/code.js'
 import { createExternalWorkItemsResource } from './resources/external-work-items.js'
 import { createSoftwareResource } from './resources/software.js'
@@ -90,6 +91,7 @@ export function createProjectsClient(options: ClientOptions) {
     modules: createModulesResource(runtime),
     guidance: createGuidanceResource(runtime),
     preferences: createPreferencesResource(runtime),
+    reviews: createReviewsResource(runtime),
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
     projectDependencies: createProjectDependenciesResource(runtime),

@@ -11,6 +11,8 @@ export const EXECUTION_NOTICE_KINDS = [
   'scope.violation',
   'route.suspended',
   'route.restored',
+  'policy.model-denied',
+  'usage.budget-warning',
 ] as const
 
 export const executionNoticeKindSchema = z.enum(EXECUTION_NOTICE_KINDS)

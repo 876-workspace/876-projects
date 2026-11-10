@@ -10,6 +10,13 @@ describe('DAEMON_ENDPOINTS', () => {
     expect(DAEMON_ENDPOINTS.changes('agex/special:123')).toBe(
       '/delivery/executions/agex%2Fspecial%3A123/changes'
     )
+    expect(DAEMON_ENDPOINTS.usage('agex_123')).toBe(
+      '/delivery/executions/agex_123/usage'
+    )
+    expect(DAEMON_ENDPOINTS.usage('agex/special:123')).toBe(
+      '/delivery/executions/agex%2Fspecial%3A123/usage'
+    )
+    expect(DAEMON_ENDPOINTS.limits()).toBe('/delivery/limit-snapshots')
   })
 
   it('preserves existing endpoints', () => {

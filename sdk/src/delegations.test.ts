@@ -254,6 +254,27 @@ describe('toDelegationStatus', () => {
     expect(cancelled.workState).toBe('done')
     expect(cancelled.latestTerminalStatus).toBe('cancelled')
   })
+
+  it('extracts goal from runtime binding metadata', () => {
+    const withGoal = toDelegationStatus(
+      {
+        id: 'exec_codex',
+        runId: 'run_1',
+        briefId: 'brief_1',
+        status: 'completed',
+      },
+      {
+        authority: 'projects',
+        provider: '876-daemon',
+        runtimeStatus: 'exited',
+        harness: 'codex',
+        metadata: { goal: 'created' },
+      },
+      [],
+      []
+    )
+    expect(withGoal.goal).toBe('created')
+  })
 })
 
 describe('createDelegationInputSchema', () => {

@@ -253,3 +253,7 @@ notices:` with at most five lines and a `(+n more: call delegation_status)` line
 
 Implementation: `mcp/src/notice-appender.ts`, `cli/src/integration/hook-notices.ts`,
 `cli/src/daemon/notices.ts`.
+
+## Reviews, findings and corrections
+
+Record a review with `execution_review_submit`; update findings with `finding_update`; create a correction with `correction_create`. Recording a review never launches anything. `review_quality`, `review_unreviewed` and `review_patterns` are read tools. Patterns group confirmed or probable implementation findings by category and model family (at least 3 findings in 2 Briefs); the guidance suggestion appears only where model guidance is on (Cloud) and is published by a person. See [execution reviews](../architecture/execution-reviews.md).

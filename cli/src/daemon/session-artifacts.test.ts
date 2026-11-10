@@ -158,13 +158,58 @@ describe('session artifacts', () => {
     })
   })
 
-  it('finds Codex transcripts by session id', async () => {
+  it('finds Codex transcripts by session id and records goal state in metadata', async () => {
     const dir = join(home, '.codex/sessions/2026/11/09')
     await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'rollout-2026-11-09T00-00-00-cx9.jsonl'), '{}\n')
+    await writeFile(
+      join(dir, 'rollout-2026-11-09T00-00-00-cx9.jsonl'),
+      `${JSON.stringify({
+        type: 'response_item',
+        payload: { type: 'custom_tool_call', name: 'create_goal' },
+      })}\n`
+    )
     expect(await findTranscript(home, 'codex', 'cx9')).toBe(
       join(dir, 'rollout-2026-11-09T00-00-00-cx9.jsonl')
     )
+    const run = createSessionArtifacts({ homeDir: home, api: () => null })
+    const asked = { ...entry, launch: { command: [], goalRequested: true } }
+    expect(
+      await run({ ...asked, nativeRef: 'codex:cx9' } as never, session)
+    ).toMatchObject({
+      goal: 'created',
+      transcriptPath: join(dir, 'rollout-2026-11-09T00-00-00-cx9.jsonl'),
+    })
+    expect(
+      await run({ ...asked, nativeRef: 'codex:missing_id' } as never, session)
+    ).toMatchObject({
+      goal: 'unknown',
+    })
+  })
+
+  it('records no goal state for a Codex worker that was not asked for a goal', async () => {
+    const dir = join(home, '.codex/sessions/2026/11/09')
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, 'rollout-2026-11-09T00-00-00-cx10.jsonl'),
+      `${JSON.stringify({ type: 'event_msg', payload: { type: 'user_message' } })}\n`
+    )
+    const run = createSessionArtifacts({ homeDir: home, api: () => null })
+    const metadata = await run(
+      { ...entry, nativeRef: 'codex:cx10' } as never,
+      session
+    )
+    expect(metadata).toHaveProperty('transcriptPath')
+    expect(metadata).not.toHaveProperty('goal')
+    expect(
+      await run(
+        {
+          ...entry,
+          nativeRef: 'codex:cx10',
+          launch: { command: [], goalRequested: true },
+        } as never,
+        session
+      )
+    ).toMatchObject({ goal: 'missing' })
   })
 })
 

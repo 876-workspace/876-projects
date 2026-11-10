@@ -11,9 +11,12 @@ import { registerCodeTools } from './code-tools.js'
 import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
 import { registerPreferenceTools } from './preference-tools.js'
+import { registerReviewTools } from './review-tools.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
+import { registerPlanImportTools } from './plan-import-tools.js'
+import { registerUsageTools } from './usage-tools.js'
 import { registerGoalWriteTools } from './goal-tools.js'
 import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
 import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools.js'
@@ -366,6 +369,8 @@ export function registerProjectTools(
   registerCodeTools(server, client, config)
   registerReconciliationCandidateTools(server, client, config)
   registerPlanningTools(server, client, config)
+  registerPlanImportTools(server, client, config)
+  registerUsageTools(server, client, config)
   registerGoalWriteTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerCoordinationTools(server, client, config)
@@ -1839,4 +1844,6 @@ export function registerProjectTools(
       handleCodeAttributionGet(client, config, args)
     )
   )
+
+  registerReviewTools(server, client, config)
 }

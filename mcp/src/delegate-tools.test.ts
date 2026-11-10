@@ -337,6 +337,8 @@ describe('MCP delegate tools', () => {
             status: 'completed',
             workState: 'done',
             profile: 'codex-mini',
+            harness: 'codex',
+            goal: 'created',
             summary: 'Finished report',
             reportId: 'rpt_99',
             reportStatus: 'final',
@@ -388,6 +390,8 @@ describe('MCP delegate tools', () => {
             status: 'completed',
             workState: 'done',
             profile: 'claude-sonnet',
+            harness: 'claude-code',
+            goal: 'created',
             summary: 'Accepted work',
             accepted: true,
             reportId: 'rpt_ok',
@@ -444,10 +448,7 @@ describe('MCP delegate tools', () => {
       )
 
       expect(content.text).toContain(
-        'agex_child_2  completed  codex-mini  Brief brief_2  -  Finished report'
-      )
-      expect(content.text).toContain(
-        'report: rpt_99 (final)   review: not reviewed   next: review report'
+        'agex_child_2  completed  codex-mini  Brief brief_2  -  Finished report\n  report: rpt_99 (final)   review: not reviewed   next: review report\ngoal: created'
       )
 
       expect(content.text).toContain(
@@ -465,6 +466,7 @@ describe('MCP delegate tools', () => {
       expect(content.text).toContain(
         'report: rpt_ok (final)   review: accepted   next: none'
       )
+      expect(content.text.match(/goal: created/g)).toHaveLength(1)
     } finally {
       await client.close()
       await server.close()

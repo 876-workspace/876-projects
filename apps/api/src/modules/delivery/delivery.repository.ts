@@ -1,15 +1,14 @@
+import { getError } from '../../http/errors.js'
 import { resolvePlanById } from '../plans/index.js'
 import { getLogger } from '../../platform/logger.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
+import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
-import {
-  hasBoundExecutionIdentityChange,
-  type ExecutionUsageInput,
-} from '@876/projects/ai-execution-runtime'
+import { hasBoundExecutionIdentityChange } from '@876/projects/ai-execution-runtime'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
@@ -18,6 +17,7 @@ import { deliveryEventData } from './delivery.event-repository.js'
 import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
+  TERMINAL_EXECUTION_STATUS_LIST,
 } from './delivery.lifecycle.js'
 import {
   createIssueTransaction,
@@ -893,6 +893,81 @@ export async function findPlanByKey(
   })
 }
 
+export async function findPlanBySourceRef(
+  tenantId: string,
+  projectId: string,
+  sourceRef: string
+) {
+  return prisma.plan.findFirst({
+    where: { tenantId, projectId, sourceRef },
+  })
+}
+
+export async function retrieveProjectInTenant(
+  tenantId: string,
+  projectId: string
+) {
+  return prisma.project.findFirst({
+    where: { id: projectId, tenantId },
+    select: { id: true },
+  })
+}
+
+/** Imported Run, scoped to the project that owns it. */
+export async function retrieveProjectRunBySourceRef(
+  tenantId: string,
+  projectId: string,
+  sourceRef: string
+): Promise<RunRow | null> {
+  const row = await prisma.run.findFirst({
+    where: { tenantId, projectId, sourceRef },
+  })
+  return row as RunRow | null
+}
+
+/** Imported Decision, scoped to the Plan that owns it. */
+export async function findPlanDecisionBySourceRef(
+  tenantId: string,
+  planId: string,
+  sourceRef: string
+): Promise<DecisionRow | null> {
+  const row = await prisma.decision.findFirst({
+    where: { tenantId, planId, sourceRef },
+    include: { plan: { select: { key: true } } },
+  })
+  return row as DecisionRow | null
+}
+
+/** Imported Execution, scoped to the Run that owns it. */
+export async function retrieveRunExecutionBySourceRef(
+  tenantId: string,
+  runId: string,
+  sourceRef: string
+): Promise<ExecutionRow | null> {
+  const row = await prisma.execution.findFirst({
+    where: { tenantId, runId, sourceRef },
+  })
+  return row as ExecutionRow | null
+}
+
+/** Reports an import wrote for one source path, newest first. */
+export async function listImportedReports(
+  tenantId: string,
+  filter: { executionId: string } | { runId: string },
+  sourceRefPrefix: string
+) {
+  return prisma.executionReport.findMany({
+    where: {
+      tenantId,
+      sourceRef: { startsWith: sourceRefPrefix },
+      ...('executionId' in filter
+        ? { executionId: filter.executionId }
+        : { execution: { runId: filter.runId } }),
+    },
+    orderBy: { sequence: 'desc' },
+  })
+}
+
 export async function applyWorkflowBriefs(
   tenantId: string,
   runId: string,
@@ -983,14 +1058,21 @@ export async function updateBrief(
     size?: string | null
     parentBriefId?: string | null
     parentSections?: string[]
+    snapshot?: Prisma.InputJsonValue | null
     issuedAt?: bigint | null
     closedAt?: bigint | null
     updatedAt: bigint
   }
 ): Promise<BriefRow> {
+  const { snapshot, ...rest } = params
   const row = await prisma.brief.update({
     where: { id },
-    data: params,
+    data: {
+      ...rest,
+      ...(snapshot === undefined
+        ? {}
+        : { snapshot: snapshot ?? Prisma.DbNull }),
+    },
     include: { _count: { select: { successors: true, executions: true } } },
   })
   return row as BriefRow
@@ -1118,6 +1200,7 @@ export async function createDecision(params: {
   decidedByExecutionId?: string | null
   provenance?: string
   sourceRef?: string | null
+  number?: number | null
   revisionAuthor: { userId: string | null; executionId: string | null }
   createdAt: bigint
   updatedAt: bigint
@@ -1138,18 +1221,40 @@ export async function createDecision(params: {
               projectId: params.projectId,
               planId: null,
             }
-        const aggregate = await tx.decision.aggregate({
-          where: whereClause,
-          _max: { number: true },
-        })
-        const nextNumber = (aggregate._max.number ?? 0) + 1
+        let chosenNumber: number
+        if (
+          params.provenance === 'imported' &&
+          params.number !== undefined &&
+          params.number !== null
+        ) {
+          const existingWithNumber = await tx.decision.findFirst({
+            where: { ...whereClause, number: params.number },
+          })
+          if (
+            existingWithNumber &&
+            existingWithNumber.sourceRef !== params.sourceRef
+          ) {
+            throw getError('projects/plan-import-invalid', {
+              params: {
+                reason: `Decision D${String(params.number).padStart(2, '0')} already exists with another source.`,
+              },
+            })
+          }
+          chosenNumber = params.number
+        } else {
+          const aggregate = await tx.decision.aggregate({
+            where: whereClause,
+            _max: { number: true },
+          })
+          chosenNumber = (aggregate._max.number ?? 0) + 1
+        }
 
         const row = await tx.decision.create({
           data: {
             id: params.id,
             tenantId: params.tenantId,
             projectId: params.projectId,
-            number: nextNumber,
+            number: chosenNumber,
             runId: params.runId,
             planId: params.planId ?? null,
             phaseId: params.phaseId ?? null,
@@ -2231,6 +2336,7 @@ export async function createExecution(
     assignedIssueId?: string | null
     stepId: string | null
     briefId: string | null
+    briefSnapshot?: Prisma.InputJsonValue | null
     parentExecutionId: string | null
     delegationDepth: number
     sourceRef: string | null
@@ -2259,6 +2365,8 @@ export async function createExecution(
     harnessOrgKey?: string | null
     controllerHarnessKey?: string | null
     runtimeConfiguration?: Prisma.InputJsonValue
+    /** Where each identity field came from, for Executions created outside a live session. */
+    identitySources?: Prisma.InputJsonValue
     status: string
     startedAt: bigint | null
     createdAt: bigint
@@ -2291,7 +2399,12 @@ export async function createExecution(
     params.runId,
     async (tx, run) => {
       if (isTerminalRunStatus(run.status)) return null
-      const { event, launchProvenance, exclusiveTask, ...data } = params
+      const { event, launchProvenance, exclusiveTask, briefSnapshot, ...rest } =
+        params
+      const data = {
+        ...rest,
+        briefSnapshot: briefSnapshot ?? Prisma.DbNull,
+      }
       if (
         data.taskId &&
         !(await resolveWorkerTask(
@@ -2419,6 +2532,18 @@ export async function supersedeRootExecutionForAttempt(params: {
   })
 }
 
+export async function updateExecutionSnapshot(
+  tenantId: string,
+  id: string,
+  briefSnapshot: Prisma.InputJsonValue | null
+): Promise<ExecutionRow> {
+  const row = await prisma.execution.update({
+    where: { id, tenantId },
+    data: { briefSnapshot: briefSnapshot ?? Prisma.DbNull },
+  })
+  return row as ExecutionRow
+}
+
 export type ExecutionUpdate = {
   modelProviderKey?: string | null
   gatewayProviderKey?: string | null
@@ -2450,43 +2575,37 @@ export type ExecutionUpdate = {
   updatedAt: bigint
 }
 
-export async function upsertExecutionUsage(
-  params: ExecutionUsageInput & {
-    id: string
-    tenantId: string
-    executionId: string
-    createdAt: bigint
-    updatedAt: bigint
-  }
-): Promise<void> {
-  const { id, createdAt, metadata: rawMetadata, ...update } = params
-  const metadata = rawMetadata as Prisma.InputJsonValue | undefined
+export async function upsertExecutionUsage(params: {
+  id: string
+  tenantId: string
+  executionId: string
+  inputTokens: number
+  cachedInputTokens: number
+  outputTokens: number
+  reasoningTokens: number
+  cacheWrites: number
+  requestCount: number
+  durationMs?: number
+  reportedCost: Prisma.Decimal | null
+  reportedCurrency?: string
+  calculatedCost: Prisma.Decimal | null
+  calculatedCurrency: string | null
+  pricingId: string | null
+  metadata: Prisma.InputJsonValue
+  createdAt: bigint
+  updatedAt: bigint
+}): Promise<void> {
+  const { id, createdAt, ...update } = params
   await prisma.executionUsage.upsert({
     where: { executionId: params.executionId },
     create: {
-      id,
-      tenantId: params.tenantId,
-      executionId: params.executionId,
-      inputTokens: params.inputTokens ?? null,
-      cachedInputTokens: params.cachedInputTokens ?? null,
-      outputTokens: params.outputTokens ?? null,
-      reasoningTokens: params.reasoningTokens ?? null,
-      cacheWrites: params.cacheWrites,
-      cacheReads: params.cacheReads,
-      requestCount: params.requestCount,
-      metadata,
-      durationMs: params.durationMs ?? null,
-      reportedCost: params.reportedCost ?? null,
-      reportedCurrency: params.reportedCurrency ?? null,
-      createdAt,
-      updatedAt: params.updatedAt,
-    },
-    update: {
       ...update,
-      metadata,
-      executionId: params.executionId,
-      updatedAt: params.updatedAt,
+      id,
+      reportedCurrency: params.reportedCurrency ?? null,
+      durationMs: params.durationMs ?? null,
+      createdAt,
     },
+    update,
   })
 }
 
@@ -3132,10 +3251,22 @@ export async function createManagedDelegation(params: {
     metadata: Prisma.InputJsonObject | null
     runtimeUpdatedAt: bigint
   }
+  /** Counted again inside the transaction, so parallel delegations cannot pass the limit together. */
+  maxOpenChildren: number
   eventId: string
 }): Promise<DelegationSnapshotRow | null> {
   return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
+
+    const openChildren = await tx.execution.count({
+      where: {
+        tenantId: params.tenantId,
+        parentExecutionId: params.execution.parentExecutionId,
+        status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
+      },
+    })
+    if (openChildren >= params.maxOpenChildren)
+      throw new OpenChildLimitReachedError()
 
     if (params.newBrief) {
       const position = await tx.brief.count({
@@ -3510,15 +3641,30 @@ export async function markExecutionNoticesSeen(params: {
   return { seen: matchingIds, count: matchingIds.length }
 }
 
+export async function countOpenChildren(
+  tenantId: string,
+  parentExecutionId: string
+): Promise<number> {
+  return prisma.execution.count({
+    where: {
+      tenantId,
+      parentExecutionId,
+      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
+    },
+  })
+}
+
 export async function findOpenParentExecutionIds(params: {
   tenantId: string
   sinceCreatedAt: bigint
   limit?: number
+  projectId?: string
 }): Promise<string[]> {
   const openParents = await prisma.execution.findMany({
     where: {
       tenantId: params.tenantId,
       finishedAt: null,
+      ...(params.projectId ? { run: { projectId: params.projectId } } : {}),
       children: {
         some: {
           tenantId: params.tenantId,

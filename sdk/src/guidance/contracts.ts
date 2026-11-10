@@ -988,6 +988,27 @@ function headings(markdown: string): Heading[] {
   })
 }
 
+export function extractSections(
+  markdown: string,
+  headingNames: readonly string[]
+): { heading: string; text: string | null }[] {
+  const found = headings(markdown)
+  const lines = markdown.split('\n')
+  return headingNames.map((heading) => {
+    const target = normalize(heading)
+    const matched = found.find((h) => h.title === target)
+    if (!matched) return { heading, text: null }
+    const next = found.find(
+      (h) => h.line > matched.line && h.level <= matched.level
+    )
+    const text = lines
+      .slice(matched.line + 1, next ? next.line : lines.length)
+      .join('\n')
+      .trim()
+    return { heading, text }
+  })
+}
+
 function matches(section: ContractSection, title: string) {
   return [section.heading, ...section.synonyms]
     .map(normalize)

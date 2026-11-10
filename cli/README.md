@@ -17,6 +17,8 @@ eight76 mcp ensure codex
 eight76 resume <executionId> [--print]
 eight76 t3 connect --url <environment url> --pairing-code <code>
 eight76 guidance import-repo --project <id|key> [--repo <path>]
+eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]
+eight76 plans export <planId> <folder> --project <id|key> [--force]
 ```
 
 `connect` is the one-step setup: it discovers the authorization server at
@@ -232,6 +234,13 @@ Archives the repository's `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, and `.agents/ru
 `eight76 commits record [<sha>] --run <runId>`
 
 Records the files a commit touched, so 876 can show which agent changed them.
+
+## Planning folders
+
+`eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]`
+`eight76 plans export <planId> <folder> --project <id|key> [--force]`
+
+Import a planning folder into 876 as a Plan with phases, Briefs, Decisions, and Execution Reports. Write a Plan and its Briefs, Decisions, and manifest back to a planning folder.
 
 ## Supported harnesses
 

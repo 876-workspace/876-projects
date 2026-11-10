@@ -7,6 +7,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import { emitDeliveryEvent, resolveEventActor } from './delivery.event-write.js'
+import { takeBriefSnapshot } from './delivery.brief-snapshot.js'
 import * as repository from './delivery.repository.js'
 import {
   syncDecisionMentions,
@@ -575,7 +576,16 @@ export async function createBrief(
       executionId: body.executionId ?? null,
     }
   )
-  return { data: { ...serializeBrief(row), warnings }, error: null }
+  const snapshot = await takeBriefSnapshot(
+    organizationId,
+    tenantId,
+    { id: row.id, phaseId: row.phaseId ?? null },
+    run.data.projectId
+  )
+  const updatedRow = snapshot
+    ? await repository.updateBrief(row.id, { snapshot, updatedAt: timestamp })
+    : row
+  return { data: { ...serializeBrief(updatedRow), warnings }, error: null }
 }
 
 export async function retrieveBrief(
@@ -748,7 +758,26 @@ export async function updateBrief(
       }
     )
   }
-  return { data: { ...serializeBrief(row), warnings }, error: null }
+  let finalRow = row
+  const executionCount = await repository.countBriefExecutions(
+    tenantId,
+    existing.id
+  )
+  if (executionCount === 0) {
+    const snapshot = await takeBriefSnapshot(
+      organizationId,
+      tenantId,
+      { id: row.id, phaseId: row.phaseId ?? null },
+      run.data.projectId
+    )
+    if (snapshot) {
+      finalRow = await repository.updateBrief(row.id, {
+        snapshot,
+        updatedAt: now(),
+      })
+    }
+  }
+  return { data: { ...serializeBrief(finalRow), warnings }, error: null }
 }
 
 export async function deleteBrief(

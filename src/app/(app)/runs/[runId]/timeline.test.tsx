@@ -31,7 +31,7 @@ const report = executionReportSummarySchema.parse({
 
 describe('Run brief timeline', () => {
   it('orders briefs and renders kind, execution attribution, reports and source counts', () => {
-    render(<RunBriefTimeline briefs={[{ ...brief, id: 'implementation', title: 'Implement the contract', kind: 'implementation', position: 1 }, brief]} executions={[execution]} reports={[report]} canPromote />)
+    render(<RunBriefTimeline briefs={[{ ...brief, id: 'implementation', title: 'Implement the contract', kind: 'implementation', position: 1 }, brief]} executions={[execution]} reports={[report]} reviews={[]} findings={[]} tasks={[]} canPromote />)
     const list = screen.getByRole('list', { name: 'Brief timeline' })
     const entries = within(list).getAllByRole('listitem')
     expect(entries[0]).toHaveTextContent('Research the contract')
@@ -44,7 +44,7 @@ describe('Run brief timeline', () => {
     expect(screen.getByRole('button', { name: 'Promote to Docs' })).toBeInTheDocument()
   })
   it('shows unsourced reports without offering promotion to read-only viewers', () => {
-    render(<RunBriefTimeline briefs={[brief]} executions={[execution]} reports={[{ ...report, sourcing: 'unsourced', verifiedSourceCount: 0, unverifiedSourceCount: 0 }]} />)
+    render(<RunBriefTimeline briefs={[brief]} executions={[execution]} reviews={[]} findings={[]} tasks={[]} reports={[{ ...report, sourcing: 'unsourced', verifiedSourceCount: 0, unverifiedSourceCount: 0 }]} />)
     expect(screen.getByText(/0 verified · 0 unverified · unsourced/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Promote to Docs' })).not.toBeInTheDocument()
   })

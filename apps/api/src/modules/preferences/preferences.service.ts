@@ -14,7 +14,7 @@ import { preferenceDefinitionsWithExtensions } from '../../extensions/preference
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
-import { bumpGuidanceVersion } from '../guidance/guidance.repository.js'
+import { bumpGuidanceVersion } from '../guidance/index.js'
 import { providers } from '../../providers/index.js'
 import * as repository from './preferences.repository.js'
 
