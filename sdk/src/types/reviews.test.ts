@@ -98,6 +98,7 @@ describe('reviews SDK contracts', () => {
       reviewId: 'exrev_1',
       executionId: 'agex_1',
       position: 0,
+      label: 'F01',
       title: 'Missing edge cases',
       category: 'missing-test',
       severity: 'minor',

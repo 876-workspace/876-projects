@@ -3,7 +3,6 @@ import Link from 'next/link'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { projects } from '@/lib/clients/projects'
 import { FindingContextProvider } from './finding-context'
-import { findingLabel } from './review-labels'
 
 /**
  * Wraps a report body so `[[finding:F01]]` resolves inside its Execution, and
@@ -57,9 +56,7 @@ export async function ReportReviewContext({
         {corrected.length > 0 ? (
           <p className="text-small">
             Findings addressed:{' '}
-            {corrected
-              .map((f) => `${findingLabel(f.position)} ${f.title}`)
-              .join(', ')}
+            {corrected.map((f) => `${f.label} ${f.title}`).join(', ')}
           </p>
         ) : null}
         {sourceId ? (

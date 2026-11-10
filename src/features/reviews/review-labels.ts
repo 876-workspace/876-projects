@@ -5,11 +5,6 @@ import type {
   ReviewVerdict,
 } from '@876/projects/reviews'
 
-/** `F01` for the first finding of a review: position is zero-based. */
-export function findingLabel(position: number): string {
-  return `F${String(position + 1).padStart(2, '0')}`
-}
-
 export const VERDICT_LABEL: Record<ReviewVerdict, string> = {
   accepted: 'Accepted',
   changes_requested: 'Changes requested',

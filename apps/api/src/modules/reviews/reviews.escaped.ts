@@ -13,12 +13,14 @@ import type {
 } from '@876/projects/reviews'
 import * as repository from './reviews.repository.js'
 import { hasSecret, secretFieldError } from './reviews.secrets.js'
-import { ESCAPED_SOURCE_PREFIX } from './reviews.quality.js'
 import {
   serializeExecutionReview,
   serializeReviewFinding,
   type ReviewActor,
 } from './reviews.service.js'
+
+/** Source prefix that makes the escaped-defect review idempotent. */
+const ESCAPED_SOURCE_PREFIX = 'escaped:'
 
 const MISSING_EXECUTION_REASON =
   'Name the Execution that introduced the defect; if you do not know it, say so in the Issue instead.'
@@ -110,6 +112,9 @@ export async function recordEscapedDefect(
     criterionId: null,
     provenance: 'manual',
     escaped: true,
+    machineKey: null,
+    updatedByUserId: null,
+    updatedByExecutionId: null,
     linkedIssueId: issue.data.id,
     dismissReason: null,
     createdAt: nowSec,
@@ -129,6 +134,7 @@ export async function recordEscapedDefect(
     verificationIds: [],
     briefContentHash: null,
     provenance: 'manual',
+    escaped: true,
     sourceRef,
     createdAt: nowSec,
   }

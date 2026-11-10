@@ -215,6 +215,7 @@ export const reviewFindingSchema = z.object({
   executionId: z.string(),
   briefId: z.string().nullable().default(null),
   position: z.number().int().nonnegative(),
+  label: z.string(),
   title: z.string(),
   descriptionMarkdown: z.string().default(''),
   category: findingCategorySchema,

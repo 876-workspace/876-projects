@@ -47,9 +47,6 @@ const NOTE_GUIDANCE =
   'Comparing guidance revisions shows a change in results, not proof that the guidance caused it.'
 const NO_GUIDANCE_REVISION = 'none'
 
-/** Source prefix of reviews written by recordEscapedDefect. */
-export const ESCAPED_SOURCE_PREFIX = 'escaped:'
-
 type RevisionTally = {
   executions: number
   reviewed: number
@@ -81,9 +78,7 @@ function effectiveReview(
   // lists possible defects; neither is a verdict on the work.
   const decisive = reviews.filter(
     (r) =>
-      r.verdict !== 'inconclusive' &&
-      r.provenance !== 'machine' &&
-      !r.sourceRef?.startsWith(ESCAPED_SOURCE_PREFIX)
+      r.verdict !== 'inconclusive' && r.provenance !== 'machine' && !r.escaped
   )
   const latest = (list: Review[]) =>
     [...list]

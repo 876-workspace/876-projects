@@ -98,6 +98,11 @@ export function serializeFindingRemediation(
   })
 }
 
+/** `F01` for the first finding of a review: position is zero-based. */
+function findingLabel(position: number): string {
+  return `F${String(position + 1).padStart(2, '0')}`
+}
+
 export function serializeReviewFinding(
   row: repository.ReviewFindingWithRemediationsRow
 ): ReviewFinding {
@@ -112,6 +117,7 @@ export function serializeReviewFinding(
     executionId: row.executionId,
     briefId: row.briefId ?? null,
     position: row.position,
+    label: findingLabel(row.position),
     title: row.title,
     descriptionMarkdown: row.descriptionMarkdown,
     category: row.category,
@@ -261,6 +267,9 @@ async function persistReview(
       criterionId: null,
       provenance,
       escaped: false,
+      machineKey: null,
+      updatedByUserId: null,
+      updatedByExecutionId: null,
       linkedIssueId: null,
       dismissReason: null,
       createdAt: nowSec,
@@ -282,6 +291,7 @@ async function persistReview(
     verificationIds: body.verificationIds ?? [],
     briefContentHash,
     provenance,
+    escaped: false,
     sourceRef: body.sourceRef ?? null,
     createdAt: nowSec,
   }
@@ -703,7 +713,7 @@ async function findUnknownReference(
 
 export async function updateFinding(
   organizationId: string,
-  _actor: ReviewActor,
+  actor: ReviewActor,
   findingId: string,
   body: UpdateFindingInput
 ): Promise<ServiceResult<ReviewFinding>> {
@@ -804,6 +814,8 @@ export async function updateFinding(
       status: to,
       ...(dismissReason !== undefined ? { dismissReason } : {}),
       updatedAt: nowSec,
+      updatedByUserId: actor.userId ?? null,
+      updatedByExecutionId: actor.executionId ?? null,
     },
     remediationRow
   )

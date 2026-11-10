@@ -257,3 +257,11 @@ Implementation: `mcp/src/notice-appender.ts`, `cli/src/integration/hook-notices.
 ## Reviews, findings and corrections
 
 Record a review with `execution_review_submit`; update findings with `finding_update`; create a correction with `correction_create`. Recording a review never launches anything. `review_quality`, `review_unreviewed` and `review_patterns` are read tools. Patterns group confirmed or probable implementation findings by category and model family (at least 3 findings in 2 Briefs); the guidance suggestion appears only where model guidance is on (Cloud) and is published by a person. See [execution reviews](../architecture/execution-reviews.md).
+
+## Preferences, Decisions, plan import and usage tools
+
+- `preferences_resolve` returns the effective preference profile for the current scope.
+- `decisions_create`, `decisions_get`, `decisions_list` and `decisions_update` manage Decisions. `decision_history` lists a Decision's revisions, `decision_references_list` and `decision_references_update` manage its typed references, and `decision_impact_get` lists the records that cite it.
+- `plan_import` imports a `plans/<slug>/` folder idempotently into a project, as `eight76 plans import <folder>` does.
+- `usage_summary` returns recorded usage, labelled as an estimate.
+- `execution_review_submit` records a review with findings, `review_findings_list` lists findings (filters: execution, brief, run, status, severity, category), `finding_update` moves a finding through its statuses, `correction_create` creates a Correction for open findings, and `review_machine_scan` runs the deterministic scan of recorded facts. Finding objects include a server-assigned `label`.

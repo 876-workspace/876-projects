@@ -63,6 +63,9 @@ describe('recordEscapedDefect', () => {
       sourceRef: 'escaped:iss_1:exe_1',
       summaryMarkdown: 'Defect found after acceptance.',
     })
+    expect(
+      vi.mocked(repository.createReviewWithFindings).mock.calls[0][0]
+    ).toMatchObject({ escaped: true })
     expect(first.data?.findings).toHaveLength(1)
     expect(first.data?.findings[0]).toMatchObject({
       escaped: true,

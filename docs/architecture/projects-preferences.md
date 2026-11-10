@@ -69,6 +69,8 @@ warnings label estimates as estimates; Billing owns real charges.
 
 ## Reviews, findings and corrections (D19, D20)
 
+Review storage keeps flags and keys in columns: `ExecutionReview.escaped` marks escaped-defect reviews (the effective verdict ignores them), `ReviewFinding.machineKey` (unique per review) dedupes machine scans with one lookup, `ReviewFinding.position` orders findings and the API returns the `label`, and `updatedByUserId` / `updatedByExecutionId` record who changed a finding. Execution change records store `headRevision` only when a producer supplies it; none does yet.
+
 See [execution-reviews.md](execution-reviews.md) and [execution-reviews-cloud-handoff.md](execution-reviews-cloud-handoff.md).
 
 ## Editions

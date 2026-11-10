@@ -12,6 +12,7 @@ model ExecutionReview {
   verificationIds     Json    @default("[]") @map("verification_ids")
   briefContentHash    String? @map("brief_content_hash")
   provenance          String  @default("manual")
+  escaped             Boolean @default(false)
   sourceRef           String? @map("source_ref")
   createdAt           BigInt  @map("created_at")
 
@@ -42,6 +43,9 @@ model ReviewFinding {
   criterionId         String? @map("criterion_id")
   provenance          String  @default("manual")
   escaped             Boolean @default(false)
+  machineKey          String? @map("machine_key")
+  updatedByUserId     String? @map("updated_by_user_id")
+  updatedByExecutionId String? @map("updated_by_execution_id")
   linkedIssueId       String? @map("linked_issue_id")
   dismissReason       String? @map("dismiss_reason")
   createdAt           BigInt  @map("created_at")
@@ -52,6 +56,7 @@ model ReviewFinding {
   remediations FindingRemediation[]
 
   @@unique([reviewId, position])
+  @@unique([reviewId, machineKey])
   @@index([tenantId, executionId])
   @@index([tenantId, status])
   @@map("projects_review_findings")

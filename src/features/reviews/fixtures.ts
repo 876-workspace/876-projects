@@ -31,6 +31,7 @@ export function finding(overrides: Partial<ReviewFinding> = {}): ReviewFinding {
     executionId: 'exec_1',
     briefId: 'brief_1',
     position: 0,
+    label: 'F01',
     title: 'Missing test',
     descriptionMarkdown: '',
     category: 'missing-test',

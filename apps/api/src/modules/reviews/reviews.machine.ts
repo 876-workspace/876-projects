@@ -25,7 +25,6 @@ type MachineFinding = {
   evidence: FindingEvidence[]
 }
 
-const KEY_PREFIX = 'machine-key:'
 const MAX_PATHS = 20
 const MACHINE_SUMMARY =
   'Machine scan of recorded facts. Findings are possible defects until a reviewer confirms or dismisses them.'
@@ -95,17 +94,11 @@ export async function runMachineScan(
   )
   if (outside.length > 0) candidates.push(scopeFinding(outside))
 
-  const existing = new Set<string>()
-  for (const finding of await repository.listFindings(tenantId, {
+  const existing = await repository.listMachineKeys(
+    tenantId,
     executionId,
-  })) {
-    if (finding.provenance !== 'machine') continue
-    for (const item of (finding.evidence as FindingEvidence[]) ?? []) {
-      if (item.kind === 'note' && item.text.startsWith(KEY_PREFIX)) {
-        existing.add(item.text.slice(KEY_PREFIX.length))
-      }
-    }
-  }
+    candidates.map((c) => c.key)
+  )
 
   const fresh = candidates.filter((c) => !existing.has(c.key))
   const skipped = candidates.length - fresh.length
@@ -130,6 +123,7 @@ export async function runMachineScan(
       verificationIds: [],
       briefContentHash: null,
       provenance: 'machine',
+      escaped: false,
       sourceRef: `machine:${executionId}:${fresh[0].key}`,
       createdAt: nowSec,
     },
@@ -147,13 +141,13 @@ export async function runMachineScan(
       status: 'open',
       cause: 'unknown',
       attribution: 'unknown',
-      evidence: [
-        ...f.evidence,
-        { kind: 'note', text: `${KEY_PREFIX}${f.key}` },
-      ],
+      evidence: f.evidence,
       criterionId: null,
       provenance: 'machine',
       escaped: false,
+      machineKey: f.key,
+      updatedByUserId: null,
+      updatedByExecutionId: null,
       linkedIssueId: null,
       dismissReason: null,
       createdAt: nowSec,

@@ -94,6 +94,7 @@ function review(
     reviewerUserId: null,
     reviewerExecutionId: 'rev',
     createdAt: BigInt(2000 + seq),
+    escaped: false,
     findings: findings.map((f, i) => ({
       id: `f${seq}_${i}`,
       severity: 'major',
@@ -321,7 +322,7 @@ describe('computeModelQuality', () => {
         runs[0].id,
         'changes_requested',
         [{ escaped: true, attribution: 'probable' }],
-        { sourceRef: `escaped:iss_1:${runs[0].id}` }
+        { escaped: true }
       ),
     ]
     const res = await computeModelQuality('t1', { role: 'originating' })

@@ -271,6 +271,8 @@ vi.mock('./reviews.repository.js', () => ({
         status: string
         dismissReason?: string | null
         updatedAt: bigint
+        updatedByUserId: string | null
+        updatedByExecutionId: string | null
       },
       remediation: FindingRemediationRow
     ) => {
@@ -1668,6 +1670,28 @@ describe('reviews.service', () => {
       )
       expect(unknownVerification.error?.description).toBe(
         'verificationId does not exist in this organization.'
+      )
+    })
+
+    it('stores the actor on the finding update and labels findings', async () => {
+      const finding = await seedFinding()
+      const res = await service.updateFinding(
+        'org_1',
+        { userId: 'user_1' },
+        finding.id,
+        { status: 'addressed', executionId: 'agex_fix_1' }
+      )
+      expect(res.data?.label).toBe(
+        `F${String(finding.position + 1).padStart(2, '0')}`
+      )
+      expect(repository.updateFindingWithRemediation).toHaveBeenLastCalledWith(
+        'tenant_1',
+        finding.id,
+        expect.objectContaining({
+          updatedByUserId: 'user_1',
+          updatedByExecutionId: null,
+        }),
+        expect.anything()
       )
     })
 

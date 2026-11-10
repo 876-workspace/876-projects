@@ -2,7 +2,7 @@ import Link from 'next/link'
 import type { Execution, RunTask } from '@876/projects/contracts'
 import type { ExecutionReview, ReviewFinding } from '@876/projects/reviews'
 import { StatusChip } from '@/design-system/data/status-dot'
-import { VERDICT_LABEL, VERDICT_TONE, findingLabel } from './review-labels'
+import { VERDICT_LABEL, VERDICT_TONE } from './review-labels'
 
 /** Attempts of one Brief with the latest review verdict of each. */
 export function BriefAttempts({
@@ -98,8 +98,7 @@ export function BriefCorrections({
             >
               {task.title}
             </Link>{' '}
-            · {addressed.map((f) => findingLabel(f.position)).join(', ')} ·{' '}
-            {task.status}
+            · {addressed.map((f) => f.label).join(', ')} · {task.status}
           </li>
         ))}
       </ul>

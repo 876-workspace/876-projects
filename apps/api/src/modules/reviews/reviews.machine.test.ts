@@ -37,8 +37,18 @@ vi.mock('./reviews.repository.js', () => ({
     findings.push(...list)
     return { review, findings: list }
   },
-  listFindings: vi.fn(async (_t: string, filter: { executionId?: string }) =>
-    findings.filter((f) => f.executionId === filter.executionId)
+  listMachineKeys: vi.fn(
+    async (_t: string, executionId: string, keys: string[]) =>
+      new Set(
+        findings
+          .filter(
+            (f) =>
+              f.executionId === executionId &&
+              f.machineKey !== null &&
+              keys.includes(f.machineKey)
+          )
+          .map((f) => f.machineKey as string)
+      )
   ),
 }))
 
@@ -140,7 +150,7 @@ describe('runMachineScan', () => {
     })
     await runMachineScan('org_1', 'agex_1')
     expect(findings).toHaveLength(1)
-    expect(findings[0].evidence).toHaveLength(3)
+    expect(findings[0].evidence).toHaveLength(2)
     reviews.length = 0
     findings.length = 0
     facts = baseFacts({
@@ -148,7 +158,7 @@ describe('runMachineScan', () => {
       changedPaths: Array.from({ length: 23 }, (_, i) => `x/${i}`),
     })
     await runMachineScan('org_1', 'agex_1')
-    expect(findings[0].evidence).toHaveLength(22)
+    expect(findings[0].evidence).toHaveLength(21)
     expect(findings[0].evidence).toContainEqual({
       kind: 'note',
       text: 'and 3 more',
@@ -161,11 +171,14 @@ describe('runMachineScan', () => {
     const second = await runMachineScan('org_1', 'agex_1')
     expect(first.data?.created).toBe(1)
     expect(second.data).toEqual({ created: 0, skipped: 1, reviewId: null })
-    // One lookup per scan, not one per stored machine review.
-    expect(repository.listFindings).toHaveBeenCalledTimes(2)
-    expect(repository.listFindings).toHaveBeenLastCalledWith('tenant_1', {
-      executionId: 'agex_1',
-    })
+    // One lookup per scan, by the machineKey column.
+    expect(repository.listMachineKeys).toHaveBeenCalledTimes(2)
+    expect(repository.listMachineKeys).toHaveBeenLastCalledWith(
+      'tenant_1',
+      'agex_1',
+      ['verification:v1']
+    )
+    expect(findings[0].machineKey).toBe('verification:v1')
     expect(reviews).toHaveLength(1)
     expect(reviews[0]).toMatchObject({
       verdict: 'inconclusive',

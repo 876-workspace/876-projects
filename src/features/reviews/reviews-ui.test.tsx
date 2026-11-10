@@ -31,6 +31,7 @@ const two = [
   finding({
     id: 'rfind_2',
     position: 1,
+    label: 'F02',
     title: 'Wrong type',
     severity: 'minor',
   }),

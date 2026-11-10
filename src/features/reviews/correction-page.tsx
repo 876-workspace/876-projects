@@ -10,7 +10,6 @@ import {
   FINDING_STATUS_LABEL,
   FINDING_STATUS_TONE,
   SEVERITY_LABEL,
-  findingLabel,
 } from './review-labels'
 
 const linkClass = 'underline underline-offset-4'
@@ -72,9 +71,7 @@ export async function CorrectionPage({
           <ul aria-label="Findings" className="flex flex-col gap-2">
             {findings.map((finding) => (
               <li key={finding.id} className="text-small flex flex-wrap gap-2">
-                <span className="font-medium">
-                  {findingLabel(finding.position)}
-                </span>
+                <span className="font-medium">{finding.label}</span>
                 <span>{finding.title}</span>
                 <span>Severity: {SEVERITY_LABEL[finding.severity]}</span>
                 <StatusChip tone={FINDING_STATUS_TONE[finding.status]}>

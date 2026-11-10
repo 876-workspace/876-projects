@@ -16,6 +16,7 @@ export type ExecutionReviewRow = {
   verificationIds: unknown
   briefContentHash: string | null
   provenance: string
+  escaped: boolean
   sourceRef: string | null
   createdAt: bigint
 }
@@ -38,6 +39,9 @@ export type ReviewFindingRow = {
   criterionId: string | null
   provenance: string
   escaped: boolean
+  machineKey: string | null
+  updatedByUserId: string | null
+  updatedByExecutionId: string | null
   linkedIssueId: string | null
   dismissReason: string | null
   createdAt: bigint
@@ -208,6 +212,19 @@ export async function listFindings(
   return rows as ReviewFindingWithRemediationsRow[]
 }
 
+/** Machine keys already recorded for an Execution, in one query. */
+export async function listMachineKeys(
+  tenantId: string,
+  executionId: string,
+  keys: string[]
+): Promise<Set<string>> {
+  const rows = await prisma.reviewFinding.findMany({
+    where: { tenantId, executionId, machineKey: { in: keys } },
+    select: { machineKey: true },
+  })
+  return new Set(rows.flatMap((r) => (r.machineKey ? [r.machineKey] : [])))
+}
+
 export async function createRemediations(
   remediations: FindingRemediationRow[]
 ): Promise<FindingRemediationRow[]> {
@@ -230,6 +247,8 @@ export async function updateFindingWithRemediation(
     status: string
     dismissReason?: string | null
     updatedAt: bigint
+    updatedByUserId: string | null
+    updatedByExecutionId: string | null
   },
   remediation: FindingRemediationRow
 ): Promise<ReviewFindingWithRemediationsRow> {
@@ -242,6 +261,8 @@ export async function updateFindingWithRemediation(
       data: {
         status: patch.status,
         updatedAt: patch.updatedAt,
+        updatedByUserId: patch.updatedByUserId,
+        updatedByExecutionId: patch.updatedByExecutionId,
         ...(patch.dismissReason !== undefined
           ? { dismissReason: patch.dismissReason }
           : {}),

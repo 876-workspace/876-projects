@@ -100,6 +100,27 @@ describe('planning folder parser', () => {
     ])
   })
 
+  it('reports stable counts for plans/agent-delegation', () => {
+    const files = readFolderRecursively(
+      path.resolve(__dirname, '../../plans/agent-delegation')
+    )
+    const parsed = parsePlanningFolder(files)
+    expect({
+      briefs: parsed.briefs.filter((b) => !b.path.startsWith('chunks/')).length,
+      children: parsed.briefs.filter((b) => b.path.startsWith('chunks/'))
+        .length,
+      decisions: parsed.decisions.length,
+      reports: parsed.reports.length,
+      attachments: parsed.attachments.length,
+    }).toEqual({
+      briefs: 12,
+      children: 20,
+      decisions: 18,
+      reports: 21,
+      attachments: 15,
+    })
+  })
+
   it('parses front matter on brief, decision and report', () => {
     const files: FolderFile[] = [
       {

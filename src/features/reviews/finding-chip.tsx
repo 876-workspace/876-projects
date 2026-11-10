@@ -6,7 +6,6 @@ import { findingMentionKind } from '@876/projects/finding-mentions'
 import type { ReviewFinding } from '@876/projects/reviews'
 import { FindingCard, type FindingCardState } from './finding-card'
 import { useFindingContext } from './finding-context'
-import { findingLabel } from './review-labels'
 
 export type FindingChipProps = { reference: string }
 
@@ -16,7 +15,7 @@ export function FindingChip({ reference }: FindingChipProps) {
   const kind = findingMentionKind(reference)
   const local = findings.find((finding) =>
     kind === 'label'
-      ? findingLabel(finding.position).toLowerCase() === reference.toLowerCase()
+      ? finding.label.toLowerCase() === reference.toLowerCase()
       : finding.id === reference
   )
   const [open, setOpen] = useState(false)

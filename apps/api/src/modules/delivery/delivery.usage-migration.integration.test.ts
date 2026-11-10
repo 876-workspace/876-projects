@@ -59,6 +59,27 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       createdAt: at,
     })
 
+    it('creates the execution and project/time indexes', async () => {
+      const client = new Client({
+        connectionString: process.env.PROJECTS_DATABASE_URL,
+      })
+      await client.connect()
+      try {
+        const { rows } = await client.query(
+          `SELECT indexname FROM pg_indexes WHERE tablename = 'projects_usage_observations'`
+        )
+        const names = rows.map((r) => r.indexname)
+        expect(names).toContain(
+          'projects_usage_observations_tenant_id_execution_id_idx'
+        )
+        expect(names).toContain(
+          'projects_usage_observations_tenant_id_project_id_observed_a_idx'
+        )
+      } finally {
+        await client.end()
+      }
+    })
+
     it('ignores a duplicate source event', async () => {
       const first = await prisma.usageObservation.createMany({
         data: [observation(`usgobs_${suffix}a`)],

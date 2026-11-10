@@ -6,7 +6,6 @@ import {
   FINDING_STATUS_TONE,
   SEVERITY_LABEL,
   SEVERITY_TONE,
-  findingLabel,
   formatReviewDate,
 } from './review-labels'
 
@@ -26,9 +25,7 @@ export function FindingList({
         .map((finding) => (
           <li key={finding.id} className="border-line rounded-md border p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-small font-medium">
-                {findingLabel(finding.position)}
-              </span>
+              <span className="text-small font-medium">{finding.label}</span>
               <span className="text-small">{finding.title}</span>
               <StatusChip tone={SEVERITY_TONE[finding.severity]}>
                 Severity: {SEVERITY_LABEL[finding.severity]}
