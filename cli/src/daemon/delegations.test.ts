@@ -71,7 +71,8 @@ type StoredExecution = {
 function fakeApi(
   executions: StoredExecution[],
   preferences: { key: string; value: unknown }[] | Error = [],
-  briefObjective = 'Complete the task'
+  briefObjective = 'Complete the task',
+  userId: string | null = null
 ) {
   const store = new Map(
     executions.map((execution) => [execution.id, execution])
@@ -84,6 +85,7 @@ function fakeApi(
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
     organizationId: 'org_test',
+    userId,
     projects: {
       delivery: {
         executions: {
@@ -604,6 +606,89 @@ console.log('ran ' + args.join(' '))
     expect(prompt).not.toContain(triggerWord)
     expect(prompt).not.toContain('call create_goal')
   }, 20_000)
+
+  describe('personal feature choice', () => {
+    const goalWarning = (warnings: unknown) =>
+      (warnings as string[]).some((w) =>
+        w.startsWith('Codex goal not requested')
+      )
+    const start = async (
+      preferences: { key: string; value: unknown }[],
+      userId: string | null
+    ) => {
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'slow' }],
+        preferences,
+        'Complete the task',
+        userId
+      )
+      const client = await startDaemon(fake)
+      const result = (await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })) as { ok: boolean; warnings?: string[] }
+      return { fake, result, client }
+    }
+
+    it("asks for the person's keys with their user id", async () => {
+      const { fake } = await start([], 'usr_1')
+      expect(fake.preferenceQueries[0]).toMatchObject({ userId: 'usr_1' })
+      expect(fake.preferenceQueries[0]!.keys).toContain(
+        'agents.feature.codex-goals.personal'
+      )
+    })
+
+    it('policy allow with personal disable is not allowed', async () => {
+      const { result, client } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'allow' },
+          { key: 'agents.feature.codex-goals.personal', value: 'disable' },
+        ],
+        'usr_1'
+      )
+      expect(result.ok).toBe(true)
+      await client.call('events.next', {
+        executionId: 'exec_initial',
+        timeoutMs: 5000,
+      })
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(launched.args.at(-1)).not.toContain('call create_goal')
+      expect(goalWarning(result.warnings ?? [])).toBe(false)
+    })
+
+    it('policy disable with personal allow is not allowed', async () => {
+      const { result } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'ask' },
+          { key: 'agents.feature.codex-goals.personal', value: 'allow' },
+        ],
+        'usr_1'
+      )
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+
+    it('uses the policy when the personal value is missing', async () => {
+      const { result } = await start(
+        [{ key: 'agents.feature.codex-goals', value: 'ask' }],
+        'usr_1'
+      )
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+
+    it('ignores the personal value without a user id', async () => {
+      const { fake, result } = await start(
+        [
+          { key: 'agents.feature.codex-goals', value: 'ask' },
+          { key: 'agents.feature.codex-goals.personal', value: 'disable' },
+        ],
+        null
+      )
+      expect(fake.preferenceQueries[0]).not.toHaveProperty('userId')
+      expect(goalWarning(result.warnings ?? [])).toBe(true)
+    })
+  })
 
   describe('on a T3 profile', () => {
     beforeEach(async () => {

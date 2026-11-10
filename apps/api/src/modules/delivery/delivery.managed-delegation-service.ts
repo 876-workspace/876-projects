@@ -26,6 +26,7 @@ import { resolveDelegationDepth } from './delivery.execution-service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import * as repository from './delivery.repository.js'
+import { budgetStatus } from './delivery.usage.js'
 import { resolveIssue } from '../issues/index.js'
 import type {
   CreateDelegationBody,
@@ -313,6 +314,34 @@ export async function createDelegation(
         params: { limit: `${rules.maxConcurrentWorkers} workers at once` },
       }),
     }
+  }
+
+  try {
+    const status = await budgetStatus(
+      organizationId,
+      tenantId,
+      targetRun.projectId
+    )
+    if (
+      status &&
+      status.budget.mode === 'block-delegation' &&
+      status.spent.gte(status.budget.amount)
+    ) {
+      return {
+        data: null,
+        error: getError('projects/usage-budget-exceeded', {
+          params: {
+            scope: status.scope,
+            period: status.month,
+            spent: status.spent.toFixed(2),
+            amount: String(status.budget.amount),
+            currency: status.budget.currency,
+          },
+        }),
+      }
+    }
+  } catch {
+    // Fail open: a budget lookup failure never blocks a delegation.
   }
 
   const requestedHarness = body.target?.harness ?? null

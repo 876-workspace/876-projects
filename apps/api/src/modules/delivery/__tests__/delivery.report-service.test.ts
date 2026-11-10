@@ -68,6 +68,7 @@ let store: ReportWriteStore
 beforeEach(() => {
   vi.clearAllMocks()
   rows = []
+  mocks.scan.mockResolvedValue({ data: null, error: null })
   // Admission itself is covered in delivery.admission.service.test.ts; these
   // report tests assume an admitted subject unless denying explicitly.
   mocks.admission.requireExecutionAdmission.mockResolvedValue(null)
@@ -371,7 +372,9 @@ describe('execution report domain', () => {
     const result = await service.finalizeExecutionReport('org_1', 'agexrpt_1', {
       result: 'completed',
     })
-    expect(mocks.scan).toHaveBeenCalledWith('org_1', 'agex_1')
+    await vi.waitFor(() =>
+      expect(mocks.scan).toHaveBeenCalledWith('org_1', 'agex_1')
+    )
     expect(result.data).toMatchObject({ status: 'final' })
   })
 

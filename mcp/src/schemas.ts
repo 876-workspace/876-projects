@@ -3144,7 +3144,7 @@ export const briefContextSchema = z
       .min(1)
       .optional()
       .describe(
-        'TODO(guidance): Correction task ID to bind this Execution to when joining the Brief.'
+        'The Correction you were asked to carry out, when your prompt names one next to the Brief. Without it you receive no correction context.'
       ),
   })
   .strict()

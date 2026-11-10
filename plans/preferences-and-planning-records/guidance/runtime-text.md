@@ -85,6 +85,7 @@ Warning code `MODEL_UNRESOLVED` in `guidance_resolve` results, one per unresolve
 
 - `eight76 plans import` summary: `Imported {folder}: {created} created, {updated} updated, {unchanged} unchanged, {staged} staged, {conflicts} conflicts.` followed by one line per conflict `conflict: {path}: {reason}` and per staged report `staged: {path}: {reason}`.
 - `eight76 guidance import-repo` summary: `Archived {count} instruction files from {repository}@{shortSha} ({skipped} skipped: {reasons}). They are stored, not delivered to agents.`
+- `eight76 plans import` parser problem, one line per problem after the staged lines: `problem: {path}: {message}`
 
 ## 10. Decision text formats (Phase 04, MCP `mcp/src/format.ts`)
 

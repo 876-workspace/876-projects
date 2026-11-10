@@ -8,8 +8,10 @@ import type { DelegationStartResult } from '@876/projects/agent-daemon'
 import {
   AGENT_FEATURES,
   effectiveFeature,
+  featurePersonalKey,
   featurePolicyKey,
   removeTriggerWords,
+  type FeaturePersonal,
   type FeaturePolicy,
 } from '@876/projects/agent-features'
 import {
@@ -68,6 +70,8 @@ const FALLBACK_NOTE_PREFIX = 'fallback after'
 /** Project calls the daemon makes for managed delegations. */
 export type DelegationApi = {
   organizationId: string
+  /** The person this daemon runs for; their personal feature choices apply. */
+  userId?: string | null
   projects: ProjectsClient
   launch: LaunchProjectsClient
 }
@@ -78,9 +82,10 @@ export async function resolveDelegationApi(
 ): Promise<DelegationApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
-  const { baseUrl, organizationId, credential } = credentials
+  const { baseUrl, organizationId, userId, credential } = credentials
   return {
     organizationId,
+    userId,
     projects: createProjectsClient({ baseUrl, credential }),
     launch: createLaunchProjectsClient(
       { baseUrl, organizationId },
@@ -192,11 +197,18 @@ const parseBriefSize = (size: unknown): BriefSize | null => {
 const isFeaturePolicy = (value: unknown): value is FeaturePolicy =>
   value === 'allow' || value === 'ask' || value === 'disable'
 
+const isFeaturePersonal = (value: unknown): value is FeaturePersonal =>
+  value === 'inherit' || isFeaturePolicy(value)
+
+const FEATURE_KEYS = [
+  ...new Set(['codex-goals', ...AGENT_FEATURES.map((f) => f.key)]),
+]
+
 const PREFERENCE_KEYS = [
   ...DELEGATION_RULE_KEYS,
-  ...new Set([
-    featurePolicyKey('codex-goals'),
-    ...AGENT_FEATURES.map((f) => featurePolicyKey(f.key)),
+  ...FEATURE_KEYS.flatMap((key) => [
+    featurePolicyKey(key),
+    featurePersonalKey(key),
   ]),
 ]
 
@@ -205,7 +217,8 @@ async function fetchDelegationPreferences(
   projects: ProjectsClient,
   organizationId: string,
   runId: string,
-  keys: readonly string[] = PREFERENCE_KEYS
+  keys: readonly string[] = PREFERENCE_KEYS,
+  userId?: string | null
 ): Promise<{
   rules?: DelegationRules
   goal: FeaturePolicy
@@ -218,6 +231,7 @@ async function fetchDelegationPreferences(
       const preferences = await projects.preferences.list(organizationId, {
         projectId: run.data.projectId,
         keys: [...keys],
+        ...(userId ? { userId } : {}),
       })
       if (!preferences.error) raw = preferences.data
     }
@@ -228,11 +242,22 @@ async function fetchDelegationPreferences(
     const found = raw?.find((p) => p.key === featurePolicyKey(key))?.value
     return isFeaturePolicy(found) ? found : fallback
   }
-  const goal = effectiveFeature(policyValue('codex-goals', 'allow'), 'inherit')
+  // Without a person the personal value cannot be resolved: it stays `inherit`.
+  const personalValue = (key: string): FeaturePersonal => {
+    if (!userId) return 'inherit'
+    const found = raw?.find((p) => p.key === featurePersonalKey(key))?.value
+    return isFeaturePersonal(found) ? found : 'inherit'
+  }
+  const goal = effectiveFeature(
+    policyValue('codex-goals', 'allow'),
+    personalValue('codex-goals')
+  )
   const allowedFeatures = AGENT_FEATURES.filter(
     (f) =>
-      effectiveFeature(policyValue(f.key, f.defaultPolicy), 'inherit') ===
-      'allow'
+      effectiveFeature(
+        policyValue(f.key, f.defaultPolicy),
+        personalValue(f.key)
+      ) === 'allow'
   ).map((f) => f.key)
   return {
     rules: raw ? delegationRulesFromPreferences(raw) : undefined,
@@ -329,7 +354,9 @@ export async function startDelegation(
   const { rules, goal, allowedFeatures } = await fetchDelegationPreferences(
     projects,
     organizationId,
-    execution.runId
+    execution.runId,
+    PREFERENCE_KEYS,
+    api.userId
   )
 
   let resolved

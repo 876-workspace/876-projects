@@ -34,7 +34,13 @@ export async function PATCH(request: Request, { params }: Context) {
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
-  const parsed = updateFindingSchema.safeParse(await request.json())
+  let payload: unknown
+  try {
+    payload = await request.json()
+  } catch {
+    payload = undefined
+  }
+  const parsed = updateFindingSchema.safeParse(payload)
   if (!parsed.success)
     return apiJson(
       { error: 'The finding update is not valid.' },

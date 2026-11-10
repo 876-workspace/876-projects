@@ -1,37 +1,48 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { Prisma } from '../../../db/generated/prisma/client.js'
 import { OpenChildLimitReachedError } from '../delivery.delegation-errors.js'
 
-const { repository, shared, executionService, aiCatalog, issues, preferences } =
-  vi.hoisted(() => ({
-    repository: {
-      retrieveExecution: vi.fn(),
-      findDelegationSnapshotBySourceRef: vi.fn(),
-      retrieveBrief: vi.fn(),
-      listBriefExecutions: vi.fn(),
-      listRunsByIssue: vi.fn(),
-      createManagedDelegation: vi.fn(),
-      listDelegationSnapshotsByParent: vi.fn(),
-      countOpenChildren: vi.fn(),
-    },
-    shared: {
-      resolveEnabledTenant: vi.fn(),
-      resolveRun: vi.fn(),
-      assertRunMutable: vi.fn(() => null),
-    },
-    executionService: {
-      resolveDelegationDepth: vi.fn(),
-    },
-    aiCatalog: {
-      attributeExecutionRuntime: vi.fn(),
-      resolveCatalogModel: vi.fn(),
-    },
-    preferences: {
-      resolveForProject: vi.fn(),
-    },
-    issues: {
-      resolveIssue: vi.fn(),
-    },
-  }))
+const {
+  repository,
+  shared,
+  executionService,
+  aiCatalog,
+  issues,
+  preferences,
+  usage,
+} = vi.hoisted(() => ({
+  repository: {
+    retrieveExecution: vi.fn(),
+    findDelegationSnapshotBySourceRef: vi.fn(),
+    retrieveBrief: vi.fn(),
+    listBriefExecutions: vi.fn(),
+    listRunsByIssue: vi.fn(),
+    createManagedDelegation: vi.fn(),
+    listDelegationSnapshotsByParent: vi.fn(),
+    countOpenChildren: vi.fn(),
+  },
+  shared: {
+    resolveEnabledTenant: vi.fn(),
+    resolveRun: vi.fn(),
+    assertRunMutable: vi.fn(() => null),
+  },
+  executionService: {
+    resolveDelegationDepth: vi.fn(),
+  },
+  aiCatalog: {
+    attributeExecutionRuntime: vi.fn(),
+    resolveCatalogModel: vi.fn(),
+  },
+  preferences: {
+    resolveForProject: vi.fn(),
+  },
+  issues: {
+    resolveIssue: vi.fn(),
+  },
+  usage: {
+    budgetStatus: vi.fn(),
+  },
+}))
 
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => shared)
@@ -39,6 +50,7 @@ vi.mock('../delivery.execution-service.js', () => executionService)
 vi.mock('../../ai-catalog/index.js', () => aiCatalog)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../preferences/index.js', () => preferences)
+vi.mock('../delivery.usage.js', () => usage)
 
 const {
   createDelegation,
@@ -74,6 +86,7 @@ describe('delivery.managed-delegation-service', () => {
     executionService.resolveDelegationDepth.mockResolvedValue({ depth: 1 })
     repository.countOpenChildren.mockResolvedValue(0)
     preferences.resolveForProject.mockResolvedValue([])
+    usage.budgetStatus.mockResolvedValue(null)
     aiCatalog.resolveCatalogModel.mockResolvedValue({
       canonicalModelKey: 'gemini-3.8-flash-high',
       modelFamily: 'gemini-3.8-flash',
@@ -456,6 +469,51 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.error?.message).toBe(
         'This delegation would exceed the project limit: 2 workers at once. Wait for a worker to finish or ask for a higher limit.'
       )
+    })
+
+    describe('usage budget', () => {
+      const status = (mode: string, spent: string) => ({
+        budget: { period: 'month', amount: 50, currency: 'USD', mode },
+        spent: new Prisma.Decimal(spent),
+        scope: 'organization',
+        month: '2026-11',
+      })
+      const request = () =>
+        createDelegation('org_1', {
+          parentExecutionId: 'exec_parent',
+          task: 'Do something',
+        })
+
+      it('refuses a delegation when a block-delegation budget is used up', async () => {
+        usage.budgetStatus.mockResolvedValue(status('block-delegation', '50'))
+        const result = await request()
+        expect(result.error?.code).toBe('projects/usage-budget-exceeded')
+        expect(result.error?.message).toBe(
+          'The organization usage budget for 2026-11 is used up (50.00 of 50 USD, estimated). New delegations are blocked until the next period or until an admin raises the budget.'
+        )
+        expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+      })
+
+      it('allows a delegation over a warn-mode budget', async () => {
+        usage.budgetStatus.mockResolvedValue(status('warn', '80'))
+        repository.createManagedDelegation.mockResolvedValueOnce(null)
+        const result = await request()
+        expect(result.error?.code).not.toBe('projects/usage-budget-exceeded')
+      })
+
+      it('allows a delegation under a block-delegation budget', async () => {
+        usage.budgetStatus.mockResolvedValue(status('block-delegation', '10'))
+        repository.createManagedDelegation.mockResolvedValueOnce(null)
+        const result = await request()
+        expect(result.error?.code).not.toBe('projects/usage-budget-exceeded')
+      })
+
+      it('fails open when the budget lookup throws', async () => {
+        usage.budgetStatus.mockRejectedValue(new Error('boom'))
+        repository.createManagedDelegation.mockResolvedValueOnce(null)
+        const result = await request()
+        expect(result.error?.code).not.toBe('projects/usage-budget-exceeded')
+      })
     })
 
     it('passes the worker limit into the create transaction and maps the race to the limit error', async () => {

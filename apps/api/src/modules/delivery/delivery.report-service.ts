@@ -438,20 +438,21 @@ export async function finalizeExecutionReport(
     }
   )
   if (result?.data) {
-    try {
-      const scan = await runMachineScan(organizationId, existing.executionId)
-      if (scan.error !== null) {
+    void runMachineScan(organizationId, existing.executionId)
+      .then((scan) => {
+        if (scan.error !== null) {
+          log.warn(
+            { executionId: existing.executionId, error: scan.error },
+            'machine scan after report finalize failed'
+          )
+        }
+      })
+      .catch((error: unknown) => {
         log.warn(
-          { executionId: existing.executionId, error: scan.error },
-          'machine scan after report finalize failed'
+          { executionId: existing.executionId, err: error },
+          'machine scan after report finalize threw'
         )
-      }
-    } catch (error) {
-      log.warn(
-        { executionId: existing.executionId, err: error },
-        'machine scan after report finalize threw'
-      )
-    }
+      })
   }
   return (
     result ?? {

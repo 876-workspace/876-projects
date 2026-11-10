@@ -522,7 +522,6 @@ export function formatPlanImportSummary(
       lines.push(`staged: ${item.path}: ${item.reason ?? ''}`)
     }
   }
-  // TODO(guidance): the line format for parser problems is not in runtime-text.md section 7.
   for (const problem of problems) {
     lines.push(`problem: ${problem.path}: ${problem.message}`)
   }

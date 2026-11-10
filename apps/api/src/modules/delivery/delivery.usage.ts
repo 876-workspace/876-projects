@@ -653,59 +653,79 @@ type UsageBudgetValue = {
   mode: 'warn' | 'block-delegation'
 }
 
+export type BudgetStatus = {
+  budget: UsageBudgetValue
+  spent: Prisma.Decimal
+  scope: string
+  scopeKey: string
+  isOrgScope: boolean
+  month: string
+}
+
 /**
  * Preferences are stored under the organization id; usage rows under the tenant
  * id. Unpriced observations are not guessed: the priced subset is a lower bound,
  * so a warning is never raised that the real spend would not also justify.
- * A budget in another currency than the prices is skipped.
+ * A budget in another currency than the prices is skipped (null).
  */
+export async function budgetStatus(
+  organizationId: string,
+  tenantId: string,
+  projectId?: string | null
+): Promise<BudgetStatus | null> {
+  const resolvedList = await resolveForProject(
+    organizationId,
+    projectId ?? '',
+    ['usage.budget']
+  )
+  const resolved = resolvedList.find((r) => r.key === 'usage.budget')
+  const budget = (resolved?.value ?? null) as UsageBudgetValue | null
+  if (!budget || typeof budget.amount !== 'number' || budget.amount <= 0) {
+    return null
+  }
+
+  const isOrgScope = resolved?.source === 'organization' || !projectId
+  const nowIso = new Date(nowUnixSeconds() * 1000).toISOString()
+  const month = nowIso.slice(0, 7)
+
+  const groups = await aggregateUsage(tenantId, {
+    since: `${month}-01`,
+    until: nowIso.slice(0, 10),
+    groupBy: 'project',
+    ...(isOrgScope ? {} : { projectId: projectId! }),
+  })
+  let spent = ZERO
+  for (const group of groups.values()) {
+    if (
+      [...group.currencies].some((currency) => currency !== budget.currency)
+    ) {
+      return null
+    }
+    spent = spent.add(group.cost)
+  }
+
+  let scope = 'organization'
+  let scopeKey = 'org'
+  if (!isOrgScope && projectId) {
+    scopeKey = projectId
+    const project = await prisma.project.findFirst({
+      where: { id: projectId, tenantId },
+      select: { name: true },
+    })
+    scope = project?.name ?? projectId
+  }
+  return { budget, spent, scope, scopeKey, isOrgScope, month }
+}
+
 export async function checkBudgets(
   organizationId: string,
   tenantId: string,
   projectId?: string | null
 ): Promise<repository.ExecutionNoticeRow[]> {
   try {
-    const resolvedList = await resolveForProject(
-      organizationId,
-      projectId ?? '',
-      ['usage.budget']
-    )
-    const resolved = resolvedList.find((r) => r.key === 'usage.budget')
-    const budget = (resolved?.value ?? null) as UsageBudgetValue | null
-    if (!budget || typeof budget.amount !== 'number' || budget.amount <= 0) {
-      return []
-    }
-
-    const isOrgScope = resolved?.source === 'organization' || !projectId
-    const nowIso = new Date(nowUnixSeconds() * 1000).toISOString()
-    const month = nowIso.slice(0, 7)
-
-    const groups = await aggregateUsage(tenantId, {
-      since: `${month}-01`,
-      until: nowIso.slice(0, 10),
-      groupBy: 'project',
-      ...(isOrgScope ? {} : { projectId: projectId! }),
-    })
-    let cost = ZERO
-    for (const group of groups.values()) {
-      if (
-        [...group.currencies].some((currency) => currency !== budget.currency)
-      ) {
-        return []
-      }
-      cost = cost.add(group.cost)
-    }
-
-    let scope = 'organization'
-    let scopeKey = 'org'
-    if (!isOrgScope && projectId) {
-      scopeKey = projectId
-      const project = await prisma.project.findFirst({
-        where: { id: projectId, tenantId },
-        select: { name: true },
-      })
-      scope = project?.name ?? projectId
-    }
+    const status = await budgetStatus(organizationId, tenantId, projectId)
+    if (!status) return []
+    const { budget, spent: cost, scope, scopeKey, isOrgScope, month } = status
 
     const created: repository.ExecutionNoticeRow[] = []
     const amount = new Prisma.Decimal(budget.amount)

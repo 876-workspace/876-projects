@@ -147,6 +147,7 @@ Updated 2026-11-10 (second orchestrator session). All briefs of Phases 00 to 14,
 | 05, 06, 07, 08 | 05a-05c, 06a-06c, 07a-07c, 08a-08c (+ review-driven fix pass `fix-06-07-08`) | `8bcf73cf` (05a, 06a, 07a, 09 and 10 and 11 and 16 earlier) |
 | 09, 10, 11, 12, 13 (Community side), 16 | 09a-09c, 10a-10b, 11, 12a-12c, 13a-13c reports, 16a-16c | earlier commits, 12c `933e9373` |
 | 17 | 17a-17k | `8bcf73cf` |
+| Final review fixes | `final-review-fixes` (budget block-delegation, personal feature choice, placeholder text, review robustness) | this commit |
 | Final defect pass | `final-fix-pass`, `fix-reviews-handoff`, `sync-review-tool-text`, `fix-review-tool-text`, `defects-a-small-fixes` | `97fdde73` |
 
 Review artifacts: `reviews/` (three code reviews of phases 05 to 08 and `defects.md`, the deferred-defect log).
