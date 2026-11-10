@@ -4,6 +4,7 @@ import type {
   GuidanceEntry,
   GuidanceResolveInput,
   GuidanceResolveResult,
+  ModelMatch,
 } from '../types/guidance.js'
 
 export type GuidanceScopes = {
@@ -77,7 +78,40 @@ export type GuidanceModelIdentity = {
   modelGuidance: boolean
 }
 
-export type ModelMatch = 'developer' | 'family' | 'model'
+export type { ModelMatch }
+
+/**
+ * All selector levels at which a model guide matches (broad to specific: developer, family, model).
+ *
+ * Developer keys in `modelDevelopers` are lower-case catalog developer ids
+ * (e.g. 'google', 'anthropic', 'openai'). Developer matching is exact string equality (D5).
+ */
+export function modelGuideMatches(
+  a: {
+    models: readonly string[]
+    modelFamilies: readonly string[]
+    modelDevelopers: readonly string[]
+  },
+  identity: GuidanceModelIdentity
+): ModelMatch[] {
+  const matches: ModelMatch[] = []
+  if (
+    identity.modelDeveloper !== null &&
+    a.modelDevelopers.includes(identity.modelDeveloper)
+  )
+    matches.push('developer')
+  const family = identity.modelFamily
+  if (
+    family !== null &&
+    a.modelFamilies.some((f) =>
+      f.endsWith('*') ? family.startsWith(f.slice(0, -1)) : f === family
+    )
+  )
+    matches.push('family')
+  if (identity.modelKey !== null && a.models.includes(identity.modelKey))
+    matches.push('model')
+  return matches
+}
 
 /** The most specific level at which a model guide matches, or null. */
 export function modelGuideMatch(
@@ -157,10 +191,15 @@ export function resolveGuidance(
       result.coreVersion = revision.revision
     const a = revision.applicability
     let modelMatch: ModelMatch | null = null
+    let matchedBy: ModelMatch[] | undefined = undefined
     if (artifact.kind === 'model-guide') {
       if (!identity?.modelGuidance) continue
-      modelMatch = modelGuideMatch(a, identity)
-      if (input.mode !== 'catalog' && modelMatch === null) continue
+      const matches = modelGuideMatches(a, identity)
+      if (input.mode !== 'catalog' && matches.length === 0) continue
+      if (matches.length > 0) {
+        matchedBy = matches
+        modelMatch = modelGuideMatch(a, identity)
+      }
     }
     if (
       input.mode !== 'catalog' &&
@@ -198,6 +237,7 @@ export function resolveGuidance(
       description: artifact.description,
       kind: artifact.kind,
       ...(modelMatch ? { modelMatch } : {}),
+      ...(matchedBy && matchedBy.length > 0 ? { matchedBy } : {}),
       guidanceId: artifact.id,
       revisionId: revision.id,
       revision: revision.revision,
@@ -237,6 +277,22 @@ export function resolveGuidance(
       code: 'REPO_CONTRACT_STALE',
       message: `Repository contract is ${input.repoContract}; run 876 projects doctor.`,
     })
+  if (identity || input.model) {
+    const requested = input.model ?? identity?.modelKey ?? null
+    const resolved = Boolean(
+      identity &&
+      (identity.modelKey !== null ||
+        identity.modelFamily !== null ||
+        identity.modelDeveloper !== null)
+    )
+    result.model = {
+      requested,
+      modelKey: identity?.modelKey ?? null,
+      modelFamily: identity?.modelFamily ?? null,
+      modelDeveloper: identity?.modelDeveloper ?? null,
+      resolved,
+    }
+  }
   return result
 }
 

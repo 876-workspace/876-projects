@@ -66,6 +66,7 @@ export function createGuidanceResource(runtime: Runtime) {
       slug: string,
       lookup: {
         revision?: number
+        revisionId?: string
         channel?: 'stable' | 'canary'
         projectId?: string
       } = {},
@@ -155,6 +156,19 @@ export function createGuidanceAdminResource(runtime: Runtime) {
               createdAt: z.number(),
             })
           ),
+        })
+      )
+    },
+    revision(org: string, revisionId: string, slug?: string) {
+      const path = slug
+        ? `${root(org)}/${encodeURIComponent(slug)}/revisions/${encodeURIComponent(revisionId)}`
+        : `${root(org)}/revisions/${encodeURIComponent(revisionId)}`
+      return request(
+        runtime,
+        { method: 'GET', path },
+        z.object({
+          artifact: guidanceArtifactSchema,
+          revision: guidanceRevisionSchema,
         })
       )
     },

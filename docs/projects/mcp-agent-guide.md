@@ -254,6 +254,41 @@ notices:` with at most five lines and a `(+n more: call delegation_status)` line
 Implementation: `mcp/src/notice-appender.ts`, `cli/src/integration/hook-notices.ts`,
 `cli/src/daemon/notices.ts`.
 
+## Remote model-specific guidance
+
+In 876 Projects Cloud, operators can author remote Markdown instructions targeted at
+specific AI models (`model-guide` kind) in Server Guidance. Targeted agents receive
+these instructions automatically via `brief_context` at run and delegation boundaries.
+
+- **Developer vs gateway**: Guidance targets the underlying model developer (e.g. `anthropic`,
+  `google`), not the routing gateway (e.g. OpenRouter, Azure). Catalog resolution maps
+  gateway-served models to their canonical developer.
+- **Match-any selection**: A guide matches if an execution satisfies ANY specified selector across
+  `modelDevelopers`, `modelFamilies` (with optional `*` wildcard), or exact `models`.
+- **Delivery order and deduplication**: Guides are ordered broad-to-specific:
+  `developer` → `family` → `model`, then alphabetically by slug. Each artifact slug appears
+  at most once in delivery order, winning at its most specific matching tier.
+- **Mandatory inline vs overflow**: Mandatory instructions (`enforcement: 'mandatory'`) are
+  inlined under `## Required instructions for your model (<id>)` up to the inline budget
+  (default 6,000 characters). Recommended guides remain compact under
+  `## Guidance for your model (<id>)` with rules and a `guidance_get` fetch pointer.
+  Oversized mandatory guides are replaced with an explicit retrieval requirement
+  (`REQUIRED before starting: call guidance_get("<slug>")`) plus a `MODEL_GUIDANCE_OVERFLOW` warning;
+  they are never silently truncated.
+- **Status notices**: If model guidance cannot be resolved or fails, a one-line notice is surfaced:
+  `Model guidance unavailable (<status>); call guidance_resolve with your model if guidance is required.`
+  In Community edition (`disabled`), the notice stays completely silent and no model guides are delivered.
+- **Canary vs stable (Decision D1)**: Production agent executions (`brief_context`) resolve
+  exclusively from the `stable` channel. The `canary` channel is reserved for operator evaluation
+  via Console Preview and explicit `guidance_resolve({ channel: 'canary' })`.
+- **Refresh boundaries**: Guidance updates reach agents at discrete workflow boundaries (such as
+  `brief_context` fetch at brief or delegation start); there is no mid-turn injection.
+- **Exposures**: When model instructions are emitted for an execution in `brief_context`, an
+  immutable `GuidanceExposure` record is written linking the execution to the exact delivered revision.
+- **Practical authority caveat**: Model guidance provides remote workflow instructions and conventions;
+  they are not provider system instructions and do not override immutable safety guardrails. Adherence
+  depends on how the host harness structures context windows from tool responses.
+
 ## Reviews, findings and corrections
 
 Record a review with `execution_review_submit`; update findings with `finding_update`; create a correction with `correction_create`. Recording a review never launches anything. `review_quality`, `review_unreviewed` and `review_patterns` are read tools. Patterns group confirmed or probable implementation findings by category and model family (at least 3 findings in 2 Briefs); the guidance suggestion appears only where model guidance is on (Cloud) and is published by a person. See [execution reviews](../architecture/execution-reviews.md).

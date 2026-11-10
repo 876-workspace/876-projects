@@ -15,6 +15,16 @@ export function createGuidanceRouter() {
   router.get('/guidance/:slug', requireInternalKey, controller.retrieve)
   router.get('/guidance-admin', requireInternalKey, controller.list)
   router.post('/guidance-admin', requireInternalKey, controller.mutate)
+  router.get(
+    '/guidance-admin/revisions/:revisionId',
+    requireInternalKey,
+    controller.revision
+  )
+  router.get(
+    '/guidance-admin/:slug/revisions/:revisionId',
+    requireInternalKey,
+    controller.revision
+  )
   router.get('/guidance-admin/:slug', requireInternalKey, controller.detail)
   router.post(
     '/guidance-admin/:slug/revisions',

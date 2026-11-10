@@ -91,6 +91,16 @@ describe('guidance protocol and populated contracts', () => {
         digest: revision.checksum,
         revisionId: revision.id,
       })
+      const wrongRevision = await client.callTool({
+        name: 'guidance_get',
+        arguments: { slug: artifact.slug, revision: 99, projectId: 'project' },
+      })
+      expect(wrongRevision.isError).toBe(true)
+      expect(wrongRevision.content[0]).toMatchObject({
+        text: expect.stringContaining(
+          'did not return the requested guidance revision'
+        ),
+      })
     } finally {
       await client.close()
       await server.close()

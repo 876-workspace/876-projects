@@ -16,13 +16,20 @@ const repository = vi.hoisted(() => ({
   issueTeamId: vi.fn(),
   recordExposure: vi.fn(),
   runProjectId: vi.fn(),
+  retrieveRevisionById: vi.fn(),
+  wasPublished: vi.fn(),
 }))
 vi.mock('./guidance.repository.js', () => repository)
 const delivery = vi.hoisted(() => ({
+  resolveEnabledTenant: vi.fn(async () => ({
+    data: { id: 'ten_a' },
+    error: null,
+  })),
   retrieveExecution: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
-  resolveEnabledTenant: async () => ({ data: { id: 'ten_a' }, error: null }),
+  resolveEnabledTenant: (...args: unknown[]) =>
+    delivery.resolveEnabledTenant(...args),
   retrieveExecution: delivery.retrieveExecution,
   getCompactRunContext: vi.fn(),
   listReportsByExecution: vi.fn(),
@@ -88,6 +95,7 @@ const entries = [
     revision: { ...base.revision, id: 'core_r', guidanceId: 'core' },
   },
   guide('dev', 'models/google', { modelDevelopers: ['google'] }),
+  guide('anth', 'models/anthropic', { modelDevelopers: ['anthropic'] }),
   guide('fam', 'models/gemini-flash', { modelFamilies: ['gemini-3.8-flash'] }),
   guide('mod', 'models/gemini-high', { models: ['gemini-3.8-flash-high'] }),
   guide('agy', 'harness/agy', { harnesses: ['agy'] }, 'harness-guide'),
@@ -243,13 +251,41 @@ describe('Model guidance in Cloud', () => {
       'model'
     )
   })
-  it('matches input.model without an execution', async () => {
+  it('matches input.model without an execution, exposes identity, and does not record exposure', async () => {
     const result = await service.resolve(
       'org_a',
       parse({ model: 'gemini-3.8-flash-high' })
     )
     if ('code' in result) throw new Error('unexpected error')
     expect(all(result).map((i) => i.slug)).toContain('models/gemini-high')
+    expect(result.model).toEqual({
+      requested: 'gemini-3.8-flash-high',
+      modelKey: 'gemini-3.8-flash-high',
+      modelFamily: 'gemini-3.8-flash',
+      modelDeveloper: 'google',
+      resolved: true,
+    })
+    expect(
+      result.warnings.filter((w) => w.code === 'MODEL_UNRESOLVED')
+    ).toHaveLength(0)
+    expect(repository.recordExposure).not.toHaveBeenCalled()
+  })
+  it('warns with MODEL_UNRESOLVED and exposes unresolved identity when input.model is unknown', async () => {
+    const result = await service.resolve('org_a', parse({ model: 'unknown-x' }))
+    if ('code' in result) throw new Error('unexpected error')
+    expect(result.model).toEqual({
+      requested: 'unknown-x',
+      modelKey: null,
+      modelFamily: null,
+      modelDeveloper: null,
+      resolved: false,
+    })
+    expect(result.warnings).toContainEqual({
+      code: 'MODEL_UNRESOLVED',
+      message:
+        'Model unknown-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+    })
+    expect(repository.recordExposure).not.toHaveBeenCalled()
   })
   it('resolves targets and warns once for an unknown model', async () => {
     const result = await service.resolve(
@@ -285,6 +321,69 @@ describe('Model guidance in Cloud', () => {
       },
     ])
   })
+  it('resolves developer anthropic for gateway-served Claude ID where gateway name is not developer (G10)', async () => {
+    catalog.resolveCatalogModel.mockImplementation(async (i) => {
+      if (i.rawModelIdentifier === 'openrouter/anthropic/claude-3-7-sonnet') {
+        return {
+          canonicalModelKey: 'claude-3-7-sonnet',
+          modelFamily: 'claude-3-7-sonnet',
+          modelDeveloperOrgKey: 'anthropic',
+        }
+      }
+      return unknown
+    })
+    const result = await service.resolve(
+      'org_a',
+      parse({ model: 'openrouter/anthropic/claude-3-7-sonnet' })
+    )
+    if ('code' in result) throw new Error('unexpected error')
+    const found = all(result)
+    expect(found.some((i) => i.slug === 'models/anthropic')).toBe(true)
+    expect(found.some((i) => i.slug === 'models/google')).toBe(false)
+  })
+  it('delegation target uses target model, never caller model (#19, G9)', async () => {
+    delivery.retrieveExecution.mockResolvedValue({
+      data: {
+        harnessKey: 'agy',
+        modelKey: null,
+        rawModelIdentifier: 'gemini-3.8-flash-high',
+        parentExecutionId: null,
+        role: 'worker',
+        runId: null,
+      },
+      error: null,
+    })
+    catalog.resolveCatalogModel.mockImplementation(async (i) => {
+      if (i.rawModelIdentifier === 'gemini-3.8-flash-high') return gemini
+      if (i.rawModelIdentifier === 'claude-3-7-sonnet') {
+        return {
+          canonicalModelKey: 'claude-3-7-sonnet',
+          modelFamily: 'claude-3-7-sonnet',
+          modelDeveloperOrgKey: 'anthropic',
+        }
+      }
+      return unknown
+    })
+    const result = await service.resolve(
+      'org_a',
+      parse({
+        executionId: 'exe_1',
+        targets: [{ model: 'claude-3-7-sonnet' }],
+      })
+    )
+    if ('code' in result) throw new Error('unexpected error')
+    // Caller gets Google guides
+    const callerSlugs = all(result).map((i) => i.slug)
+    expect(callerSlugs).toContain('models/google')
+    expect(callerSlugs).not.toContain('models/anthropic')
+
+    // Target gets Anthropic guides, never Google guides
+    expect(result.targets).toHaveLength(1)
+    const targetSlugs = slugs(result.targets[0]!.guidance)
+    expect(targetSlugs).toContain('models/anthropic')
+    expect(targetSlugs).not.toContain('models/google')
+    expect(targetSlugs).not.toContain('models/gemini-flash')
+  })
   it('never records catalog observations', async () => {
     await service.resolve(
       'org_a',
@@ -312,8 +411,9 @@ describe('modelGuidanceForExecution', () => {
       error: null,
     })
   })
-  it('returns model guides ordered developer, family, model', async () => {
+  it('returns model guides ordered developer, family, model with status delivered', async () => {
     const result = await service.modelGuidanceForExecution('org_a', input)
+    expect(result.status).toBe('delivered')
     expect(result.model).toBe('gemini-3.8-flash-high')
     expect(slugs(result.guidance)).toEqual([
       'models/google',
@@ -321,24 +421,107 @@ describe('modelGuidanceForExecution', () => {
       'models/gemini-high',
     ])
   })
-  it('returns nothing when the capability is off or the model is unknown', async () => {
+  it('returns status disabled when the capability is off (#24)', async () => {
     enable(false)
     expect(await service.modelGuidanceForExecution('org_a', input)).toEqual({
       model: null,
       guidance: [],
-    })
-    enable(true)
-    catalog.resolveCatalogModel.mockResolvedValue(unknown)
-    expect(await service.modelGuidanceForExecution('org_a', input)).toEqual({
-      model: null,
-      guidance: [],
+      status: 'disabled',
     })
   })
-  it('never throws', async () => {
+  it('returns status unresolved when the model cannot be identified by the catalog', async () => {
+    catalog.resolveCatalogModel.mockResolvedValue(unknown)
+    expect(await service.modelGuidanceForExecution('org_a', input)).toEqual({
+      model: 'gemini-3.8-flash-high',
+      guidance: [],
+      status: 'unresolved',
+    })
+  })
+  it('returns status none when model is identified but no guides match', async () => {
+    repository.published.mockResolvedValue([
+      {
+        ...base,
+        artifact: { ...base.artifact, id: 'core', stableRevisionId: 'core_r' },
+        revision: { ...base.revision, id: 'core_r', guidanceId: 'core' },
+      },
+    ])
+    expect(await service.modelGuidanceForExecution('org_a', input)).toEqual({
+      model: 'gemini-3.8-flash-high',
+      guidance: [],
+      status: 'none',
+    })
+  })
+  it('returns status failed and never throws when repository throws', async () => {
     delivery.retrieveExecution.mockRejectedValue(new Error('boom'))
     expect(await service.modelGuidanceForExecution('org_a', input)).toEqual({
       model: null,
       guidance: [],
+      status: 'failed',
     })
+  })
+  it('handles tenant failure and execution retrieval error with status failed without leaking guides (#23)', async () => {
+    delivery.resolveEnabledTenant.mockResolvedValueOnce({
+      data: null,
+      error: { code: 'projects/tenant-disabled', message: 'Tenant disabled' },
+    })
+    const resTenantFail = await service.modelGuidanceForExecution(
+      'org_a',
+      input
+    )
+    expect(resTenantFail).toEqual({
+      model: null,
+      guidance: [],
+      status: 'failed',
+    })
+
+    delivery.retrieveExecution.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/execution-not-found',
+        message: 'Execution not found',
+      },
+    })
+    const resExecFail = await service.modelGuidanceForExecution('org_a', input)
+    expect(resExecFail).toEqual({
+      model: null,
+      guidance: [],
+      status: 'failed',
+    })
+  })
+})
+
+describe('retrieveRevision published body read for preview', () => {
+  it('returns published revision body by revisionId and verifies draft integrity', async () => {
+    const { guidanceBodyDigest } = await import('@876/projects/guidance/digest')
+    const body = '# Published instructions'
+    const pubRev = {
+      ...base.revision,
+      id: 'rev_pub_1',
+      bodyMarkdown: body,
+      checksum: guidanceBodyDigest(body),
+    }
+    const art = { ...base.artifact, id: 'art_1', slug: 'models/test' }
+
+    repository.retrieveRevisionById.mockResolvedValue({
+      artifact: art,
+      revision: pubRev,
+    })
+    repository.wasPublished.mockResolvedValue(true)
+
+    const result = await service.retrieveRevision(
+      'org_a',
+      'rev_pub_1',
+      'models/test'
+    )
+    expect(result).toEqual({ artifact: art, revision: pubRev })
+
+    // Refuses unpublished draft revision
+    repository.wasPublished.mockResolvedValue(false)
+    const draftResult = await service.retrieveRevision(
+      'org_a',
+      'rev_pub_1',
+      'models/test'
+    )
+    expect(draftResult).toMatchObject({ code: 'projects/guidance-not-found' })
   })
 })

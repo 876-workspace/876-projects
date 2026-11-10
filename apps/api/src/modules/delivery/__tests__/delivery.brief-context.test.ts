@@ -119,6 +119,11 @@ vi.mock('../delivery.serializers.js', () => ({
   serializeAcceptanceCriterion: (row: unknown) => row,
   serializeVerification: (row: unknown) => row,
 }))
+const guidanceRepository = vi.hoisted(() => ({
+  retrieveRevision: vi.fn(),
+  recordExposure: vi.fn(),
+}))
+vi.mock('../../guidance/guidance.repository.js', () => guidanceRepository)
 vi.mock('../../guidance/guidance.service.js', () => ({
   modelGuidanceForExecution: mocks.modelGuidance,
 }))
@@ -256,8 +261,17 @@ describe('delegate pull context', () => {
 })
 
 describe('brief context model guidance', () => {
-  const card = (slug: string) => ({
+  const card = (
+    slug: string,
+    revisionId = `rev_${slug.replace(/\//g, '_')}`,
+    revision = 1,
+    enforcement: 'mandatory' | 'recommended' | 'optional' = 'recommended'
+  ) => ({
     slug,
+    revisionId,
+    revision,
+    guidanceId: `g_${slug.replace(/\//g, '_')}`,
+    enforcement,
     card: { summary: `Summary of ${slug}`, rules: ['Rule one', 'Rule two'] },
   })
   beforeEach(() => {
@@ -265,11 +279,17 @@ describe('brief context model guidance', () => {
     mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
     mocks.predecessor.mockResolvedValue(null)
     mocks.modelGuidance.mockReset()
+    guidanceRepository.retrieveRevision.mockReset()
+    guidanceRepository.recordExposure.mockReset()
   })
-  it('appends the model guidance block when an execution is named', async () => {
+  it('appends the model guidance block when an execution is named and records exposure', async () => {
     mocks.modelGuidance.mockResolvedValue({
       model: 'gemini-3.8-flash-high',
-      guidance: [card('models/google'), card('models/gemini')],
+      guidance: [
+        card('models/google', 'rev_google', 1),
+        card('models/gemini', 'rev_gemini', 2),
+      ],
+      status: 'delivered',
     })
     const result = await getBriefContext('org', 'brief', {
       executionId: 'exe_1',
@@ -281,20 +301,147 @@ describe('brief context model guidance', () => {
     })
     expect(result.data?.modelGuidance).toHaveLength(2)
     expect(result.data?.markdown).toMatch(
-      /\n\n## Guidance for your model \(gemini-3\.8-flash-high\)\n\n- Summary of models\/google\n {2}- Rule one\n {2}- Rule two\n- Summary of models\/gemini\n {2}- Rule one\n {2}- Rule two\n\nRead the full text with guidance_get\("models\/google"\) if you need it\.\nRead the full text with guidance_get\("models\/gemini"\) if you need it\.$/
+      /\n\n## Guidance for your model \(gemini-3\.8-flash-high\)\n\n- Summary of models\/google\n {2}- Rule one\n {2}- Rule two\n- Summary of models\/gemini\n {2}- Rule one\n {2}- Rule two/
     )
+    expect(result.data?.markdown).toContain(
+      'guidance_get({"slug":"models/google","revision":1,"projectId":"project"})'
+    )
+    expect(result.data?.markdown).toContain(
+      'guidance_get({"slug":"models/gemini","revision":2,"projectId":"project"})'
+    )
+    expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
+      'exe_1',
+      ['rev_google', 'rev_gemini'],
+      'brief_context',
+      undefined
+    )
+  })
+  it('inlines mandatory guide body under ## Required instructions and leaves recommended compact', async () => {
+    guidanceRepository.retrieveRevision.mockResolvedValue({
+      id: 'rev_req',
+      bodyMarkdown: '# Mandatory Gemini Instructions\nFollow strictly.',
+      checksum: 'chk_1',
+    })
+    mocks.modelGuidance.mockResolvedValue({
+      model: 'gemini-3.8-flash-high',
+      guidance: [
+        card('models/gemini-required', 'rev_req', 1, 'mandatory'),
+        card('models/gemini-tips', 'rev_tips', 2, 'recommended'),
+      ],
+      status: 'delivered',
+    })
+    const result = await getBriefContext('org', 'brief', {
+      executionId: 'exe_1',
+    })
+    expect(result.data?.markdown).toContain(
+      '## Required instructions for your model (gemini-3.8-flash-high)'
+    )
+    expect(result.data?.markdown).toContain(
+      '### models/gemini-required@r1\n\n# Mandatory Gemini Instructions\nFollow strictly.'
+    )
+    // Mandatory body is inlined; recommended body is not
+    expect(result.data?.markdown).toContain(
+      '## Guidance for your model (gemini-3.8-flash-high)'
+    )
+    expect(result.data?.markdown).toContain(
+      'Read the full text with guidance_get({"slug":"models/gemini-tips","revision":2,"projectId":"project"}) if you need it.'
+    )
+    expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
+      'exe_1',
+      ['rev_req', 'rev_tips'],
+      'brief_context',
+      undefined
+    )
+  })
+  it('handles overflow: oversized mandatory guide yields retrieval line + MODEL_GUIDANCE_OVERFLOW without truncated body', async () => {
+    const hugeBody = '# Critical rules\n' + 'x'.repeat(7000)
+    guidanceRepository.retrieveRevision.mockResolvedValue({
+      id: 'rev_huge',
+      bodyMarkdown: hugeBody,
+      checksum: 'chk_huge',
+    })
+    mocks.modelGuidance.mockResolvedValue({
+      model: 'gemini-3.8-flash-high',
+      guidance: [card('models/huge-mandatory', 'rev_huge', 1, 'mandatory')],
+      status: 'delivered',
+    })
+    const result = await getBriefContext('org', 'brief', {
+      executionId: 'exe_1',
+    })
+    expect(result.data?.warnings).toEqual(['MODEL_GUIDANCE_OVERFLOW'])
+    expect(result.data?.markdown).toContain(
+      '### models/huge-mandatory@r1\n\nREQUIRED before starting: call guidance_get({"slug":"models/huge-mandatory","revision":1,"projectId":"project"})'
+    )
+    expect(result.data?.markdown).not.toContain('x'.repeat(100))
+    // No exposure recorded for guides that overflowed and were not emitted
+    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+  })
+  it('emits notice on failed status and still succeeds without leaking guides', async () => {
+    mocks.modelGuidance.mockResolvedValue({
+      model: null,
+      guidance: [],
+      status: 'failed',
+    })
+    const result = await getBriefContext('org', 'brief', {
+      executionId: 'exe_1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.markdown).toContain(
+      'Model guidance unavailable (failed); call guidance_resolve with your model if guidance is required.'
+    )
+    expect(result.data).not.toHaveProperty('modelGuidance')
+    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+  })
+  it('emits notice on unresolved model without inventing attribution', async () => {
+    mocks.modelGuidance.mockResolvedValue({
+      model: 'unknown-vendor-model',
+      guidance: [],
+      status: 'unresolved',
+    })
+    const result = await getBriefContext('org', 'brief', {
+      executionId: 'exe_1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.markdown).toContain(
+      'Model guidance unavailable (unresolved); call guidance_resolve with your model if guidance is required.'
+    )
+    expect(result.data).not.toHaveProperty('modelGuidance')
+    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+  })
+  it('stays silent in Community when modelGuidance=false (status disabled) (#24)', async () => {
+    mocks.modelGuidance.mockResolvedValue({
+      model: null,
+      guidance: [],
+      status: 'disabled',
+    })
+    const result = await getBriefContext('org', 'brief', {
+      executionId: 'exe_1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.markdown).not.toContain('Model guidance unavailable')
+    expect(result.data).not.toHaveProperty('modelGuidance')
+    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
   })
   it('changes nothing without an execution or without guides', async () => {
     const plain = await getBriefContext('org', 'brief')
     expect(mocks.modelGuidance).not.toHaveBeenCalled()
     expect(plain.data).not.toHaveProperty('modelGuidance')
-    mocks.modelGuidance.mockResolvedValue({ model: null, guidance: [] })
+    mocks.modelGuidance.mockResolvedValue({
+      model: null,
+      guidance: [],
+      status: 'none',
+    })
     const empty = await getBriefContext('org', 'brief', { executionId: 'e' })
     expect(empty.data).not.toHaveProperty('modelGuidance')
     expect(empty.data?.markdown).toBe(plain.data?.markdown)
+    expect(empty.data?.markdown).not.toContain('Model guidance unavailable')
   })
   it('still returns the context when model guidance finds nothing', async () => {
-    mocks.modelGuidance.mockResolvedValue({ model: null, guidance: [] })
+    mocks.modelGuidance.mockResolvedValue({
+      model: null,
+      guidance: [],
+      status: 'none',
+    })
     const result = await getBriefContext('org', 'brief', { executionId: 'e' })
     expect(result.error).toBeNull()
   })

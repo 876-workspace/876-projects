@@ -183,6 +183,23 @@ export async function retrieveRevision(
   })
   return row ? revision(row) : null
 }
+export async function retrieveRevisionById(
+  organizationId: string,
+  revisionId: string
+) {
+  const rev = await prisma.guidanceRevision.findUnique({
+    where: { id: revisionId },
+  })
+  if (!rev) return null
+  const art = await prisma.guidanceArtifact.findFirst({
+    where: {
+      id: rev.guidanceId,
+      ...visibleWhere(organizationId),
+    },
+  })
+  if (!art) return null
+  return { artifact: artifact(art), revision: revision(rev) }
+}
 export async function wasPublished(guidanceId: string, revisionId: string) {
   return (
     (await prisma.guidanceAudit.count({

@@ -23,8 +23,20 @@ import { agentPreferences } from '../preferences/index.js'
 import * as reports from './delivery.report-repository.js'
 import { reportContract } from '@876/projects/contracts'
 import * as tenants from '../tenants/index.js'
-import { modelGuidanceForExecution } from '../guidance/guidance.service.js'
+import {
+  modelGuidanceForExecution,
+  type ModelGuidanceDeliveryStatus,
+} from '../guidance/guidance.service.js'
+import {
+  retrieveRevision,
+  recordExposure,
+} from '../guidance/guidance.repository.js'
+import { systemGuidanceSeed } from '@876/projects/guidance'
+import { modelGuidanceInlineBudget } from '../../configuration/guidance.js'
+import { getLogger } from '../../platform/logger.js'
 import { gateChecks } from './delivery.completion.js'
+
+const log = getLogger('delivery-context')
 import * as repository from './delivery.repository.js'
 import {
   requireDeliveryEnabled,
@@ -181,6 +193,7 @@ export type BriefContextPayload = {
       evidence: Array<Record<string, unknown>>
     }>
   }
+  warnings?: string[]
   markdown: string
 }
 
@@ -669,27 +682,102 @@ function settingsLineFor(preferences: readonly ResolvedPreference[]): string {
   return items.length ? `Project settings: ${items.join(' · ')}` : ''
 }
 
-function formatModelGuidance(
+export async function formatModelGuidance(
   model: string | null,
-  guidance: Awaited<ReturnType<typeof modelGuidanceForExecution>>['guidance']
-) {
-  return [
-    `## Guidance for your model (${model})`,
-    guidance
-      .map((item) =>
-        [
-          `- ${item.card.summary}`,
-          ...item.card.rules.map((rule) => `  - ${rule}`),
-        ].join('\n')
+  guidance: Awaited<ReturnType<typeof modelGuidanceForExecution>>['guidance'],
+  options: {
+    inlineBudget?: number
+    projectId?: string | null
+  } = {}
+): Promise<{
+  markdown: string
+  warnings: string[]
+  deliveredRevisionIds: string[]
+}> {
+  const mandatory = guidance.filter((item) => item.enforcement === 'mandatory')
+  const compact = guidance.filter((item) => item.enforcement !== 'mandatory')
+
+  const budget = options.inlineBudget ?? modelGuidanceInlineBudget()
+  let usedChars = 0
+  const warnings: string[] = []
+  const deliveredRevisionIds: string[] = []
+  const mandatoryBlocks: string[] = []
+  const retrievalCall = (item: (typeof guidance)[number]) =>
+    `guidance_get(${JSON.stringify({
+      slug: item.slug,
+      revision: item.revision,
+      projectId: options.projectId ?? undefined,
+    })})`
+
+  for (const item of mandatory) {
+    let body = (
+      await retrieveRevision(item.guidanceId, { id: item.revisionId })
+    )?.bodyMarkdown
+    if (!body) {
+      const seedEntry = systemGuidanceSeed.find(
+        (s) =>
+          s.artifact.id === item.guidanceId ||
+          s.revision.id === item.revisionId ||
+          s.artifact.slug === item.slug
       )
-      .join('\n'),
-    guidance
-      .map(
-        (item) =>
-          `Read the full text with guidance_get("${item.slug}") if you need it.`
+      if (seedEntry) body = seedEntry.revision.bodyMarkdown
+    }
+
+    const rev = item.revision !== undefined ? item.revision : 1
+    const revHeader = `### ${item.slug}@r${rev}`
+
+    if (body !== undefined && usedChars + body.length <= budget) {
+      usedChars += body.length
+      mandatoryBlocks.push(`${revHeader}\n\n${body}`)
+      deliveredRevisionIds.push(item.revisionId)
+    } else {
+      if (!warnings.includes('MODEL_GUIDANCE_OVERFLOW')) {
+        warnings.push('MODEL_GUIDANCE_OVERFLOW')
+      }
+      mandatoryBlocks.push(
+        `${revHeader}\n\nREQUIRED before starting: call ${retrievalCall(item)}`
       )
-      .join('\n'),
-  ].join('\n\n')
+    }
+  }
+
+  const mandatorySection =
+    mandatoryBlocks.length > 0
+      ? [
+          `## Required instructions for your model (${model})`,
+          ...mandatoryBlocks,
+        ].join('\n\n')
+      : ''
+
+  let compactSection = ''
+  if (compact.length > 0) {
+    compactSection = [
+      `## Guidance for your model (${model})`,
+      compact
+        .map((item) =>
+          [
+            `- ${item.card.summary}`,
+            ...item.card.rules.map((rule) => `  - ${rule}`),
+          ].join('\n')
+        )
+        .join('\n'),
+      compact
+        .map(
+          (item) =>
+            `Read the full text with ${retrievalCall(item)} if you need it.`
+        )
+        .join('\n'),
+    ].join('\n\n')
+    deliveredRevisionIds.push(
+      ...compact.map((item) => item.revisionId).filter(Boolean)
+    )
+  }
+
+  const sections = [mandatorySection, compactSection].filter(Boolean)
+  return {
+    markdown: sections.join('\n\n'),
+    warnings,
+    deliveredRevisionIds,
+  }
 }
 
 export async function getBriefContext(
@@ -1084,6 +1172,42 @@ export async function getBriefContext(
       })
     : null
 
+  let modelGuidanceText = ''
+  let modelGuidanceWarnings: string[] = []
+
+  if (modelGuides) {
+    if (modelGuides.status === 'delivered') {
+      const formatted = await formatModelGuidance(
+        modelGuides.model,
+        modelGuides.guidance,
+        { projectId: run.data.projectId }
+      )
+      modelGuidanceText = formatted.markdown
+      modelGuidanceWarnings = formatted.warnings
+
+      if (options.executionId && formatted.deliveredRevisionIds.length > 0) {
+        try {
+          await recordExposure(
+            options.executionId,
+            formatted.deliveredRevisionIds,
+            'brief_context',
+            run.data.harnessKey ?? undefined
+          )
+        } catch (err) {
+          log.warn('Failed to record guidance exposure for brief context', {
+            executionId: options.executionId,
+            error: err,
+          })
+        }
+      }
+    } else if (
+      modelGuides.status === 'unresolved' ||
+      modelGuides.status === 'failed'
+    ) {
+      modelGuidanceText = `Model guidance unavailable (${modelGuides.status}); call guidance_resolve with your model if guidance is required.`
+    }
+  }
+
   return {
     data: {
       object: 'projects.brief-context',
@@ -1103,6 +1227,9 @@ export async function getBriefContext(
       docs: briefDocs,
       ...(modelGuides?.guidance.length
         ? { modelGuidance: modelGuides.guidance }
+        : {}),
+      ...(modelGuidanceWarnings.length > 0
+        ? { warnings: [...new Set(modelGuidanceWarnings)] }
         : {}),
       snapshot,
       size,
@@ -1135,9 +1262,7 @@ export async function getBriefContext(
           .join('\n\n')
           .slice(0, 12000),
         ...contextBlocks,
-        modelGuides?.guidance.length
-          ? formatModelGuidance(modelGuides.model, modelGuides.guidance)
-          : '',
+        modelGuidanceText,
       ]
         .filter(Boolean)
         .join('\n\n'),
