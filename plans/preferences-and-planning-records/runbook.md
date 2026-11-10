@@ -138,68 +138,22 @@ Notes for later briefs: …
 
 ## 5. Status
 
-| Brief | Worker                                       | Attempt | Started (UTC) | Ended (UTC) | Verdict                                                  | Commit          |
-| ----- | -------------------------------------------- | ------- | ------------- | ----------- | -------------------------------------------------------- | --------------- |
-| 00    | orchestrator (claude-code / Opus 5.5 / high) | 1       | 2026-11-09    | 2026-11-09  | complete (see `reports/00-orchestrator-setup-report.md`) | phase 00 commit |
-| 01a   | agy2                                         | 1       | 2026-11-09 16:02 | 2026-11-09 16:05 | accepted                                           | phase 01 commit |
-| 01b   | agy2 | 1 | 2026-11-09 16:17 | 2026-11-09 16:26 | accepted | phase commit |
-| 01c   | Sonnet                                       |         |               |             |                                                          |                 |
-| 01d   | agy2                                         |         |               |             |                                                          |                 |
-| 02a   | agy2                                         |         |               |             |                                                          |                 |
-| 02b   | Sonnet                                       |         |               |             |                                                          |                 |
-| 02c   | agy2                                         |         |               |             |                                                          |                 |
-| 03a   | agy2 | 1 | 2026-11-09 16:17 | 2026-11-09 16:26 | accepted | phase commit |
-| 03b   | agy2                                         |         |               |             |                                                          |                 |
-| 03c   | agy2                                         |         |               |             |                                                          |                 |
-| 04a   | Sonnet                                       |         |               |             |                                                          |                 |
-| 04b   | agy2                                         |         |               |             |                                                          |                 |
-| 04c   | agy2                                         |         |               |             |                                                          |                 |
-| 04d   | agy2                                         |         |               |             |                                                          |                 |
-| 04e   | agy2                                         |         |               |             |                                                          |                 |
-| 13a   | orchestrator                                 |         |               |             |                                                          |                 |
-| 13b   | agy2                                         |         |               |             |                                                          |                 |
-| 13c   | agy2                                         |         |               |             |                                                          |                 |
-| 14a   | agy2                                         |         |               |             |                                                          |                 |
+Updated 2026-11-10 (second orchestrator session). All briefs of Phases 00 to 14, 16 and 17 are implemented, reviewed and committed on `feature/preferences-and-planning-records` (pushed). Workers: agy2 and agy3 (Gemini Flash High / Argon), Sonnet subagents (low for implementation, medium for fix passes). Each report carries its own `## Orchestrator review` and worker front matter.
 
-| 09a | agy2 |  |  |  |  |  |
-| 09b | agy2 |  |  |  |  |  |
-| 09c | agy2 |  |  |  |  |  |
-| 05a | agy2 |  |  |  |  |  |
-| 05b | agy2 |  |  |  |  |  |
-| 05c | agy2 |  |  |  |  |  |
-| 06a | agy2 |  |  |  |  |  |
-| 06b | Sonnet |  |  |  |  |  |
-| 06c | agy2 |  |  |  |  |  |
-| 07a | agy2 |  |  |  |  |  |
-| 07b | agy2 |  |  |  |  |  |
-| 07c | agy2 |  |  |  |  |  |
-| 11 | agy2 |  |  |  |  |  |
-| 08a | Sonnet |  |  |  |  |  |
-| 08b | agy2 |  |  |  |  |  |
-| 08c | agy2 |  |  |  |  |  |
-| 10a | agy2 |  |  |  |  |  |
-| 10b | agy2 |  |  |  |  |  |
-| 16a | agy2 |  |  |  |  |  |
-| 16b | agy2 |  |  |  |  |  |
-| 16c | agy2 |  |  |  |  |  |
-| 12a | agy2 |  |  |  |  |  |
-| 12b | Sonnet |  |  |  |  |  |
-| 12c | agy2 |  |  |  |  |  |
-| 15 | orchestrator |  |  |  |  |  |
+| Phase | Briefs | Commit |
+| ----- | ------ | ------ |
+| 00 | orchestrator setup | phase 00 commits |
+| 01-04, 14 | 01a-01d, 02a-02c, 03a-03c, 04a-04e, 14a | earlier phase commits |
+| 05, 06, 07, 08 | 05a-05c, 06a-06c, 07a-07c, 08a-08c (+ review-driven fix pass `fix-06-07-08`) | `8bcf73cf` (05a, 06a, 07a, 09 and 10 and 11 and 16 earlier) |
+| 09, 10, 11, 12, 13 (Community side), 16 | 09a-09c, 10a-10b, 11, 12a-12c, 13a-13c reports, 16a-16c | earlier commits, 12c `933e9373` |
+| 17 | 17a-17k | `8bcf73cf` |
+| Final defect pass | `final-fix-pass`, `fix-reviews-handoff`, `sync-review-tool-text`, `fix-review-tool-text`, `defects-a-small-fixes` | `97fdde73` |
 
-| 17a | agy |  |  |  |  |  |
-| 17b | agy |  |  |  |  |  |
-| 17c | agy |  |  |  |  |  |
-| 17d | agy |  |  |  |  |  |
-| 17e | agy |  |  |  |  |  |
-| 17f | agy |  |  |  |  |  |
-| 17g | agy |  |  |  |  |  |
-| 17h | agy |  |  |  |  |  |
-| 17j | agy |  |  |  |  |  |
-| 17k | agy |  |  |  |  |  |
-| 17i | agy |  |  |  |  |  |
+Review artifacts: `reviews/` (three code reviews of phases 05 to 08 and `defects.md`, the deferred-defect log).
 
-Add one row per further attempt (fixes are new attempts on the same brief).
+Open (see plan §20 and the session summary): monorepo pin bump and the 16c hosted half (`packages/projects-hosted/src/extensions/api.ts`), plans/agent-delegation import check (07c), Phase 15 install check and final report, 876 storage copy (§7), release gate, PR.
+
+Known pre-existing failures not caused by this branch: web `src/features/collaboration/components/post-body.test.tsx` and `post-feed.test.tsx` (mock lacks `followsClient`).
 
 ## 6. Watching for reports
 
