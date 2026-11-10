@@ -12,12 +12,11 @@ export async function ExecutionReviewSection({
   canWrite: boolean
 }) {
   const { reviews, findings } = await loadExecutionReviews(orgId, executionId)
-  const failure = reviews.error ?? findings.error
-  if (failure)
+  if (reviews.error || findings.error)
     return (
       <ProjectsNotice
         title="Review unavailable"
-        description={failure.message}
+        description={(reviews.error ?? findings.error)?.message ?? ''}
       />
     )
   return (

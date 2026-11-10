@@ -104,6 +104,9 @@ export const projects = {
   get delivery() {
     return getServiceClient().delivery
   },
+  get preferences() {
+    return getServiceClient().preferences
+  },
   get reviews() {
     return getServiceClient().reviews
   },
