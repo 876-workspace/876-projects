@@ -62,7 +62,15 @@ export const sdk876AppMembershipSchema = z.strictObject({
   permission_grants: z.array(z.string()),
   permission_denies: z.array(z.string()),
   effective_permissions: z.array(z.string()),
+  // Core added these to the acting member's self read on 2026-11-01. This
+  // schema is strict, so a missing field here turns every sign-in into an
+  // `auth/invalid-response` (HTTP 500) from the app-membership lookup.
+  active_addons: z
+    .array(z.strictObject({ key: z.string(), name: z.string() }))
+    .optional(),
   entitled_modules: z.array(z.string()).optional(),
+  module_flags: z.record(z.string(), z.string()).optional(),
+  sold_modules: z.array(z.string()).optional(),
   title: z.string().nullable(),
   attributes: z.record(z.string(), z.unknown()).nullable(),
   assigned_by: z.string().nullable(),
