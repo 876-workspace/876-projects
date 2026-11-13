@@ -47,6 +47,10 @@ pnpm agent-tools:build
   `dist.next`, prints the reason and exits non-zero without touching `dist`.
 - Old hashed chunks stay in `dist` until `rm -rf <pkg>/dist` when nothing is
   running.
+- Before publishing, five-second smoke checks exercise CLI help and a hook,
+  link the daemon's imports without starting it, and run MCP's credential-free
+  `--build-info` startup path. Loader errors (including `Dynamic require of`)
+  and timeouts fail the build and leave the existing `dist` untouched.
 - The SDK needs no separate build: both bundles compile it from source through
   the `projects-source` export condition.
 
