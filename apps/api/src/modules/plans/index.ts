@@ -1,5 +1,9 @@
 export { createPlansRouter } from './plans.routes.js'
 export {
+  getPlanDocument,
+  upsertPlanDocument,
+} from './plan-documents.repository.js'
+export {
   findPlanByKey,
   findPlanBySourceRef,
   findPlanRevisionBody,

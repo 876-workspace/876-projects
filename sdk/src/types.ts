@@ -5999,6 +5999,13 @@ export const planImportResultSchema = z.object({
   issueId: z.string().nullable(),
   items: z.array(planImportItemSchema),
   problems: z.array(planImportProblemSchema),
+  documents: z.object({
+    created: z.number(),
+    updated: z.number(),
+    unchanged: z.number(),
+    notUploaded: z.array(z.object({ path: z.string(), reason: z.string() })),
+  }),
+  skippedTools: z.number(),
 })
 export type PlanImportResult = z.infer<typeof planImportResultSchema>
 
@@ -6007,7 +6014,7 @@ export const planImportInputSchema = z.strictObject({
     .array(
       z.strictObject({
         path: z.string().min(1).max(500),
-        content: z.string().max(500000),
+        content: z.string().max(1000000),
       })
     )
     .max(500),
