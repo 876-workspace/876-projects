@@ -15,6 +15,9 @@ import {
   type PlanFeedbackResolveInput,
   type PlanFeedbackQuery,
   planWebUrl,
+  planDocumentSummarySchema,
+  planDocumentSchema,
+  type PlanDocumentKind,
 } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -41,6 +44,7 @@ import { planLineageSchema } from '@876/projects/contracts'
 import type { PlanExportRequest } from './plan-export.render.js'
 import { renderPlanExport } from './plan-export.render.js'
 import * as reads from './plans.reads.js'
+import * as documents from './plan-documents.repository.js'
 import {
   isPlanKind,
   serializePlanDetail,
@@ -1079,25 +1083,9 @@ export async function retrievePlan(
   projectRef: string,
   planId: string
 ) {
-  const scope = await resolveScope(organizationId, projectRef)
+  const scope = await resolvePlanReadScope(organizationId, projectRef, planId)
   if (scope.error) return { data: null, error: scope.error }
-  const resolved = await reads.resolvePlanId(
-    scope.data.tenant.id,
-    scope.data.project.id,
-    planId
-  )
-  if (!resolved) {
-    return {
-      data: null,
-      error: getError('projects/plan-not-found'),
-    }
-  }
-  if (!isPlanKind(resolved.plan.kind)) {
-    return {
-      data: null,
-      error: getError('projects/plan-not-found'),
-    }
-  }
+  const resolved = scope.data
   const [context, associations, latest, revisionCount, ownership] =
     await Promise.all([
       reads.planContext(
@@ -1130,6 +1118,84 @@ export async function retrievePlan(
     }),
     error: null,
   }
+}
+
+async function resolvePlanReadScope(
+  organizationId: string,
+  projectRef: string,
+  planId: string
+) {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (scope.error) return { data: null, error: scope.error }
+  const resolved = await reads.resolvePlanId(
+    scope.data.tenant.id,
+    scope.data.project.id,
+    planId
+  )
+  if (!resolved || !isPlanKind(resolved.plan.kind)) {
+    return { data: null, error: getError('projects/plan-not-found') }
+  }
+  return { data: { ...scope.data, plan: resolved.plan }, error: null }
+}
+
+export async function listPlanDocuments(
+  organizationId: string,
+  planId: string,
+  kind?: PlanDocumentKind
+) {
+  const scope = await resolvePlanDocumentReadScope(organizationId, planId)
+  if (scope.error) return { data: null, error: scope.error }
+  const rows = await documents.listPlanDocuments(
+    scope.data.tenant.id,
+    scope.data.plan.id,
+    kind
+  )
+  return {
+    data: {
+      object: 'list' as const,
+      data: rows.map((row) =>
+        planDocumentSummarySchema.parse({
+          ...row,
+          updatedAt: Number(row.updatedAt),
+        })
+      ),
+    },
+    error: null,
+  }
+}
+
+export async function getPlanDocument(
+  organizationId: string,
+  planId: string,
+  path: string
+) {
+  const scope = await resolvePlanDocumentReadScope(organizationId, planId)
+  if (scope.error) return { data: null, error: scope.error }
+  const row = await documents.getPlanDocument(
+    scope.data.tenant.id,
+    scope.data.plan.id,
+    path
+  )
+  if (!row) return { data: null, error: getError('projects/plan-not-found') }
+  return {
+    data: planDocumentSchema.parse({
+      ...row,
+      updatedAt: Number(row.updatedAt),
+    }),
+    error: null,
+  }
+}
+
+async function resolvePlanDocumentReadScope(
+  organizationId: string,
+  planId: string
+) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const plan = await reads.resolvePlanById(tenant.id, planId)
+  if (!plan) return { data: null, error: getError('projects/plan-not-found') }
+  return resolvePlanReadScope(organizationId, plan.projectId, plan.id)
 }
 
 export async function planHistory(

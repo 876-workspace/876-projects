@@ -10,6 +10,9 @@ import {
 import {
   planExportSchema,
   planListSchema,
+  planDocumentSummarySchema,
+  planDocumentSchema,
+  type PlanDocumentKind,
   planPageSummaryListSchema,
   planRevisionListSchema,
   planSchema,
@@ -210,6 +213,46 @@ export function createPlansResource(runtime: Runtime) {
   }
   return {
     phases,
+    documents: {
+      list(
+        org: string,
+        planId: string,
+        query: { kind?: PlanDocumentKind } & RequestOptions = {}
+      ) {
+        const search = new URLSearchParams()
+        if (query.kind !== undefined) search.set('kind', query.kind)
+        const suffix = search.size > 0 ? `?${search}` : ''
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `/v1/organizations/${encodeURIComponent(org)}/plans/${encodeURIComponent(planId)}/documents${suffix}`,
+            signal: query.signal,
+          },
+          z.object({
+            object: z.literal('list'),
+            data: z.array(planDocumentSummarySchema),
+          })
+        )
+      },
+      get(
+        org: string,
+        planId: string,
+        path: string,
+        options: RequestOptions = {}
+      ) {
+        const search = new URLSearchParams({ path })
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `/v1/organizations/${encodeURIComponent(org)}/plans/${encodeURIComponent(planId)}/documents/by-path?${search}`,
+            signal: options.signal,
+          },
+          planDocumentSchema
+        )
+      },
+    },
     describeExhibits(
       org: string,
       project: string,

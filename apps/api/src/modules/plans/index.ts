@@ -1,4 +1,4 @@
-export { createPlansRouter } from './plans.routes.js'
+export { createPlansRouter, createPlanDocumentsRouter } from './plans.routes.js'
 export {
   getPlanDocument,
   upsertPlanDocument,

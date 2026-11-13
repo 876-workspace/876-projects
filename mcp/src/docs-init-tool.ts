@@ -156,7 +156,10 @@ export function registerDocsInitTool(
               })
             )
             .max(200)
-            .optional(),
+            .optional()
+            .describe(
+              'Optional product module catalogs by container path, merged with names collected from the repository.'
+            ),
         })
       ),
       annotations: {

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { planImportItemSchema } from '@876/projects'
+import { planImportItemSchema, planImportResultSchema } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   formatPlanImportSummary,
@@ -14,7 +14,7 @@ import { resolveProjectId } from './handlers.js'
 
 export const PLAN_IMPORT_TOOL_NAME = 'plan_import'
 export const PLAN_IMPORT_DESCRIPTION =
-  'Import a planning folder (plan.md, briefs, decisions, reports) into 876 as a Plan with phases, Briefs, Decisions and Execution Reports. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
+  'Import a planning folder into 876. plan.md, briefs, decisions and reports become a Plan with phases, Briefs, Decisions and Execution Reports. runbook.md and the files in guidance/, research/, verification/ and references/ become documents of the Plan. tools/ is skipped. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
 
 export const planImportSchema = z.strictObject({
   project: z.string().describe('Project id or key that owns the Plan.'),
@@ -44,6 +44,7 @@ export const planImportSchema = z.strictObject({
 })
 
 export const planImportOutputSchema = z.object({
+  ...planImportResultSchema.pick({ documents: true, skippedTools: true }).shape,
   items: z.array(planImportItemSchema),
   planId: z.string().nullable().optional(),
   runId: z.string().nullable().optional(),
@@ -111,7 +112,8 @@ export function registerPlanImportTools(
       const summary = formatPlanImportSummary(
         folder,
         result.data.items,
-        result.data.problems
+        result.data.problems,
+        result.data
       )
       return toolSuccess(summary, result.data)
     })

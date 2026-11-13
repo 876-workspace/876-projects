@@ -41,3 +41,7 @@ No SDK or API type check, migration, Docker operation, database container, or co
 ## Orchestrator review (attempt 1)
 
 No findings. Observed: SDK 151, API docs.init 11 and MCP docs-init 4 tests pass; prettier clean; every changed path is in scope; the guide sentence is the only seed change; areas have the application as parent, `moduleKey` attribute, a `repository`-style anchor and one overview stub; non-application containers are skipped with the stated reason; the stub cap is applied after container overviews and before details. Not re-run by me: MCP tsc and eslint (worker reports pass). Limits widened (entities max 500, skipped 1000) are a recorded deviation.
+
+## Fix (attempt 2)
+
+Added the missing top-level `docs_init.names` description, keeping the `modules` parameter description unchanged. Checked `8fc340c5^:mcp/src/docs-init-tool.ts`: that revision has no `names` input parameter or wording to reuse, so the description explains the current catalog input. Verification: `pnpm --filter @876/projects-mcp exec vitest run src/server.test.ts src/docs-init-tool.test.ts` passed (2 files, 13 tests); `pnpm exec prettier --check mcp/src/docs-init-tool.ts` passed. Only the tool file and this report were edited; no commit was made. The 876 MCP server is not registered in this session, so tracker updates were unavailable.
