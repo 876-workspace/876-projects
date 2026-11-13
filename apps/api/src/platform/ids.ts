@@ -99,6 +99,7 @@ export const ENTITY_PREFIXES = {
   docsRequirementResolution: 'drr_',
   planSupersession: 'psup_',
   plan: 'wpg_',
+  planDocument: 'pdoc_',
   planRevision: 'wrv_',
   planAssociation: 'plna_',
   planPhase: 'pphase_',

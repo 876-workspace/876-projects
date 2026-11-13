@@ -10,6 +10,30 @@ import { SOFTWARE_ENTITY_KINDS, SOFTWARE_PROFILES } from './types/software.js'
 import { issuePrioritySchema } from './types.js'
 import { exhibitCatalog } from './exhibits/catalog.js'
 
+export const PLAN_DOCUMENT_KINDS = [
+  'runbook',
+  'guidance',
+  'research',
+  'verification',
+  'reference',
+  'other',
+] as const
+export type PlanDocumentKind = (typeof PLAN_DOCUMENT_KINDS)[number]
+export const PLAN_DOCUMENT_MAX_BYTES = 512 * 1024
+export const PLAN_DOCUMENT_MAX_COUNT = 200
+export const planDocumentSummarySchema = z.object({
+  id: z.string(),
+  planId: z.string(),
+  kind: z.enum(PLAN_DOCUMENT_KINDS),
+  path: z.string(),
+  title: z.string(),
+  byteSize: z.number().int().nonnegative(),
+  updatedAt: z.number().int(),
+})
+export const planDocumentSchema = planDocumentSummarySchema.extend({
+  body: z.string(),
+})
+
 export const PLAN_PAGE_KINDS = ['plan', 'issue-plan'] as const
 export const planPageKindSchema = z.enum(PLAN_PAGE_KINDS)
 
