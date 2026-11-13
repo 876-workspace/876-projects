@@ -13,11 +13,15 @@ The Software map is per Project (`SoftwareEntity.projectId`). `relate` in `apps/
 ## Decision
 
 - A Software Entity is documented in the Project that owns it. Other Projects never copy it.
-- A relation may point to an entity in another Project of the same tenant. `SoftwareRelationInput` gains an optional `toProject` (Project ID or key). The caller must be able to read that Project; otherwise the call fails with `projects/software-relation-forbidden`.
+- A relation may point to an entity in another Project of the same tenant. `SoftwareRelationInput` gains an optional `toProject` (Project ID or key). The target Project must be in the same organization. Today the Projects API has no per-Project read rule (reading a Project means belonging to its organization), so a missing or other-organization `toProject` fails as not found. No redaction and no `projects/software-relation-forbidden` error are built.
 - The relation is stored as today (`SoftwareEntityRelation` has `tenantId`, `fromEntityId`, `toEntityId` and no project column). No schema change.
-- Reading an entity lists cross-Project relations with the other Project's key and name. A reader who cannot read the other Project sees the relation type and "In another project", not the entity's name or summary.
+- Reading an entity lists cross-Project relations with the other Project's key and name.
 - `integration` stays for systems outside the organization.
 - Decisions, links and source bindings stay inside their Project.
+
+## Amendments
+
+- 2026-11-13: advisor review (Opus, medium) found no per-Project read check in `apps/api`; redaction and the forbidden error removed. A new 876 issue tracks routing cross-Project relation reads through per-Project access when private Teams arrive.
 
 ## Why
 

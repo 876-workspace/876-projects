@@ -102,12 +102,6 @@ status: 422
 message: No Software Entity owns this page's source paths. Run docs_init for the repository, or create the owning entity with software_entity_upsert, then publish again.
 ```
 
-```text
-code: projects/software-relation-forbidden
-status: 403
-message: You cannot read the Project that owns the target entity.
-```
-
 ## 4. Docs rules (`sdk/src/docs-rules.ts`)
 
 Rule `http-route`, field `requires`:
@@ -153,5 +147,4 @@ Background
 Changed by
 How it works now
 No decision is linked to this page yet.
-In another project
 ```

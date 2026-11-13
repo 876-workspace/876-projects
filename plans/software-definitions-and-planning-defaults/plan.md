@@ -157,8 +157,8 @@ Development and production share databases. Workers never run migrations; the or
 | ------- | ------ | -------- |
 | `docs_write` | fails with `projects/docs-unit-owner-not-found` (422) when a page must attach and no owner exists | D04 |
 | `docs_init` | accepts `names[].modules`; creates Product Areas | D03 |
-| `software_entity_upsert` relation input | accepts `toProject`; `projects/software-relation-forbidden` (403) | D07 |
-| `software_entity_get` | relations carry the other Project's key and name, or are redacted | D07 |
+| `software_entity_upsert` relation input | accepts `toProject` (same organization only; otherwise not found) | D07 |
+| `software_entity_get` | relations carry the other Project's key and name | D07 |
 | `plan_import` | stores documents; new summary lines; new description | D12 |
 | `plan_documents_list`, `plan_document_get` | new read tools | D12 |
 | `plan_create`, `plan_update`, `briefs_create`, `briefs_update`, `plan_import` | return missing sections; `projects/planning-incomplete` (422) under `block` | D15 |
@@ -215,7 +215,7 @@ Order inside a wave, what may run in parallel and which worker takes which brief
 | 1 | `softwareKindFamily` returns a family for all fifteen kinds; the vocabulary block contains the five-question paragraph and thirteen rules; the generated document equals the committed one; MCP tests pass |
 | 2 | A `config` page with no owner fails with the new error; a `job` page creates a `worker`; both seeding tools give the same kind for the same container; after the migration no row has kind `module` with profile `business-rule` |
 | 3 | `docs_init` with two modules creates two `area` entities with `attributes.moduleKey`, parented to the application; a second run creates none |
-| 4 | A caller without read access to the target Project gets 403; a reader without it sees the relation redacted; same-Project relations are unchanged |
+| 4 | A `toProject` in another organization is not found; cross-Project relations show the other Project's key and name; same-Project relations are unchanged |
 | 5 | A fresh organization resolves `planning.repoStorage` to `during-work`; `guidance_get("projects/planning-folder")` returns the guide; the implementation report template lists `walkthrough` as required |
 | 6 | Importing `plans/preferences-and-planning-records` stores its runbook, guidance, research and review files as documents; a second import reports them unchanged; export writes them back byte for byte |
 | 7 | With the preference unset, nothing is reported; a plan without "Current evidence" returns a warning under `warn` and a 422 under `block`; an index brief is not reported |

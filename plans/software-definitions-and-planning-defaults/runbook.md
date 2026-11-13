@@ -90,7 +90,7 @@ For every other brief, the review checks its Scope, its Contracts and its Tests 
 | 1 | `briefs/01-vocabulary-and-kinds.md` | **done** 2026-11-13 | see git log | `reports/01-vocabulary-and-kinds-report.md` | Reviewed, no findings. |
 | 2 | `briefs/02-one-mapping-for-pages-and-seeds.md` | **done**, migration not applied | see git log | `reports/02-one-mapping-for-pages-and-seeds-report.md` | Codex terra. Reviewed. Owner go needed for migrate deploy. |
 | 3 | `briefs/03-product-areas-from-a-catalog.md` | **done** 2026-11-13 | see git log | `reports/03-product-areas-from-a-catalog-report.md` | Reviewed, no findings. |
-| 4 | `briefs/04-relations-across-projects.md` | brief written | — | — | Sonnet |
+| 4 | `briefs/04-relations-across-projects.md` | brief amended 2026-11-13 (D07: same organization, no redaction) | — | — | Codex terra; after 06b |
 | 5 | `briefs/05-planning-folder-default-and-guide.md` | **done** 2026-11-13 | see git log | `reports/05-planning-folder-default-and-guide-report.md` | Reviewed, no findings. |
 | 6 | `briefs/06-plan-documents.md`, 06a–06e | 06a **done** 2026-11-13; 06b–06e not started | see git log | `reports/06a-plan-document-entity-report.md` | Both migrations (02, 06a) are already applied to the shared database: see 06a report. |
 | 7 | `briefs/07-completeness-check.md` | brief written | — | — | |
@@ -141,3 +141,4 @@ Change a decision by editing its file and adding a dated line under "Amendments"
 | ---- | -------- | ------ |
 | 2026-11-13 | — | Plan proposed |
 | 2026-11-13 | D01–D16 | Accepted at the owner's request to decide now. D10, D11 and D15 amended: 876 does not force a planning layout or a check; the completeness check is off by default. Every brief written. |
+| 2026-11-13 | D07, brief 04 | Advisor (Opus medium): no per-Project read rule exists; cross-Project relations require the same organization; redaction and `projects/software-relation-forbidden` removed. Migrations 02 and 06a left applied. |
