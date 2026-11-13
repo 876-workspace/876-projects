@@ -8,9 +8,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/clients/projects-auth', async () => {
-  const actual = await vi.importActual<typeof import('@876/projects/shared/core/fetch/bridge')>(
-    '@876/projects/shared/core/fetch/bridge'
-  )
+  const actual = await vi.importActual<
+    typeof import('@876/projects/shared/core/fetch/bridge')
+  >('@876/projects/shared/core/fetch/bridge')
   return { ...actual, fetchProjectsAuth: mocks.fetchApiBridge }
 })
 
@@ -73,6 +73,21 @@ describe('GET /callback', () => {
       expect(JSON.parse(init.body)).toMatchObject({ code: 'auth_code_1' })
     })
 
+    it('sends only the code in the body, because the API rejects other fields with 422', async () => {
+      await GET(
+        new NextRequest(`${ORIGIN}/callback?code=auth_code_1`, {
+          headers: { host: 'crm.876.test', 'user-agent': 'Mozilla/5.0 Test' },
+        })
+      )
+
+      const [, init] = mocks.fetchApiBridge.mock.calls[0] as [
+        string,
+        { headers: Record<string, string>; body: string },
+      ]
+      expect(JSON.parse(init.body)).toEqual({ code: 'auth_code_1' })
+      expect(init.headers['x-876-client-ua']).toBe('Mozilla/5.0 Test')
+    })
+
     it('forwards the secret key in X-876-API-Key when exchanging the code', async () => {
       vi.resetModules()
       process.env.API_876_SECRET_KEY = '876_sk_test_secret'
@@ -114,14 +129,17 @@ describe('GET /callback', () => {
   })
 
   describe('duplicate requests (the mobile failure)', () => {
-    it('sends an already-signed-in visitor into the app without spending a code', async () => {
+    it('exchanges a fresh code even when the old cookie passes local verification', async () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
 
       const response = await GET(createRequest('?code=auth_code_1'))
 
       expect(response.status).toBe(307)
       expect(response.headers.get('location')).toBe(`${ORIGIN}/auth/complete`)
-      expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+      expect(mocks.fetchApiBridge).toHaveBeenCalledTimes(1)
+      expect(response.headers.getSetCookie()).toContain(
+        '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax'
+      )
     })
 
     it('does not bounce an already-signed-in visitor to login when the code is gone', async () => {
@@ -135,6 +153,9 @@ describe('GET /callback', () => {
 
     it('still honours the return-to cookie on the duplicate request', async () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
+      mocks.fetchApiBridge.mockResolvedValue(
+        new Response('{}', { status: 401 })
+      )
 
       const response = await GET(
         createRequest('?code=auth_code_1', {

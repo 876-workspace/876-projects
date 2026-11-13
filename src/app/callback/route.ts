@@ -6,6 +6,10 @@ import {
   resolveRelativeReturnTo,
 } from '@876/projects/shared/core/auth/return-to'
 import { appendSetCookies } from '@876/projects/shared/core/fetch/bridge'
+import {
+  extractRequestContext,
+  requestContextHeaders,
+} from '@876/projects/shared/core/request-context/index'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { requestUrl } from '@/lib/auth/request-origin'
@@ -48,14 +52,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   const code = request.nextUrl.searchParams.get('code')
 
-  // A repeat request carries the cookie the first one set. Both the missing
-  // code and the spent code land here, and in both cases the user is already
-  // signed in — sending them to /login would sign them back out.
-  if (await hasEstablishedSession(request))
-    return continueIntoApp(request, returnTo)
+  if (!code) {
+    if (await hasEstablishedSession(request))
+      return continueIntoApp(request, returnTo)
+    return redirectToLogin(request, 'auth/missing-code', returnTo)
+  }
 
-  if (!code) return redirectToLogin(request, 'auth/missing-code', returnTo)
-
+  // A locally valid cookie can refer to a revoked session. Exchange a fresh
+  // code before falling back to the cookie for a replay of a spent code.
   let apiResponse: Response
   try {
     apiResponse = await fetchProjectsAuth('/auth/callback', {
@@ -65,19 +69,23 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         // Must match the realm `/api/auth/*` signs in with. The API defaults an
         // absent `X-876-Realm` to `consumer`; Projects is an org workspace.
         'X-876-Realm': 'enterprise',
+        ...requestContextHeaders(extractRequestContext(request)),
         ...(API_KEY ? { 'X-876-API-Key': API_KEY } : {}),
       },
-      body: JSON.stringify({
-        code,
-        userAgent: request.headers.get('user-agent') ?? undefined,
-      }),
+      // The API validates this body strictly (`code`, `codeVerifier`,
+      // `invitationToken`) and answers 422 to anything else. Browser context
+      // travels in the forwarded request-context headers, as in /api/auth.
+      body: JSON.stringify({ code }),
     })
   } catch {
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)
   }
 
-  if (!apiResponse.ok)
+  if (!apiResponse.ok) {
+    if (apiResponse.status === 401 && (await hasEstablishedSession(request)))
+      return continueIntoApp(request, returnTo)
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)
+  }
 
   const response = continueIntoApp(request, returnTo)
   // Raw header appends — do NOT use response.cookies here or the forwarded
