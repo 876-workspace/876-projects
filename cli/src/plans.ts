@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
 import { formatPlanImportSummary } from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -13,10 +14,11 @@ export type PlansDeps = {
   print: (line: string) => void
 }
 
-/** The API accepts 500000 characters per file; a file with at most that many bytes always fits. */
-const MAX_FILE_BYTES = 500_000
-
-export function readFolder(dir: string, baseDir: string = dir): FolderFile[] {
+export function readFolder(
+  dir: string,
+  baseDir: string = dir,
+  oversizedFiles: string[] = []
+): FolderFile[] {
   const result: FolderFile[] = []
 
   function walk(currentDir: string): void {
@@ -34,21 +36,19 @@ export function readFolder(dir: string, baseDir: string = dir): FolderFile[] {
         }
         walk(path.join(currentDir, entry.name))
       } else if (entry.isFile()) {
-        // Markdown files and the folder's own manifest; other JSON (package.json) is not plan content.
-        const isManifest =
-          entry.name === 'manifest.json' && currentDir === baseDir
-        if (!entry.name.endsWith('.md') && !isManifest) {
+        if (!/\.(md|txt|json|yaml|yml|csv)$/i.test(entry.name)) {
           continue
         }
         const fullPath = path.join(currentDir, entry.name)
-        const stats = fs.statSync(fullPath)
-        if (stats.size > MAX_FILE_BYTES) {
-          continue
-        }
         const relPath = path
           .relative(baseDir, fullPath)
           .split(path.sep)
           .join('/')
+        const stats = fs.statSync(fullPath)
+        if (stats.size > PLAN_DOCUMENT_MAX_BYTES) {
+          oversizedFiles.push(relPath)
+          continue
+        }
         const content = fs.readFileSync(fullPath, 'utf8')
         result.push({ path: relPath, content })
         if (result.length > 500) {
@@ -288,8 +288,9 @@ export async function plansImportCommand(
   const folderName = path.basename(folderPath)
 
   let files: FolderFile[]
+  const oversizedFiles: string[] = []
   try {
-    files = readFolder(folderPath)
+    files = readFolder(folderPath, folderPath, oversizedFiles)
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     deps.print(message)
@@ -353,10 +354,14 @@ export async function plansImportCommand(
   const summaryLines = formatPlanImportSummary(
     folderName,
     result.items,
-    result.problems
+    result.problems,
+    { documents: result.documents, skippedTools: result.skippedTools }
   ).split('\n')
   for (const line of summaryLines) {
     deps.print(line)
+  }
+  for (const filePath of oversizedFiles) {
+    deps.print(`Not sent: ${filePath}. Larger than 512 KB.`)
   }
 
   const conflicts = result.items.filter((i) => i.action === 'conflict').length
@@ -382,6 +387,40 @@ export async function plansImportCommand(
         kind: item.kind,
         id: item.id,
         action: item.action,
+      }
+    }
+    if (
+      result.planId &&
+      result.documents.created +
+        result.documents.updated +
+        result.documents.unchanged >
+        0
+    ) {
+      const documentsRes = await api.projects.plans.documents.list(
+        api.organizationId,
+        result.planId
+      )
+      if (documentsRes.error) {
+        deps.print(documentsRes.error.message)
+        return 1
+      }
+      const importedPaths = new Set(apiFiles.map((file) => file.path))
+      const notUploaded = new Set(
+        result.documents.notUploaded.map((file) => file.path)
+      )
+      for (const document of documentsRes.data.data) {
+        if (
+          !importedPaths.has(document.path) ||
+          notUploaded.has(document.path)
+        ) {
+          continue
+        }
+        // The import result aggregates document actions; the list describes their stored state.
+        manifest.files[document.path] = {
+          kind: document.kind,
+          id: document.id,
+          action: 'unchanged',
+        }
       }
     }
     const manifestPath = path.join(folderPath, 'manifest.json')
@@ -606,6 +645,47 @@ export async function plansExportCommand(
       content,
       kind: 'decision',
       id: d.id,
+    })
+  }
+
+  const documentsRes = await api.projects.plans.documents.list(
+    api.organizationId,
+    planId
+  )
+  if (documentsRes.error) {
+    deps.print(documentsRes.error.message)
+    return 1
+  }
+  for (const document of documentsRes.data.data) {
+    const segments = document.path.split('/')
+    if (segments.includes('tools')) continue
+    if (
+      path.isAbsolute(document.path) ||
+      path.win32.isAbsolute(document.path) ||
+      document.path.includes('\\') ||
+      segments.some(
+        (segment) => !segment || segment === '.' || segment === '..'
+      ) ||
+      document.path === 'manifest.json' ||
+      filesToWrite.some((file) => file.path === document.path)
+    ) {
+      deps.print(document.path)
+      return 1
+    }
+    const documentRes = await api.projects.plans.documents.get(
+      api.organizationId,
+      planId,
+      document.path
+    )
+    if (documentRes.error) {
+      deps.print(documentRes.error.message)
+      return 1
+    }
+    filesToWrite.push({
+      path: document.path,
+      content: documentRes.data.body,
+      kind: document.kind,
+      id: document.id,
     })
   }
 
