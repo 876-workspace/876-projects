@@ -1,13 +1,11 @@
 import {
   DOCS_INIT_MAX_STUBS,
+  SOFTWARE_CONTAINER_SHAPE,
   docsInitResultSchema,
   docsUnitKey,
   normalizeRepositoryPath,
   type DocsInitInput,
   type DocsInitResult,
-  type DocsProjectType,
-  type SoftwareEntityKind,
-  type SoftwareProfile,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import * as delivery from '../delivery/index.js'
@@ -16,24 +14,6 @@ import * as tenants from '../tenants/index.js'
 import * as software from '../software/index.js'
 import * as repository from './docs.init.repository.js'
 import type { InitPlan } from './docs.init.repository.js'
-
-const ENTITY_MAPPING: Record<
-  DocsProjectType,
-  { kind: SoftwareEntityKind; profile: SoftwareProfile } | { skip: string }
-> = {
-  'library-sdk': { kind: 'package', profile: 'sdk-library' },
-  'ui-kit': { kind: 'package', profile: 'sdk-library' },
-  'service-api': { kind: 'service', profile: 'http-api' },
-  'web-app': { kind: 'application', profile: 'product-feature' },
-  'mobile-desktop': { kind: 'application', profile: 'product-feature' },
-  cli: { kind: 'application', profile: 'cli' },
-  'game-engine': { kind: 'application', profile: 'generic' },
-  embedded: { kind: 'application', profile: 'generic' },
-  'data-pipeline': { kind: 'workflow', profile: 'workflow' },
-  infrastructure: {
-    skip: 'Infrastructure is deployment configuration, not a documented product surface.',
-  },
-}
 
 export const STUB_SECTION = {
   key: 'not-yet-documented',
@@ -86,7 +66,7 @@ export function planInit(input: DocsInitInput): InitPlan {
       })
       continue
     }
-    const mapping = ENTITY_MAPPING[container.type]
+    const mapping = SOFTWARE_CONTAINER_SHAPE[container.type]
     if ('skip' in mapping) {
       skipped.push({ container: container.path, reason: mapping.skip })
       continue

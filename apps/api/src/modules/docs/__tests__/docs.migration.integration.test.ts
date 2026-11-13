@@ -4,6 +4,45 @@ import { Client } from 'pg'
 import { describe, expect, it } from 'vitest'
 
 describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
+  'business rule kind SQL',
+  () => {
+    it('updates only business rules and is idempotent on temporary rows', async () => {
+      const client = new Client({
+        connectionString: process.env.PROJECTS_DATABASE_URL,
+      })
+      await client.connect()
+      try {
+        await client.query('BEGIN')
+        await client.query(
+          "CREATE TEMP TABLE projects_software_entities (kind text, profile text); INSERT INTO projects_software_entities VALUES ('module', 'business-rule'), ('module', 'generic')"
+        )
+        const sql = await readFile(
+          new URL(
+            '../../../../prisma/migrations/20261113000000_business_rule_kind/migration.sql',
+            import.meta.url
+          ),
+          'utf8'
+        )
+        const first = await client.query(sql)
+        const second = await client.query(sql)
+        const rows = await client.query(
+          'SELECT kind, profile FROM projects_software_entities ORDER BY profile'
+        )
+        expect(first.rowCount).toBe(1)
+        expect(second.rowCount).toBe(0)
+        expect(rows.rows).toEqual([
+          { kind: 'business-rule', profile: 'business-rule' },
+          { kind: 'module', profile: 'generic' },
+        ])
+      } finally {
+        await client.query('ROLLBACK')
+        await client.end()
+      }
+    })
+  }
+)
+
+describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
   'populated Progressive Docs migration',
   () => {
     it('upgrades legacy pages, revisions, generated sources and repository bindings without data loss', async () => {
@@ -25,10 +64,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       const fixture = new Client({ connectionString: fixtureUrl.toString() })
       try {
         await fixture.connect()
-        const root = new URL(
-          '../../../../prisma/migrations/',
-          import.meta.url
-        )
+        const root = new URL('../../../../prisma/migrations/', import.meta.url)
         const migrations = (await readdir(root, { withFileTypes: true }))
           .filter((entry) => entry.isDirectory())
           .map((entry) => entry.name)

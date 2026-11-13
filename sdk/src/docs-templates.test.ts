@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   DOCS_TEMPLATES,
   DOCS_UNIT_KINDS,
+  DOCS_UNIT_ENTITY_SHAPE,
+  DOCS_PROJECT_TYPES,
+  SOFTWARE_CONTAINER_SHAPE,
   compactDocsTemplate,
   docsUnitKey,
 } from './docs-templates.js'
@@ -9,6 +12,18 @@ import { DOCS_PAGE_MODES } from './types/docs.js'
 import { docsWriteUnitsInputSchema } from './types/docs-units.js'
 
 describe('documentation unit templates', () => {
+  it('maps every page and container to its software entity behavior', () => {
+    expect(Object.keys(DOCS_UNIT_ENTITY_SHAPE).sort()).toEqual(
+      [...DOCS_UNIT_KINDS].sort()
+    )
+    expect(DOCS_UNIT_ENTITY_SHAPE.job).toEqual({
+      creates: { kind: 'worker', profile: 'worker-job' },
+    })
+    expect(DOCS_UNIT_ENTITY_SHAPE.config).toEqual({ attachesTo: 'owner' })
+    expect(Object.keys(SOFTWARE_CONTAINER_SHAPE).sort()).toEqual(
+      [...DOCS_PROJECT_TYPES].sort()
+    )
+  })
   it.each(DOCS_UNIT_KINDS)(
     '%s has concrete fields, sections and a compact prompt',
     (kind) => {

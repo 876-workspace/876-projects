@@ -139,7 +139,10 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   const { server, tools } = registry()
   const write = vi
     .spyOn(client.docs, 'writeUnits')
-    .mockResolvedValue({ data: { published: [], replayed: true }, error: null })
+    .mockResolvedValue({
+      data: { published: [], errors: [], replayed: true },
+      error: null,
+    })
   registerDocsUnitTools(server, client, config)
   const unit = {
     unitKey: 'module:./thing',

@@ -325,6 +325,7 @@ export function registerSoftwareTools(
         application: z.object({ id: z.string(), key: z.string() }),
         created: z.array(z.object({ id: z.string(), key: z.string() })),
         existing: z.array(z.object({ id: z.string(), key: z.string() })),
+        skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
         bindingsEnsured: z.number(),
       }),
       annotations: write,

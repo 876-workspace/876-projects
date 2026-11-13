@@ -19,6 +19,7 @@ vi.mock('../delivery/index.js', () => mocks.delivery)
 vi.mock('./software.repository.js', () => mocks.repository)
 
 const seed = await import('./software.seed.js')
+const { planInit } = await import('../docs/docs.init.js')
 
 function entityRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -101,6 +102,42 @@ beforeEach(() => {
 })
 
 describe('seedStructuralMap', () => {
+  it('agrees with docs init for package and service roots', async () => {
+    const roots = [
+      { path: 'packages/client', rootKind: 'package' as const, name: 'Client' },
+      { path: 'apps/api', rootKind: 'service' as const, name: 'API' },
+    ]
+    const result = await seed.seedStructuralMap('org_1', 'prj_1', {
+      ...seedInput,
+      roots,
+    })
+    const plan = planInit({
+      profile: {
+        classifiedAt: '2026-11-13T00:00:00Z',
+        detectorVersion: 'test',
+        containers: [
+          {
+            path: roots[0]!.path,
+            name: 'Client',
+            type: 'library-sdk',
+            prototype: false,
+            signals: [],
+          },
+          {
+            path: roots[1]!.path,
+            name: 'API',
+            type: 'service-api',
+            prototype: false,
+            signals: [],
+          },
+        ],
+      },
+    })
+    expect(result.error).toBeNull()
+    expect(
+      result.data?.created.map(({ kind, profile }) => ({ kind, profile }))
+    ).toEqual(plan.entities.map(({ kind, profile }) => ({ kind, profile })))
+  })
   it('seeds local roots without a repository or provider lookup', async () => {
     const local = { ...seedInput, repositoryId: undefined }
     const result = await seed.seedStructuralMap('org_1', 'prj_1', local)
@@ -143,8 +180,8 @@ describe('seedStructuralMap', () => {
       ([input]: Array<{ key: string }>) => input.key === 'seed-app-apps-console'
     )?.[0]
     expect(stub).toMatchObject({
-      kind: 'service',
-      profile: 'service-runtime',
+      kind: 'application',
+      profile: 'product-feature',
       docDepth: 'stub',
       reviewState: 'proposed',
       origin: 'seed',
@@ -162,6 +199,23 @@ describe('seedStructuralMap', () => {
       kind: 'path',
       locator: 'apps/console',
     })
+  })
+
+  it('uses the application anchor for an app root at its path', async () => {
+    const result = await seed.seedStructuralMap('org_1', 'prj_1', {
+      ...seedInput,
+      application: { ...seedInput.application, path: 'apps/console' },
+      roots: [seedInput.roots[0]!],
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.created).toEqual([])
+    expect(result.data?.existing.map((entity) => entity.key)).toEqual([
+      'acme-app',
+    ])
+    expect(mocks.repository.create).toHaveBeenCalledTimes(1)
+    expect(mocks.repository.createBindingLink).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: 'swent_acme-app' })
+    )
   })
 
   it('reuses the anchor and stubs without overwriting on re-runs', async () => {

@@ -505,6 +505,7 @@ export const softwareSeedInputSchema = z.strictObject({
   application: z.strictObject({
     key: softwareEntityKeySchema,
     name: z.string().trim().min(1).max(160),
+    path: z.string().trim().min(1).max(1024).optional(),
   }),
   roots: z.array(softwareSeedRootSchema).min(1).max(200),
 })
@@ -515,6 +516,9 @@ export const softwareSeedResultSchema = z.strictObject({
   application: softwareEntitySchema,
   created: z.array(softwareEntitySchema),
   existing: z.array(softwareEntitySchema),
+  skipped: z
+    .array(z.object({ path: z.string(), reason: z.string() }))
+    .default([]),
   bindingsEnsured: z.number().int().nonnegative(),
 })
 export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>

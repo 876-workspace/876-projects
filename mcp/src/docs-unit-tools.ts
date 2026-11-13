@@ -349,7 +349,7 @@ export function registerDocsUnitTools(
       })
       if (result.error) return toolError(result.error)
       return toolSuccess(
-        `${result.data.replayed ? 'Replayed' : 'Published'} ${result.data.published.length} units.\n${result.data.published.map((u) => `${u.unitKey} ${u.status}`).join('\n')}`,
+        `${result.data.replayed ? 'Replayed' : 'Published'} ${result.data.published.length} units.\n${result.data.published.map((u) => `${u.unitKey} ${u.status}`).join('\n')}${result.data.errors.map((error) => `\n${error.unitKey}: ${error.code} — ${error.message}`).join('')}`,
         result.data
       )
     })

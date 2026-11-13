@@ -1,4 +1,5 @@
 import type { DocsPageMode } from './types/docs.js'
+import type { SoftwareEntityKind, SoftwareProfile } from './types/software.js'
 
 /** Documentation unit modes reuse the existing page vocabulary. */
 export type DocsMode = DocsPageMode
@@ -26,6 +27,59 @@ export const DOCS_UNIT_KINDS = [
   'sdk-method',
 ] as const
 export type DocsUnitKind = (typeof DOCS_UNIT_KINDS)[number]
+export const DOCS_UNIT_ENTITY_SHAPE: Record<
+  DocsUnitKind,
+  | {
+      creates: { kind: SoftwareEntityKind; profile: SoftwareProfile }
+      onlyIn?: readonly DocsProjectType[]
+    }
+  | { attachesTo: 'owner' | 'sdk-resource' }
+> = {
+  overview: { attachesTo: 'owner' },
+  architecture: { attachesTo: 'owner' },
+  module: { creates: { kind: 'module', profile: 'generic' } },
+  endpoint: { creates: { kind: 'api-resource', profile: 'http-api' } },
+  'data-model': { creates: { kind: 'data-model', profile: 'data-model' } },
+  symbol: { attachesTo: 'owner' },
+  component: {
+    creates: { kind: 'component', profile: 'generic' },
+    onlyIn: ['ui-kit'],
+  },
+  'cli-command': { attachesTo: 'owner' },
+  config: { attachesTo: 'owner' },
+  error: { attachesTo: 'owner' },
+  event: { attachesTo: 'owner' },
+  job: { creates: { kind: 'worker', profile: 'worker-job' } },
+  concept: { attachesTo: 'owner' },
+  'how-to': { attachesTo: 'owner' },
+  decision: { attachesTo: 'owner' },
+  feature: { creates: { kind: 'feature', profile: 'product-feature' } },
+  workflow: { creates: { kind: 'workflow', profile: 'workflow' } },
+  'business-rule': {
+    creates: { kind: 'business-rule', profile: 'business-rule' },
+  },
+  integration: { creates: { kind: 'integration', profile: 'generic' } },
+  'sdk-resource': { creates: { kind: 'api-resource', profile: 'sdk-library' } },
+  'sdk-method': { attachesTo: 'sdk-resource' },
+}
+
+export const SOFTWARE_CONTAINER_SHAPE: Record<
+  DocsProjectType,
+  { kind: SoftwareEntityKind; profile: SoftwareProfile } | { skip: string }
+> = {
+  'library-sdk': { kind: 'package', profile: 'sdk-library' },
+  'ui-kit': { kind: 'package', profile: 'sdk-library' },
+  'service-api': { kind: 'service', profile: 'http-api' },
+  'web-app': { kind: 'application', profile: 'product-feature' },
+  'mobile-desktop': { kind: 'application', profile: 'product-feature' },
+  cli: { kind: 'application', profile: 'cli' },
+  'game-engine': { kind: 'application', profile: 'generic' },
+  embedded: { kind: 'application', profile: 'generic' },
+  'data-pipeline': { kind: 'workflow', profile: 'workflow' },
+  infrastructure: {
+    skip: 'Infrastructure is deployment configuration, not a documented product surface.',
+  },
+}
 export interface DocsTemplateField {
   name: string
   type: string
@@ -326,7 +380,10 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     'C4 dynamic diagram',
     'explanation',
     {
-      trigger: ['string', 'What starts the workflow: a user action, request, event or schedule.'],
+      trigger: [
+        'string',
+        'What starts the workflow: a user action, request, event or schedule.',
+      ],
       participants: [
         '{name,kind,entityKey}[]',
         'Every app, service, SDK, store or provider that takes part.',
@@ -347,7 +404,10 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'string',
         'What a retry does: safe, deduplicated by a key (name it), or creates duplicates.',
       ],
-      completion: ['string', 'The observable end state that shows it finished.'],
+      completion: [
+        'string',
+        'The observable end state that shows it finished.',
+      ],
     },
     ['Trigger', 'Sequence', 'Side effects', 'Failure paths', 'Completion'],
     {
@@ -361,12 +421,18 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     'Domain-driven design policy',
     'reference',
     {
-      rule: ['string', 'The rule as one plain sentence a non-developer can read.'],
+      rule: [
+        'string',
+        'The rule as one plain sentence a non-developer can read.',
+      ],
       status: [
         "'specified'|'observed'|'undefined'",
         'specified: a person stated or approved it. observed: you read it from code with no stated requirement. undefined: the code makes a choice nobody decided.',
       ],
-      inputs: ['{name,type,source}[]', 'Values the rule reads and where each comes from.'],
+      inputs: [
+        '{name,type,source}[]',
+        'Values the rule reads and where each comes from.',
+      ],
       outcome: ['string', 'What the rule produces or decides.'],
       formula: [
         'string',
@@ -383,7 +449,13 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'Choices the code makes without a stated requirement. Each one is a question for a person.',
       ],
     },
-    ['Rule', 'Inputs and outcome', 'Edge cases', 'Where it is enforced', 'Open questions'],
+    [
+      'Rule',
+      'Inputs and outcome',
+      'Edge cases',
+      'Where it is enforced',
+      'Open questions',
+    ],
     {
       purpose:
         'A reader knows exactly what the rule does, where it lives, and which parts nobody has decided.',
@@ -406,7 +478,10 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'string',
         'Credential type and the config key that holds it. Never a value.',
       ],
-      dataShared: ['string[]', 'Data sent and received, by field or record type.'],
+      dataShared: [
+        'string[]',
+        'Data sent and received, by field or record type.',
+      ],
       failureBehaviour: [
         'string',
         'What happens on timeout, error or outage: retries, fallbacks, user-visible effect.',
@@ -432,15 +507,24 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     'Stripe API objects',
     'reference',
     {
-      name: ['string', 'The resource as consumers name it, for example customers.'],
+      name: [
+        'string',
+        'The resource as consumers name it, for example customers.',
+      ],
       package: ['string', 'The import path consumers use.'],
-      description: ['string', 'What the resource represents, in one or two sentences.'],
+      description: [
+        'string',
+        'What the resource represents, in one or two sentences.',
+      ],
       object: [
         '{name,type,required,nullable,description}[]',
         'Every attribute of the object the resource returns, with its exact type.',
       ],
       methods: ['string[]', 'Unit keys of this resource’s sdk-method pages.'],
-      events: ['string[]', 'Events or callbacks the resource emits; empty when none.'],
+      events: [
+        'string[]',
+        'Events or callbacks the resource emits; empty when none.',
+      ],
     },
     ['Overview', 'The object', 'Methods'],
     {
@@ -460,7 +544,10 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         '{name,type,required,default,description}[]',
         'Every parameter, nested fields flattened as parent.child.',
       ],
-      returns: ['{type,description}', 'The resolved return type and what it contains.'],
+      returns: [
+        '{type,description}',
+        'The resolved return type and what it contains.',
+      ],
       errors: ['{code,when}[]', 'Each error it can raise or return, and when.'],
       examples: [
         '{language,title,code}[]',
@@ -470,8 +557,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Usage', 'Parameters', 'Returns', 'Errors', 'Examples'],
     {
-      purpose:
-        'A consumer can call the method correctly from this page alone.',
+      purpose: 'A consumer can call the method correctly from this page alone.',
     }
   ),
 }
