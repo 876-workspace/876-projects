@@ -294,6 +294,8 @@ Pages may include typed exhibits in fenced blocks, the same catalog Plans use. E
 
 When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent runs \`docs_init\` once. It reads manifests and names only (packages, routes, schemas), creates the applications and packages on the Software map, and leaves stub pages to fill in progressively. Do not write prose during init.
 
+When the application declares product modules in a catalog, pass them to \`docs_init\` as \`modules\`; each becomes a Product Area.
+
 ## Generated reference
 
 Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, data models from schemas, error codes from registries (\`docs_collect_reference\`). Spend your effort on what code cannot say: purpose, behaviour, rules, failure paths and examples.`,

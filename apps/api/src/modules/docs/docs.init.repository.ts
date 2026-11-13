@@ -24,6 +24,9 @@ export interface InitPlan {
     kind: SoftwareEntityKind
     profile: SoftwareProfile
     anchor: string
+    parentKey?: string
+    summary?: string
+    attributes?: { moduleKey: string }
     stubs: InitStub[]
   }[]
   skipped: DocsInitResult['skipped']
@@ -48,8 +51,16 @@ export async function applyPlan(input: {
     if (!dryRun) await lockDocsHierarchy(tx, tenantId, projectId)
     const entities: DocsInitResult['entities'] = []
     const stubs: DocsInitResult['stubs'] = []
+    const resolved = new Map<string, { id: string; key: string }>()
     for (const planned of input.plan.entities) {
-      const rooted = planned.container !== '.'
+      const rooted = !planned.parentKey && planned.container !== '.'
+      const parent = planned.parentKey
+        ? resolved.get(planned.parentKey)
+        : undefined
+      const key =
+        planned.parentKey && parent
+          ? `${parent.key}-${planned.attributes!.moduleKey}`
+          : planned.key
       const identityKey = rooted
         ? bindingIdentityKey(projectId, repositoryId, 'path', planned.container)
         : null
@@ -71,7 +82,7 @@ export async function applyPlan(input: {
           })
         : null
       entity ??= await tx.softwareEntity.findFirst({
-        where: { tenantId, projectId, key: planned.key },
+        where: { tenantId, projectId, key },
       })
       const created = !entity
       if (!entity && !dryRun)
@@ -80,11 +91,13 @@ export async function applyPlan(input: {
             id: generateId('softwareEntity'),
             tenantId,
             projectId,
-            key: planned.key,
+            key,
             name: planned.name.slice(0, 300),
             kind: planned.kind,
             profile: planned.profile,
-            summary: null,
+            summary: planned.summary ?? null,
+            parentEntityId: parent?.id,
+            attributes: planned.attributes,
             lifecycle: 'active',
             docDepth: 'stub',
             reviewState: 'proposed',
@@ -98,11 +111,12 @@ export async function applyPlan(input: {
         })
       entities.push({
         container: planned.container,
-        entityKey: entity?.key ?? planned.key,
+        entityKey: entity?.key ?? key,
         kind: (entity?.kind as SoftwareEntityKind) ?? planned.kind,
         profile: (entity?.profile as SoftwareProfile) ?? planned.profile,
         created,
       })
+      if (entity) resolved.set(planned.key, { id: entity.id, key: entity.key })
       if (entity && !dryRun && identityKey) {
         const binding = await tx.softwareBinding.upsert({
           where: { tenantId_identityKey: { tenantId, identityKey } },

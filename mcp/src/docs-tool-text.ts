@@ -17,6 +17,8 @@ export const DOCS_TOOL_TEXT = {
       'Publish up to eight documentation pages (units) per call, each as a draft anchored to its source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Merge reconciliation verifies drafts against merged code. Idempotent per batch.',
   },
   docsInit: {
+    modules:
+      'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.',
     description:
       'Run once per repository when docs_check reports no profile or an empty Software map. Reads manifests and names only (packages, routes, schema models), registers each application and package on the Software map with its root path, and creates stub overview pages to fill in progressively. Writes no prose and reads no source bodies.',
     dryRun:

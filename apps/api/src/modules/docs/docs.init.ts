@@ -113,12 +113,68 @@ export function planInit(input: DocsInitInput): InitPlan {
       stubs,
     })
   }
-  // The overview of every entity is kept first so the cap trims only detail pages.
-  let budget = DOCS_INIT_MAX_STUBS
-  for (const entity of entities) {
-    budget -= 1
+  // Reserve container overviews, then catalog overviews, before detail pages.
+  let budget = DOCS_INIT_MAX_STUBS - entities.length
+  const containersPlanned = [...entities]
+  for (const entity of containersPlanned) {
+    const modules = names.get(entity.container)?.modules ?? []
+    if (!modules.length) continue
+    if (entity.kind !== 'application') {
+      skipped.push({
+        container: entity.container,
+        reason: 'Product modules apply to applications only.',
+      })
+      continue
+    }
+    let omitted = 0
+    let duplicates = 0
+    for (const item of modules) {
+      const key = `${entity.key}-${item.key}`
+      if (used.has(key)) {
+        duplicates++
+        continue
+      }
+      if (budget <= 0) {
+        omitted++
+        continue
+      }
+      used.add(key)
+      budget--
+      entities.push({
+        container: entity.container,
+        name: item.label,
+        key,
+        kind: 'area',
+        profile: 'product-feature',
+        anchor: entity.anchor,
+        parentKey: entity.key,
+        summary: item.description,
+        attributes: { moduleKey: item.key },
+        stubs: [
+          {
+            kind: 'overview',
+            unitKey: docsUnitKey(
+              'overview',
+              entity.container,
+              `area-${item.key}`
+            ),
+            title: item.label,
+          },
+        ],
+      })
+    }
+    if (omitted)
+      skipped.push({
+        container: entity.container,
+        reason: `Stub cap of ${DOCS_INIT_MAX_STUBS} reached; ${omitted} product areas were not planned.`,
+      })
+    if (duplicates)
+      skipped.push({
+        container: entity.container,
+        reason: `${duplicates} product modules had duplicate entity keys.`,
+      })
   }
-  for (const entity of entities) {
+  for (const entity of containersPlanned) {
     const wanted = planDetails(input, entity.container)
     const kept = wanted.slice(0, Math.max(0, budget))
     budget -= kept.length

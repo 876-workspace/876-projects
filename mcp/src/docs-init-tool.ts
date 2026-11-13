@@ -5,6 +5,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   classifyDocsProject,
+  docsInitInputSchema,
   docsInitResultSchema,
   type DocsInitInput,
 } from '@876/projects/contracts'
@@ -141,6 +142,21 @@ export function registerDocsInitTool(
             .boolean()
             .optional()
             .describe(DOCS_TOOL_TEXT.docsInit.dryRun),
+          names: z
+            .array(
+              z.strictObject({
+                container:
+                  docsInitInputSchema.shape.names.unwrap().element.shape
+                    .container,
+                modules: docsInitInputSchema.shape.names
+                  .unwrap()
+                  .element.shape.modules.describe(
+                    DOCS_TOOL_TEXT.docsInit.modules
+                  ),
+              })
+            )
+            .max(200)
+            .optional(),
         })
       ),
       annotations: {
@@ -166,9 +182,15 @@ export function registerDocsInitTool(
       try {
         const manifests = await docsManifestFiles(directory)
         const profile = classifyDocsProject(manifests, new Date().toISOString())
+        const names = await collectDocsNames(directory, profile, manifests)
+        for (const entry of args.names ?? []) {
+          const found = names.find((name) => name.container === entry.container)
+          if (found) found.modules = entry.modules
+          else names.push(entry)
+        }
         input = {
           profile,
-          names: await collectDocsNames(directory, profile, manifests),
+          names,
           dryRun: args.dryRun === true,
         }
       } catch (error) {

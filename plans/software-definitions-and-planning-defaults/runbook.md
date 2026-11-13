@@ -89,7 +89,7 @@ For every other brief, the review checks its Scope, its Contracts and its Tests 
 | 0 | orchestrator | not started | — | — | Starts when the monorepo plan is complete |
 | 1 | `briefs/01-vocabulary-and-kinds.md` | **done** 2026-11-13 | see git log | `reports/01-vocabulary-and-kinds-report.md` | Reviewed, no findings. |
 | 2 | `briefs/02-one-mapping-for-pages-and-seeds.md` | **done**, migration not applied | see git log | `reports/02-one-mapping-for-pages-and-seeds-report.md` | Codex terra. Reviewed. Owner go needed for migrate deploy. |
-| 3 | `briefs/03-product-areas-from-a-catalog.md` | brief written | — | — | |
+| 3 | `briefs/03-product-areas-from-a-catalog.md` | **done** 2026-11-13 | see git log | `reports/03-product-areas-from-a-catalog-report.md` | Reviewed, no findings. |
 | 4 | `briefs/04-relations-across-projects.md` | brief written | — | — | Sonnet |
 | 5 | `briefs/05-planning-folder-default-and-guide.md` | **done** 2026-11-13 | see git log | `reports/05-planning-folder-default-and-guide-report.md` | Reviewed, no findings. |
 | 6 | `briefs/06-plan-documents.md`, 06a–06e | briefs written | — | — | 06b Sonnet |

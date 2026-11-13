@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { docsInitInputSchema } from '@876/projects/contracts'
 
 type Row = Record<string, unknown>
 const db = vi.hoisted(() => ({
@@ -81,7 +82,8 @@ vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../../delivery/index.js', () => mocks.delivery)
 vi.mock('../../software/index.js', () => mocks.software)
 
-const { initDocs, routeGroup, entitySlug } = await import('../docs.init.js')
+const { initDocs, planInit, routeGroup, entitySlug } =
+  await import('../docs.init.js')
 
 const container = (
   path: string,
@@ -121,6 +123,116 @@ beforeEach(() => {
 })
 
 describe('docs init', () => {
+  it('plans and creates catalog areas under the application idempotently', async () => {
+    const input = {
+      profile: {
+        ...profile,
+        containers: [container('apps/web', 'web', 'web-app')],
+      },
+      names: [
+        {
+          container: 'apps/web',
+          modules: [
+            { key: 'billing', label: 'Billing', description: 'Pay invoices' },
+            { key: 'reports', label: 'Reports' },
+          ],
+        },
+      ],
+    }
+    const plan = planInit(input)
+    expect(plan.entities).toHaveLength(3)
+    expect(plan.entities.flatMap((e) => e.stubs)).toHaveLength(3)
+    expect(plan.entities[1]).toMatchObject({
+      key: 'web-billing',
+      parentKey: 'web',
+      attributes: { moduleKey: 'billing' },
+      summary: 'Pay invoices',
+      stubs: [{ unitKey: 'overview:apps/web/area-billing', title: 'Billing' }],
+    })
+    const first = await initDocs('org', 'prj', input)
+    expect(first.data!.entities).toHaveLength(3)
+    expect(db.entities[1]).toMatchObject({
+      parentEntityId: db.entities[0]!.id,
+      attributes: { moduleKey: 'billing' },
+      summary: 'Pay invoices',
+      origin: 'seed',
+      evidenceSource: 'repository',
+    })
+    expect(db.links).toHaveLength(1)
+    const again = await initDocs('org', 'prj', input)
+    expect(again.data!.entities.every((e) => !e.created)).toBe(true)
+    expect(again.data!.stubs.every((s) => !s.created)).toBe(true)
+    expect(db.entities).toHaveLength(3)
+    expect(db.pages).toHaveLength(3)
+    const renamed = {
+      ...input,
+      profile: {
+        ...input.profile,
+        containers: [container('apps/web', 'website', 'web-app')],
+      },
+    }
+    const reused = await initDocs('org', 'prj', renamed)
+    expect(reused.data!.entities.map((entity) => entity.entityKey)).toEqual([
+      'web',
+      'web-billing',
+      'web-reports',
+    ])
+    expect(reused.data!.entities.every((entity) => !entity.created)).toBe(true)
+  })
+
+  it('skips modules for non-applications and rejects uppercase module keys', () => {
+    const input = {
+      profile: {
+        ...profile,
+        containers: [container('sdk', 'sdk', 'library-sdk')],
+      },
+      names: [
+        { container: 'sdk', modules: [{ key: 'billing', label: 'Billing' }] },
+      ],
+    }
+    expect(planInit(input).skipped).toContainEqual({
+      container: 'sdk',
+      reason: 'Product modules apply to applications only.',
+    })
+    expect(
+      docsInitInputSchema.safeParse({
+        ...input,
+        names: [
+          { container: 'sdk', modules: [{ key: 'Billing', label: 'Billing' }] },
+        ],
+      }).success
+    ).toBe(false)
+  })
+
+  it('reserves area overviews before detail pages and deduplicates module keys', () => {
+    const input = {
+      profile: {
+        ...profile,
+        containers: [
+          container('web', 'web', 'web-app'),
+          container('api', 'api', 'service-api'),
+        ],
+      },
+      names: [
+        {
+          container: 'web',
+          modules: [
+            { key: 'one', label: 'One' },
+            { key: 'one', label: 'One' },
+          ],
+          models: Array.from({ length: 300 }, (_, i) => `M${i}`),
+        },
+        {
+          container: 'api',
+          models: Array.from({ length: 300 }, (_, i) => `N${i}`),
+        },
+      ],
+    }
+    const plan = planInit(input)
+    expect(plan.entities).toHaveLength(3)
+    expect(plan.entities.flatMap((e) => e.stubs)).toHaveLength(500)
+    expect(plan.entities[2]!.stubs[0]!.unitKey).toBe('overview:web/area-one')
+  })
   it('maps container types, skips root and infrastructure, and binds paths', async () => {
     const { data } = await initDocs('org', 'prj', { profile })
     expect(data!.entities.map((e) => [e.entityKey, e.kind, e.profile])).toEqual(
