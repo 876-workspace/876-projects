@@ -91,7 +91,7 @@ For every other brief, the review checks its Scope, its Contracts and its Tests 
 | 2 | `briefs/02-one-mapping-for-pages-and-seeds.md` | brief written | — | — | Sonnet |
 | 3 | `briefs/03-product-areas-from-a-catalog.md` | brief written | — | — | |
 | 4 | `briefs/04-relations-across-projects.md` | brief written | — | — | Sonnet |
-| 5 | `briefs/05-planning-folder-default-and-guide.md` | brief written | — | — | Launch after 1 is committed |
+| 5 | `briefs/05-planning-folder-default-and-guide.md` | **done** 2026-11-13 | see git log | `reports/05-planning-folder-default-and-guide-report.md` | Reviewed, no findings. |
 | 6 | `briefs/06-plan-documents.md`, 06a–06e | briefs written | — | — | 06b Sonnet |
 | 7 | `briefs/07-completeness-check.md` | brief written | — | — | |
 | 8 | `briefs/08-why-it-is-this-way.md`, 08a–08c | briefs written | — | — | 08a Sonnet |

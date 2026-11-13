@@ -34,7 +34,7 @@ const guides = [
 
 ## Solo
 
-Track code changes and release work in a session on a tracked project. Pass an Issue only when the user names one; otherwise the session creates one. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with session_update, verify the work, complete the Issue with issue_update, and finish with session_end. A separate report is optional unless requested.
+Track code changes and release work in a session on a tracked project. Pass an Issue only when the user names one; otherwise the session creates one. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with session_update, verify the work, complete the Issue with issue_update, and finish with session_end. A separate report is optional unless requested. When you write a Plan and "plans in repo" allows it, write plans/<slug>/plan.md, its decisions and one report in the repository, then upload them with plan_import; see guidance_get("projects/planning-folder").
 
 ## Orchestrated
 
@@ -297,6 +297,63 @@ When \`docs_check\` reports no profile or an empty map, the orchestrator or solo
 ## Generated reference
 
 Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, data models from schemas, error codes from registries (\`docs_collect_reference\`). Spend your effort on what code cannot say: purpose, behaviour, rules, failure paths and examples.`,
+  },
+  {
+    slug: 'projects/planning-folder',
+    name: 'Planning folder',
+    summary:
+      'What to write in plans/<slug>/, when each file is needed, and when to upload it to 876.',
+    changeSummary: 'Add the planning folder standard',
+    body: `# Planning folder
+
+Follow the user's instructions and the repository's own layout for plans when there is one. When there is none and the setting "plans in repo" allows it, use this layout: write planning records into the repository first and upload them to 876 as you go. The folder is where you work; 876 is where the records live afterwards.
+
+    plans/<slug>/                 slug: the outcome in kebab-case, for example sign-in-sessions-and-location
+    ├── plan.md                   the design: summary, evidence, decisions index, phases, contracts, risks, resume guide
+    ├── decisions/                Dnn-slug.md, one decision per file
+    ├── reports/                  <brief file stem>-report.md; the reviewer appends the review
+    ├── briefs/                   delegated work only
+    │   ├── 00-shared-rules.md    rules every worker reads first
+    │   ├── NN-slug.md            a phase: the full brief, or an index when the phase is split
+    │   └── NNa-slug.md           child brief of phase NN, with all the implementation detail
+    ├── runbook.md                delegated work only: who runs which brief on which model, order, launch, review, status
+    ├── guidance/                 when needed
+    ├── research/                 when needed
+    ├── verification/             when needed
+    ├── references/               when needed
+    └── tools/                    when needed; never uploaded
+
+## What to write
+
+Always, for work that has a Plan: plan.md, decisions/ and reports/. A solo agent writes one report, named after the plan.
+
+When you delegate: add briefs/ and runbook.md. A phase that is split has an index file and child briefs; write the implementation detail once, in the child briefs.
+
+Add another folder only when its condition is true:
+
+| Folder | Write it when | It contains |
+|---|---|---|
+| guidance/ | the work adds or changes text that an agent or a user reads word for word: tool descriptions, error messages, prompts, interface copy, rule text | that text, exactly as it must be installed |
+| research/ | a Decision relies on something that is not in the repository: how another product behaves, external documentation, a measurement, a spike, a production query | one file per question, with sources and what remains uncertain |
+| verification/ | a check cannot be run by a command: a manual test, a device test, a release gate | the steps, the expected result, and a place to record the outcome |
+| references/ | the work is easier to judge with a picture: a screenshot, a mock-up, a diagram, third-party material | the files, each named for what it shows |
+| tools/ | you need a script to run the delivery | scripts only |
+
+Do not create an empty folder. Do not put the same content in two files.
+
+## What workers read
+
+A worker reads the shared rules and its own Brief. A Brief quotes the Decision sentences and the guidance text it needs. Never tell a worker to read research/, references/ or another Brief; if a worker needs a fact from them, write the fact into its Brief.
+
+## Uploading
+
+Upload with plan_import (or eight76 plans import) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
+
+Remove the folder from the repository only after the final import reports no problems, in a separate pull request, when the user agrees.
+
+## After the delivery
+
+Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
   },
 ]
 const defaults = [

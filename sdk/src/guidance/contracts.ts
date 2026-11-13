@@ -548,6 +548,14 @@ export const DOCUMENT_TEMPLATES = [
         purpose: 'Each changed path and what changed, or "none".',
       },
       {
+        key: 'walkthrough',
+        heading: 'How it works now',
+        synonyms: ['Walkthrough', 'How it works', 'Explanation'],
+        use: 'required',
+        purpose:
+          'Explain the code you wrote to someone who will not read it: where it starts, each step in order with its path and function, the rules it applies and where each is enforced, and the first file to read.',
+      },
+      {
         key: 'contracts',
         heading: 'Contracts added or changed',
         synonyms: ['Contracts', 'API changes'],

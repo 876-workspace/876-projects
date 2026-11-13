@@ -55,10 +55,10 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     group: 'planning',
     label: 'Plans in the repository',
     description:
-      'Whether agents may write plans, briefs, decisions and reports into the repository. Ask: agents ask first. During work: allowed on the work branch, removed later in a separate pull request. Permanent: kept in the repository. Never: only in 876.',
+      'Whether agents may write plans, briefs, decisions and reports into the repository. During work: agents write them on the work branch, upload them to 876, and remove them later in a separate pull request. Permanent: kept in the repository. Ask: agents ask first. Never: only in 876.',
     scopes: ['organization', 'team', 'project'],
     schema: z.enum(['ask', 'during-work', 'permanent', 'never']),
-    default: 'ask',
+    default: 'during-work',
     enforced: true,
     agentVisible: true,
     agentLabel: 'plans in repo',

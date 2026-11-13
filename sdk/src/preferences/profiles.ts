@@ -15,13 +15,11 @@ export const PREFERENCE_PROFILES: readonly PreferenceProfile[] = [
   {
     key: 'detailed-engineering',
     name: 'Detailed engineering',
-    description:
-      'Exhaustive plans and briefs, structured reports, plans kept on the work branch.',
+    description: 'Exhaustive plans and briefs, and structured reports.',
     values: {
       'plans.detailLevel': 'exhaustive',
       'briefs.detailLevel': 'exhaustive',
       'reports.style': 'structured',
-      'planning.repoStorage': 'during-work',
     },
   },
   {
