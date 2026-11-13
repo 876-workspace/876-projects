@@ -8,9 +8,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/clients/projects-auth', async () => {
-  const actual = await vi.importActual<typeof import('@876/projects/shared/core/fetch/bridge')>(
-    '@876/projects/shared/core/fetch/bridge'
-  )
+  const actual = await vi.importActual<
+    typeof import('@876/projects/shared/core/fetch/bridge')
+  >('@876/projects/shared/core/fetch/bridge')
   return { ...actual, fetchProjectsAuth: mocks.fetchApiBridge }
 })
 
@@ -71,6 +71,21 @@ describe('GET /callback', () => {
       expect(path).toBe('/auth/callback')
       expect(init.headers['X-876-Realm']).toBe('enterprise')
       expect(JSON.parse(init.body)).toMatchObject({ code: 'auth_code_1' })
+    })
+
+    it('sends only the code in the body, because the API rejects other fields with 422', async () => {
+      await GET(
+        new NextRequest(`${ORIGIN}/callback?code=auth_code_1`, {
+          headers: { host: 'crm.876.test', 'user-agent': 'Mozilla/5.0 Test' },
+        })
+      )
+
+      const [, init] = mocks.fetchApiBridge.mock.calls[0] as [
+        string,
+        { headers: Record<string, string>; body: string },
+      ]
+      expect(JSON.parse(init.body)).toEqual({ code: 'auth_code_1' })
+      expect(init.headers['x-876-client-ua']).toBe('Mozilla/5.0 Test')
     })
 
     it('forwards the secret key in X-876-API-Key when exchanging the code', async () => {
@@ -138,7 +153,9 @@ describe('GET /callback', () => {
 
     it('still honours the return-to cookie on the duplicate request', async () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
-      mocks.fetchApiBridge.mockResolvedValue(new Response('{}', { status: 401 }))
+      mocks.fetchApiBridge.mockResolvedValue(
+        new Response('{}', { status: 401 })
+      )
 
       const response = await GET(
         createRequest('?code=auth_code_1', {

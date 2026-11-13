@@ -6,6 +6,10 @@ import {
   resolveRelativeReturnTo,
 } from '@876/projects/shared/core/auth/return-to'
 import { appendSetCookies } from '@876/projects/shared/core/fetch/bridge'
+import {
+  extractRequestContext,
+  requestContextHeaders,
+} from '@876/projects/shared/core/request-context/index'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { requestUrl } from '@/lib/auth/request-origin'
@@ -65,12 +69,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         // Must match the realm `/api/auth/*` signs in with. The API defaults an
         // absent `X-876-Realm` to `consumer`; Projects is an org workspace.
         'X-876-Realm': 'enterprise',
+        ...requestContextHeaders(extractRequestContext(request)),
         ...(API_KEY ? { 'X-876-API-Key': API_KEY } : {}),
       },
-      body: JSON.stringify({
-        code,
-        userAgent: request.headers.get('user-agent') ?? undefined,
-      }),
+      // The API validates this body strictly (`code`, `codeVerifier`,
+      // `invitationToken`) and answers 422 to anything else. Browser context
+      // travels in the forwarded request-context headers, as in /api/auth.
+      body: JSON.stringify({ code }),
     })
   } catch {
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)
