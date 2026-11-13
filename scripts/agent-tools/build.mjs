@@ -62,6 +62,72 @@ function buildBundle(pkg) {
     )
 }
 
+function smoke(pkg, args, allowedStatuses = [0]) {
+  const command = `node ${args.map((arg) => (arg.includes('\n') ? '<daemon import validation>' : arg)).join(' ')}`
+  console.log(`agent-tools:build ${pkg}: smoke ${command}`)
+  const result = spawnSync(process.execPath, args, {
+    cwd: join(repoDir, pkg),
+    input: '{}\n',
+    encoding: 'utf8',
+    timeout: 5000,
+    killSignal: 'SIGKILL',
+  })
+  if (
+    result.error ||
+    result.signal ||
+    /Dynamic require of|ERR_MODULE_NOT_FOUND|SyntaxError|ReferenceError/.test(
+      result.stderr ?? ''
+    ) ||
+    (allowedStatuses && !allowedStatuses.includes(result.status))
+  )
+    fail(
+      `${pkg}: smoke ${command}: ${result.error?.message ?? `exit ${result.status ?? result.signal}`}\n${result.stderr ?? ''}`
+    )
+}
+
+function smokeBundle(pkg) {
+  if (pkg === 'cli') {
+    // The CLI's usage path currently returns 2, including for --help.
+    smoke(pkg, ['dist.next/cli.js', '--help'], [0, 2])
+    // Missing login/API state is allowed; loader errors and timeouts are not.
+    smoke(pkg, ['dist.next/cli.js', 'hook', 'claude-code', 'Stop'], null)
+    // daemon.js always runs the daemon, ignoring --help. Link its static
+    // imports without evaluating its top-level code or starting a service.
+    smoke(pkg, [
+      '--experimental-vm-modules',
+      '--input-type=module',
+      '-e',
+      `
+import { readFileSync } from 'node:fs'
+import { createRequire, isBuiltin } from 'node:module'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { SourceTextModule, SyntheticModule } from 'node:vm'
+const entry = pathToFileURL(resolve('dist.next/daemon.js'))
+const require = createRequire(entry)
+const module = new SourceTextModule(readFileSync(entry, 'utf8'), {
+  identifier: entry.href,
+})
+await module.link(async (specifier) => {
+  const namespace = await import(isBuiltin(specifier)
+    ? specifier
+    : pathToFileURL(require.resolve(specifier)).href)
+  return new SyntheticModule(Object.keys(namespace), function () {
+    for (const name of Object.keys(namespace)) this.setExport(name, namespace[name])
+  })
+})
+`,
+    ])
+  } else {
+    // Imports the full server graph, then exits before config/auth/network.
+    smoke(pkg, [
+      '--conditions=react-server',
+      'dist.next/index.js',
+      '--build-info',
+    ])
+  }
+}
+
 // Chunks, then source maps, then entry points; build-info.json is written last.
 function publishOrder(name) {
   if (name.startsWith('chunk-') && !name.endsWith('.map')) return 0
@@ -96,6 +162,7 @@ try {
   for (const pkg of PACKAGES) {
     sources[pkg] = provenance.readSourceState(repoDir)
     buildBundle(pkg)
+    smokeBundle(pkg)
   }
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error))

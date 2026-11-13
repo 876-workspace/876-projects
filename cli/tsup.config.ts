@@ -41,8 +41,15 @@ const base = {
   esbuildOptions(options) {
     options.conditions = [...(options.conditions ?? []), 'projects-source']
   },
+  // The bundled CommonJS dependencies (yaml) call require('process'); an ESM
+  // bundle has no `require`, so esbuild's shim throws "Dynamic require of ...
+  // is not supported" and every harness hook fails. Provide a real one.
   banner: {
-    js: '#!/usr/bin/env node',
+    js: [
+      '#!/usr/bin/env node',
+      "import { createRequire as __createRequire } from 'node:module'",
+      'const require = __createRequire(import.meta.url)',
+    ].join('\n'),
   },
 } satisfies Options
 
