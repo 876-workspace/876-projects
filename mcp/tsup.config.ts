@@ -77,8 +77,13 @@ export default defineConfig((options) => {
         'projects-source',
       ]
     },
+    // Bundled CommonJS dependencies need a real require in the ESM output.
     banner: {
-      js: '#!/usr/bin/env node',
+      js: [
+        '#!/usr/bin/env node',
+        "import { createRequire as __createRequire } from 'node:module'",
+        'const require = __createRequire(import.meta.url)',
+      ].join('\n'),
     },
     async onSuccess() {
       mkdirSync(outDir, { recursive: true })
