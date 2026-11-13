@@ -20,6 +20,10 @@ Size: S. Worker: Gemini Flash High. Parent: `06-plan-documents.md`. Depends on: 
 
 `eight76 plans import` sends every text file of the folder, not only Markdown, and `eight76 plans export` writes a Plan's documents back to their paths. Proven by the CLI tests below.
 
+## Added from the 06b review
+
+The CLI's plan import must pass the import result's `documents` and `skippedTools` as the fourth argument of `formatPlanImportSummary` (`sdk/src/planning-folder.ts`) so its summary shows document counts and `Not uploaded:` lines. Add a test.
+
 ## Confirm first (orchestrator, before launch)
 
 - In `cli/src/plans.ts`: the function that walks the folder (near line 30; its comment says "Markdown files and the folder's own manifest; other JSON (package.json) is not plan content"), the import command, and the export command with the place it writes files and `manifest.json` (near lines 300–390). Name the functions here.

@@ -28,6 +28,10 @@ Size: S. Worker: Gemini Flash High. Parent: `06-plan-documents.md`. Depends on: 
 
 An agent or a person can list a Plan's documents and read one, and the `plan_import` tool says what it now stores. Proven by the API route tests and the MCP tool tests below.
 
+## Added from the 06b review
+
+`formatPlanImportSummary` in `sdk/src/planning-folder.ts` takes an optional fourth argument (the import result's `documents`, `skippedTools`). The MCP import tool (`mcp/src/plan-import-tools.ts`) must pass it so its summary shows the document counts and `Not uploaded:` lines. Add a test. The CLI call site is brief 06d.
+
 ## Confirm first (orchestrator, before launch)
 
 - The route, service function, SDK method and MCP tool of `plan_get`: name each file and function here. The two new reads copy their authorization and their shape.
