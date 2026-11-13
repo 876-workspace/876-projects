@@ -226,6 +226,8 @@ Source is Markdown with JSON in typed fences, for example:
   {
     slug: 'projects/progressive-docs',
     name: 'Progressive Docs',
+    changeSummary:
+      'Break software down with five questions; say where the reasons come from',
     summary:
       'How to document what you change: docs_check requirements, page kinds, tiers, who writes what, and docs_init.',
     body: `# Progressive Docs
@@ -253,16 +255,21 @@ A no-impact reason says what changed and why the affected page stays accurate, f
 
 ## How to break software down
 
-Pages hang on the Software map, which is also the Docs navigation:
+Pages hang on the Software map, which is also the Docs navigation. Ask five questions; each gives one layer.
 
-- **Application or package**: something deployed or published. Overview page; an architecture page when it has several runtime parts.
-- **Subsystem**: a business or technical area with its own rules or data, such as Invoicing or Payments.
-- **Feature**: something a user or system can do, such as "Create an invoice". Feature page, plus a workflow page when it runs a sequence across components.
-- **Business rule**: a policy the code applies, such as how late fees are calculated. Mark it \`specified\` when a person stated it, \`observed\` when you only read it from code, \`undefined\` when the code makes a choice nobody decided. List each undecided choice under open questions.
-- **Interfaces**: endpoint, sdk-resource and sdk-method, event, cli-command, integration.
-- **Data model**: one page per model or table that other code relies on.
+- **What can someone do?** Application (the product), Product Area (a part an organization switches on or sees as a section, such as Invoicing), Software Feature (something a user or system can do, such as "Create an invoice"), UI Surface.
+- **What owns rules, data and code?** Subsystem (owns rules or data behind a stable interface, such as Payments or a ranking algorithm), Code Module, Component.
+- **What runs?** Service (deployed and fails on its own), Worker or Job.
+- **What is promised to others?** API Resource (endpoint, sdk-resource and sdk-method pages), Data Model, External Integration, Package, events and CLI commands.
+- **What happens, and by which rules?** Workflow (the steps, in order, with failure paths) and Business Rule (a policy or calculation, such as how late fees are calculated).
 
-Document capabilities and contracts, not files. One page per source file is wrong. A function gets its own page only when it is public API.
+An algorithm is a Subsystem with one Workflow page for its steps and one Business Rule page for each formula. The features that show its results are separate.
+
+Mark each Business Rule \`specified\` when a person stated it, \`observed\` when you only read it from code, \`undefined\` when the code makes a choice nobody decided. A \`specified\` rule names the Decision that stated it. List each undecided choice under open questions.
+
+Module means a code boundary. A product module that the application declares in a catalog is a Product Area; pass the catalog to \`docs_init\` and do not invent other areas.
+
+Document capabilities and contracts, not files. One page per source file is wrong. A function gets its own page only when it is public API. A Project, Goal, Issue or Plan is work and never gets a page on the Software map.
 
 ## Writing a page
 

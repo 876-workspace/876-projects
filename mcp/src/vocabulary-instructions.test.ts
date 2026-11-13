@@ -46,6 +46,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain(`(v${VOCABULARY_VERSION})`)
     expect(composed).toContain('**Goal:**')
     expect(composed).toContain('## Progressive software understanding')
+    expect(composed).toContain('Break software down with five questions')
     expect(composed).toContain(
       'A Software Feature describes lasting application capability'
     )

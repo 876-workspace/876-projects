@@ -21,6 +21,7 @@ export const SOFTWARE_ENTITY_KINDS = [
   'api-resource',
   'data-model',
   'workflow',
+  'business-rule',
   'worker',
   'ui-surface',
   'integration',
@@ -41,6 +42,7 @@ export const SOFTWARE_RELATION_TYPES = [
   'integrates-with',
   'related',
 ] as const
+export type SoftwareRelationType = (typeof SOFTWARE_RELATION_TYPES)[number]
 
 export const SOFTWARE_BINDING_KINDS = [
   'path',
