@@ -21,6 +21,10 @@ export const entityParamsSchema = projectParamsSchema.extend({
   entityRef: z.string().trim().min(1),
 })
 
+export const relationParamsSchema = entityParamsSchema.extend({
+  relationId: z.string().trim().min(1),
+})
+
 export const listEntitiesQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(160).optional(),
   kind: softwareEntityKindSchema.optional(),

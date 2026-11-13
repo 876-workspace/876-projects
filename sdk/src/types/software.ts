@@ -180,6 +180,9 @@ export const softwareEntityDetailSchema = z.object({
         key: z.string(),
         name: z.string(),
       }),
+      otherProject: z
+        .object({ id: z.string(), key: z.string(), name: z.string() })
+        .nullable(),
       createdAt: z.number(),
     })
   ),
@@ -257,6 +260,14 @@ export const softwareEntityInputSchema = z.strictObject({
 
 export const softwareRelationInputSchema = z.strictObject({
   toEntityId: z.string(),
+  toProject: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Project ID or key that owns the target entity, when it is not this Project. You must be able to read that Project.'
+    ),
   type: softwareRelationTypeSchema,
   note: z.string().max(500).nullable().optional(),
 })

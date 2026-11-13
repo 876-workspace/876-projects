@@ -90,7 +90,7 @@ For every other brief, the review checks its Scope, its Contracts and its Tests 
 | 1 | `briefs/01-vocabulary-and-kinds.md` | **done** 2026-11-13 | see git log | `reports/01-vocabulary-and-kinds-report.md` | Reviewed, no findings. |
 | 2 | `briefs/02-one-mapping-for-pages-and-seeds.md` | **done**, migration not applied | see git log | `reports/02-one-mapping-for-pages-and-seeds-report.md` | Codex terra. Reviewed. Owner go needed for migrate deploy. |
 | 3 | `briefs/03-product-areas-from-a-catalog.md` | **done** 2026-11-13 | see git log | `reports/03-product-areas-from-a-catalog-report.md` | Reviewed, no findings. |
-| 4 | `briefs/04-relations-across-projects.md` | brief amended 2026-11-13 (D07: same organization, no redaction) | — | — | Codex terra; after 06b |
+| 4 | `briefs/04-relations-across-projects.md` | **done** 2026-11-13 | see git log | `reports/04-relations-across-projects-report.md` | Reviewed, no findings. DB cascade test not run. |
 | 5 | `briefs/05-planning-folder-default-and-guide.md` | **done** 2026-11-13 | see git log | `reports/05-planning-folder-default-and-guide-report.md` | Reviewed, no findings. |
 | 6 | `briefs/06-plan-documents.md`, 06a–06e | 06a, 06b **done** 2026-11-13; 06c–06e not started | see git log | `reports/06a-plan-document-entity-report.md` | Both migrations (02, 06a) are already applied to the shared database: see 06a report. |
 | 7 | `briefs/07-completeness-check.md` | brief written | — | — | |

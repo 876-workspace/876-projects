@@ -75,6 +75,11 @@ export function createSoftwareRouter(): Router {
     [requireInternalKey, requireModules('documentation')],
     controller.relate
   )
+  router.delete(
+    '/:entityRef/relations/:relationId',
+    [requireInternalKey, requireModules('documentation')],
+    controller.removeRelation
+  )
   router.post(
     '/:entityRef/bindings',
     [requireInternalKey, requireModules('documentation')],

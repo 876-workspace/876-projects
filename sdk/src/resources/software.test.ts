@@ -7,6 +7,8 @@ import { createSoftwareResource } from './software.js'
 import {
   softwareEntityListSchema,
   softwareBindingReviewInputSchema,
+  softwareRelationInputSchema,
+  softwareEntityDetailSchema,
 } from '../types/software.js'
 
 const resource = createSoftwareResource(
@@ -20,6 +22,80 @@ const mock = vi.mocked(request)
 beforeEach(() => mock.mockReset())
 
 describe('software transport', () => {
+  it.each(['prj_b', 'BILL'])(
+    'forwards a relation target Project (%s)',
+    async (toProject) => {
+      await resource.relate('org_1', 'project_1', 'entity_1', {
+        toEntityId: 'entity_2',
+        toProject,
+        type: 'depends-on',
+      })
+      expect(mock).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          method: 'POST',
+          path: '/v1/organizations/org_1/projects/project_1/software-entities/entity_1/relations',
+          body: { toEntityId: 'entity_2', toProject, type: 'depends-on' },
+        }),
+        expect.anything()
+      )
+    }
+  )
+  it('accepts same-Project input and rejects empty target Projects', () => {
+    expect(
+      softwareRelationInputSchema.parse({
+        toEntityId: 'entity_2',
+        type: 'depends-on',
+      })
+    ).toEqual({ toEntityId: 'entity_2', type: 'depends-on' })
+    expect(
+      softwareRelationInputSchema.safeParse({
+        toEntityId: 'entity_2',
+        toProject: '  ',
+        type: 'depends-on',
+      }).success
+    ).toBe(false)
+  })
+  it.each([null, { id: 'prj_b', key: 'BILL', name: 'Billing' }])(
+    'preserves otherProject in entity detail (%j)',
+    (otherProject) => {
+      const relationSchema = softwareEntityDetailSchema.shape.relations.element
+      const input = {
+        id: 'relation_1',
+        fromEntityId: 'entity_1',
+        toEntityId: 'entity_2',
+        type: 'depends-on',
+        note: null,
+        relatedEntity: { id: 'entity_2', key: 'billing', name: 'Billing' },
+        otherProject,
+        createdAt: 1,
+      }
+      expect(relationSchema.parse(input)).toEqual(input)
+      expect(
+        relationSchema.safeParse({ ...input, otherProject: { id: 'prj_b' } })
+          .success
+      ).toBe(false)
+    }
+  )
+  it('removes a relation through the source Project and entity', async () => {
+    const controller = new AbortController()
+    await resource.removeRelation(
+      'org_1',
+      'project_1',
+      'entity_1',
+      'relation/1',
+      { signal: controller.signal }
+    )
+    expect(mock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'DELETE',
+        path: '/v1/organizations/org_1/projects/project_1/software-entities/entity_1/relations/relation%2F1',
+        signal: controller.signal,
+      },
+      expect.anything()
+    )
+  })
   it('requires a replacement path and forwards a retarget review', async () => {
     expect(
       softwareBindingReviewInputSchema.safeParse({ action: 'retarget' }).success
