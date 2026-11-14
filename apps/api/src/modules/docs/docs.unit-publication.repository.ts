@@ -14,7 +14,10 @@ import {
   PublicationEvidenceError,
 } from './docs.publication.repository.js'
 import { applyPatch } from './docs.apply.js'
-import { publishRevision } from './docs.revisions.repository.js'
+import {
+  publishRevision,
+  discardRevision,
+} from './docs.revisions.repository.js'
 import { lintPatchSections } from './docs.content-contracts.js'
 import * as software from '../software/index.js'
 
@@ -174,6 +177,7 @@ export async function publishBatch(
   input: UnitBatch,
   fingerprint: string,
   unitHooks: {
+    approvalEnabled: boolean
     prepare: (tx: Prisma.TransactionClient) => Promise<UnitBatch>
     finalize: (tx: Prisma.TransactionClient) => Promise<Prisma.InputJsonObject>
   }
@@ -210,6 +214,19 @@ export async function publishBatch(
       await validateBatch(tx, tenantId, projectId, input)
       const drafts = []
       for (const patch of input.patches) {
+        if (patch.pageRef) {
+          const pending = await tx.docsRevision.findMany({
+            where: {
+              tenantId,
+              projectId,
+              page: { OR: [{ id: patch.pageRef }, { key: patch.pageRef }] },
+              state: 'draft',
+              awaitingApproval: true,
+            },
+          })
+          for (const revision of pending)
+            await discardRevision(tenantId, projectId, revision.id, tx)
+        }
         const result = await applyPatch(organizationId, projectId, patch, {
           tenant: { id: tenantId },
           project: { id: projectId },
@@ -222,6 +239,20 @@ export async function publishBatch(
         drafts.push(result.data)
       }
       for (const draft of drafts) {
+        if (unitHooks.approvalEnabled) {
+          await tx.docsRevision.update({
+            where: { id: draft.revisionId },
+            data: {
+              state: 'draft',
+              awaitingApproval: true,
+              runId: null,
+              publicationBoundary: publication.boundary,
+              publicationRevision: publication.revision,
+              publicationEvidence: publication.evidence,
+            },
+          })
+          continue
+        }
         const result = await publishRevision(
           tenantId,
           projectId,

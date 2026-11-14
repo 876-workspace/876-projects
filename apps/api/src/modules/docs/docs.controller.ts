@@ -21,9 +21,12 @@ import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
 import * as revisions from './docs.revisions.js'
+import { getSessionPrincipal } from '../../http/session-auth.js'
+import { approvePage } from './docs.approval.js'
 import {
   mergeBodySchema,
   pageKeyQuerySchema,
+  pageDetailQuerySchema,
   pageRefParamsSchema,
   projectParamsSchema,
   reviewQuerySchema,
@@ -54,6 +57,19 @@ export async function publish(req: Request, res: Response) {
         source: input.source,
         sourceId: input.sourceId,
       }
+    )
+  )
+}
+
+export async function approve(req: Request, res: Response) {
+  const params = pageRefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvePage(
+      params.organizationId,
+      params.projectId,
+      params.pageRef,
+      getSessionPrincipal(res)?.userId ?? null
     )
   )
 }
@@ -147,19 +163,28 @@ export async function retrieveByKey(req: Request, res: Response) {
     await reads.retrieveDetail(
       params.organizationId,
       params.projectId,
-      query.key
+      query.key,
+      {
+        includePending: query.includePending,
+        verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+      }
     )
   )
 }
 
 export async function retrieve(req: Request, res: Response) {
   const params = pageRefParamsSchema.parse(req.params)
+  const query = pageDetailQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
     await reads.retrieveDetail(
       params.organizationId,
       params.projectId,
-      params.pageRef
+      params.pageRef,
+      {
+        includePending: query.includePending,
+        verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+      }
     )
   )
 }

@@ -349,7 +349,14 @@ export function registerDocsUnitTools(
       })
       if (result.error) return toolError(result.error)
       return toolSuccess(
-        `${result.data.replayed ? 'Replayed' : 'Published'} ${result.data.published.length} units.\n${result.data.published.map((u) => `${u.unitKey} ${u.status}`).join('\n')}${result.data.errors.map((error) => `\n${error.unitKey}: ${error.code} — ${error.message}`).join('')}`,
+        `${
+          (result.data.approvalEnabled ??
+          result.data.published.some(
+            (unit) => unit.status === 'awaiting-approval'
+          ))
+            ? `Saved ${result.data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
+            : `Published ${result.data.published.length} pages.`
+        }\n${result.data.published.map((u) => `${u.unitKey} ${u.status}`).join('\n')}${result.data.errors.map((error) => `\n${error.unitKey}: ${error.code} — ${error.message}`).join('')}`,
         result.data
       )
     })

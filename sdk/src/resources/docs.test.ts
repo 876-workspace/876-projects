@@ -16,6 +16,56 @@ import { createDocsResource } from './docs.js'
 import { docsWhySchema } from '../types/docs-progressive.js'
 
 describe('docs resource', () => {
+  it.each([true, false, undefined])(
+    'passes the pending option %s on page reads',
+    async (includePending) => {
+      const signal = new AbortController().signal
+      await resource.page('org/1', 'project/key', 'page/key', {
+        includePending,
+        signal,
+      })
+      const query =
+        includePending === undefined ? '' : `?includePending=${includePending}`
+      expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        {
+          method: 'GET',
+          path: `/v1/organizations/org%2F1/projects/project%2Fkey/docs/pages/page%2Fkey${query}`,
+          signal,
+        },
+        docsPageDetailSchema
+      )
+    }
+  )
+  it('opts in to pending content on reads by key', async () => {
+    const signal = new AbortController().signal
+    await resource.pageByKey('org', 'project', 'page/key', {
+      includePending: true,
+      signal,
+    })
+    expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org/projects/project/docs/pages/by-key?key=page%2Fkey&includePending=true',
+        signal,
+      },
+      docsPageDetailSchema
+    )
+  })
+  it('approves an encoded page reference and forwards the request signal', async () => {
+    const signal = new AbortController().signal
+    await resource.approve('org/1', 'project/key', 'page/key', { signal })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/pages/page%2Fkey/approve',
+        signal,
+      },
+      docsPageDetailSchema
+    )
+  })
   it('reads why with encoded project and entity references', async () => {
     await resource.why('org/1', 'project/name', 'entity?name')
     expect(requestMock).toHaveBeenCalledWith(

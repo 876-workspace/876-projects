@@ -51,6 +51,20 @@ const repoFolder = z
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
+    key: 'docs.approval',
+    group: 'docs',
+    label: 'Approve documentation before readers see it',
+    description:
+      'Whether documentation written by agents waits for a person before readers see it. Off: a page is published and current as soon as it is written. On: new content waits in Maintain until someone who maintains Docs approves it; readers keep seeing the previous version.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['off', 'on']),
+    default: 'off',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'docs approval',
+    display: words,
+  }),
+  definePreference({
     key: 'planning.completenessCheck',
     group: 'planning',
     label: 'Check plans and briefs for missing sections',

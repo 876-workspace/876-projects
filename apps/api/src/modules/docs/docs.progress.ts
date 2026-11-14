@@ -1,5 +1,7 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { countUnitReadiness } from './docs.readiness.repository.js'
+export { unitReadinessFilter } from './docs.readiness.repository.js'
 
 /** Active documentation units of a Project: the pages Project progress counts. */
 const activeUnits = (tenantId: string, projectIds: string[]) =>
@@ -13,12 +15,7 @@ const activeUnits = (tenantId: string, projectIds: string[]) =>
 export const countActiveUnitsByStatus = (
   tenantId: string,
   projectIds: string[]
-) =>
-  prisma.docsPage.groupBy({
-    by: ['projectId', 'unitStatus'],
-    where: activeUnits(tenantId, projectIds),
-    _count: { _all: true },
-  })
+) => countUnitReadiness(tenantId, projectIds)
 
 export const listActiveUnits = async (
   tenantId: string,

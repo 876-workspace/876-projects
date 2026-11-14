@@ -2,8 +2,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import {
+  DOCS_READINESS_LABELS,
+  DOCS_READINESS_STATES,
+  type DocsReadinessState,
+} from '@876/projects/docs-readiness'
 import type {
-  DocReadinessFriendlyLabel,
   ProjectDocReadinessRow,
   ProjectDocsReadinessData,
 } from '@876/projects/project-reads'
@@ -15,6 +19,7 @@ import {
 } from '@/design-system/data/projects-table'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { docsPageHref } from '@/features/docs/docs-tree'
+import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
 import {
   TracesToSection,
   type TraceLinkItem,
@@ -26,22 +31,36 @@ export type ProjectDocsReadinessProps = {
   data: ProjectDocsReadinessData
 }
 
-type ReadinessTabKey =
-  'all' | 'current' | 'needs-update' | 'missing' | 'under-review'
+type ReadinessTabKey = 'all' | DocsReadinessState
 
-function readinessTone(
-  label: DocReadinessFriendlyLabel
+export function readinessTone(
+  readiness: DocsReadinessState
 ): 'positive' | 'warning' | 'negative' | 'info' {
-  switch (label) {
-    case 'Current':
+  switch (readiness) {
+    case 'current':
       return 'positive'
-    case 'Needs update':
+    case 'needs-update':
       return 'warning'
-    case 'Missing':
+    case 'missing':
       return 'negative'
-    case 'Under review':
+    case 'awaiting-approval':
       return 'info'
   }
+}
+
+export function readinessTabs(
+  data: ProjectDocsReadinessData
+): Array<{ key: ReadinessTabKey; label: string; count: number }> {
+  return [
+    { key: 'all', label: 'All', count: data.rows.length },
+    ...DOCS_READINESS_STATES.filter(
+      (state) => state !== 'awaiting-approval' || data.approvalEnabled
+    ).map((state) => ({
+      key: state,
+      label: DOCS_READINESS_LABELS[state],
+      count: data.counts[state],
+    })),
+  ]
 }
 
 export function buildDocTraceItems(
@@ -106,32 +125,10 @@ export function ProjectDocsReadiness({
   const [activeTab, setActiveTab] = useState<ReadinessTabKey>('all')
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
 
-  const tabs: Array<{ key: ReadinessTabKey; label: string; count: number }> = [
-    { key: 'all', label: 'All units & obligations', count: data.rows.length },
-    { key: 'current', label: 'Current', count: data.counts.current },
-    {
-      key: 'needs-update',
-      label: 'Needs update',
-      count: data.counts.needsUpdate,
-    },
-    { key: 'missing', label: 'Missing', count: data.counts.missing },
-    {
-      key: 'under-review',
-      label: 'Under review',
-      count: data.counts.underReview,
-    },
-  ]
+  const tabs = readinessTabs(data)
 
   const displayedRows =
-    activeTab === 'all'
-      ? data.rows
-      : activeTab === 'current'
-        ? data.byReadiness.current
-        : activeTab === 'needs-update'
-          ? data.byReadiness.needsUpdate
-          : activeTab === 'missing'
-            ? data.byReadiness.missing
-            : data.byReadiness.underReview
+    activeTab === 'all' ? data.rows : data.byReadiness[activeTab]
 
   return (
     <section
@@ -192,16 +189,19 @@ export function ProjectDocsReadiness({
           ) : (
             displayedRows.map((row) => {
               const traceItems = buildDocTraceItems(projectId, row)
-              const rowHref = row.pageKey
-                ? docsPageHref(base, row.pageKey)
-                : `${base}/docs`
+              const pageHref = row.pageKey
+                ? row.readiness === 'awaiting-approval'
+                  ? maintainPageHref(base, row.pageKey)
+                  : docsPageHref(base, row.pageKey)
+                : null
+              const rowHref = pageHref ?? `${base}/docs`
               return (
                 <ProjectsTableRow key={`${row.kind}:${row.id}`} href={rowHref}>
                   <td className="max-w-xs">
                     <div className="flex flex-col gap-0.5">
-                      {row.pageKey ? (
+                      {pageHref ? (
                         <Link
-                          href={docsPageHref(base, row.pageKey)}
+                          href={pageHref}
                           className="focus-visible:outline-info text-fg hover:text-info text-sm font-medium hover:underline focus-visible:outline-2"
                         >
                           {row.title}
@@ -219,8 +219,8 @@ export function ProjectDocsReadiness({
                     </div>
                   </td>
                   <td>
-                    <StatusChip tone={readinessTone(row.friendlyReadiness)}>
-                      {row.friendlyReadiness}
+                    <StatusChip tone={readinessTone(row.readiness)}>
+                      {row.readinessLabel}
                     </StatusChip>
                   </td>
                   <td>

@@ -21,6 +21,9 @@ vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../docs.repository.js', () => mocks.pages)
 vi.mock('../docs.reads.repository.js', () => mocks.repository)
+vi.mock('../docs.approval.repository.js', () => ({
+  pendingApproval: vi.fn(async () => null),
+}))
 
 const reads = await import('../docs.reads.js')
 

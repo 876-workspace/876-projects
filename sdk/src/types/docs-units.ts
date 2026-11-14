@@ -159,6 +159,7 @@ export const docsCheckUnitsResultSchema = z.object({
     .default([]),
 })
 export const docsWriteUnitsResultSchema = z.object({
+  approvalEnabled: z.boolean().optional(),
   errors: z
     .array(
       z.object({
@@ -173,7 +174,7 @@ export const docsWriteUnitsResultSchema = z.object({
     z.object({
       unitKey: z.string(),
       pageId: z.string(),
-      status: docsUnitStatusSchema,
+      status: z.union([docsUnitStatusSchema, z.literal('awaiting-approval')]),
     })
   ),
   replayed: z.boolean(),

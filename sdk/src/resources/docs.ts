@@ -43,6 +43,7 @@ import {
   docsSearchResultListSchema,
   type DocsMergeInput,
   type DocsProjectConfigInput,
+  type DocsPageReadOptions,
 } from '../types/docs.js'
 
 function root(organizationId: string, projectId: string) {
@@ -51,6 +52,22 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    approve(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}/approve`,
+          signal: options.signal,
+        },
+        docsPageDetailSchema
+      )
+    },
     why(
       organizationId: string,
       projectRef: string,
@@ -254,9 +271,11 @@ export function createDocsResource(runtime: Runtime) {
       organizationId: string,
       projectId: string,
       key: string,
-      options: RequestOptions = {}
+      options: RequestOptions & DocsPageReadOptions = {}
     ) {
       const params = new URLSearchParams({ key })
+      if (options.includePending !== undefined)
+        params.set('includePending', String(options.includePending))
       return request(
         runtime,
         {
@@ -271,13 +290,17 @@ export function createDocsResource(runtime: Runtime) {
       organizationId: string,
       projectId: string,
       pageRef: string,
-      options: RequestOptions = {}
+      options: RequestOptions & DocsPageReadOptions = {}
     ) {
+      const query =
+        options.includePending === undefined
+          ? ''
+          : `?includePending=${options.includePending}`
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}`,
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}${query}`,
           signal: options.signal,
         },
         docsPageDetailSchema

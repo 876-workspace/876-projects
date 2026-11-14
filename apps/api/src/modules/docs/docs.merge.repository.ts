@@ -11,7 +11,7 @@ export async function listDraftsForRun(
   runId: string
 ) {
   return prisma.docsRevision.findMany({
-    where: { tenantId, projectId, runId, state: 'draft' },
+    where: { tenantId, projectId, runId, state: 'draft', awaitingApproval: false },
     include: {
       sections: true,
       page: { include: { sections: true } },

@@ -18,7 +18,7 @@ export const DOCS_TOOL_TEXT = {
   },
   docsWrite: {
     description:
-      'Publish up to eight documentation pages (units) per call, each as a draft anchored to its source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Merge reconciliation verifies drafts against merged code. Idempotent per batch.',
+      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Idempotent per batch.',
   },
   docsInit: {
     modules:

@@ -15,6 +15,7 @@ const { prisma, tx } = vi.hoisted(() => {
     },
     docsPage: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn() },
     docsPublication: { create: vi.fn() },
+    docsSearchDocument: { deleteMany: vi.fn(), create: vi.fn() },
     docsSection: { findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
   }
   const prisma = {
@@ -58,6 +59,80 @@ beforeEach(() => {
 })
 
 describe('publishRevision concurrency guard', () => {
+  it('publishes approved content, records the maintainer and indexes only the published body', async () => {
+    tx.docsRevision.findFirst.mockResolvedValue({
+      ...DRAFT,
+      awaitingApproval: true,
+      baseStructureVersion: 1,
+      publicationRevision: null,
+      publicationEvidence: {
+        boundary: 'workspace-observation',
+        worktree: null,
+      },
+    })
+    tx.docsRevision.updateMany.mockResolvedValue({ count: 1 })
+    tx.docsRevisionSection.findMany.mockResolvedValue([
+      {
+        id: 'snapshot',
+        revisionId: 'drv_1',
+        sectionId: null,
+        key: 'purpose',
+        title: 'Purpose',
+        order: 0,
+        owner: 'authored',
+        bodyMarkdown: 'Only approved readers see this body.',
+        contentFormat: 'markdown',
+        version: 1,
+        baseVersion: 0,
+        removed: false,
+      },
+    ])
+    const result = await repository.publishRevision(
+      'ten_1',
+      'prj_1',
+      'dpg_1',
+      'drv_1',
+      {
+        mergeRevision: null,
+        now: 2n,
+        publishedBy: { membershipId: 'member', userId: 'user' },
+      }
+    )
+    expect(result).not.toBeNull()
+    expect(tx.docsRevision.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          state: 'published',
+          awaitingApproval: false,
+          publishedByMembershipId: 'member',
+        }),
+      })
+    )
+    expect(tx.docsSearchDocument.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        body: 'Only approved readers see this body.',
+      }),
+    })
+    expect(tx.docsPage.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ publishedRevisionId: 'drv_1' }),
+      })
+    )
+  })
+  it('never promotes an approval draft through an agent or merge publication', async () => {
+    tx.docsRevision.findFirst.mockResolvedValue({
+      ...DRAFT,
+      awaitingApproval: true,
+    })
+    expect(
+      await repository.publishRevision('ten_1', 'prj_1', 'dpg_1', 'drv_1', {
+        mergeRevision: 'merged',
+        now: 2n,
+      })
+    ).toBeNull()
+    expect(tx.docsRevision.updateMany).not.toHaveBeenCalled()
+    expect(tx.docsSearchDocument.create).not.toHaveBeenCalled()
+  })
   it('rejects stale snapshots before mutating publication state', async () => {
     tx.docsRevision.findFirst.mockResolvedValue({ ...DRAFT })
     tx.docsRevisionSection.findMany.mockResolvedValue([
@@ -170,7 +245,7 @@ describe('discardRevision concurrency guard', () => {
           projectId: 'prj_1',
           state: 'draft',
         }),
-        data: { state: 'discarded' },
+        data: { state: 'discarded', awaitingApproval: false },
       })
     )
   })

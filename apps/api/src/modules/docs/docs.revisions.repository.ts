@@ -11,6 +11,7 @@ import type {
   DocsPublicationBoundary,
   DocsSourceEvidence,
 } from '@876/projects/contracts'
+import { docsPublicationEvidenceSchema } from '@876/projects/contracts'
 import { resolvePublicationTx } from './docs.publication.repository.js'
 import { withDocsTransaction } from './docs.transaction.repository.js'
 import {
@@ -169,6 +170,7 @@ export async function publishRevision(
     source?: DocsSourceEvidence
     sourceId?: string
     completionSource?: DocsSourceEvidence
+    publishedBy?: { membershipId: string; userId: string }
     now: bigint
   },
   transaction?: Prisma.TransactionClient
@@ -186,6 +188,9 @@ export async function publishRevision(
       where: { id: revisionId, tenantId, projectId, pageId },
     })
     if (!revision) return null
+    // Every publication entry point, including merge and the agent publish route,
+    // must respect the human approval boundary.
+    if (revision.awaitingApproval && !options.publishedBy) return null
     if (revision.state !== 'draft') {
       const expected =
         options.publicationBoundary ??
@@ -204,17 +209,28 @@ export async function publishRevision(
         }
       return null
     }
-    const publication = await resolvePublicationTx(tx, tenantId, projectId, {
-      requested:
-        options.publicationBoundary ??
-        (options.mergeRevision ? 'provider-merge' : undefined),
-      revision: options.publicationRevision ?? options.mergeRevision,
-      source: options.source,
-      sourceId: options.sourceId,
-      runId: revision.runId,
-      providerMergeRevision: options.mergeRevision,
-      completionSource: options.completionSource,
-    })
+    const publication = revision.awaitingApproval
+      ? (() => {
+          const evidence = docsPublicationEvidenceSchema.parse(
+            revision.publicationEvidence
+          )
+          return {
+            boundary: evidence.boundary,
+            revision: revision.publicationRevision,
+            evidence,
+          }
+        })()
+      : await resolvePublicationTx(tx, tenantId, projectId, {
+          requested:
+            options.publicationBoundary ??
+            (options.mergeRevision ? 'provider-merge' : undefined),
+          revision: options.publicationRevision ?? options.mergeRevision,
+          source: options.source,
+          sourceId: options.sourceId,
+          runId: revision.runId,
+          providerMergeRevision: options.mergeRevision,
+          completionSource: options.completionSource,
+        })
     const sections = await tx.docsRevisionSection.findMany({
       where: { revisionId: revision.id },
       orderBy: { order: 'asc' },
@@ -339,6 +355,8 @@ export async function publishRevision(
       where: { id: revision.id, state: 'draft' },
       data: {
         state: 'published',
+        awaitingApproval: false,
+        publishedByMembershipId: options.publishedBy?.membershipId ?? null,
         mergeRevision: options.mergeRevision,
         publicationBoundary: publication.boundary,
         publicationRevision: publication.revision,
@@ -449,6 +467,21 @@ export async function publishRevision(
           },
         })
       }
+      await tx.docsSearchDocument.deleteMany({
+        where: { tenantId, projectId, pageId, sectionId: snapshot.sectionId },
+      })
+      await tx.docsSearchDocument.create({
+        data: {
+          id: generateId('docsSearchDocument'),
+          tenantId,
+          projectId,
+          pageId,
+          sectionId: snapshot.sectionId,
+          title: snapshot.title,
+          body: snapshot.bodyMarkdown ?? '',
+          updatedAt: options.now,
+        },
+      })
     }
     const published = await tx.docsRevision.findFirstOrThrow({
       where: { id: revision.id },
@@ -463,8 +496,8 @@ export async function publishRevision(
         visibility: currentPage.visibility,
         publishedAt: options.now,
         createdAt: options.now,
-        publishedByKind: revision.draftedByKind,
-        publishedById: revision.draftedById,
+        publishedByKind: options.publishedBy ? 'user' : revision.draftedByKind,
+        publishedById: options.publishedBy?.userId ?? revision.draftedById,
       },
     })
     return { revision: published, sections: finalSections }
@@ -474,17 +507,18 @@ export async function publishRevision(
 export async function discardRevision(
   tenantId: string,
   projectId: string,
-  revisionId: string
+  revisionId: string,
+  transaction: Prisma.TransactionClient = prisma
 ): Promise<DocsRevision | null> {
   // State-guarded discard: a concurrent publish that wins first leaves
   // zero rows, so a published revision can never flip to discarded while
   // the page pointer still references it.
-  const discarded = await prisma.docsRevision.updateMany({
+  const discarded = await transaction.docsRevision.updateMany({
     where: { id: revisionId, tenantId, projectId, state: 'draft' },
-    data: { state: 'discarded' },
+    data: { state: 'discarded', awaitingApproval: false },
   })
   if (discarded.count !== 1) return null
-  return prisma.docsRevision.findFirst({
+  return transaction.docsRevision.findFirst({
     where: { id: revisionId, tenantId, projectId },
   })
 }

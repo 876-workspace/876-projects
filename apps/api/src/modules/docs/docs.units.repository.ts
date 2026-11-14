@@ -18,6 +18,7 @@ import { getError } from '../../http/errors.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
+import { resolveForProject } from '../preferences/index.js'
 
 const key = (value: string) =>
   `unit-${createHash('sha256').update(value).digest('hex').slice(0, 32)}`
@@ -74,6 +75,12 @@ export async function writeBatch(
   projectId: string,
   input: DocsWriteUnitsInput
 ) {
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'docs.approval',
+  ])
+  const approvalEnabled =
+    preferences.find((preference) => preference.key === 'docs.approval')
+      ?.value === 'on'
   const fingerprint = fingerprintJsonContract(
     'docs-unit-batch',
     input
@@ -101,6 +108,7 @@ export async function writeBatch(
     { batchId: input.batchId, source, patches: [] },
     fingerprint,
     {
+      approvalEnabled,
       prepare: async (tx) => {
         await lockDocsHierarchy(tx, tenantId, projectId)
         const src = await tx.projectSource.upsert({
@@ -287,10 +295,10 @@ export async function writeBatch(
           published.push({
             unitKey: unit.unitKey,
             pageId: page.id,
-            status: 'draft',
+            status: approvalEnabled ? 'awaiting-approval' : 'draft',
           })
         }
-        return { published, errors, replayed: false }
+        return { published, errors, replayed: false, approvalEnabled }
       },
     }
   )

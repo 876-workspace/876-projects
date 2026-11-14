@@ -13,6 +13,7 @@ const GROUP_HEADINGS: Record<string, string> = {
   delegation: 'Delegation',
   usage: 'Usage',
   'live-view': 'Live view',
+  docs: 'Documentation',
 }
 
 const ORDERED_GROUPS = [
@@ -21,6 +22,7 @@ const ORDERED_GROUPS = [
   'delegation',
   'usage',
   'live-view',
+  'docs',
 ]
 
 export interface PreferenceFormProps {

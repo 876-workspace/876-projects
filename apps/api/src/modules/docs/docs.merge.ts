@@ -104,6 +104,7 @@ export async function reconcilePostMerge(
   const promotedRevisions: string[] = []
   const skippedDrafts: string[] = []
   for (const draft of drafts) {
+    if (draft.awaitingApproval) continue
     // The repository validates and merges under the page lock. An earlier
     // version check here would reject mergeable drafts using stale state.
     const promoted = await revisions.publishRevision(

@@ -147,6 +147,24 @@ const INPUT = {
 }
 
 describe('reconcilePostMerge', () => {
+  it('never promotes a revision awaiting human approval', async () => {
+    mocks.merge.listDraftsForRun.mockResolvedValue([
+      {
+        id: 'pending',
+        pageId: 'page',
+        awaitingApproval: true,
+        page: { entityId: null, sections: [] },
+      },
+    ])
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
+    expect(result.data?.promotedRevisions).toEqual([])
+  })
   it('rejects a caller-only merge assertion without provider observation', async () => {
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
     expect(result.error?.code).toBe('projects/invalid-request')

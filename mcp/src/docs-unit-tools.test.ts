@@ -137,12 +137,10 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   vi.stubEnv('INIT_CWD', dir)
   const { client } = createClient()
   const { server, tools } = registry()
-  const write = vi
-    .spyOn(client.docs, 'writeUnits')
-    .mockResolvedValue({
-      data: { published: [], errors: [], replayed: true },
-      error: null,
-    })
+  const write = vi.spyOn(client.docs, 'writeUnits').mockResolvedValue({
+    data: { published: [], errors: [], replayed: true },
+    error: null,
+  })
   registerDocsUnitTools(server, client, config)
   const unit = {
     unitKey: 'module:./thing',
@@ -161,7 +159,8 @@ it('publishes stable batches and rejects more than eight units at the tool bound
       units: Array(9).fill(unit),
     }).success
   ).toBe(false)
-  await tool.handler({ project: 'prj_1', units: [unit] })
+  const published = await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(published.content[0].text).toContain('Published 0 pages.')
   await tool.handler({ project: 'prj_1', units: [unit] })
   expect(write.mock.calls[0]?.[2].units[0]?.sources[0]?.hash).toBe(
     docsContentHash('worker checkout')
@@ -169,6 +168,26 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   expect(write.mock.calls[0]?.[2].batchId).toBe(
     write.mock.calls[1]?.[2].batchId
   )
+  write.mockResolvedValueOnce({
+    data: {
+      published: [
+        { unitKey: unit.unitKey, pageId: 'page', status: 'awaiting-approval' },
+      ],
+      errors: [],
+      replayed: false,
+    },
+    error: null,
+  })
+  const pending = await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(pending.content[0].text).toContain(
+    'Saved 1 pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.'
+  )
+  write.mockResolvedValueOnce({
+    data: { published: [], errors: [], replayed: false, approvalEnabled: true },
+    error: null,
+  })
+  const empty = await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(empty.content[0].text).toContain('Saved 0 pages for approval.')
 })
 it('hashes env examples locally and rejects workspace escapes', async () => {
   const dir = await directory()

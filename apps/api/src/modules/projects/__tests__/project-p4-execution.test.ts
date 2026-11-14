@@ -72,6 +72,12 @@ vi.mock('../../../db/index.js', () => ({
 vi.mock('../../docs/docs.progress.js', () => ({
   listActiveUnits: mockListActiveUnits,
   countActiveUnitsByStatus: mockCountActiveUnitsByStatus,
+  unitReadinessFilter: (current: boolean) => [
+    { publishedRevisionId: current ? { not: null } : null },
+  ],
+}))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: vi.fn(async () => []),
 }))
 
 vi.mock('../../tenants/index.js', () => ({
@@ -84,10 +90,8 @@ vi.mock('../../custom-fields/index.js', () => ({
   listCustomFieldValuesForProjects: vi.fn(async () => new Map()),
 }))
 
-import {
-  getProjectDocsReadiness,
-  toFriendlyDocReadiness,
-} from '../project-docs.service.js'
+import { getProjectDocsReadiness } from '../project-docs.service.js'
+import { DOCS_READINESS_LABELS } from '@876/projects/docs-readiness'
 import { getProjectProgressDrilldown } from '../project-progress.service.js'
 import {
   decodeProjectActivityCursor,
@@ -106,7 +110,10 @@ describe('P4 Project Execution Services', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    mockPrisma.project.findFirst.mockResolvedValue({ id: projectId })
+    mockPrisma.project.findFirst.mockResolvedValue({
+      id: projectId,
+      tenant: { organizationId: 'org' },
+    })
   })
 
   describe('getProjectDocsReadiness & drilldown parity', () => {
@@ -144,7 +151,7 @@ describe('P4 Project Execution Services', () => {
           title: 'Architecture Overview',
           unitKind: 'page',
           anchor: null,
-          status: 'verified',
+          status: 'draft',
           updatedAt: 1700000300,
         },
         {
@@ -170,7 +177,7 @@ describe('P4 Project Execution Services', () => {
       ]
 
       mockPrisma.reconciliationObligation.findMany.mockImplementation(
-        async (args: any) => {
+        async (args: { where?: { status?: { in?: string[] } } }) => {
           const statuses = args?.where?.status?.in
           if (statuses) {
             return obligations.filter((o) => statuses.includes(o.status))
@@ -179,7 +186,7 @@ describe('P4 Project Execution Services', () => {
         }
       )
       mockPrisma.reconciliationObligation.count.mockImplementation(
-        async (args: any) => {
+        async (args: { where?: { status?: { in?: string[] } } }) => {
           const statuses = args?.where?.status?.in
           if (statuses) {
             return obligations.filter((o) => statuses.includes(o.status)).length
@@ -188,21 +195,40 @@ describe('P4 Project Execution Services', () => {
         }
       )
       mockListActiveUnits.mockImplementation(
-        async (_tenantId: string, _projectId: string, unitFilter: any[]) => {
-          const wantVerified = unitFilter.some(
-            (f) => f.unitStatus === 'verified' && Object.keys(f).length === 1
+        async (
+          _tenantId: string,
+          _projectId: string,
+          unitFilter: Array<{ publishedRevisionId?: unknown }>
+        ) => {
+          const wantCurrent = unitFilter.some(
+            (f) => f.publishedRevisionId !== null
           )
           const filtered = activeUnits.filter((u) => {
-            const isVerified = u.status === 'verified'
-            return wantVerified ? isVerified : !isVerified
+            const isCurrent = u.status === 'draft'
+            return wantCurrent ? isCurrent : !isCurrent
           })
           return { rows: filtered, total: filtered.length }
         }
       )
-      mockPrisma.docsPage.groupBy.mockResolvedValue([
-        { unitStatus: 'verified', _count: { _all: 1 } },
-        { unitStatus: 'stale', _count: { _all: 1 } },
-        { unitStatus: 'stub', _count: { _all: 1 } },
+      mockPrisma.$queryRaw.mockResolvedValue([
+        {
+          unitStatus: 'draft',
+          hasPublishedContent: true,
+          awaitingApproval: false,
+          total: 1,
+        },
+        {
+          unitStatus: 'stale',
+          hasPublishedContent: true,
+          awaitingApproval: false,
+          total: 1,
+        },
+        {
+          unitStatus: 'stub',
+          hasPublishedContent: false,
+          awaitingApproval: false,
+          total: 1,
+        },
       ])
       mockPrisma.reconciliationObligation.groupBy.mockImplementation(
         async () => {
@@ -221,7 +247,9 @@ describe('P4 Project Execution Services', () => {
           key: 'architecture',
           title: 'Architecture Overview',
           unitKind: 'page',
-          unitStatus: 'verified',
+          unitStatus: 'draft',
+          publishedRevisionId: 'rev_1',
+          _count: { revisions: 0 },
           updatedAt: 1700000300n,
           entity: null,
           links: [
@@ -247,6 +275,8 @@ describe('P4 Project Execution Services', () => {
           title: 'Auth API',
           unitKind: 'section',
           unitStatus: 'stale',
+          publishedRevisionId: 'rev_2',
+          _count: { revisions: 0 },
           updatedAt: 1700000400n,
           entity: null,
           links: [],
@@ -258,6 +288,8 @@ describe('P4 Project Execution Services', () => {
           title: 'Operations Runbook',
           unitKind: 'page',
           unitStatus: 'stub',
+          publishedRevisionId: null,
+          _count: { revisions: 0 },
           updatedAt: 1700000500n,
           entity: null,
           links: [],
@@ -319,9 +351,9 @@ describe('P4 Project Execution Services', () => {
       expect(readiness.data!.counts.current).toBe(2)
       expect(readiness.data!.counts.pendingTotal).toBe(3)
 
-      expect(toFriendlyDocReadiness('current')).toBe('Current')
-      expect(toFriendlyDocReadiness('needs-update')).toBe('Needs update')
-      expect(toFriendlyDocReadiness('missing')).toBe('Missing')
+      expect(DOCS_READINESS_LABELS.current).toBe('Up to date')
+      expect(DOCS_READINESS_LABELS['needs-update']).toBe('Out of date')
+      expect(DOCS_READINESS_LABELS.missing).toBe('Not written')
 
       const obRow = readiness.data!.rows.find((i) => i.id === 'obl_1')
       expect(obRow?.provenance.issue?.identifier).toBe('PRJ-1')

@@ -2,6 +2,7 @@ import type {
   DocsNavPage,
   DocsPage,
   DocsPageDetail,
+  DocsPageReadOptions,
   DocsRevision,
   DocsSearchResult,
   DocsSection,
@@ -23,6 +24,9 @@ import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as pages from './docs.repository.js'
 import * as repository from './docs.reads.repository.js'
+import { approvalDetail } from './docs.approval-detail.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { resolveApprovalActor } from './docs.approval-actor.js'
 
 export function listEntityDocs(
   ...args: Parameters<typeof repository.listEntityDocs>
@@ -66,8 +70,8 @@ export function listPageTitles(
 }
 
 /**
- * M16 Docs-native reads. Normal readers see published state only; drafts
- * stay behind the reviewer view.
+ * Normal readers see published state; pending approval reads require an
+ * explicit opt-in and verified maintainer authority.
  */
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -275,19 +279,36 @@ export async function listNav(
 export async function retrieveDetail(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  pageRef: string,
+  options: DocsPageReadOptions & { verifiedUserId?: string | null } = {}
 ): Promise<ServiceResult<DocsPageDetail>> {
+  if (options.includePending) {
+    const actor = await resolveApprovalActor(
+      organizationId,
+      options.verifiedUserId ?? null
+    )
+    if (!actor.data) return actor
+  }
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const resolved = await pages.resolvePageRef(tenant.id, project.id, pageRef)
   if (!resolved)
     return { data: null, error: getError('projects/docs-page-not-found') }
-  const full = await repository.getPageWithSections(
-    tenant.id,
-    project.id,
-    resolved.page.id
-  )
+  const pendingPage = options.includePending
+    ? await repository.getPendingPageWithSections(
+        tenant.id,
+        project.id,
+        resolved.page.id
+      )
+    : null
+  const full =
+    pendingPage ??
+    (await repository.getPageWithSections(
+      tenant.id,
+      project.id,
+      resolved.page.id
+    ))
   if (!full)
     return { data: null, error: getError('projects/docs-page-not-found') }
   // Breadcrumb chain, root-first, guarded against parent cycles.
@@ -328,9 +349,53 @@ export async function retrieveDetail(
         full.publishedRevisionId
       )
     : null
+  let approval: DocsPageDetail['approval']
+  try {
+    approval = await approvalDetail(
+      organizationId,
+      tenant.id,
+      project.id,
+      full.id,
+      published
+    )
+  } catch (error) {
+    if (error instanceof SessionIdentityUnavailable)
+      return { data: null, error: getError('projects/identity-unavailable') }
+    throw error
+  }
+  const pending = pendingPage?.revisions[0]
+  const sections = pending
+    ? pending.sections
+        .filter((section) => !section.removed)
+        .flatMap((section) => {
+          const live = full.sections.find((row) => row.id === section.sectionId)
+          if (live && live.visibility !== 'internal') return []
+          const unchanged = live && section.version === section.baseVersion
+          return [
+            toSection({
+              ...section,
+              id: section.sectionId ?? section.id,
+              tenantId: tenant.id,
+              projectId: project.id,
+              pageId: full.id,
+              visibility: 'internal',
+              possiblyStale: unchanged ? live.possiblyStale : false,
+              sourceFingerprint: unchanged ? live.sourceFingerprint : null,
+              verifiedRevision: unchanged ? live.verifiedRevision : null,
+              verifiedAt: unchanged ? live.verifiedAt : null,
+              createdAt: live?.createdAt ?? pending.createdAt,
+              updatedAt: pending.createdAt,
+              generatedSource: unchanged ? live.generatedSource : null,
+            }),
+          ]
+        })
+    : full.sections.map(toSection)
   return {
     data: {
       object: 'projects.docs-page-detail',
+      approval: pending
+        ? { ...approval, awaiting: true, since: Number(pending.createdAt) }
+        : approval,
       publication: {
         boundary: published?.publicationBoundary
           ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
@@ -343,7 +408,7 @@ export async function retrieveDetail(
       },
       incomplete: full.entity?.docDepth === 'outline',
       page: toPage(full),
-      sections: full.sections.map(toSection),
+      sections,
       parents,
     },
     error: null,

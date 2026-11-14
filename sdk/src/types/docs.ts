@@ -527,6 +527,12 @@ export const docsNavPageSchema = z.strictObject({
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
 export const docsPageDetailSchema = z.strictObject({
+  approval: z.strictObject({
+    awaiting: z.boolean(),
+    since: z.number().nullable(),
+    approvedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+    approvedAt: z.number().nullable(),
+  }),
   publication: z
     .strictObject({
       boundary: docsPublicationBoundarySchema.nullable(),
@@ -541,6 +547,11 @@ export const docsPageDetailSchema = z.strictObject({
   parents: z.array(docsNavPageSchema),
 })
 export type DocsPageDetail = z.infer<typeof docsPageDetailSchema>
+
+export const docsPageReadOptionsSchema = z.strictObject({
+  includePending: z.boolean().optional(),
+})
+export type DocsPageReadOptions = z.infer<typeof docsPageReadOptionsSchema>
 
 export const docsSearchMatchSchema = z.enum([
   'title',

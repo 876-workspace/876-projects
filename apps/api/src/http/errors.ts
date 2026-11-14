@@ -350,6 +350,14 @@ export const PROJECTS_ERRORS = {
     message: 'The Docs page could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/docs-approval-forbidden': {
+    message: 'Only a person who maintains Docs can approve documentation.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/docs-approval-not-pending': {
+    message: 'Nothing on this page is waiting for approval.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/docs-revision-not-found': {
     message: 'The Docs revision could not be found.',
     httpStatus: 404 as HttpStatusCode,

@@ -18,6 +18,7 @@
     "./delivery-brief",
     "./delivery-catalog",
     "./docs-classify",
+    "./docs-readiness",
     "./docs-publication",
     "./docs-templates",
     "./document-quality",

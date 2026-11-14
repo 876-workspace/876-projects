@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import { PREFERENCE_CATALOG, modelSelectorSchema } from './catalog.js'
+import { resolvePreference } from './resolver.js'
 
 describe('PREFERENCE_CATALOG', () => {
+  it('keeps Docs approval off by default and honors an organization lock', () => {
+    const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.approval')!
+    expect(definition).toMatchObject({ default: 'off', group: 'docs', enforced: true, agentVisible: true, agentLabel: 'docs approval' })
+    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
+    expect(definition.schema.safeParse('on').success).toBe(true)
+    expect(definition.schema.safeParse(true).success).toBe(false)
+    expect(resolvePreference(definition, [
+      { key: definition.key, scopeType: 'organization', scopeId: 'org', value: 'on', locked: true, revision: 1 },
+      { key: definition.key, scopeType: 'project', scopeId: 'project', value: 'off', locked: false, revision: 1 },
+    ], { organizationId: 'org', projectId: 'project', teamIds: [] })).toMatchObject({ value: 'on' })
+  })
   it('keeps completeness checking opt-in at organization, team and project scopes', () => {
     const definition = PREFERENCE_CATALOG.find(
       (d) => d.key === 'planning.completenessCheck'
@@ -52,6 +64,7 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('keys equal the exact ordered list', () => {
     const expected = [
+      'docs.approval',
       'planning.completenessCheck',
       'planning.repoStorage',
       'planning.repoFolder',

@@ -472,6 +472,12 @@
       "import": "./dist/docs-classify.js",
       "default": "./dist/docs-classify.js"
     },
+    "./docs-readiness": {
+      "projects-source": "./src/docs-readiness.ts",
+      "types": "./dist/docs-readiness.d.ts",
+      "import": "./dist/docs-readiness.js",
+      "default": "./dist/docs-readiness.js"
+    },
     "./extensions": {
       "projects-source": "./src/extensions/index.ts",
       "types": "./dist/extensions/index.d.ts",

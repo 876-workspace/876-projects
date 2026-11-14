@@ -3,12 +3,12 @@ import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as docs from '../docs/index.js'
 import * as plans from '../plans/index.js'
-
-export type DocReadinessState =
-  'current' | 'needs-update' | 'missing' | 'under-review'
-
-export type DocReadinessFriendlyLabel =
-  'Current' | 'Needs update' | 'Missing' | 'Under review'
+import {
+  docsReadiness,
+  DOCS_READINESS_LABELS,
+  type DocsReadinessState,
+} from '@876/projects/docs-readiness'
+import { resolveForProject } from '../preferences/index.js'
 
 export type DocProvenance = {
   plan: { id: string; title: string } | null
@@ -25,18 +25,19 @@ export type ProjectDocReadinessRow = {
   pageKey: string | null
   unitKind: string | null
   rawStatus: string
-  readiness: DocReadinessState
-  friendlyReadiness: DocReadinessFriendlyLabel
+  readiness: DocsReadinessState
+  readinessLabel: string
   provenance: DocProvenance
   updatedAt: number
 }
 
 export type ProjectDocsReadinessData = {
+  approvalEnabled: boolean
   counts: {
     current: number
-    needsUpdate: number
+    'needs-update': number
     missing: number
-    underReview: number
+    'awaiting-approval': number
     pendingTotal: number
   }
   /** True when counts exceed the rows shown. Counts never come from rows. */
@@ -44,36 +45,14 @@ export type ProjectDocsReadinessData = {
   rows: ProjectDocReadinessRow[]
   byReadiness: {
     current: ProjectDocReadinessRow[]
-    needsUpdate: ProjectDocReadinessRow[]
+    'needs-update': ProjectDocReadinessRow[]
     missing: ProjectDocReadinessRow[]
-    underReview: ProjectDocReadinessRow[]
+    'awaiting-approval': ProjectDocReadinessRow[]
   }
 }
 
 /** Rows shown per source; counts are computed over the full scope. */
 export const PROJECT_DOCS_ROW_LIMIT = 250
-
-export function toFriendlyDocReadiness(
-  state: DocReadinessState
-): DocReadinessFriendlyLabel {
-  switch (state) {
-    case 'current':
-      return 'Current'
-    case 'needs-update':
-      return 'Needs update'
-    case 'missing':
-      return 'Missing'
-    case 'under-review':
-      return 'Under review'
-  }
-}
-
-function classifyUnitReadiness(unitStatus: string | null): DocReadinessState {
-  if (unitStatus === 'verified') return 'current'
-  if (unitStatus === 'draft') return 'under-review'
-  if (unitStatus === 'stub' || unitStatus === null) return 'missing'
-  return 'needs-update'
-}
 
 export async function getProjectDocsReadiness(
   tenantId: string,
@@ -84,11 +63,19 @@ export async function getProjectDocsReadiness(
 }> {
   const project = await prisma.project.findFirst({
     where: { tenantId, id: projectId },
-    select: { id: true },
+    select: { id: true, tenant: { select: { organizationId: true } } },
   })
   if (!project) {
     return { data: null, error: getError('projects/project-not-found') }
   }
+  const preferences = await resolveForProject(
+    project.tenant.organizationId,
+    projectId,
+    ['docs.approval']
+  )
+  const approvalEnabled =
+    preferences.find((preference) => preference.key === 'docs.approval')
+      ?.value === 'on'
 
   const obligationScope = {
     tenantId,
@@ -187,7 +174,11 @@ export async function getProjectDocsReadiness(
   const rows: ProjectDocReadinessRow[] = []
 
   for (const page of pages) {
-    const readiness = classifyUnitReadiness(page.unitStatus)
+    const readiness = docsReadiness({
+      unitStatus: page.unitStatus,
+      hasPublishedContent: page.publishedRevisionId !== null,
+      awaitingApproval: page._count.revisions > 0,
+    })
     const runLink = page.links.find((l) => l.targetType === 'run')
     const issueLink = page.links.find((l) => l.targetType === 'issue')
     const planLink = page.links.find((l) => l.targetType === 'plan')
@@ -231,7 +222,7 @@ export async function getProjectDocsReadiness(
       unitKind: page.unitKind,
       rawStatus: page.unitStatus ?? 'stub',
       readiness,
-      friendlyReadiness: toFriendlyDocReadiness(readiness),
+      readinessLabel: DOCS_READINESS_LABELS[readiness],
       provenance: {
         plan: planRecord
           ? { id: planRecord.id, title: planRecord.title }
@@ -264,8 +255,11 @@ export async function getProjectDocsReadiness(
   }
 
   for (const ob of obligations) {
-    const readiness: DocReadinessState =
-      ob.status === 'fulfilled' ? 'current' : 'needs-update'
+    const readiness = docsReadiness({
+      unitStatus: ob.status === 'fulfilled' ? 'verified' : 'stale',
+      hasPublishedContent: true,
+      awaitingApproval: false,
+    })
     const runRecord = runById.get(ob.runId) ?? null
     const issueRecord = runRecord?.issue
       ? (issueById.get(runRecord.issue.id) ?? null)
@@ -295,7 +289,7 @@ export async function getProjectDocsReadiness(
       unitKind: 'obligation',
       rawStatus: ob.status,
       readiness,
-      friendlyReadiness: toFriendlyDocReadiness(readiness),
+      readinessLabel: DOCS_READINESS_LABELS[readiness],
       provenance: {
         plan: planRecord
           ? { id: planRecord.id, title: planRecord.title }
@@ -324,37 +318,37 @@ export async function getProjectDocsReadiness(
   const current = rows.filter((r) => r.readiness === 'current')
   const needsUpdate = rows.filter((r) => r.readiness === 'needs-update')
   const missing = rows.filter((r) => r.readiness === 'missing')
-  const underReview = rows.filter((r) => r.readiness === 'under-review')
+  const awaitingApproval = rows.filter(
+    (r) => r.readiness === 'awaiting-approval'
+  )
 
-  const totals = { current: 0, needsUpdate: 0, missing: 0, underReview: 0 }
-  const bucketKey = {
-    current: 'current',
-    'needs-update': 'needsUpdate',
-    missing: 'missing',
-    'under-review': 'underReview',
-  } as const
+  const totals = {
+    current: 0,
+    'needs-update': 0,
+    missing: 0,
+    'awaiting-approval': 0,
+  }
   for (const group of pageGroups)
-    totals[bucketKey[classifyUnitReadiness(group.unitStatus)]] +=
-      group._count._all
+    totals[docsReadiness(group)] += group._count._all
   for (const group of obligationGroups)
-    totals[group.status === 'fulfilled' ? 'current' : 'needsUpdate'] +=
+    totals[group.status === 'fulfilled' ? 'current' : 'needs-update'] +=
       group._count._all
-  const scoped =
-    totals.current + totals.needsUpdate + totals.missing + totals.underReview
+  const scoped = Object.values(totals).reduce((sum, count) => sum + count, 0)
 
   return {
     data: {
+      approvalEnabled,
       counts: {
         ...totals,
-        pendingTotal: totals.needsUpdate + totals.missing + totals.underReview,
+        pendingTotal: scoped - totals.current,
       },
       truncated: rows.length < scoped,
       rows,
       byReadiness: {
         current,
-        needsUpdate,
+        'needs-update': needsUpdate,
         missing,
-        underReview,
+        'awaiting-approval': awaitingApproval,
       },
     },
     error: null,

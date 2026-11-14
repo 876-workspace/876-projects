@@ -12,19 +12,28 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { canAccess } from '@/lib/auth/access-context'
+import { DocsApproval } from '@/features/projects/docs/docs-approval'
+import { readMaintainPageDetail } from '@/features/projects/docs/maintain-page-detail'
 
 export default async function DocsProvenancePage({
   params,
 }: {
   params: Promise<{ projectId: string; key: string[] }>
 }) {
-  await requireAppAccess({
+  const access = await requireAppAccess({
     module: 'documentation',
     permission: 'docs.maintain',
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, key } = await params
-  const result = await projects.docs.pageByKey(orgId, projectId, key.join('/'))
+  const canMaintain = canAccess(access, 'docs.maintain')
+  const result = await readMaintainPageDetail({
+    orgId,
+    projectId,
+    pageKey: key.join('/'),
+    canMaintain,
+  })
   if (result.error?.code === 'projects/docs-page-not-found') notFound()
   if (result.error)
     return (
@@ -42,11 +51,12 @@ export default async function DocsProvenancePage({
       permission: 'docs.maintain',
     })
     const { orgId: organizationId } = await requireProjectsContext()
-    const latest = await projects.docs.pageByKey(
-      organizationId,
+    const latest = await readMaintainPageDetail({
+      orgId: organizationId,
       projectId,
-      pageKey
-    )
+      pageKey,
+      canMaintain,
+    })
     if (latest.error) throw new Error(latest.error.message)
     const code = String(form.get('code'))
     const errors = latest.data.sections.flatMap((section) => {
@@ -85,6 +95,12 @@ export default async function DocsProvenancePage({
   return (
     <article className="projects-page max-w-4xl">
       <h1 className="876-page-title">{detail.page.title} — Source details</h1>
+      <DocsApproval
+        projectId={projectId}
+        pageRef={detail.page.id}
+        approval={detail.approval}
+        canApprove={canMaintain}
+      />
       <p className="text-fg-muted">
         Publication: {detail.publication?.boundary ?? 'Historical publication'}{' '}
         {detail.publication?.revision ?? ''}

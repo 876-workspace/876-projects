@@ -1,10 +1,10 @@
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { countUnitReadiness } from './docs.readiness.repository.js'
 
 /**
- * M16 Docs-native reads for the desktop experience. Published state only:
- * live page/section rows; drafts surface exclusively through the reviewer
- * view (`getReviewDraft` in `./docs.revisions`).
+ * Reader queries use published state. Pending approval detail has a separate
+ * query, called only after verified maintainer authorization in the service.
  */
 const NAV_SELECT = {
   id: true,
@@ -119,6 +119,34 @@ export async function getPageWithSections(
   })
 }
 
+export function getPendingPageWithSections(
+  tenantId: string,
+  projectId: string,
+  pageId: string
+) {
+  const pending = { state: 'draft', awaitingApproval: true }
+  return prisma.docsPage.findFirst({
+    where: {
+      id: pageId,
+      tenantId,
+      projectId,
+      visibility: 'internal',
+      ...LIVE_PAGE,
+      revisions: { some: pending },
+    },
+    include: {
+      entity: { select: { docDepth: true } },
+      sections: { include: { generatedSource: true } },
+      revisions: {
+        where: pending,
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        include: { sections: { orderBy: { order: 'asc' } } },
+      },
+    },
+  })
+}
+
 export async function listPageRevisions(
   tenantId: string,
   projectId: string,
@@ -152,6 +180,8 @@ export function publishedRevision(
       publicationEvidence: true,
       publicationRevision: true,
       mergeRevision: true,
+      publishedByMembershipId: true,
+      publishedAt: true,
     },
   })
 }
@@ -328,11 +358,7 @@ export function countProjectUnitPagesByStatus(
   tenantId: string,
   projectId: string
 ) {
-  return prisma.docsPage.groupBy({
-    by: ['unitStatus'],
-    where: projectUnitPageScope(tenantId, projectId),
-    _count: { _all: true },
-  })
+  return countUnitReadiness(tenantId, [projectId])
 }
 
 export function listProjectUnitPages(
@@ -344,6 +370,11 @@ export function listProjectUnitPages(
     where: projectUnitPageScope(tenantId, projectId),
     include: {
       entity: { select: { id: true, key: true, name: true } },
+      _count: {
+        select: {
+          revisions: { where: { state: 'draft', awaitingApproval: true } },
+        },
+      },
       links: {
         select: { targetType: true, targetId: true, relation: true },
       },

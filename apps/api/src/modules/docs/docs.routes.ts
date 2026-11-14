@@ -4,9 +4,16 @@ import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
 import { docsTeamAuthorization } from './docs-team-authorization.js'
 import * as controller from './docs.controller.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 
 export function createDocsRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.post(
+    '/pages/:pageRef/approve',
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+    controller.approve
+  )
   const docsAccess = [
     requireInternalKey,
     requireModules('documentation'),
@@ -26,8 +33,12 @@ export function createDocsRouter(): Router {
   router.get('/coverage', readDocs, controller.coverage)
   router.get('/why', readDocs, controller.why)
   router.get('/pages', readDocs, controller.listNav)
-  router.get('/pages/by-key', readDocs, controller.retrieveByKey)
-  router.get('/pages/:pageRef', readDocs, controller.retrieve)
+  const pageDetailAccess = [
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+  ]
+  router.get('/pages/by-key', pageDetailAccess, controller.retrieveByKey)
+  router.get('/pages/:pageRef', pageDetailAccess, controller.retrieve)
   router.get('/pages/:pageRef/revisions', readDocs, controller.listRevisions)
   router.get('/pages/:pageRef/review', readDocs, controller.reviewDraft)
   router.get('/search', readDocs, controller.search)

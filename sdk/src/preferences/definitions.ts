@@ -3,7 +3,16 @@ import type { AgentFeatures } from '../agent-configuration.js'
 import type { PreferenceScopeType } from '../types/preferences.js'
 
 export type PreferenceGroup =
-  'planning' | 'writing' | 'delegation' | 'usage' | 'live-view'
+  'planning' | 'writing' | 'delegation' | 'usage' | 'live-view' | 'docs'
+
+export const PREFERENCE_GROUP_LABELS: Record<PreferenceGroup, string> = {
+  planning: 'Planning',
+  writing: 'Writing',
+  delegation: 'Delegation',
+  usage: 'Usage',
+  'live-view': 'Live view',
+  docs: 'Documentation',
+}
 
 export interface PreferenceDefinition<S extends z.ZodType = z.ZodType> {
   key: string

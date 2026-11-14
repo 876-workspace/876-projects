@@ -25,7 +25,13 @@ export type SummariesQuery = z.infer<typeof summariesQuerySchema>
 
 export const pageKeyQuerySchema = z.strictObject({
   key: z.string().trim().min(1).max(320),
+  includePending: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
+
+export const pageDetailQuerySchema = pageKeyQuerySchema.omit({ key: true })
 
 export const revisionsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
