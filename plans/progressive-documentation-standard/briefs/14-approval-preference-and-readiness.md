@@ -144,3 +144,11 @@ The last command prints nothing. DB integration tests run against `876-projects-
 ## Report
 
 `plans/progressive-documentation-standard/reports/14-approval-preference-and-readiness-report.md`.
+
+## Confirmed by the orchestrator (2026-11-14, base `b976a6ce`)
+
+- `publishBatch` is at `docs.unit-publication.repository.ts:170`; `writeBatch` at `docs.units.repository.ts:71`; the page is written with `unitStatus: 'draft'` at line 283 (and `'stub'` at 192).
+- `DocsRevision` is at `docs.prisma:291`: `state` defaults to `draft`, and there is no column for who published.
+- `resolveForProject` is at `preferences.service.ts:327`.
+- Readers of the old readiness types: `project-progress.service.ts`, `project-docs.service.ts`, `sdk/src/project-reads.ts`, `src/features/projects/docs/project-docs-readiness.tsx` (ignore `apps/api/dist`).
+- Latest migration is `20261114000000_plan_documents`; use `20261114180000_docs_approval`.
