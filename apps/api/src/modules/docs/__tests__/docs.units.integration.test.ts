@@ -48,6 +48,46 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       sources: [{ path: 'apps/api/routes/users.ts', hash: '1234567890abcdef' }],
       confidence: 'observed' as const,
     }
+    it('reports an unowned config and publishes another unit in the same batch', async () => {
+      const result = await writeUnits(organizationId, projectId, {
+        batchId: 'partial-ownership',
+        units: [
+          {
+            ...unit,
+            kind: 'config',
+            unitKey: 'config:unowned/settings',
+            sources: [{ path: 'unowned/settings.ts' }],
+          },
+          {
+            ...unit,
+            kind: 'job',
+            unitKey: 'job:separate/cleanup',
+            sources: [{ path: 'separate/cleanup.ts' }],
+          },
+        ],
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.errors).toEqual([
+        {
+          unitKey: 'config:unowned/settings',
+          code: 'projects/docs-unit-owner-not-found',
+          httpStatus: 422,
+          message:
+            "No Software Entity owns this page's source paths. Run docs_init for the repository, or create the owning entity with software_entity_upsert, then publish again.",
+        },
+      ])
+      expect(result.data?.published).toEqual([
+        expect.objectContaining({ unitKey: 'job:separate/cleanup' }),
+      ])
+      const page = await prisma.docsPage.findUniqueOrThrow({
+        where: { id: result.data!.published[0]!.pageId },
+        include: { entity: true },
+      })
+      expect(page.entity).toMatchObject({
+        kind: 'worker',
+        profile: 'worker-job',
+      })
+    })
     it('saves a profile once, publishes under a stub container, and replays without new revisions', async () => {
       const profile = {
         classifiedAt: '2026-10-24T00:00:00Z',

@@ -96,6 +96,46 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
       'eight76 resume from runtime-binding metadata on the same machine.',
   },
   {
+    key: 'plan-documents',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'delivery' },
+    owner: 'apps/api/src/modules/plans',
+    summary:
+      'Runbook, guidance, research, verification and reference files of a planning folder, stored with the Plan and listed or read by path.',
+  },
+  {
+    key: 'planning-completeness-check',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/plans',
+    summary:
+      'Optional check for missing sections in Plans and Briefs; off unless the planning.completenessCheck preference turns it on.',
+  },
+  {
+    key: 'cross-project-software-relations',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/software',
+    summary:
+      'Software relations to an entity in another Project of the same organization.',
+  },
+  {
+    key: 'statistics-reference',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'Generated metric and analytics-report pages from a registry export (docs_collect_reference, generator statistics).',
+  },
+  {
+    key: 'docs-why-panel',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'The Why it is this way panel: Decisions, background and changing Runs for an entity.',
+  },
+  {
     key: 'model-guidance',
     availability: 'cloud-only',
     gate: { kind: 'capability', capability: 'modelGuidance' },

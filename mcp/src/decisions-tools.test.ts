@@ -534,7 +534,7 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
       'Plan id or key, required when decision is a number such as D04.'
     )
     expect(refUpdateShape.add.description).toBe(
-      'Links to add. targetType is plan, phase, brief, issue, goal, doc, software-entity, code-path, pull-request or decision. For code-path, targetId is "<repository id>:<path glob>".'
+      'Links to add. targetType is plan, plan-document, phase, brief, issue, goal, doc, software-entity, code-path, pull-request or decision. For code-path, targetId is "<repository id>:<path glob>".'
     )
     expect(refUpdateShape.remove.description).toBe('Links to remove.')
 

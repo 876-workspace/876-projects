@@ -4664,6 +4664,7 @@ export const briefSchema = z.object({
   updatedAt: z.number(),
   /** Advisory scope overlaps; only returned by create and update. */
   warnings: z.array(briefScopeOverlapSchema).optional(),
+  missingSections: z.array(z.string()).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>
 export const briefListSchema = createListSchema(briefSchema)
@@ -4841,6 +4842,7 @@ export type UpdateDecisionInput = {
 
 export const decisionTargetTypeSchema = z.enum([
   'plan',
+  'plan-document',
   'phase',
   'brief',
   'issue',
@@ -4883,6 +4885,8 @@ export const decisionReferenceSchema = z.object({
   pinnedRevision: z.number().int().nullable(),
   provenance: z.enum(['native', 'imported', 'parsed']),
   createdAt: z.number(),
+  label: z.string().optional(),
+  planId: z.string().optional(),
 })
 export const decisionReferencesSchema = z.object({
   references: z.array(decisionReferenceSchema),
@@ -5999,6 +6003,21 @@ export const planImportResultSchema = z.object({
   issueId: z.string().nullable(),
   items: z.array(planImportItemSchema),
   problems: z.array(planImportProblemSchema),
+  documents: z.object({
+    created: z.number(),
+    updated: z.number(),
+    unchanged: z.number(),
+    notUploaded: z.array(z.object({ path: z.string(), reason: z.string() })),
+  }),
+  skippedTools: z.number(),
+  missingSections: z
+    .array(
+      z.object({
+        document: z.string(),
+        missingSections: z.array(z.string()),
+      })
+    )
+    .optional(),
 })
 export type PlanImportResult = z.infer<typeof planImportResultSchema>
 
@@ -6007,7 +6026,7 @@ export const planImportInputSchema = z.strictObject({
     .array(
       z.strictObject({
         path: z.string().min(1).max(500),
-        content: z.string().max(500000),
+        content: z.string().max(1000000),
       })
     )
     .max(500),

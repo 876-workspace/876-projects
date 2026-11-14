@@ -1,13 +1,11 @@
 import {
   DOCS_INIT_MAX_STUBS,
+  SOFTWARE_CONTAINER_SHAPE,
   docsInitResultSchema,
   docsUnitKey,
   normalizeRepositoryPath,
   type DocsInitInput,
   type DocsInitResult,
-  type DocsProjectType,
-  type SoftwareEntityKind,
-  type SoftwareProfile,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import * as delivery from '../delivery/index.js'
@@ -16,24 +14,6 @@ import * as tenants from '../tenants/index.js'
 import * as software from '../software/index.js'
 import * as repository from './docs.init.repository.js'
 import type { InitPlan } from './docs.init.repository.js'
-
-const ENTITY_MAPPING: Record<
-  DocsProjectType,
-  { kind: SoftwareEntityKind; profile: SoftwareProfile } | { skip: string }
-> = {
-  'library-sdk': { kind: 'package', profile: 'sdk-library' },
-  'ui-kit': { kind: 'package', profile: 'sdk-library' },
-  'service-api': { kind: 'service', profile: 'http-api' },
-  'web-app': { kind: 'application', profile: 'product-feature' },
-  'mobile-desktop': { kind: 'application', profile: 'product-feature' },
-  cli: { kind: 'application', profile: 'cli' },
-  'game-engine': { kind: 'application', profile: 'generic' },
-  embedded: { kind: 'application', profile: 'generic' },
-  'data-pipeline': { kind: 'workflow', profile: 'workflow' },
-  infrastructure: {
-    skip: 'Infrastructure is deployment configuration, not a documented product surface.',
-  },
-}
 
 export const STUB_SECTION = {
   key: 'not-yet-documented',
@@ -86,7 +66,7 @@ export function planInit(input: DocsInitInput): InitPlan {
       })
       continue
     }
-    const mapping = ENTITY_MAPPING[container.type]
+    const mapping = SOFTWARE_CONTAINER_SHAPE[container.type]
     if ('skip' in mapping) {
       skipped.push({ container: container.path, reason: mapping.skip })
       continue
@@ -133,12 +113,68 @@ export function planInit(input: DocsInitInput): InitPlan {
       stubs,
     })
   }
-  // The overview of every entity is kept first so the cap trims only detail pages.
-  let budget = DOCS_INIT_MAX_STUBS
-  for (const entity of entities) {
-    budget -= 1
+  // Reserve container overviews, then catalog overviews, before detail pages.
+  let budget = DOCS_INIT_MAX_STUBS - entities.length
+  const containersPlanned = [...entities]
+  for (const entity of containersPlanned) {
+    const modules = names.get(entity.container)?.modules ?? []
+    if (!modules.length) continue
+    if (entity.kind !== 'application') {
+      skipped.push({
+        container: entity.container,
+        reason: 'Product modules apply to applications only.',
+      })
+      continue
+    }
+    let omitted = 0
+    let duplicates = 0
+    for (const item of modules) {
+      const key = `${entity.key}-${item.key}`
+      if (used.has(key)) {
+        duplicates++
+        continue
+      }
+      if (budget <= 0) {
+        omitted++
+        continue
+      }
+      used.add(key)
+      budget--
+      entities.push({
+        container: entity.container,
+        name: item.label,
+        key,
+        kind: 'area',
+        profile: 'product-feature',
+        anchor: entity.anchor,
+        parentKey: entity.key,
+        summary: item.description,
+        attributes: { moduleKey: item.key },
+        stubs: [
+          {
+            kind: 'overview',
+            unitKey: docsUnitKey(
+              'overview',
+              entity.container,
+              `area-${item.key}`
+            ),
+            title: item.label,
+          },
+        ],
+      })
+    }
+    if (omitted)
+      skipped.push({
+        container: entity.container,
+        reason: `Stub cap of ${DOCS_INIT_MAX_STUBS} reached; ${omitted} product areas were not planned.`,
+      })
+    if (duplicates)
+      skipped.push({
+        container: entity.container,
+        reason: `${duplicates} product modules had duplicate entity keys.`,
+      })
   }
-  for (const entity of entities) {
+  for (const entity of containersPlanned) {
     const wanted = planDetails(input, entity.container)
     const kept = wanted.slice(0, Math.max(0, budget))
     budget -= kept.length

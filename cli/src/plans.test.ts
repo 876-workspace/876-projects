@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PlanDocumentKind, PlanImportInput } from '@876/projects'
+import { parsePlanningFolder } from '@876/projects/planning-folder'
 import {
   plansExportCommand,
   plansImportCommand,
@@ -12,6 +14,46 @@ import { runCli } from './cli.js'
 import type { HostEnvironment } from './env.js'
 import type { DelegationApi } from './daemon/delegations.js'
 
+const emptyDocuments = {
+  created: 0,
+  updated: 0,
+  unchanged: 0,
+  notUploaded: [],
+}
+
+type StoredDocument = {
+  id: string
+  path: string
+  kind: PlanDocumentKind
+  body: string
+}
+
+function mockDocumentReads(documents: StoredDocument[] = []) {
+  return {
+    list: vi.fn().mockImplementation(async () => ({
+      data: {
+        object: 'list',
+        data: documents.map(({ body, ...document }) => ({
+          ...document,
+          planId: 'pln_1',
+          title: document.path,
+          byteSize: Buffer.byteLength(body, 'utf8'),
+          updatedAt: 1700000000,
+        })),
+      },
+      error: null,
+    })),
+    get: vi
+      .fn()
+      .mockImplementation(
+        async (_org: string, _planId: string, documentPath: string) => ({
+          data: documents.find((document) => document.path === documentPath),
+          error: null,
+        })
+      ),
+  }
+}
+
 describe('Planning folder CLI (eight76 plans)', () => {
   let tempDir: string
 
@@ -20,13 +62,14 @@ describe('Planning folder CLI (eight76 plans)', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     if (fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true })
     }
   })
 
   describe('1. readFolder', () => {
-    it('skips tools/ and dot-folders, uses relative forward-slash paths, and ignores non-md/json or >500KB files', () => {
+    it('collects text files with relative forward-slash paths, skipping tools, hidden folders, dependencies and files over 512 KB', () => {
       // Normal files
       fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Plan\n', 'utf8')
       fs.mkdirSync(path.join(tempDir, 'briefs'), { recursive: true })
@@ -71,8 +114,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
       fs.writeFileSync(path.join(tempDir, 'image.png'), 'binary', 'utf8')
       fs.writeFileSync(path.join(tempDir, 'doc.txt'), 'text', 'utf8')
 
-      // Large file (> 500 KB)
-      const largeContent = 'x'.repeat(501 * 1024)
+      // Large file (> 512 KB)
+      const largeContent = 'x'.repeat(512 * 1024 + 1)
       fs.writeFileSync(path.join(tempDir, 'large.md'), largeContent, 'utf8')
 
       const files = readFolder(tempDir)
@@ -81,6 +124,7 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(paths).toEqual([
         'briefs/01-api.md',
         'decisions/D01-choice.md',
+        'doc.txt',
         'manifest.json',
         'plan.md',
       ])
@@ -89,6 +133,44 @@ describe('Planning folder CLI (eight76 plans)', () => {
       for (const p of paths) {
         expect(p).not.toContain('\\')
       }
+    })
+
+    it('includes all six extensions and checks the byte limit before reading contents', () => {
+      const contents: Record<string, string> = {
+        'runbook.md': '# Runbook\r\n',
+        'research/notes.txt': 'Notes\n',
+        'research/data.json': '{"result":true}\n',
+        'guidance/settings.yaml': 'enabled: true\n',
+        'guidance/settings.yml': 'enabled: false\n',
+        'references/results.CSV': 'a,b\n1,2\n',
+        'research/limit.txt': 'é'.repeat(256 * 1024),
+        'research/over.txt': 'é'.repeat(256 * 1024) + 'x',
+        'references/diagram.png': 'binary',
+        'research/tools/note.md': 'ignored',
+        'tools/watch.sh': 'ignored',
+      }
+      for (const [filePath, content] of Object.entries(contents)) {
+        fs.mkdirSync(path.dirname(path.join(tempDir, filePath)), {
+          recursive: true,
+        })
+        fs.writeFileSync(path.join(tempDir, filePath), content)
+      }
+      const read = vi.spyOn(fs, 'readFileSync')
+      const oversized: string[] = []
+      const files = readFolder(tempDir, tempDir, oversized)
+      expect(files.map((file) => file.path)).toEqual([
+        'guidance/settings.yaml',
+        'guidance/settings.yml',
+        'references/results.CSV',
+        'research/data.json',
+        'research/limit.txt',
+        'research/notes.txt',
+        'runbook.md',
+      ])
+      expect(oversized).toEqual(['research/over.txt'])
+      expect(read.mock.calls.map(([filePath]) => filePath)).not.toContain(
+        path.join(tempDir, 'research/over.txt')
+      )
     })
 
     it('enforces 500 file cap with exact message', () => {
@@ -133,6 +215,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
             },
           ],
           problems: [],
+          documents: emptyDocuments,
+          skippedTools: 0,
         },
         error: null,
       })
@@ -169,6 +253,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(code).toBe(0)
       expect(printed).toEqual([
         `Imported ${path.basename(tempDir)}: 2 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.`,
+        'Documents: 0 new, 0 updated, 0 unchanged.',
+        'Skipped: 0 files under tools/.',
       ])
 
       // Manifest verified
@@ -215,6 +301,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
             },
           ],
           problems: [],
+          documents: emptyDocuments,
+          skippedTools: 0,
         },
         error: null,
       })
@@ -226,6 +314,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(conflictCode).toBe(3)
       expect(printed).toEqual([
         `Imported ${path.basename(tempDir)}: 0 created, 0 updated, 1 unchanged, 1 staged, 1 conflicts.`,
+        'Documents: 0 new, 0 updated, 0 unchanged.',
+        'Skipped: 0 files under tools/.',
         'conflict: briefs/01-work.md: The Brief has run; create a new Brief instead.',
         'staged: reports/01-work-report.md: No worker front matter; staged for manual review.',
       ])
@@ -242,6 +332,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
             { path: 'plan.md', kind: 'plan', action: 'created', id: 'pln_10' },
           ],
           problems: [],
+          documents: emptyDocuments,
+          skippedTools: 0,
         },
         error: null,
       })
@@ -271,6 +363,21 @@ describe('Planning folder CLI (eight76 plans)', () => {
   describe('3. eight76 plans export', () => {
     it('writes expected files with front matter and sections for a mocked Plan, two Briefs (one child) and one Decision', async () => {
       const exportDir = path.join(tempDir, 'exported-plan')
+      const documents = [
+        {
+          id: 'doc_1',
+          path: 'runbook.md',
+          kind: 'runbook',
+          body: '# Runbook\r\n\r\n  Keep spacing.\r\n',
+        },
+        {
+          id: 'doc_2',
+          path: 'research/notes.txt',
+          kind: 'research',
+          body: '\uFEFFcafé 🗒️\r\n\tEnd without newline',
+        },
+      ] satisfies StoredDocument[]
+      const documentReads = mockDocumentReads(documents)
 
       const fakeApi = {
         organizationId: 'org_1',
@@ -282,6 +389,7 @@ describe('Planning folder CLI (eight76 plans)', () => {
             }),
           },
           plans: {
+            documents: documentReads,
             retrieve: vi.fn().mockResolvedValue({
               data: {
                 id: 'pln_1',
@@ -383,6 +491,17 @@ describe('Planning folder CLI (eight76 plans)', () => {
         deps
       )
       expect(code).toBe(0)
+      expect(documentReads.list).toHaveBeenCalledWith('org_1', 'pln_1')
+      for (const document of documents) {
+        expect(documentReads.get).toHaveBeenCalledWith(
+          'org_1',
+          'pln_1',
+          document.path
+        )
+        expect(fs.readFileSync(path.join(exportDir, document.path))).toEqual(
+          Buffer.from(document.body, 'utf8')
+        )
+      }
 
       // 1. plan.md
       const planMd = fs.readFileSync(path.join(exportDir, 'plan.md'), 'utf8')
@@ -445,6 +564,13 @@ describe('Planning folder CLI (eight76 plans)', () => {
         id: 'pln_1',
         action: 'unchanged',
       })
+      for (const document of documents) {
+        expect(manifest.files[document.path]).toEqual({
+          kind: document.kind,
+          id: document.id,
+          action: 'unchanged',
+        })
+      }
       expect(manifest.files['briefs/01-parent.md']).toEqual({
         kind: 'brief',
         id: 'brf_1',
@@ -464,6 +590,7 @@ describe('Planning folder CLI (eight76 plans)', () => {
       })
 
       // Refuses to overwrite without --force (exit 3)
+      fs.writeFileSync(path.join(exportDir, 'research/notes.txt'), 'Local edit')
       printed.length = 0
       const overwriteRefusedCode = await plansExportCommand(
         ['pln_1', exportDir, '--project', 'TEST'],
@@ -477,6 +604,10 @@ describe('Planning folder CLI (eight76 plans)', () => {
         'exists: decisions/D01-use-sqlite-for-local-storage.md'
       )
       expect(printed).toContain('exists: manifest.json')
+      expect(printed).toContain('exists: research/notes.txt')
+      expect(
+        fs.readFileSync(path.join(exportDir, 'research/notes.txt'), 'utf8')
+      ).toBe('Local edit')
 
       // Overwrites with --force
       printed.length = 0
@@ -485,6 +616,352 @@ describe('Planning folder CLI (eight76 plans)', () => {
         deps
       )
       expect(forceCode).toBe(0)
+      for (const document of documents) {
+        expect(fs.readFileSync(path.join(exportDir, document.path))).toEqual(
+          Buffer.from(document.body, 'utf8')
+        )
+      }
+    })
+  })
+
+  describe('Document import and export', () => {
+    function documentApi(documents: StoredDocument[] = []) {
+      const reads = mockDocumentReads(documents)
+      const create = vi.fn().mockResolvedValue({
+        data: {
+          planId: 'pln_1',
+          runId: null,
+          issueId: null,
+          items: [
+            { path: 'plan.md', kind: 'plan', id: 'pln_1', action: 'created' },
+          ],
+          problems: [],
+          documents: { ...emptyDocuments, created: documents.length },
+          skippedTools: 0,
+        },
+        error: null,
+      })
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            retrieve: vi
+              .fn()
+              .mockResolvedValue({ data: { id: 'prj_1' }, error: null }),
+          },
+          plans: {
+            documents: reads,
+            retrieve: vi
+              .fn()
+              .mockResolvedValue({ data: { id: 'pln_1' }, error: null }),
+            export: vi
+              .fn()
+              .mockResolvedValue({ data: { body: '# Plan\n' }, error: null }),
+          },
+          delivery: {
+            planImports: { create },
+            planDecisions: {
+              list: vi
+                .fn()
+                .mockResolvedValue({ data: { data: [] }, error: null }),
+            },
+          },
+        },
+      } as unknown as DelegationApi
+      return { api, reads, create }
+    }
+
+    it('imports text files, reads only the root manifest as metadata, and round trips every document byte', async () => {
+      const source = path.join(tempDir, 'source')
+      const destination = path.join(tempDir, 'destination')
+      const contents: Record<string, string> = {
+        'plan.md': '# Plan\n',
+        'runbook.md': '# Runbook\r\n\r\n  Keep spacing.\r\n',
+        'research/notes.txt': '\uFEFFcafé 🗒️\r\n\tNo final newline',
+        'research/data.json': '{ "key": "value" }\n',
+        'guidance/settings.yaml': 'enabled: true\n',
+        'guidance/settings.yml': 'enabled: false\r\n',
+        'references/results.csv': 'a,b\n1,2\n',
+        'research/manifest.json': '{"importedAt":9999}\n',
+        'package.json': '{}\n',
+        'manifest.json': '{"importedAt":1234}\n',
+        'references/diagram.png': 'binary',
+        'tools/watch.sh': 'ignored',
+        'research/oversized.txt': 'x'.repeat(512 * 1024 + 1),
+      }
+      for (const [filePath, body] of Object.entries(contents)) {
+        fs.mkdirSync(path.dirname(path.join(source, filePath)), {
+          recursive: true,
+        })
+        fs.writeFileSync(path.join(source, filePath), body)
+      }
+      const stored: StoredDocument[] = []
+      const { api, reads, create } = documentApi(stored)
+      create.mockImplementation(
+        async (_org: string, _project: string, input: PlanImportInput) => {
+          stored.push(
+            ...parsePlanningFolder(input.files).documents.map(
+              (document, index) => ({
+                id: `doc_${index}`,
+                path: document.path,
+                kind: document.kind,
+                body: document.content,
+              })
+            )
+          )
+          return {
+            data: {
+              planId: 'pln_1',
+              runId: null,
+              issueId: null,
+              items: [
+                {
+                  path: 'plan.md',
+                  kind: 'plan',
+                  id: 'pln_1',
+                  action: 'created',
+                },
+              ],
+              problems: [],
+              documents: { ...emptyDocuments, created: stored.length },
+              skippedTools: 0,
+            },
+            error: null,
+          }
+        }
+      )
+      const printed: string[] = []
+      const deps = {
+        cwd: tempDir,
+        api,
+        print: (line: string) => printed.push(line),
+      }
+      expect(
+        await plansImportCommand([source, '--project', 'TEST'], deps)
+      ).toBe(0)
+      const input = create.mock.calls[0]![2] as PlanImportInput
+      expect(input.lastImportedAt).toBe(1234)
+      const expectedPaths = [
+        'guidance/settings.yaml',
+        'guidance/settings.yml',
+        'package.json',
+        'plan.md',
+        'references/results.csv',
+        'research/data.json',
+        'research/manifest.json',
+        'research/notes.txt',
+        'runbook.md',
+      ]
+      expect(input.files.map((file) => file.path)).toEqual(expectedPaths)
+      expect(printed).toEqual([
+        'Imported source: 1 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.',
+        'Documents: 8 new, 0 updated, 0 unchanged.',
+        'Skipped: 0 files under tools/.',
+        'Not sent: research/oversized.txt. Larger than 512 KB.',
+      ])
+      expect(reads.list).toHaveBeenCalledWith('org_1', 'pln_1')
+      expect(reads.get).not.toHaveBeenCalled()
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(source, 'manifest.json'), 'utf8')
+      )
+      expect(Object.keys(manifest.files).sort()).toEqual(expectedPaths)
+      for (const document of stored) {
+        expect(manifest.files[document.path]).toEqual({
+          kind: document.kind,
+          id: document.id,
+          action: 'unchanged',
+        })
+      }
+
+      expect(
+        await plansExportCommand(
+          ['pln_1', destination, '--project', 'TEST'],
+          deps
+        )
+      ).toBe(0)
+      for (const document of stored) {
+        expect(fs.readFileSync(path.join(destination, document.path))).toEqual(
+          fs.readFileSync(path.join(source, document.path))
+        )
+      }
+      expect(reads.get).toHaveBeenCalledTimes(8)
+      expect(readFolder(destination).map((file) => file.path)).toEqual(
+        [...expectedPaths, 'manifest.json'].sort((a, b) => a.localeCompare(b))
+      )
+    })
+
+    it('forwards document counts and notUploaded lines, and maps only documents stored by this import', async () => {
+      const documents = [
+        {
+          id: 'doc_1',
+          path: 'runbook.md',
+          kind: 'runbook',
+          body: '# Runbook\n',
+        },
+        {
+          id: 'doc_2',
+          path: 'research/notes.txt',
+          kind: 'research',
+          body: 'Old content',
+        },
+        {
+          id: 'doc_3',
+          path: 'research/old.txt',
+          kind: 'research',
+          body: 'Unrelated content',
+        },
+      ] satisfies StoredDocument[]
+      fs.writeFileSync(path.join(tempDir, 'runbook.md'), '# Runbook\n')
+      fs.mkdirSync(path.join(tempDir, 'research'))
+      fs.writeFileSync(path.join(tempDir, 'research/notes.txt'), 'Not uploaded')
+      const { api, create, reads } = documentApi(documents)
+      create.mockResolvedValue({
+        data: {
+          planId: 'pln_1',
+          runId: null,
+          issueId: null,
+          items: [],
+          problems: [],
+          documents: {
+            created: 1,
+            updated: 2,
+            unchanged: 3,
+            notUploaded: [
+              {
+                path: 'research/notes.txt',
+                reason: 'More than 200 documents.',
+              },
+            ],
+          },
+          skippedTools: 7,
+        },
+        error: null,
+      })
+      const printed: string[] = []
+      const deps = {
+        cwd: tempDir,
+        api,
+        print: (line: string) => printed.push(line),
+      }
+      expect(
+        await plansImportCommand([tempDir, '--project', 'TEST'], deps)
+      ).toBe(0)
+      expect(printed).toEqual([
+        `Imported ${path.basename(tempDir)}: 0 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.`,
+        'Documents: 1 new, 2 updated, 3 unchanged.',
+        'Skipped: 7 files under tools/.',
+        'Not uploaded: research/notes.txt. More than 200 documents.',
+      ])
+      const manifestPath = path.join(tempDir, 'manifest.json')
+      expect(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).files).toEqual({
+        'runbook.md': { kind: 'runbook', id: 'doc_1', action: 'unchanged' },
+      })
+      const previousManifest = fs.readFileSync(manifestPath)
+      reads.list.mockClear()
+      expect(
+        await plansImportCommand(
+          [tempDir, '--project', 'TEST', '--dry-run'],
+          deps
+        )
+      ).toBe(0)
+      expect(reads.list).not.toHaveBeenCalled()
+      expect(fs.readFileSync(manifestPath)).toEqual(previousManifest)
+
+      reads.list.mockResolvedValueOnce({
+        data: null,
+        error: { message: 'no access' },
+      })
+      expect(
+        await plansImportCommand([tempDir, '--project', 'TEST'], deps)
+      ).toBe(1)
+      expect(printed.at(-1)).toBe('no access')
+      expect(fs.readFileSync(manifestPath)).toEqual(previousManifest)
+    })
+
+    it.each(['list', 'get'] as const)(
+      'does not write a partial export when document %s fails',
+      async (operation) => {
+        const { api, reads } = documentApi([
+          {
+            id: 'doc_1',
+            path: 'runbook.md',
+            kind: 'runbook',
+            body: '# Runbook\n',
+          },
+        ])
+        reads[operation].mockResolvedValueOnce({
+          data: null,
+          error: { message: 'no access' },
+        })
+        const destination = path.join(tempDir, 'out')
+        const printed: string[] = []
+        expect(
+          await plansExportCommand(
+            ['pln_1', destination, '--project', 'TEST'],
+            {
+              cwd: tempDir,
+              api,
+              print: (line) => printed.push(line),
+            }
+          )
+        ).toBe(1)
+        expect(printed).toEqual(['no access'])
+        expect(fs.existsSync(destination)).toBe(false)
+      }
+    )
+
+    it.each([
+      '../outside.txt',
+      '/outside.txt',
+      'C:\\outside.txt',
+      'research/../../outside.txt',
+      'plan.md',
+      'manifest.json',
+    ])(
+      'refuses document path %s before writing any export files',
+      async (documentPath) => {
+        const { api, reads } = documentApi([
+          { id: 'doc_1', path: documentPath, kind: 'other', body: 'Unsafe' },
+        ])
+        const destination = path.join(tempDir, 'out')
+        expect(
+          await plansExportCommand(
+            ['pln_1', destination, '--project', 'TEST', '--force'],
+            {
+              cwd: tempDir,
+              api,
+              print: () => {},
+            }
+          )
+        ).toBe(1)
+        expect(reads.get).not.toHaveBeenCalled()
+        expect(fs.existsSync(destination)).toBe(false)
+      }
+    )
+
+    it('ignores stored documents under tools directories during export', async () => {
+      const { api, reads } = documentApi([
+        { id: 'doc_1', path: 'tools/watch.md', kind: 'other', body: 'Ignored' },
+        {
+          id: 'doc_2',
+          path: 'research/tools/watch.txt',
+          kind: 'research',
+          body: 'Ignored',
+        },
+      ])
+      const destination = path.join(tempDir, 'out')
+      expect(
+        await plansExportCommand(['pln_1', destination, '--project', 'TEST'], {
+          cwd: tempDir,
+          api,
+          print: () => {},
+        })
+      ).toBe(0)
+      expect(reads.get).not.toHaveBeenCalled()
+      expect(readFolder(destination).map((file) => file.path)).toEqual([
+        'manifest.json',
+        'plan.md',
+      ])
     })
   })
 
@@ -545,7 +1022,14 @@ describe('Planning folder CLI (eight76 plans)', () => {
     })
     const importApi = (data: object) => {
       const create = vi.fn().mockResolvedValue({
-        data: { planId: 'pln_1', runId: 'run_1', issueId: 'iss_1', ...data },
+        data: {
+          planId: 'pln_1',
+          runId: 'run_1',
+          issueId: 'iss_1',
+          documents: emptyDocuments,
+          skippedTools: 0,
+          ...data,
+        },
         error: null,
       })
       return {
@@ -640,7 +1124,7 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(create).not.toHaveBeenCalled()
     })
 
-    it('sends markdown and the folder manifest only, not other JSON', () => {
+    it('collects every JSON file, including a nested manifest as document content', () => {
       fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Plan\n', 'utf8')
       fs.writeFileSync(path.join(tempDir, 'package.json'), '{}', 'utf8')
       fs.writeFileSync(path.join(tempDir, 'manifest.json'), '{}', 'utf8')
@@ -648,7 +1132,9 @@ describe('Planning folder CLI (eight76 plans)', () => {
       fs.writeFileSync(path.join(tempDir, 'sub', 'manifest.json'), '{}', 'utf8')
       expect(readFolder(tempDir).map((f) => f.path)).toEqual([
         'manifest.json',
+        'package.json',
         'plan.md',
+        'sub/manifest.json',
       ])
     })
 
@@ -672,6 +1158,7 @@ describe('Planning folder CLI (eight76 plans)', () => {
               .mockResolvedValue({ data: { id: 'prj_1' }, error: null }),
           },
           plans: {
+            documents: mockDocumentReads(),
             retrieve: vi.fn().mockResolvedValue({
               data: {
                 id: 'pln_1',

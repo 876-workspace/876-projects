@@ -1,7 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { type FolderFile, parsePlanningFolder } from './planning-folder'
+import {
+  type FolderFile,
+  parsePlanningFolder,
+  formatPlanImportSummary,
+  planDocumentKindForPath,
+} from './planning-folder'
 
 function readFolderRecursively(
   dir: string,
@@ -27,6 +32,76 @@ function readFolderRecursively(
 }
 
 describe('planning folder parser', () => {
+  it('classifies all supported document paths and renders document import outcomes', () => {
+    expect(
+      [
+        'runbook.md',
+        'guidance/a.md',
+        'research/a.md',
+        'verification/a.md',
+        'references/a.txt',
+        'notes.csv',
+      ].map(planDocumentKindForPath)
+    ).toEqual([
+      'runbook',
+      'guidance',
+      'research',
+      'verification',
+      'reference',
+      'other',
+    ])
+    expect(
+      formatPlanImportSummary('work', [], [], {
+        documents: {
+          created: 1,
+          updated: 2,
+          unchanged: 3,
+          notUploaded: [{ path: 'a.png', reason: 'Not a text file.' }],
+        },
+        skippedTools: 4,
+      })
+    ).toBe(
+      'Imported work: 0 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.\nDocuments: 1 new, 2 updated, 3 unchanged.\nSkipped: 4 files under tools/.\nNot uploaded: a.png. Not a text file.'
+    )
+  })
+  it('classifies the planning defaults folder documents by path and heading', () => {
+    const files = readFolderRecursively(
+      path.resolve(
+        __dirname,
+        '../../plans/software-definitions-and-planning-defaults'
+      )
+    )
+    const parsed = parsePlanningFolder(files)
+    expect(
+      parsed.documents
+        .filter(
+          (doc) => doc.path === 'runbook.md' || doc.path.startsWith('guidance/')
+        )
+        .map(({ path, kind, title }) => ({ path, kind, title }))
+    ).toEqual([
+      {
+        path: 'guidance/definitions.md',
+        kind: 'guidance',
+        title: 'Definitions',
+      },
+      {
+        path: 'guidance/docs.md',
+        kind: 'guidance',
+        title: 'Docs: agent-facing text',
+      },
+      {
+        path: 'guidance/planning-records.md',
+        kind: 'guidance',
+        title: 'Planning records: agent-facing text',
+      },
+      {
+        path: 'runbook.md',
+        kind: 'runbook',
+        title: 'Runbook: software definitions and planning defaults',
+      },
+    ])
+    expect(parsed).not.toHaveProperty('attachments')
+  })
   it('parses real plans/agent-delegation folder fixture', () => {
     const fixtureDir = path.resolve(__dirname, '../../plans/agent-delegation')
     const files = readFolderRecursively(fixtureDir)
@@ -111,13 +186,13 @@ describe('planning folder parser', () => {
         .length,
       decisions: parsed.decisions.length,
       reports: parsed.reports.length,
-      attachments: parsed.attachments.length,
+      documents: parsed.documents.length,
     }).toEqual({
       briefs: 12,
       children: 20,
       decisions: 18,
       reports: 21,
-      attachments: 15,
+      documents: 15,
     })
   })
 
@@ -278,7 +353,7 @@ attempt: 2
     ])
   })
 
-  it('handles manifest.json and attachments', () => {
+  it('handles manifest.json, documents and skipped tools', () => {
     const files: FolderFile[] = [
       {
         path: 'manifest.json',
@@ -300,11 +375,13 @@ attempt: 2
 
     const parsed = parsePlanningFolder(files)
     expect(parsed.manifest).toEqual({ version: 1, name: 'plan-test' })
-    expect(parsed.attachments).toHaveLength(2)
-    expect(parsed.attachments.map((a) => a.path)).toEqual([
+    expect(parsed.documents).toHaveLength(2)
+    expect(parsed.documents.map((a) => a.path)).toEqual([
       'guidance/card.md',
       'notes.txt',
     ])
+    expect(parsed.skippedTools).toBe(1)
+    expect(parsed).not.toHaveProperty('attachments')
     expect(parsed.problems).toHaveLength(0)
   })
 

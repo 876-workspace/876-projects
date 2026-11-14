@@ -32,6 +32,28 @@ function page(
 }
 
 describe('groupUnitPagesForNav', () => {
+  it('retains metric and analytics-report pages in their owner navigation', () => {
+    const groups = groupUnitPagesForNav(
+      [
+        page('metric', 'metric', { entityId: 'owner' }),
+        page('report', 'analytics-report', { entityId: 'owner' }),
+      ],
+      [
+        {
+          id: 'owner',
+          name: 'Billing',
+          kind: 'subsystem',
+          parentEntityId: null,
+        },
+      ]
+    )
+    expect(groups[0]!.sections[0]!.label).toBe('Metric or analytics report')
+    expect(
+      groups[0]!.sections
+        .flatMap((section) => section.pages.map((entry) => entry.id))
+        .sort()
+    ).toEqual(['metric', 'report'])
+  })
   const entities = [
     { id: 'app', name: 'Web app', kind: 'application', parentEntityId: null },
     { id: 'sub', name: 'Billing', kind: 'subsystem', parentEntityId: 'app' },

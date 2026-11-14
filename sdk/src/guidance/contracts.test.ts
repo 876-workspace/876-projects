@@ -5,11 +5,40 @@ import {
   findTemplate,
   renderTemplateBody,
   evaluateReport,
+  evaluateDocument,
   extractSections,
 } from './contracts.js'
 import { reportContract, type BriefKind } from '../brief-kind.js'
 
 describe('contracts', () => {
+  it('checks only required document sections, with the existing heading and synonym rules', () => {
+    const plan = findTemplate('plan')!
+    const body = plan.sections
+      .filter(
+        (section) => section.use === 'required' && section.key !== 'evidence'
+      )
+      .map((section) => `## ${section.heading}`)
+      .join('\n')
+    expect(evaluateDocument('plan', body)).toEqual([
+      {
+        code: 'missing-required',
+        sectionKey: 'evidence',
+        text: 'Missing: Current evidence.',
+      },
+    ])
+    expect(
+      evaluateDocument('plan', `${body}\n## **CURRENT STATE:** (from code)`)
+    ).toEqual([])
+    expect(
+      evaluateDocument('plan', `${body}\n\`\`\`md\n## Evidence\n\`\`\``)
+    ).toHaveLength(1)
+    expect(
+      evaluateDocument('brief', '## Goal\n## Scope', {
+        only: ['goal', 'scope'],
+      })
+    ).toEqual([])
+    expect(evaluateDocument('plan', '', { only: ['architecture'] })).toEqual([])
+  })
   it('template keys are unique, and every template has at least one required section', () => {
     const keys = DOCUMENT_TEMPLATES.map((t) => t.key)
     expect(new Set(keys).size).toBe(keys.length)
@@ -68,6 +97,19 @@ Sections, in order. Use headings that fit the work; the information must be ther
     expect(renderTemplateBody(findTemplate('decision')!)).toBe(expected)
   })
 
+  it('requires an implementation report to explain how the result works', () => {
+    const template = findTemplate('report-implementation')!
+    const section = template.sections.find((s) => s.key === 'walkthrough')!
+    expect(section.use).toBe('required')
+    const keys = template.sections.map((s) => s.key)
+    expect(keys.indexOf('walkthrough')).toBe(keys.indexOf('changes') + 1)
+    expect(evaluateReport('', 'implementation')).toContainEqual({
+      code: 'missing-required',
+      sectionKey: 'walkthrough',
+      text: 'Missing: How it works now.',
+    })
+  })
+
   it('evaluateReport for implementation with Outcome / Work performed / Changes / Verification / Not done and observed verification rows returns []', () => {
     const markdown = `# Implementation report
 
@@ -79,6 +121,9 @@ Added contracts and evaluator in SDK.
 
 ## Changes
 - sdk/src/guidance/contracts.ts: added.
+
+## How it works now
+The evaluator checks the report sections.
 
 ## Verification
 | Command | Result |
@@ -103,6 +148,9 @@ All done.
 ## Files by group
 - file.ts: added.
 
+## Walkthrough
+The evaluator checks the report sections.
+
 ## Verify
 | Command | Result |
 | --- | --- |
@@ -125,6 +173,9 @@ Done.
 
 ## Changes
 - file.ts: added.
+
+## How it works now
+The evaluator checks the report sections.
 
 ## Verification
 | Command | Result |
@@ -153,6 +204,9 @@ Done.
 ## Changes
 - file.ts: added.
 
+## How it works now
+The evaluator checks the report sections.
+
 ## Route audit
 All routes clean.
 
@@ -178,6 +232,9 @@ Done.
 
 ## Changes
 - file.ts: added.
+
+## How it works now
+The evaluator checks the report sections.
 
 ## Verification
 | Command | Result |
@@ -207,6 +264,9 @@ Done.
 
 ## Changes
 - file.ts: added.
+
+## How it works now
+The evaluator checks the report sections.
 
 ## Verification
 | Command | Result |

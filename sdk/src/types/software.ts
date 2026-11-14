@@ -21,6 +21,7 @@ export const SOFTWARE_ENTITY_KINDS = [
   'api-resource',
   'data-model',
   'workflow',
+  'business-rule',
   'worker',
   'ui-surface',
   'integration',
@@ -41,6 +42,7 @@ export const SOFTWARE_RELATION_TYPES = [
   'integrates-with',
   'related',
 ] as const
+export type SoftwareRelationType = (typeof SOFTWARE_RELATION_TYPES)[number]
 
 export const SOFTWARE_BINDING_KINDS = [
   'path',
@@ -178,6 +180,9 @@ export const softwareEntityDetailSchema = z.object({
         key: z.string(),
         name: z.string(),
       }),
+      otherProject: z
+        .object({ id: z.string(), key: z.string(), name: z.string() })
+        .nullable(),
       createdAt: z.number(),
     })
   ),
@@ -255,6 +260,14 @@ export const softwareEntityInputSchema = z.strictObject({
 
 export const softwareRelationInputSchema = z.strictObject({
   toEntityId: z.string(),
+  toProject: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe(
+      'Project ID or key that owns the target entity, when it is not this Project. You must be able to read that Project.'
+    ),
   type: softwareRelationTypeSchema,
   note: z.string().max(500).nullable().optional(),
 })
@@ -503,6 +516,7 @@ export const softwareSeedInputSchema = z.strictObject({
   application: z.strictObject({
     key: softwareEntityKeySchema,
     name: z.string().trim().min(1).max(160),
+    path: z.string().trim().min(1).max(1024).optional(),
   }),
   roots: z.array(softwareSeedRootSchema).min(1).max(200),
 })
@@ -513,6 +527,9 @@ export const softwareSeedResultSchema = z.strictObject({
   application: softwareEntitySchema,
   created: z.array(softwareEntitySchema),
   existing: z.array(softwareEntitySchema),
+  skipped: z
+    .array(z.object({ path: z.string(), reason: z.string() }))
+    .default([]),
   bindingsEnsured: z.number().int().nonnegative(),
 })
 export type SoftwareSeedResult = z.infer<typeof softwareSeedResultSchema>

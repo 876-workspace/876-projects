@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 import { parseStoredRichDoc } from '@/features/richdoc/format'
 import { Markdown } from '@/components/ui/components/markdown'
@@ -16,6 +17,7 @@ import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
 import { PlanForm } from './plan-form.js'
 import { PlanActions } from './plan-actions.js'
 import { PlanLineageData } from './plan-lineage-data.js'
+import { PlanDocumentsData } from './plan-documents-data.js'
 import {
   TracesToSection,
   type TraceLinkItem,
@@ -347,6 +349,13 @@ export async function PlanData({
         </div>
         {canEdit ? <PlanActions projectId={projectId} plan={plan} /> : null}
         <PlanLineageData orgId={orgId} plan={plan} canEdit={canEdit} />
+        <Suspense fallback={null}>
+          <PlanDocumentsData
+            orgId={orgId}
+            projectId={projectId}
+            planId={plan.id}
+          />
+        </Suspense>
         {plan.associations.length ? (
           <section>
             <h2 className="text-fg mb-2 font-medium">Related work</h2>

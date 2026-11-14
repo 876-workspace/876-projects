@@ -6,6 +6,34 @@ import {
 } from '../doc-generator-contracts.js'
 export const MAX_DOCS_SNAPSHOT_BYTES = 3 * 1024 * 1024
 
+const statistic = z.strictObject({
+  key: z.string().min(1).max(200),
+  owner: z.string().min(1).max(200),
+  category: z.string().min(1).max(200),
+  dataScope: z.string().min(1).max(2000),
+  definition: z.string().min(1).max(10000),
+  source: z.string().min(1).max(1024),
+  module: z.string().min(1).max(200).optional(),
+})
+const statisticColumn = z.strictObject({
+  name: z.string().min(1).max(200),
+  type: z.string().min(1).max(2000),
+  description: z.string().max(10000),
+})
+export const statisticsSnapshotSchema = z.strictObject({
+  metrics: z
+    .array(statistic.extend({ unit: z.string().min(1).max(2000) }))
+    .max(1000),
+  reports: z
+    .array(
+      statistic.extend({
+        columns: z.array(statisticColumn).max(100),
+        filters: z.array(statisticColumn).max(50),
+      })
+    )
+    .max(500),
+})
+
 const metadata = z.strictObject({
   sourceId: z.string().min(1).max(200),
   collectorVersion: z.string().min(1).max(80),
@@ -37,6 +65,10 @@ export const docsCollectorSnapshotSchema = z.discriminatedUnion(
     metadata.extend({
       collectorKey: z.literal('openapi'),
       payload: openApiSnapshotSchema,
+    }),
+    metadata.extend({
+      collectorKey: z.literal('statistics'),
+      payload: statisticsSnapshotSchema,
     }),
   ]
 )

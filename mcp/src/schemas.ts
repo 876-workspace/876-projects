@@ -3358,7 +3358,7 @@ export const decisionReferencesUpdateSchema = z
       .max(50)
       .optional()
       .describe(
-        'Links to add. targetType is plan, phase, brief, issue, goal, doc, software-entity, code-path, pull-request or decision. For code-path, targetId is "<repository id>:<path glob>".'
+        'Links to add. targetType is plan, plan-document, phase, brief, issue, goal, doc, software-entity, code-path, pull-request or decision. For code-path, targetId is "<repository id>:<path glob>".'
       ),
     remove: z
       .array(decisionReferenceRemoveSchema)

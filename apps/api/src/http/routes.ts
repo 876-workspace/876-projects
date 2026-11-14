@@ -89,7 +89,10 @@ import {
   createReconciliationRouter,
 } from '../modules/software/index.js'
 import { createSoftwareInternalRouter } from '../modules/software/software.internal-routes.js'
-import { createPlansRouter } from '../modules/plans/index.js'
+import {
+  createPlansRouter,
+  createPlanDocumentsRouter,
+} from '../modules/plans/index.js'
 import { createDocsRouter } from '../modules/docs/index.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
 import { createRecordAttachmentsRouter } from '../modules/record-attachments/index.js'
@@ -147,6 +150,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/plans',
     createPlansRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/plans',
+    createPlanDocumentsRouter()
   )
   router.use(createGitHubWebhookRouter())
   router.use('/v1/organizations/:organizationId', createCodeRouter())

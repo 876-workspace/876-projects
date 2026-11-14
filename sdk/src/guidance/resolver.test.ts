@@ -53,6 +53,7 @@ describe('published guidance resolution', () => {
       'projects/delegation',
       'projects/orchestrator-defaults',
       'projects/planning-exhibits',
+      'projects/planning-folder',
       'projects/progressive-docs',
       'projects/worker-defaults',
       'projects/workflows',

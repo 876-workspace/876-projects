@@ -3,6 +3,10 @@
  * wording here, not at the registration sites.
  */
 export const DOCS_TOOL_TEXT = {
+  docsCollectReference: {
+    statistics:
+      "statistics: metrics and analytics reports from a registry export. Pass the JSON the repository's export script prints: { metrics: [...], reports: [...] }.",
+  },
   docsCheck: {
     description:
       'Call with every path you changed before session_end. Returns, per path, the owning Software entity, the pages that cover it, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',
@@ -17,6 +21,8 @@ export const DOCS_TOOL_TEXT = {
       'Publish up to eight documentation pages (units) per call, each as a draft anchored to its source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Merge reconciliation verifies drafts against merged code. Idempotent per batch.',
   },
   docsInit: {
+    modules:
+      'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.',
     description:
       'Run once per repository when docs_check reports no profile or an empty Software map. Reads manifests and names only (packages, routes, schema models), registers each application and package on the Software map with its root path, and creates stub overview pages to fill in progressively. Writes no prose and reads no source bodies.',
     dryRun:

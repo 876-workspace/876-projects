@@ -548,6 +548,14 @@ export const DOCUMENT_TEMPLATES = [
         purpose: 'Each changed path and what changed, or "none".',
       },
       {
+        key: 'walkthrough',
+        heading: 'How it works now',
+        synonyms: ['Walkthrough', 'How it works', 'Explanation'],
+        use: 'required',
+        purpose:
+          'Explain the code you wrote to someone who will not read it: where it starts, each step in order with its path and function, the rules it applies and where each is enforced, and the first file to read.',
+      },
+      {
         key: 'contracts',
         heading: 'Contracts added or changed',
         synonyms: ['Contracts', 'API changes'],
@@ -1030,6 +1038,37 @@ function matches(section: ContractSection, title: string) {
     )
 }
 
+export function evaluateDocument(
+  templateKey: string,
+  body: string,
+  options?: { only?: readonly string[] }
+): ReportFinding[] {
+  const sections = findTemplate(templateKey)?.sections ?? []
+  const found = headings(body)
+  return sections
+    .filter(
+      (section) =>
+        section.use === 'required' &&
+        (!options?.only || options.only.includes(section.key)) &&
+        !found.some((heading) => matches(section, heading.title))
+    )
+    .map((section) => ({
+      code: 'missing-required',
+      sectionKey: section.key,
+      text: `Missing: ${section.heading}.`,
+    }))
+}
+
+export function formatCompletenessMessage(
+  mode: 'warn' | 'block',
+  document: string,
+  sections: readonly string[]
+): string {
+  return mode === 'warn'
+    ? `Missing sections in ${document}: ${sections.join(', ')}. Saved. Add them so someone without your context can do the work.`
+    : `Missing sections in ${document}: ${sections.join(', ')}. Not saved. Add them and try again.`
+}
+
 export function evaluateReport(
   markdown: string,
   kind: BriefKind | 'recovery'
@@ -1038,16 +1077,10 @@ export function evaluateReport(
   const { sections } = reportSectionsForKind(kind)
   const found = headings(markdown)
   const lines = markdown.split('\n')
-  const findings: ReportFinding[] = []
-  for (const section of sections) {
-    if (section.use !== 'required') continue
-    if (!found.some((h) => matches(section, h.title)))
-      findings.push({
-        code: 'missing-required',
-        sectionKey: section.key,
-        text: `Missing: ${section.heading}.`,
-      })
-  }
+  const findings = evaluateDocument(
+    REPORT_TEMPLATE_BY_BRIEF_KIND[kind],
+    markdown
+  )
   const verification = sections.find(
     (s) => s.key === 'verification' || s.key === 'checks'
   )

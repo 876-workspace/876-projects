@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
+  SOFTWARE_KIND_FAMILIES,
+  SOFTWARE_WORD_TRANSLATIONS,
+  generateSoftwareVocabularyDocument,
+  softwareKindFamily,
+  softwareRelationVocabulary,
   softwareKindLabel,
   softwareVocabulary,
   softwareVocabularyBlock,
 } from './software-vocabulary.js'
-import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
+import {
+  SOFTWARE_ENTITY_KINDS,
+  SOFTWARE_RELATION_TYPES,
+} from './types/software.js'
 
 describe('Software Entity vocabulary', () => {
   it('defines human and agent guidance for every supported kind', () => {
@@ -39,5 +47,50 @@ describe('Software Entity vocabulary', () => {
     expect(block).not.toContain('AgentExecution')
     expect(block).not.toContain('Epic')
     expect(block).not.toContain('Initiative')
+  })
+
+  it('places every kind in one of five families', () => {
+    expect(SOFTWARE_ENTITY_KINDS).toHaveLength(15)
+    for (const kind of SOFTWARE_ENTITY_KINDS)
+      expect(SOFTWARE_KIND_FAMILIES).toContain(softwareKindFamily(kind))
+    expect(softwareKindFamily('business-rule')).toBe('behaviour')
+    expect(softwareKindFamily('area')).toBe('product')
+    expect(softwareKindFamily('subsystem')).toBe('architecture')
+  })
+
+  it('labels the code boundary and the product part differently', () => {
+    expect(softwareKindLabel('module')).toBe('Code Module')
+    expect(softwareKindLabel('area')).toBe('Product Area')
+    expect(softwareVocabulary.module.notToBeConfusedWith).toContain(
+      'Product Area'
+    )
+  })
+
+  it('defines every relation type', () => {
+    expect(Object.keys(softwareRelationVocabulary).sort()).toEqual(
+      [...SOFTWARE_RELATION_TYPES].sort()
+    )
+    for (const entry of Object.values(softwareRelationVocabulary))
+      expect(entry.definition.trim()).not.toBe('')
+  })
+
+  it('teaches the five questions and keeps work out of the map', () => {
+    const block = softwareVocabularyBlock()
+    expect(block).toContain('Break software down with five questions')
+    expect(block).toContain('Relations between entities, read from A to B')
+    expect(block).toContain('13. Software that several Applications use')
+    expect(block).toContain(
+      'A Project, Goal, Issue or Plan is work and is never a Software Entity'
+    )
+  })
+
+  it('generates a document with every kind, relation and translated word', () => {
+    const doc = generateSoftwareVocabularyDocument()
+    for (const kind of SOFTWARE_ENTITY_KINDS)
+      expect(doc).toContain(`\`${kind}\``)
+    for (const type of SOFTWARE_RELATION_TYPES)
+      expect(doc).toContain(`\`${type}\``)
+    expect(SOFTWARE_WORD_TRANSLATIONS).toHaveLength(11)
+    expect(doc).toContain('| Milestone |')
   })
 })

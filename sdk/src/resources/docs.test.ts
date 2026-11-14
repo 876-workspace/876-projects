@@ -13,8 +13,21 @@ import {
   docsSearchResultListSchema,
 } from '../types/docs.js'
 import { createDocsResource } from './docs.js'
+import { docsWhySchema } from '../types/docs-progressive.js'
 
 describe('docs resource', () => {
+  it('reads why with encoded project and entity references', async () => {
+    await resource.why('org/1', 'project/name', 'entity?name')
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/project%2Fname/docs/why?entity=entity%3Fname',
+        signal: undefined,
+      },
+      docsWhySchema
+    )
+  })
   it('reads and saves project-owned Docs archetypes', async () => {
     await resource.projectConfig('org_1', 'prj_1')
     await resource.updateProjectConfig('org_1', 'prj_1', {

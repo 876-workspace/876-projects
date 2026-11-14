@@ -33,18 +33,35 @@ export function listAcceptedDecisions(
 export function listCompletedExecutions(
   tenantId: string,
   phaseId: string,
-  limit: number
+  limit: number,
+  startingAfter?: string
 ) {
   return prisma.execution.findMany({
     where: {
       tenantId,
       status: 'completed',
-      reportSummary: { not: '' },
       brief: { phaseId },
     },
-    select: { id: true, runId: true, reportSummary: true },
+    select: {
+      id: true,
+      runId: true,
+      reportSummary: true,
+      sessionTitle: true,
+      brief: { select: { title: true } },
+      reports: {
+        where: {
+          tenantId,
+          kind: 'implementation',
+          status: 'final',
+          result: 'completed',
+        },
+        select: { bodyMarkdown: true },
+        orderBy: { sequence: 'asc' },
+      },
+    },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: limit,
+    ...(startingAfter ? { cursor: { id: startingAfter }, skip: 1 } : {}),
   })
 }
 

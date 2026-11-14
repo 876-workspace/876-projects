@@ -1,0 +1,699 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  DOCS_TEMPLATES,
+  type DocsCollectorSnapshot,
+} from '@876/projects/contracts'
+import { fingerprintJsonContract } from '@876/projects/fingerprints'
+import type { PrismaClient } from '../../../db/generated/prisma/client.js'
+
+const mocks = vi.hoisted(() => ({
+  prismaRef: { current: null as unknown as PrismaClient },
+  tenants: { resolveTenant: vi.fn() },
+  projects: { resolveProject: vi.fn() },
+  software: {
+    findProjectSource: vi.fn(),
+    findEntityById: vi.fn(),
+    upsertSoftwareEntity: vi.fn(),
+  },
+}))
+vi.mock('../../../db/index.js', () => ({
+  get prisma() {
+    return mocks.prismaRef.current
+  },
+}))
+vi.mock('../../tenants/index.js', () => mocks.tenants)
+vi.mock('../../projects/index.js', () => mocks.projects)
+vi.mock('../../software/index.js', () => mocks.software)
+const { collectReference } = await import('../docs.collectors.js')
+
+type Row = Record<string, unknown> & { id: string }
+type StatisticsSnapshot = Extract<
+  DocsCollectorSnapshot,
+  { collectorKey: 'statistics' }
+>
+function snapshot(
+  overrides: Partial<StatisticsSnapshot> = {}
+): StatisticsSnapshot {
+  const metric = {
+    key: 'paid',
+    owner: 'billing',
+    category: 'revenue',
+    unit: 'count',
+    dataScope: 'organization',
+    definition: 'Paid invoices, excluding voided invoices.',
+    source: 'apps/api/src/metrics/sales.ts#paid',
+    module: 'invoices',
+  }
+  const payload = overrides.payload ?? {
+    metrics: [
+      metric,
+      {
+        ...metric,
+        key: 'overdue',
+        source: 'apps/api/src/metrics/sales.ts#overdue',
+      },
+    ],
+    reports: [
+      {
+        key: 'monthly',
+        owner: 'billing',
+        category: 'revenue',
+        dataScope: 'organization',
+        definition: 'Monthly paid invoice totals.',
+        source: 'apps/api/src/reports/monthly.ts',
+        columns: [
+          { name: 'total', type: 'number', description: 'Paid amount.' },
+        ],
+        filters: [
+          { name: 'month', type: 'string', description: 'Calendar month.' },
+        ],
+      },
+    ],
+  }
+  return {
+    collectorKey: 'statistics',
+    collectorVersion: '1',
+    sourceId: 'source',
+    sourcePath: 'statistics.json',
+    trust: 'client-observed',
+    observedRevision: null,
+    collectedAt: 100,
+    ...overrides,
+    payload,
+    fingerprint:
+      overrides.fingerprint ??
+      fingerprintJsonContract('collector-snapshot', payload).fingerprint,
+  }
+}
+
+function database() {
+  const pages: Row[] = [],
+    sections: Row[] = [],
+    generated: Row[] = [],
+    snapshots: Row[] = []
+  const areas = [
+    {
+      id: 'area-invoices',
+      tenantId: 'tenant',
+      projectId: 'project',
+      kind: 'area',
+      module: 'invoices',
+    },
+    {
+      id: 'area-foreign',
+      tenantId: 'tenant',
+      projectId: 'other-project',
+      kind: 'area',
+      module: 'foreign',
+    },
+  ]
+  const pageWithSections = (page: Row | undefined) =>
+    page
+      ? {
+          ...page,
+          sections: sections
+            .filter((s) => s.pageId === page.id)
+            .map((s) => ({
+              ...s,
+              generatedSource:
+                generated.find((g) => g.sectionId === s.id) ?? null,
+            })),
+        }
+      : null
+  const tx = {
+    $executeRaw: vi.fn().mockResolvedValue(1),
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    docsProjectConfig: {
+      findFirst: vi.fn().mockResolvedValue({
+        profile: {
+          containers: [
+            {
+              path: 'apps/api',
+              name: 'API',
+              type: 'service-api',
+              prototype: false,
+              signals: [],
+            },
+          ],
+          classifiedAt: '2026-11-14T00:00:00Z',
+          detectorVersion: '1',
+        },
+      }),
+    },
+    softwareBinding: {
+      findMany: vi.fn().mockImplementation(async ({ where }) =>
+        [
+          { locator: 'apps/api', links: [{ ownerId: 'api-owner' }] },
+          {
+            locator: 'apps/api/src/metrics',
+            links: [{ ownerId: 'metrics-owner' }],
+          },
+        ].filter((b) => where.locator.in.includes(b.locator))
+      ),
+    },
+    softwareEntity: {
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'api-owner', key: 'api', kind: 'service', name: 'API' },
+        {
+          id: 'metrics-owner',
+          key: 'billing',
+          kind: 'subsystem',
+          name: 'Billing',
+        },
+      ]),
+      findFirst: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }) =>
+            areas.find(
+              (a) =>
+                a.tenantId === where.tenantId &&
+                a.projectId === where.projectId &&
+                a.kind === where.kind &&
+                a.module === where.attributes.equals
+            ) ?? null
+        ),
+    },
+    projectSource: {
+      findFirst: vi.fn().mockResolvedValue({ id: 'source', key: 'repository' }),
+    },
+    docsCollectorSnapshot: {
+      findUnique: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }) =>
+            snapshots.find((s) =>
+              Object.entries(
+                where.tenantId_projectId_sourceId_collectorKey_sourcePath
+              ).every(([k, v]) => s[k] === v)
+            ) ?? null
+        ),
+      upsert: vi.fn().mockImplementation(async ({ create, update }) => {
+        const existing = snapshots.find(
+          (s) =>
+            s.sourceId === create.sourceId && s.sourcePath === create.sourcePath
+        )
+        if (existing) {
+          Object.assign(existing, update)
+          return existing
+        }
+        snapshots.push(create)
+        return create
+      }),
+    },
+    docsPage: {
+      findFirst: vi
+        .fn()
+        .mockImplementation(async ({ where }) =>
+          pageWithSections(
+            pages.find(
+              (p) =>
+                p.tenantId === where.tenantId &&
+                p.projectId === where.projectId &&
+                p.unitKey === where.unitKey
+            )
+          )
+        ),
+      create: vi.fn().mockImplementation(async ({ data }) => {
+        const page = {
+          lifecycle: 'active',
+          structureVersion: 1,
+          publishedRevisionId: null,
+          ...data,
+        }
+        pages.push(page)
+        return page
+      }),
+      update: vi.fn().mockImplementation(async ({ where, data }) => {
+        const page = pages.find((p) => p.id === where.id)!
+        Object.assign(page, data)
+        return page
+      }),
+      findUniqueOrThrow: vi
+        .fn()
+        .mockImplementation(async ({ where }) =>
+          pages.find((p) => p.id === where.id)!
+        ),
+    },
+    docsSection: {
+      create: vi.fn().mockImplementation(async ({ data }) => {
+        const section = {
+          version: 1,
+          bodyMarkdown: null,
+          sourceFingerprint: null,
+          ...data,
+        }
+        sections.push(section)
+        return section
+      }),
+      findFirstOrThrow: vi
+        .fn()
+        .mockImplementation(async ({ where }) =>
+          sections.find((s) => s.id === where.id)!
+        ),
+      findUniqueOrThrow: vi.fn().mockImplementation(async ({ where }) => {
+        const section = sections.find((s) => s.id === where.id)!
+        return {
+          ...section,
+          generatedSource:
+            generated.find((g) => g.sectionId === section.id) ?? null,
+        }
+      }),
+      update: vi.fn().mockImplementation(async ({ where, data }) => {
+        const section = sections.find((s) => s.id === where.id)!
+        Object.assign(section, {
+          ...data,
+          version: Number(section.version) + data.version.increment,
+        })
+        return section
+      }),
+      findMany: vi
+        .fn()
+        .mockImplementation(async ({ where }) =>
+          sections.filter((s) => s.pageId === where.pageId)
+        ),
+    },
+    docsGeneratedSource: {
+      upsert: vi.fn().mockImplementation(async ({ where, create, update }) => {
+        const existing = generated.find((s) => s.sectionId === where.sectionId)
+        if (existing) {
+          Object.assign(existing, update)
+          return existing
+        }
+        generated.push(create)
+        return create
+      }),
+    },
+    docsPageLink: {
+      createMany: vi.fn().mockResolvedValue({ count: 1 }),
+      deleteMany: vi.fn(),
+    },
+    docsSearchDocument: { deleteMany: vi.fn(), create: vi.fn() },
+    docsRevision: { create: vi.fn(), updateMany: vi.fn() },
+    docsPublication: { create: vi.fn() },
+  }
+  const db = {
+    ...tx,
+    $transaction: vi.fn().mockImplementation(async (work) => work(tx)),
+  }
+  // This is the Prisma boundary: the fake exposes only operations exercised by the writer.
+  mocks.prismaRef.current = db as unknown as PrismaClient
+  return { ...tx, pages, sections, generated, snapshots }
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.tenants.resolveTenant.mockResolvedValue({ id: 'tenant' })
+  mocks.projects.resolveProject.mockResolvedValue({ id: 'project' })
+  mocks.software.findProjectSource.mockResolvedValue({
+    id: 'source',
+    key: 'repository',
+  })
+})
+
+describe('statistics generated references', () => {
+  it('publishes two metrics and a report with every template field and source owner', async () => {
+    const db = database(),
+      input = snapshot()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: db.pages[0]!.key,
+        sectionId: db.sections[0]!.id,
+        refreshed: true,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 3,
+      },
+      error: null,
+    })
+    expect(
+      db.pages.map((p) => [p.unitKey, p.entityId, p.mode, p.unitStatus])
+    ).toEqual([
+      [
+        'metric:apps/api/billing.paid',
+        'metrics-owner',
+        'reference',
+        'verified',
+      ],
+      [
+        'metric:apps/api/billing.overdue',
+        'metrics-owner',
+        'reference',
+        'verified',
+      ],
+      [
+        'analytics-report:apps/api/billing.monthly',
+        'api-owner',
+        'reference',
+        'verified',
+      ],
+    ])
+    const entries = [...input.payload.metrics, ...input.payload.reports]
+    for (const [index, page] of db.pages.entries()) {
+      const fields = db.sections.find(
+        (s) => s.pageId === page.id && s.key === 'fields'
+      )!
+      const parsed = JSON.parse(String(fields.bodyMarkdown).slice(8, -4))
+      const { module: _module, ...expected } = entries[index]!
+      void _module
+      expect(parsed).toEqual(expected)
+      expect(fields.owner).toBe('generated-schema')
+      expect(
+        db.sections
+          .filter((s) => s.pageId === page.id && s.owner === 'authored')
+          .map((s) => s.title)
+      ).toEqual(
+        DOCS_TEMPLATES[index === 2 ? 'analytics-report' : 'metric'].sections
+      )
+    }
+    expect(db.docsRevision.create).toHaveBeenCalledTimes(3)
+    expect(db.docsPublication.create).toHaveBeenCalledTimes(3)
+    expect(db.docsRevision.create.mock.calls[0]![0].data).toMatchObject({
+      publicationBoundary: 'workspace-observation',
+      publicationRevision: null,
+      draftedByKind: 'generator',
+      sections: {
+        create: expect.arrayContaining([
+          expect.objectContaining({ key: 'fields', owner: 'generated-schema' }),
+          expect.objectContaining({ key: 'section-1', owner: 'authored' }),
+        ]),
+      },
+    })
+    expect(mocks.software.upsertSoftwareEntity).not.toHaveBeenCalled()
+  })
+
+  it('writes no pages, sections, links, search rows or publications for an unchanged collection', async () => {
+    const db = database(),
+      input = snapshot()
+    await collectReference('organization', 'project', { snapshot: input })
+    vi.clearAllMocks()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: db.pages[0]!.key,
+        sectionId: db.sections[0]!.id,
+        refreshed: false,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 0,
+      },
+      error: null,
+    })
+    for (const write of [
+      db.docsPage.create,
+      db.docsPage.update,
+      db.docsSection.create,
+      db.docsSection.update,
+      db.docsGeneratedSource.upsert,
+      db.docsRevision.create,
+      db.docsPublication.create,
+      db.docsPageLink.createMany,
+      db.docsSearchDocument.create,
+      db.docsSearchDocument.deleteMany,
+      db.docsPageLink.deleteMany,
+      db.docsCollectorSnapshot.upsert,
+    ])
+      expect(write).not.toHaveBeenCalled()
+  })
+
+  it('links module statistics only to matching Product Areas in the same Project', async () => {
+    const db = database(),
+      input = snapshot()
+    input.payload.metrics[1]!.module = 'foreign'
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload: input.payload }),
+    })
+    expect(result.error).toBeNull()
+    expect(db.docsPageLink.createMany).toHaveBeenCalledExactlyOnceWith({
+      data: [
+        {
+          id: expect.any(String),
+          tenantId: 'tenant',
+          projectId: 'project',
+          pageId: db.pages[0]!.id,
+          targetType: 'software-entity',
+          targetId: 'area-invoices',
+          relation: 'covers',
+          createdAt: expect.any(BigInt),
+        },
+      ],
+      skipDuplicates: true,
+    })
+    expect(db.softwareEntity.findFirst).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        projectId: 'project',
+        kind: 'area',
+        archivedAt: null,
+        attributes: { path: ['moduleKey'], equals: 'invoices' },
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    })
+  })
+
+  it('retains authored prose when one statistic changes and republishes only that page', async () => {
+    const db = database(),
+      first = snapshot()
+    await collectReference('organization', 'project', { snapshot: first })
+    const prose = db.sections.find((s) => s.owner === 'authored')!
+    prose.bodyMarkdown = 'This calculation was reviewed by the billing team.'
+    const payload = structuredClone(first.payload)
+    payload.metrics[0]!.definition =
+      'Paid invoices, excluding voided and refunded invoices.'
+    vi.clearAllMocks()
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload, collectedAt: 101 }),
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ refreshed: true, pagesCreated: 0 })
+    expect(db.docsRevision.create).toHaveBeenCalledTimes(1)
+    expect(db.docsSection.update).toHaveBeenCalledTimes(1)
+    expect(prose.bodyMarkdown).toBe(
+      'This calculation was reviewed by the billing team.'
+    )
+    expect(
+      db.docsRevision.create.mock.calls[0]![0].data.sections.create
+    ).toContainEqual(
+      expect.objectContaining({
+        sectionId: prose.id,
+        bodyMarkdown: prose.bodyMarkdown,
+        owner: 'authored',
+      })
+    )
+  })
+
+  it('rejects an older differing snapshot before writing pages', async () => {
+    const db = database(),
+      canonical = snapshot({ collectedAt: 101 })
+    db.snapshots.push({
+      id: 'canonical',
+      tenantId: 'tenant',
+      projectId: 'project',
+      ...canonical,
+      collectedAt: 101n,
+    })
+    const payload = structuredClone(canonical.payload)
+    payload.metrics[0]!.unit = 'currency'
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload }),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+    expect(db.docsCollectorSnapshot.upsert).not.toHaveBeenCalled()
+  })
+
+  it('removes only the previous generated Product Area link when its module is removed', async () => {
+    const db = database(),
+      first = snapshot()
+    await collectReference('organization', 'project', { snapshot: first })
+    const payload = structuredClone(first.payload)
+    delete payload.metrics[0]!.module
+    vi.clearAllMocks()
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload, collectedAt: 101 }),
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ refreshed: true, pagesCreated: 0 })
+    expect(db.docsPageLink.deleteMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        tenantId: 'tenant',
+        projectId: 'project',
+        pageId: db.pages[0]!.id,
+        targetType: 'software-entity',
+        targetId: 'area-invoices',
+        relation: 'covers',
+      },
+    })
+    expect(db.docsRevision.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses to overwrite statistic pages claimed by a different registry source', async () => {
+    const db = database()
+    await collectReference('organization', 'project', { snapshot: snapshot() })
+    vi.clearAllMocks()
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ sourcePath: 'other-statistics.json' }),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/docs-section-conflict',
+    })
+    expect(db.docsSection.update).not.toHaveBeenCalled()
+    expect(db.docsRevision.create).not.toHaveBeenCalled()
+  })
+
+  it('publishes statistics with the exact accepted clean local commit evidence', async () => {
+    const db = database()
+    const sourceEvidence = {
+      key: 'repository',
+      rootPath: null,
+      vcs: {
+        provider: 'github' as const,
+        branch: 'feature/statistics',
+        revision: 'revision-1',
+      },
+      worktree: { clean: true, scope: null },
+      trust: 'client-observed' as const,
+      observedAt: 99,
+    }
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ sourceEvidence, observedRevision: 'revision-1' }),
+      acceptedLocalCommit: 'revision-1',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ refreshed: true, pagesCreated: 3 })
+    for (const [call] of db.docsRevision.create.mock.calls)
+      expect(call.data).toMatchObject({
+        publicationBoundary: 'local-commit',
+        publicationRevision: 'revision-1',
+        mergeRevision: null,
+        publicationEvidence: {
+          sourceId: 'source',
+          vcs: sourceEvidence.vcs,
+          worktree: sourceEvidence.worktree,
+        },
+      })
+    expect(db.docsRevision.create).toHaveBeenCalledTimes(3)
+  })
+
+  it('refuses to claim local commit publication from dirty worktree evidence', async () => {
+    const db = database()
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({
+        observedRevision: 'revision-1',
+        sourceEvidence: {
+          key: 'repository',
+          rootPath: null,
+          vcs: { provider: 'github', branch: null, revision: 'revision-1' },
+          worktree: { clean: false, scope: null },
+          trust: 'client-observed',
+          observedAt: 99,
+        },
+      }),
+      acceptedLocalCommit: 'revision-1',
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
+    expect(db.docsCollectorSnapshot.upsert).not.toHaveBeenCalled()
+    expect(db.docsRevision.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects a canonical snapshot that advances before the catalog lock is taken', async () => {
+    const db = database()
+    db.docsCollectorSnapshot.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        fingerprint: 'advanced',
+        observedRevision: null,
+      })
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot(),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+    expect(db.docsRevision.create).not.toHaveBeenCalled()
+    expect(db.$executeRaw).toHaveBeenCalledTimes(3)
+  })
+
+  it('refuses an export with an unowned source without partially publishing other entries', async () => {
+    const db = database(),
+      input = snapshot()
+    input.payload.reports[0]!.source = 'unowned/reports/monthly.ts'
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload: input.payload }),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/docs-unit-owner-not-found',
+    })
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+    expect(db.docsRevision.create).not.toHaveBeenCalled()
+    expect(mocks.software.upsertSoftwareEntity).not.toHaveBeenCalled()
+  })
+
+  it('refuses duplicate unit identities before writing any pages', async () => {
+    const db = database(),
+      input = snapshot()
+    input.payload.metrics[1] = { ...input.payload.metrics[0]! }
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload: input.payload }),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+  })
+
+  it('refuses to replace authored template fields', async () => {
+    const db = database()
+    db.pages.push({
+      id: 'authored-page',
+      tenantId: 'tenant',
+      projectId: 'project',
+      unitKey: 'metric:apps/api/billing.paid',
+      unitKind: 'metric',
+      lifecycle: 'active',
+    })
+    db.sections.push({
+      id: 'authored-fields',
+      pageId: 'authored-page',
+      key: 'fields',
+      owner: 'authored',
+    })
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot(),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/docs-section-conflict',
+    })
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+    expect(db.docsSection.update).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    '/etc/passwd',
+    '../private/statistics.ts',
+    'apps/api/../../private.ts',
+  ])('rejects unsafe statistic source %s', async (source) => {
+    const db = database(),
+      input = snapshot()
+    input.payload.metrics[0]!.source = source
+    const result = await collectReference('organization', 'project', {
+      snapshot: snapshot({ payload: input.payload }),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
+    expect(db.docsCollectorSnapshot.upsert).not.toHaveBeenCalled()
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+  })
+})

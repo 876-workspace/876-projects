@@ -23,6 +23,10 @@ export * from './delivery.managed-delegation-service.js'
 export * from './delivery.route-health-service.js'
 export { buildPhaseDocsDraft } from './delivery.phase-docs-draft.js'
 export {
+  listForTarget as listDecisionsForTarget,
+  listForDecision as listDecisionReferences,
+} from './delivery.decision-references.js'
+export {
   listQualityExecutions,
   retrieveQualityExecution,
 } from './delivery.quality-source.js'

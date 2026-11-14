@@ -1,4 +1,5 @@
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
+import { formatCompletenessMessage } from '@876/projects/guidance'
 import {
   CLIENT_OUTDATED_ERROR_CODE,
   MCP_OUTDATED_CAUSE,
@@ -6,6 +7,7 @@ import {
 } from '@876/projects/client-compat'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { CompletionBlocker } from '@876/projects/contracts'
+import { planImportResultSchema } from '@876/projects'
 import { z } from 'zod'
 
 import type {
@@ -786,6 +788,23 @@ export function toolError(
           .object({ operation: z.string(), recovery: z.string() })
           .safeParse(error.details)
       : null
+  const completenessDetails =
+    typeof error !== 'string' && code === 'projects/planning-incomplete'
+      ? z
+          .object({
+            documents: planImportResultSchema.shape.missingSections.unwrap(),
+          })
+          .safeParse(error.details)
+      : null
+  const completenessLines = completenessDetails?.success
+    ? completenessDetails.data.documents.map((document) =>
+        formatCompletenessMessage(
+          'block',
+          document.document,
+          document.missingSections
+        )
+      )
+    : []
 
   if (isUnexpected) {
     console.error('876 Projects MCP unexpected tool error:', detail)
@@ -821,7 +840,10 @@ export function toolError(
     content: [
       {
         type: 'text',
-        text: `Error [${code}]: ${publicMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}${typeof error !== 'string' && ['projects/forbidden', 'auth/forbidden-capability'].includes(code) && error.nextAction ? `\n${error.nextAction}` : ''}`,
+        text: [
+          `Error [${code}]: ${publicMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}${typeof error !== 'string' && ['projects/forbidden', 'auth/forbidden-capability'].includes(code) && error.nextAction ? `\n${error.nextAction}` : ''}`,
+          ...completenessLines,
+        ].join('\n'),
       },
     ],
   }
@@ -904,6 +926,10 @@ export function formatBrief(brief: Brief): string {
     (warning) =>
       `Warning: scope overlaps ${warning.phaseNumber ? `Phase ${warning.phaseNumber} ` : ''}brief '${warning.title}' on ${warning.paths.join(', ')}`
   )
+  if (brief.missingSections?.length)
+    warnings.push(
+      formatCompletenessMessage('warn', brief.key, brief.missingSections)
+    )
   return [line, ...warnings].join('\n')
 }
 

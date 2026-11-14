@@ -1,0 +1,149 @@
+import {
+  docsWhySchema,
+  type DocsWhy,
+  type Decision,
+} from '@876/projects/contracts'
+import { getError } from '../../http/errors.js'
+import * as tenants from '../tenants/index.js'
+import * as projects from '../projects/index.js'
+import { extractSections, findTemplate } from '@876/projects/guidance'
+import {
+  findEntityById,
+  findEntityByKey,
+  listEntityRunIds,
+} from '../software/index.js'
+import {
+  listDecisionsForTarget,
+  listDecisionReferences,
+  retrieveDecision,
+} from '../delivery/index.js'
+import { listEntityDocs } from './docs.reads.js'
+import * as repository from './docs.why.repository.js'
+
+const MAX_DECISIONS = 20
+const MAX_RUNS = 10
+
+function hasWalkthrough(bodyMarkdown: string) {
+  const section = findTemplate('report-implementation')!.sections.find(
+    (item) => item.key === 'walkthrough'
+  )!
+  return extractSections(bodyMarkdown, [
+    section.heading,
+    ...section.synonyms,
+  ]).some((item) => item.text)
+}
+
+export async function why(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  access: { canReadPlans: boolean }
+) {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const project = await projects.resolveProject(tenant.id, projectRef)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  const entity =
+    (await findEntityById(tenant.id, project.id, entityRef)) ??
+    (await findEntityByKey(tenant.id, project.id, entityRef))
+  if (!entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const pages = await listEntityDocs(
+    tenant.id,
+    project.id,
+    entity.id,
+    entity.docPageId
+  )
+  const matches = await Promise.all([
+    listDecisionsForTarget(organizationId, {
+      targetType: 'software-entity',
+      targetId: entity.id,
+      relation: 'governs',
+    }),
+    ...pages.map((page) =>
+      listDecisionsForTarget(organizationId, {
+        targetType: 'doc',
+        targetId: page.id,
+        relation: 'governs',
+      })
+    ),
+  ])
+  for (const match of matches)
+    if (match.error) return { data: null, error: match.error }
+  const decisions = new Map<string, Decision>()
+  for (const match of matches)
+    for (const item of match.data ?? [])
+      decisions.set(item.decision.id, item.decision)
+  const ordered = [...decisions.values()]
+    .sort(
+      (a, b) =>
+        Number(a.status === 'superseded') - Number(b.status === 'superseded') ||
+        b.createdAt - a.createdAt ||
+        b.id.localeCompare(a.id)
+    )
+    .slice(0, MAX_DECISIONS)
+  const resolved: DocsWhy['decisions'] = []
+  for (const decision of ordered) {
+    const references = await listDecisionReferences(
+      organizationId,
+      decision.id,
+      access
+    )
+    if (references.error) return { data: null, error: references.error }
+    const successor = decision.supersededById
+      ? await retrieveDecision(organizationId, decision.supersededById)
+      : null
+    if (successor?.error) return { data: null, error: successor.error }
+    resolved.push({
+      id: decision.id,
+      displayId: decision.displayId,
+      title: decision.title,
+      status: decision.status,
+      supersededBy: successor?.data
+        ? { id: successor.data.id, displayId: successor.data.displayId }
+        : null,
+      background: references.data.references
+        .filter(
+          (ref) =>
+            ref.targetType === 'plan-document' && ref.relation === 'supports'
+        )
+        .map((ref) => ({
+          documentId: ref.targetId,
+          label: ref.label ?? ref.targetId,
+          planId: ref.planId ?? null,
+        })),
+    })
+  }
+  const runIds = await listEntityRunIds(tenant.id, entity.id)
+  const runs = await repository.listChangingRuns(
+    tenant.id,
+    project.id,
+    runIds,
+    MAX_RUNS
+  )
+  const reports = await repository.listImplementationReports(
+    tenant.id,
+    runs.map((run) => run.id)
+  )
+  const walkthroughRuns = new Set(
+    reports
+      .filter((report) => hasWalkthrough(report.bodyMarkdown))
+      .map((report) => report.execution.runId)
+  )
+  return {
+    data: docsWhySchema.parse({
+      object: 'projects.docs-why',
+      decisions: resolved,
+      changedBy: runs.map((run) => ({
+        runId: run.id,
+        title: run.title,
+        completedAt: run.completedAt === null ? null : Number(run.completedAt),
+        issueIdentifier: run.issue.identifier,
+        hasWalkthrough: walkthroughRuns.has(run.id),
+      })),
+    }),
+    error: null,
+  }
+}

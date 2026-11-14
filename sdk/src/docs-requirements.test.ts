@@ -40,6 +40,25 @@ const one = (path: string, extra = {}) =>
 
 describe('resolveDocsRequirements', () => {
   it.each([
+    'src/metrics/sales.ts',
+    'src/reports/sales.tsx',
+    'src/statistics/catalog.mjs',
+    'src/statistics.cts',
+  ])('requires the statistics generator for %s', (path) => {
+    expect(one(path)).toEqual([
+      expect.objectContaining({
+        rule: 'statistics',
+        kind: 'metric',
+        tier: 'behaviour',
+      }),
+    ])
+  })
+  it('keeps route and event contracts ahead of the statistics rule', () => {
+    expect(one('src/metrics/events/sales.ts')[0]!.rule).toBe('event')
+    expect(one('src/reports/sales.routes.ts')[0]!.rule).toBe('http-route')
+    expect(one('src/metrics/sales.test.ts')).toEqual([])
+  })
+  it.each([
     [
       'apps/billing-api/src/services/late-fees.ts',
       'business-rule',

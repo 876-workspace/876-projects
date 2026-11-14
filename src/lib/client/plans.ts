@@ -9,13 +9,23 @@ import type {
   PlanLineage,
   PlanSupersedeInput,
   PlanPageSummaryList,
+  planDocumentSchema,
 } from '@876/projects/contracts'
 import { request } from './request.js'
+import type { z } from 'zod'
 
 function root(projectId: string) {
   return `/api/projects/${encodeURIComponent(projectId)}/plans`
 }
 export const plansClient = {
+  documents: {
+    get(projectId: string, planId: string, path: string) {
+      const search = new URLSearchParams({ path })
+      return request<z.infer<typeof planDocumentSchema>>(
+        `${root(projectId)}/${encodeURIComponent(planId)}/documents/by-path?${search}`
+      )
+    },
+  },
   supersede(
     projectId: string,
     successorId: string,

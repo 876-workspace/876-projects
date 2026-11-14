@@ -10,13 +10,19 @@ import type {
   PlanImportItem,
   PlanImportResult,
 } from '@876/projects'
+import { PLAN_DOCUMENT_MAX_BYTES, PLAN_DOCUMENT_MAX_COUNT } from '@876/projects'
+import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
 import * as reviewsService from '../reviews/index.js'
 import * as runTasks from '../run-tasks/index.js'
 import * as issuesService from '../issues/issues.service.js'
 import * as plansService from '../plans/plans.service.js'
-import { findPlanBySourceRef } from '../plans/index.js'
+import {
+  findPlanBySourceRef,
+  getPlanDocument,
+  upsertPlanDocument,
+} from '../plans/index.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
 import * as planService from './delivery.plan-service.js'
@@ -270,8 +276,32 @@ export async function importPlanningFolder(
     }
   }
 
+  const indexKeys = new Set(
+    parsed.briefs.flatMap((brief) => (brief.parentKey ? [brief.parentKey] : []))
+  )
+  const completeness = await plansService.checkPlanningCompleteness(
+    organizationId,
+    projectId,
+    async () => [
+      { document: 'plan.md', templateKey: 'plan', body: parsed.plan.body },
+      ...parsed.briefs.map((brief) => ({
+        document: brief.path,
+        templateKey: brief.size === 'small' ? 'brief-small' : 'brief',
+        body: brief.body,
+        ...(indexKeys.has(brief.key) ? { only: ['goal', 'scope'] } : {}),
+      })),
+    ]
+  )
+  if (completeness.error) return completeness
+
   const items: PlanImportItem[] = []
   const problems = [...parsed.problems]
+  const documents: PlanImportResult['documents'] = {
+    created: 0,
+    updated: 0,
+    unchanged: 0,
+    notUploaded: [],
+  }
 
   // Step 4: Plan
   const planSourceRef = `plan:${input.folder}`
@@ -367,6 +397,51 @@ export async function importPlanningFolder(
         action: 'unchanged',
         id: existingPlan.id,
       })
+    }
+  }
+
+  for (const [index, document] of parsed.documents.entries()) {
+    const reason =
+      index >= PLAN_DOCUMENT_MAX_COUNT
+        ? 'More than 200 documents.'
+        : !/\.(md|txt|json|yaml|yml|csv)$/i.test(document.path)
+          ? 'Not a text file.'
+          : Buffer.byteLength(document.content, 'utf8') >
+              PLAN_DOCUMENT_MAX_BYTES
+            ? 'Larger than 512 KB.'
+            : null
+    if (reason) {
+      documents.notUploaded.push({ path: document.path, reason })
+      continue
+    }
+    if (input.dryRun) {
+      const existing = planId
+        ? await getPlanDocument(tenantId, planId, document.path)
+        : null
+      const hash = createHash('sha256')
+        .update(document.content, 'utf8')
+        .digest('hex')
+      const action = !existing
+        ? 'created'
+        : existing.contentHash === hash &&
+            existing.kind === document.kind &&
+            existing.title === document.title
+          ? 'unchanged'
+          : 'updated'
+      documents[action]++
+    } else if (planId) {
+      const action = await prisma.$transaction((tx) =>
+        upsertPlanDocument(tx, {
+          tenantId,
+          planId,
+          path: document.path,
+          kind: document.kind,
+          title: document.title,
+          body: document.content,
+          now: Math.floor(Date.now() / 1000),
+        })
+      )
+      documents[action]++
     }
   }
 
@@ -550,7 +625,8 @@ export async function importPlanningFolder(
             forbiddenPaths: brief.forbiddenPaths,
             kind,
             status: 'ready',
-          }
+          },
+          { isIndex: indexKeys.has(brief.key) }
         )
         if (createBriefRes.error) {
           return { data: null, error: createBriefRes.error }
@@ -612,7 +688,8 @@ export async function importPlanningFolder(
               parentSections: brief.parentSections,
               scopePaths: brief.scopePaths,
               forbiddenPaths: brief.forbiddenPaths,
-            }
+            },
+            { isIndex: indexKeys.has(brief.key) }
           )
           if (updateBriefRes.error) {
             return { data: null, error: updateBriefRes.error }
@@ -1101,6 +1178,11 @@ export async function importPlanningFolder(
       issueId,
       items,
       problems,
+      documents,
+      skippedTools: parsed.skippedTools,
+      ...(completeness.data.length
+        ? { missingSections: completeness.data }
+        : {}),
     },
     error: null,
   }

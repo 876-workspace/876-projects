@@ -25,6 +25,9 @@ import {
   projectParamsSchema,
   planIdParamsSchema,
   summariesQuerySchema,
+  planDocumentsQuerySchema,
+  planDocumentQuerySchema,
+  planDocumentParamsSchema,
 } from './plans.schemas.js'
 import {
   phaseNoteCreateSchema,
@@ -481,6 +484,35 @@ export function createPlansRouter() {
       }),
     ],
     resolveFeedbackHandler
+  )
+  return router
+}
+
+export function createPlanDocumentsRouter() {
+  const router = Router({ mergeParams: true })
+  router.get(
+    '/:planId/documents',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = planDocumentParamsSchema.parse(req.params)
+      const query = planDocumentsQuerySchema.parse(req.query)
+      return sendProjectsResult(
+        res,
+        await service.listPlanDocuments(p.organizationId, p.planId, query.kind)
+      )
+    }
+  )
+  router.get(
+    '/:planId/documents/by-path',
+    [requireInternalKey, requireModules('delivery')],
+    async (req: Request, res: Response) => {
+      const p = planDocumentParamsSchema.parse(req.params)
+      const query = planDocumentQuerySchema.parse(req.query)
+      return sendProjectsResult(
+        res,
+        await service.getPlanDocument(p.organizationId, p.planId, query.path)
+      )
+    }
   )
   return router
 }

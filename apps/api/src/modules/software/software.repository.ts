@@ -182,8 +182,12 @@ export function listRelations(tenantId: string, entityId: string) {
       OR: [{ fromEntityId: entityId }, { toEntityId: entityId }],
     },
     include: {
-      fromEntity: { select: { id: true, key: true, name: true } },
-      toEntity: { select: { id: true, key: true, name: true } },
+      fromEntity: {
+        select: { id: true, key: true, name: true, projectId: true },
+      },
+      toEntity: {
+        select: { id: true, key: true, name: true, projectId: true },
+      },
     },
     orderBy: { createdAt: 'asc' },
   })
@@ -202,6 +206,17 @@ export function createRelation(
     },
     create: data,
     update: { note: data.note },
+  })
+}
+
+export function removeRelation(
+  tenantId: string,
+  projectId: string,
+  fromEntityId: string,
+  id: string
+) {
+  return prisma.softwareEntityRelation.deleteMany({
+    where: { id, tenantId, fromEntityId, fromEntity: { projectId } },
   })
 }
 

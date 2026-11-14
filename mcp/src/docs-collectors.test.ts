@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   collectErrorRegistry,
   collectOpenApi,
+  collectStatistics,
   readCollectorEntry,
   redactContract,
   collectDocsSnapshot,
@@ -13,6 +14,78 @@ import { readFileSync } from 'node:fs'
 import billingFixture from './__fixtures__/docs/billing-reference.json'
 
 describe('bounded authoritative collectors', () => {
+  const statistics = {
+    metrics: [
+      {
+        key: 'invoices-issued',
+        owner: 'billing',
+        category: 'sales',
+        unit: 'count',
+        dataScope: 'organization, platform',
+        definition: 'Invoices issued in the period.',
+        source: 'src/metrics/sales.ts#invoicesIssued',
+        module: 'invoices',
+      },
+      {
+        key: 'payments-recorded',
+        owner: 'billing',
+        category: 'payments',
+        unit: 'count',
+        dataScope: 'organization, platform',
+        definition: 'Payments recorded in the period.',
+        source: 'src/metrics/payments.ts',
+      },
+    ],
+    reports: [
+      {
+        key: 'organization-activity',
+        owner: 'billing',
+        category: 'sales',
+        dataScope: 'platform',
+        definition: 'Invoice activity by organization.',
+        source: 'src/reports/activity.ts',
+        columns: [
+          {
+            name: 'organization',
+            type: 'string',
+            description: 'Organization ID.',
+          },
+        ],
+        filters: [],
+      },
+    ],
+  }
+  it('collects two metrics and one report and rejects a missing owner', () => {
+    expect(collectStatistics(JSON.stringify(statistics))).toEqual(statistics)
+    const { owner: _owner, ...missingOwner } = statistics.metrics[0]!
+    void _owner
+    expect(() =>
+      collectStatistics(
+        JSON.stringify({ ...statistics, metrics: [missingOwner] })
+      )
+    ).toThrow()
+    expect(() => collectStatistics('{not json}')).toThrow()
+  })
+  it('registers the statistics collector and fingerprints its validated snapshot', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'docs-statistics-'))
+    try {
+      await writeFile(join(root, 'statistics.json'), JSON.stringify(statistics))
+      const input = {
+        key: 'statistics' as const,
+        directory: root,
+        path: 'statistics.json',
+        sourceId: 'source',
+        revision: null,
+      }
+      const first = await collectDocsSnapshot(input)
+      const second = await collectDocsSnapshot(input)
+      expect(first.collectorKey).toBe('statistics')
+      expect(first.payload).toEqual(statistics)
+      expect(second.fingerprint).toBe(first.fingerprint)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
   it('collects representative shared Billing registry enum statuses without executing its source', () => {
     const registry = readFileSync(
       new URL('./__fixtures__/docs/billing-errors.fixture.ts', import.meta.url),

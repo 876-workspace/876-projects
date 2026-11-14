@@ -1,5 +1,13 @@
-import { GENERATOR_OWNER, type DocsRefreshInput } from '@876/projects/contracts'
-import { canonicalizeJsonContract } from '@876/projects/fingerprints'
+import {
+  GENERATOR_OWNER,
+  docsCollectResultSchema,
+  type DocsCollectorSnapshot,
+  type DocsRefreshInput,
+} from '@876/projects/contracts'
+import {
+  canonicalizeJsonContract,
+  fingerprintJsonContract,
+} from '@876/projects/fingerprints'
 import { generateReference } from '@876/projects/doc-generators'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
@@ -8,6 +16,104 @@ import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './docs.generators.repository.js'
+import type { PublicationInput } from './docs.publication.repository.js'
+
+/** Statistics use the unit fields reader; publication still composes all authored prose. */
+export async function refreshGeneratedStatistics(
+  tenantId: string,
+  projectId: string,
+  snapshot: Extract<DocsCollectorSnapshot, { collectorKey: 'statistics' }>,
+  publication: PublicationInput,
+  tx: Prisma.TransactionClient
+): Promise<ServiceResult<ReturnType<typeof docsCollectResultSchema.parse>>> {
+  const prepared = await repository.prepareStatisticReferences(
+    tenantId,
+    projectId,
+    snapshot,
+    tx
+  )
+  if (prepared.error) return { data: null, error: getError(prepared.error) }
+  const now = BigInt(nowUnixSeconds())
+  let refreshed = false,
+    pagesCreated = 0
+  let pageKey: string | null = null,
+    sectionId: string | null = null
+  for (const target of prepared.targets) {
+    const { module, ...fields } = target.entry
+    const source = {
+      fields,
+      sourceId: snapshot.sourceId,
+      sourcePath: snapshot.sourcePath,
+      entityId: target.entityId,
+      areaId: target.areaId,
+      module: module ?? null,
+    }
+    const fingerprint = fingerprintJsonContract(
+      'collector-snapshot',
+      source
+    ).fingerprint
+    if (
+      target.page?.publishedRevisionId &&
+      target.fields?.sourceFingerprint === fingerprint &&
+      target.fields.generatedSource?.generatorVersion ===
+        snapshot.collectorVersion &&
+      canonicalizeJsonContract(target.fields.generatedSource.snapshotJson) ===
+        canonicalizeJsonContract(source)
+    ) {
+      pageKey ??= target.page.key
+      sectionId ??= target.fields.id
+      continue
+    }
+    const targetPage = await repository.ensureStatisticReference(
+      tenantId,
+      projectId,
+      target,
+      now,
+      tx
+    )
+    await repository.refreshSection(
+      targetPage.fields.id,
+      {
+        bodyMarkdown: '```json\n' + JSON.stringify(fields, null, 2) + '\n```',
+        version: targetPage.fields.version + 1,
+        sourceFingerprint: fingerprint,
+        verifiedRevision: publication.revision ?? null,
+        publicationBoundary: publication.requested,
+        publicationSource: publication.source ?? undefined,
+        publicationSourceId: publication.sourceId ?? undefined,
+        publicationRunId: publication.runId ?? undefined,
+        verifiedAt: now,
+        updatedAt: now,
+        generator: 'statistics',
+        generatorVersion: snapshot.collectorVersion,
+        snapshotJson: JSON.parse(
+          canonicalizeJsonContract(source)
+        ) as Prisma.InputJsonValue,
+        rendererKey: null,
+        generatedSourceId: generateId('docsGeneratedSource'),
+        tenantId,
+        projectId,
+      },
+      tx
+    )
+    refreshed = true
+    pagesCreated += Number(!target.page)
+    pageKey ??= targetPage.page.key
+    sectionId ??= targetPage.fields.id
+  }
+  return {
+    data: docsCollectResultSchema.parse({
+      object: 'projects.docs-collection',
+      pageKey,
+      sectionId,
+      refreshed,
+      fingerprint: snapshot.fingerprint,
+      warnings: [],
+      pagesCreated,
+    }),
+    error: null,
+  }
+}
 
 /**
  * M17 generated reference refresh. Regenerates machine facts for

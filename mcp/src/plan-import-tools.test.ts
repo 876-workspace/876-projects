@@ -13,11 +13,12 @@ import {
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import type { Config } from './config.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { createClient } from './handlers.test-fixtures.js'
 
 describe('plan_import tool', () => {
   it('has exact description and parameter descriptions from tools.md', () => {
     expect(PLAN_IMPORT_DESCRIPTION).toBe(
-      'Import a planning folder (plan.md, briefs, decisions, reports) into 876 as a Plan with phases, Briefs, Decisions and Execution Reports. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
+      'Import a planning folder into 876. plan.md, briefs, decisions and reports become a Plan with phases, Briefs, Decisions and Execution Reports. runbook.md and the files in guidance/, research/, verification/ and references/ become documents of the Plan. tools/ is skipped. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
     )
 
     const shape = planImportSchema.shape
@@ -146,6 +147,15 @@ describe('plan_import tool', () => {
           },
         ],
         problems: [],
+        documents: {
+          created: 2,
+          updated: 1,
+          unchanged: 3,
+          notUploaded: [
+            { path: 'references/image.png', reason: 'Unsupported file.' },
+          ],
+        },
+        skippedTools: 4,
       },
       error: null,
     })
@@ -197,9 +207,38 @@ describe('plan_import tool', () => {
     })
 
     expect(result.content[0].text).toBe(
-      'Imported my-plan: 1 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.'
+      [
+        'Imported my-plan: 1 created, 0 updated, 0 unchanged, 0 staged, 0 conflicts.',
+        'Documents: 2 new, 1 updated, 3 unchanged.',
+        'Skipped: 4 files under tools/.',
+        'Not uploaded: references/image.png. Unsupported file.',
+      ].join('\n')
     )
     expect(result.structuredContent.items).toHaveLength(1)
+
+    const warningData = {
+      ...(await mockCreate.mock.results[0].value).data,
+      missingSections: [
+        { document: 'plan.md', missingSections: ['Current evidence'] },
+        { document: 'briefs/01-work.md', missingSections: ['Scope'] },
+      ],
+    }
+    const { client: sdkClient, fetchMock } = createClient()
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ data: warningData, error: null })
+    )
+    mockCreate.mockImplementationOnce(sdkClient.delivery.planImports.create)
+    const warned = await handler({
+      project: 'TEST',
+      files: [{ path: 'plan.md', content: '# My Plan' }],
+    })
+    expect(warned.content[0].text).toContain(
+      'Missing sections in plan.md: Current evidence. Saved. Add them so someone without your context can do the work.\nMissing sections in briefs/01-work.md: Scope. Saved. Add them so someone without your context can do the work.'
+    )
+    expect(warned.structuredContent).toMatchObject({
+      missingSections: warningData.missingSections,
+    })
+    expect(fetchMock).toHaveBeenCalledOnce()
 
     // A different plan in the same project gets its own folder; issue and dryRun pass through.
     await handler({

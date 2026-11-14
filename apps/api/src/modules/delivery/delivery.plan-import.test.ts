@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { importPlanningFolder } from './delivery.plan-import.js'
+import type { PlanDocument } from '../../db/generated/prisma/client.js'
 
 const mocks = vi.hoisted(() => ({
+  documents: new Map<string, PlanDocument>(),
+  resolveForProject: vi.fn(),
+  documentCreate: vi.fn(),
+  documentUpdate: vi.fn(),
   resolveTenant: vi.fn(),
   issuesCreate: vi.fn(),
   issuesRetrieve: vi.fn(),
@@ -31,6 +36,20 @@ const mocks = vi.hoisted(() => ({
   repositoryListImportedReports: vi.fn(),
 }))
 
+vi.mock('../../db/index.js', () => ({
+  prisma: {
+    $transaction: async (fn: (tx: unknown) => unknown) =>
+      fn({
+        planDocument: {
+          findFirst: async ({ where }: { where: { path: string } }) =>
+            mocks.documents.get(where.path) ?? null,
+          create: mocks.documentCreate,
+          update: mocks.documentUpdate,
+        },
+      }),
+  },
+}))
+
 vi.mock('../tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
 }))
@@ -40,13 +59,34 @@ vi.mock('../issues/issues.service.js', () => ({
   retrieve: mocks.issuesRetrieve,
 }))
 
-vi.mock('../plans/index.js', () => ({
+vi.mock('../plans/index.js', async () => ({
   findPlanBySourceRef: mocks.repositoryFindPlanBySourceRef,
+  upsertPlanDocument: (
+    await vi.importActual<
+      typeof import('../plans/plan-documents.repository.js')
+    >('../plans/plan-documents.repository.js')
+  ).upsertPlanDocument,
+  getPlanDocument: async (_tenant: string, _plan: string, path: string) =>
+    mocks.documents.get(path) ?? null,
 }))
 vi.mock('../plans/plans.service.js', () => ({
   create: mocks.plansCreate,
   retrieve: mocks.plansRetrieve,
   update: mocks.plansUpdate,
+  checkPlanningCompleteness: async (
+    ...args: Parameters<
+      typeof import('../plans/plans.service.js').checkPlanningCompleteness
+    >
+  ) => {
+    const actual = await vi.importActual<
+      typeof import('../plans/plans.service.js')
+    >('../plans/plans.service.js')
+    return actual.checkPlanningCompleteness(...args)
+  },
+}))
+
+vi.mock('../preferences/index.js', () => ({
+  resolveForProject: mocks.resolveForProject,
 }))
 
 vi.mock('../plans/plan-phases.service.js', () => ({
@@ -105,6 +145,19 @@ describe('delivery.plan-import', () => {
 
   function setDefaults() {
     vi.resetAllMocks()
+    mocks.resolveForProject.mockResolvedValue([])
+    mocks.documents.clear()
+    mocks.documentCreate.mockImplementation(async ({ data }) => {
+      mocks.documents.set(data.path, data)
+      return data
+    })
+    mocks.documentUpdate.mockImplementation(async ({ where, data }) => {
+      const existing = [...mocks.documents.values()].find(
+        (row) => row.id === where.id
+      )
+      Object.assign(existing!, data)
+      return existing
+    })
     mocks.resolveTenant.mockResolvedValue({
       tenant: { id: tenantId },
       error: null,
@@ -128,6 +181,106 @@ describe('delivery.plan-import', () => {
     mocks.planServiceCreateDependency.mockResolvedValue(ok({ id: 'dep_1' }))
   }
   beforeEach(setDefaults)
+
+  it('saves an incomplete folder under warn and returns its missing sections', async () => {
+    mockFresh()
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'warn' },
+    ])
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: minimalFiles,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      missingSections: expect.arrayContaining([
+        {
+          document: 'plan.md',
+          missingSections: expect.arrayContaining(['Current evidence']),
+        },
+      ]),
+    })
+    expect(mocks.plansCreate).toHaveBeenCalledOnce()
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+      orgId,
+      'run_1',
+      expect.objectContaining({ key: '01-phase-one' }),
+      { isIndex: true }
+    )
+  })
+
+  it('blocks every write and names every incomplete file before importing a folder', async () => {
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'block' },
+    ])
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: [
+        {
+          path: 'plan.md',
+          content:
+            '# Plan\n## Summary\n## Current evidence\n## Decisions\n## Phases\n## Out of scope\n## Resume guide',
+        },
+        { path: 'briefs/01-index.md', content: '# Index\n## Goal\n## Scope' },
+        { path: 'briefs/01a-child.md', content: '# Child\n## Goal' },
+        { path: 'briefs/02-work.md', content: '# Work' },
+      ],
+    })
+    expect(result.error).toMatchObject({
+      code: 'projects/planning-incomplete',
+      httpStatus: 422,
+      details: {
+        documents: [
+          {
+            document: 'briefs/01a-child.md',
+            missingSections: expect.arrayContaining(['Scope']),
+          },
+          {
+            document: 'briefs/02-work.md',
+            missingSections: expect.arrayContaining(['Goal']),
+          },
+        ],
+      },
+    })
+    for (const write of [
+      mocks.plansCreate,
+      mocks.plansUpdate,
+      mocks.issuesCreate,
+      mocks.deliveryCreateRun,
+      mocks.planServiceCreateBrief,
+      mocks.planPhasesCreatePhase,
+      mocks.documentCreate,
+    ])
+      expect(write).not.toHaveBeenCalled()
+  })
+
+  it('returns completeness warnings in a dry run without treating an index as a full brief', async () => {
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'warn' },
+    ])
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      dryRun: true,
+      files: [
+        { path: 'plan.md', content: '# Plan' },
+        { path: 'briefs/01-index.md', content: '# Index\n## Goal\n## Scope' },
+        { path: 'briefs/01a-child.md', content: '# Child\n## Goal' },
+      ],
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      missingSections: [
+        {
+          document: 'plan.md',
+          missingSections: expect.arrayContaining(['Current evidence']),
+        },
+        {
+          document: 'briefs/01a-child.md',
+          missingSections: expect.arrayContaining(['Scope']),
+        },
+      ],
+    })
+  })
 
   const minimalFiles = [
     {
@@ -197,6 +350,112 @@ describe('delivery.plan-import', () => {
       ok({ id: 'rep_1' })
     )
   }
+
+  it('imports, preserves and updates documents without rewriting unchanged rows', async () => {
+    mockFresh()
+    const files = [
+      { path: 'plan.md', content: '# Plan' },
+      { path: 'runbook.md', content: '# Runbook' },
+      { path: 'guidance/a.md', content: '# Guide' },
+    ]
+    const first = await importPlanningFolder(orgId, projectId, {
+      folder: 'docs',
+      files,
+    })
+    expect(first.data?.documents).toEqual({
+      created: 2,
+      updated: 0,
+      unchanged: 0,
+      notUploaded: [],
+    })
+    const before = mocks.documents.get('runbook.md')!.updatedAt
+    const second = await importPlanningFolder(orgId, projectId, {
+      folder: 'docs',
+      files,
+    })
+    expect(second.data?.documents).toEqual({
+      created: 0,
+      updated: 0,
+      unchanged: 2,
+      notUploaded: [],
+    })
+    expect(mocks.documentUpdate).not.toHaveBeenCalled()
+    expect(mocks.documents.get('runbook.md')!.updatedAt).toBe(before)
+    const third = await importPlanningFolder(orgId, projectId, {
+      folder: 'docs',
+      files: [files[0], { ...files[1], content: '# Changed' }],
+    })
+    expect(third.data?.documents).toEqual({
+      created: 0,
+      updated: 1,
+      unchanged: 0,
+      notUploaded: [],
+    })
+    expect(mocks.documents.has('guidance/a.md')).toBe(true)
+  })
+
+  it('skips oversized and non-text files while importing valid documents', async () => {
+    mockFresh()
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'docs',
+      files: [
+        { path: 'plan.md', content: '# Plan' },
+        { path: 'big.md', content: 'a'.repeat(600 * 1024) },
+        { path: 'references/picture.png', content: 'image' },
+        { path: 'notes.txt', content: 'Notes' },
+      ],
+    })
+    expect(result.data?.documents).toEqual({
+      created: 1,
+      updated: 0,
+      unchanged: 0,
+      notUploaded: [
+        { path: 'big.md', reason: 'Larger than 512 KB.' },
+        { path: 'references/picture.png', reason: 'Not a text file.' },
+      ],
+    })
+    expect([...mocks.documents.keys()]).toEqual(['notes.txt'])
+  })
+
+  it('predicts document creation in a dry run without writing', async () => {
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'docs',
+      dryRun: true,
+      files: [
+        { path: 'plan.md', content: '# Plan' },
+        { path: 'runbook.md', content: '# Runbook' },
+      ],
+    })
+    expect(result.data?.documents).toEqual({
+      created: 1,
+      updated: 0,
+      unchanged: 0,
+      notUploaded: [],
+    })
+    expect(mocks.documentCreate).not.toHaveBeenCalled()
+    expect(mocks.documents.size).toBe(0)
+  })
+
+  it('enforces the document limit in path order', async () => {
+    mockFresh()
+    const files = Array.from({ length: 201 }, (_, index) => ({
+      path: `guidance/${String(index).padStart(3, '0')}.md`,
+      content: 'guide',
+    }))
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'docs',
+      files: [{ path: 'plan.md', content: '# Plan' }, ...files.reverse()],
+    })
+    expect(result.data?.documents).toEqual({
+      created: 200,
+      updated: 0,
+      unchanged: 0,
+      notUploaded: [
+        { path: 'guidance/200.md', reason: 'More than 200 documents.' },
+      ],
+    })
+    expect(mocks.documents.has('guidance/200.md')).toBe(false)
+  })
 
   /** Imports into an empty project, then makes every collaborator return what that import wrote. */
   async function importThenMockStored(
@@ -338,7 +597,8 @@ describe('delivery.plan-import', () => {
       expect.objectContaining({
         key: '01a-child-task',
         parentBriefId: 'brief_01-phase-one',
-      })
+      }),
+      { isIndex: false }
     )
     expect(mocks.phaseServiceCreateScopedDecision).toHaveBeenCalledWith(
       orgId,
@@ -817,7 +1077,8 @@ describe('delivery.plan-import', () => {
     expect(mocks.planServiceUpdateBrief).toHaveBeenCalledWith(
       orgId,
       'brief_01a-child-task',
-      expect.objectContaining({ size: 'small' })
+      expect.objectContaining({ size: 'small' }),
+      { isIndex: false }
     )
   })
 

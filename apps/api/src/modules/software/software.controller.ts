@@ -12,6 +12,7 @@ import {
   listEntitiesQuerySchema,
   projectParamsSchema,
   relationBodySchema,
+  relationParamsSchema,
   reconcileBodySchema,
   reviewBodySchema,
   bindingReviewBodySchema,
@@ -119,6 +120,19 @@ export async function relate(req: Request, res: Response) {
     body
   )
   return sendProjectsResult(res, result, 201)
+}
+
+export async function removeRelation(req: Request, res: Response) {
+  const params = relationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.removeRelation(
+      params.organizationId,
+      params.projectId,
+      params.entityRef,
+      params.relationId
+    )
+  )
 }
 
 export async function bind(req: Request, res: Response) {

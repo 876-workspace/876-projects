@@ -245,6 +245,23 @@ export function createSoftwareResource(runtime: Runtime) {
         relationSchema
       )
     },
+    removeRelation(
+      organizationId: string,
+      projectId: string,
+      entityId: string,
+      relationId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'DELETE',
+          path: `${root(organizationId, projectId)}/${encodeURIComponent(entityId)}/relations/${encodeURIComponent(relationId)}`,
+          signal: options.signal,
+        },
+        z.object({ id: z.string() })
+      )
+    },
     bind(
       organizationId: string,
       projectId: string,

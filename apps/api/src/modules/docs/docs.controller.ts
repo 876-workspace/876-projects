@@ -9,6 +9,8 @@ import { initDocs as initDocsService } from './docs.init.js'
 import { docsInitInputSchema } from '@876/projects/contracts'
 import type { Request, Response } from 'express'
 import { z } from 'zod'
+import { requestModules } from '../../http/module-access.js'
+import { why as readWhy } from './docs.why.js'
 import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
@@ -88,6 +90,20 @@ export async function coverage(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await coverageService.getCoverage(params.organizationId, params.projectId)
+  )
+}
+
+export async function why(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = z
+    .object({ entity: z.string().trim().min(1).max(200) })
+    .parse(req.query)
+  const modules = await requestModules(req)
+  return sendProjectsResult(
+    res,
+    await readWhy(params.organizationId, params.projectId, query.entity, {
+      canReadPlans: modules?.includes('delivery') ?? false,
+    })
   )
 }
 

@@ -51,14 +51,28 @@ const repoFolder = z
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
+    key: 'planning.completenessCheck',
+    group: 'planning',
+    label: 'Check plans and briefs for missing sections',
+    description:
+      'What happens when a plan or brief is missing a required section. Off: nothing is checked. Warn: the missing sections are listed and the record is saved. Block: the record is not saved until the sections exist.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['off', 'warn', 'block']),
+    default: 'off',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'completeness check',
+    display: words,
+  }),
+  definePreference({
     key: 'planning.repoStorage',
     group: 'planning',
     label: 'Plans in the repository',
     description:
-      'Whether agents may write plans, briefs, decisions and reports into the repository. Ask: agents ask first. During work: allowed on the work branch, removed later in a separate pull request. Permanent: kept in the repository. Never: only in 876.',
+      'Whether agents may write plans, briefs, decisions and reports into the repository. During work: agents write them on the work branch, upload them to 876, and remove them later in a separate pull request. Permanent: kept in the repository. Ask: agents ask first. Never: only in 876.',
     scopes: ['organization', 'team', 'project'],
     schema: z.enum(['ask', 'during-work', 'permanent', 'never']),
-    default: 'ask',
+    default: 'during-work',
     enforced: true,
     agentVisible: true,
     agentLabel: 'plans in repo',

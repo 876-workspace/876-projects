@@ -1,8 +1,18 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
-import { flattenReferenceSnapshot } from '@876/projects/contracts'
-import { canonicalizeJsonContract } from '@876/projects/fingerprints'
+import {
+  flattenReferenceSnapshot,
+  docsProjectProfileSchema,
+  docsUnitKey,
+  DOCS_TEMPLATES,
+  normalizeRepositoryPath,
+  type DocsCollectorSnapshot,
+} from '@876/projects/contracts'
+import {
+  canonicalizeJsonContract,
+  fingerprintJsonContract,
+} from '@876/projects/fingerprints'
 import type {
   DocsPublicationBoundary,
   DocsSourceEvidence,
@@ -10,6 +20,214 @@ import type {
 import { resolvePublicationTx } from './docs.publication.repository.js'
 import { withDocsTransaction } from './docs.transaction.repository.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
+import { ownerEntitiesForPaths } from './docs.requirements.repository.js'
+import { unitContainerPath } from './docs.unit-entity.js'
+
+/** Resolve the whole export before writing so a missing owner cannot publish a partial catalog. */
+export async function prepareStatisticReferences(
+  tenantId: string,
+  projectId: string,
+  snapshot: Extract<DocsCollectorSnapshot, { collectorKey: 'statistics' }>,
+  tx: Prisma.TransactionClient
+) {
+  const config = await tx.docsProjectConfig.findFirst({
+    where: { tenantId, projectId },
+  })
+  const profile = config?.profile
+    ? docsProjectProfileSchema.parse(config.profile)
+    : null
+  const entries = [
+    ...snapshot.payload.metrics.map((entry) => ({
+      kind: 'metric' as const,
+      entry,
+    })),
+    ...snapshot.payload.reports.map((entry) => ({
+      kind: 'analytics-report' as const,
+      entry,
+    })),
+  ].map((item) => {
+    const [path, symbol] = item.entry.source.split('#')
+    return { ...item, path: normalizeRepositoryPath(path!), symbol }
+  })
+  const owners = await ownerEntitiesForPaths(
+    tx,
+    tenantId,
+    projectId,
+    entries.map((item) => item.path)
+  )
+  const targets = []
+  const keys = new Set<string>()
+  for (const item of entries) {
+    const owner = owners.find((candidate) => candidate.path === item.path)
+    if (!owner)
+      return {
+        targets: null,
+        error: 'projects/docs-unit-owner-not-found' as const,
+      }
+    const container = unitContainerPath(item.path, profile)
+    const unitKey = docsUnitKey(
+      item.kind,
+      container,
+      `${item.entry.owner}.${item.entry.key}`
+    )
+    if (keys.has(unitKey))
+      return { targets: null, error: 'projects/invalid-request' as const }
+    keys.add(unitKey)
+    const area = item.entry.module
+      ? await tx.softwareEntity.findFirst({
+          where: {
+            tenantId,
+            projectId,
+            kind: 'area',
+            archivedAt: null,
+            attributes: { path: ['moduleKey'], equals: item.entry.module },
+          },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        })
+      : null
+    const page = await tx.docsPage.findFirst({
+      where: { tenantId, projectId, unitKey },
+      include: { sections: { include: { generatedSource: true } } },
+    })
+    const fields = page?.sections.find((section) => section.key === 'fields')
+    const previous = fields?.generatedSource?.snapshotJson
+    const previousSource =
+      previous && typeof previous === 'object' && !Array.isArray(previous)
+        ? previous
+        : null
+    if (
+      (page && (page.lifecycle !== 'active' || page.unitKind !== item.kind)) ||
+      (fields &&
+        (fields.owner !== 'generated-schema' ||
+          fields.generatedSource?.generator !== 'statistics')) ||
+      (previousSource &&
+        (previousSource.sourceId !== snapshot.sourceId ||
+          previousSource.sourcePath !== snapshot.sourcePath))
+    )
+      return { targets: null, error: 'projects/docs-section-conflict' as const }
+    targets.push({
+      ...item,
+      unitKey,
+      entityId: owner.entityId,
+      areaId: area?.id ?? null,
+      previousAreaId: previousSource?.areaId,
+      page,
+      fields,
+    })
+  }
+  return { targets, error: null }
+}
+
+export async function ensureStatisticReference(
+  tenantId: string,
+  projectId: string,
+  target: NonNullable<
+    Awaited<ReturnType<typeof prepareStatisticReferences>>['targets']
+  >[number],
+  now: bigint,
+  tx: Prisma.TransactionClient
+) {
+  const template = DOCS_TEMPLATES[target.kind]
+  const pageData = {
+    entityId: target.entityId,
+    title: `${target.entry.owner}.${target.entry.key}`,
+    summary: target.entry.definition.slice(0, 160),
+    unitKind: target.kind,
+    unitKey: target.unitKey,
+    unitStatus: 'verified',
+    mode: template.mode,
+    sourceAnchors: [
+      {
+        path: target.path,
+        ...(target.symbol ? { symbol: target.symbol } : {}),
+      },
+    ],
+    updatedAt: now,
+  }
+  const page = target.page
+    ? await tx.docsPage.update({
+        where: { id: target.page.id },
+        data: pageData,
+      })
+    : await tx.docsPage.create({
+        data: {
+          id: generateId('docsPage'),
+          tenantId,
+          projectId,
+          key: `unit-${fingerprintJsonContract('collector-snapshot', { unitKey: target.unitKey }).fingerprint.slice(4, 36)}`,
+          audience: 'developer',
+          visibility: 'internal',
+          createdAt: now,
+          ...pageData,
+        },
+      })
+  const fields =
+    target.fields ??
+    (await tx.docsSection.create({
+      data: {
+        id: generateId('docsSection'),
+        tenantId,
+        projectId,
+        pageId: page.id,
+        key: 'fields',
+        title: template.title,
+        order: 0,
+        owner: 'generated-schema',
+        createdAt: now,
+        updatedAt: now,
+      },
+    }))
+  // Only seed prose on creation. Subsequent refreshes leave authored sections alone.
+  if (!target.page)
+    for (const [index, heading] of template.sections.entries())
+      await tx.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: page.id,
+          key: `section-${index + 1}`,
+          title: heading,
+          order: index + 1,
+          owner: 'authored',
+          bodyMarkdown: '',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+  if (
+    typeof target.previousAreaId === 'string' &&
+    target.previousAreaId !== target.areaId
+  )
+    await tx.docsPageLink.deleteMany({
+      where: {
+        tenantId,
+        projectId,
+        pageId: page.id,
+        targetType: 'software-entity',
+        targetId: target.previousAreaId,
+        relation: 'covers',
+      },
+    })
+  if (target.areaId)
+    await tx.docsPageLink.createMany({
+      data: [
+        {
+          id: generateId('docsPageLink'),
+          tenantId,
+          projectId,
+          pageId: page.id,
+          targetType: 'software-entity',
+          targetId: target.areaId,
+          relation: 'covers',
+          createdAt: now,
+        },
+      ],
+      skipDuplicates: true,
+    })
+  return { page, fields }
+}
 
 export async function getGeneratedSection(
   tenantId: string,
@@ -39,7 +257,7 @@ export async function refreshSection(
     generator: string
     generatorVersion: string
     snapshotJson: Prisma.InputJsonValue
-    rendererKey: string
+    rendererKey: string | null
     generatedSourceId: string
     tenantId: string
     projectId: string

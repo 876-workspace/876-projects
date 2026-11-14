@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PLAN_DOCUMENT_KINDS } from '@876/projects/contracts'
 
 /**
  * Plans route params. Plans and Docs never import each other.
@@ -21,3 +22,15 @@ export const summariesQuerySchema = z.strictObject({
 })
 
 export type SummariesQuery = z.infer<typeof summariesQuerySchema>
+
+export const planDocumentsQuerySchema = z.strictObject({
+  kind: z.enum(PLAN_DOCUMENT_KINDS).optional(),
+})
+
+export const planDocumentQuerySchema = z.strictObject({
+  path: z.string().min(1),
+})
+
+export const planDocumentParamsSchema = planIdParamsSchema.omit({
+  projectId: true,
+})

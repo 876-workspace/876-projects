@@ -202,6 +202,7 @@ export function registerSoftwareTools(
               type: relation.type,
               fromEntityId: relation.fromEntityId,
               toEntityId: relation.toEntityId,
+              otherProject: relation.otherProject,
             })),
             recentRuns: detail.data.links
               .filter((link) => link.subjectType === 'run')
@@ -325,6 +326,7 @@ export function registerSoftwareTools(
         application: z.object({ id: z.string(), key: z.string() }),
         created: z.array(z.object({ id: z.string(), key: z.string() })),
         existing: z.array(z.object({ id: z.string(), key: z.string() })),
+        skipped: z.array(z.object({ path: z.string(), reason: z.string() })),
         bindingsEnsured: z.number(),
       }),
       annotations: write,

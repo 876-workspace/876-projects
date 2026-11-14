@@ -108,6 +108,13 @@ export function findRunForReconcile(
   return repository.findReconcileRun(tenantId, projectId, runId)
 }
 
+export async function listEntityRunIds(tenantId: string, entityId: string) {
+  const links = await repository.listLinks(tenantId, entityId)
+  return links
+    .filter((link) => link.subjectType === 'run')
+    .map((link) => link.subjectId)
+}
+
 export function listRunChanges(tenantId: string, runId: string) {
   return repository.listRunRepositoryChanges(tenantId, runId)
 }
@@ -581,6 +588,31 @@ export async function detail(
     scope.projectId,
     links
   )
+  const otherProjectIds = new Set(
+    relations
+      .map((relation) =>
+        relation.fromEntityId === entity.id
+          ? relation.toEntity.projectId
+          : relation.fromEntity.projectId
+      )
+      .filter((projectId) => projectId !== scope.projectId)
+  )
+  const tenantId = scope.tenantId
+  const otherProjects = new Map(
+    await Promise.all(
+      [...otherProjectIds].map(async (projectId) => {
+        const project = await projects.resolveProject(tenantId, projectId)
+        return [
+          projectId,
+          project
+            ? { id: project.id, key: project.key, name: project.name }
+            : null,
+        ] as const
+      })
+    )
+  )
+  if ([...otherProjects.values()].some((project) => project === null))
+    return { data: null, error: getError('projects/project-not-found') }
   return {
     data: {
       entity,
@@ -589,18 +621,26 @@ export async function detail(
         key: page.key,
         title: page.title,
       })),
-      relations: relations.map((relation) => ({
-        id: relation.id,
-        fromEntityId: relation.fromEntityId,
-        toEntityId: relation.toEntityId,
-        type: relation.type,
-        note: relation.note,
-        relatedEntity:
+      relations: relations.map((relation) => {
+        const relatedEntity =
           relation.fromEntityId === entity.id
             ? relation.toEntity
-            : relation.fromEntity,
-        createdAt: Number(relation.createdAt),
-      })),
+            : relation.fromEntity
+        return {
+          id: relation.id,
+          fromEntityId: relation.fromEntityId,
+          toEntityId: relation.toEntityId,
+          type: relation.type,
+          note: relation.note,
+          relatedEntity: {
+            id: relatedEntity.id,
+            key: relatedEntity.key,
+            name: relatedEntity.name,
+          },
+          otherProject: otherProjects.get(relatedEntity.projectId) ?? null,
+          createdAt: Number(relation.createdAt),
+        }
+      }),
       links: links.map((link) => ({
         ...link,
         // A link a person created is confirmed; one an agent recorded stays
@@ -800,9 +840,18 @@ export async function relate(
     scope.projectId,
     entityRef
   )
+  const targetScope =
+    input.toProject !== undefined
+      ? await resolveProject(organizationId, input.toProject)
+      : scope
+  if (targetScope.error || !targetScope.tenantId || !targetScope.projectId)
+    return {
+      data: null,
+      error: targetScope.error ?? getError('projects/project-not-found'),
+    }
   const to = await repository.getById(
-    scope.tenantId,
-    scope.projectId,
+    targetScope.tenantId,
+    targetScope.projectId,
     input.toEntityId
   )
   if (!from || !to || from.id === to.id)
@@ -820,6 +869,36 @@ export async function relate(
     data: { ...relation, createdAt: Number(relation.createdAt) },
     error: null,
   }
+}
+
+export async function removeRelation(
+  organizationId: string,
+  projectRef: string,
+  entityRef: string,
+  relationId: string
+) {
+  const scope = await resolveProject(organizationId, projectRef)
+  if (scope.error || !scope.tenantId || !scope.projectId)
+    return {
+      data: null,
+      error: scope.error ?? getError('projects/project-not-found'),
+    }
+  const from = await repository.getById(
+    scope.tenantId,
+    scope.projectId,
+    entityRef
+  )
+  if (!from)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const result = await repository.removeRelation(
+    scope.tenantId,
+    scope.projectId,
+    from.id,
+    relationId
+  )
+  if (result.count === 0)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  return { data: { id: relationId }, error: null }
 }
 
 export async function addBinding(

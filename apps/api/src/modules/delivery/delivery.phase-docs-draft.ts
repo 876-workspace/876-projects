@@ -1,11 +1,16 @@
 import { checkUnits } from '../docs/index.js'
 import * as drafts from './delivery.phase-docs-draft.repository.js'
 import { resolvePhase } from '../plans/index.js'
+import { extractSections, findTemplate } from '@876/projects/guidance'
 
 export const DOCS_DRAFT_MAX_REPORTS = 5
 export const DOCS_DRAFT_MAX_PATHS = 30
 export const DOCS_DRAFT_MAX_DECISIONS = 20
 const MAX_TEXT = 400
+export const DOCS_DRAFT_MAX_MARKDOWN = 16000
+const WALKTHROUGH_MAX_TEXT = 4000
+const WALKTHROUGH_CUT = '(cut; read the full report)'
+const WALKTHROUGH_MORE = '(more reports; read them with execution_reports_list)'
 
 export type DocsDraftPageSuggestions = {
   covered: {
@@ -30,6 +35,7 @@ export type PhaseDocsDraftInput = {
     decisionMarkdown: string
   }[]
   reports: string[]
+  walkthroughs: { title: string; bodyMarkdown: string }[]
   paths: string[]
   pages: DocsDraftPageSuggestions
 }
@@ -41,6 +47,10 @@ function oneLine(text: string, max = MAX_TEXT): string {
 
 /** Pure renderer: bounded markdown from records the server already holds. */
 export function renderPhaseDocsDraft(input: PhaseDocsDraftInput): string {
+  return renderDraft(input).markdown
+}
+
+function renderDraft(input: PhaseDocsDraftInput): { markdown: string; truncated: boolean } {
   const { phase } = input
   const lines = [
     `# Phase ${phase.number}: ${oneLine(phase.title, 200)}`,
@@ -91,7 +101,43 @@ export function renderPhaseDocsDraft(input: PhaseDocsDraftInput): string {
         `- [${req.tier}] ${oneLine(req.label, 100)} → ${req.suggestedUnitKey} (${req.paths.slice(0, 5).join(', ')})`
       )
   }
-  return lines.join('\n')
+  const markdown = lines.join('\n').slice(0, DOCS_DRAFT_MAX_MARKDOWN)
+  const section = findTemplate('report-implementation')!.sections.find(
+    (section) => section.key === 'walkthrough'
+  )!
+  const walkthroughs = input.walkthroughs.flatMap((report) => {
+    const text = extractSections(report.bodyMarkdown, [
+      section.heading,
+      ...section.synonyms,
+    ]).find((section) => section.text)?.text
+    if (!text) return []
+    const bounded =
+      text.length <= WALKTHROUGH_MAX_TEXT
+        ? text
+        : `${text
+            .slice(0, WALKTHROUGH_MAX_TEXT - WALKTHROUGH_CUT.length - 1)
+            .split('\n')
+            .slice(0, -1)
+            .join('\n')}\n${WALKTHROUGH_CUT}`
+    return [`### ${oneLine(report.title, 200)}\n${bounded}`]
+  })
+  if (!walkthroughs.length) return { markdown, truncated: false }
+  const parts = ['## How it works now']
+  const available = DOCS_DRAFT_MAX_MARKDOWN - markdown.length - 2
+  let truncated = false
+  for (const walkthrough of walkthroughs) {
+    if (
+      [...parts, walkthrough, WALKTHROUGH_MORE].join('\n\n').length > available
+    ) {
+      parts.push(WALKTHROUGH_MORE)
+      truncated = true
+      break
+    }
+    parts.push(walkthrough)
+  }
+  const part = parts.join('\n\n')
+  if (part.length > available) return { markdown, truncated: true }
+  return { markdown: markdown.replace('## Changed paths', `${part}\n\n## Changed paths`), truncated }
 }
 
 export async function buildPhaseDocsDraft(
@@ -150,7 +196,7 @@ export async function buildPhaseDocsDraft(
           })),
       }
   }
-  const markdown = renderPhaseDocsDraft({
+  const input: PhaseDocsDraftInput = {
     phase,
     issues,
     decisions: decisions.map((d) => ({
@@ -159,14 +205,26 @@ export async function buildPhaseDocsDraft(
       decisionMarkdown: d.decisionMarkdown,
     })),
     reports: executions.map((e) => e.reportSummary ?? '').filter(Boolean),
+    walkthroughs: [],
     paths,
     pages,
-  })
+  }
+  let batch = executions
+  let rendered: ReturnType<typeof renderDraft>
+  while (true) {
+    input.walkthroughs.push(...batch.flatMap((execution) => execution.reports.map((report) => ({
+      title: execution.brief?.title ?? execution.sessionTitle ?? execution.id,
+      bodyMarkdown: report.bodyMarkdown,
+    }))))
+    rendered = renderDraft(input)
+    if (rendered.truncated || batch.length < DOCS_DRAFT_MAX_REPORTS) break
+    batch = await drafts.listCompletedExecutions(tenantId, phase.id, DOCS_DRAFT_MAX_REPORTS, batch.at(-1)!.id)
+  }
   return {
     data: {
       object: 'projects.phase-docs-draft' as const,
       phaseId: phase.id,
-      markdown,
+      markdown: rendered.markdown,
     },
     error: null,
   }

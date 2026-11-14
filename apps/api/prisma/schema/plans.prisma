@@ -23,11 +23,33 @@ model Plan {
   phases       PlanPhase[]
   decisions    Decision[]
   coordinators PlanCoordinator[]
+  documents    PlanDocument[]
 
   @@unique([projectId, key])
   @@index([tenantId, projectId])
   @@index([tenantId, projectId, kind, status])
   @@map("projects_plans")
+}
+
+model PlanDocument {
+  id          String @id
+  tenantId    String @map("tenant_id")
+  planId      String @map("plan_id")
+  kind        String
+  path        String
+  title       String
+  body        String
+  contentHash String @map("content_hash")
+  byteSize    Int    @map("byte_size")
+  createdAt   BigInt @map("created_at")
+  updatedAt   BigInt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, path])
+  @@index([tenantId, planId, kind])
+  @@map("projects_plan_documents")
 }
 
 model PlanRevision {

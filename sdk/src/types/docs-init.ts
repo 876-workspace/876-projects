@@ -15,6 +15,19 @@ export const docsInitInputSchema = z.strictObject({
         manifest: z.string().min(1).max(1024).optional(),
         models: nameList.optional(),
         routes: nameList.optional(),
+        modules: z
+          .array(
+            z.strictObject({
+              key: z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/),
+              label: z.string().trim().min(1).max(160),
+              description: z.string().trim().max(600).optional(),
+            })
+          )
+          .max(100)
+          .optional()
+          .describe(
+            'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.'
+          ),
       })
     )
     .max(200)
@@ -33,13 +46,13 @@ export const docsInitResultSchema = z.strictObject({
         created: z.boolean(),
       })
     )
-    .max(200),
+    .max(DOCS_INIT_MAX_STUBS),
   stubs: z
     .array(z.strictObject({ unitKey: z.string(), created: z.boolean() }))
     .max(DOCS_INIT_MAX_STUBS),
   skipped: z
     .array(z.strictObject({ container: z.string(), reason: z.string() }))
-    .max(200),
+    .max(1000),
   dryRun: z.boolean(),
 })
 export type DocsInitInput = z.input<typeof docsInitInputSchema>

@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   history: vi.fn(),
   executionRetrieve: vi.fn(),
   labels: vi.fn(),
+  documents: vi.fn(() => null),
   notFound: vi.fn(() => {
     throw new Error('not-found')
   }),
@@ -32,6 +33,9 @@ vi.mock('@/features/projects/member-labels', () => ({
   loadMemberLabels: mocks.labels,
 }))
 vi.mock('./plan-lineage-data.js', () => ({ PlanLineageData: () => null }))
+vi.mock('./plan-documents-data.js', () => ({
+  PlanDocumentsData: mocks.documents,
+}))
 
 vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
@@ -268,6 +272,10 @@ describe('PlanData reader', () => {
     )
     expect(container.querySelector('.rd-reader')).not.toBeNull()
     expect(screen.getByText('Rich heading')).toBeInTheDocument()
+    expect(mocks.documents).toHaveBeenCalledWith(
+      { orgId: 'org_1', projectId: 'prj_1', planId: 'plan_1' },
+      undefined
+    )
   })
 
   it('falls back to Markdown when stored rich content is invalid', async () => {

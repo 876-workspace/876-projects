@@ -4,6 +4,7 @@ import type {
   SoftwareEntityKind,
   SoftwareProfile,
 } from '@876/projects/contracts'
+import { DOCS_UNIT_ENTITY_SHAPE } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { ownerEntitiesForPaths } from './docs.requirements.repository.js'
@@ -12,26 +13,9 @@ import { ownerEntitiesForPaths } from './docs.requirements.repository.js'
 export function entityShapeForUnit(kind: DocsUnitKind): {
   kind: SoftwareEntityKind
   profile: SoftwareProfile
-} {
-  switch (kind) {
-    case 'feature':
-      return { kind: 'feature', profile: 'product-feature' }
-    case 'workflow':
-      return { kind: 'workflow', profile: 'workflow' }
-    case 'business-rule':
-      return { kind: 'module', profile: 'business-rule' }
-    case 'integration':
-      return { kind: 'integration', profile: 'generic' }
-    case 'sdk-resource':
-    case 'sdk-method':
-      return { kind: 'module', profile: 'sdk-library' }
-    case 'endpoint':
-      return { kind: 'api-resource', profile: 'http-api' }
-    case 'data-model':
-      return { kind: 'data-model', profile: 'data-model' }
-    default:
-      return { kind: 'module', profile: 'generic' }
-  }
+} | null {
+  const mapping = DOCS_UNIT_ENTITY_SHAPE[kind]
+  return 'creates' in mapping ? mapping.creates : null
 }
 
 /** Longest-prefix profile container for a unit key identity, else its directory. */
@@ -41,9 +25,11 @@ export function unitContainerPath(
 ): string {
   return (
     profile?.containers
-      .filter((c) => identity.startsWith(c.path + '/'))
+      .filter((c) => c.path === '.' || identity.startsWith(c.path + '/'))
       .sort((a, b) => b.path.length - a.path.length)[0]?.path ??
-    identity.slice(0, identity.lastIndexOf('/'))
+    (identity.includes('/')
+      ? identity.slice(0, identity.lastIndexOf('/'))
+      : '.')
   )
 }
 
@@ -67,8 +53,9 @@ export async function resolveUnitEntity(
       sources: readonly { path: string }[]
     }
     profile: DocsProjectProfile | null
+    resourceEntityId?: string
   }
-): Promise<{ id: string; owned: boolean }> {
+): Promise<{ id: string; owned: boolean } | null> {
   const { tenantId, projectId, unit } = input
   const identity = unit.unitKey.slice(unit.kind.length + 1)
   const container = unitContainerPath(identity, input.profile)
@@ -82,7 +69,33 @@ export async function resolveUnitEntity(
   const owned = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
   if (owned) return { id: owned, owned: true }
   const parentEntityId = owners.find((o) => o.path === container)?.entityId
-  const shape = entityShapeForUnit(unit.kind)
+  const mapping = DOCS_UNIT_ENTITY_SHAPE[unit.kind]
+  const containerType = input.profile?.containers.find(
+    (c) => c.path === container
+  )?.type
+  if (
+    'attachesTo' in mapping ||
+    (mapping.onlyIn &&
+      (!containerType || !mapping.onlyIn.includes(containerType)))
+  ) {
+    if ('attachesTo' in mapping && mapping.attachesTo === 'sdk-resource') {
+      if (input.resourceEntityId)
+        return { id: input.resourceEntityId, owned: true }
+      const dot = identity.lastIndexOf('.')
+      if (dot < 0) return null
+      const resource = await tx.docsPage.findFirst({
+        where: {
+          tenantId,
+          projectId,
+          unitKey: `sdk-resource:${identity.slice(0, dot)}`,
+        },
+        select: { entityId: true },
+      })
+      return resource?.entityId ? { id: resource.entityId, owned: true } : null
+    }
+    return parentEntityId ? { id: parentEntityId, owned: true } : null
+  }
+  const shape = mapping.creates
   const now = BigInt(input.now)
   const entity = await tx.softwareEntity.upsert({
     where: {

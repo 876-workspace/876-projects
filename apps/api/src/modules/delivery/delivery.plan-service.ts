@@ -1,5 +1,6 @@
 import { getError } from '../../http/errors.js'
 import { briefCapabilities } from './delivery.brief-policy.js'
+import { checkPlanningCompleteness } from '../plans/plans.service.js'
 import { generateId } from '../../platform/ids.js'
 import {
   nowUnixSeconds,
@@ -55,6 +56,7 @@ function now() {
 
 export type BriefWithWarnings = SerializedBrief & {
   warnings: ScopeOverlapWarning[]
+  missingSections?: string[]
 }
 
 /**
@@ -426,7 +428,8 @@ export async function assertBriefParent(
 export async function createBrief(
   organizationId: string,
   runId: string,
-  body: CreateBriefBody
+  body: CreateBriefBody,
+  folderContext?: { isIndex: boolean }
 ): Promise<ServiceResult<BriefWithWarnings>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -510,6 +513,19 @@ export async function createBrief(
     )
     if (parentError !== null) return { data: null, error: parentError }
   }
+  const completeness = await checkPlanningCompleteness(
+    organizationId,
+    run.data.projectId,
+    async () => [
+      {
+        document: body.key,
+        templateKey: body.size === 'small' ? 'brief-small' : 'brief',
+        body: body.bodyMarkdown,
+        ...(folderContext?.isIndex ? { only: ['goal', 'scope'] } : {}),
+      },
+    ]
+  )
+  if (completeness.error) return completeness
   const row = await repository.createBrief({
     kind: body.kind ?? 'implementation',
     id: generateId('brief'),
@@ -585,7 +601,16 @@ export async function createBrief(
   const updatedRow = snapshot
     ? await repository.updateBrief(row.id, { snapshot, updatedAt: timestamp })
     : row
-  return { data: { ...serializeBrief(updatedRow), warnings }, error: null }
+  return {
+    data: {
+      ...serializeBrief(updatedRow),
+      warnings,
+      ...(completeness.data.length
+        ? { missingSections: completeness.data[0].missingSections }
+        : {}),
+    },
+    error: null,
+  }
 }
 
 export async function retrieveBrief(
@@ -608,7 +633,8 @@ export async function retrieveBrief(
 export async function updateBrief(
   organizationId: string,
   briefId: string,
-  body: UpdateBriefBody
+  body: UpdateBriefBody,
+  folderContext?: { isIndex: boolean }
 ): Promise<ServiceResult<BriefWithWarnings>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -684,6 +710,28 @@ export async function updateBrief(
     const step = await resolveBriefStep(tenantId, run.data.id, body.stepId)
     if (step.error !== null) return step
   }
+  const completeness = await checkPlanningCompleteness(
+    organizationId,
+    run.data.projectId,
+    async () => {
+      const siblings = await repository.listBriefsByRun(tenantId, run.data.id)
+      const isIndex =
+        folderContext?.isIndex ||
+        siblings.some((brief) => brief.parentBriefId === existing.id)
+      return [
+        {
+          document: existing.key,
+          templateKey:
+            (body.size !== undefined ? body.size : existing.size) === 'small'
+              ? 'brief-small'
+              : 'brief',
+          body: body.bodyMarkdown ?? existing.bodyMarkdown,
+          ...(isIndex ? { only: ['goal', 'scope'] } : {}),
+        },
+      ]
+    }
+  )
+  if (completeness.error) return completeness
   const row = await repository.updateBrief(existing.id, {
     ...(body.kind !== undefined ? { kind: body.kind } : {}),
     ...(body.title !== undefined ? { title: body.title } : {}),
@@ -777,7 +825,16 @@ export async function updateBrief(
       })
     }
   }
-  return { data: { ...serializeBrief(finalRow), warnings }, error: null }
+  return {
+    data: {
+      ...serializeBrief(finalRow),
+      warnings,
+      ...(completeness.data.length
+        ? { missingSections: completeness.data[0].missingSections }
+        : {}),
+    },
+    error: null,
+  }
 }
 
 export async function deleteBrief(

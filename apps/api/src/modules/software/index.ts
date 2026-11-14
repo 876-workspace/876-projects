@@ -18,6 +18,7 @@ export {
   invalidateObservedBranchChanges,
   linkBindingToEntity,
   listEntities,
+  listEntityRunIds,
   listRunChanges,
   recordObservedRunChange,
   lockRunForReconcile,

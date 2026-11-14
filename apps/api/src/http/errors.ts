@@ -2,6 +2,15 @@ import type { HttpStatusCode } from '@876/projects/shared/core/index'
 import type { CompletionBlocker } from '@876/projects/contracts'
 
 export const PROJECTS_ERRORS = {
+  'projects/planning-incomplete': {
+    message: 'The plan or brief is missing required sections.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/docs-unit-owner-not-found': {
+    message:
+      "No Software Entity owns this page's source paths. Run docs_init for the repository, or create the owning entity with software_entity_upsert, then publish again.",
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/client-outdated': {
     message:
       'This client is older than the Projects API supports. Update it and restart the harness.',

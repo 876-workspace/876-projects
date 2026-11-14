@@ -159,6 +159,16 @@ export const docsCheckUnitsResultSchema = z.object({
     .default([]),
 })
 export const docsWriteUnitsResultSchema = z.object({
+  errors: z
+    .array(
+      z.object({
+        unitKey: z.string(),
+        code: z.string(),
+        message: z.string(),
+        httpStatus: z.number(),
+      })
+    )
+    .default([]),
   published: z.array(
     z.object({
       unitKey: z.string(),

@@ -1,4 +1,5 @@
 import { parse as parseYaml } from 'yaml'
+import type { PlanDocumentKind } from './plans.js'
 import {
   mapReviewVerdict,
   parseOrchestratorReviews,
@@ -16,6 +17,19 @@ export {
 }
 
 export type FolderFile = { path: string; content: string }
+export type ParsedDocument = FolderFile & {
+  kind: PlanDocumentKind
+  title: string
+}
+
+export function planDocumentKindForPath(path: string): PlanDocumentKind {
+  if (path === 'runbook.md') return 'runbook'
+  if (path.startsWith('guidance/')) return 'guidance'
+  if (path.startsWith('research/')) return 'research'
+  if (path.startsWith('verification/')) return 'verification'
+  if (path.startsWith('references/')) return 'reference'
+  return 'other'
+}
 
 export type ParsedBrief = {
   path: string
@@ -74,7 +88,8 @@ export type ParsedFolder = {
   briefs: ParsedBrief[]
   decisions: ParsedDecision[]
   reports: ParsedReport[]
-  attachments: FolderFile[]
+  documents: ParsedDocument[]
+  skippedTools: number
   manifest: unknown | null
   problems: { path: string; message: string }[]
 }
@@ -188,7 +203,8 @@ export function parsePlanningFolder(
   const rawBriefs: RawBrief[] = []
   const decisions: ParsedDecision[] = []
   const reports: ParsedReport[] = []
-  const attachments: FolderFile[] = []
+  const documents: ParsedDocument[] = []
+  let skippedTools = 0
   const problems: ParsedFolder['problems'] = []
 
   for (const file of files) {
@@ -196,6 +212,7 @@ export function parsePlanningFolder(
 
     // tools/ is ignored
     if (normPath.startsWith('tools/') || normPath === 'tools') {
+      skippedTools++
       continue
     }
 
@@ -418,8 +435,14 @@ export function parsePlanningFolder(
       continue
     }
 
-    // Attachments: any other folder, and any other top-level file
-    attachments.push({ path: normPath, content: file.content })
+    const heading = file.content.match(/^#{1,6}\s+(.+?)\s*#*\s*$/m)
+    const name = normPath.split('/').pop() ?? normPath
+    documents.push({
+      path: normPath,
+      content: file.content,
+      kind: planDocumentKindForPath(normPath),
+      title: heading?.[1].trim() || name.replace(/\.[^.]+$/, ''),
+    })
   }
 
   // Resolve parentKey for briefs
@@ -475,14 +498,15 @@ export function parsePlanningFolder(
 
   decisions.sort((a, b) => a.number - b.number)
   reports.sort((a, b) => a.briefKey.localeCompare(b.briefKey))
-  attachments.sort((a, b) => a.path.localeCompare(b.path))
+  documents.sort((a, b) => a.path.localeCompare(b.path))
 
   return {
     plan,
     briefs,
     decisions,
     reports,
-    attachments,
+    documents,
+    skippedTools,
     manifest,
     problems,
   }
@@ -505,13 +529,31 @@ export function planFolderName(files: readonly FolderFile[]): string {
 export function formatPlanImportSummary(
   folder: string,
   items: readonly { path: string; action: string; reason?: string }[],
-  problems: readonly { path: string; message: string }[] = []
+  problems: readonly { path: string; message: string }[] = [],
+  documentResult?: {
+    documents: {
+      created: number
+      updated: number
+      unchanged: number
+      notUploaded: readonly { path: string; reason: string }[]
+    }
+    skippedTools: number
+  }
 ): string {
   const count = (action: string) =>
     items.filter((item) => item.action === action).length
   const lines = [
     `Imported ${folder}: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('staged')} staged, ${count('conflict')} conflicts.`,
   ]
+  if (documentResult) {
+    const { documents, skippedTools } = documentResult
+    lines.push(
+      `Documents: ${documents.created} new, ${documents.updated} updated, ${documents.unchanged} unchanged.`
+    )
+    lines.push(`Skipped: ${skippedTools} files under tools/.`)
+    for (const entry of documents.notUploaded)
+      lines.push(`Not uploaded: ${entry.path}. ${entry.reason}`)
+  }
   for (const item of items) {
     if (item.action === 'conflict') {
       lines.push(`conflict: ${item.path}: ${item.reason ?? ''}`)

@@ -266,6 +266,51 @@ describe('format', () => {
     )
   })
 
+  it('prints one exact block line per incomplete document and preserves the registered error', () => {
+    const error = {
+      code: 'projects/planning-incomplete',
+      message: 'The plan or brief is missing required sections.',
+      details: {
+        documents: [
+          {
+            document: 'plan.md',
+            missingSections: ['Current evidence', 'Resume guide'],
+          },
+          { document: 'briefs/01-work.md', missingSections: ['Scope'] },
+        ],
+      },
+    }
+    const result = toolError(error)
+    expect(result.isError).toBe(true)
+    expect(result.structuredContent).toEqual({ error })
+    expect(textOf(result)).toBe(
+      [
+        'Error [projects/planning-incomplete]: The plan or brief is missing required sections.',
+        'Missing sections in plan.md: Current evidence, Resume guide. Not saved. Add them and try again.',
+        'Missing sections in briefs/01-work.md: Scope. Not saved. Add them and try again.',
+      ].join('\n')
+    )
+  })
+
+  it.each([
+    undefined,
+    { documents: [{ document: 'plan.md', missingSections: 1 }] },
+  ])(
+    'keeps the error usable when completeness details are invalid: %j',
+    (details) => {
+      const error = {
+        code: 'projects/planning-incomplete',
+        message: 'The plan or brief is missing required sections.',
+        details,
+      }
+      const result = toolError(error)
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(
+        'Error [projects/planning-incomplete]: The plan or brief is missing required sections.'
+      )
+    }
+  )
+
   it('preserves a field-specific hierarchy error', () => {
     const result = toolError({
       code: 'projects/issue-parent-type-invalid',

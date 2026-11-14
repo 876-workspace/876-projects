@@ -31,6 +31,15 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('eight76 agent run')
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('predecessorBriefId')
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('successor Brief')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'guidance_get("projects/planning-folder")'
+    )
+    expect(
+      systemGuidanceSeed.some(
+        (entry) => entry.artifact.slug === 'projects/planning-folder'
+      )
+    ).toBe(true)
+    expect(workflow).toContain('guidance_get("projects/planning-folder")')
 
     expect(workflow).toContain('delegate')
     expect(workflow).toContain('docs_check')
@@ -46,6 +55,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain(`(v${VOCABULARY_VERSION})`)
     expect(composed).toContain('**Goal:**')
     expect(composed).toContain('## Progressive software understanding')
+    expect(composed).toContain('Break software down with five questions')
     expect(composed).toContain(
       'A Software Feature describes lasting application capability'
     )

@@ -1,11 +1,11 @@
 import type {
-  SoftwareEntityKind,
-  SoftwareProfile,
+  DocsProjectType,
   SoftwareSeedInput,
   SoftwareSeedRoot,
 } from '@876/projects/contracts'
 import {
   normalizeRepositoryPath,
+  SOFTWARE_CONTAINER_SHAPE,
   softwareSeedResultSchema,
 } from '@876/projects/contracts'
 
@@ -28,15 +28,15 @@ export type ServiceResult<T> =
  * source bindings. Never overwrites: re-running the same seed reports
  * existing entities, and agents confirm or rename through entity review.
  */
-const ROOT_DEFAULTS: Record<
+const ROOT_CONTAINER_TYPES: Record<
   SoftwareSeedRoot['rootKind'],
-  { kind: SoftwareEntityKind; profile: SoftwareProfile }
+  DocsProjectType
 > = {
-  app: { kind: 'service', profile: 'service-runtime' },
-  package: { kind: 'module', profile: 'generic' },
-  service: { kind: 'service', profile: 'service-runtime' },
-  api: { kind: 'subsystem', profile: 'http-api' },
-  sdk: { kind: 'module', profile: 'sdk-library' },
+  app: 'web-app',
+  package: 'library-sdk',
+  service: 'service-api',
+  api: 'service-api',
+  sdk: 'library-sdk',
 }
 
 const MAX_ROOT_DEPTH = 8
@@ -111,6 +111,19 @@ export async function seedStructuralMap(
     locator: string
     key: string
   }> = []
+  let applicationPath: string | undefined
+  if (input.application.path !== undefined) {
+    try {
+      applicationPath = normalizeRepositoryPath(input.application.path.trim())
+    } catch {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'application.path',
+        }),
+      }
+    }
+  }
   const seenPaths = new Set<string>()
   const seenKeys = new Map<string, string>()
   for (const root of input.roots) {
@@ -222,9 +235,21 @@ export async function seedStructuralMap(
 
   const created: ReturnType<typeof serializeEntity>[] = []
   const existing: ReturnType<typeof serializeEntity>[] = []
+  const skipped: { path: string; reason: string }[] = []
   let bindingsEnsured = 0
   for (const { root, locator, key } of prepared) {
-    const found = await repository.getByKey(tenant.id, project.id, key)
+    const shape = SOFTWARE_CONTAINER_SHAPE[ROOT_CONTAINER_TYPES[root.rootKind]]
+    if ('skip' in shape) {
+      skipped.push({ path: locator, reason: shape.skip })
+      continue
+    }
+    const isAnchor =
+      root.rootKind === 'app' &&
+      applicationPath !== undefined &&
+      locator === applicationPath
+    const found = isAnchor
+      ? application
+      : await repository.getByKey(tenant.id, project.id, key)
     const entity =
       found ??
       (await repository.create({
@@ -234,8 +259,8 @@ export async function seedStructuralMap(
         key,
         name: root.name,
         aliases: [],
-        kind: root.kind ?? ROOT_DEFAULTS[root.rootKind].kind,
-        profile: root.profile ?? ROOT_DEFAULTS[root.rootKind].profile,
+        kind: root.kind ?? shape.kind,
+        profile: root.profile ?? shape.profile,
         summary: `Structural seed of the ${root.rootKind} root ${locator}.`,
         lifecycle: 'active',
         docDepth: 'stub',
@@ -301,6 +326,7 @@ export async function seedStructuralMap(
     application: serializeEntity(application),
     created,
     existing,
+    skipped,
     bindingsEnsured,
   })
   if (!parsed.success)

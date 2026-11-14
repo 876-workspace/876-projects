@@ -14,6 +14,7 @@ import {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
+import { getError } from '../../http/errors.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
@@ -86,6 +87,13 @@ export async function writeBatch(
     trust: 'client-observed' as const,
     observedAt: now,
   }
+  const accepted: DocsWriteUnitsInput['units'] = []
+  const errors: Array<{
+    unitKey: string
+    code: string
+    message: string
+    httpStatus: number
+  }> = []
   const result = await publishBatch(
     organizationId,
     tenantId,
@@ -117,10 +125,54 @@ export async function writeBatch(
           ? docsProjectProfileSchema.parse(config.profile)
           : null
         const patches: DocsApplyPatchInput[] = []
-        for (const unit of input.units) {
+        const resourceEntities = new Map<string, string>()
+        // Resolve resources first so methods can refer to resources in this batch.
+        const orderedUnits = [...input.units].sort(
+          (a, b) =>
+            Number(b.kind === 'sdk-resource') -
+            Number(a.kind === 'sdk-resource')
+        )
+        for (const unit of orderedUnits) {
           const identity = unit.unitKey.slice(unit.kind.length + 1)
           const container = unitContainerPath(identity, profile)
           const containerKey = `module:${container}/index`
+          const page = await tx.docsPage.findFirst({
+            where: { tenantId, projectId, unitKey: unit.unitKey },
+            include: { sections: true },
+          })
+          const dot = identity.lastIndexOf('.')
+          const entity = page?.entityId
+            ? { id: page.entityId }
+            : await resolveUnitEntity(tx, {
+                tenantId,
+                projectId,
+                now,
+                entityKey: key(unit.unitKey),
+                unit,
+                profile,
+                resourceEntityId:
+                  dot < 0
+                    ? undefined
+                    : resourceEntities.get(identity.slice(0, dot)),
+              })
+          if (!entity) {
+            const error = getError('projects/docs-unit-owner-not-found')
+            errors.push({
+              unitKey: unit.unitKey,
+              code: error.code,
+              message: error.message,
+              httpStatus: error.httpStatus,
+            })
+            continue
+          }
+          if (page && !page.entityId)
+            await tx.docsPage.update({
+              where: { id: page.id },
+              data: { entityId: entity.id },
+            })
+          accepted.push(unit)
+          if (unit.kind === 'sdk-resource')
+            resourceEntities.set(identity, entity.id)
           let parent = await tx.docsPage.findFirst({
             where: { tenantId, projectId, unitKey: containerKey },
           })
@@ -142,22 +194,6 @@ export async function writeBatch(
                 updatedAt: BigInt(now),
               },
             })
-          const page = await tx.docsPage.findFirst({
-            where: { tenantId, projectId, unitKey: unit.unitKey },
-            include: { sections: true },
-          })
-          // Reference modes retain the software-entity binding invariant: link
-          // to the entity that owns the sources; create one only without an owner.
-          const entity = page
-            ? { id: page.entityId }
-            : await resolveUnitEntity(tx, {
-                tenantId,
-                projectId,
-                now,
-                entityKey: key(unit.unitKey),
-                unit,
-                profile,
-              })
           const sources = unit.sources.map(({ path, symbol, hash }) => ({
             sourceId: src.id,
             path,
@@ -229,7 +265,7 @@ export async function writeBatch(
       },
       finalize: async (tx) => {
         const published = []
-        for (const unit of input.units) {
+        for (const unit of accepted) {
           const target = await tx.docsPage.findFirstOrThrow({
             where: {
               tenantId,
@@ -254,7 +290,7 @@ export async function writeBatch(
             status: 'draft',
           })
         }
-        return { published, replayed: false }
+        return { published, errors, replayed: false }
       },
     }
   )

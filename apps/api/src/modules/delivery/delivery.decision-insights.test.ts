@@ -605,6 +605,31 @@ describe('delivery.decision-insights service (04d)', () => {
       ])
     })
 
+    it('reports a document reference left after its Plan and documents are deleted', async () => {
+      mocks.listProjectDecisionsWithReferences.mockResolvedValue([
+        {
+          ...mockDecision('dec_1', { number: 1 }),
+          references: [
+            mockRefRow('ref_doc', 'plan-document', 'pdoc_deleted', 'supports', {
+              decisionId: 'dec_1',
+            }),
+          ],
+        },
+      ])
+      mocks.targetExists.mockResolvedValue(false)
+      const result = await decisionChecks(organizationId, projectId)
+      expect(result.data).toContainEqual({
+        code: 'dangling-reference',
+        decisionId: 'dec_1',
+        detail: 'Links to a missing plan-document pdoc_deleted.',
+      })
+      expect(mocks.targetExists).toHaveBeenCalledWith(
+        tenantId,
+        'plan-document',
+        'pdoc_deleted'
+      )
+    })
+
     it('detects duplicate-source with exact detail string for each decision', async () => {
       const dec1 = {
         ...mockDecision('dec_1', {

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   DOCS_TEMPLATES,
   DOCS_UNIT_KINDS,
+  DOCS_UNIT_ENTITY_SHAPE,
+  DOCS_PROJECT_TYPES,
+  SOFTWARE_CONTAINER_SHAPE,
   compactDocsTemplate,
   docsUnitKey,
 } from './docs-templates.js'
@@ -9,6 +12,76 @@ import { DOCS_PAGE_MODES } from './types/docs.js'
 import { docsWriteUnitsInputSchema } from './types/docs-units.js'
 
 describe('documentation unit templates', () => {
+  it('describes endpoint permissions and record reach separately', () => {
+    const fields = DOCS_TEMPLATES.endpoint.fields
+    expect(fields).toContainEqual(
+      expect.objectContaining({ name: 'permissions', type: 'string[]' })
+    )
+    expect(fields).toContainEqual(
+      expect.objectContaining({ name: 'dataScope', type: 'string' })
+    )
+    expect(fields.some((field) => field.name === 'scopes')).toBe(false)
+  })
+  it.each([
+    [
+      'metric',
+      ['key', 'owner', 'category', 'unit', 'dataScope', 'definition', 'source'],
+    ],
+    [
+      'analytics-report',
+      [
+        'key',
+        'owner',
+        'category',
+        'dataScope',
+        'columns',
+        'filters',
+        'definition',
+        'source',
+      ],
+    ],
+  ] as const)(
+    'defines the %s reference contract without creating an entity',
+    (kind, names) => {
+      expect(DOCS_TEMPLATES[kind].mode).toBe('reference')
+      expect(DOCS_TEMPLATES[kind].fields.map((field) => field.name)).toEqual(
+        names
+      )
+      expect(DOCS_UNIT_ENTITY_SHAPE[kind]).toEqual({ attachesTo: 'owner' })
+      expect(docsUnitKey(kind, 'apps/api', 'billing.sales')).toBe(
+        `${kind}:apps/api/billing.sales`
+      )
+      expect(
+        docsWriteUnitsInputSchema.safeParse({
+          batchId: 'statistics',
+          units: [
+            {
+              unitKey: `${kind}:apps/api/billing.sales`,
+              kind,
+              title: 'Sales',
+              summary: 'Sales',
+              fields: {},
+              sections: [{ heading: 'Definition', markdown: 'Sales' }],
+              sources: [{ path: 'apps/api/src/metrics/sales.ts' }],
+              confidence: 'observed',
+            },
+          ],
+        }).success
+      ).toBe(true)
+    }
+  )
+  it('maps every page and container to its software entity behavior', () => {
+    expect(Object.keys(DOCS_UNIT_ENTITY_SHAPE).sort()).toEqual(
+      [...DOCS_UNIT_KINDS].sort()
+    )
+    expect(DOCS_UNIT_ENTITY_SHAPE.job).toEqual({
+      creates: { kind: 'worker', profile: 'worker-job' },
+    })
+    expect(DOCS_UNIT_ENTITY_SHAPE.config).toEqual({ attachesTo: 'owner' })
+    expect(Object.keys(SOFTWARE_CONTAINER_SHAPE).sort()).toEqual(
+      [...DOCS_PROJECT_TYPES].sort()
+    )
+  })
   it.each(DOCS_UNIT_KINDS)(
     '%s has concrete fields, sections and a compact prompt',
     (kind) => {

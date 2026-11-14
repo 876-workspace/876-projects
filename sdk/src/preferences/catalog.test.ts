@@ -2,6 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { PREFERENCE_CATALOG, modelSelectorSchema } from './catalog.js'
 
 describe('PREFERENCE_CATALOG', () => {
+  it('keeps completeness checking opt-in at organization, team and project scopes', () => {
+    const definition = PREFERENCE_CATALOG.find(
+      (d) => d.key === 'planning.completenessCheck'
+    )!
+    expect(definition.default).toBe('off')
+    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
+    expect(definition.enforced).toBe(true)
+    expect(definition.agentVisible).toBe(true)
+    for (const value of ['off', 'warn', 'block'])
+      expect(definition.schema.safeParse(value).success).toBe(true)
+    expect(definition.schema.safeParse('on').success).toBe(false)
+  })
+  it('writes plans into the repository during work by default', () => {
+    const definition = PREFERENCE_CATALOG.find(
+      (d) => d.key === 'planning.repoStorage'
+    )!
+    expect(definition.default).toBe('during-work')
+  })
   it('keys are unique', () => {
     const keys = PREFERENCE_CATALOG.map((d) => d.key)
     const unique = new Set(keys)
@@ -34,6 +52,7 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('keys equal the exact ordered list', () => {
     const expected = [
+      'planning.completenessCheck',
       'planning.repoStorage',
       'planning.repoFolder',
       'planning.recordsIn876',

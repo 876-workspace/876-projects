@@ -5,6 +5,9 @@ const mocks = vi.hoisted(() => ({
   retrieveDecision: vi.fn(),
   retrieveDecisionByNumber: vi.fn(),
   findPlanByKey: vi.fn(),
+  resolvePlanById: vi.fn(),
+  retrievePlan: vi.fn(),
+  findPlanDocumentReference: vi.fn(),
   targetExists: vi.fn(),
   upsertDecisionReference: vi.fn(),
   deleteDecisionReferences: vi.fn(),
@@ -20,6 +23,8 @@ vi.mock('../docs/index.js', () => ({
 }))
 vi.mock('../plans/index.js', () => ({
   findPlanByKey: mocks.findPlanByKey,
+  resolvePlanById: mocks.resolvePlanById,
+  retrievePlan: mocks.retrievePlan,
 }))
 
 vi.mock('./delivery.service.js', () => ({
@@ -30,6 +35,7 @@ vi.mock('./delivery.repository.js', () => ({
   retrieveDecision: mocks.retrieveDecision,
   retrieveDecisionByNumber: mocks.retrieveDecisionByNumber,
   targetExists: mocks.targetExists,
+  findPlanDocumentReference: mocks.findPlanDocumentReference,
   upsertDecisionReference: mocks.upsertDecisionReference,
   deleteDecisionReferences: mocks.deleteDecisionReferences,
   listDecisionReferences: mocks.listDecisionReferences,
@@ -157,6 +163,145 @@ describe('delivery.decision-references service (04c)', () => {
       createdByExecutionId: null,
     })
   })
+
+  it('adds and lists a document support with a label and Plan, without a body', async () => {
+    const ref = mockRefRow('ref_doc', {
+      targetType: 'plan-document',
+      targetId: 'pdoc_1',
+      relation: 'supports',
+    })
+    mocks.listDecisionReferences.mockResolvedValue([ref])
+    mocks.findPlanDocumentReference.mockResolvedValue({
+      id: 'pdoc_1',
+      planId: 'plan_1',
+      title: 'Research',
+      path: 'research/a.md',
+      body: 'private body',
+    })
+    mocks.resolvePlanById.mockResolvedValue({ id: 'plan_1', projectId })
+    mocks.retrievePlan.mockResolvedValue({ data: {}, error: null })
+    const result = await updateDecisionReferences(
+      organizationId,
+      'dec_1',
+      {
+        add: [
+          {
+            targetType: 'plan-document',
+            targetId: 'pdoc_1',
+            relation: 'supports',
+          },
+        ],
+      },
+      { userId: 'usr_1', executionId: null }
+    )
+    expect(result.error).toBeNull()
+    expect(mocks.targetExists).toHaveBeenCalledWith(
+      tenantId,
+      'plan-document',
+      'pdoc_1'
+    )
+    expect(result.data?.references[0]).toMatchObject({
+      label: 'Research (research/a.md)',
+      planId: 'plan_1',
+    })
+    expect(JSON.stringify(result)).not.toContain('private body')
+    mocks.listReferencesToTarget.mockResolvedValue([ref])
+    expect(
+      (
+        await listForTarget(organizationId, {
+          targetType: 'plan-document',
+          targetId: 'pdoc_1',
+        })
+      ).data
+    ).toHaveLength(1)
+    expect(
+      (
+        await listForTarget(organizationId, {
+          targetType: 'plan-document',
+          targetId: 'pdoc_1',
+        })
+      ).data?.[0].reference
+    ).toMatchObject({ label: 'Research (research/a.md)', planId: 'plan_1' })
+  })
+
+  it.each(['governs', 'implements', 'documents', 'conflicts-with'] as const)(
+    'rejects document relation %s',
+    async (relation) => {
+      const result = await updateDecisionReferences(
+        organizationId,
+        'dec_1',
+        {
+          add: [{ targetType: 'plan-document', targetId: 'pdoc_1', relation }],
+        },
+        { userId: null, executionId: null }
+      )
+      expect(result.error?.code).toBe('projects/decision-reference-invalid')
+      expect(mocks.upsertDecisionReference).not.toHaveBeenCalled()
+    }
+  )
+
+  it('rejects a document outside the tenant as missing', async () => {
+    mocks.targetExists.mockResolvedValue(false)
+    const result = await updateDecisionReferences(
+      organizationId,
+      'dec_1',
+      {
+        add: [
+          {
+            targetType: 'plan-document',
+            targetId: 'pdoc_other',
+            relation: 'supports',
+          },
+        ],
+      },
+      { userId: null, executionId: null }
+    )
+    expect(result.error?.code).toBe('projects/decision-reference-invalid')
+    expect(mocks.targetExists).toHaveBeenCalledWith(
+      tenantId,
+      'plan-document',
+      'pdoc_other'
+    )
+    expect(mocks.upsertDecisionReference).not.toHaveBeenCalled()
+  })
+
+  it.each([false, true])(
+    'redacts unreadable Plan document labels (module access %s)',
+    async (canReadPlans) => {
+      mocks.listDecisionReferences.mockResolvedValue([
+        mockRefRow('ref_doc', {
+          targetType: 'plan-document',
+          targetId: 'pdoc_1',
+          relation: 'supports',
+        }),
+      ])
+      mocks.findPlanDocumentReference.mockResolvedValue({
+        id: 'pdoc_1',
+        planId: 'plan_secret',
+        title: 'Secret research',
+        path: 'research/secret.md',
+      })
+      mocks.resolvePlanById.mockResolvedValue({ id: 'plan_secret', projectId })
+      mocks.retrievePlan.mockResolvedValue({
+        data: null,
+        error: { code: 'projects/forbidden' },
+      })
+      const result = await listForDecision(organizationId, 'dec_1', {
+        canReadPlans,
+      })
+      expect(result.data?.references[0].label).toBe(
+        'A document of a plan you cannot open'
+      )
+      expect(result.data?.references[0].planId).toBeUndefined()
+      const json = JSON.stringify(result)
+      for (const secret of [
+        'Secret research',
+        'research/secret.md',
+        'plan_secret',
+      ])
+        expect(json).not.toContain(secret)
+    }
+  )
 
   it('add conflicts-with to an Issue returns projects/decision-reference-invalid', async () => {
     const result = await updateDecisionReferences(

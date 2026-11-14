@@ -51,9 +51,7 @@ export async function storeSnapshot(
   input: DocsCollectorSnapshot
 ) {
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${projectId + input.sourceId + input.collectorKey + input.sourcePath}))`
-    )
+    const previous = await snapshotForRefresh(tenantId, projectId, input, tx)
     const where = {
       tenantId_projectId_sourceId_collectorKey_sourcePath: {
         tenantId,
@@ -63,13 +61,20 @@ export async function storeSnapshot(
         sourcePath: input.sourcePath,
       },
     }
-    const previous = await tx.docsCollectorSnapshot.findUnique({ where })
     if (
       previous &&
       (previous.collectedAt > BigInt(input.collectedAt) ||
         (previous.collectedAt === BigInt(input.collectedAt) &&
           (previous.fingerprint !== input.fingerprint ||
             previous.observedRevision !== input.observedRevision)))
+    )
+      return previous
+    if (
+      previous &&
+      previous.fingerprint === input.fingerprint &&
+      previous.observedRevision === input.observedRevision &&
+      previous.collectorVersion === input.collectorVersion &&
+      previous.collectedAt === BigInt(input.collectedAt)
     )
       return previous
     let history: Prisma.InputJsonValue = []
@@ -114,6 +119,29 @@ export async function storeSnapshot(
       },
       update: data,
     })
+  })
+}
+
+/** Keep this canonical source stable until the generated pages commit. */
+export async function snapshotForRefresh(
+  tenantId: string,
+  projectId: string,
+  input: DocsCollectorSnapshot,
+  tx: Prisma.TransactionClient
+) {
+  await tx.$executeRaw(
+    Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${projectId + input.sourceId + input.collectorKey + input.sourcePath}))`
+  )
+  return tx.docsCollectorSnapshot.findUnique({
+    where: {
+      tenantId_projectId_sourceId_collectorKey_sourcePath: {
+        tenantId,
+        projectId,
+        sourceId: input.sourceId,
+        collectorKey: input.collectorKey,
+        sourcePath: input.sourcePath,
+      },
+    },
   })
 }
 

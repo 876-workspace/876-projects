@@ -13,10 +13,62 @@ import {
   planFeedbackSchema,
   planningCapabilities,
   normalizePlanTitle,
+  PLAN_DOCUMENT_KINDS,
+  PLAN_DOCUMENT_MAX_BYTES,
+  PLAN_DOCUMENT_MAX_COUNT,
+  planDocumentSummarySchema,
+  planDocumentSchema,
 } from './plans.js'
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema.js'
 
 describe('planning contracts', () => {
+  it.each(['', '  \n  '])(
+    'accepts an empty Markdown body %j on create and update',
+    (body) => {
+      expect(planCreateSchema.parse({ title: 'Plan', body }).body).toBe('')
+      expect(planUpdateSchema.parse({ body }).body).toBe('')
+    }
+  )
+
+  it('keeps Markdown body size limits and rejects non-string bodies', () => {
+    for (const body of [null, 1, 'a'.repeat(100001)]) {
+      expect(planCreateSchema.safeParse({ title: 'Plan', body }).success).toBe(
+        false
+      )
+      expect(planUpdateSchema.safeParse({ body }).success).toBe(false)
+    }
+  })
+
+  it('validates plan document summaries and bodies', () => {
+    const summary = {
+      id: 'pdoc_1',
+      planId: 'wpg_1',
+      kind: 'runbook',
+      path: 'runbook.md',
+      title: 'Runbook',
+      byteSize: 4,
+      updatedAt: 1,
+    }
+    expect(PLAN_DOCUMENT_KINDS).toEqual([
+      'runbook',
+      'guidance',
+      'research',
+      'verification',
+      'reference',
+      'other',
+    ])
+    expect(PLAN_DOCUMENT_MAX_BYTES).toBe(524288)
+    expect(PLAN_DOCUMENT_MAX_COUNT).toBe(200)
+    expect(planDocumentSummarySchema.parse(summary)).toEqual(summary)
+    expect(planDocumentSchema.parse({ ...summary, body: 'test' }).body).toBe(
+      'test'
+    )
+    expect(planDocumentSchema.safeParse(summary).success).toBe(false)
+    expect(
+      planDocumentSummarySchema.safeParse({ ...summary, kind: 'unknown' })
+        .success
+    ).toBe(false)
+  })
   it('keeps exhibit discovery compact', () => {
     expect(
       Buffer.byteLength(JSON.stringify(planningCapabilities.exhibits))

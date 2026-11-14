@@ -10,6 +10,30 @@ import { SOFTWARE_ENTITY_KINDS, SOFTWARE_PROFILES } from './types/software.js'
 import { issuePrioritySchema } from './types.js'
 import { exhibitCatalog } from './exhibits/catalog.js'
 
+export const PLAN_DOCUMENT_KINDS = [
+  'runbook',
+  'guidance',
+  'research',
+  'verification',
+  'reference',
+  'other',
+] as const
+export type PlanDocumentKind = (typeof PLAN_DOCUMENT_KINDS)[number]
+export const PLAN_DOCUMENT_MAX_BYTES = 512 * 1024
+export const PLAN_DOCUMENT_MAX_COUNT = 200
+export const planDocumentSummarySchema = z.object({
+  id: z.string(),
+  planId: z.string(),
+  kind: z.enum(PLAN_DOCUMENT_KINDS),
+  path: z.string(),
+  title: z.string(),
+  byteSize: z.number().int().nonnegative(),
+  updatedAt: z.number().int(),
+})
+export const planDocumentSchema = planDocumentSummarySchema.extend({
+  body: z.string(),
+})
+
 export const PLAN_PAGE_KINDS = ['plan', 'issue-plan'] as const
 export const planPageKindSchema = z.enum(PLAN_PAGE_KINDS)
 
@@ -175,7 +199,7 @@ export const planContentPatchSchema = z
   .max(200)
 const editableFields = {
   title: z.string().trim().min(1).max(300),
-  body: z.string().trim().min(1).max(100000),
+  body: z.string().trim().max(100000),
   kind: planKindSchema.exclude(['implementation']),
   status: planStatusSchema,
   summary: z.string().max(5000).nullable(),
@@ -266,6 +290,7 @@ export const planSummarySchema = z.object({
   currentRevision: z.number().int().nonnegative(),
 })
 export const planSchema = planSummarySchema.extend({
+  missingSections: z.array(z.string()).optional(),
   page: planPageSchema,
   associations: z.array(
     documentLinkSchema.extend({ title: z.string().nullable().optional() })

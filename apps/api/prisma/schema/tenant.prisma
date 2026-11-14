@@ -83,6 +83,7 @@ model Tenant {
   docsSearchDocuments             DocsSearchDocument[]
   docsPageLinks                   DocsPageLink[]
   plans                           Plan[]
+  planDocuments                   PlanDocument[]
   planRevisions                   PlanRevision[]
   planAssociations                PlanAssociation[]
   planPhases                      PlanPhase[]

@@ -526,8 +526,16 @@ export async function DocsEntityRelations({
   }
 
   const readerPages = docs.data ?? []
-  const renderName = (name: string, href: string, relatedEntityId: string) => {
-    const page = readerPages.find((page) => page.entityId === relatedEntityId)
+  const renderName = (
+    name: string,
+    href: string,
+    relatedEntityId: string,
+    relatedProjectId = projectId
+  ) => {
+    const page =
+      relatedProjectId === projectId
+        ? readerPages.find((page) => page.entityId === relatedEntityId)
+        : undefined
     const destination = page
       ? docsPageHref(
           `/projects/${encodeURIComponent(projectId)}/docs`,
@@ -564,9 +572,18 @@ export async function DocsEntityRelations({
               {relation.type}{' '}
               {renderName(
                 relation.relatedEntity.name,
-                `${maintainBase}/${encodeURIComponent(relation.relatedEntity.key)}`,
-                relation.relatedEntity.id
+                `/projects/${encodeURIComponent(relation.otherProject?.id ?? projectId)}/docs/maintain/entities/${encodeURIComponent(relation.relatedEntity.key)}`,
+                relation.relatedEntity.id,
+                relation.otherProject?.id
               )}
+              {relation.otherProject ? (
+                <span
+                  className="text-caption ml-1"
+                  title={relation.otherProject.name}
+                >
+                  {relation.otherProject.key}
+                </span>
+              ) : null}
             </li>
           ))}
         </ul>
