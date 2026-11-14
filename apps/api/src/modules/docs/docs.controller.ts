@@ -16,6 +16,8 @@ import { collectReference, annotateError } from './docs.collectors.js'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { sendProjectsResult } from '../../http/result.js'
+import { systemMap as readSystemMap } from '../software/software.system-map.js'
+import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
@@ -320,6 +322,22 @@ export async function initDocs(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       docsInitInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function systemMap(req: Request, res: Response) {
+  const params = z
+    .object({ organizationId: z.string().min(1) })
+    .parse(req.params)
+  const readable = (res.locals as Record<string, unknown>)[
+    READABLE_DOCS_PROJECT_IDS
+  ]
+  return sendProjectsResult(
+    res,
+    await readSystemMap(
+      params.organizationId,
+      readable instanceof Set ? (readable as Set<string>) : null
     )
   )
 }

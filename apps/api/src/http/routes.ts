@@ -93,7 +93,10 @@ import {
   createPlansRouter,
   createPlanDocumentsRouter,
 } from '../modules/plans/index.js'
-import { createDocsRouter } from '../modules/docs/index.js'
+import {
+  createDocsRouter,
+  createOrganizationDocsRouter,
+} from '../modules/docs/index.js'
 import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
 import { createRecordAttachmentsRouter } from '../modules/record-attachments/index.js'
 import {
@@ -269,6 +272,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/software-entities',
     createSoftwareRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/docs',
+    createOrganizationDocsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/docs',

@@ -8,7 +8,10 @@ const {
   canEditTeamIssue,
   resolveProject,
 } = vi.hoisted(() => ({
-  prisma: { projectTeam: { findMany: vi.fn() } },
+  prisma: {
+    projectTeam: { findMany: vi.fn() },
+    project: { findMany: vi.fn() },
+  },
   resolveIdentity: vi.fn(),
   canReadTeamIssue: vi.fn(),
   canEditTeamIssue: vi.fn(),
@@ -26,7 +29,8 @@ vi.mock('../../teams/index.js', () => ({
 }))
 vi.mock('../../projects/index.js', () => ({ resolveProject }))
 
-const { docsTeamAuthorization } = await import('../docs-team-authorization.js')
+const { docsTeamAuthorization, organizationDocsTeamAuthorization } =
+  await import('../docs-team-authorization.js')
 
 const identity = {
   tenantId: 'tenant_1',
@@ -45,6 +49,12 @@ function app() {
     '/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish',
     docsTeamAuthorization(),
     (_req, res) => res.json({ ok: true })
+  )
+  application.get(
+    '/:organizationId/docs/system-map',
+    organizationDocsTeamAuthorization(),
+    (_req, res) =>
+      res.json({ readable: [...(res.locals.readableDocsProjectIds ?? [])] })
   )
   return application
 }
@@ -98,6 +108,24 @@ describe('Docs Team authorization', () => {
 
     expect(response.status).toBe(404)
     expect(canReadTeamIssue).not.toHaveBeenCalled()
+  })
+
+  it('lists only the Projects whose attached Teams are all readable', async () => {
+    prisma.project.findMany.mockResolvedValue([
+      { id: 'prj_1' },
+      { id: 'prj_2' },
+      { id: 'prj_3' },
+    ])
+    prisma.projectTeam.findMany.mockResolvedValue([
+      { projectId: 'prj_1', teamId: 'team_a' },
+      { projectId: 'prj_2', teamId: 'team_b' },
+    ])
+    canReadTeamIssue.mockImplementation(
+      async (_principal: unknown, teamId: string) => teamId === 'team_a'
+    )
+    const response = await request('/org_1/docs/system-map')
+
+    expect(await response.json()).toEqual({ readable: ['prj_1', 'prj_3'] })
   })
 
   it('requires edit access to every attached Team for Docs writes', async () => {

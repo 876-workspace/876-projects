@@ -2,7 +2,10 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
-import { docsTeamAuthorization } from './docs-team-authorization.js'
+import {
+  docsTeamAuthorization,
+  organizationDocsTeamAuthorization,
+} from './docs-team-authorization.js'
 import * as controller from './docs.controller.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 
@@ -47,5 +50,20 @@ export function createDocsRouter(): Router {
   router.get('/search', readDocs, controller.search)
   router.post('/merge-reconcile', docsAccess, controller.merge)
 
+  return router
+}
+
+/** Organization-level Docs reads, mounted under `/organizations/:organizationId/docs`. */
+export function createOrganizationDocsRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.get(
+    '/system-map',
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      organizationDocsTeamAuthorization(),
+    ],
+    controller.systemMap
+  )
   return router
 }
