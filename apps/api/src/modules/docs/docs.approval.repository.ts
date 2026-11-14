@@ -1,7 +1,6 @@
 import { prisma } from '../../db/index.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { publishRevision } from './docs.revisions.repository.js'
-import * as software from '../software/index.js'
 
 export function pendingApproval(
   tenantId: string,
@@ -52,16 +51,6 @@ export function approvePending(
       tx
     )
     if (!published) return 'conflict' as const
-    const page = await tx.docsPage.findUniqueOrThrow({ where: { id: pageId } })
-    if (page.entityId)
-      await software.setEntityDocDepth(
-        tenantId,
-        projectId,
-        page.entityId,
-        'documented',
-        page.id,
-        tx
-      )
     return 'approved' as const
   })
 }

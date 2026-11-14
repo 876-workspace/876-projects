@@ -30,12 +30,7 @@ export type ServiceResult<T> =
 export type ObservedMergeFile = {
   path: string
   status:
-    | 'added'
-    | 'modified'
-    | 'removed'
-    | 'deleted'
-    | 'renamed'
-    | 'renamed-edited'
+    'added' | 'modified' | 'removed' | 'deleted' | 'renamed' | 'renamed-edited'
   previousPath?: string
   oldPath?: string
 }
@@ -123,10 +118,7 @@ export async function reconcilePostMerge(
         item.oldPath ??
         null
       if (previousPath) list.push(previousPath)
-      if (
-        trusted &&
-        (item.status === 'deleted' || item.status === 'removed')
-      )
+      if (trusted && (item.status === 'deleted' || item.status === 'removed'))
         deletions.push(item.path)
       if (
         trusted &&
@@ -196,15 +188,6 @@ export async function reconcilePostMerge(
       continue
     }
     promotedRevisions.push(promoted.revision.id)
-    // First publication marks the bound entity documented.
-    if (draft.page.entityId)
-      await software.setEntityDocDepth(
-        tenant.id,
-        project.id,
-        draft.page.entityId,
-        'documented',
-        draft.pageId
-      )
   }
 
   const entityIds = await mergeRepository.listRunEntityIds(tenant.id, run.id)
@@ -240,7 +223,9 @@ export async function reconcilePostMerge(
       snapshot: unknown
     }> = []
     const deployedSha =
-      process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA
+      process.env.COMMIT_REF ??
+      process.env.VERCEL_GIT_COMMIT_SHA ??
+      process.env.GITHUB_SHA
     const canGenerate =
       observed?.defaultBranch === true && deployedSha === input.mergeRevision
     // Source availability is explicit per generator: the OpenAPI generator

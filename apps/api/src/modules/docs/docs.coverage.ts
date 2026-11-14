@@ -1,13 +1,17 @@
-import type {
-  DocsCoverage,
-  DocsCoverageEntry,
-  DocsCoverageState,
+import {
+  DOCS_DEPTHS,
+  type DocsCoverage,
+  type DocsCoverageEntry,
+  type DocsCoverageState,
+  type DocsDepth,
 } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { resolveForProject } from '../preferences/index.js'
 import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as tenants from '../tenants/index.js'
 import * as contextRepository from './docs.context.repository.js'
+import { computeDocsGaps, type DocsGapState } from './docs.gaps.js'
 import * as resolverRepository from './docs.resolver.repository.js'
 
 export type ServiceResult<T> =
@@ -40,33 +44,45 @@ const STATE_RANK: Record<DocsCoverageState, number> = {
   documented: 4,
 }
 
-// M22 backfill domain priority: Live first, then delivery/Run/Execution,
-// Issues/Goals, MCP/runtime tracking, Docs itself, everything
-// else. Matched against the entity key and name.
-const DOMAIN_PATTERNS: Array<{ rank: number; match: RegExp }> = [
-  { rank: 0, match: /\blive\b/ },
-  { rank: 1, match: /deliver|\brun\b|execut/ },
-  { rank: 2, match: /issue|goal/ },
-  { rank: 3, match: /\bmcp\b|runtime|harness|track/ },
-  { rank: 4, match: /docs|guide/ },
-]
-
-function domainRank(key: string, name: string): number {
-  const text = `${key} ${name}`.toLowerCase()
-  for (const { rank, match } of DOMAIN_PATTERNS)
-    if (match.test(text)) return rank
-  return 5
-}
-
 function depthState(docDepth: string): DocsCoverageState {
   return docDepth === 'documented' || docDepth === 'outline' ? docDepth : 'stub'
 }
 
+function openObligationCount(totals?: Record<DocsGapState, number>): number {
+  if (!totals) return 0
+  return totals.missing + totals.stub + totals.stale + totals.incomplete
+}
+
+async function resolveProjectDocsDepth(
+  tenantId: string,
+  projectId: string
+): Promise<DocsDepth> {
+  try {
+    const organizationId =
+      (await tenants.resolveOrganizationId?.(tenantId)) ?? tenantId
+    const preferences = await resolveForProject?.(organizationId, projectId, [
+      'docs.depth',
+    ])
+    const raw = (preferences ?? []).find(
+      (preference) => preference.key === 'docs.depth'
+    )?.value
+    if (
+      typeof raw === 'string' &&
+      (DOCS_DEPTHS as readonly string[]).includes(raw)
+    ) {
+      return raw as DocsDepth
+    }
+  } catch {
+    // Default to standard when preference resolution is unavailable
+  }
+  return 'standard'
+}
+
 /**
- * M22 progressive backfill coverage. Every durable entity resolves to one
+ * Progressive backfill coverage. Every durable entity resolves to one
  * coverage state: binding freshness overrides doc depth, so stale Docs
  * sort ahead of missing Docs. The backfill queue orders work by state
- * severity, then M22 domain priority, then open-obligation pressure.
+ * severity, then open-obligation pressure, then entity key.
  */
 export async function getProjectDocsCoverage(
   tenantId: string,
@@ -80,11 +96,25 @@ export async function getProjectDocsCoverage(
   const truncated = rows.length > DOCS_COVERAGE_ENTITY_LIMIT
   const entities = truncated ? rows.slice(0, DOCS_COVERAGE_ENTITY_LIMIT) : rows
   const entityIds = entities.map((entity) => entity.id)
-  const [pages, freshness, unboundPages] = await Promise.all([
+  const [pages, freshness, unboundPages, depth] = await Promise.all([
     contextRepository.listPagesByEntityIds(tenantId, projectId, entityIds),
     resolverRepository.listEntityFreshness(tenantId, projectId),
     contextRepository.countUnboundPages(tenantId, projectId),
+    resolveProjectDocsDepth(tenantId, projectId),
   ])
+  const totalsByEntity = new Map<string, Record<DocsGapState, number>>()
+  await Promise.all(
+    entities.map(async (entity) => {
+      const gapResult = await computeDocsGaps({
+        tenantId,
+        projectId,
+        entityId: entity.id,
+        depth,
+        limit: 50,
+      })
+      totalsByEntity.set(entity.id, gapResult.totals)
+    })
+  )
   const pagesByEntity = new Map<string, typeof pages>()
   const conceptualAdvisories = await contextRepository.listCoveredPages(
     tenantId,
@@ -107,7 +137,8 @@ export async function getProjectDocsCoverage(
     const state: DocsCoverageState =
       worst === 'needs-review'
         ? 'needs-review'
-        : worst === 'possibly-stale' || entityPages.some((page) => page.unitStatus === 'stale')
+        : worst === 'possibly-stale' ||
+            entityPages.some((page) => page.unitStatus === 'stale')
           ? 'possibly-stale'
           : depthState(entity.docDepth)
     return {
@@ -120,6 +151,13 @@ export async function getProjectDocsCoverage(
       hasPublishedRevision: entityPages.some(
         (page) => page.publishedRevisionId !== null
       ),
+      totals: totalsByEntity.get(entity.id) ?? {
+        missing: 0,
+        stub: 0,
+        stale: 0,
+        incomplete: 0,
+        ok: 0,
+      },
     }
   })
   const counts: DocsCoverage['counts'] = {
@@ -136,10 +174,9 @@ export async function getProjectDocsCoverage(
     .sort((a, b) => {
       const state = STATE_RANK[a.state] - STATE_RANK[b.state]
       if (state !== 0) return state
-      const domain =
-        domainRank(a.entityKey, a.entityName) -
-        domainRank(b.entityKey, b.entityName)
-      if (domain !== 0) return domain
+      const pressure =
+        openObligationCount(b.totals) - openObligationCount(a.totals)
+      if (pressure !== 0) return pressure
       return a.entityKey.localeCompare(b.entityKey)
     })
     .slice(0, DOCS_BACKFILL_QUEUE_LIMIT)

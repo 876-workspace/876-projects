@@ -323,17 +323,6 @@ export async function applyPatch(
       }
     pageId = created.id
     pageKey = created.key
-    // A fresh page moves its entity from stub to outline; first
-    // publication advances it to documented (docs.merge).
-    if (spec.entityId)
-      await software.setEntityDocDepth(
-        tenant.id,
-        project.id,
-        spec.entityId,
-        'outline',
-        created.id,
-        transaction
-      )
   }
 
   const current = await revisions.getPageSections(

@@ -4,6 +4,7 @@ import {
   docsSourceEvidenceSchema,
 } from './docs-publication.js'
 import {
+  docsGapTotalsSchema,
   docsProvenanceSchema,
   docsPublicationBoundarySchema,
 } from './docs-progressive.js'
@@ -331,6 +332,7 @@ export const docsCoverageEntrySchema = z.strictObject({
   state: docsCoverageStateSchema,
   pageId: z.string().nullable(),
   hasPublishedRevision: z.boolean(),
+  totals: docsGapTotalsSchema.optional(),
 })
 export type DocsCoverageEntry = z.infer<typeof docsCoverageEntrySchema>
 

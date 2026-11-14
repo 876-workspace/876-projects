@@ -2,6 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   changes: vi.fn(),
   pages: vi.fn(),
+  entities: vi.fn(),
+  owners: vi.fn(),
+  pathsForEntities: vi.fn(),
+  updateEntityDocDepth: vi.fn(),
   resolutions: vi.fn(),
   feature: vi.fn(),
   runFindFirst: vi.fn(),
@@ -13,6 +17,7 @@ vi.mock('../../../db/index.js', () => ({
     docsPage: { findMany: mocks.pages },
     docsProjectConfig: { findFirst: vi.fn(async () => null) },
     run: { findFirst: mocks.runFindFirst },
+    softwareEntity: { findMany: mocks.entities },
   },
 }))
 vi.mock('../../preferences/index.js', () => ({
@@ -22,7 +27,9 @@ vi.mock('../../tenants/index.js', () => ({
   resolveOrganizationId: vi.fn(async () => 'org_1'),
 }))
 vi.mock('../docs.requirements.repository.js', () => ({
-  ownersForPaths: vi.fn(async () => []),
+  ownersForPaths: mocks.owners,
+  pathsForEntities: mocks.pathsForEntities,
+  updateEntityDocDepth: mocks.updateEntityDocDepth,
   resolutionsForRun: mocks.resolutions,
   runIsFeature: mocks.feature,
 }))
@@ -33,6 +40,9 @@ beforeEach(() => {
     { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
   ])
   mocks.pages.mockResolvedValue([])
+  mocks.entities.mockResolvedValue([])
+  mocks.owners.mockResolvedValue([])
+  mocks.pathsForEntities.mockResolvedValue(new Map())
   mocks.resolutions.mockResolvedValue(new Map())
   mocks.feature.mockResolvedValue(false)
   mocks.runFindFirst.mockResolvedValue(null)
@@ -191,4 +201,60 @@ it('uses the Run preference snapshot depth first, and falls back to the effectiv
   const fromFallback = await evaluateRunDocs('tenant', 'project', 'run')
   expect(fromFallback.requirements).toEqual([])
   expect(fromFallback.health).toBe('clean')
+})
+
+it('derives and writes entity docDepth from gaps when a Run touches bound paths', async () => {
+  mocks.changes.mockResolvedValue([
+    { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
+  ])
+  mocks.entities.mockResolvedValue([
+    {
+      id: 'swent_app',
+      key: 'users-app',
+      kind: 'application',
+      parentEntityId: null,
+    },
+  ])
+  mocks.owners.mockResolvedValue([
+    {
+      entityId: 'swent_app',
+      path: 'src/users.routes.ts',
+      entityKey: 'users-app',
+      entityKind: 'application',
+      entityName: 'Users App',
+    },
+  ])
+  mocks.pathsForEntities.mockResolvedValue(
+    new Map([['swent_app', ['src/users.routes.ts']]])
+  )
+  mocks.pages.mockResolvedValue([
+    {
+      id: 'page_overview',
+      entityId: 'swent_app',
+      key: 'overview:./users-app',
+      unitKey: 'overview:./users-app',
+      unitKind: 'overview',
+      unitStatus: 'verified',
+      sourceAnchors: [{ path: 'src/users.routes.ts' }],
+      publishedRevisionId: 'rev_1',
+      updatedAt: 300n,
+      fields: {
+        purpose: 'Users application',
+        type: 'service-api',
+        owners: ['platform'],
+        entryPoints: ['src/users.routes.ts'],
+        capabilities: ['users'],
+        dependsOn: ['postgres'],
+        runLocally: ['pnpm dev'],
+      },
+    },
+  ])
+
+  await evaluateRunDocs('tenant', 'project', 'run')
+  expect(mocks.updateEntityDocDepth).toHaveBeenCalledWith(
+    'tenant',
+    'project',
+    'swent_app',
+    'outline'
+  )
 })

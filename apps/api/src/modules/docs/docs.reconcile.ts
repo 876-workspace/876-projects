@@ -20,6 +20,7 @@ import {
 } from './docs.requirements.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
+import { computeDocsGaps, deriveEntityDocDepth } from './docs.gaps.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
@@ -445,6 +446,56 @@ export async function evaluateRunDocs(
     requirements,
     observed.length ? Math.min(...observed) : null
   )
+  const touchedEntityRefs = new Set<string>(entityState.keys())
+  for (const owner of owners) {
+    touchedEntityRefs.add(owner.entityId ?? owner.entityKey)
+  }
+  for (const entityRef of touchedEntityRefs) {
+    const gapsResult = await computeDocsGaps({
+      tenantId,
+      projectId,
+      entityId: entityRef,
+      depth,
+      limit: 50,
+    })
+    const isUnbound = gapsResult.unbound.some(
+      (item) => item.entityId === entityRef || item.entityKey === entityRef
+    )
+    if (
+      isUnbound ||
+      (gapsResult.gaps.length === 0 &&
+        Object.values(gapsResult.totals).every((count) => count === 0))
+    ) {
+      continue
+    }
+    const resolvedEntityId =
+      gapsResult.gaps[0]?.entityId ??
+      pages.find((page) => page.entityId === entityRef)?.entityId ??
+      owners.find(
+        (owner) => owner.entityId === entityRef || owner.entityKey === entityRef
+      )?.entityId ??
+      entityRef
+    const entityGaps = gapsResult.gaps.filter(
+      (gap) => gap.entityId === resolvedEntityId || gap.entityKey === entityRef
+    )
+    const hasOverviewContent =
+      pages.some(
+        (page) =>
+          page.entityId === resolvedEntityId &&
+          page.unitKind === 'overview' &&
+          page.unitStatus !== 'stub' &&
+          page.unitStatus !== 'stale'
+      ) ||
+      (gapsResult.totals.ok > 0 &&
+        !entityGaps.some((gap) => gap.kind === 'overview'))
+    const derivedDepth = deriveEntityDocDepth(entityGaps, hasOverviewContent)
+    await requirementsRepository.updateEntityDocDepth?.(
+      tenantId,
+      projectId,
+      resolvedEntityId,
+      derivedDepth
+    )
+  }
   const health: DocsHealth =
     debt.contract.length || debt.behaviour.length ? 'needs-attention' : 'clean'
   return {

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DOCS_DEPTHS, DOCS_UNIT_KINDS } from '../docs-templates.js'
 import { docsCollectorSnapshotSchema } from './docs-collectors.js'
 import { projectIdentityObservationSchema } from '../project-identity.js'
 import { decisionStatusSchema } from '../delivery-enums.js'
@@ -128,3 +129,50 @@ export const DURABLE_DOCS_CHANGES = [
   'recovery',
 ] as const
 export const docsChangeKindSchema = z.enum(DURABLE_DOCS_CHANGES)
+
+export const DOCS_GAP_STATES = [
+  'missing',
+  'stub',
+  'stale',
+  'incomplete',
+  'ok',
+] as const
+export const docsGapStateSchema = z.enum(DOCS_GAP_STATES)
+export type DocsGapState = z.infer<typeof docsGapStateSchema>
+
+export const docsGapSchema = z.strictObject({
+  entityId: z.string(),
+  entityKey: z.string(),
+  kind: z.enum(DOCS_UNIT_KINDS),
+  unitKey: z.string().nullable(),
+  suggestedUnitKey: z.string(),
+  state: docsGapStateSchema,
+  missingFields: z.array(z.string()),
+  paths: z.array(z.string()).max(20),
+  rule: z.string(),
+})
+export type DocsGap = z.infer<typeof docsGapSchema>
+
+export const docsGapTotalsSchema = z.strictObject({
+  missing: z.number().int().nonnegative(),
+  stub: z.number().int().nonnegative(),
+  stale: z.number().int().nonnegative(),
+  incomplete: z.number().int().nonnegative(),
+  ok: z.number().int().nonnegative(),
+})
+export type DocsGapTotals = z.infer<typeof docsGapTotalsSchema>
+
+export const docsGapsResultSchema = z.strictObject({
+  depth: z.enum(DOCS_DEPTHS),
+  totals: docsGapTotalsSchema,
+  unbound: z.array(
+    z.strictObject({
+      entityId: z.string(),
+      entityKey: z.string(),
+    })
+  ),
+  gaps: z.array(docsGapSchema),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable(),
+})
+export type DocsGapsResult = z.infer<typeof docsGapsResultSchema>

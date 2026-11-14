@@ -19,7 +19,6 @@ import {
   discardRevision,
 } from './docs.revisions.repository.js'
 import { lintPatchSections } from './docs.content-contracts.js'
-import * as software from '../software/index.js'
 
 type UnitBatch = {
   batchId: string
@@ -272,18 +271,6 @@ export async function publishBatch(
         if (!result)
           throw new PublicationEvidenceError(
             'Unit publication conflict; entire batch rolled back.'
-          )
-        const page = await tx.docsPage.findUniqueOrThrow({
-          where: { id: draft.pageId },
-        })
-        if (page.entityId)
-          await software.setEntityDocDepth(
-            tenantId,
-            projectId,
-            page.entityId,
-            'documented',
-            page.id,
-            tx
           )
       }
       const result = await unitHooks.finalize(tx)

@@ -201,14 +201,7 @@ describe('applyDocsOperation patch', () => {
       }),
       undefined
     )
-    expect(mocks.software.setEntityDocDepth).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'swent_1',
-      'outline',
-      'dpg_2',
-      undefined
-    )
+    expect(mocks.software.setEntityDocDepth).not.toHaveBeenCalled()
   })
 
   it.each(['products/x', 'maintain', 'new', 'revisions/1', 'sets/guides'])(

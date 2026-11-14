@@ -519,13 +519,6 @@ export async function collectReference(
           'Reference refresh needs attention; snapshot was preserved for retry.',
       }),
     }
-  await software.setEntityDocDepth(
-    tenant.id,
-    project.id,
-    entity.id,
-    'documented',
-    target.page.id
-  )
   await repository.publishReferenceCategory(
     tenant.id,
     project.id,
