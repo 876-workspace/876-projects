@@ -178,3 +178,11 @@ git status --short apps/api/openapi
 ## Report
 
 `plans/progressive-documentation-standard/reports/16a-catalog-read-report.md`.
+
+## Confirmed by the orchestrator (2026-11-14, after Phase 15 at `d05d8328`)
+
+- Generated section owners: `error-catalog` → `hybrid`, `openapi` → `generated-openapi`, `mcp-tool-registry` → `generated-tool-registry`, `typedoc` → `generated-typedoc`, `cli` → `generated-cli`, `config`/`schema` → `generated-schema` (`GENERATOR_OWNER`).
+- Phase 2 is not built: `quickstart`, `permissions` and `ui-surface` do not exist in `DOCS_UNIT_KINDS`; leave them out of `DOCS_SETS` (Phase 2 adds them to the sets).
+- Software entity fields `summary`, `lifecycle`, `parentEntityId` exist (`sdk/src/types/software.ts`).
+- API package scripts run TypeScript with `tsx -C react-server -C projects-source --env-file-if-exists=.env`; use the same flags for `openapi:export`.
+- Phase 15 left `loadHiddenDocsPageIds` in the web reader reading each unit page per request. This phase's catalog read must expose enough for 16b to replace it (page ids that are reader-visible), and the report says how.
