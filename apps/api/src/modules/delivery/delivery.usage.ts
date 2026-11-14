@@ -409,7 +409,7 @@ export async function recordLimitSnapshots(
     }
     const key = {
       tenantId,
-      hostId: snapshot.hostId,
+      machineId: snapshot.machineId,
       harnessKey: snapshot.harnessKey,
       accountRef: snapshot.accountRef,
       windowKind: snapshot.windowKind,

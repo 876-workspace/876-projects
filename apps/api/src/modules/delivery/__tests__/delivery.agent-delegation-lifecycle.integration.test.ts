@@ -102,6 +102,18 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     })
 
+    beforeAll(async () => {
+      await prisma.machine.create({
+        data: {
+          id: 'machine-test',
+          tenantId,
+          label: 'machine-test',
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      })
+    })
+
     afterAll(async () => {
       await prisma.tenant.deleteMany({ where: { id: tenantId } })
       await disconnectDb()
@@ -419,7 +431,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         provider: 'daemon',
         authority: 'observed',
         pid: 9001,
-        hostId: 'host-test',
+        machineId: 'machine-test',
       })
       expect(bindLost.error).toBeNull()
 
@@ -455,7 +467,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         provider: 'daemon',
         authority: 'projects',
         pid: 9002,
-        hostId: 'host-test',
+        machineId: 'machine-test',
       })
       await updateDelegationRuntime(organizationId, termExecId, {
         runtimeStatus: 'exited',

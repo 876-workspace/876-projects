@@ -1,0 +1,118 @@
+import { z } from 'zod'
+import { request } from '../request.js'
+import type { RequestOptions } from '../types.js'
+import type { Runtime } from '../runtime.js'
+import {
+  fleetStatusSchema,
+  machineEnrollmentSchema,
+  machineSchema,
+  type EnrollMachine,
+  type MachineHeartbeat,
+} from '../machines.js'
+
+export function createFleetResource(
+  runtime: Runtime,
+  base: (organizationId: string) => string
+) {
+  return {
+    retrieve(
+      organizationId: string,
+      query: RequestOptions & { machine?: string } = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/fleet`,
+          query: query.machine ? { machine: query.machine } : undefined,
+          signal: query.signal,
+        },
+        fleetStatusSchema
+      )
+    },
+  }
+}
+
+export function createMachinesResource(
+  runtime: Runtime,
+  base: (organizationId: string) => string
+) {
+  return {
+    enroll(
+      organizationId: string,
+      input: EnrollMachine,
+      options: RequestOptions & { machineCredential?: string } = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/enroll`,
+          body: input,
+          signal: options.signal,
+          headers: options.machineCredential
+            ? { 'x-876-machine-token': options.machineCredential }
+            : undefined,
+        },
+        machineEnrollmentSchema
+      )
+    },
+    heartbeat(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      input: MachineHeartbeat,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/heartbeat`,
+          body: input,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        z.object({
+          draining: z.boolean(),
+          repositories: z.array(
+            z.object({ id: z.string(), url: z.string().nullable() })
+          ),
+        })
+      )
+    },
+    drain(
+      organizationId: string,
+      machine: string,
+      draining: boolean,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/drain`,
+          body: { draining },
+          signal: options.signal,
+        },
+        machineSchema
+      )
+    },
+    revoke(
+      organizationId: string,
+      machine: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/revoke`,
+          body: {},
+          signal: options.signal,
+        },
+        z.object({ revoked: z.boolean() })
+      )
+    },
+  }
+}

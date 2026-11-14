@@ -33,7 +33,7 @@ describe('usage-readers', () => {
 
     const result = readCodexRollout(text, {
       sessionId: 'sess_codex_123',
-      hostId: 'host_codex_test',
+      machineId: 'host_codex_test',
       accountRef: testAccount,
       fingerprint: 'host_codex_test:codex:hash_dir_1',
     })
@@ -88,7 +88,7 @@ describe('usage-readers', () => {
     expect(result.limits).toHaveLength(2)
 
     expect(result.limits[0]).toEqual({
-      hostId: 'host_codex_test',
+      machineId: 'host_codex_test',
       harnessKey: 'codex',
       accountRef: testAccount,
       windowKind: 'session',
@@ -99,7 +99,7 @@ describe('usage-readers', () => {
     })
 
     expect(result.limits[1]).toEqual({
-      hostId: 'host_codex_test',
+      machineId: 'host_codex_test',
       harnessKey: 'codex',
       accountRef: testAccount,
       windowKind: 'weekly',
@@ -180,7 +180,7 @@ describe('usage-readers', () => {
     expect(() => {
       codexResult = readCodexRollout(text, {
         sessionId: 'sess_malformed',
-        hostId: 'host_test',
+        machineId: 'host_test',
         accountRef: '0'.repeat(64),
         fingerprint: 'fp',
       })
@@ -234,7 +234,7 @@ describe('usage-readers', () => {
     ].join('\n')
     const result = readCodexRollout(text, {
       sessionId: 's',
-      hostId: 'h',
+      machineId: 'h',
       accountRef: '0'.repeat(64),
       fingerprint: 'fp',
     })
@@ -260,7 +260,7 @@ describe('usage-readers', () => {
       })
     const ctx = {
       sessionId: 's',
-      hostId: 'h',
+      machineId: 'h',
       accountRef: '0'.repeat(64),
       fingerprint: 'fp',
     }
@@ -339,7 +339,7 @@ describe('Engine finalize usage capture', () => {
         log: '/tmp/test_home/daemon.log',
         runs: '/tmp/test_home/runs',
       },
-      hostId: 'host_test_1',
+      machineId: 'host_test_1',
       state: emptyState(),
       journal,
       outbox,
@@ -567,7 +567,7 @@ describe('Periodic usage capture', () => {
         log: '/tmp/test_home/daemon.log',
         runs: '/tmp/test_home/runs',
       },
-      hostId: 'host_test_1',
+      machineId: 'host_test_1',
       state: emptyState(),
       journal: { append: vi.fn() } as unknown as Journal,
       outbox: { enqueue, flush: vi.fn() } as unknown as Outbox,

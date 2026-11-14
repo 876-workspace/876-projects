@@ -18,7 +18,7 @@ export type HistoryUsageObservation = {
 }
 
 export type LimitInput = {
-  hostId: string
+  machineId: string
   harnessKey: string
   accountRef: string
   windowKind: 'session' | 'weekly' | 'weekly-model' | 'monthly'
@@ -44,8 +44,8 @@ function parseTimestamp(raw: unknown): number {
  * The limit ref of one account on one host: a salted hash of the account's own
  * identifier, so two accounts never share a ref and the id is not recoverable.
  */
-export function accountRef(hostId: string, accountId: string): string {
-  return createHash('sha256').update(`${hostId}\0${accountId}`).digest('hex')
+export function accountRef(machineId: string, accountId: string): string {
+  return createHash('sha256').update(`${machineId}\0${accountId}`).digest('hex')
 }
 
 /** The Codex account id from its auth file, or null when it cannot be read. */
@@ -72,12 +72,12 @@ function tokenCount(raw: unknown): number | null {
 }
 
 export function buildFingerprint(
-  hostId: string,
+  machineId: string,
   harness: string,
   historyDir: string
 ): string {
   const dirHash = createHash('sha256').update(historyDir).digest('hex')
-  return `${hostId}:${harness}:${dirHash}`
+  return `${machineId}:${harness}:${dirHash}`
 }
 
 type RateLimitsPayload = {
@@ -100,7 +100,7 @@ export function readCodexRollout(
   ctx: {
     sessionId: string
     fallbackModel?: string
-    hostId: string
+    machineId: string
     accountRef: string
     fingerprint: string
     harnessKey?: string
@@ -217,7 +217,7 @@ export function readCodexRollout(
       if (taken.has(windowKind)) continue
       taken.add(windowKind)
       limits.push({
-        hostId: ctx.hostId,
+        machineId: ctx.machineId,
         harnessKey,
         accountRef: ctx.accountRef,
         windowKind,

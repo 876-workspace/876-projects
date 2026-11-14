@@ -136,6 +136,7 @@ model Tenant {
   deliveryEvents                  DeliveryEvent[]
   verifications                   Verification[]
   runtimeObservers                RuntimeObserverInstance[]
+  machines                        Machine[]
   runtimeObserverCredentials      RuntimeObserverCredential[]
   runtimeBindings                 RuntimeSessionBinding[]
   runtimeEvents                   RuntimeEvent[]

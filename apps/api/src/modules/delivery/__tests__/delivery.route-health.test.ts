@@ -267,39 +267,8 @@ describe('delivery.route-health-service and HTTP routes', () => {
       expect(repository.upsertRouteHealth).not.toHaveBeenCalled()
     })
 
-    it('GET /delivery/route-health?active=1 lists active route health in list envelope', async () => {
-      repository.listRouteHealth.mockResolvedValueOnce([
-        {
-          id: 'arth_2',
-          tenantId: 'tnt_1',
-          scopeKey: 'codex|*|*',
-          harnessKey: 'codex',
-          account: null,
-          model: null,
-          status: 'healthy',
-          reason: null,
-          resetAt: null,
-          detail: null,
-          observedAt: 1700000500n,
-          observedByExecutionId: null,
-          createdAt: 1700000000n,
-          updatedAt: 1700000500n,
-        },
-      ])
-
-      const res = await get('/route-health?active=1&harness=codex')
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.object).toBe('list')
-      expect(res.body.data.data).toHaveLength(1)
-      expect(res.body.data.data[0].scopeKey).toBe('codex|*|*')
-      expect(repository.listRouteHealth).toHaveBeenCalledWith(
-        'tnt_1',
-        expect.objectContaining({
-          active: true,
-          harnessKey: 'codex',
-        })
-      )
+    it('removes the separate route health read', async () => {
+      expect((await get('/route-health')).status).toBe(404)
     })
   })
 })

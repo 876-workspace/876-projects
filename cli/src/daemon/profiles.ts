@@ -545,11 +545,10 @@ export async function resolveProfileWithSdk(
   env: HostEnvironment,
   client: {
     delivery: {
-      routeHealth: {
-        list: (
-          orgId: string,
-          query: { active: boolean; harness?: string }
-        ) => Promise<{ data: { data: AgentRouteHealth[] } | null }>
+      fleet: {
+        retrieve: (
+          orgId: string
+        ) => Promise<{ data: { suspendedRoutes: AgentRouteHealth[] } | null }>
       }
       catalog: CatalogResolver
     }
@@ -569,10 +568,8 @@ export async function resolveProfileWithSdk(
   }
 ): Promise<ResolvedProfileResult> {
   const profilesConfig = await readProfilesConfig(env)
-  const healthResponse = await client.delivery.routeHealth.list(orgId, {
-    active: true,
-  })
-  const suspendedRoutes = healthResponse.data?.data ?? []
+  const healthResponse = await client.delivery.fleet.retrieve(orgId)
+  const suspendedRoutes = healthResponse.data?.suspendedRoutes ?? []
   const modelFamilies = await catalogFamilies(client, orgId, input.rules, [
     ...Object.values(profilesConfig.profiles).map((p) => p.model),
     ...Object.values(input.policy?.modelsByHarness ?? {}),

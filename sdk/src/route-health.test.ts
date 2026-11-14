@@ -25,7 +25,6 @@ describe('route health scope key and sanitization', () => {
         model: '*',
       })
     ).toBe('claude-code|claude2|*')
-
   })
 
   it('redacts secrets and truncates route health detail to 300 characters', () => {
@@ -104,7 +103,7 @@ describe('agentRoutingPolicySchema profilesByRole', () => {
 })
 
 describe('client.delivery.routeHealth', () => {
-  it('calls POST /delivery/route-health and GET /delivery/route-health?active=1', async () => {
+  it('writes route health and reads suspensions through the fleet', async () => {
     const fetchMock = vi.fn<typeof fetch>()
     const record = {
       id: 'arth_1',
@@ -132,11 +131,9 @@ describe('client.delivery.routeHealth', () => {
       new Response(
         JSON.stringify({
           data: {
-            object: 'list',
-            data: [record],
-            has_more: false,
-            total_count: 1,
-            url: '/v1/organizations/org_1/delivery/route-health',
+            object: 'fleet',
+            machines: [],
+            suspendedRoutes: [record],
           },
           error: null,
         }),
@@ -162,12 +159,9 @@ describe('client.delivery.routeHealth', () => {
     expect(upserted.error).toBeNull()
     expect(upserted.data?.scopeKey).toBe('agy|*|claude-sonnet-4-6')
 
-    const listed = await client.delivery.routeHealth.list('org_1', {
-      active: true,
-      harness: 'agy',
-    })
+    const listed = await client.delivery.fleet.retrieve('org_1')
     expect(listed.error).toBeNull()
-    expect(listed.data?.data).toHaveLength(1)
+    expect(listed.data?.suspendedRoutes).toHaveLength(1)
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -176,7 +170,7 @@ describe('client.delivery.routeHealth', () => {
     )
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://projects.example.test/v1/organizations/org_1/delivery/route-health?active=1&harness=agy',
+      'https://projects.example.test/v1/organizations/org_1/delivery/fleet',
       expect.objectContaining({ method: 'GET' })
     )
   })

@@ -456,10 +456,10 @@ describe('profiles configuration and resolution', () => {
       const mockClient = {
         delivery: {
           catalog: { resolve: resolveCatalog },
-          routeHealth: {
-            list: async () => ({
+          fleet: {
+            retrieve: async () => ({
               data: {
-                data: [
+                suspendedRoutes: [
                   {
                     id: 'arth_1',
                     scopeKey: 'agy|*|gemini-3.8-flash-high',
@@ -514,7 +514,7 @@ describe('profiles configuration and resolution', () => {
       const client = {
         delivery: {
           catalog: { resolve: resolveCatalog },
-          routeHealth: { list: async () => ({ data: { data: [] } }) },
+          fleet: { retrieve: async () => ({ data: { suspendedRoutes: [] } }) },
         },
       }
       const result = await resolveProfileWithSdk(env, client, 'org_1', {

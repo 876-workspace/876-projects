@@ -147,13 +147,13 @@ describe('runtime binding', () => {
     )
   })
 
-  it('binds observed authority with pid and hostId without requiring parentExecutionId', async () => {
+  it('binds observed authority with pid and machineId without requiring parentExecutionId', async () => {
     repository.bindExecutionRuntime.mockResolvedValue('bound')
     const result = await bindDelegationRuntime('org', 'child', {
       provider: 'daemon',
       authority: 'observed',
       pid: 4242,
-      hostId: 'host-1',
+      machineId: 'host-1',
     })
     expect(result.data).toEqual({ bound: true })
     expect(repository.bindExecutionRuntime).toHaveBeenCalledWith(
@@ -165,7 +165,7 @@ describe('runtime binding', () => {
           provider: 'daemon',
           authority: 'observed',
           pid: 4242,
-          hostId: 'host-1',
+          machineId: 'host-1',
         }),
       })
     )

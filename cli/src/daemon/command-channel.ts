@@ -10,13 +10,15 @@ export type ResumeLauncher = (command: DaemonCommand) => Promise<boolean>
 /**
  * Hosted "Continue" channel (contract only in Community): while the
  * `remoteContinue` capability is on, long-poll
- * `GET /delivery/daemon/commands?hostId=…`, run each `resume` command and
+ * `GET /delivery/daemon/commands?machineId=…`, run each `resume` command and
  * acknowledge it with `POST /delivery/daemon/commands/:id/ack`. Without the
  * capability nothing is requested.
  */
 export function startCommandChannel(options: {
   api: () => DaemonApi | null
-  hostId: string
+  machineId: string
+  isDraining?: () => boolean
+  prepare?: () => Promise<void>
   launchResume: ResumeLauncher
   log: (message: string) => void
   intervalMs?: number
@@ -27,11 +29,14 @@ export function startCommandChannel(options: {
     if (running) return
     running = true
     try {
+      await options.prepare?.()
+      if (controller.signal.aborted) return
       const api = options.api()
+      if (options.isDraining?.()) return
       if (!api?.commands || !api.ackCommand) return
       const caps = await api.capabilities?.()
       if (!caps?.remoteContinue) return
-      const commands = await api.commands(options.hostId, controller.signal)
+      const commands = await api.commands(options.machineId, controller.signal)
       for (const command of commands ?? []) {
         if (command.kind !== 'resume') continue
         if (await options.launchResume(command))

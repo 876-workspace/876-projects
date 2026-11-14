@@ -96,7 +96,7 @@ export const DEFAULT_TIMING: EngineTiming = {
 export type EngineOptions = {
   homeDir: string
   paths: DaemonPaths
-  hostId: string
+  machineId: string
   state: DaemonState
   journal: Journal
   outbox: Outbox
@@ -105,6 +105,14 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  machine?: {
+    tick(
+      processIds: string[],
+      queuedCount: number,
+      force?: boolean
+    ): Promise<void>
+    readonly isDraining: boolean
+  }
   /** Resume and transcript facts for the terminal runtime update. */
   sessionArtifacts?: (
     entry: Entry,
@@ -212,7 +220,8 @@ export class Engine {
         this.entries(),
         this.options.outbox,
         (entry) => this.scheduleUsageCapture(entry),
-        ++this.heartbeatTicks
+        ++this.heartbeatTicks,
+        () => this.machineHeartbeat()
       )
     )
     every(timing.admissionMs, () => this.admitQueued())
@@ -228,6 +237,23 @@ export class Engine {
       waiter.resolve(null)
     }
     this.waiters = []
+  }
+
+  private async machineHeartbeat() {
+    const entries = this.entries()
+    await this.options.machine
+      ?.tick(
+        entries
+          .filter((entry) => entry.phase === 'running')
+          .map((entry) => entry.id),
+        entries.filter((entry) => entry.phase === 'queued').length,
+        true
+      )
+      .catch((error) =>
+        this.options.log(
+          error instanceof Error ? error.message : 'Machine heartbeat failed.'
+        )
+      )
   }
 
   // --- registration -------------------------------------------------------
@@ -294,7 +320,7 @@ export class Engine {
           provider: '876-daemon',
           authority: 'observed',
           pid: entry.pid,
-          hostId: this.options.hostId,
+          machineId: this.options.machineId,
         },
       })
     // `connected` comes from the child itself and is never overwritten.
@@ -332,6 +358,16 @@ export class Engine {
   // --- managed launches ---------------------------------------------------
 
   async launch(params: LaunchParams) {
+    await this.options.machine?.tick(
+      this.entries()
+        .filter((entry) => entry.phase === 'running')
+        .map((entry) => entry.id),
+      this.entries().filter((entry) => entry.phase === 'queued').length
+    )
+    if (this.options.machine?.isDraining)
+      throw new Error(
+        'Machine is draining; new managed launches are refused. Use eight76 fleet drain <machine> --off to resume admission.'
+      )
     const existing = this.byExecution(params.executionId)
     if (existing) return { accepted: true, state: existing.phase, warnings: [] }
     const id = `exec:${params.executionId}`
@@ -380,6 +416,7 @@ export class Engine {
   }
 
   async admitQueued() {
+    if (this.options.machine?.isDraining) return
     if (this.busy) return
     this.busy = true
     try {
@@ -410,6 +447,7 @@ export class Engine {
   }
 
   private async spawn(entry: Entry) {
+    if (this.options.machine?.isDraining) return
     const env = this.launchEnv.get(entry.id)
     const launch = entry.launch!
     const baseline = await captureBaseline(entry.cwd)
@@ -446,7 +484,7 @@ export class Engine {
           body: {
             runtimeStatus: 'starting',
             pid: child.pid,
-            hostId: this.options.hostId,
+            machineId: this.options.machineId,
           },
         }
       )
@@ -1033,7 +1071,7 @@ export class Engine {
       if (!content) return
 
       const fingerprint = buildFingerprint(
-        this.options.hostId,
+        this.options.machineId,
         identity.harness,
         dirname(transcriptPath)
       )
@@ -1047,9 +1085,9 @@ export class Engine {
         const parsed = readCodexRollout(content, {
           sessionId: identity.nativeSessionId,
           fallbackModel: session.identity.model.value ?? undefined,
-          hostId: this.options.hostId,
+          machineId: this.options.machineId,
           accountRef: accountId
-            ? accountRef(this.options.hostId, accountId)
+            ? accountRef(this.options.machineId, accountId)
             : '',
           fingerprint,
           harnessKey: 'codex',
@@ -1087,7 +1125,7 @@ export class Engine {
 
       if (limits.length > 0) {
         const observedAt = limits[0]!.observedAt
-        const limitKey = `limits:${this.options.hostId}:${observedAt}`
+        const limitKey = `limits:${this.options.machineId}:${observedAt}`
         await this.options.outbox.enqueue(limitKey, executionId, {
           kind: 'limits',
           body: { snapshots: limits },

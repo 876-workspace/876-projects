@@ -775,7 +775,7 @@ describe('delegated hook session authority', () => {
     expect(getRejectedOther).toBe(false)
   })
 
-  it('authorizes GET and POST /delivery/route-health for scoped tokens', async () => {
+  it('authorizes fleet reads and route health writes for scoped tokens', async () => {
     verify.mockResolvedValueOnce({
       data: {
         ...grant,
@@ -788,7 +788,7 @@ describe('delegated hook session authority', () => {
         organizationId: 'org',
         token: 'pjdt_test',
         method: 'GET',
-        route: '/delivery/route-health',
+        route: '/delivery/fleet',
         params: {},
         body: {},
       })

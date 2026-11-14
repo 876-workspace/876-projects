@@ -321,7 +321,7 @@ describe('recordClientUsage with a malformed report', () => {
 
 describe('recordLimitSnapshots', () => {
   const snapshot = {
-    hostId: 'h',
+    machineId: 'h',
     harnessKey: 'claude-code',
     accountRef: 'a'.repeat(64),
     windowKind: 'weekly' as const,
@@ -445,12 +445,12 @@ describe('usageSummary', () => {
     ])
   })
 
-  it('returns latest limits per (harnessKey, windowKind, scopeModel) without accountRef or hostId', async () => {
+  it('returns latest limits per (harnessKey, windowKind, scopeModel) without accountRef or machineId', async () => {
     m.snapshotFindMany.mockResolvedValue([
       {
         id: 's2',
         tenantId: 't1',
-        hostId: 'host_secret',
+        machineId: 'host_secret',
         harnessKey: 'claude-code',
         accountRef: 'b'.repeat(64),
         windowKind: 'weekly',
@@ -462,7 +462,7 @@ describe('usageSummary', () => {
       {
         id: 's1',
         tenantId: 't1',
-        hostId: 'host_old',
+        machineId: 'host_old',
         harnessKey: 'claude-code',
         accountRef: 'a'.repeat(64),
         windowKind: 'weekly',
@@ -489,7 +489,7 @@ describe('usageSummary', () => {
       },
     ])
     expect(res.data?.limits[0]).not.toHaveProperty('accountRef')
-    expect(res.data?.limits[0]).not.toHaveProperty('hostId')
+    expect(res.data?.limits[0]).not.toHaveProperty('machineId')
   })
 })
 

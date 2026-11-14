@@ -42,7 +42,7 @@ describe('createDaemonApi deliver', () => {
       key: 'bind:agex_1',
       executionId: 'agex_1',
       kind: 'bind',
-      body: { hostId: 'host_1' },
+      body: { machineId: 'host_1' },
       createdAt: 1000,
       attempts: 0,
       nextAttemptAt: 1000,

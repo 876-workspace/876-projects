@@ -125,13 +125,15 @@ function fakeApi(
             return ok({ updated: true })
           },
         },
-        routeHealth: {
-          list: async () =>
+        fleet: {
+          retrieve: async () =>
             ok({
-              data: routeHealth.filter(
+              suspendedRoutes: routeHealth.filter(
                 (r) => r.resetAt === null || (r.resetAt as number) > now()
               ),
             }),
+        },
+        routeHealth: {
           upsert: async (_org: string, body: Record<string, unknown>) => {
             upserts.push(body)
             routeHealth.push(body)

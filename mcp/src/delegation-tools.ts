@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { formatFleet } from './fleet.js'
 
 const annotations = {
   readOnlyHint: false,
@@ -81,31 +82,28 @@ export function registerDelegationTools(
     )
   )
   server.registerTool(
-    'route_health_list',
+    'fleet_status',
     {
       description:
-        'List suspended model routes (quota, login, invalid model) with their reset times, and routes restored in the last 24 hours.',
+        'Read machines, capacity, pressure, roles, drain state, learned limits and suspended routes. Pass a machine ID or label for facts and inventories.',
       inputSchema: z.object({
-        harness: z
+        machine: z
           .string()
           .min(1)
           .optional()
-          .describe('Optional harness filter.'),
+          .describe('Machine ID or label for details.'),
       }),
       outputSchema: z.object({}).passthrough(),
       annotations: { ...annotations, readOnlyHint: true, idempotentHint: true },
     },
-    withToolErrorBoundary(async ({ harness }: { harness?: string }) => {
-      const result = await client.delivery.routeHealth.list(
+    withToolErrorBoundary(async ({ machine }: { machine?: string }) => {
+      const result = await client.delivery.fleet.retrieve(
         config.organizationId,
-        { active: true, ...(harness ? { harness } : {}) }
+        { machine }
       )
       return result.error
         ? toolError(result.error)
-        : toolSuccess('Route health.', {
-            routes: result.data.data,
-            totalCount: result.data.total_count ?? result.data.data.length,
-          })
+        : toolSuccess(formatFleet(result.data, !!machine), result.data)
     })
   )
   server.registerTool(

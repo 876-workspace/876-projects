@@ -2,6 +2,45 @@
 // and current projections. Execution and harness references stay opaque:
 // the runtime module never joins delivery tables.
 
+model Machine {
+  id              String
+  tenantId        String  @map("tenant_id")
+  label           String
+  role            String  @default("agents")
+  osFingerprint   String? @map("os_fingerprint")
+  facts           Json?
+  snapshot        Json?
+  sampledAt       BigInt? @map("sampled_at")
+  lastHeartbeatAt BigInt? @map("last_heartbeat_at")
+  inventories     Json?
+  draining        Boolean @default(false)
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
+
+  tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments     MachineEnrollment[]
+  runtimeBindings ExecutionRuntimeBinding[]
+  limitSnapshots  AgentLimitSnapshot[]
+  sessionBindings RuntimeSessionBinding[]
+
+  @@id([tenantId, id])
+  @@map("projects_machines")
+}
+
+model MachineEnrollment {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  machineId String  @map("machine_id")
+  tokenHash String  @unique @map("token_hash")
+  revokedAt BigInt? @map("revoked_at")
+  createdAt BigInt  @map("created_at")
+
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, machineId])
+  @@map("projects_machine_enrollments")
+}
+
 model RuntimeObserverInstance {
   id                    String  @id
   tenantId              String  @map("tenant_id")
@@ -60,13 +99,15 @@ model RuntimeSessionBinding {
   executionId        String? @map("execution_id")
   bindingGeneration  Int     @map("binding_generation")
   observerInstanceId String  @map("observer_instance_id")
-  hostIdentity       String? @map("host_identity")
+  machineId          String? @map("machine_id")
   harnessVersion     String? @map("harness_version")
   boundAt            BigInt  @map("bound_at")
   endedAt            BigInt? @map("ended_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
+
+  machine Machine? @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, externalSessionId, bindingGeneration])
   @@index([tenantId, executionId])
