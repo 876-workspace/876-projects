@@ -156,6 +156,175 @@ const overview = {
   status: 'draft' as const,
 }
 
+function provenance(
+  origin: 'code-derived' | 'agent-inferred'
+): NonNullable<DocsSection['provenance']> {
+  return {
+    origin,
+    trust: 'client-observed',
+    sources: [],
+    verifiedAt: 1_900_000_000,
+    scope: 'area',
+    reviewState: 'unreviewed',
+  }
+}
+
+describe('DocsDetail trust', () => {
+  it('reads stored unit status and places one trust line directly below the title, above plain words', () => {
+    const { container } = render(
+      <DocsDetail
+        detail={detailOf([fieldsSection({ purpose: 'Charge customers.' })], {
+          unitKind: 'overview',
+          unitKey: 'overview:./billing',
+          unitStatus: 'draft',
+        })}
+      />
+    )
+    const line = screen.getByTestId('docs-trust-line')
+    expect(line).toHaveTextContent('Not yet checked against the code')
+    expect(
+      container.querySelector('h1')?.parentElement?.nextElementSibling
+    ).toBe(line)
+    expect(
+      line.compareDocumentPosition(screen.getByText('Charge customers.'))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('uses the last verification evidence, never page updates or provenance creation time', () => {
+    const detail = detailOf(
+      [
+        section('In plain words', 'Charge customers.', {
+          provenance: provenance('code-derived'),
+          verifiedAt: 1_600_000_000,
+        }),
+      ],
+      { updatedAt: 1_800_000_000 }
+    )
+    detail.publication = {
+      boundary: 'provider-merge',
+      revision: 'checked-revision',
+      evidence: { boundary: 'provider-merge', observedAt: 1_700_000_000 },
+    }
+    const { container, rerender } = render(
+      <DocsDetail detail={detail} unit={{ ...overview, status: 'verified' }} />
+    )
+    expect(container.querySelector('time')).toHaveAttribute(
+      'dateTime',
+      new Date(1_700_000_000 * 1000).toISOString()
+    )
+    detail.sections[0]!.verifiedAt = 1_750_000_000
+    rerender(
+      <DocsDetail detail={detail} unit={{ ...overview, status: 'verified' }} />
+    )
+    expect(container.querySelector('time')).toHaveAttribute(
+      'dateTime',
+      new Date(1_750_000_000 * 1000).toISOString()
+    )
+    expect(screen.queryByText('Written from indirect evidence')).toBeNull()
+  })
+
+  it('replaces the older freshness warning on a stale unit page', () => {
+    render(
+      <DocsDetail
+        unit={{ ...overview, status: 'stale' }}
+        detail={detailOf([
+          section('In plain words', 'Charge customers.', {
+            possiblyStale: true,
+          }),
+        ])}
+      />
+    )
+    expect(
+      screen.getAllByText('The code changed after this page was checked')
+    ).toHaveLength(1)
+    expect(screen.queryByText('Needs attention')).toBeNull()
+    expect(
+      screen.queryByText(
+        'The software has changed since this documentation was verified.'
+      )
+    ).toBeNull()
+  })
+
+  it('marks inferred template prose and extra sections beside their headings, leaving observed sections unmarked', () => {
+    render(
+      <DocsDetail
+        unit={overview}
+        detail={detailOf([
+          section('In plain words', 'Charge customers.', {
+            provenance: provenance('agent-inferred'),
+          }),
+          section('Glossary', 'Terms used here.', {
+            provenance: provenance('agent-inferred'),
+          }),
+          section('Quickstart', 'Details.', {
+            provenance: provenance('code-derived'),
+          }),
+        ])}
+      />
+    )
+    expect(
+      within(screen.getByTestId('docs-trust-line')).getByText(
+        'Written from indirect evidence'
+      )
+    ).toBeInTheDocument()
+    for (const name of ['In plain words', 'Glossary']) {
+      const heading = screen.getByRole('heading', {
+        name: `${name} · Written from indirect evidence`,
+      })
+      expect(
+        within(heading).getByText('Written from indirect evidence')
+      ).toBeInTheDocument()
+    }
+    expect(
+      screen.getByRole('heading', { name: 'Quickstart' })
+    ).not.toHaveTextContent('Written from indirect evidence')
+  })
+
+  it('marks every rendered group of inferred structured fields at its local heading', () => {
+    const fields = fieldsSection({
+      purpose: 'Charge customers.',
+      capabilities: ['Invoice', 'Refund'],
+    })
+    fields.provenance = provenance('agent-inferred')
+    render(<DocsDetail unit={overview} detail={detailOf([fields])} />)
+    for (const name of ['In plain words', 'What it does']) {
+      expect(
+        screen.getByRole('heading', {
+          name: `${name} · Written from indirect evidence`,
+        })
+      ).toBeInTheDocument()
+    }
+  })
+
+  it('reads the undefined rule status from the structured fields', () => {
+    render(
+      <DocsDetail
+        unit={{ ...overview, kind: 'business-rule' }}
+        detail={detailOf([
+          fieldsSection({ purpose: 'Charge customers.', status: 'undefined' }),
+        ])}
+      />
+    )
+    expect(
+      within(screen.getByTestId('docs-trust-line')).getByText(
+        'Nobody decided this'
+      )
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the trust line directly under the title on archived unit pages', () => {
+    const { container } = render(
+      <DocsDetail
+        unit={overview}
+        detail={detailOf([], { lifecycle: 'archived' })}
+      />
+    )
+    expect(container.querySelector('h1')?.nextElementSibling).toBe(
+      screen.getByTestId('docs-trust-line')
+    )
+  })
+})
+
 describe('DocsDetail blocks', () => {
   it('renders one Purpose block with the field and the prose when they differ', () => {
     render(

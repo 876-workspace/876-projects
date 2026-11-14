@@ -16,6 +16,7 @@ import { loadDocsCatalog, loadHiddenDocsPageIds } from '../docs-unit-data.js'
 import { docsPageMarkdown } from '../docs-markdown.js'
 import {
   buildDocsPageView,
+  docsStoredFields,
   docsPageTocEntries,
   isEmptyDocsValue,
 } from '../docs-page-view.js'
@@ -23,7 +24,11 @@ import {
   docsFeatureKeys,
   type DocsFeatureLinkField,
 } from '../docs-feature-data.js'
-import type { DocsCodeExample, DocsUnitMeta } from '../docs-units.js'
+import {
+  unitMetaFromPage,
+  type DocsCodeExample,
+  type DocsUnitMeta,
+} from '../docs-units.js'
 import { DocsCodePanel } from './docs-code-panel.js'
 import { DocsPageActions } from './docs-page-actions.js'
 import { DocsProjectBlock } from './docs-project-block.js'
@@ -31,6 +36,7 @@ import { DocsFields } from './docs-fields.js'
 import { DocsFeatureLinks } from './docs-feature-links.js'
 import { DocsSectionBody } from './docs-section-body.js'
 import { DocsReference } from './docs-reference.js'
+import { DocsInferredLabel, DocsTrustLine } from './docs-trust-line.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
 const linkClass =
@@ -96,7 +102,15 @@ export function DocsPageAside({ examples }: { examples: DocsCodeExample[] }) {
 
 const EXAMPLE_FIELDS = ['examples', 'example'] as const
 
-function DocsSectionHeading({ id, title }: { id: string; title: string }) {
+function DocsSectionHeading({
+  id,
+  title,
+  inferred = false,
+}: {
+  id: string
+  title: string
+  inferred?: boolean
+}) {
   return (
     <h2
       id={`${id}-heading`}
@@ -108,6 +122,12 @@ function DocsSectionHeading({ id, title }: { id: string; title: string }) {
       >
         {title}
       </a>
+      {inferred ? (
+        <>
+          {' · '}
+          <DocsInferredLabel />
+        </>
+      ) : null}
     </h2>
   )
 }
@@ -136,12 +156,48 @@ function DocsProse({
   ) : null
 }
 
-function DocsTombstone({ detail }: { detail: DocsPageDetail }) {
+function DocsPageTrustLine({
+  detail,
+  unit,
+}: {
+  detail: DocsPageDetail
+  unit: DocsUnitMeta | null | undefined
+}) {
+  if (!unit?.status) return null
+  const { fields, kind } = docsStoredFields(detail, unit)
+  const inferred = detail.sections.some(
+    (section) => section.provenance?.origin === 'agent-inferred'
+  )
+  const verificationDates = [
+    detail.publication?.evidence?.observedAt,
+    ...detail.sections.map((section) => section.verifiedAt),
+  ].filter((date): date is number => date !== null && date !== undefined)
+  return (
+    <DocsTrustLine
+      status={unit.status}
+      confidence={inferred ? 'inferred' : 'observed'}
+      verifiedAt={
+        verificationDates.length ? Math.max(...verificationDates) : null
+      }
+      kind={kind}
+      ruleStatus={fields.status}
+    />
+  )
+}
+
+function DocsTombstone({
+  detail,
+  unit,
+}: {
+  detail: DocsPageDetail
+  unit: DocsUnitMeta | null | undefined
+}) {
   return (
     <article className="min-w-0">
       <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
         {detail.page.title}
       </h1>
+      <DocsPageTrustLine detail={detail} unit={unit} />
       <p className="text-fg-muted text-body mt-2">
         This page was archived on {formatDate(detail.page.updatedAt)}.
       </p>
@@ -166,10 +222,14 @@ export function DocsDetail({
   unit?: DocsUnitMeta | null
   linkedFields?: Partial<Record<DocsFeatureLinkField, ReactNode>>
 }) {
+  unit = unit ?? unitMetaFromPage(detail.page)
   if (detail.page.lifecycle === 'archived')
-    return <DocsTombstone detail={detail} />
+    return <DocsTombstone detail={detail} unit={unit} />
   const view = buildDocsPageView(detail, unit)
   const { kind } = view
+  const inferredFields =
+    detail.sections.find((section) => section.key === 'fields')?.provenance
+      ?.origin === 'agent-inferred'
   const stability = readerStabilityLine(detail)
   const projectId = detail.page.projectId
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
@@ -193,7 +253,7 @@ export function DocsDetail({
       className={hasExamples ? 'min-w-0' : 'w-full min-w-0'}
     >
       <header>
-        {possiblyStale ? (
+        {possiblyStale && !unit?.status ? (
           <ProjectsNotice
             title="Needs attention"
             description="The software has changed since this documentation was verified."
@@ -217,6 +277,7 @@ export function DocsDetail({
             )}
           />
         </div>
+        <DocsPageTrustLine detail={detail} unit={unit} />
         {detail.page.summary &&
         !view.blocks.some((block) => 'purpose' in block.fields) ? (
           <p className="text-fg-muted text-body mt-2 max-w-[68ch] leading-relaxed">
@@ -233,7 +294,14 @@ export function DocsDetail({
             className="scroll-mt-24"
           >
             <div data-column="centre">
-              <DocsSectionHeading id={block.id} title={block.title} />
+              <DocsSectionHeading
+                id={block.id}
+                title={block.title}
+                inferred={
+                  block.prose?.provenance?.origin === 'agent-inferred' ||
+                  (inferredFields && Object.keys(block.fields).length > 0)
+                }
+              />
               {'purpose' in block.fields ? (
                 <p className="text-body mt-3 leading-relaxed">
                   {String(block.fields.purpose)}
@@ -298,7 +366,11 @@ export function DocsDetail({
             aria-labelledby={`${section.key}-heading`}
             className="scroll-mt-24"
           >
-            <DocsSectionHeading id={section.key} title={section.title} />
+            <DocsSectionHeading
+              id={section.key}
+              title={section.title}
+              inferred={section.provenance?.origin === 'agent-inferred'}
+            />
             <DocsProse section={section} projectId={projectId} />
           </section>
         ))}
