@@ -83,3 +83,11 @@ pnpm exec eslint src/features/docs src/features/projects/docs "src/app/(app)/doc
 ## Report
 
 `plans/progressive-documentation-standard/reports/16b-docs-hub-and-product-pages-report.md`.
+
+## Confirmed by the orchestrator (2026-11-14, after 16a at `6bb5799e`)
+
+- Next.js guides to read first: `node_modules/next/dist/docs/01-app/01-getting-started/03-layouts-and-pages.md` and `15-route-handlers.md`, plus any dynamic-segment guide you find in `01-app`. `params` and `searchParams` are promises.
+- The sidebar entry shape is in `sdk/src/product/navigation.ts` (`key`, `title`, `href`, `icon`, `colorClassName`, `requires`); icons are string keys rendered by `NavIcon` in `src/design-system/layout/projects-sidebar.tsx`. Pick an existing document or book icon key from that map; add no icon. `src/components/shell/nav-config.test.ts` imports `PROJECTS_NAVIGATION` from `@876/projects/product`.
+- 16a is merged as built: `DocsCatalog`, `DocsSetMenu` and `placement` in `sdk/src/types/docs-catalog.ts`; `projects.docs.catalog` and `setMenu` in the SDK.
+- Carried from 16a's report: (1) hand-built `DocsPageDetail` fixtures in `src/` tests need `placement`; (2) `loadHiddenDocsPageIds` in the web reader (Phase 15) loops over unit pages per request; replace it with the union of the catalog's set menus (every reader-visible page is one menu item), keeping the "renders empty" check; (3) generated API reference pages sit in the Project's Guides until Phase 17 parents their entity.
+- The Projects page has no `src/app/(app)/projects/page.tsx`; find how the app lists readable Projects with `grep -rn "projects.list\|listProjects" src --include=*.ts --include=*.tsx`.
