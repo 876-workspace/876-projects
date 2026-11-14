@@ -4,6 +4,7 @@ import {
   DOCS_DEPTHS,
   DOCS_GATES,
   docsCheckUnitsResultSchema,
+  docsGapsResponseSchema,
   docsUnitKey,
   DOCS_MESSAGES,
   resolveDocsRequirements,
@@ -25,6 +26,8 @@ import { evaluateRequirements } from './docs.requirements.js'
 import { prisma } from '../../db/index.js'
 import { resolveChangeRepository } from '../delivery/delivery.attribution.js'
 import { listForTarget } from '../delivery/delivery.decision-references.js'
+import { findEntityById, findEntityByKey } from '../software/index.js'
+import { computeDocsGaps } from './docs.gaps.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
@@ -70,6 +73,45 @@ async function scope(organizationId: string, projectRef: string) {
     return { data: null, error: getError('projects/project-not-found') }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
 }
+export async function gaps(
+  organizationId: string,
+  projectRef: string,
+  query: { entity?: string; limit?: number; startingAfter?: string }
+) {
+  const resolved = await scope(organizationId, projectRef)
+  if (!resolved.data) return resolved
+  const { tenantId, projectId } = resolved.data
+  const entity = query.entity
+    ? ((await findEntityById(tenantId, projectId, query.entity)) ??
+      (await findEntityByKey(tenantId, projectId, query.entity)))
+    : null
+  if (query.entity && !entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'docs.depth',
+  ])
+  const depth =
+    parseDocsDepth(
+      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+        ?.value
+    ) ?? 'standard'
+  const result = await computeDocsGaps({
+    tenantId,
+    projectId,
+    ...(entity ? { entityId: entity.id } : {}),
+    depth,
+    limit: query.limit ?? 50,
+    ...(query.startingAfter ? { startingAfter: query.startingAfter } : {}),
+  })
+  const templates: Partial<Record<DocsUnitKind, string>> = {}
+  for (const kind of new Set(result.gaps.map((gap) => gap.kind)))
+    templates[kind] = compactDocsTemplate(kind, depth)
+  return {
+    data: docsGapsResponseSchema.parse({ ...result, templates }),
+    error: null,
+  }
+}
+
 export async function checkUnits(
   organizationId: string,
   projectRef: string,

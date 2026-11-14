@@ -4,6 +4,9 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
+import { type DocsGapsResponse } from '@876/projects/contracts'
+import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
+import { MCP_TOOL_POLICY } from './tool-policy.js'
 import {
   docsContentHash,
   docsPathHash,
@@ -28,26 +31,208 @@ async function directory() {
 }
 function registry() {
   type Handler = (args: {
-    project: string
+    project?: string
+    projectId?: string
+    entity?: string
+    limit?: number
+    startingAfter?: string
     paths?: string[]
     units?: unknown[]
   }) => Promise<{ isError?: boolean; content: { text: string }[] }>
   const tools = new Map<
     string,
     {
-      definition: { inputSchema: z.ZodType }
+      definition: {
+        inputSchema: z.ZodType
+        description: string
+        annotations?: { readOnlyHint?: boolean }
+      }
       handler: Handler
     }
   >()
   const server = {
     registerTool: (
       name: string,
-      definition: { inputSchema: z.ZodType },
+      definition: {
+        inputSchema: z.ZodType
+        description: string
+        annotations?: { readOnlyHint?: boolean }
+      },
       handler: Handler
     ) => tools.set(name, { definition, handler }),
   } as unknown as McpServer
   return { server, tools }
 }
+
+const gapsData: DocsGapsResponse = {
+  depth: 'standard',
+  totals: { missing: 1, stub: 0, stale: 0, incomplete: 1, ok: 4 },
+  gaps: [
+    {
+      entityId: 'entity',
+      entityKey: 'api',
+      kind: 'module',
+      unitKey: null,
+      suggestedUnitKey: 'module:api/server',
+      state: 'missing',
+      missingFields: [],
+      paths: ['api/server.ts', 'api/index.ts'],
+      rule: 'module',
+    },
+    {
+      entityId: 'entity',
+      entityKey: 'api',
+      kind: 'endpoint',
+      unitKey: 'endpoint:api/users',
+      suggestedUnitKey: 'endpoint:api/users',
+      state: 'incomplete',
+      missingFields: ['auth', 'permissions'],
+      paths: ['api/users.routes.ts'],
+      rule: 'endpoint',
+    },
+  ],
+  unbound: [{ entityId: 'unbound', entityKey: 'unbound-api' }],
+  templates: { module: 'MODULE TEMPLATE', endpoint: 'ENDPOINT TEMPLATE' },
+  hasMore: true,
+  nextCursor: 'cursor',
+}
+
+it('registers docs_gaps with the exact guidance, read policy and bounded input', () => {
+  const { client } = createClient()
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const definition = tools.get('docs_gaps')!.definition
+  expect(definition.description).toBe(DOCS_TOOL_TEXT.docsGaps.description)
+  expect(definition.description).toBe(
+    "List the documentation that is missing for one Software Entity and what is under it, or for a whole Project, at the organization's depth. For each page: its kind, its state (missing, stub, stale or incomplete), the fields still required, the compact template and the source paths it is bound to. Also returns totals by state. Read-only. Use it to plan a documentation Run and to report coverage."
+  )
+  const input = definition.inputSchema as z.ZodObject
+  expect(
+    Object.fromEntries(
+      Object.entries(input.shape).map(([key, value]) => [
+        key,
+        (value as z.ZodType).description,
+      ])
+    )
+  ).toEqual({
+    projectId: 'Project ID or key.',
+    entity: 'Entity ID or key. Omit for the whole Project.',
+    limit: 'Page size, up to 50.',
+    startingAfter: 'Pagination cursor from a previous page.',
+  })
+  expect(definition.annotations?.readOnlyHint).toBe(true)
+  expect(MCP_TOOL_POLICY.docs_gaps).toEqual({
+    access: 'read',
+    capability: 'documentation.read',
+    profiles: ['agent', 'worker', 'orchestrator'],
+  })
+  expect(input.safeParse({ projectId: 'project', limit: 50 }).success).toBe(
+    true
+  )
+  for (const args of [
+    { projectId: 'project', limit: 51 },
+    { projectId: 'project', limit: 0 },
+    { projectId: 'project', limit: 1.5 },
+    {},
+  ])
+    expect(input.safeParse(args).success).toBe(false)
+})
+
+it('reads gaps without write scope and formats gaps, missing fields, unbound entities and pagination exactly', async () => {
+  const { client } = createClient()
+  const gaps = vi
+    .spyOn(client.docs, 'gaps')
+    .mockResolvedValue({ data: gapsData, error: null })
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, {
+    ...config,
+    scopes: ['projects:read'],
+  })
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({
+      projectId: 'project',
+      entity: 'api',
+      limit: 2,
+      startingAfter: 'before',
+    })
+  expect(gaps).toHaveBeenCalledExactlyOnceWith(
+    config.organizationId,
+    'project',
+    { entity: 'api', limit: 2, startingAfter: 'before' }
+  )
+  expect(response.isError).not.toBe(true)
+  expect(response.content[0].text).toBe(
+    [
+      'Depth: standard. 1 missing, 0 stubs, 0 stale, 1 incomplete, 4 complete.',
+      'missing module module:api/server — api — api/server.ts, api/index.ts',
+      'incomplete endpoint endpoint:api/users — api — api/users.routes.ts',
+      '  missing fields: auth, permissions',
+      'Not bound to source: unbound-api',
+      'Templates:',
+      'module: MODULE TEMPLATE',
+      'endpoint: ENDPOINT TEMPLATE',
+      'More: call again with startingAfter "cursor".',
+    ].join('\n')
+  )
+  expect(response).toMatchObject({ structuredContent: gapsData })
+})
+
+it('returns just the totals for a complete project without templates or pagination', async () => {
+  const { client } = createClient()
+  vi.spyOn(client.docs, 'gaps').mockResolvedValue({
+    data: {
+      ...gapsData,
+      totals: { missing: 0, stub: 0, stale: 0, incomplete: 0, ok: 7 },
+      gaps: [],
+      unbound: [],
+      templates: {},
+      hasMore: false,
+      nextCursor: null,
+    },
+    error: null,
+  })
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({ projectId: 'project' })
+  expect(response.content[0].text).toBe(
+    'Depth: standard. 0 missing, 0 stubs, 0 stale, 0 incomplete, 7 complete.'
+  )
+})
+
+it('returns API errors without formatting them as gaps', async () => {
+  const { client } = createClient()
+  vi.spyOn(client.docs, 'gaps').mockResolvedValue({
+    data: null,
+    error: { code: 'projects/project-not-found', message: 'fixture failure' },
+  })
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({ projectId: 'missing' })
+  expect(response.isError).toBe(true)
+  expect(response.content[0].text).toContain('projects/project-not-found')
+})
+
+it('prevents a worker from reading gaps outside its project grant', async () => {
+  vi.stubEnv('PROJECTS_WORKER_PROJECT_ID', 'assigned-project')
+  const { client } = createClient()
+  const gaps = vi.spyOn(client.docs, 'gaps')
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, {
+    ...config,
+    profile: 'worker',
+    scopes: ['projects:read'],
+  })
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({ projectId: 'other-project' })
+  expect(response.isError).toBe(true)
+  expect(gaps).not.toHaveBeenCalled()
+})
 it('hashes local content and canonicalizes batch payloads', () => {
   expect(docsContentHash('hello')).toBe('2cf24dba5fb0a30e')
   expect(docsUnitsBatchId({ a: 1, b: 2 })).toBe(
@@ -409,4 +594,3 @@ it('formats missing fields and D34 warnings in docs_write and incomplete require
     '[behaviour] Feature delivered (incomplete: missing behaviour, limits) → feature:apps/api/checkout (apps/api/src/checkout.ts)'
   )
 })
-

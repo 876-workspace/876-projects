@@ -11,10 +11,15 @@ import {
   docsUnitInputSchema,
   docsCheckUnitsResultSchema,
   docsWriteUnitsResultSchema,
+  docsGapsResponseSchema,
+  type DocsGapsResponse,
   normalizeRepositoryPath,
 } from '@876/projects/contracts'
 import { readCollectorEntry } from './docs-collectors.js'
-import { requireWriteCapability } from './authorization.js'
+import {
+  requireReadCapability,
+  requireWriteCapability,
+} from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
@@ -23,6 +28,32 @@ import { getCurrentSession } from './agent-session-tools.js'
 
 type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
+
+export function formatDocsGaps(data: DocsGapsResponse): string {
+  const { missing, stub, stale, incomplete, ok } = data.totals
+  const lines = [
+    `Depth: ${data.depth}. ${missing} missing, ${stub} stubs, ${stale} stale, ${incomplete} incomplete, ${ok} complete.`,
+  ]
+  for (const gap of data.gaps) {
+    lines.push(
+      `${gap.state} ${gap.kind} ${gap.suggestedUnitKey} — ${gap.entityKey} — ${gap.paths.join(', ')}`
+    )
+    if (gap.state === 'incomplete')
+      lines.push(`  missing fields: ${gap.missingFields.join(', ')}`)
+  }
+  if (data.unbound.length)
+    lines.push(
+      `Not bound to source: ${data.unbound.map((entity) => entity.entityKey).join(', ')}`
+    )
+  const kinds = [...new Set(data.gaps.map((gap) => gap.kind))]
+  if (kinds.length) {
+    lines.push('Templates:')
+    for (const kind of kinds) lines.push(`${kind}: ${data.templates[kind]}`)
+  }
+  if (data.hasMore)
+    lines.push(`More: call again with startingAfter "${data.nextCursor}".`)
+  return lines.join('\n')
+}
 
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
 export function formatDocsCheck(data: CheckData): string {
@@ -232,6 +263,67 @@ export function registerDocsUnitTools(
   config: Config
 ) {
   const knownProfiles = new Set<string>()
+  server.registerTool(
+    'docs_gaps',
+    {
+      outputSchema: docsGapsResponseSchema,
+      description: DOCS_TOOL_TEXT.docsGaps.description,
+      inputSchema: lenientSchema(
+        z.strictObject({
+          projectId: z
+            .string()
+            .trim()
+            .min(1)
+            .describe(DOCS_TOOL_TEXT.docsGaps.projectId),
+          entity: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsGaps.entity),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsGaps.limit),
+          startingAfter: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsGaps.startingAfter),
+        })
+      ),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(
+      async ({ projectId, entity, limit, startingAfter }) => {
+        const denial = requireReadCapability(config, 'documentation.read', {
+          projectId,
+        })
+        if (denial) return denial
+        const result = await client.docs.gaps(
+          config.organizationId,
+          projectId,
+          {
+            entity,
+            limit,
+            startingAfter,
+          }
+        )
+        if (result.error) return toolError(result.error)
+        return toolSuccess(formatDocsGaps(result.data), result.data)
+      }
+    )
+  )
   const project = z
     .string()
     .min(1)

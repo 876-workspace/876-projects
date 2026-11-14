@@ -25,6 +25,7 @@ import { getSessionPrincipal } from '../../http/session-auth.js'
 import { approvePage } from './docs.approval.js'
 import {
   mergeBodySchema,
+  gapsQuerySchema,
   pageKeyQuerySchema,
   pageDetailQuerySchema,
   pageRefParamsSchema,
@@ -260,6 +261,18 @@ export async function search(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.search(params.organizationId, params.projectId, query.q)
+  )
+}
+
+export async function gaps(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitsService.gaps(
+      params.organizationId,
+      params.projectId,
+      gapsQuerySchema.parse(req.query)
+    )
   )
 }
 

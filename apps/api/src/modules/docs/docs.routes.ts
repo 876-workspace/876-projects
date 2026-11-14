@@ -28,6 +28,7 @@ export function createDocsRouter(): Router {
   router.post('/units', docsAccess, controller.writeUnits)
   router.post('/init', docsAccess, controller.initDocs)
   const readDocs = docsAccess
+  router.get('/gaps', readDocs, controller.gaps)
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)

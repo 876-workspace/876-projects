@@ -165,6 +165,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     profiles: ['agent', 'worker', 'orchestrator'],
     resource: 'Project profile',
   },
+  docs_gaps: read('documentation.read', ['agent', 'worker', 'orchestrator']),
   docs_write: {
     access: 'write',
     capability: 'documentation.manage',
@@ -476,6 +477,7 @@ export function workerPolicyTools(): string[] {
     'session_end',
     'sessions_list',
     'docs_check',
+    'docs_gaps',
     'execution_report_submit',
     'execution_reports_list',
     'execution_report_get',

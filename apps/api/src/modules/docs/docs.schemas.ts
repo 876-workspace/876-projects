@@ -9,6 +9,12 @@ export const projectParamsSchema = z.strictObject({
 
 export const mergeBodySchema = docsMergeInputSchema
 
+export const gapsQuerySchema = z.strictObject({
+  entity: z.string().trim().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+  startingAfter: z.string().trim().min(1).optional(),
+})
+
 export const pageRefParamsSchema = projectParamsSchema.extend({
   pageRef: z.string().trim().min(1).max(320),
 })

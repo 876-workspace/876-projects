@@ -14,9 +14,46 @@ import {
 } from '../types/docs.js'
 import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 import { createDocsResource } from './docs.js'
-import { docsWhySchema } from '../types/docs-progressive.js'
+import {
+  docsGapsResponseSchema,
+  docsWhySchema,
+} from '../types/docs-progressive.js'
 
 describe('docs resource', () => {
+  it('reads gaps with encoded references, pagination and the request signal', async () => {
+    const signal = new AbortController().signal
+    await resource.gaps(
+      'org/1',
+      'project/key',
+      {
+        entity: 'entity?name',
+        limit: 3,
+        startingAfter: 'cursor+/=',
+      },
+      { signal }
+    )
+    expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/gaps?entity=entity%3Fname&limit=3&startingAfter=cursor%2B%2F%3D',
+        signal,
+      },
+      docsGapsResponseSchema
+    )
+  })
+  it('reads gaps for a whole project without a query string', async () => {
+    await resource.gaps('org', 'project')
+    expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org/projects/project/docs/gaps',
+        signal: undefined,
+      },
+      docsGapsResponseSchema
+    )
+  })
   it.each([true, false, undefined])(
     'passes the pending option %s on page reads',
     async (includePending) => {

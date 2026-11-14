@@ -176,3 +176,8 @@ export const docsGapsResultSchema = z.strictObject({
   nextCursor: z.string().nullable(),
 })
 export type DocsGapsResult = z.infer<typeof docsGapsResultSchema>
+
+export const docsGapsResponseSchema = docsGapsResultSchema.extend({
+  templates: z.partialRecord(z.enum(DOCS_UNIT_KINDS), z.string()),
+})
+export type DocsGapsResponse = z.infer<typeof docsGapsResponseSchema>
