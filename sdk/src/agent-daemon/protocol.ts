@@ -123,7 +123,28 @@ export type EventsNextParams = {
   any?: boolean
 }
 
+export type HeavyClass = 'check' | 'test' | 'build' | 'deploy' | 'migrate'
+export type HeavyRequest = {
+  jobClass: HeavyClass
+  key: string
+  maxWaitMs: number
+  ownerPid: number
+  ownerStartTime: string
+  executionId?: string
+  role?: string
+}
+export type HeavyStatus = {
+  id: string
+  state: 'queued' | 'admitted' | 'expired' | 'failed'
+  reason?: string
+  position?: number
+}
+
 export type DaemonMethods = {
+  'heavy.enqueue': { params: HeavyRequest; result: HeavyStatus }
+  'heavy.status': { params: { id: string }; result: HeavyStatus }
+  'heavy.started': { params: { id: string; pid: number; startTime: string }; result: { accepted: boolean } }
+  'heavy.finish': { params: { id: string }; result: { released: true } }
   ping: {
     params: Record<string, never>
     result: {

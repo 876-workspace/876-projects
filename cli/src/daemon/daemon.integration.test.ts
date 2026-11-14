@@ -98,7 +98,7 @@ afterEach(async () => {
   children = []
   // Finalization journals its last event after the daemon stops.
   await new Promise((resolve) => setTimeout(resolve, 300))
-  await rm(home, { recursive: true, force: true, maxRetries: 5 })
+  await rm(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 20 })
   await rm(repo, { recursive: true, force: true })
 })
 

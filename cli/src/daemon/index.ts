@@ -1,5 +1,6 @@
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { hostname } from 'node:os'
+import { dirname, join } from 'node:path'
 
 import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 
@@ -23,6 +24,8 @@ import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
 import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
+import { Costs } from './costs.js'
+import { HeavyQueue, type Capacity } from './queue.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
@@ -64,6 +67,7 @@ export type RunDaemonOptions = {
   probes?: DelegationContext['probes']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
+  heavyCapacity?: () => Promise<Capacity>
 }
 export type RunningDaemon = {
   /** Resolves once the daemon has stopped (shutdown request or `stop()`). */
@@ -98,6 +102,12 @@ export async function runDaemon(
     api,
     observer
   )
+  const costs = new Costs(join(paths.dir, 'costs.json'))
+  await costs.load()
+  const heavy = new HeavyQueue({ costs, capacity: options.heavyCapacity,
+    activity: async (id, text, isRunning) => { await api()?.activity?.(id, text, isRunning) },
+    warn: (message) => void log(message),
+  })
   const journal = new Journal(paths)
   const outbox = new Outbox(
     paths.outbox,
@@ -181,12 +191,27 @@ export async function runDaemon(
     commandChannel.stop()
     running.stop()
     await machine.settle()
+    await heavy.stop()
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await rm(paths.socket, { force: true })
     await rm(paths.lock, { force: true })
     finish()
   }
   const server = await startServer(paths.socket, {
+    'heavy.enqueue': async (params) => {
+      if (!['check', 'test', 'build', 'deploy', 'migrate'].includes(params.jobClass)
+        || typeof params.key !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key)
+        || !Number.isSafeInteger(params.ownerPid) || params.ownerPid <= 0
+        || typeof params.ownerStartTime !== 'string' || !params.ownerStartTime
+        || !Number.isFinite(params.maxWaitMs) || params.maxWaitMs <= 0 || params.maxWaitMs > 86400000)
+        throw new RequestError('bad-request', 'Invalid heavy job request.')
+      // Priority comes from the Execution, never an asserted client role.
+      const session = params.executionId ? await api()?.session(params.executionId) : null
+      return heavy.enqueue({ ...params, role: session?.identity.role ?? undefined })
+    },
+    'heavy.status': async (params) => { await heavy.tick(); return heavy.status(params.id) },
+    'heavy.started': async (params) => ({ accepted: await heavy.started(params.id, params.pid, params.startTime) }),
+    'heavy.finish': async (params) => { await heavy.finish(params.id); return { released: true } },
     ping: async () => ({
       version: options.version,
       protocol: DAEMON_PROTOCOL,
@@ -276,6 +301,7 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
+  heavy.start()
   await log(`daemon ${options.version} started, pid ${process.pid}`)
   return { stopped, stop }
 }

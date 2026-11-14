@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { availableMemoryMb, decideAdmission } from './admission.js'
+import { availableMemoryMb, decideAdmission } from './queue.js'
 
 describe('admission', () => {
   it('reads MemAvailable from meminfo', async () => {

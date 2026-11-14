@@ -54,6 +54,7 @@ export type DaemonApi = {
     repositories: { id: string; url: string | null }[]
   }>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
+  activity?(executionId: string, text: string, running: boolean): Promise<void>
   session(executionId: string): Promise<AgentSession | null>
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
@@ -119,6 +120,11 @@ export function createDaemonApi(
       if (result.error)
         throw new Error(`Machine drain: ${result.error.message}`)
       return true
+    },
+    async activity(executionId, text, running) {
+      await http.post(`/delivery/agent-sessions/${encodeURIComponent(executionId)}/update`, {
+        activity: { text, kind: running ? 'running' : 'waiting', source: 'harness', at: Math.floor(Date.now() / 1000) },
+      }, AbortSignal.timeout(WRITE_TIMEOUT_MS))
     },
     async session(executionId) {
       return (await http.session(executionId, read())).data

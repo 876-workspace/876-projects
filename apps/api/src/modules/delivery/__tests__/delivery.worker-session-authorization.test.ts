@@ -46,6 +46,15 @@ const grant: DelegationTokenClaims = {
 beforeEach(() => verify.mockResolvedValue({ data: grant, error: null }))
 
 describe('delegated hook session authority', () => {
+  it.each(['acquire', 'renew', 'release'])('allows lock %s only for the delegated execution with write authority', async (action) => {
+    const input = { organizationId: 'org', token: 'scoped', method: 'POST',
+      route: `/delivery/operation-locks/${action}`, params: {}, body: { holderExecutionId: 'worker' } }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    expect(await authorizeWorkerRequest({ ...input, body: { holderExecutionId: 'parent' } })).toBe(false)
+    verify.mockResolvedValueOnce({ data: { ...grant, capabilities: ['execution.self.read'] }, error: null })
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    expect(await authorizeWorkerRequest({ ...input, method: 'GET' })).toBe(false)
+  })
   it('allows only an orchestrator with delegation authority to read routing policy', async () => {
     const input = {
       organizationId: 'org',

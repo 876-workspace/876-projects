@@ -1,0 +1,12 @@
+model OperationLock {
+  tenantId          String @map("tenant_id")
+  scope             String
+  holderExecutionId String @map("holder_execution_id")
+  machineId         String
+  fencingToken      BigInt @map("fencing_token")
+  expiresAt         BigInt @map("expires_at")
+
+  @@id([tenantId, scope])
+  @@index([tenantId, expiresAt])
+  @@map("projects_operation_locks")
+}
