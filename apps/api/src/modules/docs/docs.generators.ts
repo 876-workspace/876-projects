@@ -15,8 +15,134 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import * as collectorsRepository from './docs.collectors.repository.js'
 import * as repository from './docs.generators.repository.js'
 import type { PublicationInput } from './docs.publication.repository.js'
+
+/** TypeDoc snapshots populate generator-owned fields on sdk-resource and sdk-method unit pages while preserving agent-owned fields and prose. */
+export async function refreshGeneratedTypedoc(
+  tenantId: string,
+  projectId: string,
+  snapshot: Extract<DocsCollectorSnapshot, { collectorKey: 'typedoc' }>,
+  publication: PublicationInput,
+  tx: Prisma.TransactionClient
+): Promise<ServiceResult<ReturnType<typeof docsCollectResultSchema.parse>>> {
+  const prepared = await collectorsRepository.prepareTypedocReferences(
+    tenantId,
+    projectId,
+    snapshot,
+    tx
+  )
+  if (prepared.error) return { data: null, error: getError(prepared.error) }
+  await collectorsRepository.updateTypedocPackageVersions(
+    tenantId,
+    projectId,
+    prepared.packageEntityIds,
+    snapshot.payload.package.version,
+    tx
+  )
+  const now = BigInt(nowUnixSeconds())
+  let refreshed = false,
+    pagesCreated = 0
+  let pageKey: string | null = null,
+    sectionId: string | null = null
+  for (const target of prepared.targets) {
+    const expectedBodyMarkdown =
+      '```json\n' + JSON.stringify(target.mergedFields, null, 2) + '\n```'
+    const previousSource =
+      target.fields?.generatedSource?.snapshotJson &&
+      typeof target.fields.generatedSource.snapshotJson === 'object' &&
+      !Array.isArray(target.fields.generatedSource.snapshotJson)
+        ? (target.fields.generatedSource.snapshotJson as Record<
+            string,
+            unknown
+          >)
+        : null
+    const baseSource = {
+      fields: target.mergedFields,
+      sourceId: snapshot.sourceId,
+      sourcePath: snapshot.sourcePath,
+      entityId: target.entityId,
+    }
+    const needsBodyReconcile =
+      Boolean(target.fields) &&
+      target.fields?.bodyMarkdown !== expectedBodyMarkdown
+    const prevRevision =
+      typeof previousSource?.reconcileRevision === 'number'
+        ? previousSource.reconcileRevision
+        : 0
+    const reconcileRevision = needsBodyReconcile
+      ? prevRevision + 1
+      : prevRevision
+    const source =
+      reconcileRevision > 0 ? { ...baseSource, reconcileRevision } : baseSource
+    const fingerprint = fingerprintJsonContract(
+      'collector-snapshot',
+      source
+    ).fingerprint
+    if (
+      target.page?.publishedRevisionId &&
+      target.fields?.sourceFingerprint === fingerprint &&
+      target.fields.generatedSource?.generatorVersion ===
+        snapshot.collectorVersion &&
+      canonicalizeJsonContract(target.fields.generatedSource.snapshotJson) ===
+        canonicalizeJsonContract(source) &&
+      !needsBodyReconcile
+    ) {
+      pageKey ??= target.page.key
+      sectionId ??= target.fields.id
+      continue
+    }
+    const targetPage = await collectorsRepository.ensureTypedocReference(
+      tenantId,
+      projectId,
+      target,
+      now,
+      tx
+    )
+    await repository.refreshSection(
+      targetPage.fields.id,
+      {
+        bodyMarkdown: expectedBodyMarkdown,
+        version: targetPage.fields.version + 1,
+        sourceFingerprint: fingerprint,
+        verifiedRevision: publication.revision ?? null,
+        publicationBoundary: publication.requested,
+        publicationSource: publication.source ?? undefined,
+        publicationSourceId: publication.sourceId ?? undefined,
+        publicationRunId: publication.runId ?? undefined,
+        verifiedAt: now,
+        updatedAt: now,
+        generator: 'typedoc',
+        generatorVersion: snapshot.collectorVersion,
+        snapshotJson: JSON.parse(
+          canonicalizeJsonContract(source)
+        ) as Prisma.InputJsonValue,
+        rendererKey: null,
+        generatedSourceId: generateId('docsGeneratedSource'),
+        tenantId,
+        projectId,
+      },
+      tx
+    )
+    refreshed = true
+    pagesCreated += Number(!target.page)
+    pageKey ??= targetPage.page.key
+    sectionId ??= targetPage.fields.id
+  }
+  return {
+    data: docsCollectResultSchema.parse({
+      object: 'projects.docs-collection',
+      pageKey,
+      sectionId,
+      refreshed,
+      fingerprint: snapshot.fingerprint,
+      warnings: [],
+      pagesCreated,
+    }),
+    error: null,
+  }
+}
 
 /** Statistics use the unit fields reader; publication still composes all authored prose. */
 export async function refreshGeneratedStatistics(

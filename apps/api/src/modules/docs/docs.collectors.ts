@@ -8,6 +8,7 @@ import {
   normalizeRepositoryPath,
   MAX_DOCS_SNAPSHOT_BYTES,
   statisticsSnapshotSchema,
+  typedocSnapshotSchema,
   type DocsCollectInput,
   type ErrorAnnotationInput,
   type DocsPublicationBoundary,
@@ -22,6 +23,7 @@ import * as repository from './docs.collectors.repository.js'
 import {
   refreshGeneratedSections,
   refreshGeneratedStatistics,
+  refreshGeneratedTypedoc,
 } from './docs.generators.js'
 import { PublicationEvidenceError } from './docs.publication.repository.js'
 
@@ -69,6 +71,11 @@ export async function collectReference(
       const payload = statisticsSnapshotSchema.parse(snapshot.payload)
       for (const entry of [...payload.metrics, ...payload.reports])
         normalizeRepositoryPath(entry.source.split('#')[0]!)
+    } else if (snapshot.collectorKey === 'typedoc') {
+      const payload = typedocSnapshotSchema.parse(snapshot.payload)
+      for (const resource of payload.resources)
+        for (const method of resource.methods)
+          normalizeRepositoryPath(method.source.split('#')[0]!)
     }
   } catch {
     return invalid('Collector paths must remain relative to their source.')
@@ -176,6 +183,62 @@ export async function collectReference(
           {
             ...snapshot,
             payload: statisticsSnapshotSchema.parse(latest.payload),
+            collectorVersion: latest.collectorVersion,
+          },
+          {
+            requested: publication.boundary,
+            revision: publication.revision,
+            source: observation,
+            sourceId: observation ? snapshot.sourceId : undefined,
+            runId: context?.runId,
+            providerMergeRevision:
+              publication.boundary === 'provider-merge'
+                ? publication.revision
+                : null,
+          },
+          tx
+        )
+      }
+    )
+  }
+  if (snapshot.collectorKey === 'typedoc') {
+    const stored = await repository.storeSnapshot(
+      tenant.id,
+      project.id,
+      snapshot
+    )
+    if (
+      stored.fingerprint !== snapshot.fingerprint ||
+      stored.observedRevision !== snapshot.observedRevision
+    )
+      return invalid(
+        'A newer or simultaneous differing snapshot is already canonical; observe again before refreshing.'
+      )
+    return repository.withCatalogRefresh(
+      tenant.id,
+      project.id,
+      'typedoc',
+      async (tx) => {
+        const latest = await repository.snapshotForRefresh(
+          tenant.id,
+          project.id,
+          snapshot,
+          tx
+        )
+        if (
+          !latest ||
+          latest.fingerprint !== snapshot.fingerprint ||
+          latest.observedRevision !== snapshot.observedRevision
+        )
+          return invalid(
+            'A newer or simultaneous differing snapshot is already canonical; observe again before refreshing.'
+          )
+        return refreshGeneratedTypedoc(
+          tenant.id,
+          project.id,
+          {
+            ...snapshot,
+            payload: typedocSnapshotSchema.parse(latest.payload),
             collectorVersion: latest.collectorVersion,
           },
           {

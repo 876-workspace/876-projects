@@ -91,6 +91,18 @@ function database() {
     sections: Row[] = [],
     generated: Row[] = [],
     snapshots: Row[] = []
+  const sdkEntity: Record<string, unknown> & {
+    id: string
+    key: string
+    kind: string
+    name: string
+  } = {
+    id: 'sdk-owner',
+    key: 'sdk',
+    kind: 'package',
+    name: 'SDK',
+    attributes: {},
+  }
   const areas = [
     {
       id: 'area-invoices',
@@ -134,6 +146,13 @@ function database() {
               prototype: false,
               signals: [],
             },
+            {
+              path: 'sdk',
+              name: 'SDK',
+              type: 'library-sdk',
+              prototype: false,
+              signals: [],
+            },
           ],
           classifiedAt: '2026-11-14T00:00:00Z',
           detectorVersion: '1',
@@ -148,19 +167,32 @@ function database() {
             locator: 'apps/api/src/metrics',
             links: [{ ownerId: 'metrics-owner' }],
           },
+          { locator: 'sdk', links: [{ ownerId: 'sdk-owner' }] },
         ].filter((b) => where.locator.in.includes(b.locator))
       ),
     },
     softwareEntity: {
-      findMany: vi.fn().mockResolvedValue([
-        { id: 'api-owner', key: 'api', kind: 'service', name: 'API' },
-        {
-          id: 'metrics-owner',
-          key: 'billing',
-          kind: 'subsystem',
-          name: 'Billing',
-        },
-      ]),
+      findMany: vi.fn().mockImplementation(async ({ where }) => {
+        const all = [
+          { id: 'api-owner', key: 'api', kind: 'service', name: 'API' },
+          {
+            id: 'metrics-owner',
+            key: 'billing',
+            kind: 'subsystem',
+            name: 'Billing',
+          },
+          sdkEntity,
+        ]
+        return where?.id?.in
+          ? all.filter((e) => where.id.in.includes(e.id))
+          : all
+      }),
+      update: vi.fn().mockImplementation(async ({ where, data }) => {
+        if (where.id === sdkEntity.id) {
+          Object.assign(sdkEntity, data)
+        }
+        return sdkEntity
+      }),
       findFirst: vi
         .fn()
         .mockImplementation(
@@ -298,7 +330,7 @@ function database() {
   }
   // This is the Prisma boundary: the fake exposes only operations exercised by the writer.
   mocks.prismaRef.current = db as unknown as PrismaClient
-  return { ...tx, pages, sections, generated, snapshots }
+  return { ...tx, pages, sections, generated, snapshots, sdkEntity }
 }
 
 beforeEach(() => {
@@ -694,6 +726,279 @@ describe('statistics generated references', () => {
     expect(result.data).toBeNull()
     expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
     expect(db.docsCollectorSnapshot.upsert).not.toHaveBeenCalled()
+    expect(db.docsPage.create).not.toHaveBeenCalled()
+  })
+})
+
+type TypedocCollectorSnapshot = Extract<
+  DocsCollectorSnapshot,
+  { collectorKey: 'typedoc' }
+>
+
+function typedocSnapshot(
+  overrides: Partial<TypedocCollectorSnapshot> = {}
+): TypedocCollectorSnapshot {
+  const payload: TypedocCollectorSnapshot['payload'] = overrides.payload ?? {
+    package: {
+      name: '@876/projects',
+      version: '0.4.2',
+    },
+    resources: [
+      {
+        name: 'releases',
+        importPath: '@876/projects',
+        object: [
+          {
+            name: 'id',
+            type: 'string',
+            required: true,
+            nullable: false,
+            description: 'Release identifier.',
+          },
+          {
+            name: 'version',
+            type: 'string',
+            required: true,
+            nullable: false,
+            description: 'Semantic version.',
+          },
+        ],
+        methods: [
+          {
+            name: 'releases.create',
+            signature:
+              'releases.create(organizationId: string, projectId: string, input: CreateReleaseInput): Promise<Result<Release>>',
+            parameters: [
+              {
+                name: 'organizationId',
+                type: 'string',
+                required: true,
+                default: null,
+                description: 'Organization ID.',
+              },
+              {
+                name: 'projectId',
+                type: 'string',
+                required: true,
+                default: null,
+                description: 'Project ID.',
+              },
+              {
+                name: 'input',
+                type: 'CreateReleaseInput',
+                required: true,
+                default: null,
+                description: 'Release payload.',
+              },
+              {
+                name: 'input.version',
+                type: 'string',
+                required: true,
+                default: null,
+                description: 'Tag version.',
+              },
+            ],
+            returns: {
+              type: 'Promise<Result<Release>>',
+              description: 'The created release.',
+            },
+            source: 'sdk/src/resources/releases.ts',
+          },
+        ],
+      },
+    ],
+  }
+  return {
+    collectorKey: 'typedoc',
+    collectorVersion: '1',
+    sourceId: 'source',
+    sourcePath: 'sdk/typedoc.json',
+    trust: 'client-observed',
+    observedRevision: null,
+    collectedAt: 100,
+    ...overrides,
+    payload,
+    fingerprint:
+      overrides.fingerprint ??
+      fingerprintJsonContract('collector-snapshot', payload).fingerprint,
+  }
+}
+
+describe('typedoc generated references', () => {
+  it('creates sdk-resource and sdk-method draft pages with generator-owned fields and sets package version', async () => {
+    const db = database(),
+      input = typedocSnapshot()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: db.pages[0]!.key,
+        sectionId: db.sections[0]!.id,
+        refreshed: true,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 2,
+      },
+      error: null,
+    })
+    expect(
+      db.pages.map((p) => [p.unitKey, p.entityId, p.unitKind, p.unitStatus])
+    ).toEqual([
+      ['sdk-resource:sdk/releases', 'sdk-owner', 'sdk-resource', 'draft'],
+      [
+        'sdk-method:sdk/releases.create',
+        'sdk-owner',
+        'sdk-method',
+        'draft',
+      ],
+    ])
+    expect(db.sdkEntity.attributes).toEqual({ version: '0.4.2' })
+
+    const resourceFields = db.sections.find(
+      (s) => s.pageId === db.pages[0]!.id && s.key === 'fields'
+    )!
+    expect(JSON.parse(String(resourceFields.bodyMarkdown).slice(8, -4))).toEqual(
+      {
+        name: 'releases',
+        package: '@876/projects',
+        object: input.payload.resources[0]!.object,
+        methods: ['sdk-method:sdk/releases.create'],
+      }
+    )
+
+    const methodFields = db.sections.find(
+      (s) => s.pageId === db.pages[1]!.id && s.key === 'fields'
+    )!
+    expect(JSON.parse(String(methodFields.bodyMarkdown).slice(8, -4))).toEqual({
+      resource: 'sdk-resource:sdk/releases',
+      signature: input.payload.resources[0]!.methods[0]!.signature,
+      parameters: input.payload.resources[0]!.methods[0]!.parameters,
+      returns: input.payload.resources[0]!.methods[0]!.returns,
+    })
+  })
+
+  it('preserves agent-owned description, examples and prose when refreshing signature', async () => {
+    const db = database(),
+      first = typedocSnapshot()
+    await collectReference('organization', 'project', { snapshot: first })
+
+    // Simulate docs_write updating agent-owned fields (description, examples) and prose on the method page.
+    const methodPage = db.pages.find(
+      (p) => p.unitKey === 'sdk-method:sdk/releases.create'
+    )!
+    const methodFieldsSection = db.sections.find(
+      (s) => s.pageId === methodPage.id && s.key === 'fields'
+    )!
+    const currentFields = JSON.parse(
+      String(methodFieldsSection.bodyMarkdown).slice(8, -4)
+    )
+    const docsWriteFields = {
+      ...currentFields,
+      signature: 'releases.create(stale: string): Promise<void>',
+      description: 'Creates a new release for the project.',
+      examples: [
+        {
+          language: 'ts',
+          title: 'Create a release',
+          code: "await client.releases.create('org', 'proj', { version: '1.0.0' })",
+        },
+      ],
+      since: '0.4.0',
+    }
+    methodFieldsSection.bodyMarkdown =
+      '```json\n' + JSON.stringify(docsWriteFields, null, 2) + '\n```'
+    methodFieldsSection.owner = 'authored'
+    const proseSection = db.sections.find(
+      (s) => s.pageId === methodPage.id && s.key === 'section-1'
+    )!
+    proseSection.bodyMarkdown = 'Call `releases.create` to cut a release.'
+
+    // Collect updated snapshot where signature changed.
+    const nextPayload = structuredClone(first.payload)
+    nextPayload.resources[0]!.methods[0]!.signature =
+      'releases.create(organizationId: string, projectId: string, input: CreateReleaseInput, options?: RequestOptions): Promise<Result<Release>>'
+    const second = typedocSnapshot({ payload: nextPayload, collectedAt: 101 })
+
+    const result = await collectReference('organization', 'project', {
+      snapshot: second,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ refreshed: true, pagesCreated: 0 })
+
+    const refreshedFields = JSON.parse(
+      String(methodFieldsSection.bodyMarkdown).slice(8, -4)
+    )
+    expect(refreshedFields).toEqual({
+      resource: 'sdk-resource:sdk/releases',
+      signature:
+        'releases.create(organizationId: string, projectId: string, input: CreateReleaseInput, options?: RequestOptions): Promise<Result<Release>>',
+      parameters: first.payload.resources[0]!.methods[0]!.parameters,
+      returns: first.payload.resources[0]!.methods[0]!.returns,
+      description: 'Creates a new release for the project.',
+      examples: [
+        {
+          language: 'ts',
+          title: 'Create a release',
+          code: "await client.releases.create('org', 'proj', { version: '1.0.0' })",
+        },
+      ],
+      since: '0.4.0',
+    })
+    expect(proseSection.bodyMarkdown).toBe(
+      'Call `releases.create` to cut a release.'
+    )
+  })
+
+  it('writes nothing when collecting the same typedoc snapshot twice', async () => {
+    const db = database(),
+      input = typedocSnapshot()
+    await collectReference('organization', 'project', { snapshot: input })
+    vi.clearAllMocks()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: db.pages[0]!.key,
+        sectionId: db.sections[0]!.id,
+        refreshed: false,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 0,
+      },
+      error: null,
+    })
+    for (const write of [
+      db.docsPage.create,
+      db.docsPage.update,
+      db.docsSection.create,
+      db.docsSection.update,
+      db.docsGeneratedSource.upsert,
+      db.docsRevision.create,
+      db.docsPublication.create,
+      db.docsSearchDocument.create,
+      db.docsSearchDocument.deleteMany,
+      db.docsCollectorSnapshot.upsert,
+      db.softwareEntity.update,
+    ])
+      expect(write).not.toHaveBeenCalled()
+  })
+
+  it('refuses a typedoc snapshot with an unowned source path', async () => {
+    const db = database(),
+      input = typedocSnapshot()
+    input.payload.resources[0]!.methods[0]!.source =
+      'unowned/src/resources/releases.ts'
+    const result = await collectReference('organization', 'project', {
+      snapshot: typedocSnapshot({ payload: input.payload }),
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/docs-unit-owner-not-found',
+    })
     expect(db.docsPage.create).not.toHaveBeenCalled()
   })
 })

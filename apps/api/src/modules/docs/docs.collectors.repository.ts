@@ -1,6 +1,10 @@
 import {
+  DOCS_TEMPLATES,
+  docsProjectProfileSchema,
+  docsUnitKey,
   errorCatalogSnapshotSchema,
   errorAnnotationSchema,
+  normalizeRepositoryPath,
   type DocsCollectorSnapshot,
   type ErrorAnnotationPatch,
   type DocsProvenance,
@@ -17,6 +21,8 @@ import {
   resolvePublicationTx,
   type PublicationInput,
 } from './docs.publication.repository.js'
+import { ownerEntitiesForPaths } from './docs.requirements.repository.js'
+import { unitContainerPath } from './docs.unit-entity.js'
 
 export function resolveCollectorPublication(
   tenantId: string,
@@ -360,4 +366,353 @@ export async function publishReferenceCategory(
       },
     })
   })
+}
+
+const TYPEDOC_GENERATOR_KEYS = {
+  'sdk-resource': ['name', 'package', 'object', 'methods'],
+  'sdk-method': ['resource', 'signature', 'parameters', 'returns'],
+} as const
+
+function parseExistingUnitFields(
+  bodyMarkdown: string | null | undefined
+): Record<string, unknown> {
+  if (typeof bodyMarkdown !== 'string') return {}
+  const trimmed = bodyMarkdown.trim()
+  const inner = trimmed.startsWith('```')
+    ? trimmed.replace(/^```(?:json)?\s*\n?/, '').replace(/\n?```$/, '')
+    : trimmed
+  try {
+    const parsed: unknown = JSON.parse(inner)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function prepareTypedocReferences(
+  tenantId: string,
+  projectId: string,
+  snapshot: Extract<DocsCollectorSnapshot, { collectorKey: 'typedoc' }>,
+  tx: Prisma.TransactionClient
+) {
+  const config = await tx.docsProjectConfig.findFirst({
+    where: { tenantId, projectId },
+  })
+  const profile = config?.profile
+    ? docsProjectProfileSchema.parse(config.profile)
+    : null
+
+  const rawEntries: Array<
+    | {
+        kind: 'sdk-resource'
+        name: string
+        title: string
+        path: string
+        symbol?: string
+        generatedFields: Record<string, unknown>
+      }
+    | {
+        kind: 'sdk-method'
+        name: string
+        title: string
+        path: string
+        symbol?: string
+        generatedFields: Record<string, unknown>
+      }
+  > = []
+
+  for (const resource of snapshot.payload.resources) {
+    const firstSource = resource.methods[0]?.source ?? snapshot.sourcePath
+    const [rawResourcePath, resourceSymbol] = firstSource.split('#')
+    const resourcePath = normalizeRepositoryPath(rawResourcePath!)
+    const resourceContainer = unitContainerPath(resourcePath, profile)
+    const resourceUnitKey = docsUnitKey(
+      'sdk-resource',
+      resourceContainer,
+      resource.name
+    )
+
+    const methodUnitKeys: string[] = []
+    const methodItems: typeof rawEntries = []
+
+    for (const method of resource.methods) {
+      const [rawMethodPath, methodSymbol] = method.source.split('#')
+      const methodPath = normalizeRepositoryPath(rawMethodPath!)
+      const methodContainer = unitContainerPath(methodPath, profile)
+      const methodIdentity = method.name.startsWith(`${resource.name}.`)
+        ? method.name
+        : `${resource.name}.${method.name}`
+      const methodUnitKey = docsUnitKey(
+        'sdk-method',
+        methodContainer,
+        methodIdentity
+      )
+      methodUnitKeys.push(methodUnitKey)
+      methodItems.push({
+        kind: 'sdk-method',
+        name: methodIdentity,
+        title: methodIdentity,
+        path: methodPath,
+        symbol: methodSymbol,
+        generatedFields: {
+          resource: resourceUnitKey,
+          signature: method.signature,
+          parameters: method.parameters,
+          returns: method.returns,
+        },
+      })
+    }
+
+    rawEntries.push({
+      kind: 'sdk-resource',
+      name: resource.name,
+      title: resource.name,
+      path: resourcePath,
+      symbol: resourceSymbol,
+      generatedFields: {
+        name: resource.name,
+        package: resource.importPath,
+        object: resource.object,
+        methods: methodUnitKeys,
+      },
+    })
+    rawEntries.push(...methodItems)
+  }
+
+  const lookupPaths = [
+    ...new Set([
+      ...rawEntries.map((item) => item.path),
+      normalizeRepositoryPath(snapshot.sourcePath.split('#')[0]!),
+    ]),
+  ]
+  const owners = await ownerEntitiesForPaths(
+    tx,
+    tenantId,
+    projectId,
+    lookupPaths
+  )
+
+  const targets = []
+  const keys = new Set<string>()
+  const packageEntityIds = new Set<string>()
+
+  for (const owner of owners) {
+    if (owner.entityKind === 'package') {
+      packageEntityIds.add(owner.entityId)
+    }
+  }
+
+  for (const item of rawEntries) {
+    const owner = owners.find((candidate) => candidate.path === item.path)
+    if (!owner) {
+      return {
+        targets: null,
+        packageEntityIds: [] as string[],
+        error: 'projects/docs-unit-owner-not-found' as const,
+      }
+    }
+    packageEntityIds.add(owner.entityId)
+    const container = unitContainerPath(item.path, profile)
+    const unitKey = docsUnitKey(item.kind, container, item.name)
+    if (keys.has(unitKey)) {
+      return {
+        targets: null,
+        packageEntityIds: [] as string[],
+        error: 'projects/invalid-request' as const,
+      }
+    }
+    keys.add(unitKey)
+
+    const page = await tx.docsPage.findFirst({
+      where: { tenantId, projectId, unitKey },
+      include: { sections: { include: { generatedSource: true } } },
+    })
+    const fields = page?.sections.find((section) => section.key === 'fields')
+    const previous = fields?.generatedSource?.snapshotJson
+    const previousSource =
+      previous && typeof previous === 'object' && !Array.isArray(previous)
+        ? (previous as Record<string, unknown>)
+        : null
+    if (
+      (page && (page.lifecycle !== 'active' || page.unitKind !== item.kind)) ||
+      (fields &&
+        (!fields.generatedSource ||
+          fields.generatedSource.generator !== 'typedoc' ||
+          (fields.owner !== 'hybrid' &&
+            fields.owner !== 'authored' &&
+            fields.owner !== 'generated-typedoc'))) ||
+      (previousSource &&
+        (previousSource.sourceId !== snapshot.sourceId ||
+          previousSource.sourcePath !== snapshot.sourcePath))
+    ) {
+      return {
+        targets: null,
+        packageEntityIds: [] as string[],
+        error: 'projects/docs-section-conflict' as const,
+      }
+    }
+
+    const existingFields = parseExistingUnitFields(fields?.bodyMarkdown)
+    const preservedFields: Record<string, unknown> = {}
+    const ownedSet = new Set<string>(TYPEDOC_GENERATOR_KEYS[item.kind])
+    for (const [k, v] of Object.entries(existingFields)) {
+      if (!ownedSet.has(k)) {
+        preservedFields[k] = v
+      }
+    }
+    const mergedFields: Record<string, unknown> = {
+      ...item.generatedFields,
+      ...preservedFields,
+    }
+
+    targets.push({
+      ...item,
+      unitKey,
+      entityId: owner.entityId,
+      mergedFields,
+      page,
+      fields,
+    })
+  }
+
+  return {
+    targets,
+    packageEntityIds: [...packageEntityIds],
+    error: null,
+  }
+}
+
+export async function updateTypedocPackageVersions(
+  tenantId: string,
+  projectId: string,
+  packageEntityIds: readonly string[],
+  version: string | null,
+  tx: Prisma.TransactionClient
+): Promise<boolean> {
+  if (version === null || packageEntityIds.length === 0) return false
+  const entities = await tx.softwareEntity.findMany({
+    where: {
+      tenantId,
+      projectId,
+      id: { in: [...packageEntityIds] },
+      archivedAt: null,
+    },
+  })
+  let updated = false
+  for (const entity of entities) {
+    if (entity.kind !== 'package') continue
+    const currentAttrs =
+      'attributes' in entity &&
+      entity.attributes &&
+      typeof entity.attributes === 'object' &&
+      !Array.isArray(entity.attributes)
+        ? (entity.attributes as Record<string, unknown>)
+        : {}
+    if (currentAttrs.version === version) continue
+    const nextAttrs = { ...currentAttrs, version }
+    if ('update' in tx.softwareEntity && typeof tx.softwareEntity.update === 'function') {
+      await tx.softwareEntity.update({
+        where: { id: entity.id },
+        data: { attributes: nextAttrs as Prisma.InputJsonValue },
+      })
+    } else {
+      Object.assign(entity, { attributes: nextAttrs })
+    }
+    updated = true
+  }
+  return updated
+}
+
+export async function ensureTypedocReference(
+  tenantId: string,
+  projectId: string,
+  target: NonNullable<
+    Awaited<ReturnType<typeof prepareTypedocReferences>>['targets']
+  >[number],
+  now: bigint,
+  tx: Prisma.TransactionClient
+) {
+  const template = DOCS_TEMPLATES[target.kind]
+  const descriptionSummary =
+    typeof target.mergedFields.description === 'string' &&
+    target.mergedFields.description.trim()
+      ? target.mergedFields.description.trim().slice(0, 160)
+      : target.kind === 'sdk-method' &&
+          typeof target.mergedFields.signature === 'string'
+        ? target.mergedFields.signature.slice(0, 160)
+        : `${target.title} (${String(target.mergedFields.package ?? 'SDK')})`.slice(
+            0,
+            160
+          )
+  const pageData = {
+    entityId: target.entityId,
+    title: target.title,
+    summary: descriptionSummary,
+    unitKind: target.kind,
+    unitKey: target.unitKey,
+    unitStatus: target.page?.unitStatus ?? 'draft',
+    mode: template.mode,
+    sourceAnchors: [
+      {
+        path: target.path,
+        ...(target.symbol ? { symbol: target.symbol } : {}),
+      },
+    ],
+    updatedAt: now,
+  }
+  const page = target.page
+    ? await tx.docsPage.update({
+        where: { id: target.page.id },
+        data: pageData,
+      })
+    : await tx.docsPage.create({
+        data: {
+          id: generateId('docsPage'),
+          tenantId,
+          projectId,
+          key: `unit-${fingerprintJsonContract('collector-snapshot', { unitKey: target.unitKey }).fingerprint.slice(4, 36)}`,
+          audience: 'developer',
+          visibility: 'internal',
+          createdAt: now,
+          ...pageData,
+        },
+      })
+  const fields =
+    target.fields ??
+    (await tx.docsSection.create({
+      data: {
+        id: generateId('docsSection'),
+        tenantId,
+        projectId,
+        pageId: page.id,
+        key: 'fields',
+        title: template.title,
+        order: 0,
+        owner: 'hybrid',
+        createdAt: now,
+        updatedAt: now,
+      },
+    }))
+  if (!target.page) {
+    for (const [index, heading] of template.sections.entries()) {
+      await tx.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: page.id,
+          key: `section-${index + 1}`,
+          title: heading,
+          order: index + 1,
+          owner: 'authored',
+          bodyMarkdown: '',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+    }
+  }
+  return { page, fields }
 }

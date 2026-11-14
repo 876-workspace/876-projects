@@ -34,6 +34,45 @@ export const statisticsSnapshotSchema = z.strictObject({
     .max(500),
 })
 
+const typedocAttribute = z.strictObject({
+  name: z.string().min(1).max(200),
+  type: z.string().min(1).max(2000),
+  required: z.boolean(),
+  nullable: z.boolean(),
+  description: z.string().max(10000),
+})
+const typedocParameter = z.strictObject({
+  name: z.string().min(1).max(200),
+  type: z.string().min(1).max(2000),
+  required: z.boolean(),
+  default: z.string().max(2000).nullable(),
+  description: z.string().max(10000),
+})
+const typedocMethod = z.strictObject({
+  name: z.string().min(1).max(200),
+  signature: z.string().min(1).max(4000),
+  parameters: z.array(typedocParameter).max(100),
+  returns: z.strictObject({
+    type: z.string().min(1).max(2000),
+    description: z.string().max(10000),
+  }),
+  source: z.string().min(1).max(1024),
+})
+const typedocResource = z.strictObject({
+  name: z.string().min(1).max(200),
+  importPath: z.string().min(1).max(500),
+  object: z.array(typedocAttribute).max(200),
+  methods: z.array(typedocMethod).max(100),
+})
+export const typedocSnapshotSchema = z.strictObject({
+  package: z.strictObject({
+    name: z.string().min(1).max(200),
+    version: z.string().min(1).max(200).nullable(),
+  }),
+  resources: z.array(typedocResource).max(200),
+})
+export type TypedocSnapshot = z.infer<typeof typedocSnapshotSchema>
+
 const metadata = z.strictObject({
   sourceId: z.string().min(1).max(200),
   collectorVersion: z.string().min(1).max(80),
@@ -69,6 +108,10 @@ export const docsCollectorSnapshotSchema = z.discriminatedUnion(
     metadata.extend({
       collectorKey: z.literal('statistics'),
       payload: statisticsSnapshotSchema,
+    }),
+    metadata.extend({
+      collectorKey: z.literal('typedoc'),
+      payload: typedocSnapshotSchema,
     }),
   ]
 )

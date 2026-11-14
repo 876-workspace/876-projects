@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   docsCollectorSnapshotSchema,
   statisticsSnapshotSchema,
+  typedocSnapshotSchema,
 } from './docs-collectors.js'
 
 const metric = {
@@ -116,6 +117,144 @@ describe('statistics snapshot contract', () => {
       statisticsSnapshotSchema.safeParse({
         metrics: [],
         reports: [{ ...report, filters: [...filters, report.filters[0]] }],
+      }).success
+    ).toBe(false)
+  })
+})
+
+const typedocAttr = {
+  name: 'id',
+  type: 'string',
+  required: true,
+  nullable: false,
+  description: 'Release identifier.',
+}
+const typedocParam = {
+  name: 'input.version',
+  type: 'string',
+  required: true,
+  default: null,
+  description: 'Semantic version tag.',
+}
+const typedocMethod = {
+  name: 'releases.create',
+  signature:
+    'releases.create(organizationId: string, projectId: string, input: CreateReleaseInput): Promise<Result<Release>>',
+  parameters: [typedocParam],
+  returns: {
+    type: 'Promise<Result<Release>>',
+    description: 'The created release.',
+  },
+  source: 'sdk/src/resources/releases.ts',
+}
+const typedocResource = {
+  name: 'releases',
+  importPath: '@876/projects',
+  object: [typedocAttr],
+  methods: [typedocMethod],
+}
+
+describe('typedoc snapshot contract', () => {
+  it('accepts package metadata, resources, object attributes and methods', () => {
+    const payload = {
+      package: { name: '@876/projects', version: '0.4.2' },
+      resources: [typedocResource],
+    }
+    expect(typedocSnapshotSchema.parse(payload)).toEqual(payload)
+    expect(
+      docsCollectorSnapshotSchema.parse({
+        collectorKey: 'typedoc',
+        collectorVersion: '1',
+        sourceId: 'source',
+        sourcePath: 'sdk/typedoc.json',
+        trust: 'client-observed',
+        observedRevision: null,
+        fingerprint: 'fingerprint',
+        collectedAt: 1,
+        payload,
+      }).payload
+    ).toEqual(payload)
+  })
+
+  it('rejects snapshots over resource, method, attribute and parameter bounds', () => {
+    const atResourceLimit = {
+      package: { name: '@876/projects', version: null },
+      resources: Array.from({ length: 200 }, (_, i) => ({
+        ...typedocResource,
+        name: `res${i}`,
+      })),
+    }
+    expect(typedocSnapshotSchema.safeParse(atResourceLimit).success).toBe(true)
+    expect(
+      typedocSnapshotSchema.safeParse({
+        ...atResourceLimit,
+        resources: [...atResourceLimit.resources, typedocResource],
+      }).success
+    ).toBe(false)
+
+    const methods100 = Array.from({ length: 100 }, (_, i) => ({
+      ...typedocMethod,
+      name: `releases.m${i}`,
+    }))
+    const attrs200 = Array.from({ length: 200 }, (_, i) => ({
+      ...typedocAttr,
+      name: `attr${i}`,
+    }))
+    const params100 = Array.from({ length: 100 }, (_, i) => ({
+      ...typedocParam,
+      name: `param${i}`,
+    }))
+    expect(
+      typedocSnapshotSchema.safeParse({
+        package: { name: '@876/projects', version: '1.0.0' },
+        resources: [
+          {
+            ...typedocResource,
+            object: attrs200,
+            methods: [{ ...typedocMethod, parameters: params100 }, ...methods100.slice(1)],
+          },
+        ],
+      }).success
+    ).toBe(true)
+
+    expect(
+      typedocSnapshotSchema.safeParse({
+        package: { name: '@876/projects', version: '1.0.0' },
+        resources: [
+          {
+            ...typedocResource,
+            methods: [...methods100, typedocMethod],
+          },
+        ],
+      }).success
+    ).toBe(false)
+
+    expect(
+      typedocSnapshotSchema.safeParse({
+        package: { name: '@876/projects', version: '1.0.0' },
+        resources: [
+          {
+            ...typedocResource,
+            object: [...attrs200, typedocAttr],
+          },
+        ],
+      }).success
+    ).toBe(false)
+
+    expect(
+      typedocSnapshotSchema.safeParse({
+        package: { name: '@876/projects', version: '1.0.0' },
+        resources: [
+          {
+            ...typedocResource,
+            methods: [
+              {
+                ...typedocMethod,
+                parameters: [...params100, typedocParam],
+              },
+            ],
+          },
+        ],
       }).success
     ).toBe(false)
   })
