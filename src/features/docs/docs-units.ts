@@ -44,14 +44,6 @@ export function unitMetaFromPage(page: object): DocsUnitMeta | null {
   return { kind, unitKey, status }
 }
 
-/** Container segment of a `kind:container/name` unit key. */
-export function containerFromUnitKey(unitKey: string | null): string | null {
-  if (!unitKey) return null
-  const rest = unitKey.slice(unitKey.indexOf(':') + 1)
-  const slash = rest.lastIndexOf('/')
-  return slash > 0 ? rest.slice(0, slash) : null
-}
-
 export const DOCS_UNIT_SECTION_LABELS = [
   'Overview',
   'Features',
@@ -127,7 +119,8 @@ export type DocsNavGroup = {
   children: DocsNavGroup[]
 }
 
-const UNMAPPED_ID = '__unmapped__'
+const OTHER_PAGES_ID = '__other-pages__'
+const OTHER_PAGES_TITLE = 'Other pages'
 
 function compareNavPages(a: DocsNavPage, b: DocsNavPage) {
   const orderA = a.navigationOrder ?? Number.MAX_SAFE_INTEGER
@@ -149,8 +142,8 @@ function sectionsFor(pages: DocsUnitNavPage[]): DocsNavSection[] {
 
 /**
  * Group unit pages for the left nav: entity tree (parent chain from the
- * Software map), then kind sections. Pages whose entity is unknown fall back
- * to their unit-key container, then to `Unmapped`.
+ * Software map), then kind sections. Pages whose entity is not in the entity
+ * list go into one group, `Other pages`.
  */
 export function groupUnitPagesForNav(
   pages: readonly DocsUnitNavPage[],
@@ -158,17 +151,13 @@ export function groupUnitPagesForNav(
 ): DocsNavGroup[] {
   const entityById = new Map(entities.map((entity) => [entity.id, entity]))
   const direct = new Map<string, DocsUnitNavPage[]>()
-  const containers = new Map<string, DocsUnitNavPage[]>()
   const unmapped: DocsUnitNavPage[] = []
   for (const page of pages) {
     if (page.entityId && entityById.has(page.entityId)) {
       direct.set(page.entityId, [...(direct.get(page.entityId) ?? []), page])
       continue
     }
-    const container = containerFromUnitKey(page.unit.unitKey)
-    if (container) {
-      containers.set(container, [...(containers.get(container) ?? []), page])
-    } else unmapped.push(page)
+    unmapped.push(page)
   }
 
   // Entities that carry pages, plus every ancestor so the tree stays connected.
@@ -208,20 +197,10 @@ export function groupUnitPagesForNav(
   const groups = rootIds
     .map((id) => build(id, new Set()))
     .sort((a, b) => a.name.localeCompare(b.name))
-  for (const [container, list] of [...containers].sort(([a], [b]) =>
-    a.localeCompare(b)
-  )) {
-    groups.push({
-      id: `container:${container}`,
-      name: container,
-      sections: sectionsFor(list),
-      children: [],
-    })
-  }
   if (unmapped.length > 0) {
     groups.push({
-      id: UNMAPPED_ID,
-      name: 'Unmapped',
+      id: OTHER_PAGES_ID,
+      name: OTHER_PAGES_TITLE,
       sections: sectionsFor(unmapped),
       children: [],
     })

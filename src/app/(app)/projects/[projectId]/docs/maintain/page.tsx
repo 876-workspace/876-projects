@@ -20,6 +20,7 @@ import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
 import { DocsCategorySettings } from '@/features/docs/components/docs-category-settings'
 import { DocsSources } from '@/features/docs/components/docs-sources'
+import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
 
 export async function generateMetadata({
   params,
@@ -147,10 +148,18 @@ async function DocsCoverage({
   const result = await projects.docs.coverage(orgId, projectId)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Docs coverage could not be loaded"
-        description={result.error.message}
-      />
+      <section aria-labelledby="maintain-coverage">
+        <ProjectsCard>
+          <ProjectsSectionHeading id="maintain-coverage" title="Coverage" />
+          <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
+            <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+          </Suspense>
+          <ProjectsNotice
+            title="Docs coverage could not be loaded"
+            description={result.error.message}
+          />
+        </ProjectsCard>
+      </section>
     )
   const coverage = result.data
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
@@ -170,7 +179,10 @@ async function DocsCoverage({
           title="Coverage"
           detail={`${coverage.counts.total} concepts tracked`}
         />
-        <ul className="text-fg text-small flex flex-wrap gap-x-5 gap-y-1">
+        <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
+          <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <ul className="text-fg text-small mt-4 flex flex-wrap gap-x-5 gap-y-1">
           {counts.map(([label, count]) => (
             <li key={label}>
               {label}: <strong>{count}</strong>

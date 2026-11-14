@@ -1,29 +1,31 @@
 import Link from 'next/link'
 import type { DocsNavPage, DocsPageDetail } from '@876/projects/contracts'
-import { formatDateTime } from '@/features/projects/format-date'
+import { formatDate } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 
 import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree.js'
-import { loadDocsNavEntities } from '../docs-unit-data.js'
 import {
-  codeExamplesFromFields,
+  loadDocsNavEntities,
+  loadHiddenDocsPageIds,
+} from '../docs-unit-data.js'
+import { docsPageMarkdown } from '../docs-markdown.js'
+import { buildDocsPageView, docsPageTocEntries } from '../docs-page-view.js'
+import {
   groupUnitPagesForNav,
-  inferUnitKind,
-  parseFieldsMarkdown,
   unitMetaFromPage,
   type DocsCodeExample,
   type DocsUnitMeta,
   type DocsUnitNavPage,
 } from '../docs-units.js'
 import { DocsCodePanel } from './docs-code-panel.js'
+import { DocsPageActions } from './docs-page-actions.js'
 import { DocsUnitNav } from './docs-unit-nav.js'
 import { DocsFields } from './docs-fields.js'
 import { DocsSectionBody } from './docs-section-body.js'
 import { DocsReference } from './docs-reference.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { docsPublicationLabel } from '@876/projects/docs-publication'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -39,9 +41,9 @@ export async function DocsHomeData({
   base: string
   canMaintain: boolean
 }) {
-  const [result, configResult] = await Promise.all([
+  const [result, hidden] = await Promise.all([
     projects.docs.pages(orgId, projectId),
-    projects.docs.projectConfig(orgId, projectId),
+    loadHiddenDocsPageIds(orgId, projectId),
   ])
   if (result.error)
     return (
@@ -50,7 +52,7 @@ export async function DocsHomeData({
         description={result.error.message}
       />
     )
-  if (result.data.length === 0)
+  if (result.data.every((page) => hidden.has(page.id)))
     return (
       <ProjectsEmptyState
         title="No documentation yet"
@@ -64,108 +66,13 @@ export async function DocsHomeData({
         }
       />
     )
-  // The authored home has an explicit stable identity. Category order never
-  // decides the destination of the Docs root.
+  // The authored home has an explicit stable identity. Without one, the home
+  // is only the menu and search.
   const home = result.data.find((page) => page.key === 'docs-home')
   const authored = home
     ? await projects.docs.pageByKey(orgId, projectId, home.key)
     : null
-  const categories = buildDocsTree(result.data).filter(
-    (node) => node.page.id !== home?.id
-  )
-  const categoriesByTitle = new Map(
-    categories.map((node) => [node.page.title.trim().toLocaleLowerCase(), node])
-  )
-  const configuredGroups = configResult.error
-    ? []
-    : configResult.data.categoryGroups
-        .map((title) => ({
-          title,
-          node: categoriesByTitle.get(title.trim().toLocaleLowerCase()),
-        }))
-        .filter((group) => group.node !== undefined)
-  const configuredTitles = new Set(
-    configuredGroups.map(({ title }) => title.trim().toLocaleLowerCase())
-  )
-  const additionalCategories = categories.filter(
-    (node) => !configuredTitles.has(node.page.title.trim().toLocaleLowerCase())
-  )
-  return (
-    <div className="flex flex-col gap-8">
-      {authored?.data ? (
-        <DocsDetail detail={authored.data} />
-      ) : (
-        <h2 className="text-fg text-[22px] font-semibold">Documentation</h2>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {configuredGroups.map(({ title, node }) => (
-          <section key={title} className="border-line rounded-lg border p-4">
-            <h3 className="text-fg font-medium">
-              {node ? (
-                <Link
-                  className={linkClass}
-                  href={docsPageHref(base, node.page.key)}
-                >
-                  {title}
-                </Link>
-              ) : (
-                title
-              )}
-            </h3>
-            {node?.page.summary ? (
-              <p className="text-fg-muted text-small mt-2">
-                {node.page.summary}
-              </p>
-            ) : null}
-            {node?.children.length ? (
-              <ul className="text-small mt-3 flex flex-col gap-2">
-                {node.children.map((child) => (
-                  <li key={child.page.id}>
-                    <Link
-                      className={linkClass}
-                      href={docsPageHref(base, child.page.key)}
-                    >
-                      {child.page.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-fg-muted text-caption mt-2">
-                No published pages in this category yet.
-              </p>
-            )}
-          </section>
-        ))}
-        {additionalCategories.map(({ page, children }) => (
-          <section key={page.id} className="border-line rounded-lg border p-4">
-            <h3 className="text-fg font-medium">
-              <Link className={linkClass} href={docsPageHref(base, page.key)}>
-                {page.title}
-              </Link>
-            </h3>
-            {page.summary ? (
-              <p className="text-fg-muted text-small mt-2">{page.summary}</p>
-            ) : null}
-            {children.length ? (
-              <ul className="text-small mt-3 flex flex-col gap-2">
-                {children.map((child) => (
-                  <li key={child.page.id}>
-                    <Link
-                      className={linkClass}
-                      href={docsPageHref(base, child.page.key)}
-                    >
-                      {child.page.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ))}
-      </div>
-    </div>
-  )
+  return authored?.data ? <DocsDetail detail={authored.data} /> : null
 }
 
 export async function DocsNavData({
@@ -179,9 +86,10 @@ export async function DocsNavData({
   base: string
   activeId?: string
 }) {
-  const [result, entities] = await Promise.all([
+  const [result, entities, hidden] = await Promise.all([
     projects.docs.pages(orgId, projectId),
     loadDocsNavEntities(orgId, projectId),
+    loadHiddenDocsPageIds(orgId, projectId),
   ])
   if (result.error)
     return (
@@ -192,7 +100,9 @@ export async function DocsNavData({
     )
   // The stable authored home is rendered at /docs, not as a second article
   // in the navigation tree. Its concept categories remain top-level here.
-  const navPages = result.data.filter((page) => page.key !== 'docs-home')
+  const navPages = result.data.filter(
+    (page) => page.key !== 'docs-home' && !hidden.has(page.id)
+  )
   const unitPages: DocsUnitNavPage[] = []
   const handWritten = navPages.filter((page) => {
     const unit = unitMetaFromPage(page)
@@ -280,38 +190,9 @@ function hasActive(
 }
 
 function readerStabilityLine(detail: DocsPageDetail): string | null {
-  const lifecycle =
-    detail.page.lifecycle === 'deprecated'
-      ? 'Deprecated'
-      : detail.page.lifecycle === 'archived'
-        ? 'Archived'
-        : null
-  // Audience is reader-visible only when it restricts the page beyond the
-  // default project-member audience; "user" pages carry no extra meaning.
-  const audience = detail.page.audience !== 'user' ? detail.page.audience : null
-  if (!lifecycle && !audience) return null
-  return [audience ? `Audience: ${audience}` : null, lifecycle]
-    .filter(Boolean)
-    .join(' · ')
-}
-
-type FieldsView = {
-  fields: Record<string, unknown>
-  kind: DocsUnitMeta['kind']
-}
-
-function fieldsViewOf(
-  detail: DocsPageDetail,
-  unit: DocsUnitMeta | null | undefined
-): FieldsView | null {
-  const section = detail.sections.find((entry) => entry.key === 'fields')
-  if (!section?.bodyMarkdown) return null
-  const parsed = parseFieldsMarkdown(section.bodyMarkdown)
-  if (!parsed.ok) return null
-  return {
-    fields: parsed.fields,
-    kind: unit?.kind ?? inferUnitKind(parsed.fields),
-  }
+  if (detail.page.lifecycle === 'deprecated') return 'Deprecated'
+  if (detail.page.lifecycle === 'archived') return 'Archived'
+  return null
 }
 
 /** Examples for the right-hand code panel (sdk-method and endpoint pages). */
@@ -319,55 +200,74 @@ export function docsCodeExamples(
   detail: DocsPageDetail,
   unit: DocsUnitMeta | null | undefined
 ): DocsCodeExample[] {
-  const view = fieldsViewOf(detail, unit)
-  return view ? codeExamplesFromFields(view.kind, view.fields) : []
+  return buildDocsPageView(detail, unit).examples
 }
 
 export function DocsPageAside({ examples }: { examples: DocsCodeExample[] }) {
   return <DocsCodePanel examples={examples} />
 }
 
-function DocsUnitStatus({
-  unit,
-  sources,
-}: {
-  unit: DocsUnitMeta | null | undefined
-  sources: readonly string[]
-}) {
-  if (unit?.status === 'stub')
-    return (
-      <div className="mt-3">
-        <ProjectsNotice
-          tone="info"
-          title="Not yet documented"
-          description="This page fills in as agents change this code."
-        >
-          {sources.length > 0 ? (
-            <ul className="text-fg-muted text-caption mt-1 font-mono">
-              {sources.map((source) => (
-                <li key={source}>{source}</li>
-              ))}
-            </ul>
-          ) : null}
-        </ProjectsNotice>
-      </div>
-    )
-  if (unit?.status === 'draft')
-    return (
-      <span
-        title="Verified when the change merges"
-        className="bg-info-soft text-fg text-caption mt-2 inline-block rounded-full px-2 py-0.5 font-medium"
+const EXAMPLE_FIELDS = ['examples', 'example'] as const
+
+function DocsSectionHeading({ id, title }: { id: string; title: string }) {
+  return (
+    <h2
+      id={`${id}-heading`}
+      className="text-fg text-[19px] font-semibold tracking-tight"
+    >
+      <a
+        href={`#${id}`}
+        className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        Draft
-      </span>
-    )
-  if (unit?.status === 'stale')
+        {title}
+      </a>
+    </h2>
+  )
+}
+
+function DocsProse({
+  section,
+  projectId,
+}: {
+  section: DocsPageDetail['sections'][number]
+  projectId: string
+}) {
+  if (section.generated)
     return (
-      <span className="bg-warn-soft text-fg text-caption mt-2 inline-block rounded-full px-2 py-0.5 font-medium">
-        Out of date
-      </span>
+      <DocsReference
+        generated={section.generated}
+        errorsHref={docsPageHref(
+          `/projects/${encodeURIComponent(projectId)}/docs`,
+          'api/errors'
+        )}
+      />
     )
-  return null
+  return section.bodyMarkdown ? (
+    <div className="mt-3">
+      <DocsSectionBody markdown={section.bodyMarkdown} />
+    </div>
+  ) : null
+}
+
+function DocsTombstone({ detail }: { detail: DocsPageDetail }) {
+  return (
+    <article className="min-w-0">
+      <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
+        {detail.page.title}
+      </h1>
+      <p className="text-fg-muted text-body mt-2">
+        This page was archived on {formatDate(detail.page.updatedAt)}.
+      </p>
+      <p className="text-small mt-4">
+        <Link
+          className={linkClass}
+          href={`/projects/${encodeURIComponent(detail.page.projectId)}/docs`}
+        >
+          Docs
+        </Link>
+      </p>
+    </article>
+  )
 }
 
 export function DocsDetail({
@@ -377,21 +277,20 @@ export function DocsDetail({
   detail: DocsPageDetail
   unit?: DocsUnitMeta | null
 }) {
-  const fieldsView = fieldsViewOf(detail, unit)
-  const examples = fieldsView
-    ? codeExamplesFromFields(fieldsView.kind, fieldsView.fields)
-    : []
+  if (detail.page.lifecycle === 'archived')
+    return <DocsTombstone detail={detail} />
+  const view = buildDocsPageView(detail, unit)
+  const { kind } = view
   const stability = readerStabilityLine(detail)
-  const verifiedAt = Math.max(
-    0,
+  const projectId = detail.page.projectId
+  const updatedAt = Math.max(
+    detail.page.updatedAt,
     ...detail.sections.map(
       (section) => section.provenance?.verifiedAt ?? section.verifiedAt ?? 0
     )
   )
-  const inferred = detail.sections.some(
-    (section) => section.provenance?.origin === 'agent-inferred'
-  )
   const possiblyStale = detail.sections.some((section) => section.possiblyStale)
+  const hasExamples = view.examples.length > 0
   return (
     <article className="min-w-0">
       <header>
@@ -407,13 +306,18 @@ export function DocsDetail({
         {stability ? (
           <p className="text-fg-muted text-small">{stability}</p>
         ) : null}
-        <DocsUnitStatus
-          unit={unit}
-          sources={detail.page.sourceReferences ?? []}
-        />
-        <h1 className="text-fg mt-1 text-[26px] leading-tight font-semibold tracking-tight">
-          {detail.page.title}
-        </h1>
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <h1 className="text-fg min-w-0 text-[26px] leading-tight font-semibold tracking-tight">
+            {detail.page.title}
+          </h1>
+          <DocsPageActions
+            markdown={docsPageMarkdown(detail, unit)}
+            markdownHref={docsPageHref(
+              `/api/projects/${encodeURIComponent(projectId)}/docs/markdown`,
+              detail.page.key
+            )}
+          />
+        </div>
         {detail.page.summary ? (
           <p className="text-fg-muted text-body mt-2 max-w-[68ch] leading-relaxed">
             {detail.page.summary}
@@ -421,70 +325,49 @@ export function DocsDetail({
         ) : null}
       </header>
       <div className="mt-6 flex flex-col gap-10">
-        {detail.sections.map((section) => (
+        {view.blocks.map((block) => (
+          <section
+            key={block.id}
+            id={block.id}
+            aria-labelledby={`${block.id}-heading`}
+            className="scroll-mt-24"
+          >
+            <DocsSectionHeading id={block.id} title={block.title} />
+            {Object.keys(block.fields).length > 0 ? (
+              <>
+                <DocsFields
+                  fields={block.fields}
+                  kind={kind}
+                  omit={hasExamples ? EXAMPLE_FIELDS : []}
+                  only={Object.keys(block.fields)}
+                />
+                {hasExamples &&
+                EXAMPLE_FIELDS.some((name) => name in block.fields) ? (
+                  <div className="mt-4 xl:hidden">
+                    <DocsCodePanel examples={view.examples} />
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+            {block.prose ? (
+              <DocsProse section={block.prose} projectId={projectId} />
+            ) : null}
+          </section>
+        ))}
+        {view.extras.map((section) => (
           <section
             key={section.id}
             id={section.key}
             aria-labelledby={`${section.key}-heading`}
             className="scroll-mt-24"
           >
-            <h2
-              id={`${section.key}-heading`}
-              className="text-fg text-[19px] font-semibold tracking-tight"
-            >
-              <a
-                href={`#${section.key}`}
-                className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                {section.title}
-              </a>
-            </h2>
-            {section.generated ? (
-              <DocsReference
-                generated={section.generated}
-                errorsHref={docsPageHref(
-                  `/projects/${encodeURIComponent(detail.page.projectId)}/docs`,
-                  'api/errors'
-                )}
-              />
-            ) : section.key === 'fields' && fieldsView ? (
-              <>
-                <DocsFields
-                  fields={fieldsView.fields}
-                  kind={fieldsView.kind}
-                  omit={examples.length > 0 ? ['examples', 'example'] : []}
-                />
-                {examples.length > 0 ? (
-                  <div className="mt-4 xl:hidden">
-                    <DocsCodePanel examples={examples} />
-                  </div>
-                ) : null}
-              </>
-            ) : section.bodyMarkdown ? (
-              <div className="mt-3">
-                <DocsSectionBody markdown={section.bodyMarkdown} />
-              </div>
-            ) : null}
+            <DocsSectionHeading id={section.key} title={section.title} />
+            <DocsProse section={section} projectId={projectId} />
           </section>
         ))}
       </div>
       <footer className="text-fg-muted border-line text-small mt-10 border-t pt-4">
-        <p>
-          {verifiedAt
-            ? `Last verified ${formatDateTime(verifiedAt)}`
-            : `Updated ${formatDateTime(detail.page.updatedAt)}`}
-          {inferred ? ' · Inferred' : ''}
-          {detail.sections.length
-            ? ` · ${docsPublicationLabel(detail.publication)}`
-            : ''}
-          {detail.sections.some(
-            (section) =>
-              section.provenance?.scope === 'orientation' &&
-              section.provenance.reviewState === 'unreviewed'
-          )
-            ? ' · Orientation — unreviewed'
-            : ''}
-        </p>
+        <p>Updated {formatDate(updatedAt)}</p>
       </footer>
     </article>
   )
@@ -592,21 +475,28 @@ export async function DocsEntityRelations({
   )
 }
 
-export function DocsToc({ detail }: { detail: DocsPageDetail }) {
-  if (detail.sections.length === 0) return null
+export function DocsToc({
+  detail,
+  unit,
+}: {
+  detail: DocsPageDetail
+  unit: DocsUnitMeta | null
+}) {
+  const entries = docsPageTocEntries(detail, unit)
+  if (entries.length === 0) return null
   return (
     <nav aria-label="On this page" className="min-w-0">
       <p className="text-fg-muted text-caption px-2 font-medium tracking-wide uppercase">
         On this page
       </p>
       <ul className="mt-1 flex flex-col gap-0.5">
-        {detail.sections.map((section) => (
-          <li key={section.id}>
+        {entries.map((entry) => (
+          <li key={entry.id}>
             <a
-              href={`#${section.key}`}
+              href={`#${entry.id}`}
               className="focus-visible:outline-info text-fg-muted hover:text-fg text-small block rounded-md px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              {section.title}
+              {entry.title}
             </a>
           </li>
         ))}
@@ -626,10 +516,15 @@ export async function DocsPrevNext({
   base: string
   currentId: string
 }) {
-  const result = await projects.docs.pages(orgId, projectId)
+  const [result, hidden] = await Promise.all([
+    projects.docs.pages(orgId, projectId),
+    loadHiddenDocsPageIds(orgId, projectId),
+  ])
   if (result.error || result.data.length === 0) return null
   const { prev, next } = docsPrevNext(
-    result.data.filter((page) => page.key !== 'docs-home'),
+    result.data.filter(
+      (page) => page.key !== 'docs-home' && !hidden.has(page.id)
+    ),
     currentId
   )
   if (!prev && !next) return null
@@ -689,7 +584,10 @@ export async function DocsSearchResults({
   base: string
   query: string
 }) {
-  const result = await projects.docs.search(orgId, projectId, query)
+  const [result, hidden] = await Promise.all([
+    projects.docs.search(orgId, projectId, query),
+    loadHiddenDocsPageIds(orgId, projectId),
+  ])
   if (result.error)
     return (
       <ProjectsNotice
@@ -697,7 +595,8 @@ export async function DocsSearchResults({
         description={result.error.message}
       />
     )
-  if (result.data.items.length === 0)
+  const items = result.data.items.filter((item) => !hidden.has(item.pageId))
+  if (items.length === 0)
     return (
       <ProjectsEmptyState
         title="No Docs matches"
@@ -706,7 +605,7 @@ export async function DocsSearchResults({
     )
   return (
     <ul className="flex flex-col gap-3">
-      {result.data.items.map((item) => {
+      {items.map((item) => {
         const href = item.sectionKey
           ? `${docsPageHref(base, item.pageKey)}#${item.sectionKey}`
           : docsPageHref(base, item.pageKey)

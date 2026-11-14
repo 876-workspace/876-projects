@@ -1,0 +1,62 @@
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+import type { DocsPageDetail } from '@876/projects/contracts'
+import { docsPublicationLabel } from '@876/projects/docs-publication'
+
+import { docsPageHref } from '../docs-tree.js'
+
+/**
+ * One collapsed block after the article: how the page was verified, where it
+ * came from and its revisions. The panels in `children` (sources, the Why
+ * panel, traces) render only here, never in the reading flow.
+ */
+export function DocsAboutPage({
+  detail,
+  base,
+  children,
+}: {
+  detail: DocsPageDetail
+  base: string
+  children?: ReactNode
+}) {
+  const inferred = detail.sections.some(
+    (section) => section.provenance?.origin === 'agent-inferred'
+  )
+  const unreviewed = detail.sections.some(
+    (section) =>
+      section.provenance?.scope === 'orientation' &&
+      section.provenance.reviewState === 'unreviewed'
+  )
+  const status = [
+    detail.sections.length ? docsPublicationLabel(detail.publication) : null,
+    inferred ? 'Inferred' : null,
+    unreviewed ? 'Orientation — unreviewed' : null,
+  ].filter(Boolean)
+  return (
+    <details className="group border-line mt-8 border-t pt-4">
+      <summary className="text-fg-muted text-small cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
+        <span
+          aria-hidden="true"
+          className="mr-1 inline-block transition-transform group-open:rotate-90"
+        >
+          ▸
+        </span>
+        About this page
+      </summary>
+      <div className="mt-3 flex flex-col gap-4">
+        {status.length > 0 ? (
+          <p className="text-fg-muted text-small">{status.join(' · ')}</p>
+        ) : null}
+        {children}
+        <p className="text-small">
+          <Link
+            href={docsPageHref(`${base}/revisions`, detail.page.key)}
+            className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            Revision history
+          </Link>
+        </p>
+      </div>
+    </details>
+  )
+}

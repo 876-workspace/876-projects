@@ -21,6 +21,7 @@
     "./docs-readiness",
     "./docs-publication",
     "./docs-templates",
+    "./docs-vocabulary",
     "./document-quality",
     "./exhibits",
     "./extensions",

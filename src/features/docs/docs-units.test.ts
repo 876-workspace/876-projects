@@ -77,7 +77,7 @@ describe('groupUnitPagesForNav', () => {
       'Business rules',
     ])
   })
-  it('falls back to container, then Unmapped', () => {
+  it('puts pages with an unknown entity under Other pages, never a path', () => {
     const groups = groupUnitPagesForNav(
       [
         page('1', 'module', { unitKey: 'module:apps/api/billing' }),
@@ -85,7 +85,8 @@ describe('groupUnitPagesForNav', () => {
       ],
       entities
     )
-    expect(groups.map((g) => g.name)).toEqual(['apps/api', 'Unmapped'])
+    expect(groups.map((g) => g.name)).toEqual(['Other pages'])
+    expect(groups[0]!.sections[0]!.pages).toHaveLength(2)
   })
 })
 

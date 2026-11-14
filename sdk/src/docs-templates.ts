@@ -89,6 +89,8 @@ export interface DocsTemplateField {
   type: string
   required: boolean
   description: string
+  /** The template section this field is shown under. */
+  section: string
 }
 export interface DocsTemplate {
   kind: DocsUnitKind
@@ -106,7 +108,117 @@ export interface DocsTemplate {
 /** Field spec: a type, or a type with what to put in the field. */
 type FieldSpec = string | readonly [type: string, description: string]
 
-function template(
+const FIELD_SECTIONS: Partial<Record<DocsUnitKind, Record<string, string>>> = {
+  overview: { users: 'Purpose' },
+  architecture: { dependencies: 'Containers' },
+  module: {
+    purpose: 'Responsibility',
+    entryPoints: 'Public surface',
+    exports: 'Public surface',
+  },
+  endpoint: {
+    method: 'Request',
+    path: 'Request',
+    requestBody: 'Request',
+    auth: 'Authentication',
+    permissions: 'Authentication',
+    dataScope: 'Authentication',
+    params: 'Parameters',
+  },
+  'data-model': { name: 'Fields' },
+  component: { import: 'Usage', a11y: 'Accessibility' },
+  'cli-command': { args: 'Arguments', env: 'Environment' },
+  error: {
+    code: 'Meaning',
+    namespace: 'Meaning',
+    status: 'Meaning',
+    thrownBy: 'Causes',
+    retryable: 'Retry behavior',
+  },
+  event: {
+    name: 'Payload',
+    producer: 'Producers and consumers',
+    consumers: 'Producers and consumers',
+    ordering: 'Delivery',
+  },
+  job: {
+    inputs: 'Inputs and outputs',
+    outputs: 'Inputs and outputs',
+    idempotency: 'Retries',
+    failureRecovery: 'Recovery',
+  },
+  'how-to': { goal: 'Prerequisites' },
+  feature: {
+    purpose: 'Overview',
+    actors: 'Overview',
+    entryPoints: 'How it works',
+    behaviour: 'How it works',
+    dependsOn: 'Dependencies',
+  },
+  workflow: {
+    participants: 'Sequence',
+    steps: 'Sequence',
+    idempotency: 'Failure paths',
+  },
+  'business-rule': {
+    status: 'Rule',
+    triggers: 'Rule',
+    inputs: 'Inputs and outcome',
+    outcome: 'Inputs and outcome',
+    formula: 'Inputs and outcome',
+    enforcedAt: 'Where it is enforced',
+  },
+  integration: {
+    provider: 'Purpose',
+    direction: 'Purpose',
+    auth: 'Authentication',
+    config: 'Configuration',
+  },
+  'sdk-resource': {
+    name: 'Overview',
+    package: 'Overview',
+    description: 'Overview',
+    object: 'The object',
+    events: 'Methods',
+  },
+  'sdk-method': { resource: 'Usage', signature: 'Usage', since: 'Usage' },
+  metric: {
+    key: 'Definition',
+    category: 'Definition',
+    unit: 'Definition',
+    source: 'How it is computed',
+    owner: 'Where it is shown',
+    dataScope: 'Where it is shown',
+  },
+  'analytics-report': {
+    key: 'What it answers',
+    owner: 'What it answers',
+    category: 'What it answers',
+    dataScope: 'What it answers',
+    definition: 'What it answers',
+    source: 'What it answers',
+  },
+}
+
+function sectionKey(name: string): string {
+  return name.toLowerCase().replace(/[^a-z]/g, '')
+}
+
+/** The section a field belongs to; throws when it has no home. */
+function fieldSection(
+  kind: DocsUnitKind,
+  name: string,
+  sections: readonly string[]
+): string {
+  const section =
+    sections.find((entry) => sectionKey(entry) === sectionKey(name)) ??
+    FIELD_SECTIONS[kind]?.[name]
+  if (!section || !sections.includes(section))
+    throw new Error(`Docs template ${kind}: field ${name} has no section.`)
+  return section
+}
+
+export function defineDocsTemplate(
   kind: DocsUnitKind,
   modeledOn: string,
   mode: DocsMode,
@@ -127,13 +239,14 @@ function template(
         typeof spec === 'string'
           ? `${name}: observed ${kind} contract; state unknowns explicitly.`
           : spec[1],
+      section: fieldSection(kind, name, sections),
     })),
     sections,
     ...extra,
   }
 }
 export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
-  overview: template(
+  overview: defineDocsTemplate(
     'overview',
     'C4 context',
     'overview',
@@ -146,7 +259,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Purpose', 'Quickstart', 'Capabilities', 'Boundaries']
   ),
-  architecture: template(
+  architecture: defineDocsTemplate(
     'architecture',
     'C4',
     'architecture',
@@ -159,7 +272,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Context', 'Containers', 'Data flow', 'Constraints']
   ),
-  module: template(
+  module: defineDocsTemplate(
     'module',
     'Diataxis',
     'explanation',
@@ -172,7 +285,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Responsibility', 'Public surface', 'Dependencies', 'Invariants']
   ),
-  endpoint: template(
+  endpoint: defineDocsTemplate(
     'endpoint',
     'Stripe / OpenAPI',
     'reference',
@@ -205,7 +318,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       'Example',
     ]
   ),
-  'data-model': template(
+  'data-model': defineDocsTemplate(
     'data-model',
     'Prisma / SQL',
     'reference',
@@ -218,7 +331,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Fields', 'Relations', 'Indexes', 'Constraints']
   ),
-  symbol: template(
+  symbol: defineDocsTemplate(
     'symbol',
     'JSDoc',
     'reference',
@@ -231,7 +344,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Signature', 'Parameters', 'Returns', 'Throws', 'Example']
   ),
-  component: template(
+  component: defineDocsTemplate(
     'component',
     'Radix / shadcn / Tailwind',
     'reference',
@@ -245,7 +358,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Usage', 'Props', 'Parts', 'Variants', 'Accessibility', 'Utilities']
   ),
-  'cli-command': template(
+  'cli-command': defineDocsTemplate(
     'cli-command',
     'clig.dev',
     'reference',
@@ -258,14 +371,14 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Usage', 'Arguments', 'Flags', 'Exit codes', 'Environment']
   ),
-  config: template(
+  config: defineDocsTemplate(
     'config',
     '12-factor',
     'reference',
     { keys: '{name,type,default,required,secret,scope,description}[]' },
     ['Keys', 'Precedence', 'Examples']
   ),
-  error: template(
+  error: defineDocsTemplate(
     'error',
     'Firebase',
     'reference',
@@ -281,7 +394,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Meaning', 'Causes', 'Resolution', 'Retry behavior']
   ),
-  event: template(
+  event: defineDocsTemplate(
     'event',
     'AsyncAPI',
     'reference',
@@ -296,7 +409,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Payload', 'Producers and consumers', 'Delivery', 'Example']
   ),
-  job: template(
+  job: defineDocsTemplate(
     'job',
     'SRE runbooks',
     'runbook',
@@ -310,7 +423,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Trigger', 'Inputs and outputs', 'Retries', 'Recovery']
   ),
-  concept: template(
+  concept: defineDocsTemplate(
     'concept',
     'Diataxis',
     'explanation',
@@ -322,7 +435,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Definition', 'Invariants', 'Relationships', 'Examples']
   ),
-  'how-to': template(
+  'how-to': defineDocsTemplate(
     'how-to',
     'Diataxis',
     'how-to',
@@ -335,7 +448,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Prerequisites', 'Steps', 'Verification', 'Troubleshooting']
   ),
-  decision: template(
+  decision: defineDocsTemplate(
     'decision',
     'Nygard ADR',
     'architecture',
@@ -348,7 +461,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
     },
     ['Status', 'Context', 'Decision', 'Consequences', 'Alternatives']
   ),
-  feature: template(
+  feature: defineDocsTemplate(
     'feature',
     'Stripe product guides',
     'explanation',
@@ -386,7 +499,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       exhibits: ['diagram.flow', 'explainer.steps'],
     }
   ),
-  workflow: template(
+  workflow: defineDocsTemplate(
     'workflow',
     'C4 dynamic diagram',
     'explanation',
@@ -427,7 +540,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       exhibits: ['diagram.sequence', 'diagram.states'],
     }
   ),
-  'business-rule': template(
+  'business-rule': defineDocsTemplate(
     'business-rule',
     'Domain-driven design policy',
     'reference',
@@ -473,7 +586,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       exhibits: ['model.scenarios', 'diagram.states'],
     }
   ),
-  integration: template(
+  integration: defineDocsTemplate(
     'integration',
     'C4 external system',
     'reference',
@@ -513,7 +626,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       exhibits: ['diagram.sequence'],
     }
   ),
-  'sdk-resource': template(
+  'sdk-resource': defineDocsTemplate(
     'sdk-resource',
     'Stripe API objects',
     'reference',
@@ -544,7 +657,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       exhibits: ['data.schema'],
     }
   ),
-  metric: template(
+  metric: defineDocsTemplate(
     'metric',
     'Stripe Sigma / metric catalog',
     'reference',
@@ -578,7 +691,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'A reader knows exactly what the number means and who computes it.',
     }
   ),
-  'analytics-report': template(
+  'analytics-report': defineDocsTemplate(
     'analytics-report',
     'report catalog',
     'reference',
@@ -601,7 +714,7 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
         'A reader knows what the report shows and can read every column.',
     }
   ),
-  'sdk-method': template(
+  'sdk-method': defineDocsTemplate(
     'sdk-method',
     'Stripe API reference',
     'reference',

@@ -19,7 +19,6 @@ import {
   DocsHomeData,
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
-import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
 
 export async function generateMetadata({
   params,
@@ -62,9 +61,6 @@ export default async function DocsIndexPage({
           </h1>
           <DocsSearchForm base={base} query="" />
         </div>
-        <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
-          <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
-        </Suspense>
         <DocsShell
           nav={
             <Suspense fallback={<ProjectsSkeleton className="h-40" />}>

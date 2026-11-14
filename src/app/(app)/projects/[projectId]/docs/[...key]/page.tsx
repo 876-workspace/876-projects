@@ -16,7 +16,10 @@ import {
   DocsSearchForm,
 } from '@/features/docs/components/docs-shell'
 import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
+import { DocsAboutPage } from '@/features/docs/components/docs-about-page'
+import { DocsSources } from '@/features/docs/components/docs-sources'
 import { DocsWhyData } from '@/features/docs/components/docs-why-data'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import {
   DocsDetail,
   DocsEntityRelations,
@@ -27,6 +30,7 @@ import {
   docsCodeExamples,
 } from '@/features/docs/components/docs-data'
 import { docsPageHref } from '@/features/docs/docs-tree'
+import { isDocsPageHidden } from '@/features/docs/docs-page-view'
 import { unitMetaFromPage } from '@/features/docs/docs-units'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
 
@@ -73,7 +77,9 @@ export default async function DocsPageDetailPage({
     )
   const detail = result.data
   const unit = unitMetaFromPage(detail.page)
-  const examples = docsCodeExamples(detail, unit)
+  const archived = detail.page.lifecycle === 'archived'
+  const hidden = !archived && isDocsPageHidden(detail, unit)
+  const examples = hidden ? [] : docsCodeExamples(detail, unit)
   return (
     <div className="projects-page">
       <ProjectBreadcrumb projectId={projectId} />
@@ -97,10 +103,14 @@ export default async function DocsPageDetailPage({
               </Link>
             </span>
           ))}
-          {' / '}
-          <span aria-current="page" className="text-fg">
-            {detail.page.title}
-          </span>
+          {hidden ? null : (
+            <>
+              {' / '}
+              <span aria-current="page" className="text-fg">
+                {detail.page.title}
+              </span>
+            </>
+          )}
         </nav>
         <DocsSearchForm base={base} query="" />
       </div>
@@ -115,34 +125,30 @@ export default async function DocsPageDetailPage({
             />
           </Suspense>
         }
-        toc={<DocsToc detail={detail} />}
+        toc={hidden ? undefined : <DocsToc detail={detail} unit={unit} />}
         aside={
           examples.length > 0 ? (
             <DocsPageAside examples={examples} />
           ) : undefined
         }
       >
-        <DocsMobileSections detail={detail} />
-        <DocsDetail detail={detail} unit={unit} />
-        {detail.page.entityId ? (
-          <Suspense fallback={null}>
-            <DocsWhyData
-              orgId={orgId}
-              projectId={projectId}
-              entityId={detail.page.entityId}
-            />
-          </Suspense>
-        ) : null}
-        <div className="mt-6">
-          <Suspense fallback={null}>
-            <DocsPageProvenanceData
-              orgId={orgId}
-              projectId={projectId}
-              pageId={detail.page.id}
-            />
-          </Suspense>
-        </div>
-        {detail.page.entityId ? (
+        {hidden ? (
+          <ProjectsEmptyState
+            title="No documentation yet"
+            description="Docs build up as work is done on this project."
+            action={
+              <Link href={base} className="underline underline-offset-4">
+                Docs
+              </Link>
+            }
+          />
+        ) : (
+          <>
+            <DocsMobileSections detail={detail} unit={unit} />
+            <DocsDetail detail={detail} unit={unit} />
+          </>
+        )}
+        {detail.page.entityId && !archived && !hidden ? (
           <Suspense fallback={null}>
             <DocsEntityRelations
               orgId={orgId}
@@ -152,14 +158,31 @@ export default async function DocsPageDetailPage({
             />
           </Suspense>
         ) : null}
-        <p className="text-small mt-8">
-          <Link
-            href={docsPageHref(`${base}/revisions`, detail.page.key)}
-            className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            Revision history
-          </Link>
-        </p>
+        {archived || hidden ? null : (
+          <DocsAboutPage detail={detail} base={base}>
+            {canAccess(access, 'docs.maintain') ? (
+              <Suspense fallback={null}>
+                <DocsSources orgId={orgId} projectId={projectId} />
+              </Suspense>
+            ) : null}
+            {detail.page.entityId ? (
+              <Suspense fallback={null}>
+                <DocsWhyData
+                  orgId={orgId}
+                  projectId={projectId}
+                  entityId={detail.page.entityId}
+                />
+              </Suspense>
+            ) : null}
+            <Suspense fallback={null}>
+              <DocsPageProvenanceData
+                orgId={orgId}
+                projectId={projectId}
+                pageId={detail.page.id}
+              />
+            </Suspense>
+          </DocsAboutPage>
+        )}
         <Suspense fallback={null}>
           <DocsPrevNext
             orgId={orgId}

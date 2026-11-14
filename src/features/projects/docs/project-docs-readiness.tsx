@@ -7,6 +7,7 @@ import {
   DOCS_READINESS_STATES,
   type DocsReadinessState,
 } from '@876/projects/docs-readiness'
+import { DOCS_KIND_LABELS } from '@876/projects/docs-vocabulary'
 import type {
   ProjectDocReadinessRow,
   ProjectDocsReadinessData,
@@ -20,10 +21,8 @@ import {
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
-import {
-  TracesToSection,
-  type TraceLinkItem,
-} from '@/features/projects/traces/traces-to-section'
+import type { TraceLinkItem } from '@/features/projects/traces/traces-to-section'
+import { isDocsUnitKind } from '@/features/docs/docs-units'
 import { runLabel } from '@/features/delivery/lib/run-label'
 
 export type ProjectDocsReadinessProps = {
@@ -69,14 +68,6 @@ export function buildDocTraceItems(
 ): TraceLinkItem[] {
   const items: TraceLinkItem[] = []
   const { provenance } = row
-  if (provenance.entity) {
-    items.push({
-      id: provenance.entity.id,
-      kind: 'context',
-      label: provenance.entity.name,
-      href: `/projects/${encodeURIComponent(projectId)}/context`,
-    })
-  }
   if (provenance.plan) {
     items.push({
       id: provenance.plan.id,
@@ -118,6 +109,11 @@ export function buildDocTraceItems(
   return items
 }
 
+function kindLabel(row: ProjectDocReadinessRow): string {
+  if (row.kind === 'obligation') return 'Obligation'
+  return isDocsUnitKind(row.unitKind) ? DOCS_KIND_LABELS[row.unitKind] : '—'
+}
+
 export function ProjectDocsReadiness({
   projectId,
   data,
@@ -131,10 +127,7 @@ export function ProjectDocsReadiness({
     activeTab === 'all' ? data.rows : data.byReadiness[activeTab]
 
   return (
-    <section
-      aria-label="Documentation readiness"
-      className="flex flex-col gap-4"
-    >
+    <section aria-label="Coverage" className="flex flex-col gap-4">
       <div className="border-line border-b pb-1">
         <nav
           aria-label="Documentation readiness filter"
@@ -164,28 +157,18 @@ export function ProjectDocsReadiness({
         </nav>
       </div>
 
-      <ProjectsTableCard
-        ariaLabel="Documentation readiness and provenance"
-        description="Readiness across documentation units and reconciliation obligations with Plan, Issue, Run, and report provenance."
-      >
+      <ProjectsTableCard ariaLabel="Coverage">
         <ProjectsTable
-          caption="Documentation Readiness"
           columns={[
-            { key: 'unit', header: 'Doc unit / Obligation' },
-            { key: 'readiness', header: 'Readiness' },
-            {
-              key: 'provenance',
-              header: 'Provenance (Plan · Issue · Run · Report)',
-            },
+            { key: 'page', header: 'Page' },
+            { key: 'kind', header: 'Kind' },
+            { key: 'state', header: 'State' },
+            { key: 'changed-by', header: 'Changed by' },
             { key: 'updated', header: 'Updated' },
           ]}
         >
           {displayedRows.length === 0 ? (
-            <ProjectsTableEmpty
-              colSpan={4}
-              title="No documentation items in this readiness state"
-              description="Documentation units and reconciliation obligations appear here as project work progresses."
-            />
+            <ProjectsTableEmpty colSpan={5} title="Nothing is in this state." />
           ) : (
             displayedRows.map((row) => {
               const traceItems = buildDocTraceItems(projectId, row)
@@ -194,46 +177,51 @@ export function ProjectDocsReadiness({
                   ? maintainPageHref(base, row.pageKey)
                   : docsPageHref(base, row.pageKey)
                 : null
-              const rowHref = pageHref ?? `${base}/docs`
               return (
-                <ProjectsTableRow key={`${row.kind}:${row.id}`} href={rowHref}>
+                <ProjectsTableRow
+                  key={`${row.kind}:${row.id}`}
+                  href={pageHref ?? base}
+                >
                   <td className="max-w-xs">
-                    <div className="flex flex-col gap-0.5">
-                      {pageHref ? (
-                        <Link
-                          href={pageHref}
-                          className="focus-visible:outline-info text-fg hover:text-info text-sm font-medium hover:underline focus-visible:outline-2"
-                        >
-                          {row.title}
-                        </Link>
-                      ) : (
-                        <span className="text-fg text-sm font-medium">
-                          {row.title}
-                        </span>
-                      )}
-                      <span className="text-fg-subtle font-mono text-[11px]">
-                        {row.kind === 'obligation'
-                          ? `Obligation · ${row.rawStatus}`
-                          : `${row.unitKind ?? 'page'} · ${row.pageKey}`}
+                    {pageHref ? (
+                      <Link
+                        href={pageHref}
+                        className="focus-visible:outline-info text-fg hover:text-info text-sm font-medium hover:underline focus-visible:outline-2"
+                      >
+                        {row.title}
+                      </Link>
+                    ) : (
+                      <span className="text-fg text-sm font-medium">
+                        {row.title}
                       </span>
-                    </div>
+                    )}
                   </td>
+                  <td className="text-fg-muted text-xs">{kindLabel(row)}</td>
                   <td>
                     <StatusChip tone={readinessTone(row.readiness)}>
                       {row.readinessLabel}
                     </StatusChip>
                   </td>
-                  <td>
+                  <td className="text-xs">
                     {traceItems.length > 0 ? (
-                      <TracesToSection
-                        items={traceItems}
-                        title="Traces to"
-                        compact
-                      />
+                      <ul className="flex flex-wrap gap-x-2 gap-y-1">
+                        {traceItems.map((item) => (
+                          <li key={`${item.kind}:${item.id}`}>
+                            {item.href ? (
+                              <Link
+                                href={item.href}
+                                className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
+                              >
+                                {item.label}
+                              </Link>
+                            ) : (
+                              item.label
+                            )}
+                          </li>
+                        ))}
+                      </ul>
                     ) : (
-                      <span className="text-fg-subtle text-xs">
-                        No linked provenance
-                      </span>
+                      <span className="text-fg-subtle">—</span>
                     )}
                   </td>
                   <td className="projects-numeric text-fg-muted text-xs">

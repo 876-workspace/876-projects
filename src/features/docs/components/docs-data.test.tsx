@@ -1,10 +1,11 @@
+import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DocsEntityRelations, DocsHomeData } from './docs-data.js'
 
 const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
-  projectConfig: vi.fn(),
+  pageByKey: vi.fn(),
   detail: vi.fn(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
@@ -13,10 +14,6 @@ vi.mock('@/lib/clients/projects', () => ({
 afterEach(cleanup)
 beforeEach(() => {
   mocks.pages.mockResolvedValue({ data: [], error: null })
-  mocks.projectConfig.mockResolvedValue({
-    data: { categoryGroups: ['Start here', 'Product', 'Guides'] },
-    error: null,
-  })
 })
 
 describe('Docs entity relations', () => {
@@ -145,7 +142,7 @@ describe('repository-free Docs reader', () => {
     expect(screen.getByText('No documentation yet')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Create page' })).toBeNull()
   })
-  it('renders only categories with real content', async () => {
+  it('renders no category cards and no Documentation heading', async () => {
     mocks.pages.mockResolvedValue({
       error: null,
       data: [
@@ -162,7 +159,7 @@ describe('repository-free Docs reader', () => {
         },
       ],
     })
-    render(
+    const { container } = render(
       await DocsHomeData({
         orgId: 'org',
         projectId: 'project',
@@ -170,8 +167,9 @@ describe('repository-free Docs reader', () => {
         canMaintain: true,
       })
     )
-    expect(screen.getByRole('link', { name: 'Product' })).toBeTruthy()
+    expect(screen.queryByText('Documentation')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Product' })).toBeNull()
     expect(screen.queryByText('Guides')).toBeNull()
-    expect(screen.queryByText('Start here')).toBeNull()
+    expect(container).toBeEmptyDOMElement()
   })
 })

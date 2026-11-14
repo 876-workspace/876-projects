@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectDocsReadinessData } from '@876/projects/project-reads'
 
@@ -28,14 +29,14 @@ function data(
     kind: 'docs-unit' as const,
     title: 'Billing API',
     pageKey,
-    unitKind: 'page',
+    unitKind: 'endpoint',
     rawStatus: 'draft',
     readiness,
     readinessLabel:
       readiness === 'current' ? 'Up to date' : 'Awaiting approval',
     provenance: {
-      entity: null,
-      plan: null,
+      entity: { id: 'ent_1', key: 'billing', name: 'Billing entity' },
+      plan: { id: 'plan_1', title: 'Billing plan' },
       issue: null,
       run: null,
       report: null,
@@ -104,5 +105,45 @@ describe('ProjectDocsReadiness coverage tabs', () => {
       'href',
       '/projects/prj_1/docs/billing/api'
     )
+  })
+
+  it('shows plain columns, a kind label and no internal keys', () => {
+    const { container } = render(
+      <ProjectDocsReadiness projectId="prj_1" data={data(false)} />
+    )
+    expect(
+      screen.getAllByRole('columnheader').map((header) => header.textContent)
+    ).toEqual(['Page', 'Kind', 'State', 'Changed by', 'Updated'])
+    expect(screen.getByText('API endpoint')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/unit-|billing\/api|draft/)
+    expect(container.querySelector('caption')).toBeNull()
+  })
+
+  it('never lists the page entity under Changed by', () => {
+    render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
+    expect(screen.queryByText('Billing entity')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Billing plan' })
+    ).toBeInTheDocument()
+  })
+
+  it('shows a dash when nothing changed the page', () => {
+    const empty = data(false)
+    empty.rows[0]!.provenance = {
+      entity: null,
+      plan: null,
+      issue: null,
+      run: null,
+      report: null,
+    }
+    render(<ProjectDocsReadiness projectId="prj_1" data={empty} />)
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
+
+  it('says so when a tab is empty', async () => {
+    const user = userEvent.setup()
+    render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
+    await user.click(screen.getByRole('button', { name: /Not written/ }))
+    expect(screen.getByText('Nothing is in this state.')).toBeInTheDocument()
   })
 })

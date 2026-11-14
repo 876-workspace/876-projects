@@ -182,7 +182,7 @@ describe('DocsUnitNav', () => {
   })
 })
 
-describe('DocsDetail status', () => {
+describe('DocsDetail header', () => {
   const detail = {
     object: 'projects.docs-page-detail',
     page: {
@@ -200,35 +200,20 @@ describe('DocsDetail status', () => {
     sections: [],
     parents: [],
   } as unknown as DocsPageDetail
-  it('shows stub callout with sources', () => {
-    render(
-      <DocsDetail
-        detail={detail}
-        unit={{ kind: null, unitKey: null, status: 'stub' }}
-      />
-    )
-    expect(screen.getByText('Not yet documented')).toBeInTheDocument()
-    expect(
-      screen.getByText('This page fills in as agents change this code.')
-    ).toBeInTheDocument()
-    expect(screen.getByText('src/a.ts')).toBeInTheDocument()
-  })
-  it('shows draft and stale badges', () => {
-    const { rerender } = render(
-      <DocsDetail
-        detail={detail}
-        unit={{ kind: null, unitKey: null, status: 'draft' }}
-      />
-    )
-    expect(
-      screen.getByTitle('Verified when the change merges')
-    ).toHaveTextContent('Draft')
-    rerender(
-      <DocsDetail
-        detail={detail}
-        unit={{ kind: null, unitKey: null, status: 'stale' }}
-      />
-    )
-    expect(screen.getByText('Out of date')).toBeInTheDocument()
-  })
+  it.each(['stub', 'draft', 'stale'] as const)(
+    'shows no status pill, notice or audience line for a %s page',
+    (status) => {
+      render(
+        <DocsDetail
+          detail={detail}
+          unit={{ kind: null, unitKey: null, status }}
+        />
+      )
+      expect(screen.queryByText('Not yet documented')).toBeNull()
+      expect(screen.queryByText('Draft')).toBeNull()
+      expect(screen.queryByText('Out of date')).toBeNull()
+      expect(screen.queryByText(/Audience/)).toBeNull()
+      expect(screen.queryByText('src/a.ts')).toBeNull()
+    }
+  )
 })

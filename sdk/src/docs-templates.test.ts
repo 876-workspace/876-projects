@@ -6,12 +6,36 @@ import {
   DOCS_PROJECT_TYPES,
   SOFTWARE_CONTAINER_SHAPE,
   compactDocsTemplate,
+  defineDocsTemplate,
   docsUnitKey,
 } from './docs-templates.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
 import { docsWriteUnitsInputSchema } from './types/docs-units.js'
 
 describe('documentation unit templates', () => {
+  it.each(DOCS_UNIT_KINDS)(
+    'gives every %s field a section the template names',
+    (kind) => {
+      const { fields, sections } = DOCS_TEMPLATES[kind]
+      for (const field of fields) expect(sections).toContain(field.section)
+    }
+  )
+  it('throws for a field with no section', () => {
+    expect(() =>
+      defineDocsTemplate('metric', 'x', 'reference', { unplaced: 'string' }, [
+        'Definition',
+      ])
+    ).toThrow('field unplaced has no section')
+  })
+  it('maps fields without a same-named section to their listed section', () => {
+    const endpoint = DOCS_TEMPLATES.endpoint.fields
+    expect(endpoint.find((f) => f.name === 'permissions')?.section).toBe(
+      'Authentication'
+    )
+    expect(endpoint.find((f) => f.name === 'responses')?.section).toBe(
+      'Responses'
+    )
+  })
   it('describes endpoint permissions and record reach separately', () => {
     const fields = DOCS_TEMPLATES.endpoint.fields
     expect(fields).toContainEqual(

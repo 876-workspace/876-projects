@@ -166,11 +166,14 @@ export function DocsFields({
   fields: storedFields,
   kind: declaredKind,
   omit = [],
+  only,
 }: {
   fields: Record<string, unknown>
   kind: DocsUnitKind | null
   /** Field names rendered elsewhere (for example the code panel). */
   omit?: readonly string[]
+  /** When given, only these field names are rendered (a page block's fields). */
+  only?: readonly string[]
 }) {
   const kind = declaredKind ?? inferUnitKind(storedFields)
   const fields = { ...storedFields }
@@ -182,7 +185,10 @@ export function DocsFields({
   const names = [
     ...order.filter((name) => name in fields),
     ...Object.keys(fields).filter((name) => !order.includes(name)),
-  ].filter((name) => !omit.includes(name))
+  ].filter(
+    (name) =>
+      !omit.includes(name) && (only === undefined || only.includes(name))
+  )
 
   const ruleStatus =
     kind === 'business-rule' && typeof fields.status === 'string'
