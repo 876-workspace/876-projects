@@ -104,6 +104,7 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     detectorVersion: '2',
   }
   const state = {
+    depth: 'standard' as const,
     profile: null,
     repoWrites: false,
     covered: [],
@@ -126,6 +127,7 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     paths: [{ path: 'file.ts', hash: '2cf24dba5fb0a30e' }],
   })
   expect(check.mock.calls[1]?.[2].profile?.containers[0]?.type).toBe('web-app')
+  expect(result.content[0].text.split('\n')[0]).toBe('Depth: standard.')
   expect(result.content[0].text).toContain('repoWrites=false')
   expect(result.content[0].text).toContain('contract 0 open')
   await handler({ project: 'prj_1', paths: ['file.ts'] })
@@ -311,7 +313,8 @@ it('formats governing decisions and stale pages according to §13', () => {
       },
     ],
   }
-  const text = formatDocsCheck(data)
+  const text = formatDocsCheck({ ...data, depth: 'extensive' })
+  expect(text.split('\n')[0]).toBe('Depth: extensive.')
   expect(text).toContain(
     'Decisions for src/server.ts: P01/D03 Use TypeScript strict mode [accepted]'
   )

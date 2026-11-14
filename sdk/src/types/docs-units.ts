@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
-import { DOCS_PROJECT_TYPES, DOCS_UNIT_KINDS } from '../docs-templates.js'
+import {
+  DOCS_DEPTHS,
+  DOCS_PROJECT_TYPES,
+  DOCS_UNIT_KINDS,
+} from '../docs-templates.js'
 export const docsProjectProfileSchema = z.strictObject({
   containers: z
     .array(
@@ -46,7 +50,11 @@ export const docsUnitInputSchema = z
   )
 export const docsCheckUnitsInputSchema = z.strictObject({
   paths: z
-    .array(docsUnitSourceSchema.pick({ path: true, hash: true }).extend({ status: z.enum(['deleted']).optional() }))
+    .array(
+      docsUnitSourceSchema
+        .pick({ path: true, hash: true })
+        .extend({ status: z.enum(['deleted']).optional() })
+    )
     .max(200),
   profile: docsProjectProfileSchema.optional(),
   runId: z.string().min(1).max(200).optional(),
@@ -77,6 +85,7 @@ export const docsUnitStatusSchema = z.enum([
   'stale',
 ])
 export const docsCheckUnitsResultSchema = z.object({
+  depth: z.enum(DOCS_DEPTHS).default('standard'),
   profile: docsProjectProfileSchema.nullable(),
   repoWrites: z.boolean(),
   covered: z.array(

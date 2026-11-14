@@ -5,9 +5,17 @@ const mocks = vi.hoisted(() => ({
   findFirst: vi.fn(),
   owners: vi.fn(),
   feature: vi.fn(),
+  resolveForProject: vi.fn(),
+  resolveOrganizationId: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: { docsProjectConfig: { findFirst: mocks.findFirst } },
+}))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: mocks.resolveForProject,
+}))
+vi.mock('../../tenants/index.js', () => ({
+  resolveOrganizationId: mocks.resolveOrganizationId,
 }))
 vi.mock('../docs.requirements.repository.js', () => ({
   ownersForPaths: mocks.owners,
@@ -25,6 +33,8 @@ beforeEach(() => {
   mocks.findFirst.mockResolvedValue(null)
   mocks.owners.mockResolvedValue([])
   mocks.feature.mockResolvedValue(false)
+  mocks.resolveOrganizationId.mockResolvedValue('org_1')
+  mocks.resolveForProject.mockResolvedValue([])
 })
 
 it('reduces globs and directories to their literal prefix', () => {
@@ -74,4 +84,25 @@ it('caps requirement lines and reports the remainder', async () => {
   const docs = await briefDocsRequirements('t', 'p', 'r', scope)
   expect(docs.requirements.length).toBeLessThanOrEqual(BRIEF_DOCS_MAX_LINES)
   expect(docs.requirements.length + docs.omitted).toBeGreaterThan(0)
+})
+
+it('uses the effective docs.depth preference for the project', async () => {
+  mocks.resolveForProject.mockResolvedValueOnce([
+    { key: 'docs.depth', value: 'basic' },
+  ])
+  const basic = await briefDocsRequirements('t', 'p', 'r', [
+    'src/app/invoices/page.tsx',
+    'src/server/routes/invoices.ts',
+  ])
+  expect(basic.requirements).toEqual([])
+
+  mocks.resolveForProject.mockResolvedValueOnce([
+    { key: 'docs.depth', value: 'extensive' },
+  ])
+  const extensive = await briefDocsRequirements('t', 'p', 'r', [
+    'src/app/invoices/page.tsx',
+  ])
+  expect(extensive.requirements.map((r) => r.suggestedUnitKey)).toContain(
+    'ui-surface:./invoices'
+  )
 })

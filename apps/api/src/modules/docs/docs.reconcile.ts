@@ -1,16 +1,143 @@
 import type {
+  DocsDepth,
   DocsHealth,
   RunDocumentationEvidence,
 } from '@876/projects/contracts'
-import { resolveDocsRequirements } from '@876/projects/contracts'
-import { docsProjectProfileSchema } from '@876/projects/contracts'
+import {
+  DOCS_DEPTHS,
+  docsProjectProfileSchema,
+  resolveDocsRequirements,
+} from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { resolveForProject } from '../preferences/index.js'
+import * as tenants from '../tenants/index.js'
 import {
   anchoredPathSet,
   docsDebtOf,
   evaluateRequirements,
 } from './docs.requirements.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
+
+function parseDocsDepth(value: unknown): DocsDepth | null {
+  return typeof value === 'string' &&
+    (DOCS_DEPTHS as readonly string[]).includes(value)
+    ? (value as DocsDepth)
+    : null
+}
+
+export function extractSnapshotDocsDepth(raw: unknown): DocsDepth | null {
+  if (!raw) return null
+  if (typeof raw === 'string') {
+    try {
+      return extractSnapshotDocsDepth(JSON.parse(raw))
+    } catch {
+      return null
+    }
+  }
+  if (typeof raw !== 'object') return null
+  const record = raw as Record<string, unknown>
+  const direct =
+    parseDocsDepth(record['docs.depth']) ?? parseDocsDepth(record.docsDepth)
+  if (direct) return direct
+  if (Array.isArray(record.preferences)) {
+    for (const item of record.preferences) {
+      if (
+        item &&
+        typeof item === 'object' &&
+        (item as { key?: unknown }).key === 'docs.depth'
+      ) {
+        const parsed = parseDocsDepth((item as { value?: unknown }).value)
+        if (parsed) return parsed
+      }
+    }
+  } else if (record.preferences && typeof record.preferences === 'object') {
+    const prefs = record.preferences as Record<string, unknown>
+    const parsed =
+      parseDocsDepth(prefs['docs.depth']) ?? parseDocsDepth(prefs.docsDepth)
+    if (parsed) return parsed
+  }
+  for (const nestedKey of [
+    'snapshot',
+    'preferenceSnapshot',
+    'trackingPolicySnapshot',
+    'briefSnapshot',
+  ]) {
+    if (nestedKey in record) {
+      const nested = extractSnapshotDocsDepth(record[nestedKey])
+      if (nested) return nested
+    }
+  }
+  if (Array.isArray(record.briefs)) {
+    for (const brief of record.briefs) {
+      const nested = extractSnapshotDocsDepth(brief)
+      if (nested) return nested
+    }
+  }
+  if (Array.isArray(record.executions)) {
+    for (const execution of record.executions) {
+      const nested = extractSnapshotDocsDepth(execution)
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
+async function resolveRunDocsDepth(
+  tenantId: string,
+  projectId: string,
+  runId: string
+): Promise<DocsDepth> {
+  try {
+    const run = await prisma.run?.findFirst?.({
+      where: { tenantId, id: runId },
+      select: {
+        trackingPolicySnapshot: true,
+        briefs: {
+          select: { snapshot: true },
+          orderBy: { createdAt: 'asc' },
+          take: 5,
+        },
+        executions: {
+          select: { briefSnapshot: true },
+          orderBy: { createdAt: 'asc' },
+          take: 5,
+        },
+      },
+    })
+    const fromRun = extractSnapshotDocsDepth(run)
+    if (fromRun) return fromRun
+  } catch {
+    // Fall through to brief lookup or effective preference
+  }
+  try {
+    const brief = await prisma.brief?.findFirst?.({
+      where: { tenantId, runId },
+      select: { snapshot: true },
+      orderBy: { createdAt: 'asc' },
+    })
+    const fromBrief = extractSnapshotDocsDepth(brief)
+    if (fromBrief) return fromBrief
+  } catch {
+    // Fall through to effective preference
+  }
+  let organizationId: string | null = null
+  try {
+    organizationId = await tenants.resolveOrganizationId(tenantId)
+  } catch {
+    organizationId = null
+  }
+  const preferences = await resolveForProject(
+    organizationId ?? tenantId,
+    projectId,
+    ['docs.depth']
+  )
+  return (
+    parseDocsDepth(
+      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+        ?.value
+    ) ?? 'standard'
+  )
+}
 
 export async function evaluateRunDocs(
   tenantId: string,
@@ -134,14 +261,16 @@ export async function evaluateRunDocs(
     : null
   const profile = parsedProfile?.success ? parsedProfile.data : null
   const changedList = [...paths]
-  const [owners, resolutions, featureIssue] = await Promise.all([
+  const [owners, resolutions, featureIssue, depth] = await Promise.all([
     requirementsRepository.ownersForPaths(tenantId, projectId, changedList),
     requirementsRepository.resolutionsForRun(tenantId, runId),
     requirementsRepository.runIsFeature(tenantId, runId),
+    resolveRunDocsDepth(tenantId, projectId, runId),
   ])
   const requirements = evaluateRequirements(
     resolveDocsRequirements({
       paths: changedList,
+      depth,
       profile,
       owners: Object.fromEntries(owners.map((o) => [o.path, o.entityKey])),
       documentedContainers: profile
@@ -156,6 +285,7 @@ export async function evaluateRunDocs(
             )
             .map((c) => c.path)
         : undefined,
+      pages,
       featureIssue: featureIssue === true,
     }),
     pages.map((page) => ({

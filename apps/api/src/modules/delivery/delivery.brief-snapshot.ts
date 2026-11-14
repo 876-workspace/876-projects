@@ -101,6 +101,7 @@ export async function takeBriefSnapshot(
       'briefs.detailLevel',
       'reports.style',
       'delegation.briefSizeLimits',
+      'docs.depth',
     ])
 
     const decisions = await gatherBriefDecisions(tenantId, brief)

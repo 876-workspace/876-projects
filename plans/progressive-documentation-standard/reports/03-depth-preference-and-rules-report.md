@@ -1,15 +1,15 @@
 ---
 brief: 03-depth-preference-and-rules
-status: partial
-result: Steps 1–3 (SDK preference docs.depth, docs rules minDepth and extensive rules, and resolveDocsRequirements depth filtering and packageQuickstart) are complete and verified. Steps 4–6 (API and MCP callers) remain for the second worker.
+status: completed
+result: Steps 1–6 are complete and verified. Steps 1–3 implemented the SDK docs.depth preference, rule minDepth levels, and resolveDocsRequirements filtering; Steps 4–6 wired checkUnits, briefDocsRequirements, evaluateRunDocs, takeBriefSnapshot, depth-filtered compactDocsTemplate, the API depth result field, and the MCP 'Depth: {depth}.' result line.
 worker:
   harness: antigravity
   account: unknown
   model: Gemini 4 Argon (High)
   effort: high
 started: 2026-11-14T19:35:00Z
-ended: 2026-11-14T19:47:30Z
-attempt: 1
+ended: 2026-11-14T19:59:30Z
+attempt: 2
 ---
 
 # Phase 3 report (Steps 1–3): Depth preference and rules
@@ -119,3 +119,40 @@ The worker implementing Steps 4–6 in `apps/api` and `mcp` (plus any schema upd
 ## Orchestrator review of steps 1-3 (attempt 1)
 
 Built on the second server (agy3, Gemini 4 Argon high; wrapper record `EXITED reason=ok code=0 ran=13m`), fetched over ssh and applied here. Re-run (observed): `docs-requirements`, `preferences` and `docs-templates` tests 5 files / 161 passed; eslint clean on the changed SDK files. `docs.depth` defaults to `standard`; rules carry `minDepth`; the resolver skips rules above the depth. Steps 4-6 (API and MCP callers) are still to do and will be reviewed separately.
+
+## Steps 4-6
+
+### What Steps 4–6 Did
+
+1. **Step 4 — Callers (`apps/api/src/modules/docs/docs.units.ts`, `apps/api/src/modules/docs/docs.brief.ts`, `apps/api/src/modules/docs/docs.reconcile.ts`, `apps/api/src/modules/delivery/delivery.brief-snapshot.ts`)**:
+   - `checkUnits` (`apps/api/src/modules/docs/docs.units.ts`): resolves the effective `docs.depth` preference via `resolveForProject(organizationId, projectId, ['docs.depth'])` (defaulting to `'standard'`), passes `depth` and `pages: state.pages` to `resolveDocsRequirements`, and includes `depth` in the parsed `docsCheckUnitsResultSchema` result.
+   - `briefDocsRequirements` (`apps/api/src/modules/docs/docs.brief.ts`): resolves the project's effective `docs.depth` preference (via `tenants.resolveOrganizationId(tenantId)` and `resolveForProject`) and passes `depth` to `resolveDocsRequirements`.
+   - `evaluateRunDocs` (`apps/api/src/modules/docs/docs.reconcile.ts`): extracts `docs.depth` from the Run's preference snapshot (`extractSnapshotDocsDepth` over `Run` / `Brief` / `Execution` snapshots), falls back to the project's effective `docs.depth` preference via `resolveForProject` when the snapshot has none, and passes `depth` and `pages` to `resolveDocsRequirements`.
+   - `takeBriefSnapshot` (`apps/api/src/modules/delivery/delivery.brief-snapshot.ts`): added `'docs.depth'` to the snapshotted preference keys passed to `resolveForProject`.
+
+2. **Step 5 — Templates by depth (`apps/api/src/modules/docs/docs.units.ts`)**:
+   - Passed `depth` as the second argument to `compactDocsTemplate(r.kind, depth)` and `compactDocsTemplate(m.kind, depth)` when attaching compact templates in `checkUnits`.
+
+3. **Step 6 — Result (`sdk/src/types/docs-units.ts`, `mcp/src/docs-unit-tools.ts`)**:
+   - Added `depth: z.enum(DOCS_DEPTHS).default('standard')` to `docsCheckUnitsResultSchema` in `sdk/src/types/docs-units.ts`.
+   - Updated `formatDocsCheck(data)` in `mcp/src/docs-unit-tools.ts` so the text result of `docs_check` starts with `Depth: ${depth}.` on its own first line.
+
+4. **Tests (`apps/api/src/modules/docs/__tests__/docs.units.test.ts`, `docs.brief.test.ts`, `docs.reconcile.test.ts`, `mcp/src/docs-unit-tools.test.ts`)**:
+   - `docs.units.test.ts`: verified `checkUnits` for a project with `docs.depth: 'basic'` returns `depth: 'basic'`, no path requirements, and depth-filtered compact templates (`templates.feature` at `'basic'`).
+   - `docs.brief.test.ts`: verified `briefDocsRequirements` respects the project's effective `docs.depth` (`'basic'` vs `'extensive'`).
+   - `docs.reconcile.test.ts`: verified `evaluateRunDocs` uses the Run's snapshotted `docs.depth` first and falls back to the effective `docs.depth` preference when no snapshot is present.
+   - `mcp/src/docs-unit-tools.test.ts`: verified `docs_check` and `formatDocsCheck` emit `Depth: {depth}.` on the first line.
+
+### Observed Commands and Results (Steps 4–6)
+
+| Command | Result | Status |
+| ------- | ------ | ------ |
+| `pnpm --filter @876/projects exec vitest run src/docs-requirements.test.ts src/preferences` | 4 test files passed (4), 57 tests passed (57) in 806ms | Observed |
+| `pnpm --filter @876/projects-mcp exec vitest run src/docs-unit-tools.test.ts` | 1 test file passed (1), 8 tests passed (8) in 5.63s | Observed |
+| `pnpm --filter @876/projects-api exec vitest run src/modules/docs/__tests__/docs.units.test.ts src/modules/docs/__tests__/docs.brief.test.ts src/modules/docs/__tests__/docs.reconcile.test.ts src/modules/delivery/__tests__/delivery.brief-snapshots.test.ts --maxWorkers=2` | 4 test files passed (4), 42 tests passed (42) in 14.03s | Observed |
+| `pnpm --filter @876/projects-api exec vitest run src/modules/docs --maxWorkers=2` | 26 test files passed, 4 skipped (30 total); 257 tests passed, 39 skipped (296 total) in 78.50s | Observed |
+| `pnpm exec prettier --write ... && pnpm exec eslint ...` (on the 10 modified files) | Exit 0 (0 errors, 1 pre-existing warning) | Observed |
+
+## Orchestrator review of steps 4-6 (attempt 1)
+
+Built by agy2 on Gemini 4 Argon high (wrapper record `EXITED reason=ok code=0 ran=11m`). Re-run by the orchestrator (observed): API `src/modules/docs` and `src/modules/delivery` with `--maxWorkers=2`: 1070 passed, 2 failed, 162 skipped (database integration suites and four Team authorization tests that need `listen`: not runnable here). The 2 failures were `delivery.report-service.test.ts` fixtures that predate this phase (the report contract has required `How it works now` since the definitions plan); fixed separately in `21ce2758`, file now 40/40. MCP `docs-unit-tools` 8 passed, SDK `docs-requirements` and `preferences` 57 passed; eslint on the changed files: 0 errors. `docs_check` carries a test at `basic`, `standard` and `extensive`, and its first result line is `Depth: {depth}.` Not run: type-checks (host OOM).

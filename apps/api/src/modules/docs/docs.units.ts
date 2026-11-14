@@ -1,12 +1,14 @@
 import type { z } from 'zod'
 import {
   compactDocsTemplate,
+  DOCS_DEPTHS,
   docsCheckUnitsResultSchema,
   docsUnitKey,
   DOCS_MESSAGES,
   resolveDocsRequirements,
   validateNoImpact,
   type DocsCheckUnitsInput,
+  type DocsDepth,
   type DocsWriteUnitsInput,
   type DocsUnitKind,
   type DocsProjectProfile,
@@ -14,12 +16,20 @@ import {
 import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
+import { resolveForProject } from '../preferences/index.js'
 import * as repository from './docs.units.repository.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { evaluateRequirements } from './docs.requirements.js'
 import { prisma } from '../../db/index.js'
 import { resolveChangeRepository } from '../delivery/delivery.attribution.js'
 import { listForTarget } from '../delivery/delivery.decision-references.js'
+
+function parseDocsDepth(value: unknown): DocsDepth | null {
+  return typeof value === 'string' &&
+    (DOCS_DEPTHS as readonly string[]).includes(value)
+    ? (value as DocsDepth)
+    : null
+}
 
 export function suggestedKind(path: string): DocsUnitKind {
   if (/(?:^|[/.])routes?(?:[/.]|$)/.test(path)) return 'endpoint'
@@ -73,8 +83,10 @@ export async function checkUnits(
               kind: page.unitKind as DocsUnitKind,
               title: page.title,
               status: (page.unitStatus ?? 'draft') as 'draft',
-              stale: matches.some((a) =>
-                path.status === 'deleted' || Boolean(a.hash && path.hash && a.hash !== path.hash)
+              stale: matches.some(
+                (a) =>
+                  path.status === 'deleted' ||
+                  Boolean(a.hash && path.hash && a.hash !== path.hash)
               ),
             },
           ]
@@ -92,6 +104,14 @@ export async function checkUnits(
     ? ((await requirementsRepository.runIsFeature(tenantId, input.runId)) ??
       false)
     : false
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'docs.depth',
+  ])
+  const depth =
+    parseDocsDepth(
+      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+        ?.value
+    ) ?? 'standard'
   const documentedContainers = state.profile
     ? state.profile.containers
         .filter((c) =>
@@ -106,9 +126,11 @@ export async function checkUnits(
     : undefined
   const requirements = resolveDocsRequirements({
     paths: pathStrings,
+    depth,
     profile: state.profile,
     owners: Object.fromEntries(owners.map((o) => [o.path, o.entityKey])),
     documentedContainers,
+    pages: state.pages,
     featureIssue,
   })
   const hashes = new Map(input.paths.map((p) => [p.path, p.hash]))
@@ -137,14 +159,23 @@ export async function checkUnits(
       : undefined
   )
   for (const path of input.paths.filter((item) => item.status === 'deleted')) {
-    for (const page of pages.filter((item) => item.anchors.some((anchor) => anchor.path === path.path))) {
+    for (const page of pages.filter((item) =>
+      item.anchors.some((anchor) => anchor.path === path.path)
+    )) {
       if (!page.unitKey || !page.unitKind) continue
       evaluated.push({
         id: `source-removed:${page.unitKey}:${path.path}`,
-        rule: 'source-removed', tier: 'behaviour', kind: page.unitKind as DocsUnitKind,
-        label: 'Source removed', requires: 'Rewrite or archive the page whose source was removed.',
-        paths: [path.path], suggestedUnitKey: page.unitKey, entityKey: null,
-        container: '.', status: 'open', reason: 'source-removed',
+        rule: 'source-removed',
+        tier: 'behaviour',
+        kind: page.unitKind as DocsUnitKind,
+        label: 'Source removed',
+        requires: 'Rewrite or archive the page whose source was removed.',
+        paths: [path.path],
+        suggestedUnitKey: page.unitKey,
+        entityKey: null,
+        container: '.',
+        status: 'open',
+        reason: 'source-removed',
       })
     }
   }
@@ -194,8 +225,10 @@ export async function checkUnits(
     )
   const templates: Partial<Record<DocsUnitKind, string>> = {}
   for (const r of evaluated)
-    if (r.status === 'open') templates[r.kind] = compactDocsTemplate(r.kind)
-  for (const m of missing) templates[m.kind] = compactDocsTemplate(m.kind)
+    if (r.status === 'open')
+      templates[r.kind] = compactDocsTemplate(r.kind, depth)
+  for (const m of missing)
+    templates[m.kind] = compactDocsTemplate(m.kind, depth)
 
   let decisions: z.infer<typeof docsCheckUnitsResultSchema>['decisions'] = []
   let staleFromDecisions: z.infer<
@@ -360,6 +393,7 @@ export async function checkUnits(
 
   return {
     data: docsCheckUnitsResultSchema.parse({
+      depth,
       profile: state.profile,
       repoWrites: state.repoWrites,
       covered,

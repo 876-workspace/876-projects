@@ -25,6 +25,7 @@ type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
 
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
 export function formatDocsCheck(data: CheckData): string {
+  const depth = data.depth ?? 'standard'
   const tiers = ['contract', 'behaviour', 'informational'] as const
   const count = (tier: string, status: string) =>
     data.requirements.filter((r) => r.tier === tier && r.status === status)
@@ -60,6 +61,7 @@ export function formatDocsCheck(data: CheckData): string {
     )
   }
   return [
+    `Depth: ${depth}.`,
     header,
     ...open.map(
       (r) =>
@@ -198,7 +200,15 @@ export function registerDocsUnitTools(
       inputSchema: lenientSchema(
         z.strictObject({
           paths: z
-            .array(z.union([z.string().min(1).max(1024), z.strictObject({ path: z.string().min(1).max(1024), status: z.literal('deleted') })]))
+            .array(
+              z.union([
+                z.string().min(1).max(1024),
+                z.strictObject({
+                  path: z.string().min(1).max(1024),
+                  status: z.literal('deleted'),
+                }),
+              ])
+            )
             .max(200)
             .describe(DOCS_TOOL_TEXT.docsCheck.paths),
           noImpact: z

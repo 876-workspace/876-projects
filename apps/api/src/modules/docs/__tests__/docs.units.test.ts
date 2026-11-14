@@ -5,6 +5,10 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../../projects/index.js', () => ({
   resolveProject: vi.fn(async () => ({ id: 'p' })),
 }))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: vi.fn(async () => []),
+}))
+import * as preferences from '../../preferences/index.js'
 vi.mock('../docs.requirements.repository.js', () => ({
   ownersForPaths: vi.fn(async () => []),
   resolutionsForRun: vi.fn(async () => new Map()),
@@ -43,11 +47,31 @@ import {
 
 beforeEach(() => vi.clearAllMocks())
 it('requires action on a page whose source was removed', async () => {
-  vi.mocked(repository.checkState).mockResolvedValue({ profile: null, repoWrites: false, pages: [{
-    unitKey: 'module:./thing', unitKind: 'module', title: 'Thing', unitStatus: 'verified', sourceAnchors: [{ path: 'src/thing.ts' }],
-  }] })
-  const result = await checkUnits('o', 'p', { paths: [{ path: 'src/thing.ts', status: 'deleted' }] })
-  expect(result.data?.requirements).toEqual(expect.arrayContaining([expect.objectContaining({ suggestedUnitKey: 'module:./thing', status: 'open', reason: 'source-removed' })]))
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: null,
+    repoWrites: false,
+    pages: [
+      {
+        unitKey: 'module:./thing',
+        unitKind: 'module',
+        title: 'Thing',
+        unitStatus: 'verified',
+        sourceAnchors: [{ path: 'src/thing.ts' }],
+      },
+    ],
+  })
+  const result = await checkUnits('o', 'p', {
+    paths: [{ path: 'src/thing.ts', status: 'deleted' }],
+  })
+  expect(result.data?.requirements).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        suggestedUnitKey: 'module:./thing',
+        status: 'open',
+        reason: 'source-removed',
+      }),
+    ])
+  )
 })
 it('returns anchor coverage without bodies, detects stale hashes and templates only open kinds (a stale anchor reopens the module requirement)', async () => {
   vi.mocked(repository.checkState).mockResolvedValue({
@@ -362,4 +386,84 @@ it('recovers gracefully with empty arrays when decision lookup fails', async () 
   expect(result.error).toBeNull()
   expect(result.data?.decisions).toEqual([])
   expect(result.data?.staleFromDecisions).toEqual([])
+})
+
+it('returns depth basic and no path requirement when project docs.depth is basic, and templates by depth', async () => {
+  vi.mocked(preferences.resolveForProject).mockResolvedValueOnce([
+    {
+      key: 'docs.depth',
+      value: 'basic',
+      default: 'standard',
+      effectiveScopeType: 'project',
+      effectiveScopeId: 'p',
+      locked: false,
+      lockedBy: null,
+      revision: 1,
+      agentLabel: 'docs depth',
+      display: 'basic',
+    },
+  ] as never)
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: {
+      ...profile,
+      containers: [
+        {
+          path: '.',
+          name: 'web',
+          type: 'web-app',
+          prototype: false,
+          signals: [],
+        },
+      ],
+    },
+    repoWrites: false,
+    pages: [
+      {
+        unitKey: 'overview:./web',
+        unitKind: 'overview',
+        title: 'Web',
+        unitStatus: 'draft',
+        sourceAnchors: [],
+      },
+    ],
+  })
+
+  const result = await checkUnits('o', 'p', {
+    paths: [
+      { path: 'src/app/invoices/page.tsx' },
+      { path: 'src/server/routes/invoices.ts' },
+      { path: 'src/lib/late-fees.ts' },
+    ],
+  })
+
+  expect(result.error).toBeNull()
+  expect(result.data?.depth).toBe('basic')
+  expect(result.data?.requirements).toEqual([])
+
+  // When a feature-issue requirement is open at basic depth, its compact template uses basic depth
+  vi.mocked(preferences.resolveForProject).mockResolvedValueOnce([
+    {
+      key: 'docs.depth',
+      value: 'basic',
+      default: 'standard',
+      effectiveScopeType: 'project',
+      effectiveScopeId: 'p',
+      locked: false,
+      lockedBy: null,
+      revision: 1,
+      agentLabel: 'docs depth',
+      display: 'basic',
+    },
+  ] as never)
+  vi.mocked(requirementsRepository.runIsFeature).mockResolvedValueOnce(true)
+  const featureRes = await checkUnits('o', 'p', {
+    runId: 'run_feat',
+    paths: [{ path: 'src/lib/late-fees.ts' }],
+  })
+  expect(featureRes.data?.depth).toBe('basic')
+  expect(featureRes.data?.requirements.map((r) => r.rule)).toEqual([
+    'feature-issue',
+  ])
+  expect(featureRes.data?.templates.feature).not.toContain('preconditions')
+  expect(featureRes.data?.templates.feature).toContain('purpose')
 })

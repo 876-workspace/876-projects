@@ -4,13 +4,22 @@ const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
   resolutions: vi.fn(),
   feature: vi.fn(),
+  runFindFirst: vi.fn(),
+  resolveForProject: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
     repositoryChange: { findMany: mocks.changes },
     docsPage: { findMany: mocks.pages },
     docsProjectConfig: { findFirst: vi.fn(async () => null) },
+    run: { findFirst: mocks.runFindFirst },
   },
+}))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: mocks.resolveForProject,
+}))
+vi.mock('../../tenants/index.js', () => ({
+  resolveOrganizationId: vi.fn(async () => 'org_1'),
 }))
 vi.mock('../docs.requirements.repository.js', () => ({
   ownersForPaths: vi.fn(async () => []),
@@ -26,6 +35,8 @@ beforeEach(() => {
   mocks.pages.mockResolvedValue([])
   mocks.resolutions.mockResolvedValue(new Map())
   mocks.feature.mockResolvedValue(false)
+  mocks.runFindFirst.mockResolvedValue(null)
+  mocks.resolveForProject.mockResolvedValue([])
 })
 it('reports changed paths without a documentation unit', async () => {
   expect(await evaluateRunDocs('tenant', 'project', 'run')).toMatchObject({
@@ -98,3 +109,40 @@ it.each([
     })
   }
 )
+
+it('uses the Run preference snapshot depth first, and falls back to the effective preference when the snapshot has none', async () => {
+  mocks.changes.mockResolvedValue([
+    { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
+  ])
+  // Snapshot says basic, live preference says extensive -> snapshot wins (clean, no route requirement)
+  mocks.runFindFirst.mockResolvedValueOnce({
+    trackingPolicySnapshot: null,
+    briefs: [
+      {
+        snapshot: {
+          preferences: [{ key: 'docs.depth', value: 'basic' }],
+        },
+      },
+    ],
+    executions: [],
+  })
+  mocks.resolveForProject.mockResolvedValue([
+    { key: 'docs.depth', value: 'extensive' },
+  ])
+  const fromSnapshot = await evaluateRunDocs('tenant', 'project', 'run')
+  expect(fromSnapshot.requirements).toEqual([])
+  expect(fromSnapshot.health).toBe('clean')
+
+  // No snapshot -> falls back to effective preference (basic -> no route requirement)
+  mocks.runFindFirst.mockResolvedValueOnce({
+    trackingPolicySnapshot: null,
+    briefs: [],
+    executions: [],
+  })
+  mocks.resolveForProject.mockResolvedValueOnce([
+    { key: 'docs.depth', value: 'basic' },
+  ])
+  const fromFallback = await evaluateRunDocs('tenant', 'project', 'run')
+  expect(fromFallback.requirements).toEqual([])
+  expect(fromFallback.health).toBe('clean')
+})
