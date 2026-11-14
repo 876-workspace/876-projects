@@ -1174,7 +1174,8 @@ describe('withSubjectOnlyTitle', () => {
         data: {
           object: 'projects.phase-docs-draft' as const,
           phaseId: 'pphase_1',
-          markdown: '# Phase 1: Schema',
+          markdown:
+            '# Phase 1: Schema\n\n## How it works now\n\n### Schema Brief\nRead schema, then persist.\n\n### API Brief\nValidate, then call the repository.\n\n## Changed paths\n- schema.prisma',
         },
         error: null,
       })
@@ -1191,6 +1192,12 @@ describe('withSubjectOnlyTitle', () => {
     )
     expect(textOf(result)).toContain('<<<UNTRUSTED-EXTERNAL-DATA')
     expect(textOf(result)).toContain('# Phase 1: Schema')
+    expect(textOf(result)).toContain(
+      '### Schema Brief\nRead schema, then persist.'
+    )
+    expect(textOf(result)).toContain(
+      '### API Brief\nValidate, then call the repository.'
+    )
     await client.close()
   })
 

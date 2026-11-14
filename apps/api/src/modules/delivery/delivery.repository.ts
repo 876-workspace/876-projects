@@ -1583,6 +1583,8 @@ export async function targetExists(
   switch (targetType) {
     case 'plan':
       return Boolean(await findPlanSummary(tenantId, targetId))
+    case 'plan-document':
+      return Boolean(await findPlanDocumentReference(tenantId, targetId))
     case 'phase':
       return Boolean(
         await prisma.planPhase.findFirst({
@@ -1664,6 +1666,13 @@ export async function targetExists(
     default:
       return false
   }
+}
+
+export function findPlanDocumentReference(tenantId: string, id: string) {
+  return prisma.planDocument.findFirst({
+    where: { tenantId, id },
+    select: { id: true, planId: true, title: true, path: true },
+  })
 }
 
 export async function listExecutionsByRun(

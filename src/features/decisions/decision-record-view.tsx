@@ -22,6 +22,7 @@ export type DecisionRecordViewProps = {
 
 const TARGET_LABEL: Record<string, string> = {
   plan: 'Plan',
+  'plan-document': 'plan-document',
   phase: 'Phase',
   brief: 'Brief',
   issue: 'Issue',
@@ -67,7 +68,7 @@ function ReferenceList({
             {reference.targetType === 'code-path' ? (
               <code>{reference.targetId}</code>
             ) : (
-              reference.targetId
+              (reference.label ?? reference.targetId)
             )}
             {' · '}
             {reference.relation}

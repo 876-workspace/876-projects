@@ -1,7 +1,7 @@
 import { getLogger } from '../../platform/logger.js'
 import { getError } from '../../http/errors.js'
 import { markSectionsPossiblyStale } from '../docs/index.js'
-import { findPlanByKey } from '../plans/index.js'
+import { findPlanByKey, resolvePlanById, retrievePlan } from '../plans/index.js'
 import { matchesGuidancePath } from '@876/projects/guidance'
 import { parseDecisionMentions } from '@876/projects/decision-mentions'
 import type {
@@ -65,7 +65,10 @@ export async function updateDecisionReferences(
   const toRemove = body.remove ?? []
 
   for (const item of toAdd) {
-    if (item.relation === 'conflicts-with' && item.targetType !== 'decision') {
+    if (
+      (item.relation === 'conflicts-with' && item.targetType !== 'decision') ||
+      (item.targetType === 'plan-document' && item.relation !== 'supports')
+    ) {
       return {
         data: null,
         error: getError('projects/decision-reference-invalid', {
@@ -136,7 +139,8 @@ export async function updateDecisionReferences(
 
 export async function listForDecision(
   organizationId: string,
-  decisionId: string
+  decisionId: string,
+  access = { canReadPlans: true }
 ): Promise<ServiceResult<DecisionReferences>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null) {
@@ -161,14 +165,48 @@ export async function listForDecision(
     'decision',
     decisionId
   )
+  const resolveReference = (row: repository.DecisionReferenceRow) =>
+    resolveReferenceTarget(organizationId, tenantId, row, access)
 
   return {
     data: {
-      references: references.map(serializeDecisionReference),
-      referencedBy: referencedBy.map(serializeDecisionReference),
+      references: await Promise.all(references.map(resolveReference)),
+      referencedBy: await Promise.all(referencedBy.map(resolveReference)),
     },
     error: null,
   }
+}
+
+async function resolveReferenceTarget(
+  organizationId: string,
+  tenantId: string,
+  row: repository.DecisionReferenceRow,
+  access: { canReadPlans: boolean }
+) {
+  const reference = serializeDecisionReference(row)
+  if (row.targetType !== 'plan-document') return reference
+  const document = await repository.findPlanDocumentReference(
+    tenantId,
+    row.targetId
+  )
+  if (!document) return reference
+  if (access.canReadPlans) {
+    const plan = await resolvePlanById(tenantId, document.planId)
+    if (plan) {
+      const readable = await retrievePlan(
+        organizationId,
+        plan.projectId,
+        plan.id
+      )
+      if (!readable.error)
+        return {
+          ...reference,
+          label: `${document.title} (${document.path})`,
+          planId: document.planId,
+        }
+    }
+  }
+  return { ...reference, label: 'A document of a plan you cannot open' }
 }
 
 export async function listForTarget(
@@ -177,7 +215,8 @@ export async function listForTarget(
     targetType: DecisionReference['targetType']
     targetId: string
     relation?: DecisionReference['relation']
-  }
+  },
+  access = { canReadPlans: true }
 ): Promise<ServiceResult<AppliedDecision[]>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null) {
@@ -218,7 +257,12 @@ export async function listForTarget(
     const decision = await repository.retrieveDecision(tenantId, ref.decisionId)
     if (decision) {
       out.push({
-        reference: serializeDecisionReference(ref),
+        reference: await resolveReferenceTarget(
+          organizationId,
+          tenantId,
+          ref,
+          access
+        ),
         decision: serializeDecision(decision) as Decision,
       })
     }

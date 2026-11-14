@@ -4842,6 +4842,7 @@ export type UpdateDecisionInput = {
 
 export const decisionTargetTypeSchema = z.enum([
   'plan',
+  'plan-document',
   'phase',
   'brief',
   'issue',
@@ -4884,6 +4885,8 @@ export const decisionReferenceSchema = z.object({
   pinnedRevision: z.number().int().nullable(),
   provenance: z.enum(['native', 'imported', 'parsed']),
   createdAt: z.number(),
+  label: z.string().optional(),
+  planId: z.string().optional(),
 })
 export const decisionReferencesSchema = z.object({
   references: z.array(decisionReferenceSchema),
