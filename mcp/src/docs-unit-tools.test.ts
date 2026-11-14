@@ -148,14 +148,12 @@ it('reads gaps without write scope and formats gaps, missing fields, unbound ent
     ...config,
     scopes: ['projects:read'],
   })
-  const response = await tools
-    .get('docs_gaps')!
-    .handler({
-      projectId: 'project',
-      entity: 'api',
-      limit: 2,
-      startingAfter: 'before',
-    })
+  const response = await tools.get('docs_gaps')!.handler({
+    projectId: 'project',
+    entity: 'api',
+    limit: 2,
+    startingAfter: 'before',
+  })
   expect(gaps).toHaveBeenCalledExactlyOnceWith(
     config.organizationId,
     'project',
@@ -593,4 +591,103 @@ it('formats missing fields and D34 warnings in docs_write and incomplete require
   expect(checkText).toContain(
     '[behaviour] Feature delivered (incomplete: missing behaviour, limits) → feature:apps/api/checkout (apps/api/src/checkout.ts)'
   )
+})
+
+const requirementLine =
+  'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+function runContext(reason: string | undefined) {
+  return {
+    data: {
+      trackingHealth: {
+        requirements: [
+          {
+            kind: 'documentation',
+            state: reason ? 'missing' : 'not-required',
+            ...(reason ? { reason } : {}),
+          },
+        ],
+      },
+    },
+    error: null,
+  } as never
+}
+const checkState = {
+  depth: 'standard',
+  gate: 'off',
+  profile: null,
+  repoWrites: false,
+  covered: [],
+  missing: [],
+  templates: {},
+  owners: [],
+  requirements: [],
+  rejected: [],
+  decisions: [],
+  staleFromDecisions: [],
+}
+it('ends docs_check with the Documentation requirement line when the Run has one, and with nothing when the module is off', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'file.ts'), 'hello')
+  vi.stubEnv('INIT_CWD', dir)
+  const { client } = createClient()
+  const { server, tools } = registry()
+  vi.spyOn(client.docs, 'checkUnits').mockResolvedValue({
+    data: { ...checkState, profile: { containers: [] } } as never,
+    error: null,
+  })
+  const context = vi
+    .spyOn(client.delivery.runs, 'context')
+    .mockResolvedValueOnce(runContext(requirementLine))
+    .mockResolvedValueOnce(runContext(undefined))
+  registerDocsUnitTools(server, client, config)
+  const handler = tools.get('docs_check')!.handler as (
+    args: unknown
+  ) => Promise<{ content: { text: string }[] }>
+  const open = await handler({
+    project: 'prj_1',
+    paths: ['file.ts'],
+    run: 'run_1',
+  })
+  expect(context).toHaveBeenCalledWith(config.organizationId, 'run_1')
+  expect(open.content[0].text.endsWith(`\n${requirementLine}`)).toBe(true)
+  const off = await handler({
+    project: 'prj_1',
+    paths: ['file.ts'],
+    run: 'run_1',
+  })
+  expect(off.content[0].text).not.toContain('Docs:')
+})
+it('records the Execution on docs_write and ends with the requirement line', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'thing.ts'), 'worker checkout')
+  vi.stubEnv('INIT_CWD', dir)
+  vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_1')
+  vi.stubEnv('PROJECTS_RUN_ID', 'run_1')
+  const { client } = createClient()
+  const { server, tools } = registry()
+  const write = vi.spyOn(client.docs, 'writeUnits').mockResolvedValue({
+    data: { published: [], errors: [], replayed: false },
+    error: null,
+  })
+  vi.spyOn(client.delivery.runs, 'context').mockResolvedValue(
+    runContext(requirementLine)
+  )
+  registerDocsUnitTools(server, client, config)
+  const result = await tools.get('docs_write')!.handler({
+    project: 'prj_1',
+    units: [
+      {
+        unitKey: 'module:./thing',
+        kind: 'module',
+        title: 'Thing',
+        summary: 'A thing',
+        fields: {},
+        sections: [{ heading: 'Purpose', markdown: 'Does a thing.' }],
+        sources: [{ path: 'thing.ts' }],
+        confidence: 'observed',
+      },
+    ],
+  })
+  expect(write.mock.calls[0]?.[2].executionId).toBe('agex_1')
+  expect(result.content[0].text.endsWith(`\n${requirementLine}`)).toBe(true)
 })

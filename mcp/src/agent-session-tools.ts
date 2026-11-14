@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   findHarnessPid,
   readPidEntry,
@@ -497,8 +498,12 @@ export function registerAgentSessionTools(
           setCurrentSession()
           onRole?.('implementer')
         }
+        const docsLine =
+          name === 'session_end'
+            ? await docsRequirementLine(client, config, r.data.runId)
+            : ''
         return toolSuccess(
-          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${guidance}`,
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${guidance}${docsLine}`,
           { ...r.data, sessionId: id }
         )
       })

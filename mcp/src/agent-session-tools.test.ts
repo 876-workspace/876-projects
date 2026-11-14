@@ -82,6 +82,32 @@ async function setup(
     .mockImplementation(
       async (_org, id) => ({ data: session(id), error: null }) as never
     )
+  const requirementReason = {
+    current:
+      'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.' as
+        string | undefined,
+  }
+  const runContext = vi
+    .spyOn(operator.delivery.runs, 'context')
+    .mockImplementation(
+      async () =>
+        ({
+          data: {
+            trackingHealth: {
+              requirements: [
+                {
+                  kind: 'documentation',
+                  state: requirementReason.current ? 'missing' : 'not-required',
+                  ...(requirementReason.current
+                    ? { reason: requirementReason.current }
+                    : {}),
+                },
+              ],
+            },
+          },
+          error: null,
+        }) as never
+    )
   const reportActivity = vi.fn()
   const report = vi
     .spyOn(operator.delivery.executions.reports, 'create')
@@ -130,6 +156,8 @@ async function setup(
     retrieve,
     report,
     reportActivity,
+    runContext,
+    requirementReason,
     operator,
     close: async () => {
       await client.close()
@@ -617,6 +645,27 @@ describe('agent sessions', () => {
         arguments: { outcome: 'completed', summary: 'Done' },
       })
       expect(getCurrentSession()).toBeUndefined()
+    } finally {
+      await s.close()
+    }
+  })
+  it('ends session_end with the Documentation requirement line, and with nothing when the module is off', async () => {
+    const s = await setup()
+    try {
+      const open = await s.client.callTool({
+        name: 'session_end',
+        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      })
+      expect(s.runContext).toHaveBeenCalledWith(expect.any(String), 'imprun_1')
+      expect(textOf(open)).toContain(
+        '\nDocs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+      )
+      s.requirementReason.current = undefined
+      const off = await s.client.callTool({
+        name: 'session_end',
+        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      })
+      expect(textOf(off)).not.toContain('Docs:')
     } finally {
       await s.close()
     }

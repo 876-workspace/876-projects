@@ -25,6 +25,7 @@ import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
+import { docsRequirementLine } from './docs-requirement-line.js'
 
 type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
@@ -150,6 +151,15 @@ export function formatDocsWrite(data: WriteData): string {
   return lines.join('\n')
 }
 
+function currentExecutionId(config: Config): string | undefined {
+  return (
+    config.principal?.grant.executionId ||
+    process.env.PROJECTS_EXECUTION_ID ||
+    getCurrentSession() ||
+    undefined
+  )
+}
+
 async function resolveRunId(
   client: ProjectsOperatorClient,
   config: Config,
@@ -158,10 +168,7 @@ async function resolveRunId(
   if (explicit) return explicit
   const fromEnv = process.env.PROJECTS_RUN_ID?.trim()
   if (fromEnv) return fromEnv
-  const executionId =
-    config.principal?.grant.executionId ||
-    process.env.PROJECTS_EXECUTION_ID ||
-    getCurrentSession()
+  const executionId = currentExecutionId(config)
   if (!executionId) return undefined
   try {
     const session = await client.agentSessions.retrieve(
@@ -435,7 +442,10 @@ export function registerDocsUnitTools(
       }
       if (result.data.profile) knownProfiles.add(ref)
       const data = result.data
-      return toolSuccess(formatDocsCheck(data), data)
+      return toolSuccess(
+        `${formatDocsCheck(data)}${await docsRequirementLine(client, config, runId)}`,
+        data
+      )
     })
   )
   server.registerTool(
@@ -493,12 +503,18 @@ export function registerDocsUnitTools(
           `sources: cannot read workspace files in ${directory}: ${error instanceof Error ? error.message : 'unknown error'}`
         )
       }
+      const executionId = currentExecutionId(config)
       const result = await client.docs.writeUnits(config.organizationId, ref, {
         batchId: docsUnitsBatchId(units),
+        ...(executionId ? { executionId } : {}),
         units,
       })
       if (result.error) return toolError(result.error)
-      return toolSuccess(formatDocsWrite(result.data), result.data)
+      const runId = await resolveRunId(client, config, undefined)
+      return toolSuccess(
+        `${formatDocsWrite(result.data)}${await docsRequirementLine(client, config, runId)}`,
+        result.data
+      )
     })
   )
 }

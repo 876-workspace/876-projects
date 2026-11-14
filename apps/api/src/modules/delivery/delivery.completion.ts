@@ -50,6 +50,15 @@ export type RunCompletionState = {
       tier1Unresolved?: string[]
       behaviourUnresolved?: string[]
       gate?: DocsGate | null
+      // Open and total requirements for the Run's changed paths, from
+      // docsDebtForRun. Informational requirements are not counted.
+      required?: {
+        total: number
+        missing: number
+        incomplete: number
+        incompleteUnitKeys: string[]
+        depth: string
+      }
     } | null
     docsGate?: DocsGate | null
     preferences?:
@@ -65,6 +74,8 @@ export type RunCompletionState = {
     trackingPolicySnapshot?: string | Record<string, unknown> | null
   }
   docsGate?: DocsGate | null
+  // False when the Documentation module is off for the organization.
+  docsEnabled?: boolean
   preferences?:
     readonly { key: string; value: unknown }[] | Record<string, unknown> | null
   steps?: readonly { id: string; status: string }[]
@@ -118,48 +129,6 @@ export function gateChecks<T extends { evidenceProvenance?: string | null }>(
   return checks.filter(
     (check) => !isExternalProvenance(check.evidenceProvenance)
   )
-}
-
-function docsDebtReason(
-  debt:
-    | {
-        blocked: number
-        oldestBlockedAt: number | null
-        contract?: number
-        behaviour?: number
-      }
-    | null
-    | undefined
-): string {
-  if (debt && (debt.contract || debt.behaviour)) {
-    const messages = [
-      debt.contract
-        ? DOCS_MESSAGES.contractBlocker.replace('{n}', String(debt.contract))
-        : null,
-      debt.behaviour
-        ? DOCS_MESSAGES.behaviourBlocker.replace('{n}', String(debt.behaviour))
-        : null,
-    ]
-    return messages.filter(Boolean).join(' ')
-  }
-  if (!debt || debt.blocked === 0) return 'Docs debt is open on this Run'
-  const count =
-    debt.blocked === 1
-      ? '1 blocked obligation'
-      : `${debt.blocked} blocked obligations`
-  if (debt.oldestBlockedAt === null)
-    return `Docs debt is open on this Run (${count})`
-  const ageDays = Math.max(
-    0,
-    Math.floor((Date.now() / 1000 - debt.oldestBlockedAt) / 86400)
-  )
-  const age =
-    ageDays === 0
-      ? 'less than a day old'
-      : ageDays === 1
-        ? '1 day old'
-        : `${ageDays} days old`
-  return `Docs debt is open on this Run (${count}, oldest ${age})`
 }
 
 // Maps an unmet expectation to a requirement state. `required` surfaces as
@@ -382,6 +351,44 @@ export function verificationOutcome(state: RunCompletionState) {
     : ('passed' as const)
 }
 
+// The one Docs line of the tracking checklist. Never contributes a completion
+// blocker; blocking is the docs.gate's job (resolveHardCompletionBlockers).
+function resolveDocsRequirement(
+  state: RunCompletionState,
+  docsImpactPolicy: string | undefined
+): TrackingRequirementResult {
+  const required = state.run.docsDebt?.required
+  if (state.docsEnabled === false || docsImpactPolicy === 'off' || !required)
+    return { kind: 'documentation', state: 'not-required' }
+  const relatedIds = [state.run.id]
+  if (required.missing > 0)
+    return {
+      kind: 'documentation',
+      state: 'missing',
+      reason: DOCS_MESSAGES.requirementMissing
+        .replace('{n}', String(required.missing + required.incomplete))
+        .replace('{depth}', required.depth),
+      relatedIds,
+    }
+  if (required.incomplete > 0)
+    return {
+      kind: 'documentation',
+      state: 'pending',
+      reason: DOCS_MESSAGES.requirementPending
+        .replace('{n}', String(required.incomplete))
+        .replace('{unitKeys}', required.incompleteUnitKeys.join(', ')),
+      relatedIds,
+    }
+  return {
+    kind: 'documentation',
+    state: required.total > 0 ? 'satisfied' : 'not-required',
+    reason:
+      required.total > 0
+        ? DOCS_MESSAGES.requirementSatisfied
+        : DOCS_MESSAGES.requirementNotRequired,
+  }
+}
+
 export function resolveTrackingRequirements(
   state: RunCompletionState
 ): TrackingRequirementResult[] {
@@ -412,62 +419,7 @@ export function resolveTrackingRequirements(
   } else {
     requirements.push({ kind: 'plan', state: 'satisfied' })
   }
-  const docsStatus = state.run.docsStatus ?? null
-  const docsLevel =
-    effective.docsImpactPolicy === 'required'
-      ? 'required'
-      : effective.docsImpactPolicy === 'off'
-        ? 'off'
-        : 'recommended'
-  if (!docsStatus) {
-    const result = absence(docsLevel, mode)
-    requirements.push({
-      kind: 'documentation',
-      state: result,
-      reason:
-        result === 'not-required'
-          ? undefined
-          : 'Documentation health not reconciled',
-      relatedIds: [state.run.id],
-    })
-  } else if (docsStatus === 'clean') {
-    requirements.push({ kind: 'documentation', state: 'satisfied' })
-  } else if (docsStatus === 'needs-attention') {
-    // Blocked obligations with Docs debt: a tracking gap that survives
-    // Run completion, never a hard blocker. Debt age stays visible.
-    requirements.push({
-      kind: 'documentation',
-      state: docsLevel === 'off' ? 'not-required' : 'pending',
-      reason:
-        docsLevel === 'off' ? undefined : docsDebtReason(state.run.docsDebt),
-      relatedIds: [state.run.id],
-    })
-  } else if (docsStatus === 'failing') {
-    // Open obligations with no valid resolution. Under required-for-health
-    // enforcement the Run cannot be documentation-healthy until they
-    // resolve; advisory enforcement keeps this a pending gap.
-    const enforcement = effective.docsEnforcementPolicy ?? 'advisory'
-    const result =
-      enforcement === 'advisory' ? 'pending' : absence(docsLevel, mode)
-    requirements.push({
-      kind: 'documentation',
-      state: result,
-      reason:
-        result === 'not-required'
-          ? undefined
-          : 'Docs obligations are unresolved',
-      relatedIds: [state.run.id],
-    })
-  } else {
-    // Legacy pre-authoritative assessment (pending/skipped/updated):
-    // re-reconcile to resolve under server-verified health.
-    requirements.push({
-      kind: 'documentation',
-      state: docsLevel === 'off' ? 'not-required' : 'pending',
-      reason: 'Documentation assessment predates authoritative reconciliation',
-      relatedIds: [state.run.id],
-    })
-  }
+  requirements.push(resolveDocsRequirement(state, effective.docsImpactPolicy))
   const openSteps = (state.steps ?? []).filter(
     (step) => !['completed', 'canceled', 'skipped'].includes(step.status)
   )

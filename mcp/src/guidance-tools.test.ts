@@ -197,7 +197,11 @@ describe('guidance protocol and populated contracts', () => {
       new Response(
         JSON.stringify({
           data: {
-            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
             coreVersion: 1,
             harnessUnknown: false,
             stale: false,
@@ -270,7 +274,11 @@ describe('guidance protocol and populated contracts', () => {
       return new Response(
         JSON.stringify({
           data: {
-            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
             coreVersion: 1,
             harnessUnknown: false,
             stale: false,
@@ -375,7 +383,11 @@ describe('guidance protocol and populated contracts', () => {
       new Response(
         JSON.stringify({
           data: {
-            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
             coreVersion: 1,
             harnessUnknown: false,
             stale: false,
@@ -557,7 +569,11 @@ describe('guidance protocol and populated contracts', () => {
       return new Response(
         JSON.stringify({
           data: {
-            compliance: { tasks: 'unknown', evidence: 'unknown' },
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
             coreVersion: 1,
             harnessUnknown: false,
             stale: false,

@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   },
   tenant: vi.fn(),
   scan: vi.fn(),
+  docsEnabled: vi.fn(),
+  published: vi.fn(),
   admission: {
     requireExecutionAdmission: vi.fn(),
     deriveExecutionAdmission: vi.fn(),
@@ -30,6 +32,12 @@ vi.mock('../delivery.admission.service.js', () => mocks.admission)
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../reviews/index.js', () => ({ runMachineScan: mocks.scan }))
 vi.mock('../delivery.attribution.js', () => ({ getAttribution: vi.fn() }))
+vi.mock('../../software/index.js', () => ({
+  softwareModuleEnabled: mocks.docsEnabled,
+}))
+vi.mock('../../docs/docs.reconcile.js', () => ({
+  docsPublishedByExecution: mocks.published,
+}))
 vi.mock('../../projects/index.js', () => ({ resolveProject: vi.fn() }))
 vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
 const service = await import('../delivery.report-service.js')
@@ -69,6 +77,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   rows = []
   mocks.scan.mockResolvedValue({ data: null, error: null })
+  mocks.docsEnabled.mockResolvedValue(false)
+  mocks.published.mockResolvedValue({ pages: [], noImpact: [] })
   // Admission itself is covered in delivery.admission.service.test.ts; these
   // report tests assume an admitted subject unless denying explicitly.
   mocks.admission.requireExecutionAdmission.mockResolvedValue(null)
@@ -93,7 +103,12 @@ beforeEach(() => {
       finishedAt: null,
       updatedAt: timestamp,
     },
-    run: { id: 'run_1', tenantId: 'tenant_1', status: 'implementing' },
+    run: {
+      id: 'run_1',
+      tenantId: 'tenant_1',
+      projectId: 'project_1',
+      status: 'implementing',
+    },
     report: vi.fn(
       async (id) =>
         rows.find((row) => row.id === id && row.executionId === 'agex_1') ??
@@ -140,6 +155,98 @@ function create(overrides: Record<string, unknown> = {}) {
     })
   )
 }
+
+describe('Documentation section on implementation reports', () => {
+  const published = {
+    pages: [
+      { unitKey: 'module:api/invoices', kind: 'module', missingFields: [] },
+      {
+        unitKey: 'endpoint:api/invoices',
+        kind: 'endpoint',
+        missingFields: ['errors', 'example'],
+      },
+    ],
+    noImpact: [{ path: 'src/format.ts', reason: 'Internal formatting only' }],
+  }
+  beforeEach(() => {
+    mocks.docsEnabled.mockResolvedValue(true)
+    mocks.published.mockResolvedValue(published)
+  })
+
+  it('appends the section from what the Execution published', async () => {
+    const result = await create({ bodyMarkdown: '## Outcome\nDone' })
+    expect(mocks.published).toHaveBeenCalledWith(
+      'tenant_1',
+      'project_1',
+      'run_1',
+      'agex_1'
+    )
+    expect(rows[0]!.bodyMarkdown).toBe(
+      [
+        '## Outcome',
+        'Done',
+        '',
+        '## Documentation',
+        '',
+        'Added by 876 from what this session published.',
+        '',
+        '| Page | Kind | State |',
+        '| ---- | ---- | ----- |',
+        '| module:api/invoices | module | complete |',
+        '| endpoint:api/invoices | endpoint | missing fields: errors, example |',
+        '',
+        'No-impact reasons:',
+        '- src/format.ts: Internal formatting only',
+        '',
+      ].join('\n')
+    )
+    expect(result.data?.bodyMarkdown).toBe(rows[0]!.bodyMarkdown)
+  })
+
+  it('says nothing was published when there is nothing to list', async () => {
+    mocks.published.mockResolvedValue({ pages: [], noImpact: [] })
+    await create({ bodyMarkdown: '## Outcome\nDone' })
+    expect(rows[0]!.bodyMarkdown).toContain(
+      'Added by 876 from what this session published.\n\nNothing was published and no no-impact reason was recorded.'
+    )
+    expect(rows[0]!.bodyMarkdown).not.toContain('| Page |')
+  })
+
+  it.each(['## Documentation\nMine', '## Docs published\nMine'])(
+    'leaves a body that already has the section unchanged: %s',
+    async (bodyMarkdown) => {
+      await create({ bodyMarkdown })
+      expect(rows[0]!.bodyMarkdown).toBe(bodyMarkdown)
+      expect(mocks.published).not.toHaveBeenCalled()
+    }
+  )
+
+  it('never appends to a research report', async () => {
+    store.briefKind = 'research'
+    await create({ bodyMarkdown: '## Findings\nNone' })
+    expect(rows[0]!.bodyMarkdown).toBe('## Findings\nNone')
+  })
+
+  it('appends nothing when the Documentation module is off', async () => {
+    mocks.docsEnabled.mockResolvedValue(false)
+    await create({ bodyMarkdown: '## Outcome\nDone' })
+    expect(rows[0]!.bodyMarkdown).toBe('## Outcome\nDone')
+  })
+
+  it('treats a retried submission with the appended body as the same submission', async () => {
+    const first = await create({
+      bodyMarkdown: '## Outcome\nDone',
+      sourceRef: 'run:final',
+    })
+    const retry = await create({
+      bodyMarkdown: '## Outcome\nDone',
+      sourceRef: 'run:final',
+    })
+    expect(retry.error).toBeNull()
+    expect(retry.data?.id).toBe(first.data?.id)
+    expect(rows).toHaveLength(1)
+  })
+})
 
 describe('execution report domain', () => {
   it('defaults research reports from the brief kind and marks zero sources unsourced', async () => {

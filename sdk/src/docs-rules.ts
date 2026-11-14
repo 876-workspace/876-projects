@@ -324,6 +324,18 @@ export const DOCS_MESSAGES = {
     'No docs requirements are predicted from the scope paths. Still run docs_check on the paths you change.',
   briefFooter:
     'Predicted from scope paths; docs_check on your actual changes is authoritative.',
+  requirementNotRequired: 'Docs: nothing required.',
+  requirementMissing:
+    'Docs: {n} pages required at depth {depth}. Next: docs_check with your changed paths.',
+  requirementPending:
+    'Docs: {n} pages are missing required fields. Next: docs_write for {unitKeys}.',
+  requirementSatisfied: 'Docs: nothing open.',
+  openWarning:
+    'Documentation is still open. Run docs_check with your changed paths and resolve each requirement before you finish.',
+  reportSectionHeading: 'Documentation',
+  reportSectionAdded: 'Added by 876 from what this session published.',
+  reportSectionEmpty:
+    'Nothing was published and no no-impact reason was recorded.',
 } as const
 
 /** Reasons that say nothing; rejected for no-impact. */

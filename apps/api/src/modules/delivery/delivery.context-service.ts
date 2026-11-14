@@ -317,8 +317,12 @@ export async function getCompactRunContext(
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
-  const docsDebt = await docs.docsDebtForRun(tenant.id, run.projectId, run.id)
+  const [docsDebt, docsEnabled] = await Promise.all([
+    docs.docsDebtForRun(tenant.id, run.projectId, run.id),
+    software.softwareModuleEnabled(tenant.id),
+  ])
   const completionState = {
+    docsEnabled,
     run: { ...run, docsDebt },
     steps,
     taskAttempts: requirements.taskAttempts,
@@ -540,6 +544,7 @@ export async function getRunContext(
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
   const completionState = {
+    docsEnabled,
     run: runWithDocsDebt,
     steps,
     taskAttempts: requirements.taskAttempts,

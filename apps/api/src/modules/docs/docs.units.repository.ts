@@ -115,9 +115,8 @@ export async function writeBatch(
     'docs.depth',
   ])
   const approvalEnabled =
-    (preferences ?? []).find(
-      (preference) => preference.key === 'docs.approval'
-    )?.value === 'on'
+    (preferences ?? []).find((preference) => preference.key === 'docs.approval')
+      ?.value === 'on'
   const depth = parseDocsDepth(
     (preferences ?? []).find((preference) => preference.key === 'docs.depth')
       ?.value
@@ -302,7 +301,8 @@ export async function writeBatch(
                 }),
             sections,
             runId: null,
-            draftedBy: { kind: 'execution', id: null },
+            ...(input.executionId ? { executionId: input.executionId } : {}),
+            draftedBy: { kind: 'execution', id: input.executionId ?? null },
           })
         }
         return {

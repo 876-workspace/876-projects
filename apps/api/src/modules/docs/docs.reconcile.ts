@@ -8,7 +8,9 @@ import {
   DOCS_DEPTHS,
   DOCS_GATES,
   docsProjectProfileSchema,
+  missingDocsFields,
   resolveDocsRequirements,
+  type DocsUnitKind,
 } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { resolveForProject } from '../preferences/index.js'
@@ -518,11 +520,22 @@ export async function docsDebtForRun(
   projectId: string,
   runId: string
 ) {
-  const [{ debt }, gate] = await Promise.all([
+  const [{ debt, requirements }, gate, depth] = await Promise.all([
     evaluateRunDocs(tenantId, projectId, runId),
     resolveRunDocsGate(tenantId, projectId, runId),
+    resolveRunDocsDepth(tenantId, projectId, runId),
   ])
+  const required = requirements.filter((item) => item.tier !== 'informational')
+  const open = required.filter((item) => item.status === 'open')
+  const incomplete = open.filter((item) => item.state === 'incomplete')
   return {
+    required: {
+      total: required.length,
+      missing: open.length - incomplete.length,
+      incomplete: incomplete.length,
+      incompleteUnitKeys: incomplete.map((item) => item.suggestedUnitKey),
+      depth,
+    },
     blocked: debt.contract.length + debt.behaviour.length,
     oldestBlockedAt: debt.oldestObservedAt,
     contract: debt.contract.length,
@@ -530,5 +543,61 @@ export async function docsDebtForRun(
     tier1Unresolved: debt.contract,
     behaviourUnresolved: debt.behaviourUnresolved,
     gate,
+  }
+}
+
+export type ExecutionDocsPublished = {
+  pages: { unitKey: string; kind: string; missingFields: string[] }[]
+  noImpact: { path: string; reason: string }[]
+}
+
+/**
+ * What one Execution published with docs_write and the no-impact reasons it
+ * recorded. Read by the implementation report's appended Documentation
+ * section. A page's missing fields are measured on its current content.
+ */
+export async function docsPublishedByExecution(
+  tenantId: string,
+  projectId: string,
+  runId: string,
+  executionId: string
+): Promise<ExecutionDocsPublished> {
+  const [revisions, resolutions, depth] = await Promise.all([
+    prisma.docsRevision.findMany({
+      where: { tenantId, projectId, executionId, state: { not: 'discarded' } },
+      select: { pageId: true },
+    }),
+    prisma.docsRequirementResolution.findMany({
+      where: { tenantId, projectId, executionId },
+      select: { path: true, reason: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    resolveRunDocsDepth(tenantId, projectId, runId),
+  ])
+  const pages = await prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      projectId,
+      id: { in: [...new Set(revisions.map((revision) => revision.pageId))] },
+      unitKey: { not: null },
+    },
+    select: {
+      unitKey: true,
+      unitKind: true,
+      sections: { where: { key: 'fields' }, select: { bodyMarkdown: true } },
+    },
+    orderBy: { unitKey: 'asc' },
+  })
+  return {
+    pages: pages.map((page) => ({
+      unitKey: page.unitKey!,
+      kind: page.unitKind ?? 'unknown',
+      missingFields: missingDocsFields(
+        (page.unitKind ?? 'module') as DocsUnitKind,
+        parseFieldsMarkdown(page.sections[0]?.bodyMarkdown ?? null),
+        depth
+      ),
+    })),
+    noImpact: resolutions,
   }
 }

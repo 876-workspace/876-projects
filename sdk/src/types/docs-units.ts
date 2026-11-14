@@ -72,6 +72,8 @@ export const docsCheckUnitsInputSchema = z.strictObject({
 export const docsWriteUnitsInputSchema = z
   .strictObject({
     batchId: z.string().min(1).max(200),
+    // The Execution that publishes these pages; recorded on each revision.
+    executionId: z.string().min(1).max(200).optional(),
     units: z.array(docsUnitInputSchema).min(1).max(8),
   })
   .refine(

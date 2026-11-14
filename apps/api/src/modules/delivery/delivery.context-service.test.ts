@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
       tier1Unresolved: [],
     })),
   },
+  software: { softwareModuleEnabled: vi.fn(async () => true) },
   runTasks: { listRunTasks: vi.fn() },
   wiki: { getPlan: vi.fn() },
   completion: {
@@ -52,6 +53,7 @@ vi.mock('./delivery.service.js', () => mocks.delivery)
 vi.mock('./delivery.repository.js', () => mocks.repository)
 vi.mock('../development-links/index.js', () => mocks.developmentLinks)
 vi.mock('../docs/index.js', () => mocks.docs)
+vi.mock('../software/index.js', () => mocks.software)
 vi.mock('../run-tasks/index.js', () => mocks.runTasks)
 vi.mock('./delivery.plan-doc-service.js', () => mocks.wiki)
 vi.mock('./delivery.completion.js', async (importOriginal) => ({

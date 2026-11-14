@@ -125,6 +125,13 @@ it('resolves docsDebtForRun with behaviourUnresolved and the Run snapshotted doc
     tier1Unresolved: ['http-route:endpoint:./users'],
     behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
     gate: 'all',
+    required: {
+      total: 2,
+      missing: 2,
+      incomplete: 0,
+      incompleteUnitKeys: [],
+      depth: 'standard',
+    },
   })
   mocks.runFindFirst.mockImplementation(async () => null)
 })

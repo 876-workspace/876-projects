@@ -178,171 +178,135 @@ describe('result-aware semantic completion', () => {
   })
 })
 
-describe('tracking v2 non-blocking completion', () => {
-  it('never blocks on missing documentation; reports attention-required', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({ policy })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
-    const health = resolveTrackingHealth(s)
-    expect(health.status).toBe('attention-required')
-    expect(
-      health.requirements.find((r) => r.kind === 'documentation')?.state
-    ).toBe('missing')
+const docsPolicy = {
+  trackingMode: 'standard',
+  planPolicy: 'on-demand',
+  reportPolicy: 'delegated-only',
+  docsImpactPolicy: 'required',
+} as const
+const noDebt = {
+  blocked: 0,
+  oldestBlockedAt: null,
+}
+function docsRequirement(
+  required: {
+    total: number
+    missing: number
+    incomplete: number
+    incompleteUnitKeys?: string[]
+  },
+  extra: Partial<RunCompletionState> = {}
+) {
+  const s = state({
+    policy: docsPolicy,
+    docsEnabled: true,
+    run: {
+      id: 'run',
+      strategy: 'direct',
+      docsDebt: {
+        ...noDebt,
+        required: {
+          incompleteUnitKeys: [],
+          depth: 'standard',
+          ...required,
+        },
+      },
+    },
+    ...extra,
   })
-  it('permits needs-attention docs as valid terminal tracking state', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'needs-attention' },
+  return {
+    s,
+    requirement: resolveTrackingHealth(s).requirements.find(
+      (r) => r.kind === 'documentation'
+    ),
+  }
+}
+
+describe('tracking v2 non-blocking completion', () => {
+  it('reports a required page that does not exist as missing, with the next call', () => {
+    const { s, requirement } = docsRequirement({
+      total: 1,
+      missing: 1,
+      incomplete: 0,
     })
+    expect(requirement?.state).toBe('missing')
+    expect(requirement?.reason).toBe(
+      'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+    )
+    expect(requirement?.reason).toBe(
+      DOCS_MESSAGES.requirementMissing
+        .replace('{n}', '1')
+        .replace('{depth}', 'standard')
+    )
     expect(resolveHardCompletionBlockers(s)).toEqual([])
     expect(resolveTrackingHealth(s).status).toBe('attention-required')
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('pending')
   })
-  it('reports failing docs as missing under explicit required-for-health enforcement', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsEnforcementPolicy: 'required-for-health',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
+  it('reports pages that lack required fields as pending, naming the unit keys', () => {
+    const { requirement } = docsRequirement({
+      total: 1,
+      missing: 0,
+      incomplete: 1,
+      incompleteUnitKeys: ['module:api/invoices'],
     })
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('missing')
+    expect(requirement?.state).toBe('pending')
+    expect(requirement?.reason).toBe(
+      'Docs: 1 pages are missing required fields. Next: docs_write for module:api/invoices.'
+    )
+  })
+  it('reports missing while any page is missing even when others are incomplete', () => {
+    const { requirement } = docsRequirement({
+      total: 2,
+      missing: 1,
+      incomplete: 1,
+      incompleteUnitKeys: ['module:a'],
+    })
+    expect(requirement?.state).toBe('missing')
+  })
+  it('is satisfied when nothing is open', () => {
+    const { requirement } = docsRequirement({
+      total: 2,
+      missing: 0,
+      incomplete: 0,
+    })
+    expect(requirement?.state).toBe('satisfied')
+    expect(requirement?.reason).toBe('Docs: nothing open.')
+  })
+  it('is not required when the Run has no docs requirement', () => {
+    const { requirement } = docsRequirement({
+      total: 0,
+      missing: 0,
+      incomplete: 0,
+    })
+    expect(requirement?.state).toBe('not-required')
+    expect(requirement?.reason).toBe('Docs: nothing required.')
+  })
+  it('is not required and has no line when the Documentation module is off', () => {
+    const { requirement } = docsRequirement(
+      { total: 3, missing: 3, incomplete: 0 },
+      { docsEnabled: false }
+    )
+    expect(requirement).toEqual({
+      kind: 'documentation',
+      state: 'not-required',
+    })
   })
   it('warns, without blocking, when completing without a docs assessment', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const missing = state({
-      policy,
-      run: { id: 'run', strategy: 'direct' },
-    })
+    const missing = docsRequirement({ total: 1, missing: 1, incomplete: 0 }).s
     expect(docsAssessmentWarning(missing)).toContain('docs_check')
     expect(resolveResultCompletionBlockers(missing, 'completed')).toEqual([])
     expect(
       docsAssessmentWarning(
         state({
-          policy,
+          policy: docsPolicy,
           run: { id: 'run', strategy: 'direct', docsStatus: 'clean' },
         })
       )
     ).toBeNull()
     expect(
       docsAssessmentWarning(
-        state({
-          policy: { ...policy, docsImpactPolicy: 'off' },
-          run: { id: 'run', strategy: 'direct' },
-        })
+        docsRequirement({ total: 0, missing: 0, incomplete: 0 }).s
       )
     ).toBeNull()
-  })
-  it('keeps failing docs pending under the advisory default', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
-    })
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('pending')
-  })
-  it('keeps failing docs pending under advisory enforcement', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsEnforcementPolicy: 'advisory',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
-    })
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('pending')
-  })
-  it('surfaces docs debt count and age on needs-attention', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const threeDaysAgo = Math.floor(Date.now() / 1000) - 3 * 86400
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsStatus: 'needs-attention',
-        docsDebt: { blocked: 2, oldestBlockedAt: threeDaysAgo },
-      },
-    })
-    const requirement = resolveTrackingHealth(s).requirements.find(
-      (r) => r.kind === 'documentation'
-    )
-    expect(requirement?.state).toBe('pending')
-    expect(requirement?.reason).toBe(
-      'Docs debt is open on this Run (2 blocked obligations, oldest 3 days old)'
-    )
-  })
-  it('surfaces docs debt without age when unresolved timestamp is missing', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsStatus: 'needs-attention',
-        docsDebt: { blocked: 1, oldestBlockedAt: null },
-      },
-    })
-    const requirement = resolveTrackingHealth(s).requirements.find(
-      (r) => r.kind === 'documentation'
-    )
-    expect(requirement?.reason).toBe(
-      'Docs debt is open on this Run (1 blocked obligation)'
-    )
   })
   it('leaves completion unblocked when docs.gate is unset (default off) even with an open contract requirement', () => {
     const s = state({
@@ -507,33 +471,6 @@ describe('tracking v2 non-blocking completion', () => {
         ids: ['http-route:endpoint:apps/api/invoices'],
       },
     ])
-  })
-  it('words docs debt with the contract and behaviour messages', () => {
-    const s = state({
-      policy: {
-        trackingMode: 'standard',
-        planPolicy: 'on-demand',
-        reportPolicy: 'delegated-only',
-        docsImpactPolicy: 'required',
-      },
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsStatus: 'needs-attention',
-        docsDebt: {
-          blocked: 3,
-          oldestBlockedAt: null,
-          contract: 1,
-          behaviour: 2,
-        },
-      },
-    })
-    const reason = resolveTrackingHealth(s).requirements.find(
-      (r) => r.kind === 'documentation'
-    )?.reason
-    expect(reason).toBe(
-      `${DOCS_MESSAGES.contractBlocker.replace('{n}', '1')} ${DOCS_MESSAGES.behaviourBlocker.replace('{n}', '2')}`
-    )
   })
   it('snapshots advisory enforcement by default and preserves explicit opt-ins', () => {
     const base = {
