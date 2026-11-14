@@ -96,7 +96,7 @@ For every other brief, the review checks its Scope, its Contracts and its Tests 
 | 7 | `briefs/07-completeness-check.md` | **done** | — | — | |
 | 8 | `briefs/08-why-it-is-this-way.md`, 08a–08c | **done** | — | — | 08a Sonnet |
 | 9 | `briefs/09-interface-and-statistics-pages.md` | **done** | — | — | |
-| 10 | `briefs/10-monorepo-inputs.md` | brief written | — | — | Needs monorepo P11 `done` |
+| 10 | `briefs/10-monorepo-inputs.md` | **done in clone**, pin and commit after merge | — | — | Needs monorepo P11 `done` |
 | 11 | orchestrator | not started | — | — | |
 
 ## 6. Steps only the orchestrator performs

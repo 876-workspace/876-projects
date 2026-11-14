@@ -26,6 +26,16 @@ This brief was written before the monorepo plan ended. Before launch, read in `/
 
 ## Decisions that apply
 
+### Confirmed before implementation (2026-11-14)
+
+- Monorepo default branch snapshot: `origin/main` at `f603997315b48f1ce41c5f3849d1e788162e2369`. P11 is `done`, its report and review exist, and `852346b03` contains Console's metric registry. The runbook still labels P7 `implemented, uncommitted`, although `966b73dc5` implements it and `b654a5def` records its review on this merged branch; the "every phase is done" wording is therefore not literally true. No monorepo plan file is changed here.
+- Runtime catalogs: Invoice uses `BILLING_RUNTIME_MODULE_KEYS` and `BILLING_MODULES` from `@876/billing/modules`, plus manifest additions from `@876/invoice/modules`; Projects has `@876/projects-hosted/modules`. Core retains Events, Couriers and Commerce catalogs at `@876/core/modules`. CRM's catalog is only exported through `@876/crm`, which also loads clients; it cannot be imported under this brief's pure-entrypoint restriction without a package export change outside scope.
+- Registries: `financeMetricRegistry` (`@876/billing/metrics`), `financeReportRegistry` (`@876/billing/reports`), `platformMetricRegistry` (`@876/platform/metrics`), `consoleMetricRegistry` (`@876/console/metrics`). All expose `list()`. Invoice is the sole product statistics manifest (`invoiceStatistics`, `@876/invoice/statistics`).
+- Metrics define `key`, `owner`, `category`, `scopes`, `unit` and `description`. Reports define `key`, `category`, `scopes` and `description`, but ownership comes from `financeReportRegistry.app`. Their columns and filters use `{ key, type, label }`, mapped to `{ name: key, type, description: label }` in the generator input. `source` identifies the registry file, not a runner or client.
+- Scripts live in `scripts/` and run with `pnpm tsx`; scoped tests can use `pnpm exec vitest run scripts/projects-docs-modules.test.ts scripts/projects-docs-statistics.test.ts --maxWorkers=1`. Root has no Vitest config. The matching code rules and monorepo worker rules were read.
+- Cloud's operational document is `apps/projects/README.md`: advance `projects/pin.json`'s Community commit together with `packages/projects-hosted/package.json`'s private version, run `scripts/projects-source.mjs` for the pinned checkout and frozen install. SDK artifacts are separately refreshed using `scripts/import-projects-sdk.mjs`; their source must be an ancestor of the runtime pin. No SDK refresh is required for a runtime-only pin advance.
+- The supplied monorepo checkout has unrelated changes and read-only `.git`. Implementation uses an isolated local clone at `/tmp/876-software-map-inputs`, branch `feat/projects-software-map-inputs`, based on the cached default branch above. GitHub DNS is unavailable, so its freshness could not be rechecked remotely.
+
 - **D16**: "The monorepo half is one phase… the registry export script for `docs_collect_reference` (generator `statistics`), passing each product's module catalog to `docs_init`, and the pin bump… This plan does not change the monorepo's own vocabulary or rules."
 - **D03**: a product module is a Product Area keyed by its catalog key.
 - **D09**: the server never reads a repository; the repository provides the generator's input.
@@ -46,11 +56,11 @@ One entry per runtime module key of that product, in catalog order, with the cat
 
 `scripts/projects-docs-statistics.ts <owner>` prints JSON in the `statistics` generator's payload (`metrics`, `reports`):
 
-- `key`, `owner`, `category` from the definition;
+- `key`, `category` from the definition; `owner` from a metric definition or a report registry's `app`;
 - `dataScope`: `one organization` for `['organization']`, `every organization` for `['platform']`, `one organization, or every organization for an operator` for both;
 - `unit` for a metric: its kind as the registry names it;
 - `definition`: the definition's description;
-- `columns` and `filters` for a report, from its definition;
+- `columns` and `filters` for a report, from its definition, mapping `key` to `name` and `label` to `description` and preserving `type`;
 - `source`: the repository-relative path of the file that defines the registry;
 - `module`: the module the product manifests assign the statistic to, when exactly one manifest lists it.
 

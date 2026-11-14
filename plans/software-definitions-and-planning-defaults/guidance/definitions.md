@@ -331,6 +331,8 @@ The algorithm becomes a Service only when it is deployed on its own. It gets its
 
 ### 876 Invoice after the monorepo plan `product-sdks-and-operator-scope`
 
+Rechecked against the merged monorepo default branch on 2026-11-14 (D13–D15): Invoice's Product Areas cover `BILLING_RUNTIME_MODULE_KEYS` plus the manifest's `requests` module, with catalog labels and descriptions. The coarser `INVOICE_MODULES` settings list alone does not define the areas. Billing owns its metric and report definitions; reports identify that owner through the registry's `app`. Platform and Console own their own metric registries. Invoice's manifest composes references to Billing and Platform without copying their definitions.
+
 ```
 Project INV
 └─ Application: 876 Invoice                  app slug 876-invoice

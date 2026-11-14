@@ -17,7 +17,7 @@ date: 2026-11-13
 | A coarse settings grouping | `INVOICE_MODULES` (monorepo) |
 | The fallback when nothing else fits | `entityShapeForUnit` default; `ROOT_DEFAULTS.package` and `.sdk` in `software.seed.ts` |
 
-The monorepo plan `product-sdks-and-operator-scope` makes the second meaning load-bearing: a product's statistics manifest must list every runtime module, and a test fails otherwise.
+The monorepo plan `product-sdks-and-operator-scope` makes the second meaning load-bearing: a product's statistics manifest must list every runtime module, and a test fails otherwise. Rechecked against its merged default branch `f603997315b48f1ce41c5f3849d1e788162e2369` on 2026-11-14: Invoice's manifest covers `BILLING_RUNTIME_MODULE_KEYS` plus `requests`. Labels and descriptions come from `BILLING_MODULES`, with `INVOICE_MODULES` supplying the additional `requests` entry; the settings list alone is not the runtime vocabulary (monorepo D15).
 
 ## Decision
 
