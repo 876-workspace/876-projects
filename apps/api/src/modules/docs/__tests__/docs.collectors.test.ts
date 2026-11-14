@@ -90,7 +90,8 @@ function database() {
   const pages: Row[] = [],
     sections: Row[] = [],
     generated: Row[] = [],
-    snapshots: Row[] = []
+    snapshots: Row[] = [],
+    createdEntities: Row[] = []
   const sdkEntity: Record<string, unknown> & {
     id: string
     key: string
@@ -182,10 +183,21 @@ function database() {
             name: 'Billing',
           },
           sdkEntity,
+          ...createdEntities,
         ]
         return where?.id?.in
           ? all.filter((e) => where.id.in.includes(e.id))
           : all
+      }),
+      upsert: vi.fn().mockImplementation(async ({ where, create, update }) => {
+        const key = where.tenantId_projectId_key.key
+        const existing = createdEntities.find((e) => e.key === key)
+        if (existing) {
+          Object.assign(existing, update)
+          return existing
+        }
+        createdEntities.push(create)
+        return create
       }),
       update: vi.fn().mockImplementation(async ({ where, data }) => {
         if (where.id === sdkEntity.id) {
@@ -330,7 +342,15 @@ function database() {
   }
   // This is the Prisma boundary: the fake exposes only operations exercised by the writer.
   mocks.prismaRef.current = db as unknown as PrismaClient
-  return { ...tx, pages, sections, generated, snapshots, sdkEntity }
+  return {
+    ...tx,
+    pages,
+    sections,
+    generated,
+    snapshots,
+    sdkEntity,
+    createdEntities,
+  }
 }
 
 beforeEach(() => {
@@ -1000,5 +1020,244 @@ describe('typedoc generated references', () => {
       code: 'projects/docs-unit-owner-not-found',
     })
     expect(db.docsPage.create).not.toHaveBeenCalled()
+  })
+})
+
+type SchemaCollectorSnapshot = Extract<
+  DocsCollectorSnapshot,
+  { collectorKey: 'schema' }
+>
+
+function schemaSnapshot(
+  overrides: Partial<SchemaCollectorSnapshot> = {}
+): SchemaCollectorSnapshot {
+  const payload: SchemaCollectorSnapshot['payload'] = overrides.payload ?? {
+    dialect: 'prisma',
+    models: [
+      {
+        name: 'SoftwareEntity',
+        table: 'projects_software_entities',
+        fields: [
+          {
+            name: 'id',
+            type: 'String',
+            nullable: false,
+            list: false,
+            default: 'cuid()',
+            attributes: ['@id', '@default(cuid())'],
+          },
+          {
+            name: 'parentEntityId',
+            type: 'String',
+            nullable: true,
+            list: false,
+            default: null,
+            attributes: ['@map("parent_entity_id")', '@db.VarChar(36)'],
+          },
+        ],
+        relations: [
+          { field: 'project', target: 'Project', onDelete: 'Cascade' },
+        ],
+        indexes: [
+          { kind: 'id', fields: ['id'] },
+          { kind: 'unique', fields: ['tenantId', 'projectId', 'key'] },
+        ],
+      },
+    ],
+  }
+  return {
+    collectorKey: 'schema',
+    collectorVersion: '1',
+    sourceId: 'source',
+    sourcePath: 'apps/api/prisma/schema/software.prisma',
+    trust: 'client-observed',
+    observedRevision: null,
+    collectedAt: 100,
+    ...overrides,
+    payload,
+    fingerprint:
+      overrides.fingerprint ??
+      fingerprintJsonContract('collector-snapshot', payload).fingerprint,
+  }
+}
+
+describe('schema generated references', () => {
+  it('creates data-model pages and data-model entities under the container entity', async () => {
+    const db = database(),
+      input = schemaSnapshot()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: db.pages[0]!.key,
+        sectionId: db.sections[0]!.id,
+        refreshed: true,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 1,
+      },
+      error: null,
+    })
+    expect(db.createdEntities).toHaveLength(1)
+    expect(db.createdEntities[0]).toMatchObject({
+      kind: 'data-model',
+      profile: 'data-model',
+      name: 'SoftwareEntity',
+      parentEntityId: 'api-owner',
+    })
+    expect(
+      db.pages.map((p) => [p.unitKey, p.entityId, p.unitKind, p.unitStatus])
+    ).toEqual([
+      [
+        'data-model:apps/api/SoftwareEntity',
+        db.createdEntities[0]!.id,
+        'data-model',
+        'draft',
+      ],
+    ])
+
+    const fieldsSection = db.sections.find(
+      (s) => s.pageId === db.pages[0]!.id && s.key === 'fields'
+    )!
+    expect(JSON.parse(String(fieldsSection.bodyMarkdown).slice(8, -4))).toEqual(
+      {
+        name: 'SoftwareEntity',
+        table: 'projects_software_entities',
+        fields: [
+          {
+            name: 'id',
+            type: 'String',
+            required: true,
+            nullable: false,
+            list: false,
+            default: 'cuid()',
+            attributes: ['@id', '@default(cuid())'],
+          },
+          {
+            name: 'parentEntityId',
+            type: 'String',
+            required: false,
+            nullable: true,
+            list: false,
+            default: null,
+            attributes: ['@map("parent_entity_id")', '@db.VarChar(36)'],
+          },
+        ],
+        relations: [
+          { field: 'project', target: 'Project', onDelete: 'Cascade' },
+        ],
+        indexes: ['id(id)', 'unique(tenantId, projectId, key)'],
+        constraints: [
+          'id(id)',
+          'unique(tenantId, projectId, key)',
+          'project -> Project (onDelete: Cascade)',
+        ],
+      }
+    )
+  })
+
+  it('preserves an agent-written invariant and prose when refreshing a model', async () => {
+    const db = database(),
+      first = schemaSnapshot()
+    await collectReference('organization', 'project', { snapshot: first })
+
+    const modelPage = db.pages[0]!
+    const fieldsSection = db.sections.find(
+      (s) => s.pageId === modelPage.id && s.key === 'fields'
+    )!
+    const currentFields = JSON.parse(
+      String(fieldsSection.bodyMarkdown).slice(8, -4)
+    )
+    const docsWriteFields = {
+      ...currentFields,
+      description: 'Canonical software map entity for a project.',
+      owner: 'software-map',
+      invariants: [
+        'parentEntityId must reference an entity in the same tenant and project.',
+      ],
+      lifecycle: 'Archived via archivedAt timestamp; never hard-deleted.',
+    }
+    fieldsSection.bodyMarkdown =
+      '```json\n' + JSON.stringify(docsWriteFields, null, 2) + '\n```'
+    fieldsSection.owner = 'authored'
+    const constraintsProse = db.sections.find(
+      (s) => s.pageId === modelPage.id && s.title === 'Constraints'
+    )!
+    constraintsProse.bodyMarkdown =
+      'Entities cannot form cycles in `parentEntityId`.'
+
+    const nextPayload = structuredClone(first.payload)
+    nextPayload.models[0]!.fields.push({
+      name: 'status',
+      type: 'String',
+      nullable: false,
+      list: false,
+      default: 'active',
+      attributes: ['@default("active")'],
+    })
+    const second = schemaSnapshot({ payload: nextPayload, collectedAt: 101 })
+
+    const result = await collectReference('organization', 'project', {
+      snapshot: second,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ refreshed: true, pagesCreated: 0 })
+
+    const refreshedFields = JSON.parse(
+      String(fieldsSection.bodyMarkdown).slice(8, -4)
+    )
+    expect(refreshedFields.fields).toHaveLength(3)
+    expect(refreshedFields.description).toBe(
+      'Canonical software map entity for a project.'
+    )
+    expect(refreshedFields.owner).toBe('software-map')
+    expect(refreshedFields.invariants).toEqual([
+      'parentEntityId must reference an entity in the same tenant and project.',
+    ])
+    expect(refreshedFields.lifecycle).toBe(
+      'Archived via archivedAt timestamp; never hard-deleted.'
+    )
+    expect(constraintsProse.bodyMarkdown).toBe(
+      'Entities cannot form cycles in `parentEntityId`.'
+    )
+  })
+
+  it('writes nothing when collecting the same schema snapshot twice', async () => {
+    const db = database(),
+      input = schemaSnapshot()
+    await collectReference('organization', 'project', { snapshot: input })
+    vi.clearAllMocks()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: db.pages[0]!.key,
+        sectionId: db.sections[0]!.id,
+        refreshed: false,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 0,
+      },
+      error: null,
+    })
+    for (const write of [
+      db.docsPage.create,
+      db.docsPage.update,
+      db.docsSection.create,
+      db.docsSection.update,
+      db.docsGeneratedSource.upsert,
+      db.docsRevision.create,
+      db.docsPublication.create,
+      db.docsSearchDocument.create,
+      db.docsSearchDocument.deleteMany,
+      db.docsCollectorSnapshot.upsert,
+      db.softwareEntity.upsert,
+      db.softwareEntity.update,
+    ])
+      expect(write).not.toHaveBeenCalled()
   })
 })

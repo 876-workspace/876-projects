@@ -8,6 +8,7 @@ import {
   docsCollectorSnapshotSchema,
   errorCatalogSnapshotSchema,
   openApiSnapshotSchema,
+  schemaSnapshotSchema,
   statisticsSnapshotSchema,
   typedocSnapshotSchema,
   normalizeRepositoryPath,
@@ -15,6 +16,7 @@ import {
   type DocsCollectorSnapshot,
   type DocsCollector,
   type ErrorCatalogSnapshot,
+  type SchemaSnapshot,
   type TypedocSnapshot,
 } from '@876/projects/contracts'
 import { fingerprintJsonContract } from '@876/projects/fingerprints'
@@ -1005,12 +1007,293 @@ export function collectTypedoc(
   })
 }
 
+function stripPrismaComment(line: string): string {
+  let inQuotes = false
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (ch === '"' && line[i - 1] !== '\\') {
+      inQuotes = !inQuotes
+      continue
+    }
+    if (!inQuotes && ch === '/' && line[i + 1] === '/') {
+      return line.slice(0, i).trim()
+    }
+  }
+  return line.trim()
+}
+
+function countBraceDelta(line: string): number {
+  let inQuotes = false
+  let delta = 0
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (ch === '"' && line[i - 1] !== '\\') {
+      inQuotes = !inQuotes
+      continue
+    }
+    if (inQuotes) continue
+    if (ch === '{') delta += 1
+    else if (ch === '}') delta -= 1
+  }
+  return delta
+}
+
+function countParenDelta(line: string): number {
+  let inQuotes = false
+  let delta = 0
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i]
+    if (ch === '"' && line[i - 1] !== '\\') {
+      inQuotes = !inQuotes
+      continue
+    }
+    if (inQuotes) continue
+    if (ch === '(') delta += 1
+    else if (ch === ')') delta -= 1
+  }
+  return delta
+}
+
+function extractPrismaFieldAttributes(rest: string): string[] {
+  const attrs: string[] = []
+  let i = 0
+  const n = rest.length
+  while (i < n) {
+    while (i < n && /\s/.test(rest[i]!)) i += 1
+    if (i >= n) break
+    if (rest[i] !== '@') {
+      while (i < n && !/\s/.test(rest[i]!)) i += 1
+      continue
+    }
+    const start = i
+    let parenDepth = 0
+    let inQuotes = false
+    while (i < n) {
+      const ch = rest[i]!
+      if (ch === '"' && rest[i - 1] !== '\\') {
+        inQuotes = !inQuotes
+        i += 1
+        continue
+      }
+      if (!inQuotes) {
+        if (ch === '(') parenDepth += 1
+        else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1)
+        else if (parenDepth === 0 && /\s/.test(ch)) break
+      }
+      i += 1
+    }
+    const token = rest.slice(start, i).trim()
+    if (token) attrs.push(token)
+  }
+  return attrs
+}
+
+function parseIndexFieldsList(rawArgs: string): string[] {
+  const bracketMatch = /\[([^\]]+)\]/.exec(rawArgs)
+  const source = bracketMatch ? bracketMatch[1]! : rawArgs
+  return source
+    .split(',')
+    .map((entry) => entry.trim().replace(/\(.*$/, '').trim())
+    .filter((entry) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(entry))
+}
+
+export function collectSchema(text: string): SchemaSnapshot {
+  const rawLines = text.split(/\r?\n/).map(stripPrismaComment)
+  const modelNames = new Set<string>()
+  for (const line of rawLines) {
+    const match = /^model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/.exec(line)
+    if (match?.[1]) {
+      modelNames.add(match[1])
+    }
+  }
+
+  const models: SchemaSnapshot['models'] = []
+  let currentModel: SchemaSnapshot['models'][number] | null = null
+  let skipBlockDepth = 0
+  let modelBraceDepth = 0
+  let pendingLine = ''
+  let pendingParenDepth = 0
+
+  for (const line of rawLines) {
+    if (!line) continue
+
+    if (skipBlockDepth > 0) {
+      skipBlockDepth += countBraceDelta(line)
+      if (skipBlockDepth < 0) skipBlockDepth = 0
+      continue
+    }
+
+    if (!currentModel) {
+      const modelStart = /^model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{(.*)$/.exec(
+        line
+      )
+      if (modelStart?.[1]) {
+        currentModel = {
+          name: modelStart[1],
+          table: null,
+          fields: [],
+          relations: [],
+          indexes: [],
+        }
+        modelBraceDepth = countBraceDelta(line)
+        if (modelBraceDepth <= 0) {
+          models.push(currentModel)
+          currentModel = null
+        }
+        continue
+      }
+
+      const otherBlock =
+        /^(?:enum|datasource|generator|type|view)\s+[A-Za-z_][A-Za-z0-9_]*\s*\{/.exec(
+          line
+        )
+      if (otherBlock) {
+        const delta = countBraceDelta(line)
+        if (delta > 0) skipBlockDepth = delta
+      }
+      continue
+    }
+
+    const braceDelta = countBraceDelta(line)
+    if (modelBraceDepth + braceDelta <= 0 && line === '}') {
+      models.push(currentModel)
+      currentModel = null
+      modelBraceDepth = 0
+      pendingLine = ''
+      pendingParenDepth = 0
+      continue
+    }
+    modelBraceDepth += braceDelta
+
+    if (pendingParenDepth > 0) {
+      pendingLine = `${pendingLine} ${line}`
+      pendingParenDepth += countParenDelta(line)
+      if (pendingParenDepth > 0) continue
+    } else {
+      const parenDelta = countParenDelta(line)
+      if (parenDelta > 0) {
+        pendingLine = line
+        pendingParenDepth = parenDelta
+        continue
+      }
+      pendingLine = line
+    }
+
+    const statement = pendingLine.replace(/\}\s*$/, '').trim()
+    pendingLine = ''
+    pendingParenDepth = 0
+
+    if (!statement) {
+      if (modelBraceDepth <= 0) {
+        models.push(currentModel)
+        currentModel = null
+      }
+      continue
+    }
+
+    if (statement.startsWith('@@')) {
+      const mapMatch = /^@@map\(\s*"([^"]+)"\s*\)/.exec(statement)
+      if (mapMatch?.[1]) {
+        currentModel.table = mapMatch[1]
+      } else {
+        const idxMatch = /^@@(index|unique|id)\s*\(([\s\S]*)\)\s*$/.exec(
+          statement
+        )
+        if (idxMatch?.[1] && idxMatch[2] !== undefined) {
+          const kind = idxMatch[1] as 'index' | 'unique' | 'id'
+          const fields = parseIndexFieldsList(idxMatch[2])
+          if (fields.length > 0 && currentModel.indexes.length < 200) {
+            currentModel.indexes.push({ kind, fields })
+          }
+        }
+      }
+    } else {
+      const fieldMatch =
+        /^([A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?)(\?|\[\])?(?:\s+(.*))?$/.exec(
+          statement
+        )
+      if (fieldMatch?.[1] && fieldMatch[2]) {
+        const fieldName = fieldMatch[1]
+        const fieldType = fieldMatch[2]
+        const modifier = fieldMatch[3] ?? ''
+        const nullable = modifier === '?'
+        const list = modifier === '[]'
+        const attributes = extractPrismaFieldAttributes(fieldMatch[4] ?? '')
+
+        const relationAttr = attributes.find((attr) =>
+          /^@relation(?:\b|\()/.test(attr)
+        )
+        const isRelation =
+          modelNames.has(fieldType) || relationAttr !== undefined
+
+        if (isRelation) {
+          const onDeleteMatch = relationAttr
+            ? /\bonDelete\s*:\s*([A-Za-z_][A-Za-z0-9_]*)/.exec(relationAttr)
+            : null
+          if (currentModel.relations.length < 200) {
+            currentModel.relations.push({
+              field: fieldName,
+              target: fieldType,
+              onDelete: onDeleteMatch?.[1] ?? null,
+            })
+          }
+        } else {
+          let defaultValue: string | null = null
+          for (const attr of attributes) {
+            if (attr.startsWith('@default(') && attr.endsWith(')')) {
+              const rawDefault = attr.slice('@default('.length, -1).trim()
+              defaultValue = rawDefault.replace(/^"(.*)"$/, '$1')
+            } else if (attr === '@id' || attr.startsWith('@id(')) {
+              if (currentModel.indexes.length < 200) {
+                currentModel.indexes.push({ kind: 'id', fields: [fieldName] })
+              }
+            } else if (attr === '@unique' || attr.startsWith('@unique(')) {
+              if (currentModel.indexes.length < 200) {
+                currentModel.indexes.push({
+                  kind: 'unique',
+                  fields: [fieldName],
+                })
+              }
+            }
+          }
+
+          if (currentModel.fields.length < 300) {
+            currentModel.fields.push({
+              name: fieldName,
+              type: fieldType,
+              nullable,
+              list,
+              default: defaultValue,
+              attributes: attributes.slice(0, 50),
+            })
+          }
+        }
+      }
+    }
+
+    if (modelBraceDepth <= 0) {
+      models.push(currentModel)
+      currentModel = null
+    }
+  }
+
+  return schemaSnapshotSchema.parse({
+    dialect: 'prisma',
+    models: models.slice(0, 500),
+  })
+}
+
 export const DEFAULT_DOCS_COLLECTORS: readonly DocsCollector[] = [
   { key: 'statistics', version: '1', collect: collectStatistics },
   {
     key: 'typedoc',
     version: '1',
     collect: (text, context) => collectTypedoc(text, context),
+  },
+  {
+    key: 'schema',
+    version: '1',
+    collect: (text) => collectSchema(text),
   },
   {
     key: '876-error-registry',

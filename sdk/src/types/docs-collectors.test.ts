@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   docsCollectorSnapshotSchema,
+  schemaSnapshotSchema,
   statisticsSnapshotSchema,
   typedocSnapshotSchema,
 } from './docs-collectors.js'
@@ -253,6 +254,88 @@ describe('typedoc snapshot contract', () => {
                 parameters: [...params100, typedocParam],
               },
             ],
+          },
+        ],
+      }).success
+    ).toBe(false)
+  })
+})
+
+const schemaFieldSample = {
+  name: 'parentEntityId',
+  type: 'String',
+  nullable: true,
+  list: false,
+  default: null,
+  attributes: ['@db.VarChar(36)'],
+}
+const schemaModelSample = {
+  name: 'SoftwareEntity',
+  table: 'projects_software_entities',
+  fields: [schemaFieldSample],
+  relations: [
+    { field: 'project', target: 'Project', onDelete: 'Cascade' },
+  ],
+  indexes: [
+    { kind: 'unique' as const, fields: ['tenantId', 'projectId', 'key'] },
+  ],
+}
+
+describe('schema snapshot contract', () => {
+  it('accepts prisma models, fields, relations and indexes', () => {
+    const payload = {
+      dialect: 'prisma' as const,
+      models: [schemaModelSample],
+    }
+    expect(schemaSnapshotSchema.parse(payload)).toEqual(payload)
+    expect(
+      docsCollectorSnapshotSchema.parse({
+        collectorKey: 'schema',
+        collectorVersion: '1',
+        sourceId: 'source',
+        sourcePath: 'apps/api/prisma/schema/software.prisma',
+        trust: 'client-observed',
+        observedRevision: null,
+        fingerprint: 'fingerprint',
+        collectedAt: 1,
+        payload,
+      }).payload
+    ).toEqual(payload)
+  })
+
+  it('enforces 500-model and 300-field bounds', () => {
+    const models500 = Array.from({ length: 500 }, (_, i) => ({
+      ...schemaModelSample,
+      name: `Model${i}`,
+    }))
+    expect(
+      schemaSnapshotSchema.safeParse({ dialect: 'prisma', models: models500 })
+        .success
+    ).toBe(true)
+    expect(
+      schemaSnapshotSchema.safeParse({
+        dialect: 'prisma',
+        models: [...models500, schemaModelSample],
+      }).success
+    ).toBe(false)
+
+    const fields300 = Array.from({ length: 300 }, (_, i) => ({
+      ...schemaFieldSample,
+      name: `f${i}`,
+    }))
+    expect(
+      schemaSnapshotSchema.safeParse({
+        dialect: 'prisma',
+        models: [{ ...schemaModelSample, fields: fields300 }],
+      }).success
+    ).toBe(true)
+    expect(
+      schemaSnapshotSchema.safeParse({
+        dialect: 'prisma',
+        models: [
+          {
+            ...schemaModelSample,
+            fields: [...fields300, schemaFieldSample],
           },
         ],
       }).success

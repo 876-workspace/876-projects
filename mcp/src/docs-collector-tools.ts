@@ -87,11 +87,18 @@ export function registerDocsCollectorTools(
           .max(1024)
           .describe('Project-relative authoritative collector entry file.'),
         collector: z
-          .enum(['openapi', '876-error-registry', 'statistics', 'typedoc'])
+          .enum([
+            'openapi',
+            '876-error-registry',
+            'statistics',
+            'typedoc',
+            'schema',
+          ])
           .describe(
             [
               DOCS_TOOL_TEXT.docsCollectReference.statistics,
               DOCS_TOOL_TEXT.docsCollectReference.typedoc,
+              DOCS_TOOL_TEXT.docsCollectReference.schema,
             ].join(' ')
           ),
         owner: z

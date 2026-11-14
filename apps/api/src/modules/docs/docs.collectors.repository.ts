@@ -716,3 +716,274 @@ export async function ensureTypedocReference(
   }
   return { page, fields }
 }
+
+const SCHEMA_GENERATOR_KEYS = [
+  'name',
+  'table',
+  'fields',
+  'relations',
+  'indexes',
+  'constraints',
+] as const
+
+export async function prepareSchemaReferences(
+  tenantId: string,
+  projectId: string,
+  snapshot: Extract<DocsCollectorSnapshot, { collectorKey: 'schema' }>,
+  tx: Prisma.TransactionClient
+) {
+  const config = await tx.docsProjectConfig.findFirst({
+    where: { tenantId, projectId },
+  })
+  const profile = config?.profile
+    ? docsProjectProfileSchema.parse(config.profile)
+    : null
+
+  const sourcePath = normalizeRepositoryPath(snapshot.sourcePath.split('#')[0]!)
+  const container = unitContainerPath(sourcePath, profile)
+  const owners = await ownerEntitiesForPaths(tx, tenantId, projectId, [
+    ...new Set([sourcePath, container]),
+  ])
+  const sourceOwner = owners.find((candidate) => candidate.path === sourcePath)
+  const containerOwner = owners.find(
+    (candidate) => candidate.path === container
+  )
+  const dedicatedOwnerId =
+    sourceOwner && sourceOwner.entityId !== containerOwner?.entityId
+      ? sourceOwner.entityId
+      : null
+  const containerEntityId =
+    containerOwner?.entityId ?? sourceOwner?.entityId ?? null
+
+  const targets = []
+  const keys = new Set<string>()
+  const ownedSet = new Set<string>(SCHEMA_GENERATOR_KEYS)
+
+  for (const model of snapshot.payload.models) {
+    const unitKey = docsUnitKey('data-model', container, model.name)
+    if (keys.has(unitKey)) {
+      return {
+        targets: null,
+        error: 'projects/invalid-request' as const,
+      }
+    }
+    keys.add(unitKey)
+
+    const page = await tx.docsPage.findFirst({
+      where: { tenantId, projectId, unitKey },
+      include: { sections: { include: { generatedSource: true } } },
+    })
+    const fields = page?.sections.find((section) => section.key === 'fields')
+    const previous = fields?.generatedSource?.snapshotJson
+    const previousSource =
+      previous && typeof previous === 'object' && !Array.isArray(previous)
+        ? (previous as Record<string, unknown>)
+        : null
+    if (
+      (page &&
+        (page.lifecycle !== 'active' || page.unitKind !== 'data-model')) ||
+      (fields &&
+        (!fields.generatedSource ||
+          fields.generatedSource.generator !== 'schema' ||
+          (fields.owner !== 'hybrid' &&
+            fields.owner !== 'authored' &&
+            fields.owner !== 'generated-schema'))) ||
+      (previousSource &&
+        (previousSource.sourceId !== snapshot.sourceId ||
+          previousSource.sourcePath !== snapshot.sourcePath))
+    ) {
+      return {
+        targets: null,
+        error: 'projects/docs-section-conflict' as const,
+      }
+    }
+
+    const constraints = [
+      ...model.indexes
+        .filter((idx) => idx.kind === 'id' || idx.kind === 'unique')
+        .map((idx) => `${idx.kind}(${idx.fields.join(', ')})`),
+      ...model.relations
+        .filter((rel) => rel.onDelete !== null)
+        .map(
+          (rel) => `${rel.field} -> ${rel.target} (onDelete: ${rel.onDelete})`
+        ),
+    ]
+    const generatedFields: Record<string, unknown> = {
+      name: model.name,
+      table: model.table,
+      fields: model.fields.map((f) => ({
+        name: f.name,
+        type: f.list ? `${f.type}[]` : f.type,
+        required: !f.nullable,
+        nullable: f.nullable,
+        list: f.list,
+        default: f.default,
+        attributes: f.attributes,
+      })),
+      relations: model.relations,
+      indexes: model.indexes.map(
+        (idx) => `${idx.kind}(${idx.fields.join(', ')})`
+      ),
+      constraints,
+    }
+
+    const existingFields = parseExistingUnitFields(fields?.bodyMarkdown)
+    const preservedFields: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(existingFields)) {
+      if (!ownedSet.has(k)) {
+        preservedFields[k] = v
+      }
+    }
+    const mergedFields: Record<string, unknown> = {
+      ...generatedFields,
+      ...preservedFields,
+    }
+
+    targets.push({
+      kind: 'data-model' as const,
+      name: model.name,
+      title: model.name,
+      path: sourcePath,
+      symbol: model.name,
+      unitKey,
+      entityId: page?.entityId ?? dedicatedOwnerId,
+      containerEntityId,
+      mergedFields,
+      page,
+      fields,
+    })
+  }
+
+  return {
+    targets,
+    error: null,
+  }
+}
+
+export async function ensureSchemaReference(
+  tenantId: string,
+  projectId: string,
+  target: NonNullable<
+    Awaited<ReturnType<typeof prepareSchemaReferences>>['targets']
+  >[number],
+  now: bigint,
+  tx: Prisma.TransactionClient
+) {
+  let entityId = target.entityId
+  if (!entityId) {
+    const entityKey = `unit-${fingerprintJsonContract('collector-snapshot', { unitKey: target.unitKey }).fingerprint.slice(4, 36)}`
+    const modelEntity = await tx.softwareEntity.upsert({
+      where: {
+        tenantId_projectId_key: {
+          tenantId,
+          projectId,
+          key: entityKey,
+        },
+      },
+      create: {
+        id: generateId('softwareEntity'),
+        tenantId,
+        projectId,
+        key: entityKey,
+        kind: 'data-model',
+        profile: 'data-model',
+        name: target.name,
+        origin: 'agent',
+        evidenceSource: 'repository',
+        ...(target.containerEntityId
+          ? { parentEntityId: target.containerEntityId }
+          : {}),
+        createdAt: now,
+        updatedAt: now,
+      },
+      update: {
+        archivedAt: null,
+        name: target.name,
+        ...(target.containerEntityId
+          ? { parentEntityId: target.containerEntityId }
+          : {}),
+        updatedAt: now,
+      },
+      select: { id: true },
+    })
+    entityId = modelEntity.id
+  }
+
+  const template = DOCS_TEMPLATES['data-model']
+  const descriptionSummary =
+    typeof target.mergedFields.description === 'string' &&
+    target.mergedFields.description.trim()
+      ? target.mergedFields.description.trim().slice(0, 160)
+      : target.mergedFields.table
+        ? `${target.title} (${String(target.mergedFields.table)})`.slice(0, 160)
+        : `${target.title} data model`.slice(0, 160)
+  const pageData = {
+    entityId,
+    title: target.title,
+    summary: descriptionSummary,
+    unitKind: 'data-model' as const,
+    unitKey: target.unitKey,
+    unitStatus: target.page?.unitStatus ?? 'draft',
+    mode: template.mode,
+    sourceAnchors: [
+      {
+        path: target.path,
+        ...(target.symbol ? { symbol: target.symbol } : {}),
+      },
+    ],
+    updatedAt: now,
+  }
+  const page = target.page
+    ? await tx.docsPage.update({
+        where: { id: target.page.id },
+        data: pageData,
+      })
+    : await tx.docsPage.create({
+        data: {
+          id: generateId('docsPage'),
+          tenantId,
+          projectId,
+          key: `unit-${fingerprintJsonContract('collector-snapshot', { unitKey: target.unitKey }).fingerprint.slice(4, 36)}`,
+          audience: 'developer',
+          visibility: 'internal',
+          createdAt: now,
+          ...pageData,
+        },
+      })
+  const fields =
+    target.fields ??
+    (await tx.docsSection.create({
+      data: {
+        id: generateId('docsSection'),
+        tenantId,
+        projectId,
+        pageId: page.id,
+        key: 'fields',
+        title: template.title,
+        order: 0,
+        owner: 'hybrid',
+        createdAt: now,
+        updatedAt: now,
+      },
+    }))
+  if (!target.page) {
+    for (const [index, heading] of template.sections.entries()) {
+      await tx.docsSection.create({
+        data: {
+          id: generateId('docsSection'),
+          tenantId,
+          projectId,
+          pageId: page.id,
+          key: `section-${index + 1}`,
+          title: heading,
+          order: index + 1,
+          owner: 'authored',
+          bodyMarkdown: '',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+    }
+  }
+  return { page, fields, entityId }
+}

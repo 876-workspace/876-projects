@@ -1,10 +1,11 @@
-import { mkdtemp, writeFile, symlink, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, writeFile, symlink, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   collectErrorRegistry,
   collectOpenApi,
+  collectSchema,
   collectStatistics,
   collectTypedoc,
   readCollectorEntry,
@@ -829,5 +830,237 @@ describe('bounded authoritative collectors', () => {
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  const prismaSoftwareFixture = `
+// Trimmed from apps/api/prisma/schema/software.prisma
+datasource db {
+  provider = "postgresql"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum SoftwareEntityStatus {
+  active
+  archived
+}
+
+model SoftwareEntity {
+  id                   String   @id
+  tenantId             String   @map("tenant_id")
+  projectId            String   @map("project_id")
+  key                  String
+  name                 String
+  aliases              String[] @default([])
+  kind                 String
+  profile              String   @default("generic")
+  summary              String?
+  lifecycle            String   @default("active")
+  docDepth             String   @default("stub") @map("doc_depth")
+  reviewState          String   @default("accepted") @map("review_state")
+  origin               String   @default("manual")
+  evidenceSource       String   @default("human") @map("evidence_source")
+  confidence           String   @default("medium")
+  verificationState    String   @default("inferred") @map("verification_state")
+  parentEntityId       String?  @map("parent_entity_id")
+  docPageId            String?  @map("doc_page_id")
+  attributes           Json?
+  clientVisible        Boolean  @default(false) @map("client_visible")
+  revision             Int      @default(1)
+  createdByUserId      String?  @map("created_by_user_id")
+  createdByExecutionId String?  @map("created_by_execution_id")
+  archivedAt           BigInt?  @map("archived_at")
+  createdAt            BigInt   @map("created_at")
+  updatedAt            BigInt   @map("updated_at")
+
+  tenant            Tenant                   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project           Project                  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent            SoftwareEntity?          @relation("SoftwareEntityTree", fields: [parentEntityId], references: [id], onDelete: SetNull)
+  children          SoftwareEntity[]         @relation("SoftwareEntityTree")
+  outgoingRelations SoftwareEntityRelation[] @relation("SoftwareRelationFrom")
+  incomingRelations SoftwareEntityRelation[] @relation("SoftwareRelationTo")
+  links             SoftwareEntityLink[]
+
+  @@unique([tenantId, projectId, key])
+  @@index([tenantId, projectId, kind])
+  @@index([tenantId, projectId, parentEntityId])
+  @@index([tenantId, projectId, reviewState])
+  @@map("projects_software_entities")
+}
+
+model SoftwareEntityRelation {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  fromEntityId String  @map("from_entity_id")
+  toEntityId   String  @map("to_entity_id")
+  type         String
+  note         String?
+  createdAt    BigInt  @map("created_at")
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  fromEntity SoftwareEntity @relation("SoftwareRelationFrom", fields: [fromEntityId], references: [id], onDelete: Cascade)
+  toEntity   SoftwareEntity @relation("SoftwareRelationTo", fields: [toEntityId], references: [id], onDelete: Cascade)
+
+  @@unique([fromEntityId, toEntityId, type])
+  @@index([tenantId, toEntityId])
+  @@map("projects_software_entity_relations")
+}
+
+model SoftwareEntityLink {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  entityId             String  @map("entity_id")
+  subjectType          String  @map("subject_type")
+  subjectId            String  @map("subject_id")
+  relation             String
+  docsStatus           String? @map("docs_status")
+  docsReason           String? @map("docs_reason")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  entity SoftwareEntity @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  @@unique([entityId, subjectType, subjectId, relation])
+  @@index([tenantId, subjectType, subjectId])
+  @@map("projects_software_entity_links")
+}
+`
+
+  it('collects Prisma models, fields, relations, indexes and table names while skipping non-model blocks', () => {
+    const result = collectSchema(prismaSoftwareFixture)
+    expect(result.dialect).toBe('prisma')
+    expect(result.models.map((m) => m.name)).toEqual([
+      'SoftwareEntity',
+      'SoftwareEntityRelation',
+      'SoftwareEntityLink',
+    ])
+
+    const entity = result.models[0]!
+    expect(entity.table).toBe('projects_software_entities')
+    expect(entity.indexes).toContainEqual({
+      kind: 'unique',
+      fields: ['tenantId', 'projectId', 'key'],
+    })
+    expect(entity.indexes).toContainEqual({
+      kind: 'id',
+      fields: ['id'],
+    })
+    expect(entity.indexes).toContainEqual({
+      kind: 'index',
+      fields: ['tenantId', 'projectId', 'kind'],
+    })
+
+    const parentEntityIdField = entity.fields.find(
+      (f) => f.name === 'parentEntityId'
+    )
+    expect(parentEntityIdField).toEqual({
+      name: 'parentEntityId',
+      type: 'String',
+      nullable: true,
+      list: false,
+      default: null,
+      attributes: ['@map("parent_entity_id")'],
+    })
+
+    const aliasesField = entity.fields.find((f) => f.name === 'aliases')
+    expect(aliasesField).toEqual({
+      name: 'aliases',
+      type: 'String',
+      nullable: false,
+      list: true,
+      default: '[]',
+      attributes: ['@default([])'],
+    })
+    const lifecycleField = entity.fields.find((f) => f.name === 'lifecycle')
+    expect(lifecycleField?.default).toBe('active')
+
+    expect(entity.relations).toContainEqual({
+      field: 'project',
+      target: 'Project',
+      onDelete: 'Cascade',
+    })
+    expect(entity.relations).toContainEqual({
+      field: 'parent',
+      target: 'SoftwareEntity',
+      onDelete: 'SetNull',
+    })
+    expect(entity.relations).toContainEqual({
+      field: 'links',
+      target: 'SoftwareEntityLink',
+      onDelete: null,
+    })
+  })
+
+  it('collects real repository Prisma schema files end to end through collectDocsSnapshot', async () => {
+    const repoRoot = join(import.meta.dirname, '../..')
+    const snap1 = await collectDocsSnapshot({
+      key: 'schema',
+      directory: repoRoot,
+      path: 'apps/api/prisma/schema/software.prisma',
+      sourceId: 'source',
+      revision: null,
+    })
+    const snap2 = await collectDocsSnapshot({
+      key: 'schema',
+      directory: repoRoot,
+      path: 'apps/api/prisma/schema/software.prisma',
+      sourceId: 'source',
+      revision: null,
+    })
+    expect(snap1.collectorKey).toBe('schema')
+    expect(snap2.fingerprint).toBe(snap1.fingerprint)
+    if (snap1.collectorKey !== 'schema') throw new Error('expected schema')
+    expect(snap1.payload.models.map((m) => m.name)).toEqual([
+      'SoftwareEntity',
+      'SoftwareEntityRelation',
+      'SoftwareEntityLink',
+      'SoftwareBinding',
+      'SoftwareBindingLink',
+      'RepositoryChange',
+      'RepositoryChangedPath',
+    ])
+    const softwareEntity = snap1.payload.models.find(
+      (m) => m.name === 'SoftwareEntity'
+    )!
+    expect(softwareEntity.table).toBe('projects_software_entities')
+    expect(softwareEntity.indexes).toContainEqual({
+      kind: 'unique',
+      fields: ['tenantId', 'projectId', 'key'],
+    })
+    expect(
+      softwareEntity.fields.find((f) => f.name === 'parentEntityId')?.nullable
+    ).toBe(true)
+    expect(softwareEntity.relations).toContainEqual({
+      field: 'project',
+      target: 'Project',
+      onDelete: 'Cascade',
+    })
+
+    const docsSnap = await collectDocsSnapshot({
+      key: 'schema',
+      directory: repoRoot,
+      path: 'apps/api/prisma/schema/docs.prisma',
+      sourceId: 'source',
+      revision: null,
+    })
+    if (docsSnap.collectorKey !== 'schema') throw new Error('expected schema')
+    expect(docsSnap.payload.models.map((m) => m.name)).toContain('DocsPage')
+
+    const schemaDir = join(repoRoot, 'apps/api/prisma/schema')
+    const prismaFiles = (await readdir(schemaDir)).filter((f) =>
+      f.endsWith('.prisma')
+    )
+    expect(prismaFiles.length).toBeGreaterThan(20)
+    let totalModels = 0
+    for (const file of prismaFiles) {
+      const parsed = collectSchema(readFileSync(join(schemaDir, file), 'utf8'))
+      expect(parsed.dialect).toBe('prisma')
+      totalModels += parsed.models.length
+    }
+    expect(totalModels).toBeGreaterThan(50)
   })
 })

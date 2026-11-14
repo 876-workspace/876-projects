@@ -7,6 +7,7 @@ import {
   errorAnnotationResultSchema,
   normalizeRepositoryPath,
   MAX_DOCS_SNAPSHOT_BYTES,
+  schemaSnapshotSchema,
   statisticsSnapshotSchema,
   typedocSnapshotSchema,
   type DocsCollectInput,
@@ -21,6 +22,7 @@ import * as projects from '../projects/index.js'
 import * as software from '../software/index.js'
 import * as repository from './docs.collectors.repository.js'
 import {
+  refreshGeneratedSchema,
   refreshGeneratedSections,
   refreshGeneratedStatistics,
   refreshGeneratedTypedoc,
@@ -76,6 +78,8 @@ export async function collectReference(
       for (const resource of payload.resources)
         for (const method of resource.methods)
           normalizeRepositoryPath(method.source.split('#')[0]!)
+    } else if (snapshot.collectorKey === 'schema') {
+      schemaSnapshotSchema.parse(snapshot.payload)
     }
   } catch {
     return invalid('Collector paths must remain relative to their source.')
@@ -239,6 +243,62 @@ export async function collectReference(
           {
             ...snapshot,
             payload: typedocSnapshotSchema.parse(latest.payload),
+            collectorVersion: latest.collectorVersion,
+          },
+          {
+            requested: publication.boundary,
+            revision: publication.revision,
+            source: observation,
+            sourceId: observation ? snapshot.sourceId : undefined,
+            runId: context?.runId,
+            providerMergeRevision:
+              publication.boundary === 'provider-merge'
+                ? publication.revision
+                : null,
+          },
+          tx
+        )
+      }
+    )
+  }
+  if (snapshot.collectorKey === 'schema') {
+    const stored = await repository.storeSnapshot(
+      tenant.id,
+      project.id,
+      snapshot
+    )
+    if (
+      stored.fingerprint !== snapshot.fingerprint ||
+      stored.observedRevision !== snapshot.observedRevision
+    )
+      return invalid(
+        'A newer or simultaneous differing snapshot is already canonical; observe again before refreshing.'
+      )
+    return repository.withCatalogRefresh(
+      tenant.id,
+      project.id,
+      'schema',
+      async (tx) => {
+        const latest = await repository.snapshotForRefresh(
+          tenant.id,
+          project.id,
+          snapshot,
+          tx
+        )
+        if (
+          !latest ||
+          latest.fingerprint !== snapshot.fingerprint ||
+          latest.observedRevision !== snapshot.observedRevision
+        )
+          return invalid(
+            'A newer or simultaneous differing snapshot is already canonical; observe again before refreshing.'
+          )
+        return refreshGeneratedSchema(
+          tenant.id,
+          project.id,
+          {
+            ...snapshot,
+            payload: schemaSnapshotSchema.parse(latest.payload),
             collectorVersion: latest.collectorVersion,
           },
           {
