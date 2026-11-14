@@ -276,6 +276,175 @@ purpose: string | standard | What this is for, in two to five sentences that a p
 
 and a first section `In plain words`.
 
+### 6.9 Remaining templates
+
+The fields keep their current names and types from `DOCS_TEMPLATES`; levels and descriptions follow below.
+
+#### `module`
+
+```text
+purpose: string | standard | What this module is responsible for, in plain words.
+entryPoints: string[] | standard | The public paths or symbols through which other code starts work in this module.
+dependencies: string[] | standard | The modules, packages or services this module calls or imports to do its work.
+exports: string[] | standard | The functions, types and values this module makes available to other code.
+invariants: string[] | standard | Conditions this module keeps true before and after its operations.
+```
+
+#### `endpoint`
+
+```text
+method: string | standard | The HTTP method callers use for this route.
+path: string | standard | The route's URL pattern, including any path placeholders.
+auth: string | standard | The credential type and how callers supply it, or that the route is public.
+permissions: string[] | standard | The exact permissions or roles the credential needs, with an empty list for a public route.
+dataScope: string | standard | Which records one call can reach and who may reach records across organizations.
+params: {name,in,type,required,default,description}[] | standard | Every parameter, where it is sent, its type, whether it is needed, its default and what it means.
+requestBody: schema | standard | The accepted body shape, including field types and validation rules, or that no body is accepted.
+responses: {status:schema} | standard | Each HTTP response status and the body shape returned with it.
+errors: string[] | standard | The error codes this route can return and the conditions that cause each one.
+sideEffects: string[] | standard | Records changed, events emitted or other work started by a successful call.
+example: string | extensive | A complete request and its response using safe sample values.
+```
+
+#### `data-model`
+
+```text
+name: string | standard | The model's name as it appears in its schema or storage definition.
+fields: {name,type,required,default}[] | standard | Every stored field, its type, whether it is needed and its default value.
+relations: object[] | standard | Each link to another model, including the linking fields and whether it connects one or many records.
+indexes: string[] | standard | Each index, the fields it covers and whether it enforces uniqueness.
+constraints: string[] | standard | The checks that limit valid records, including uniqueness, allowed values and deletion rules.
+```
+
+#### `symbol`
+
+```text
+signature: string | standard | The exact public declaration of the function, type or value.
+parameters: object[] | standard | Every accepted argument or type parameter, with its name, type, meaning and any default.
+returns: string | standard | The return type and what the returned value means, or that nothing is returned.
+throws: string[] | standard | Each error the symbol can raise and the condition that causes it.
+example: string | extensive | A runnable use of the symbol with the expected result.
+```
+
+#### `component`
+
+```text
+import: string | standard | The import statement consumers use to access this component.
+props: {name,type,default,required}[] | standard | Every accepted property, its type, its default and whether callers need to supply it.
+parts: string[] | standard | The named parts consumers can compose, replace or style and what each part does.
+variants: object[] | standard | The supported appearance or behaviour choices, their accepted values and their defaults.
+a11y: {role,keys} | standard | The accessibility role and the keyboard controls the component supports.
+utilities: {class,css}[] | standard | The styling classes supplied for this component and the CSS each applies.
+```
+
+#### `cli-command`
+
+```text
+usage: string | standard | The command syntax, showing its subcommands and which arguments or flags are optional.
+args: object[] | standard | Every positional argument in order, with its meaning, type and whether it is needed.
+flags: {long,short,type,default,env}[] | standard | Every flag's long and short names, value type, default and matching environment variable.
+exitCodes: {code:meaning} | standard | Each exit code and what it tells the caller about the result.
+env: object[] | standard | Environment variables the command reads, what each controls and any defaults, without secret values.
+```
+
+#### `config`
+
+```text
+keys: {name,type,default,required,secret,scope,description}[] | standard | Every configuration key, its type, default, whether it is needed or secret, where it applies and what it controls, without secret values.
+```
+
+#### `error`
+
+```text
+code: string | standard | The stable error code callers use to identify this failure.
+namespace: string | standard | The service or error family that owns this code.
+status: number | standard | The HTTP status returned for this error, or that no HTTP status applies.
+meaning: string | standard | What went wrong, in words the person receiving the error can understand.
+causes: string[] | standard | The inputs, states or external failures that can produce this error.
+resolution: string[] | standard | Actions the caller or operator can take to resolve the cause.
+thrownBy: string[] | standard | The paths or path#symbol locations that raise this error.
+retryable: boolean | standard | Whether the same operation can succeed on retry without changing the request or fixing the cause first.
+```
+
+#### `event`
+
+```text
+name: string | standard | The exact event name or topic used by producers and consumers.
+payload: schema | standard | The message body shape, including field types and which fields can be absent.
+producer: string | standard | The service or module that emits the event and when it emits it.
+consumers: string[] | standard | The services or modules that handle the event and what each does with it.
+delivery: string | standard | How the event reaches consumers, including delivery guarantees, retries and possible duplicates.
+ordering: string | standard | Whether events arrive in order and the key or boundary within which that order holds.
+example: string | extensive | A complete sample event with safe values that match the payload schema.
+```
+
+#### `job`
+
+```text
+trigger: string | standard | The schedule, event or manual action that starts the job.
+inputs: schema | standard | The input data the job accepts, including field types and which fields are needed.
+outputs: schema | standard | The result data the job produces, or that it produces no result data.
+retries: string | standard | Which failures are retried, how long it waits and how many attempts it makes.
+idempotency: string | standard | What happens if the same work runs again and how duplicate effects are prevented, if at all.
+failureRecovery: string | standard | How failed work is detected, recovered or replayed and when an operator needs to act.
+```
+
+#### `concept`
+
+```text
+definition: string | standard | What this term means in this product, in plain words.
+invariants: string[] | standard | Statements that always hold true for this concept in the product.
+relationships: string[] | standard | How this concept relates to other named concepts, with links to their pages where available.
+examples: string[] | extensive | Concrete situations that show the concept and distinguish it from similar ideas.
+```
+
+#### `how-to`
+
+```text
+goal: string | standard | The task the reader will complete and the result they will have.
+prerequisites: string[] | standard | The access, tools, configuration and starting state the reader needs before beginning.
+steps: string[] | standard | Actions to perform in order, naming the controls or commands the reader uses.
+verification: string | standard | How the reader checks that the task succeeded and what they should see.
+troubleshooting: string[] | standard | Likely problems during the task, how to recognize them and what to do about each.
+```
+
+#### `decision`
+
+```text
+status: string | standard | Whether the decision is proposed, accepted, rejected or superseded, naming its replacement when there is one.
+context: string | standard | The problem, circumstances and constraints that led to the decision.
+decision: string | standard | The choice that was made, why it was chosen and the identifier of the recorded Decision.
+consequences: string[] | standard | The benefits, costs and limits that follow from this choice.
+alternatives: string[] | standard | Other choices considered and why each was set aside.
+```
+
+#### `metric`
+
+```text
+key: string | standard | The metric's stable key as used by code and dashboards.
+owner: string | standard | The service or subsystem that defines and computes the metric.
+category: string | standard | The group under which readers find this metric in the catalog.
+unit: string | standard | The unit of measurement, including the time unit for durations or the currency rule for money.
+dataScope: string | standard | Whether the metric covers one organization, all organizations or both.
+definition: string | standard | What the metric counts or measures, including what it excludes.
+source: string | standard | The path or path#symbol that defines the metric.
+```
+
+#### `analytics-report`
+
+```text
+key: string | standard | The report's stable key as used by callers and the report catalog.
+owner: string | standard | The service or subsystem that defines and runs the report.
+category: string | standard | The group under which readers find this report in the catalog.
+dataScope: string | standard | Whether the report covers one organization, all organizations or both.
+columns: {name,type,description}[] | standard | Every output column in order, with its name, type and meaning.
+filters: {name,type,description}[] | standard | Every filter a caller can supply, with its name, type and what it includes or excludes.
+definition: string | standard | The question this report answers, in one plain sentence.
+source: string | standard | The path or path#symbol that defines the report.
+```
+
+Kinds not yet reached: none.
+
 ## 7. What is a feature (install verbatim into the guide `projects/progressive-docs`)
 
 ```text
