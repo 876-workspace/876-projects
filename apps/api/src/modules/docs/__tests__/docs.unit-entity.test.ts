@@ -59,6 +59,7 @@ it('derives the container from the profile before the directory', () => {
   } as never
   expect(unitContainerPath('apps/api/users', profile)).toBe('apps/api')
   expect(unitContainerPath('lib/x/users', null)).toBe('lib/x')
+  expect(unitContainerPath('statistics.ts', null)).toBe('.')
 })
 
 it('links to the entity owning the sources and creates nothing', async () => {

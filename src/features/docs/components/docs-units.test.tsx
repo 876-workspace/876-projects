@@ -12,6 +12,28 @@ import { DocsUnitNav } from './docs-unit-nav.js'
 import { DocsDetail } from './docs-data.js'
 
 describe('DocsFields', () => {
+  it('renders stored endpoint scopes under Permissions without changing the stored fields', () => {
+    const fields = {
+      method: 'GET',
+      path: '/invoices',
+      scopes: ['invoices:read'],
+    }
+    const { rerender } = render(<DocsFields kind="endpoint" fields={fields} />)
+    expect(
+      screen.getByRole('heading', { name: 'Permissions' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('invoices:read')).toBeInTheDocument()
+    expect(screen.queryByText('Scopes')).toBeNull()
+    expect(fields.scopes).toEqual(['invoices:read'])
+    rerender(
+      <DocsFields
+        kind="endpoint"
+        fields={{ ...fields, permissions: ['invoices:write'] }}
+      />
+    )
+    expect(screen.getByText('invoices:write')).toBeInTheDocument()
+    expect(screen.queryByText('invoices:read')).toBeNull()
+  })
   it('renders an sdk-method as tables and lists', () => {
     render(
       <DocsFields

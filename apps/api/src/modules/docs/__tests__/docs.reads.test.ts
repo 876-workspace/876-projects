@@ -75,6 +75,40 @@ beforeEach(() => {
 })
 
 describe('docs reads', () => {
+  it('reads generated statistics fields without requiring a specialized reference renderer', async () => {
+    const page = pageRow({
+      unitKind: 'metric',
+      unitKey: 'metric:apps/api/billing.paid',
+    })
+    const bodyMarkdown = '```json\n{"key":"paid","unit":"count"}\n```'
+    mocks.pages.resolvePageRef.mockResolvedValue({ page })
+    mocks.repository.getPageWithSections.mockResolvedValue({
+      ...page,
+      sections: [
+        sectionRow({
+          key: 'fields',
+          owner: 'generated-schema',
+          bodyMarkdown,
+          generatedSource: {
+            generator: 'statistics',
+            rendererKey: null,
+            generatorVersion: '1',
+            snapshotJson: { fields: { key: 'paid', unit: 'count' } },
+            verifiedSha: null,
+          },
+        }),
+      ],
+    })
+    const result = await reads.retrieveDetail('org_1', 'demo', page.key)
+    expect(result.error).toBeNull()
+    expect(result.data!.sections[0]).toMatchObject({
+      key: 'fields',
+      owner: 'generated-schema',
+      bodyMarkdown,
+    })
+    expect(result.data!.sections[0]).not.toHaveProperty('generated')
+  })
+
   it('lists nav pages', async () => {
     mocks.repository.listReaderPages.mockResolvedValue([
       {

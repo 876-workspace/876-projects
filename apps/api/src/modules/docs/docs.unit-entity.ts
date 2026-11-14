@@ -27,7 +27,9 @@ export function unitContainerPath(
     profile?.containers
       .filter((c) => c.path === '.' || identity.startsWith(c.path + '/'))
       .sort((a, b) => b.path.length - a.path.length)[0]?.path ??
-    identity.slice(0, identity.lastIndexOf('/'))
+    (identity.includes('/')
+      ? identity.slice(0, identity.lastIndexOf('/'))
+      : '.')
   )
 }
 

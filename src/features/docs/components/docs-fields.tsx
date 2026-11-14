@@ -163,7 +163,7 @@ function FieldValue({
  * definition list.
  */
 export function DocsFields({
-  fields,
+  fields: storedFields,
   kind: declaredKind,
   omit = [],
 }: {
@@ -172,7 +172,12 @@ export function DocsFields({
   /** Field names rendered elsewhere (for example the code panel). */
   omit?: readonly string[]
 }) {
-  const kind = declaredKind ?? inferUnitKind(fields)
+  const kind = declaredKind ?? inferUnitKind(storedFields)
+  const fields = { ...storedFields }
+  if (kind === 'endpoint' && 'scopes' in fields) {
+    if (!('permissions' in fields)) fields.permissions = fields.scopes
+    delete fields.scopes
+  }
   const order = kind ? DOCS_TEMPLATES[kind].fields.map((f) => f.name) : []
   const names = [
     ...order.filter((name) => name in fields),

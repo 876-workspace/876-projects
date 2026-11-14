@@ -154,7 +154,7 @@ function toSection(
 ): DocsSection {
   const source = row.generatedSource
   const generated =
-    source?.snapshotJson != null
+    source?.rendererKey && source.snapshotJson != null
       ? referenceSnapshotSchema.parse({
           rendererKey: source.rendererKey,
           snapshot: source.snapshotJson,

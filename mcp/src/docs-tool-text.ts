@@ -3,6 +3,10 @@
  * wording here, not at the registration sites.
  */
 export const DOCS_TOOL_TEXT = {
+  docsCollectReference: {
+    statistics:
+      "statistics: metrics and analytics reports from a registry export. Pass the JSON the repository's export script prints: { metrics: [...], reports: [...] }.",
+  },
   docsCheck: {
     description:
       'Call with every path you changed before session_end. Returns, per path, the owning Software entity, the pages that cover it, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',

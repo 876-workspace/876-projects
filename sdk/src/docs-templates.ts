@@ -25,6 +25,8 @@ export const DOCS_UNIT_KINDS = [
   'integration',
   'sdk-resource',
   'sdk-method',
+  'metric',
+  'analytics-report',
 ] as const
 export type DocsUnitKind = (typeof DOCS_UNIT_KINDS)[number]
 export const DOCS_UNIT_ENTITY_SHAPE: Record<
@@ -61,6 +63,8 @@ export const DOCS_UNIT_ENTITY_SHAPE: Record<
   integration: { creates: { kind: 'integration', profile: 'generic' } },
   'sdk-resource': { creates: { kind: 'api-resource', profile: 'sdk-library' } },
   'sdk-method': { attachesTo: 'sdk-resource' },
+  metric: { attachesTo: 'owner' },
+  'analytics-report': { attachesTo: 'owner' },
 }
 
 export const SOFTWARE_CONTAINER_SHAPE: Record<
@@ -176,7 +180,14 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       method: 'string',
       path: 'string',
       auth: 'string',
-      scopes: 'string[]',
+      permissions: [
+        'string[]',
+        'What the credential must be allowed to do, by exact permission or role name. Empty when the route is public.',
+      ],
+      dataScope: [
+        'string',
+        "Which records one call can reach: the caller's own, one organization's, or every organization's. Name who may use the widest reach.",
+      ],
       params: '{name,in,type,required,default,description}[]',
       requestBody: 'schema',
       responses: '{status:schema}',
@@ -531,6 +542,63 @@ export const DOCS_TEMPLATES: Record<DocsUnitKind, DocsTemplate> = {
       purpose:
         'A consumer finds the resource, sees its object and every method without opening the package source.',
       exhibits: ['data.schema'],
+    }
+  ),
+  metric: template(
+    'metric',
+    'Stripe Sigma / metric catalog',
+    'reference',
+    {
+      key: [
+        'string',
+        "The metric's stable key, as code and dashboards name it.",
+      ],
+      owner: [
+        'string',
+        'The service or subsystem that defines and computes it.',
+      ],
+      category: ['string', 'The grouping it is listed under.'],
+      unit: [
+        'string',
+        'count, percentage, duration or money; for money, the currency rule.',
+      ],
+      dataScope: [
+        'string',
+        'Whether it can be computed for one organization, across every organization, or both.',
+      ],
+      definition: [
+        'string',
+        'What it counts or measures, in one plain sentence, including what is excluded.',
+      ],
+      source: ['string', 'The path or path#symbol that defines it.'],
+    },
+    ['Definition', 'How it is computed', 'Where it is shown'],
+    {
+      purpose:
+        'A reader knows exactly what the number means and who computes it.',
+    }
+  ),
+  'analytics-report': template(
+    'analytics-report',
+    'report catalog',
+    'reference',
+    {
+      key: ['string', "The report's stable key."],
+      owner: ['string', 'The service or subsystem that defines and runs it.'],
+      category: ['string', 'The grouping it is listed under.'],
+      dataScope: [
+        'string',
+        'Whether it can be run for one organization, across every organization, or both.',
+      ],
+      columns: ['{name,type,description}[]', 'Every column in order.'],
+      filters: ['{name,type,description}[]', 'Every filter a caller may pass.'],
+      definition: ['string', 'What the report answers, in one plain sentence.'],
+      source: ['string', 'The path or path#symbol that defines it.'],
+    },
+    ['What it answers', 'Columns', 'Filters'],
+    {
+      purpose:
+        'A reader knows what the report shows and can read every column.',
     }
   ),
   'sdk-method': template(

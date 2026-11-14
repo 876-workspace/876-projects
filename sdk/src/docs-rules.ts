@@ -85,7 +85,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     kind: 'endpoint',
     label: 'HTTP endpoint',
     requires:
-      'Publish an endpoint page for each route you added or changed: method, path, auth and scopes, parameters, request and response schemas, errors, side effects and an example.',
+      'Publish an endpoint page for each route you added or changed: method, path, auth, permissions and data scope, parameters, request and response schemas, errors, side effects and an example.',
     paths: [
       /(?:^|[/.])(?:routes?|controllers?|handlers?)(?:[/.]|$)/,
       /(?:^|\/)app\/(?:.*\/)?route\.[cm]?[jt]s$/,
@@ -115,6 +115,18 @@ export const DOCS_RULES: readonly DocsRule[] = [
     requires:
       'Publish an event page for each event or webhook you added or changed: payload schema, producer, consumers, delivery and ordering guarantees, and an example.',
     paths: [/(?:^|\/)(?:events?|webhooks?)(?:\/|\.)/],
+  },
+  {
+    id: 'statistics',
+    tier: 'behaviour',
+    kind: 'metric',
+    label: 'Metric or analytics report',
+    requires:
+      'Refresh the generated metric and analytics-report pages with docs_collect_reference (generator statistics), or record a specific no-impact reason.',
+    paths: [
+      /(?:^|\/)(?:metrics|reports|statistics)\/.+\.[cm]?[jt]sx?$/,
+      /(?:^|\/)statistics\.[cm]?[jt]s$/,
+    ],
   },
   {
     id: 'cli-command',

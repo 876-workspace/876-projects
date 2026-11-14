@@ -8,6 +8,7 @@ import {
   docsCollectorSnapshotSchema,
   errorCatalogSnapshotSchema,
   openApiSnapshotSchema,
+  statisticsSnapshotSchema,
   normalizeRepositoryPath,
   MAX_DOCS_SNAPSHOT_BYTES,
   type DocsCollectorSnapshot,
@@ -313,7 +314,12 @@ export function collectOpenApi(text: string, yaml = false) {
   })
 }
 
+export function collectStatistics(text: string) {
+  return statisticsSnapshotSchema.parse(JSON.parse(text))
+}
+
 export const DEFAULT_DOCS_COLLECTORS: readonly DocsCollector[] = [
+  { key: 'statistics', version: '1', collect: collectStatistics },
   {
     key: '876-error-registry',
     version: '2',
@@ -329,7 +335,7 @@ export const DEFAULT_DOCS_COLLECTORS: readonly DocsCollector[] = [
 
 export async function collectDocsSnapshot(
   input: {
-    key: '876-error-registry' | 'openapi'
+    key: DocsCollectorSnapshot['collectorKey']
     directory: string
     path: string
     sourceId: string

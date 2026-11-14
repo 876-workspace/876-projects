@@ -10,6 +10,7 @@ import { requireWriteCapability } from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { collectDocsSnapshot } from './docs-collectors.js'
+import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { observeLocalProjectSource } from './project-source-observation.js'
 
 export function registerDocsCollectorTools(
@@ -86,8 +87,8 @@ export function registerDocsCollectorTools(
           .max(1024)
           .describe('Project-relative authoritative collector entry file.'),
         collector: z
-          .enum(['openapi', '876-error-registry'])
-          .describe('Versioned deterministic collector to execute locally.'),
+          .enum(['openapi', '876-error-registry', 'statistics'])
+          .describe(DOCS_TOOL_TEXT.docsCollectReference.statistics),
         owner: z
           .string()
           .max(300)
