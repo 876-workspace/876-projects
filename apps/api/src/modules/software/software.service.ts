@@ -108,6 +108,13 @@ export function findRunForReconcile(
   return repository.findReconcileRun(tenantId, projectId, runId)
 }
 
+export async function listEntityRunIds(tenantId: string, entityId: string) {
+  const links = await repository.listLinks(tenantId, entityId)
+  return links
+    .filter((link) => link.subjectType === 'run')
+    .map((link) => link.subjectId)
+}
+
 export function listRunChanges(tenantId: string, runId: string) {
   return repository.listRunRepositoryChanges(tenantId, runId)
 }

@@ -1,6 +1,39 @@
 import { z } from 'zod'
 import { docsCollectorSnapshotSchema } from './docs-collectors.js'
 import { projectIdentityObservationSchema } from '../project-identity.js'
+import { decisionStatusSchema } from '../delivery-enums.js'
+
+export const docsWhySchema = z.object({
+  object: z.literal('projects.docs-why'),
+  decisions: z.array(
+    z.object({
+      id: z.string(),
+      displayId: z.string().nullable(),
+      title: z.string(),
+      status: decisionStatusSchema,
+      supersededBy: z
+        .object({ id: z.string(), displayId: z.string().nullable() })
+        .nullable(),
+      background: z.array(
+        z.object({
+          documentId: z.string(),
+          label: z.string(),
+          planId: z.string().nullable(),
+        })
+      ),
+    })
+  ),
+  changedBy: z.array(
+    z.object({
+      runId: z.string(),
+      title: z.string(),
+      completedAt: z.number().int().nullable(),
+      issueIdentifier: z.string().nullable(),
+      hasWalkthrough: z.boolean(),
+    })
+  ),
+})
+export type DocsWhy = z.infer<typeof docsWhySchema>
 
 export * from './docs-provenance.js'
 

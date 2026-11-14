@@ -10,6 +10,7 @@ export {
   markSectionsPossiblyStale,
 } from './docs.reads.js'
 export { writeReportDraft } from './docs.report-draft.js'
+export { why } from './docs.why.js'
 export {
   briefDocsRequirements,
   formatBriefDocs,

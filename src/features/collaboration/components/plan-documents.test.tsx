@@ -58,6 +58,9 @@ describe('PlanDocuments', () => {
     ).toEqual(['Runbook', 'Research'])
     expect(within(section).getAllByRole('listitem')).toHaveLength(3)
     for (const document of documents) {
+      expect(
+        within(section).getByText(document.title).closest('details')
+      ).toHaveAttribute('id', document.id)
       expect(within(section).getByText(document.title)).toBeInTheDocument()
       expect(within(section).getByText(document.path)).toBeInTheDocument()
     }

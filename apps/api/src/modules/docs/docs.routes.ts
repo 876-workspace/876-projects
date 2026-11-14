@@ -24,6 +24,7 @@ export function createDocsRouter(): Router {
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)
+  router.get('/why', readDocs, controller.why)
   router.get('/pages', readDocs, controller.listNav)
   router.get('/pages/by-key', readDocs, controller.retrieveByKey)
   router.get('/pages/:pageRef', readDocs, controller.retrieve)

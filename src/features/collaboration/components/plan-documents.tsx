@@ -40,6 +40,7 @@ function DocumentRow({
 
   return (
     <details
+      id={document.id}
       onToggle={async (event) => {
         if (!event.currentTarget.open || pending.current || result?.data) return
         pending.current = true

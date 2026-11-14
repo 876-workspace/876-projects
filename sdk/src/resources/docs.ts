@@ -21,6 +21,7 @@ import {
 } from '../types/docs-collectors.js'
 import {
   docsPublishInputSchema,
+  docsWhySchema,
   type DocsPublishInput,
 } from '../types/docs-progressive.js'
 
@@ -50,6 +51,22 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    why(
+      organizationId: string,
+      projectRef: string,
+      entity: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectRef)}/why?${new URLSearchParams({ entity })}`,
+          signal: options.signal,
+        },
+        docsWhySchema
+      )
+    },
     writeUnits(
       organizationId: string,
       projectId: string,

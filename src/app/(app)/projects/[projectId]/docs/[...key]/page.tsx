@@ -16,6 +16,7 @@ import {
   DocsSearchForm,
 } from '@/features/docs/components/docs-shell'
 import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
+import { DocsWhyData } from '@/features/docs/components/docs-why-data'
 import {
   DocsDetail,
   DocsEntityRelations,
@@ -123,6 +124,15 @@ export default async function DocsPageDetailPage({
       >
         <DocsMobileSections detail={detail} />
         <DocsDetail detail={detail} unit={unit} />
+        {detail.page.entityId ? (
+          <Suspense fallback={null}>
+            <DocsWhyData
+              orgId={orgId}
+              projectId={projectId}
+              entityId={detail.page.entityId}
+            />
+          </Suspense>
+        ) : null}
         <div className="mt-6">
           <Suspense fallback={null}>
             <DocsPageProvenanceData
