@@ -271,6 +271,52 @@ Module means a code boundary. A product module that the application declares in 
 
 Document capabilities and contracts, not files. One page per source file is wrong. A function gets its own page only when it is public API. A Project, Goal, Issue or Plan is work and never gets a page on the Software map.
 
+## What counts as a feature
+
+A Software Feature is something a person would name and can start. It passes three tests:
+
+1. **Name.** People who use the product have a word for it: Copy, Crop, Create an invoice.
+2. **Entry point.** There is at least one way to start it: a screen, a menu item, a shortcut, an endpoint, a command.
+3. **Result.** Something observable is different afterwards.
+
+Then place what you found:
+
+- A choice inside it (a crop ratio, "delete cropped pixels") is an **option** on the feature page.
+- A named variation (Copy formatting, Copy as picture) is a **variant** on the feature page. It becomes its own feature only when it has its own entry point and its own rules.
+- The machinery behind it (the clipboard, the canvas engine, the ranking algorithm) is a **Subsystem**. Several features rely on one subsystem; the feature page links to it and does not explain it.
+- The sequence it runs is a **Workflow** page when the steps cross more than one part.
+- A policy it applies (what is copied when nothing is selected, the smallest allowed crop) is a **Business Rule** page.
+- The screen it lives on is a **UI Surface** page.
+
+One page per feature. Never one page per function, per file or per button.
+
+## What it does, the rules it follows, how it is built
+
+Keep three kinds of statement apart. Each has one home.
+
+- **What it does** is functionality: what someone can do and what happens when they do. It goes on the feature page (and the screen's page). Test: a user can see it without knowing a rule exists.
+- **The rules it follows** is business logic: what decides the outcome, that a person could have decided differently. Each rule gets its own Business Rule page. Test: change the rule and the feature still exists, but its outcome differs. Product rules count: "what happens when part of the selection is already bold" is a rule just as "how a late fee is calculated" is.
+- **How it is built** is mechanism: the subsystem, the workflow, the data and the interfaces. Test: replace it and neither the feature nor the rule changes.
+
+A feature page states what it does, names each rule in one sentence with a link, and names the mechanism with a link. It never contains a rule's formula or a mechanism's steps. Features that share a mechanism each get their own short page and link to the same subsystem; the mechanism is written once.
+
+## Interfaces by kind of software
+
+Features, rules, workflows, subsystems and data models are documented the same way in every technology. Only the interface pages differ.
+
+| Kind of software | Interface pages |
+|---|---|
+| Web or mobile application | ui-surface for each screen; endpoint for its own routes |
+| Service or API | endpoint, event |
+| SDK with resources and methods | sdk-resource, sdk-method |
+| Library of plain functions, such as C headers | symbol, one per public function or type |
+| UI kit | component |
+| Command-line tool | cli-command |
+| Firmware, embedded or game engine | symbol for the public interface; integration for each hardware or engine boundary; config |
+| Data pipeline | job, data-model |
+
+A register map or a memory layout is a Data Model. A hardware peripheral is an External Integration. An interrupt handler is a Worker or Job.
+
 ## Writing a page
 
 - Fill every template field. Structured fields are what the reader turns into tables, badges and diagrams, so they matter more than prose.

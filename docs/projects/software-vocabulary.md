@@ -71,3 +71,57 @@ kind on the Software map.
 | Platform | The shared services under several products | the Services and Packages themselves |
 | Capability SDK, product SDK | A typed client of one service; a typed client of one product host | Package, with a `consumes` relation to that Service or Application |
 | Report | An account of what an Execution did; or a table of business numbers | Report (work); Analytics Report (page kind) |
+
+## Page modes
+
+| Value | Meaning |
+| --- | --- |
+| `overview` | Orients a newcomer: what this is, who uses it, what it does. |
+| `tutorial` | Teaches by doing one first task from start to finish. |
+| `how-to` | Gets one known task done, step by step. |
+| `reference` | States exact facts to look up: fields, parameters, values. |
+| `explanation` | Explains how and why something works. |
+| `runbook` | Says how to operate or recover something. |
+| `architecture` | Explains the structure and the choices behind it. |
+
+## Audiences
+
+| Value | Meaning |
+| --- | --- |
+| `user` | Uses the product. |
+| `developer` | Builds on it or changes it. |
+| `operator` | Runs it in production. |
+| `administrator` | Sets it up for an organization. |
+| `internal` | The team that owns it. |
+
+## Page statuses
+
+| Value | Meaning |
+| --- | --- |
+| `stub` | The page exists and its source is mapped; nothing has been written. |
+| `draft` | Written by an agent; not yet checked against merged code. |
+| `verified` | Checked against the merged code it describes. |
+| `stale` | The code it describes changed after it was last verified. |
+
+## Confidence
+
+| Value | Meaning |
+| --- | --- |
+| `observed` | Read directly from the code. |
+| `inferred` | Concluded from indirect evidence; say what is unknown. |
+
+## Rule statuses
+
+| Value | Meaning |
+| --- | --- |
+| `specified` | A person stated or approved it. Name the Decision. |
+| `observed` | Read from code; no person stated it. |
+| `undefined` | The code makes a choice nobody decided. |
+
+## Entity documentation depth
+
+| Value | Meaning |
+| --- | --- |
+| `stub` | Mapped; no page has content. |
+| `outline` | The overview is written; detail pages are missing or stubs. |
+| `documented` | Every page the organization's depth requires exists and none is a stub or stale. |

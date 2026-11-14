@@ -40,6 +40,16 @@ const resolve = (
   input: Parameters<typeof guidanceResolveInputSchema.parse>[0]
 ) => resolveGuidance(entries, guidanceResolveInputSchema.parse(input))
 describe('published guidance resolution', () => {
+  it('teaches feature boundaries, statement kinds and interfaces', () => {
+    const body = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/progressive-docs'
+    )?.revision.bodyMarkdown
+    expect(body).toContain('## What counts as a feature')
+    expect(body).toContain(
+      '## What it does, the rules it follows, how it is built'
+    )
+    expect(body).toContain('## Interfaces by kind of software')
+  })
   it('offers current session and unit guidance without presence requirements', () => {
     const result = resolve({ harnessKey: 'codex', repoContract: 'current' })
     expect(result.required).toEqual([])
