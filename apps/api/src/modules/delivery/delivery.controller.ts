@@ -79,7 +79,6 @@ import {
   listNoticesQuerySchema,
   markNoticesSeenBodySchema,
   upsertRouteHealthBodySchema,
-  listRouteHealthQueryParamsSchema,
   phaseBriefsQuerySchema,
   workContextQuerySchema,
   orgParamsSchema,
@@ -1514,16 +1513,6 @@ export async function upsertRouteHealth(req: Request, res: Response) {
       body,
       callerPrincipal
     )
-  )
-}
-
-export async function listRouteHealth(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const query = listRouteHealthQueryParamsSchema.parse(req.query)
-  return sendProjectsList(
-    res,
-    await routeHealthService.listRouteHealth(params.organizationId, query),
-    `/v1/organizations/${params.organizationId}/delivery/route-health`
   )
 }
 

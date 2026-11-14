@@ -1,6 +1,7 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
 export * from './route-health.js'
+export * from './machines.js'
 export * from './notices.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'

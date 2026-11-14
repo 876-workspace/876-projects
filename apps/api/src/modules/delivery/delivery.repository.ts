@@ -1728,7 +1728,7 @@ export async function bindExecutionRuntime(params: {
     provider: string
     authority: 'projects' | 'external' | 'observed'
     pid?: number | null
-    hostId?: string | null
+    machineId?: string | null
     taskRef: string | null
     threadRef: string | null
     runRef: string | null
@@ -1758,7 +1758,7 @@ export async function bindExecutionRuntime(params: {
       const existing = await tx.executionRuntimeBinding.findUnique({
         where: { executionId: execution.id },
       })
-      const { pid = null, hostId = null, ...coreBinding } = params.binding
+      const { pid = null, machineId = null, ...coreBinding } = params.binding
       if (existing) {
         if (params.parentExecutionId !== undefined) {
           const {
@@ -1767,7 +1767,8 @@ export async function bindExecutionRuntime(params: {
             exitCode: _exitCode,
             terminationReason: _terminationReason,
             pid: _pid,
-            hostId: _hostId,
+            machineId: _machineId,
+            tenantId: _tenantId,
             heartbeatAt: _heartbeatAt,
             ...immutableBinding
           } = existing
@@ -1776,12 +1777,12 @@ export async function bindExecutionRuntime(params: {
             executionId: execution.id,
           })
           if (!matches) return 'conflict' as const
-          if (pid !== null || hostId !== null) {
+          if (pid !== null || machineId !== null) {
             await tx.executionRuntimeBinding.update({
               where: { executionId: execution.id },
               data: {
                 ...(pid !== null ? { pid } : {}),
-                ...(hostId !== null ? { hostId } : {}),
+                ...(machineId !== null ? { machineId } : {}),
               },
             })
           }
@@ -1797,7 +1798,7 @@ export async function bindExecutionRuntime(params: {
           data: {
             ...coreBinding,
             ...(pid !== null ? { pid } : {}),
-            ...(hostId !== null ? { hostId } : {}),
+            ...(machineId !== null ? { machineId } : {}),
             metadata: params.binding.metadata ?? Prisma.DbNull,
           },
         })
@@ -1807,7 +1808,8 @@ export async function bindExecutionRuntime(params: {
         data: {
           ...coreBinding,
           pid,
-          hostId,
+          machineId,
+          tenantId: params.tenantId,
           metadata: params.binding.metadata ?? Prisma.DbNull,
           executionId: execution.id,
         },
@@ -1849,7 +1851,7 @@ export async function updateProcessRuntime(params: {
   exitCode?: number | null
   terminationReason?: string | null
   pid?: number | null
-  hostId?: string | null
+  machineId?: string | null
   heartbeat?: true
   metadata?: Prisma.InputJsonObject | null
   signal?: string | null
@@ -1931,7 +1933,9 @@ export async function updateProcessRuntime(params: {
         runtimeUpdatedAt,
         heartbeatAt,
         ...(params.pid !== undefined ? { pid: params.pid } : {}),
-        ...(params.hostId !== undefined ? { hostId: params.hostId } : {}),
+        ...(params.machineId !== undefined
+          ? { machineId: params.machineId }
+          : {}),
         ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
         ...(params.terminationReason !== undefined
           ? { terminationReason: params.terminationReason }
@@ -1948,6 +1952,7 @@ export async function updateProcessRuntime(params: {
           data: {
             executionId: execution.id,
             provider: 'local',
+            tenantId: params.tenantId,
             authority: 'observed',
             ...data,
             metadata: mergedMeta ?? Prisma.DbNull,
@@ -3388,6 +3393,7 @@ export async function createManagedDelegation(params: {
       data: {
         executionId: params.execution.id,
         provider: params.runtimeBinding.provider,
+        tenantId: params.tenantId,
         authority: params.runtimeBinding.authority,
         runtimeStatus: params.runtimeBinding.runtimeStatus,
         harness: params.runtimeBinding.harness,

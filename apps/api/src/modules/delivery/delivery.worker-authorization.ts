@@ -299,7 +299,7 @@ async function authorizeGrantedWorkerRequest(
         allowed('execution.delegate')) &&
       input.params?.executionId === grant.executionId
     )
-  if (route === 'GET /delivery/route-health')
+  if (route === 'GET /delivery/fleet')
     return (
       allowed('projects.read') ||
       allowed('run.read') ||
@@ -371,7 +371,7 @@ async function authorizeGrantedWorkerRequest(
       'runtimeStatus',
       'heartbeat',
       'pid',
-      'hostId',
+      'machineId',
     ])
     if (Object.keys(input.body).some((key) => !allowedSelfKeys.has(key)))
       return false

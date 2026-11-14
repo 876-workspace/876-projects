@@ -1,10 +1,11 @@
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { hostname } from 'node:os'
 import { dirname } from 'node:path'
 
 import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
+import { machineId } from './machine.js'
+import { MachineMonitor } from './machine-monitor.js'
 import {
   handleDelegationExit,
   resolveDelegationApi,
@@ -81,9 +82,10 @@ export async function runDaemon(
   if (!(await acquireLock(paths.lock))) return null
   const log = createLogger(paths.log)
   const startedAt = Date.now()
-  const hostId = hostname()
+  const id = await machineId(options.homeDir)
   const stored = options.api ? null : await resolveDaemonApi(options.homeDir)
   const api = options.api ?? (() => stored)
+  const machine = new MachineMonitor(options.homeDir, id, api)
   const journal = new Journal(paths)
   const outbox = new Outbox(
     paths.outbox,
@@ -123,7 +125,8 @@ export async function runDaemon(
   const running = new Engine({
     homeDir: options.homeDir,
     paths,
-    hostId,
+    machineId: id,
+    machine,
     state: await journal.load(),
     journal,
     outbox,
@@ -150,7 +153,9 @@ export async function runDaemon(
   let finish!: () => void
   const commandChannel = startCommandChannel({
     api,
-    hostId,
+    machineId: id,
+    prepare: () => machine.tick(),
+    isDraining: () => machine.isDraining,
     log: (message) => void log(message),
     launchResume: resumeLauncher(async (executionId) => {
       const session = await api()?.session(executionId)
@@ -163,6 +168,7 @@ export async function runDaemon(
   const stop = async () => {
     commandChannel.stop()
     running.stop()
+    await machine.settle()
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await rm(paths.socket, { force: true })
     await rm(paths.lock, { force: true })
@@ -194,6 +200,12 @@ export async function runDaemon(
       return running.launch(params)
     },
     'delegation.start': async (params) => {
+      await machine.tick()
+      if (machine.isDraining)
+        throw new RequestError(
+          'machine-draining',
+          'Machine is draining; new managed launches are refused.'
+        )
       if (!params.executionId)
         throw new RequestError(
           'bad-request',
@@ -245,6 +257,11 @@ export async function runDaemon(
       return { stopping: true }
     },
   })
+  void machine
+    .tick()
+    .catch((error) =>
+      log(error instanceof Error ? error.message : 'Machine enrollment failed.')
+    )
   await running.start()
   await log(`daemon ${options.version} started, pid ${process.pid}`)
   return { stopped, stop }

@@ -8,6 +8,9 @@ import {
   type AgentSession,
   type ExecutionReport,
   type RuntimeCapabilities,
+  type EnrollMachine,
+  type MachineEnrollment,
+  type MachineHeartbeat,
 } from '@876/projects'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -38,6 +41,19 @@ export type BriefScope = {
 
 /** What the daemon needs from Projects. Reads fail open to null. */
 export type DaemonApi = {
+  enrollMachine?(
+    input: EnrollMachine,
+    credential: string | null
+  ): Promise<MachineEnrollment>
+  machineHeartbeat?(
+    machineId: string,
+    credential: string,
+    body: MachineHeartbeat
+  ): Promise<{
+    draining: boolean
+    repositories: { id: string; url: string | null }[]
+  }>
+  drainMachine?(machine: string, draining: boolean): Promise<boolean>
   session(executionId: string): Promise<AgentSession | null>
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
@@ -50,7 +66,7 @@ export type DaemonApi = {
   capturePolicy?(projectId: string): Promise<string | null>
   /** Long-polls the hosted command channel (only when `remoteContinue`). */
   commands?(
-    hostId: string,
+    machineId: string,
     signal: AbortSignal
   ): Promise<DaemonCommand[] | null>
   ackCommand?(commandId: string): Promise<boolean>
@@ -69,6 +85,41 @@ export function createDaemonApi(
 ): DaemonApi {
   const read = () => AbortSignal.timeout(READ_TIMEOUT_MS)
   return {
+    async enrollMachine(input, credential) {
+      const result = await http.post<MachineEnrollment>(
+        '/delivery/machines/enroll',
+        input,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        credential ? { 'x-876-machine-token': credential } : {}
+      )
+      if (result.error)
+        throw new Error(`Machine enrollment: ${result.error.message}`)
+      return result.data
+    },
+    async machineHeartbeat(machineId, credential, body) {
+      const result = await http.post<{
+        draining: boolean
+        repositories: { id: string; url: string | null }[]
+      }>(
+        `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
+        body,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        { 'x-876-machine-token': credential }
+      )
+      if (result.error)
+        throw new Error(`Machine heartbeat: ${result.error.message}`)
+      return result.data
+    },
+    async drainMachine(machine, draining) {
+      const result = await http.post(
+        `/delivery/machines/${encodeURIComponent(machine)}/drain`,
+        { draining },
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (result.error)
+        throw new Error(`Machine drain: ${result.error.message}`)
+      return true
+    },
     async session(executionId) {
       return (await http.session(executionId, read())).data
     },
@@ -99,9 +150,9 @@ export function createDaemonApi(
       )
       return result.data?.transcriptCapture ?? null
     },
-    async commands(hostId, signal) {
+    async commands(machineId, signal) {
       const result = await http.get<{ data: DaemonCommand[] }>(
-        `/delivery/daemon/commands?hostId=${encodeURIComponent(hostId)}`,
+        `/delivery/daemon/commands?machineId=${encodeURIComponent(machineId)}`,
         signal
       )
       return result.data?.data ?? null

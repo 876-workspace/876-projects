@@ -17,6 +17,7 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
+import { fleetSummary } from './fleet.js'
 import { delimitUntrusted } from './coordination-tools.js'
 import {
   withSessionActivity,
@@ -2618,7 +2619,10 @@ export async function handleRunContext(
     parsed.data.run
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(result.data.markdown, { context: result.data })
+  return toolSuccess(
+    `${result.data.markdown}\n${await fleetSummary(client, config.organizationId)}`,
+    { context: result.data }
+  )
 }
 
 export async function handleIssuePlansGet(

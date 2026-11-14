@@ -31,7 +31,8 @@ export type DaemonHttpApi = {
   post<T = unknown>(
     path: string,
     body: object,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    headers?: Record<string, string>
   ): Promise<DaemonHttpResult<T>>
 }
 
@@ -64,9 +65,14 @@ export function createDaemonHttpApi(options: {
     method: 'GET' | 'POST',
     path: string,
     body: object | undefined,
-    signal: AbortSignal | undefined
+    signal: AbortSignal | undefined,
+    additionalHeaders: Record<string, string> = {}
   ): Promise<DaemonHttpResult<T>> {
-    const headers = await options.credential.headersFor('projects')
+    const machineIngestion =
+      method === 'POST' && /^\/delivery\/machines\/[^/]+\/heartbeat$/.test(path)
+    const headers = machineIngestion
+      ? { data: {}, error: null }
+      : await options.credential.headersFor('projects')
     if (headers.error)
       return {
         data: null,
@@ -77,7 +83,13 @@ export function createDaemonHttpApi(options: {
         baseUrl: options.baseUrl,
         fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
       },
-      { method, path: `${root}${path}`, body, headers: headers.data, signal }
+      {
+        method,
+        path: `${root}${path}`,
+        body,
+        headers: { ...headers.data, ...additionalHeaders },
+        signal,
+      }
     )
     if (response.networkError) return { data: null, error: OFFLINE }
     const payload = response.payload as {
@@ -120,6 +132,7 @@ export function createDaemonHttpApi(options: {
         signal
       ),
     get: (path, signal) => send('GET', path, undefined, signal),
-    post: (path, body, signal) => send('POST', path, body, signal),
+    post: (path, body, signal, headers) =>
+      send('POST', path, body, signal, headers),
   }
 }

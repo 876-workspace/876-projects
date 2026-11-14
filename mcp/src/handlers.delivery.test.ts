@@ -580,7 +580,9 @@ describe('delivery handlers', () => {
       run: 'imprun_1',
     })
     expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
-    expect(textOf(result)).toBe('# CONSOLE-12 run 1 — First run')
+    expect(textOf(result)).toBe(
+      '# CONSOLE-12 run 1 — First run\nMachines: unavailable'
+    )
   })
 
   it('run_handoff returns the handoff markdown', async () => {

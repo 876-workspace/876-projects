@@ -1,8 +1,35 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { DAEMON_ENDPOINTS } from './http-api.js'
+import { createDaemonHttpApi, DAEMON_ENDPOINTS } from './http-api.js'
 
 describe('DAEMON_ENDPOINTS', () => {
+  it('authenticates machine ingestion solely with its scoped credential', async () => {
+    const headersFor = vi.fn().mockResolvedValue({
+      data: { 'x-876-service-token': 'synthetic-service' },
+      error: null,
+    })
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json({
+        data: { draining: false, repositories: [] },
+        error: null,
+      })
+    )
+    const http = createDaemonHttpApi({
+      baseUrl: 'http://localhost:4030',
+      organizationId: 'org_test',
+      credential: { headersFor },
+      fetch,
+    })
+    await http.post('/delivery/machines/machine/heartbeat', {}, undefined, {
+      'x-876-machine-token': 'synthetic-machine',
+    })
+    expect(headersFor).not.toHaveBeenCalled()
+    const headers = new Headers(fetch.mock.calls[0]![1].headers)
+    expect(headers.get('x-876-machine-token')).toBe('synthetic-machine')
+    expect(headers.has('x-876-service-token')).toBe(false)
+    await http.post('/delivery/machines/enroll', {})
+    expect(headersFor).toHaveBeenCalledWith('projects')
+  })
   it('constructs correct changes endpoint with encoded executionId', () => {
     expect(DAEMON_ENDPOINTS.changes('agex_123')).toBe(
       '/delivery/executions/agex_123/changes'

@@ -5071,7 +5071,7 @@ export type DelegationRuntimeBindingInput = {
   provider: string
   authority: 'projects' | 'external' | 'observed'
   pid?: number | null
-  hostId?: string | null
+  machineId?: string | null
   taskRef?: string | null
   threadRef?: string | null
   runRef?: string | null
@@ -5092,7 +5092,7 @@ export type DelegationRuntimeUpdateInput = {
   endDetail?: string | null
   terminationReason?: string | null
   pid?: number | null
-  hostId?: string | null
+  machineId?: string | null
   heartbeat?: true
   metadata?: Record<string, unknown> | null
   scopeViolations?: string[]
@@ -6080,7 +6080,7 @@ export const recordUsageResultSchema = z.object({
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
 
 export const limitSnapshotInputSchema = z.strictObject({
-  hostId: z.string().min(1).max(200),
+  machineId: z.string().min(1).max(200),
   harnessKey: z.string().min(1).max(100),
   accountRef: z.string().regex(/^[0-9a-f]{64}$/),
   windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),

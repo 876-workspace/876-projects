@@ -10,6 +10,7 @@ import {
   type MarkNoticesSeenInput,
 } from '../notices.js'
 import { request } from '../request.js'
+import { createFleetResource, createMachinesResource } from './machines.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
 import type { HumanRunFinalizationInput } from '../types.js'
@@ -73,9 +74,7 @@ import {
   type CreateDelegationInput,
   type ListDelegationsQuery,
   agentRouteHealthSchema,
-  agentRouteHealthListSchema,
   type UpsertRouteHealthInput,
-  type ListRouteHealthQuery,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
   agentArtifactCaptureInitResultSchema,
@@ -1832,6 +1831,8 @@ export function createDeliveryResource(
         )
       },
     },
+    fleet: createFleetResource(runtime, base),
+    machines: createMachinesResource(runtime, base),
     routeHealth: {
       upsert(
         organizationId: string,
@@ -1847,32 +1848,6 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           agentRouteHealthSchema
-        )
-      },
-      list(
-        organizationId: string,
-        query: ListRouteHealthQuery & RequestOptions = {}
-      ) {
-        const { signal, ...rest } = query
-        const active =
-          rest.active === undefined
-            ? true
-            : rest.active === true ||
-              rest.active === '1' ||
-              rest.active === 'true'
-        const harness = rest.harness
-        return request(
-          runtime,
-          {
-            method: 'GET',
-            path: `${base(organizationId)}/route-health`,
-            query: {
-              active: active ? '1' : '0',
-              ...(harness ? { harness } : {}),
-            },
-            signal,
-          },
-          agentRouteHealthListSchema
         )
       },
     },

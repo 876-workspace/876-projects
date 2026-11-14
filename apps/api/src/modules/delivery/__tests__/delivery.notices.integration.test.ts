@@ -156,6 +156,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       await prisma.executionRuntimeBinding.create({
         data: {
+          tenantId,
           executionId: childExecutionId,
           provider: 'local',
           authority: 'observed',

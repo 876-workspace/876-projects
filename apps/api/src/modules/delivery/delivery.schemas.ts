@@ -241,7 +241,7 @@ export const bindDelegationRuntimeBodySchema = z.strictObject({
   provider: z.string().trim().min(1).max(120),
   authority: z.enum(RUNTIME_AUTHORITIES),
   pid: z.number().int().positive().nullable().optional(),
-  hostId: z.string().trim().min(1).max(200).nullable().optional(),
+  machineId: z.string().trim().min(1).max(200).nullable().optional(),
   taskRef: z.string().nullable().optional(),
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
@@ -265,7 +265,7 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   endDetail: z.string().trim().min(1).max(300).nullable().optional(),
   terminationReason: z.string().max(1000).nullable().optional(),
   pid: z.number().int().positive().nullable().optional(),
-  hostId: z.string().trim().min(1).max(200).nullable().optional(),
+  machineId: z.string().trim().min(1).max(200).nullable().optional(),
   heartbeat: z.literal(true).optional(),
   metadata: z.record(z.string(), z.json()).nullable().optional(),
   scopeViolations: z
@@ -1048,7 +1048,7 @@ export type VerifyDelegationTokenBody = z.infer<
   typeof verifyDelegationTokenBodySchema
 >
 export const attachExecutionBodySchema = z.strictObject({
-  hostIdentity: z.string().min(1).max(500).optional(),
+  machineId: z.string().min(1).max(500).optional(),
   delegationToken: z.string().trim().min(1),
   nativeSessionId: z.string().trim().min(1).max(300),
   harnessKey: z.string().trim().min(1).max(100),

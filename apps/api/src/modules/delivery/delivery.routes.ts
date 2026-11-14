@@ -7,10 +7,25 @@ import {
 } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './delivery.controller.js'
+import * as machines from './delivery.machine-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
+  const machineOperator = [requireInternalKey, requireModules('delivery')]
+  router.post('/delivery/machines/enroll', machineOperator, machines.enroll)
+  router.post('/delivery/machines/:machineId/heartbeat', machines.heartbeat)
+  router.post(
+    '/delivery/machines/:machineId/drain',
+    machineOperator,
+    machines.drain
+  )
+  router.post(
+    '/delivery/machines/:machineId/revoke',
+    machineOperator,
+    machines.revoke
+  )
+  router.get('/delivery/fleet', machineOperator, machines.fleet)
   router.post(
     '/delivery/runs/:runId/workflow',
     [requireInternalKey, requireModules('delivery')],
@@ -503,11 +518,6 @@ export function createDeliveryRouter(): Router {
     '/delivery/route-health',
     [requireInternalKey, requireModules('delivery')],
     controller.upsertRouteHealth
-  )
-  router.get(
-    '/delivery/route-health',
-    [requireInternalKey, requireModules('delivery')],
-    controller.listRouteHealth
   )
   router.get(
     '/delivery/access-requests/:requestId',

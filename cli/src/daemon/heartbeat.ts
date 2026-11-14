@@ -11,7 +11,8 @@ export async function queueHeartbeats(
   entries: Iterable<Entry>,
   outbox: Outbox,
   onUsageTick: (entry: Entry) => void,
-  tick: number
+  tick: number,
+  machineHeartbeat?: () => Promise<void>
 ): Promise<void> {
   const isUsageTick = tick % USAGE_EVERY_TICKS === 0
   for (const entry of entries)
@@ -24,4 +25,5 @@ export async function queueHeartbeats(
       )
       if (isUsageTick) onUsageTick(entry)
     }
+  await machineHeartbeat?.()
 }

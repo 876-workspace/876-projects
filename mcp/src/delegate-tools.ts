@@ -18,6 +18,7 @@ import {
 import { getRequestSession } from './agent-session-tools.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { fleetSummary } from './fleet.js'
 
 const annotations = {
   readOnlyHint: false,
@@ -470,7 +471,10 @@ export function registerDelegateTools(
           status: 'queued',
           summary,
         }
-        return toolSuccess(summary, resultStatus)
+        return toolSuccess(
+          `${summary}\n${await fleetSummary(client, config.organizationId)}`,
+          resultStatus
+        )
       }
 
       let startResult
@@ -522,7 +526,10 @@ export function registerDelegateTools(
           })) ?? currentStatus
       }
 
-      return toolSuccess(currentStatus.summary ?? summary, currentStatus)
+      return toolSuccess(
+        `${currentStatus.summary ?? summary}\n${await fleetSummary(client, config.organizationId)}`,
+        currentStatus
+      )
     })
   )
 

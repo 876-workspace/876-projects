@@ -50,6 +50,7 @@ import {
 import { commandGuidance } from './guidance-archive.js'
 import { recordCommitCommand } from './commits.js'
 import { plansExportCommand, plansImportCommand } from './plans.js'
+import { commandFleet } from './daemon/fleet-command.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -332,7 +333,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|wait|children|cancel|profiles|delegate|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -812,6 +813,12 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  if (group === 'fleet')
+    return commandFleet(
+      env.homeDir,
+      out,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
   if (group && INTEGRATION_COMMANDS.includes(group))
     return runIntegrationCommand(
       group,

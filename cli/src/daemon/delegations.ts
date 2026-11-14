@@ -446,8 +446,8 @@ export async function startDelegation(
   }
 
   const suspendedRoutes = (
-    await projects.delivery.routeHealth.list(organizationId, { active: true })
-  ).data?.data
+    await projects.delivery.fleet.retrieve(organizationId)
+  ).data?.suspendedRoutes
   const preflightOptions: RunPreflightOptions = {
     profile,
     profileName,

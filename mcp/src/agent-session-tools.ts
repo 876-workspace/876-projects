@@ -13,6 +13,7 @@ import { unfinishedChildren } from '@876/projects/contracts'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { fleetSummary } from './fleet.js'
 import { lenientSchema } from './lenient.js'
 import { requireWriteCapability } from './authorization.js'
 import { homedir } from 'node:os'
@@ -294,7 +295,7 @@ export function registerAgentSessionTools(
                 a.role ?? bound.data.identity?.role ?? undefined
               )
               return toolSuccess(
-                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.${guidance}`,
+                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.${guidance}\n${await fleetSummary(client, org)}`,
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
@@ -362,6 +363,7 @@ export function registerAgentSessionTools(
                 `run: ${session.runId}`,
                 `issue: ${session.issueKey ?? session.issueId}`,
                 url,
+                await fleetSummary(client, org),
                 a.parent
                   ? brief
                   : 'To give another agent work, use delegate or launch it with the Brief id in its prompt.',

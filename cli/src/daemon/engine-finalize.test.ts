@@ -42,7 +42,7 @@ function createDummyEngine(options: {
       log: '/tmp/test/daemon.log',
       runs: '/tmp/test/runs',
     },
-    hostId: 'host_test',
+    machineId: 'host_test',
     state: emptyState(),
     journal,
     outbox,

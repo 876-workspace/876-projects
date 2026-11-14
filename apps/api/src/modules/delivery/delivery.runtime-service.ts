@@ -100,7 +100,7 @@ export async function bindDelegationRuntime(
       provider: input.provider,
       authority: input.authority,
       ...(input.pid !== undefined ? { pid: input.pid } : {}),
-      ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
+      ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
       taskRef: input.taskRef ?? null,
       threadRef: input.threadRef ?? null,
       runRef: input.runRef ?? null,
@@ -202,7 +202,7 @@ export async function updateDelegationRuntime(
     ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
     ...(terminationReason !== undefined ? { terminationReason } : {}),
     ...(input.pid !== undefined ? { pid: input.pid } : {}),
-    ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
+    ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
     ...(input.heartbeat !== undefined ? { heartbeat: input.heartbeat } : {}),
     ...(input.metadata !== undefined
       ? {
