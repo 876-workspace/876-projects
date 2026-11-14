@@ -12,6 +12,7 @@ import {
   DELEGATION_RULE_KEYS,
   delegationRulesFromPreferences,
 } from '@876/projects/delegation-policy'
+import type { EndClass } from '@876/projects/agent-end-reason'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { resolveForProject } from '../preferences/index.js'
@@ -211,7 +212,9 @@ export async function produceChildExitedNotice(params: {
     runtimeBinding?: { harness?: string | null; model?: string | null } | null
     brief?: { key: string } | null
   }
-  status: 'exited' | 'startup_failed' | 'cancelled'
+  status: 'exited' | 'startup_failed' | 'cancelled' | 'lost'
+  endClass?: EndClass
+  quotaResetAt?: number | null
   causeText?: string | null
   fixText?: string | null
   reasonText?: string | null
@@ -245,6 +248,19 @@ export async function produceChildExitedNotice(params: {
   } else if (params.status === 'cancelled') {
     const reason = params.reasonText || params.causeText || 'cancelled'
     text = `was stopped (${reason}).`
+  } else if (params.status === 'lost') {
+    const reason = params.reasonText || params.causeText || 'process gone'
+    text = `was lost: ${reason}. No exit status was seen. Inspect the working tree before re-delegating.`
+  } else if (params.endClass === 'quota') {
+    const limit = params.reasonText ? ` ("${params.reasonText}")` : ''
+    const reset = formatResetTime(params.quotaResetAt)
+    text = `hit its usage limit${limit}. ${reset ? `Resets ${reset}.` : 'Reset time unknown.'} Its route is suspended until then; re-delegate on another account or wait.`
+  } else if (params.endClass === 'oom') {
+    text =
+      'was killed by the kernel for running out of memory. Nothing was finished. Retry when this machine has capacity, or use another machine.'
+  } else if (params.endClass === 'killed') {
+    const reason = params.reasonText || 'by a signal'
+    text = `was killed (${reason}). Recovery report ${params.report?.id ?? 'pending'}. Inspect the working tree before re-delegating.`
   } else {
     // exited
     if (params.report && params.report.status === 'final') {
@@ -272,11 +288,65 @@ export async function produceChildExitedNotice(params: {
     payload: {
       childExecutionId: params.execution.id,
       status: params.status,
+      endClass: params.endClass ?? null,
+      quotaResetAt: params.quotaResetAt ?? null,
       causeText: params.causeText ?? null,
       reportId: params.report?.id ?? null,
     },
     dedupeKey: `terminal:${params.execution.id}`,
     createdAt,
+  })
+}
+
+export const REPORT_STABLE_SECONDS = 60
+
+export async function produceChildReportReadyNotice(params: {
+  tenantId: string
+  execution: {
+    id: string
+    parentExecutionId: string | null
+    taskId: string | null
+    briefId?: string | null
+    harnessKey?: string | null
+    modelKey?: string | null
+    canonicalModelKey?: string | null
+    runtimeBinding?: { harness?: string | null; model?: string | null } | null
+    brief?: { key: string } | null
+  }
+  path: string
+  exited: boolean
+  timestamp?: bigint
+}): Promise<repository.ExecutionNoticeRow | null> {
+  const parentExecutionId = params.execution.parentExecutionId
+  if (!parentExecutionId) return null
+  const subject = buildChildSubject({
+    harness:
+      params.execution.runtimeBinding?.harness ?? params.execution.harnessKey,
+    model:
+      params.execution.runtimeBinding?.model ??
+      params.execution.modelKey ??
+      params.execution.canonicalModelKey,
+    briefKey: params.execution.brief?.key ?? params.execution.briefId,
+    taskId: params.execution.taskId,
+    executionId: params.execution.id,
+  })
+  const why = params.exited
+    ? 'The process has exited.'
+    : `It has not changed for ${REPORT_STABLE_SECONDS} s and no child processes are running.`
+  return repository.createExecutionNotice({
+    id: generateId('executionNotice'),
+    tenantId: params.tenantId,
+    recipientExecutionId: parentExecutionId,
+    subjectExecutionId: params.execution.id,
+    kind: 'child.report-ready',
+    summary: `${subject}: report ready at ${params.path}. ${why}`.slice(0, 300),
+    payload: {
+      childExecutionId: params.execution.id,
+      path: params.path,
+      exited: params.exited,
+    },
+    dedupeKey: `report-ready:${params.execution.id}`,
+    createdAt: params.timestamp ?? toDbUnixSeconds(nowUnixSeconds()),
   })
 }
 

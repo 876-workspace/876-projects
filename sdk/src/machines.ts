@@ -76,6 +76,44 @@ export const machineInventoriesSchema = z
   })
   .strict()
 
+export const OBSERVED_HARNESSES = [
+  'claude',
+  'codex',
+  'agy',
+  'opencode',
+  'cline',
+  'gemini',
+  'aider',
+] as const
+
+export const observedProcessSchema = z
+  .object({
+    pid: z.number().int().positive(),
+    /** The kernel's process start tick, so a reused pid is a different process. */
+    startTime: z.string().min(1).max(40),
+    harness: z.string().min(1).max(40),
+    /** Executable names of the parent chain, nearest parent first. */
+    parents: z
+      .array(
+        z
+          .object({
+            pid: z.number().int().positive(),
+            name: z.string().max(100),
+          })
+          .strict()
+      )
+      .max(8),
+    cwd: z.string().max(2000).nullable(),
+    cpuPercent: z.number().min(0).max(100000).nullable(),
+    rssBytes: bytes.nullable(),
+    /** Config directory of the account the process runs under; Linux only. */
+    account: z.string().max(500).nullable(),
+    executionId: z.string().max(200).nullable(),
+    protected: z.boolean(),
+    protectedReason: z.string().max(200).nullable(),
+  })
+  .strict()
+
 export const enrollMachineSchema = z
   .object({
     machineId: z.string().min(1).max(200),
@@ -90,8 +128,25 @@ export const machineHeartbeatSchema = z
     snapshot: machineSnapshotSchema.optional(),
     facts: machineFactsSchema.optional(),
     inventories: machineInventoriesSchema.optional(),
+    /** The full set of observed harness processes, sent when it changes. */
+    processes: z.array(observedProcessSchema).max(500).optional(),
   })
   .strict()
+export const fleetAgentSchema = z.object({
+  provenance: z.enum(['managed', 'reported', 'observed']),
+  harness: z.string().nullable(),
+  /** The raw account instance id (a config directory) until accounts are modelled. */
+  account: z.string().nullable(),
+  model: z.string().nullable(),
+  runId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  pid: z.number().int().nullable(),
+  state: z.string(),
+  linked: z.boolean(),
+  protected: z.boolean(),
+  startedAt: z.number().nullable(),
+  cwd: z.string().nullable(),
+})
 export const machineSchema = z.object({
   object: z.literal('machine'),
   id: z.string(),
@@ -105,6 +160,7 @@ export const machineSchema = z.object({
   facts: machineFactsSchema.nullable().optional(),
   inventories: machineInventoriesSchema.nullable().optional(),
   learnedLimits: z.array(z.string()),
+  agents: z.array(fleetAgentSchema),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
@@ -117,6 +173,8 @@ export const machineEnrollmentSchema = z.object({
 })
 export type MachineFacts = z.infer<typeof machineFactsSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
+export type ObservedProcess = z.infer<typeof observedProcessSchema>
+export type FleetAgent = z.infer<typeof fleetAgentSchema>
 export type MachineInventories = z.infer<typeof machineInventoriesSchema>
 export type EnrollMachine = z.input<typeof enrollMachineSchema>
 export type MachineHeartbeat = z.infer<typeof machineHeartbeatSchema>
@@ -141,4 +199,27 @@ export function machineSummary(machine: Machine): string {
 
 export function machinesSummary(fleet: FleetStatus): string {
   return `Machines: ${fleet.machines.map(machineSummary).join('; ') || 'none enrolled'}`
+}
+
+const age = (seconds: number) =>
+  seconds < 3600
+    ? `${Math.max(1, Math.round(seconds / 60))}m`
+    : seconds < 86400
+      ? `${Math.round(seconds / 3600)}h`
+      : `${Math.round(seconds / 86400)}d`
+
+/** One line per agent: harness, account, model, Run, state, provenance and age. */
+export function agentLine(agent: FleetAgent, nowSeconds: number): string {
+  const parts = [
+    agent.harness ?? 'unknown harness',
+    agent.account ?? 'unknown account',
+    agent.model ?? 'unknown model',
+    agent.runId ? `run ${agent.runId}` : 'no run',
+    agent.state,
+    agent.provenance,
+    agent.startedAt === null
+      ? 'age unknown'
+      : age(nowSeconds - agent.startedAt),
+  ]
+  return `  ${parts.join(' · ')}${agent.protected ? ' · protected' : ''}${agent.pid === null ? '' : ` · pid ${agent.pid}`}`
 }

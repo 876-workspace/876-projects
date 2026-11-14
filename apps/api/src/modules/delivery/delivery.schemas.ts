@@ -7,7 +7,7 @@ import {
   listRouteHealthQuerySchema,
   decisionAlternativesSchema,
 } from '@876/projects/contracts'
-import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
+import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
@@ -263,8 +263,19 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   signal: z.string().trim().min(1).max(64).nullable().optional(),
   endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
   endDetail: z.string().trim().min(1).max(300).nullable().optional(),
+  endClass: z.enum(END_CLASSES).optional(),
+  quotaResetAt: z.number().int().positive().nullable().optional(),
+  reportReady: z
+    .strictObject({
+      path: z.string().trim().min(1).max(500),
+      exited: z.boolean(),
+    })
+    .optional(),
   terminationReason: z.string().max(1000).nullable().optional(),
   pid: z.number().int().positive().nullable().optional(),
+  pidStartTime: z.string().trim().min(1).max(40).nullable().optional(),
+  account: z.string().trim().min(1).max(500).nullable().optional(),
+  model: z.string().trim().min(1).max(200).nullable().optional(),
   machineId: z.string().trim().min(1).max(200).nullable().optional(),
   heartbeat: z.literal(true).optional(),
   metadata: z.record(z.string(), z.json()).nullable().optional(),

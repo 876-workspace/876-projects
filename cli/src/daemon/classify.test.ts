@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { classifyExit, type ExitFacts } from './classify.js'
+import { classifyExit, kernelOomKilled, type ExitFacts } from './classify.js'
 
 const facts = (change: Partial<ExitFacts>): ExitFacts => ({
   exitCode: 0,
@@ -58,6 +58,8 @@ describe('classifyExit', () => {
       runtimeStatus: 'exited',
       endReason: 'max-runtime',
       endDetail: 'killed by maxRuntimeMs after 500 ms',
+      endClass: 'killed',
+      quota: null,
     })
   })
 
@@ -89,5 +91,142 @@ describe('classifyExit', () => {
     expect(
       classifyExit(facts({ connected: false, managed: false })).runtimeStatus
     ).toBe('exited')
+  })
+
+  describe('end classes', () => {
+    it('ok: a clean exit', () => {
+      expect(classifyExit(facts({ exitCode: 0 }))).toMatchObject({
+        endClass: 'ok',
+        quota: null,
+      })
+    })
+
+    it('ok: a filed completed report wins over a teardown signal', () => {
+      expect(
+        classifyExit(
+          facts({
+            exitCode: null,
+            signal: 'SIGTERM',
+            reportResult: 'completed',
+          })
+        )
+      ).toMatchObject({ endClass: 'ok', endReason: 'completed' })
+    })
+
+    it('error: a non-zero exit with no other evidence', () => {
+      expect(
+        classifyExit(facts({ exitCode: 2, outputTail: 'boom' }))
+      ).toMatchObject({ endClass: 'error', endReason: 'crashed' })
+    })
+
+    it('killed: the process died of a signal', () => {
+      expect(
+        classifyExit(facts({ exitCode: null, signal: 'SIGKILL' }))
+      ).toMatchObject({ endClass: 'killed' })
+      expect(
+        classifyExit(facts({ cause: 'cancelled', detail: 'wrong Brief' }))
+      ).toMatchObject({ endClass: 'killed' })
+    })
+
+    it('quota: limit text and reset time come from the log tail', () => {
+      const now = 1_800_000_000
+      expect(
+        classifyExit(
+          facts({
+            exitCode: 1,
+            now,
+            outputTail:
+              'working...\nClaude AI usage limit reached. Resets in 2h30m',
+          })
+        )
+      ).toMatchObject({
+        endClass: 'quota',
+        endReason: 'usage-limit',
+        quota: {
+          limitText: 'usage limit reached. Resets in 2h30m',
+          resetAt: now + 9000,
+        },
+      })
+    })
+
+    it('quota: RESOURCE_EXHAUSTED counts, with no reset time when none is printed', () => {
+      expect(
+        classifyExit(
+          facts({
+            exitCode: 1,
+            outputTail: 'Error: RESOURCE_EXHAUSTED: quota exceeded for model',
+          })
+        )
+      ).toMatchObject({
+        endClass: 'quota',
+        quota: { resetAt: null },
+      })
+    })
+
+    it('oom: a SIGKILL the kernel log attributes to the process', () => {
+      expect(
+        classifyExit(
+          facts({ exitCode: null, signal: 'SIGKILL', oomKilled: true })
+        )
+      ).toMatchObject({
+        endClass: 'oom',
+        endReason: 'oom',
+        outcome: 'failed',
+      })
+    })
+
+    it('oom: needs the kill signal; a plain SIGKILL stays killed', () => {
+      expect(
+        classifyExit(facts({ exitCode: 1, signal: null, oomKilled: true }))
+          .endClass
+      ).toBe('error')
+      expect(
+        classifyExit(facts({ exitCode: null, signal: 'SIGKILL' })).endClass
+      ).toBe('killed')
+    })
+
+    it('lost: the process is gone and no exit was seen', () => {
+      expect(
+        classifyExit(facts({ cause: 'lost', detail: 'machine restarted' }))
+      ).toMatchObject({
+        endClass: 'lost',
+        runtimeStatus: 'lost',
+        endDetail: 'machine restarted',
+      })
+    })
+  })
+
+  describe('kernelOomKilled', () => {
+    const log = (text: string) => async () => text
+    it('matches the kernel kill lines for this pid only', async () => {
+      const killed =
+        'Out of memory: Killed process 4242 (claude) total-vm:1kB\n'
+      expect(await kernelOomKilled(4242, 0, log(killed))).toBe(true)
+      expect(await kernelOomKilled(424, 0, log(killed))).toBe(false)
+      expect(
+        await kernelOomKilled(
+          7,
+          0,
+          log('oom-kill:constraint=CONSTRAINT_NONE,task=node,pid=7,uid=0')
+        )
+      ).toBe(true)
+    })
+
+    it('asks the log only for lines since the process started', async () => {
+      let since = 0
+      await kernelOomKilled(1, 5_000_000, async (seconds) => {
+        since = seconds
+        return ''
+      })
+      expect(since).toBe(5000)
+    })
+
+    it('is false when the kernel log cannot be read', async () => {
+      expect(
+        await kernelOomKilled(1, 0, async () => {
+          throw new Error('Operation not permitted')
+        })
+      ).toBe(false)
+    })
   })
 })

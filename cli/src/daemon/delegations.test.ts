@@ -37,6 +37,7 @@ const PROBES = {
   listModels: async () => ['gpt-5.4', 'gpt-5.1'],
 }
 
+const delivered: Array<{ kind: string; body: Record<string, unknown> }> = []
 const daemonApi = {
   session: async () =>
     ({
@@ -50,7 +51,10 @@ const daemonApi = {
     }) as unknown as AgentSession,
   reports: async () => [],
   briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
-  deliver: async () => ({ ok: true as const }),
+  deliver: async (op) => {
+    delivered.push({ kind: op.kind, body: op.body as Record<string, unknown> })
+    return { ok: true as const }
+  },
 } satisfies DaemonApi
 
 const ok = <T>(data: T) => ({ data, error: null })
@@ -328,6 +332,8 @@ console.log('ran ' + args.join(' '))
   afterEach(async () => {
     for (const daemon of daemons) await daemon.stop()
     daemons = []
+    // Finalization journals its last event after the daemon stops.
+    await new Promise((resolve) => setTimeout(resolve, 300))
     await rm(home, { recursive: true, force: true })
     await rm(work, { recursive: true, force: true })
   })
@@ -379,6 +385,21 @@ console.log('ran ' + args.join(' '))
     expect(fake.upserts[0]!.resetAt as number).toBeGreaterThan(
       Math.floor(Date.now() / 1000) + 160 * 3600
     )
+    // The binding records what was launched, and the end is classified as quota.
+    await waitFor(() => delivered.some((op) => op.body.endClass === 'quota'))
+    expect(
+      delivered.find((op) => op.body.runtimeStatus === 'starting')?.body
+    ).toMatchObject({
+      model: 'gpt-5.4',
+      pidStartTime: expect.any(String),
+      account: expect.any(String),
+    })
+    expect(
+      delivered.find((op) => op.body.endClass === 'quota')?.body
+    ).toMatchObject({
+      endReason: 'usage-limit',
+      quotaResetAt: expect.any(Number),
+    })
     expect(fake.created).toEqual([
       {
         parentExecutionId: 'exec_parent',
@@ -571,6 +592,45 @@ console.log('ran ' + args.join(' '))
     ])
     const { processes } = await client.call('status', {})
     expect(processes).toHaveLength(0)
+  })
+
+  it('fails a launch for a signed-out account and leaves no Execution running', async () => {
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        signed: {
+          harness: 'codex',
+          model: 'gpt-5.1',
+          account: 'codex-b',
+          authCheck: ['codex', 'login', 'status'],
+        },
+      },
+    })
+    const fake = fakeApi([{ ...initial, rawProfile: 'signed' }])
+    const client = await startDaemon(fake, {
+      ...PROBES,
+      runAuthCheck: async () => ({ ok: false, detail: 'Not logged in' }),
+    })
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'auth-required',
+      error: expect.stringMatching(/^auth: codex-b on .+ is signed out$/),
+    })
+    expect(fake.runtimeUpdates).toEqual([
+      {
+        id: 'exec_initial',
+        body: expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endReason: 'auth',
+        }),
+      },
+    ])
+    expect((await client.call('status', {})).processes).toHaveLength(0)
   })
 
   it('adds the ask note and strips disallowed trigger words with warnings', async () => {

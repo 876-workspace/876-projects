@@ -22,6 +22,7 @@ const machine = (
   sampledAt: 1000,
   lastHeartbeatAt: 1000,
   learnedLimits: [],
+  agents: [],
   snapshot: {
     sampledAt: 1000,
     cpuUtilization: 0.1,
@@ -55,6 +56,54 @@ describe('fleet status', () => {
     expect(formatFleet(fixture)).toBe(expected)
     expect(machinesSummary(fixture)).toBe(
       'Machines: hz-main 2.1/7.6 GB free, pressure low; hz-agents 2.9/3.7 GB free, draining'
+    )
+  })
+  it('lists managed and observed agents under their machine', () => {
+    const withAgents: FleetStatus = {
+      ...fixture,
+      machines: [
+        {
+          ...fixture.machines[1]!,
+          agents: [
+            {
+              provenance: 'managed',
+              harness: 'claude',
+              account: '~/.claude-account2',
+              model: 'claude-sonnet-5-5',
+              runId: 'run_1',
+              executionId: 'exe_1',
+              pid: 4242,
+              state: 'running',
+              linked: true,
+              protected: false,
+              startedAt: 1000,
+              cwd: null,
+            },
+            {
+              provenance: 'observed',
+              harness: 'opencode',
+              account: null,
+              model: null,
+              runId: null,
+              executionId: null,
+              pid: 99,
+              state: 'unlinked',
+              linked: false,
+              protected: true,
+              startedAt: null,
+              cwd: '/root',
+            },
+          ],
+        },
+      ],
+    }
+    expect(formatFleet(withAgents, false, 1000 + 7200)).toBe(
+      [
+        'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
+        '  claude · ~/.claude-account2 · claude-sonnet-5-5 · run run_1 · running · managed · 2h · pid 4242',
+        '  opencode · unknown account · unknown model · no run · unlinked · observed · age unknown · protected · pid 99',
+        'Suspended routes: none.',
+      ].join('\n')
     )
   })
   it('replaces the route health tool and requests machine details on demand', async () => {

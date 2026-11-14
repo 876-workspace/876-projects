@@ -6,6 +6,9 @@ const { repository, service } = vi.hoisted(() => ({
     bindExecutionRuntime: vi.fn(),
     updateExternalRuntime: vi.fn(),
     updateProcessRuntime: vi.fn(),
+    retrieveExecutionWithContext: vi.fn(),
+    retrieveLatestReport: vi.fn(),
+    createExecutionNotice: vi.fn(),
   },
   service: { resolveEnabledTenant: vi.fn() },
 }))
@@ -169,5 +172,137 @@ describe('runtime binding', () => {
         }),
       })
     )
+  })
+})
+
+describe('supervised launch updates', () => {
+  const context = {
+    id: 'child',
+    runId: 'run',
+    parentExecutionId: 'parent',
+    taskId: 'task_1',
+    briefId: 'brf_1',
+    brief: { key: 'P3' },
+    runtimeBinding: { harness: 'claude', model: 'claude-sonnet-5-5' },
+  }
+  beforeEach(() => {
+    vi.clearAllMocks()
+    service.resolveEnabledTenant.mockResolvedValue({
+      data: { id: 'tenant' },
+      error: null,
+    })
+    repository.retrieveExecution.mockResolvedValue(context)
+    repository.retrieveExecutionWithContext.mockResolvedValue(context)
+    repository.retrieveLatestReport.mockResolvedValue(null)
+    repository.updateProcessRuntime.mockResolvedValue({
+      kind: 'updated',
+      runtimeStatus: 'running',
+    })
+  })
+  const notices = () =>
+    repository.createExecutionNotice.mock.calls.map(([notice]) => notice)
+
+  it('records the process start time, account and model on the binding', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'starting',
+      pid: 4242,
+      pidStartTime: '123456',
+      account: '~/.claude-account2',
+      model: 'claude-sonnet-5-5',
+      machineId: 'machine_1',
+    })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pid: 4242,
+        pidStartTime: '123456',
+        account: '~/.claude-account2',
+        model: 'claude-sonnet-5-5',
+        machineId: 'machine_1',
+      })
+    )
+  })
+
+  it('tells the parent a quota stop, with the limit text and reset time', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited',
+      endClass: 'quota',
+      endReason: 'usage-limit',
+      endDetail: 'usage limit reached. Resets in 2h',
+      quotaResetAt: 1_800_000_000,
+    })
+    expect(notices()).toEqual([
+      expect.objectContaining({
+        kind: 'child.exited',
+        recipientExecutionId: 'parent',
+        summary:
+          'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): hit its usage limit ("usage limit reached. Resets in 2h"). Resets 08:00 UTC. Its route is suspended until then; re-delegate on another account or wait.',
+      }),
+    ])
+  })
+
+  it('tells the parent a process was lost when the daemon reports lost', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'lost',
+      endClass: 'lost',
+      endReason: 'lost',
+      endDetail: 'machine restarted',
+    })
+    expect(notices()).toEqual([
+      expect.objectContaining({
+        kind: 'child.exited',
+        summary:
+          'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): was lost: machine restarted. No exit status was seen. Inspect the working tree before re-delegating.',
+      }),
+    ])
+  })
+
+  it('raises report-ready as its own notice, once per execution', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      reportReady: { path: '/work/report.md', exited: false },
+    })
+    expect(notices()).toEqual([
+      expect.objectContaining({
+        kind: 'child.report-ready',
+        recipientExecutionId: 'parent',
+        dedupeKey: 'report-ready:child',
+        summary:
+          'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): report ready at /work/report.md. It has not changed for 60 s and no child processes are running.',
+        payload: expect.objectContaining({ exited: false }),
+      }),
+    ])
+  })
+
+  it('says report-ready alongside the exit when the process ended', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited',
+      endClass: 'ok',
+      reportReady: { path: '/work/report.md', exited: true },
+    })
+    expect(notices().map((notice) => notice.kind)).toEqual([
+      'child.exited',
+      'child.report-ready',
+    ])
+    expect(notices()[1].summary).toBe(
+      'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): report ready at /work/report.md. The process has exited.'
+    )
+  })
+
+  it('words the oom and killed ends for the parent', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited',
+      endClass: 'oom',
+      endReason: 'oom',
+    })
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited',
+      endClass: 'killed',
+      endReason: 'crashed',
+      endDetail: 'Ended by SIGKILL.',
+      signal: 'SIGKILL',
+    })
+    expect(notices().map((notice) => notice.summary.split('): ')[1])).toEqual([
+      'was killed by the kernel for running out of memory. Nothing was finished. Retry when this machine has capacity, or use another machine.',
+      'was killed (Ended by SIGKILL.). Recovery report pending. Inspect the working tree before re-delegating.',
+    ])
   })
 })

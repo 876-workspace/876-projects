@@ -1767,6 +1767,8 @@ export async function bindExecutionRuntime(params: {
             exitCode: _exitCode,
             terminationReason: _terminationReason,
             pid: _pid,
+            pidStartTime: _pidStartTime,
+            account: _account,
             machineId: _machineId,
             tenantId: _tenantId,
             heartbeatAt: _heartbeatAt,
@@ -1851,6 +1853,9 @@ export async function updateProcessRuntime(params: {
   exitCode?: number | null
   terminationReason?: string | null
   pid?: number | null
+  pidStartTime?: string | null
+  account?: string | null
+  model?: string | null
   machineId?: string | null
   heartbeat?: true
   metadata?: Prisma.InputJsonObject | null
@@ -1933,6 +1938,11 @@ export async function updateProcessRuntime(params: {
         runtimeUpdatedAt,
         heartbeatAt,
         ...(params.pid !== undefined ? { pid: params.pid } : {}),
+        ...(params.pidStartTime !== undefined
+          ? { pidStartTime: params.pidStartTime }
+          : {}),
+        ...(params.account !== undefined ? { account: params.account } : {}),
+        ...(params.model !== undefined ? { model: params.model } : {}),
         ...(params.machineId !== undefined
           ? { machineId: params.machineId }
           : {}),

@@ -439,6 +439,58 @@ describe('child sessions', () => {
     )
     expect(calls[1]).toMatchObject(['end', 'ses_1', { outcome: 'completed' }])
   })
+  it('titles a sub-agent from its description and type, with the model it was given, and ends it with an outcome on stop', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
+    open.add('ses_root')
+    const deps = { homeDir: h, env: {}, api }
+    await runHook(
+      'claude-code',
+      'PreToolUse',
+      JSON.stringify({
+        session_id: 'p',
+        tool_name: 'Agent',
+        tool_use_id: 'tu1',
+        tool_input: {
+          description: 'Find the retry loop',
+          subagent_type: 'Explore',
+          model: 'haiku',
+        },
+      }),
+      deps
+    )
+    await runHook(
+      'claude-code',
+      'SubagentStart',
+      JSON.stringify({
+        session_id: 'p',
+        agent_id: 'a1',
+        agent_type: 'Explore',
+      }),
+      deps
+    )
+    expect(calls[0]).toMatchObject([
+      'start',
+      {
+        title: 'Explore: Find the retry loop',
+        identity: { model: 'haiku', role: 'Explore' },
+      },
+    ])
+    await runHook(
+      'claude-code',
+      'SubagentStop',
+      JSON.stringify({ session_id: 'p', agent_id: 'a1' }),
+      deps
+    )
+    expect(calls[1]).toEqual([
+      'end',
+      'ses_1',
+      { outcome: 'completed', summary: 'Sub-agent finished' },
+    ])
+    // A stopped sub-agent is no longer tracked, so nothing ends it a second time.
+    expect((await readState(h, 'p'))?.children?.a1).toBeUndefined()
+  })
   it('session end closes the bound session only if still open', async () => {
     const h = home()
     const { api, calls, open } = mockApi()
@@ -1388,7 +1440,11 @@ describe('automatic harness lifecycle', () => {
           'ses_1',
           { tasks: [{ title: 'Review', status: 'in_progress' }] },
         ],
-        ['end', 'ses_1', { outcome: 'completed', summary: 'Session ended' }],
+        [
+          'end',
+          'ses_1',
+          { outcome: 'completed', summary: 'Sub-agent finished' },
+        ],
       ])
     }
   )
@@ -1486,7 +1542,7 @@ describe('sub-agent visibility', () => {
     expect(new Set(Object.values(after?.children ?? {})).size).toBe(5)
     expect(after?.created).toHaveLength(5)
     expect(starts.map((c) => (c[1] as { title: string }).title).sort()).toEqual(
-      ['Task 0', 'Task 1', 'Task 2', 'Task 3', 'Task 4']
+      [0, 1, 2, 3, 4].map((n) => `general-purpose: Task ${n}`)
     )
     expect(
       (starts[0]![1] as { identity: { model?: string } }).identity.model
@@ -1530,7 +1586,10 @@ describe('sub-agent visibility', () => {
       agentPayload('zz', { transcript_path: transcript }),
       deps
     )
-    expect(calls[0]).toMatchObject(['start', { title: 'Exact one' }])
+    expect(calls[0]).toMatchObject([
+      'start',
+      { title: 'general-purpose: Exact one' },
+    ])
   })
 
   it('does not adopt a child the hook created, and ends finished work', async () => {

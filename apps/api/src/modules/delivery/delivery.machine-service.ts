@@ -3,12 +3,15 @@ import {
   machineFactsSchema,
   machineInventoriesSchema,
   machineSnapshotSchema,
+  observedProcessSchema,
   type EnrollMachine,
+  type FleetAgent,
   type FleetStatus,
   type Machine,
   type MachineEnrollment,
   type MachineHeartbeat,
 } from '@876/projects/contracts'
+import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
@@ -18,11 +21,74 @@ import { listRouteHealth } from './delivery.route-health-service.js'
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 type MachineRow = Awaited<ReturnType<typeof repository.listMachines>>[number]
+type BindingRow = Awaited<
+  ReturnType<typeof repository.listActiveBindings>
+>[number]
+
+/** Managed and reported agents come from bindings; the rest from the process scan. */
+export function machineAgents(
+  row: MachineRow,
+  bindings: BindingRow[],
+  executions: Map<string, { runId: string; finishedAt: bigint | null }>
+): FleetAgent[] {
+  const mine = bindings.filter((binding) => binding.machineId === row.id)
+  const bound = new Set(mine.map((binding) => binding.executionId))
+  const boundPids = new Set(mine.flatMap((binding) => binding.pid ?? []))
+  const agents: FleetAgent[] = mine.map((binding) => ({
+    provenance: binding.authority === 'projects' ? 'managed' : 'reported',
+    harness: binding.harness,
+    account: binding.account,
+    model: binding.model,
+    runId: binding.execution.runId,
+    executionId: binding.executionId,
+    pid: binding.pid,
+    state: binding.runtimeStatus,
+    linked: true,
+    protected: false,
+    startedAt: Number(
+      binding.execution.startedAt ?? binding.execution.createdAt
+    ),
+    cwd: null,
+  }))
+  const observed = z
+    .array(observedProcessSchema)
+    .safeParse(row.observedProcesses ?? [])
+  for (const process of observed.success ? observed.data : []) {
+    if (
+      (process.executionId && bound.has(process.executionId)) ||
+      boundPids.has(process.pid)
+    )
+      continue
+    const execution = process.executionId
+      ? executions.get(process.executionId)
+      : undefined
+    agents.push({
+      provenance: 'observed',
+      harness: process.harness,
+      account: process.account,
+      model: null,
+      runId: execution?.runId ?? null,
+      executionId: execution ? process.executionId : null,
+      pid: process.pid,
+      state: execution
+        ? execution.finishedAt === null
+          ? 'running'
+          : 'ended'
+        : 'unlinked',
+      linked: Boolean(execution),
+      protected: process.protected,
+      startedAt: null,
+      cwd: process.cwd,
+    })
+  }
+  return agents
+}
 
 export function serializeMachine(
   row: MachineRow,
   now: number,
-  detail = false
+  detail = false,
+  agents: FleetAgent[] = []
 ): Machine {
   const snapshot = machineSnapshotSchema.safeParse(row.snapshot)
   return {
@@ -37,6 +103,7 @@ export function serializeMachine(
       row.lastHeartbeatAt === null ? null : Number(row.lastHeartbeatAt),
     snapshot: snapshot.success ? snapshot.data : null,
     learnedLimits: [],
+    agents,
     ...(detail
       ? {
           facts: machineFactsSchema.safeParse(row.facts).data ?? null,
@@ -142,9 +209,10 @@ export async function fleetStatus(
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const [rows, routes] = await Promise.all([
+  const [rows, routes, bindings] = await Promise.all([
     repository.listMachines(tenant.data.id),
     listRouteHealth(organizationId, { active: true }, now),
+    repository.listActiveBindings(tenant.data.id),
   ])
   if (routes.error) return routes
   const exact = rows.find((row) => row.id === machine)
@@ -160,10 +228,32 @@ export async function fleetStatus(
         message: 'Machine not found or label is ambiguous. Use the machine ID.',
       }),
     }
+  const named = selected.flatMap(
+    (row) =>
+      z
+        .array(observedProcessSchema)
+        .safeParse(row.observedProcesses ?? [])
+        .data?.flatMap((process) => process.executionId ?? []) ?? []
+  )
+  const executions = new Map(
+    (named.length
+      ? await repository.listExecutionsByIds(tenant.data.id, [
+          ...new Set(named),
+        ])
+      : []
+    ).map((execution) => [execution.id, execution])
+  )
   return {
     data: {
       object: 'fleet',
-      machines: selected.map((row) => serializeMachine(row, now, !!machine)),
+      machines: selected.map((row) =>
+        serializeMachine(
+          row,
+          now,
+          !!machine,
+          machineAgents(row, bindings, executions)
+        )
+      ),
       suspendedRoutes: routes.data.filter(
         (route) => route.status === 'suspended'
       ),

@@ -115,6 +115,9 @@ export async function recordMachineHeartbeat(
           ? { sampledAt: BigInt(sampledAt) }
           : {}),
         ...(body.facts ? { facts: body.facts } : {}),
+        ...(body.processes
+          ? { observedProcesses: body.processes as Prisma.InputJsonValue }
+          : {}),
         ...(newerInventory
           ? { inventories: body.inventories as Prisma.InputJsonValue }
           : {}),
@@ -143,5 +146,37 @@ export function revokeMachine(
   return prisma.machineEnrollment.updateMany({
     where: { tenantId, machineId, revokedAt: null },
     data: { revokedAt: now },
+  })
+}
+
+/** Bindings of processes that are alive on a machine, for the fleet agents section. */
+export function listActiveBindings(tenantId: string) {
+  return prisma.executionRuntimeBinding.findMany({
+    where: {
+      tenantId,
+      machineId: { not: null },
+      runtimeStatus: { in: ['starting', 'connected', 'running'] },
+    },
+    select: {
+      executionId: true,
+      machineId: true,
+      authority: true,
+      harness: true,
+      model: true,
+      account: true,
+      pid: true,
+      runtimeStatus: true,
+      execution: {
+        select: { runId: true, startedAt: true, createdAt: true },
+      },
+    },
+  })
+}
+
+/** The Runs and open state of the Executions that observed processes name. */
+export function listExecutionsByIds(tenantId: string, ids: string[]) {
+  return prisma.execution.findMany({
+    where: { tenantId, id: { in: ids } },
+    select: { id: true, runId: true, finishedAt: true },
   })
 }

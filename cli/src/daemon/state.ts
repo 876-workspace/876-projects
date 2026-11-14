@@ -41,6 +41,11 @@ export type Entry = {
     after: string[]
     minMemoryMb: number
     profile: string | null
+    harness: string | null
+    model: string | null
+    account: string | null
+    /** Absolute path of the report file the worker writes, if the launch named one. */
+    reportPath: string | null
     /** The worker prompt asked the harness to create a goal. */
     goalRequested?: boolean
   } | null
@@ -50,6 +55,8 @@ export type Entry = {
   sharedTree: boolean
   exit: ExitRecord | null
   recoveryReportId: string | null
+  /** When the parent was told the report is ready; once per process. */
+  reportReadyAt: number | null
   runtimeStatus: RuntimeStatus | null
   endReason: AgentEndReason | null
   reportId: string | null

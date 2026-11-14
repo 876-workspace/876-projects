@@ -1,14 +1,23 @@
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
+  agentLine,
   machineSummary,
   machinesSummary,
   type FleetStatus,
 } from '@876/projects'
 
-export function formatFleet(fleet: FleetStatus, detail = false): string {
+export function formatFleet(
+  fleet: FleetStatus,
+  detail = false,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string {
   const lines = fleet.machines.map((machine) => {
     const summary = machineSummary(machine).slice(machine.label.length + 1)
-    const line = `${machine.label} (${machine.role}, ${machine.online ? 'online' : 'offline'}): ${summary}; limits ${machine.learnedLimits.join(', ') || 'unknown'}`
+    const head = `${machine.label} (${machine.role}, ${machine.online ? 'online' : 'offline'}): ${summary}; limits ${machine.learnedLimits.join(', ') || 'unknown'}`
+    const line = [
+      head,
+      ...machine.agents.map((agent) => agentLine(agent, nowSeconds)),
+    ].join('\n')
     return detail
       ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories })}`
       : line

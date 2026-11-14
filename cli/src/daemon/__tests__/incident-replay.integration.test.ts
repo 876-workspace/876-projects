@@ -353,6 +353,10 @@ describe('incident replay', () => {
                 return ok({ updated: true })
               },
             },
+            fleet: {
+              retrieve: async () =>
+                ok({ suspendedRoutes: routeHealth, machines: [] }),
+            },
             routeHealth: {
               list: async () => ok({ data: routeHealth }),
               upsert: async (_o: string, body: Record<string, unknown>) => {

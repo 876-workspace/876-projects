@@ -15,6 +15,8 @@ const { repository, shared, delivery, routeHealth } = vi.hoisted(() => ({
     listMachines: vi.fn(),
     findMachineCredential: vi.fn(),
     recordMachineHeartbeat: vi.fn(),
+    listActiveBindings: vi.fn(),
+    listExecutionsByIds: vi.fn(),
     setMachineDraining: vi.fn(),
     revokeMachine: vi.fn(),
   },
@@ -65,6 +67,7 @@ const row = {
   sampledAt: 1000n,
   lastHeartbeatAt: 1000n,
   inventories: null,
+  observedProcesses: null,
   draining: false,
   createdAt: 1n,
   updatedAt: 1n,
@@ -88,6 +91,8 @@ beforeEach(() => {
   repository.listMachines.mockResolvedValue([row])
   repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
+  repository.listActiveBindings.mockResolvedValue([])
+  repository.listExecutionsByIds.mockResolvedValue([])
   delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
   setServiceAuthenticatorForTests(
@@ -251,5 +256,118 @@ describe('delivery.machine enrollment and fleet routes', () => {
       expect.any(BigInt)
     )
     expect(JSON.stringify(result.body)).not.toContain('tokenHash')
+  })
+
+  const observed = (change: Record<string, unknown>) => ({
+    pid: 500,
+    startTime: '9000',
+    harness: 'claude',
+    parents: [{ pid: 1, name: 'systemd' }],
+    cwd: '/work',
+    cpuPercent: 3,
+    rssBytes: 1000,
+    account: '~/.claude',
+    executionId: null,
+    protected: false,
+    protectedReason: null,
+    ...change,
+  })
+
+  it('stores the observed process set a heartbeat sends and rejects environment values', async () => {
+    const processes = [observed({})]
+    const accepted = await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ processes })
+    expect(accepted.status).toBe(200)
+    expect(repository.recordMachineHeartbeat).toHaveBeenCalledWith(
+      'tenant',
+      'machine',
+      expect.objectContaining({ processes }),
+      expect.any(BigInt)
+    )
+    repository.recordMachineHeartbeat.mockClear()
+    const rejected = await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ processes: [observed({ env: { ANTHROPIC_API_KEY: 'x' } })] })
+    expect(rejected.status).toBe(400)
+    expect(repository.recordMachineHeartbeat).not.toHaveBeenCalled()
+  })
+
+  it('lists managed, reported and observed agents under their machine', async () => {
+    repository.listMachines.mockResolvedValue([
+      {
+        ...row,
+        observedProcesses: [
+          // The managed worker's own process is not listed twice.
+          observed({ pid: 100, executionId: 'exe_managed' }),
+          observed({ pid: 501, executionId: 'exe_open', protected: true }),
+          observed({ pid: 502, executionId: 'exe_gone' }),
+          observed({ pid: 503, harness: 'opencode', account: null }),
+        ],
+      },
+    ])
+    const binding = (change: Record<string, unknown>) => ({
+      executionId: 'exe_managed',
+      machineId: 'machine',
+      authority: 'projects',
+      harness: 'claude',
+      model: 'claude-sonnet-5-5',
+      account: '~/.claude-account2',
+      pid: 100,
+      runtimeStatus: 'running',
+      execution: { runId: 'run_1', startedAt: 900n, createdAt: 800n },
+      ...change,
+    })
+    repository.listActiveBindings.mockResolvedValue([
+      binding({}),
+      binding({
+        executionId: 'exe_reported',
+        authority: 'observed',
+        pid: 101,
+        execution: { runId: 'run_2', startedAt: null, createdAt: 700n },
+      }),
+      binding({ machineId: 'other', executionId: 'exe_elsewhere' }),
+    ])
+    repository.listExecutionsByIds.mockResolvedValue([
+      { id: 'exe_open', runId: 'run_3', finishedAt: null },
+      { id: 'exe_gone', runId: 'run_4', finishedAt: 5n },
+    ])
+    const fleet = await fleetStatus('org_1', undefined, 1100)
+    expect(repository.listExecutionsByIds).toHaveBeenCalledWith('tenant', [
+      'exe_managed',
+      'exe_open',
+      'exe_gone',
+    ])
+    const agents = fleet.data!.machines[0]!.agents
+    expect(
+      agents.map((agent) => [agent.provenance, agent.pid, agent.state])
+    ).toEqual([
+      ['managed', 100, 'running'],
+      ['reported', 101, 'running'],
+      ['observed', 501, 'running'],
+      ['observed', 502, 'ended'],
+      ['observed', 503, 'unlinked'],
+    ])
+    expect(agents[0]).toMatchObject({
+      harness: 'claude',
+      account: '~/.claude-account2',
+      model: 'claude-sonnet-5-5',
+      runId: 'run_1',
+      linked: true,
+      startedAt: 900,
+    })
+    expect(agents[1]).toMatchObject({ runId: 'run_2', startedAt: 700 })
+    expect(agents[2]).toMatchObject({
+      runId: 'run_3',
+      linked: true,
+      protected: true,
+    })
+    expect(agents[4]).toMatchObject({
+      runId: null,
+      linked: false,
+      executionId: null,
+    })
   })
 })

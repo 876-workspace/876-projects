@@ -14,11 +14,23 @@ export const AGENT_END_REASONS = [
   'timed-out',
   'max-runtime',
   'lost',
+  'oom',
   'canceled',
   'exited-without-report',
   'completed',
 ] as const
 export type AgentEndReason = (typeof AGENT_END_REASONS)[number]
+
+/** How the daemon classifies the end of a process it supervised. */
+export const END_CLASSES = [
+  'ok',
+  'error',
+  'killed',
+  'quota',
+  'oom',
+  'lost',
+] as const
+export type EndClass = (typeof END_CLASSES)[number]
 
 /**
  * Reasons only the server writes (stale-session and closed-Issue reconcile).
@@ -113,6 +125,10 @@ export const END_REASON_COPY: Record<
   lost: {
     label: 'Stopped: process lost',
     hint: 'No process heartbeat was received for 10 minutes. Inspect the working tree, then re-delegate if needed.',
+  },
+  oom: {
+    label: 'Stopped: out of memory',
+    hint: 'The kernel killed the worker because the machine ran out of memory. Retry when the machine has capacity.',
   },
   canceled: {
     label: 'Canceled',

@@ -89,6 +89,7 @@ function baseEntry(overrides: Partial<Entry> = {}): Entry {
       detail: null,
     },
     recoveryReportId: null,
+    reportReadyAt: null,
     runtimeStatus: null,
     endReason: null,
     reportId: null,

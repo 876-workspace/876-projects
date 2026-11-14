@@ -23,7 +23,7 @@ export type WorkerEndInput = {
 const httpCode = (code: number, phrase: string) =>
   `(?:\\b(?:http(?:/[\\d.]+)?|status(?: code)?|error(?: code)?)\\W{0,3}${code}\\b|\\b${code}\\s+${phrase})`
 const USAGE_LIMIT = new RegExp(
-  `usage limit|quota (?:reached|exceeded|exhausted)|reached (?:today's|your|the) (?:daily )?limit|requires more credits|insufficient credits|rate[- ]limit(?:ed| exceeded| reached)|hit (?:the |a |your )?(?:rate )?limit|limit reached|out of (?:credits|tokens)|too many requests|${httpCode(429, 'too many requests')}`,
+  `usage limit|resource[_ ]exhausted|quota (?:reached|exceeded|exhausted)|reached (?:today's|your|the) (?:daily )?limit|requires more credits|insufficient credits|rate[- ]limit(?:ed| exceeded| reached)|hit (?:the |a |your )?(?:rate )?limit|limit reached|out of (?:credits|tokens)|too many requests|${httpCode(429, 'too many requests')}`,
   'i'
 )
 const AUTH = new RegExp(

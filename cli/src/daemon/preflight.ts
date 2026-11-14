@@ -1,6 +1,7 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
   CATALOG_LAUNCH_IDS,
@@ -14,6 +15,7 @@ import {
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { accountInstance } from './observer.js'
 import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
 import { redactSecrets } from './redact.js'
 
@@ -411,6 +413,8 @@ export async function resolveHarnessModels(
 export interface RunPreflightOptions {
   profile: LaunchProfileEntry
   profileName?: string
+  /** The machine's label, named in a signed-out failure. */
+  machineLabel?: string
   cwd?: string
   env?: HostEnvironment
   suspendedRoutes?: AgentRouteHealth[]
@@ -556,6 +560,8 @@ export async function runPreflight(
   }
 
   // 5. Auth check
+  const signedOutMessage = () =>
+    `auth: ${profile.account ?? accountInstance(profile.harness, profile.env ?? {}, host.homeDir) ?? profileName} on ${options.machineLabel ?? hostname()} is signed out`
   if (profile.authCheck && profile.authCheck.length > 0) {
     if (probes.runAuthCheck) {
       const authResult = await probes.runAuthCheck(
@@ -567,7 +573,7 @@ export async function runPreflight(
         return {
           ok: false,
           code: 'auth-required',
-          message: `${profile.harness} is not logged in for profile ${profileName} (${detail}). Log it in, then delegate again.`,
+          message: signedOutMessage(),
           details: { profile: profileName, harness: profile.harness, detail },
         }
       }
@@ -631,7 +637,7 @@ export async function runPreflight(
         return {
           ok: false,
           code: 'auth-required',
-          message: `${profile.harness} is not logged in for profile ${profileName} (${detail}). Log it in, then delegate again.`,
+          message: signedOutMessage(),
           details: { profile: profileName, harness: profile.harness, detail },
         }
       }

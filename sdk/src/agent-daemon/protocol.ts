@@ -57,6 +57,13 @@ export type LaunchParams = {
   after?: string[]
   minMemoryMb?: number
   profile?: string
+  /** What the binding records about the launched process. */
+  harness?: string
+  model?: string
+  /** The account instance (config directory) the process runs under. */
+  account?: string
+  /** A file the worker writes its report to; the daemon says when it is ready. */
+  reportPath?: string
   /** The worker prompt asked the harness to create a goal. */
   goalRequested?: boolean
 }
@@ -151,6 +158,7 @@ export type DaemonMethods = {
       cwd?: string
       install?: boolean
       maxRuntimeMs?: number
+      reportPath?: string
     }
     result: DelegationStartResult
   }

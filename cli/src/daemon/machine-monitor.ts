@@ -10,6 +10,7 @@ import {
   machineFacts,
   type MachineConfig,
 } from './machine.js'
+import type { ProcessObserver } from './observer.js'
 
 /** One machine sample per heartbeat, including when no executions are running. */
 export class MachineMonitor {
@@ -29,7 +30,8 @@ export class MachineMonitor {
   constructor(
     private readonly homeDir: string,
     readonly id: string,
-    private readonly api: () => DaemonApi | null
+    private readonly api: () => DaemonApi | null,
+    private readonly observer?: ProcessObserver
   ) {
     this.sampler = new MachineSampler(homeDir)
   }
@@ -106,12 +108,16 @@ export class MachineMonitor {
         JSON.stringify(
           this.inventories && { ...this.inventories, refreshedAt: 0 }
         )
+    // Observation never blocks the heartbeat: a failed scan sends nothing new.
+    const scan = await this.observer?.scan().catch(() => null)
     const result = await api.machineHeartbeat(this.id, this.credential!, {
       sampledAt: sample.sampledAt,
+      ...(scan?.changed ? { processes: scan.processes } : {}),
       ...(publishSnapshot ? { snapshot: sample } : {}),
       ...(changedFacts ? { facts } : {}),
       ...(inventoryChanged ? { inventories } : {}),
     })
+    if (scan?.changed) this.observer?.sentSet(scan.processes)
     this.draining = result.draining
     this.repositories = result.repositories
     if (publishSnapshot) this.sampler.publishedSnapshot(sample)

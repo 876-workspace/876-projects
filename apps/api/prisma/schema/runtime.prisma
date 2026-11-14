@@ -3,19 +3,20 @@
 // the runtime module never joins delivery tables.
 
 model Machine {
-  id              String
-  tenantId        String  @map("tenant_id")
-  label           String
-  role            String  @default("agents")
-  osFingerprint   String? @map("os_fingerprint")
-  facts           Json?
-  snapshot        Json?
-  sampledAt       BigInt? @map("sampled_at")
-  lastHeartbeatAt BigInt? @map("last_heartbeat_at")
-  inventories     Json?
-  draining        Boolean @default(false)
-  createdAt       BigInt  @map("created_at")
-  updatedAt       BigInt  @map("updated_at")
+  id                String
+  tenantId          String  @map("tenant_id")
+  label             String
+  role              String  @default("agents")
+  osFingerprint     String? @map("os_fingerprint")
+  facts             Json?
+  snapshot          Json?
+  sampledAt         BigInt? @map("sampled_at")
+  lastHeartbeatAt   BigInt? @map("last_heartbeat_at")
+  inventories       Json?
+  observedProcesses Json?   @map("observed_processes")
+  draining          Boolean @default(false)
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
 
   tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments     MachineEnrollment[]

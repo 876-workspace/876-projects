@@ -204,9 +204,28 @@ export async function reconcile(
     status: 'running',
   } satisfies Prisma.ExecutionWhereInput
   const cutoff = timestamp - 60n * 60n
+  // A sub-agent ends on its own stop signal, not on silence: while its parent
+  // is open it is never stale. It becomes stale only once the parent has ended.
   const stale = {
     ...open,
     runtimeBinding: null,
+    AND: [
+      {
+        OR: [
+          { parentExecutionId: null },
+          {
+            parent: {
+              is: {
+                OR: [
+                  { finishedAt: { not: null } },
+                  { sessionOutcome: { not: null } },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    ],
     OR: [
       { lastServerActivityAt: { lte: cutoff } },
       { lastServerActivityAt: null, startedAt: { lte: cutoff } },
