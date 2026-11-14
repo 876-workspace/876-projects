@@ -1,14 +1,26 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DocsPageDetail } from '@876/projects/contracts'
 
-import { DocsCodePanel } from './docs-code-panel.js'
+import {
+  DOCS_CODE_LANGUAGE_STORAGE_KEY,
+  DocsCodePanel,
+} from './docs-code-panel.js'
 import { DocsFields } from './docs-fields.js'
 import { DocsSectionBody } from './docs-section-body.js'
 import { DocsShell } from './docs-shell.js'
-import { DocsDetail } from './docs-data.js'
+import { DocsDetail, DocsPageAside, docsCodeExamples } from './docs-data.js'
+
+afterEach(() => {
+  cleanup()
+  try {
+    window.localStorage.removeItem(DOCS_CODE_LANGUAGE_STORAGE_KEY)
+  } catch {
+    // ignore
+  }
+})
 
 describe('DocsFields', () => {
   it('renders stored endpoint scopes under Permissions without changing the stored fields', () => {
@@ -170,4 +182,343 @@ describe('DocsDetail header', () => {
       expect(screen.queryByText('src/a.ts')).toBeNull()
     }
   )
+})
+
+function makePageDetail(
+  fields: Record<string, unknown>,
+  pageOver: Record<string, unknown> = {}
+): DocsPageDetail {
+  return {
+    object: 'projects.docs-page-detail',
+    placement: null,
+    page: {
+      id: 'pg_1',
+      key: 'ref/item',
+      title: 'Create a customer',
+      summary: 'Creates a new customer record.',
+      projectId: 'prj',
+      mode: 'reference',
+      audience: 'developer',
+      lifecycle: 'active',
+      publishedRevisionId: 'rev_1',
+      updatedAt: 1_700_000_000,
+      ...pageOver,
+    },
+    sections: [
+      {
+        object: 'projects.docs-section',
+        id: 'sec_fields',
+        tenantId: 't',
+        projectId: 'prj',
+        pageId: 'pg_1',
+        key: 'fields',
+        title: 'Structured fields',
+        order: 0,
+        owner: 'authored',
+        bodyMarkdown: `\`\`\`json\n${JSON.stringify(fields)}\n\`\`\``,
+        sourceFingerprint: null,
+        verifiedRevision: null,
+        verifiedAt: null,
+        visibility: 'internal',
+        version: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+    parents: [],
+  } as unknown as DocsPageDetail
+}
+
+describe('Stripe-style reference layouts (16c)', () => {
+  it('renders an sdk-method page with nested parameters indented, required/optional shown, and signature + example in the right column', () => {
+    const unit = {
+      kind: 'sdk-method' as const,
+      unitKey: 'sdk-method:customers.create',
+      status: 'verified' as const,
+    }
+    const detail = makePageDetail({
+      resource: 'sdk-resource:customers',
+      signature: 'customers.create(input: CreateCustomerInput): Promise<Customer>',
+      parameters: [
+        {
+          name: 'email',
+          type: 'string',
+          required: true,
+          default: null,
+          description: 'Customer email address.',
+        },
+        {
+          name: 'address.city',
+          type: 'string',
+          required: false,
+          default: 'Kingston',
+          description: 'Billing city.',
+        },
+      ],
+      returns: {
+        type: 'Customer',
+        description: 'The newly created customer.',
+      },
+      errors: [{ code: 'billing/duplicate-customer', when: 'Email exists.' }],
+      examples: [
+        {
+          language: 'TypeScript',
+          title: 'Create customer',
+          code: 'const customer = await client.customers.create({ email: "a@876.dev" })',
+          response: '{ "id": "cus_1", "email": "a@876.dev" }',
+        },
+      ],
+    })
+    const examples = docsCodeExamples(detail, unit)
+    const { container } = render(
+      <DocsShell
+        nav={<nav />}
+        aside={<DocsPageAside examples={examples} />}
+      >
+        <DocsDetail detail={detail} unit={unit} />
+      </DocsShell>
+    )
+    const article = container.querySelector('article')!
+    const centre = article.querySelector('#parameters [data-column="centre"]')!
+    expect(within(centre).getByText('email')).toBeInTheDocument()
+    expect(within(centre).getByText('required')).toBeInTheDocument()
+    expect(within(centre).getByText('optional')).toBeInTheDocument()
+    expect(within(centre).getByText(/Default:/)).toBeInTheDocument()
+    expect(within(centre).getByText('Kingston')).toBeInTheDocument()
+
+    const nestedCell = within(centre).getByText('address.city').closest('td')!
+    expect(nestedCell).toHaveAttribute('data-depth', '1')
+    expect(nestedCell.getAttribute('style')).toContain('padding-left')
+
+    const desktopRight = container.querySelector(
+      '.xl\\:block[data-column="right"]'
+    )!
+    expect(desktopRight).toHaveTextContent(
+      'customers.create(input: CreateCustomerInput): Promise<Customer>'
+    )
+    expect(desktopRight).toHaveTextContent(
+      'const customer = await client.customers.create({ email: "a@876.dev" })'
+    )
+    expect(desktopRight).toHaveTextContent('"id": "cus_1"')
+  })
+
+  it('renders an endpoint page with method and path in the right column, errors in the centre, and nothing for an empty sideEffects', () => {
+    const unit = {
+      kind: 'endpoint' as const,
+      unitKey: 'endpoint:POST:/v1/issues',
+      status: 'verified' as const,
+    }
+    const detail = makePageDetail({
+      method: 'post',
+      path: '/v1/organizations/{organizationId}/issues',
+      params: [
+        {
+          name: 'organizationId',
+          in: 'path',
+          type: 'string',
+          required: true,
+          description: 'Organization ID.',
+        },
+      ],
+      errors: ['projects/issue-invalid: Title is blank.'],
+      sideEffects: [],
+      example: 'curl -X POST https://api.876.dev/v1/organizations/org_1/issues',
+    })
+    const examples = docsCodeExamples(detail, unit)
+    const { container } = render(
+      <DocsShell
+        nav={<nav />}
+        aside={<DocsPageAside examples={examples} />}
+      >
+        <DocsDetail detail={detail} unit={unit} />
+      </DocsShell>
+    )
+    const desktopRight = container.querySelector(
+      '.xl\\:block[data-column="right"]'
+    )!
+    expect(within(desktopRight).getByText('POST')).toBeInTheDocument()
+    expect(
+      within(desktopRight).getByText('/v1/organizations/{organizationId}/issues')
+    ).toBeInTheDocument()
+
+    const article = container.querySelector('article')!
+    expect(
+      within(article).getByRole('heading', { name: 'Errors' })
+    ).toBeInTheDocument()
+    expect(
+      within(article).getByText('projects/issue-invalid: Title is blank.')
+    ).toBeInTheDocument()
+    expect(within(article).queryByRole('heading', { name: /Side effects/i })).toBeNull()
+  })
+
+  it('renders an sdk-resource page with attributes in the centre and example on the right, and one column without an example', () => {
+    const unit = {
+      kind: 'sdk-resource' as const,
+      unitKey: 'sdk-resource:issues',
+      status: 'verified' as const,
+    }
+    const baseFields = {
+      name: 'issues',
+      package: '@876/projects',
+      description: 'Work items tracked in a Project.',
+      object: [
+        {
+          name: 'id',
+          type: 'string',
+          required: true,
+          nullable: false,
+          description: 'Unique identifier.',
+        },
+      ],
+      methods: ['sdk-method:sdk/issues/create'],
+    }
+    const withExample = makePageDetail({
+      ...baseFields,
+      example: { id: 'iss_1', title: 'First issue' },
+    })
+    const withExampleList = docsCodeExamples(withExample, unit)
+    const { container, rerender } = render(
+      <DocsShell
+        nav={<nav />}
+        aside={
+          withExampleList.length > 0 ? (
+            <DocsPageAside examples={withExampleList} />
+          ) : undefined
+        }
+      >
+        <DocsDetail detail={withExample} unit={unit} />
+      </DocsShell>
+    )
+    expect(container.querySelector('article')).toHaveAttribute(
+      'data-columns',
+      '2'
+    )
+    expect(screen.getByText('Unique identifier.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'sdk-method:sdk/issues/create' })
+    ).toHaveAttribute('href', '/projects/prj/docs/sdk/issues/create')
+    const desktopRight = container.querySelector(
+      '.xl\\:block[data-column="right"]'
+    )!
+    expect(desktopRight).toHaveTextContent('"id": "iss_1"')
+
+    const withoutExample = makePageDetail(baseFields)
+    const withoutExampleList = docsCodeExamples(withoutExample, unit)
+    expect(withoutExampleList).toHaveLength(0)
+    rerender(
+      <DocsShell
+        nav={<nav />}
+        aside={
+          withoutExampleList.length > 0 ? (
+            <DocsPageAside examples={withoutExampleList} />
+          ) : undefined
+        }
+      >
+        <DocsDetail detail={withoutExample} unit={unit} />
+      </DocsShell>
+    )
+    expect(container.querySelector('article')).toHaveAttribute(
+      'data-columns',
+      '1'
+    )
+    expect(container.querySelector('[data-column="right"]')).toBeNull()
+  })
+
+  it('persists chosen client language in localStorage across pages and falls back to the first tab when localStorage throws', () => {
+    const examples = [
+      { language: 'curl', title: 'cURL', code: 'curl https://api.876.dev' },
+      {
+        language: 'TypeScript',
+        title: 'SDK',
+        code: 'await client.issues.list()',
+      },
+    ]
+    const { unmount } = render(<DocsCodePanel examples={examples} />)
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['curl', 'TypeScript'])
+    expect(tabs[0]).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'TypeScript' }))
+    expect(window.localStorage.getItem(DOCS_CODE_LANGUAGE_STORAGE_KEY)).toBe(
+      'TypeScript'
+    )
+    expect(screen.getByText('await client.issues.list()')).toBeInTheDocument()
+    unmount()
+
+    const { unmount: unmountSecond } = render(
+      <DocsCodePanel
+        examples={[
+          {
+            language: 'curl',
+            title: 'cURL 2',
+            code: 'curl -X POST https://api.876.dev/issues',
+          },
+          {
+            language: 'TypeScript',
+            title: 'SDK 2',
+            code: 'await client.issues.create({ title: "New" })',
+          },
+        ]}
+      />
+    )
+    expect(screen.getByRole('tab', { name: 'TypeScript' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(
+      screen.getByText('await client.issues.create({ title: "New" })')
+    ).toBeInTheDocument()
+    unmountSecond()
+
+    const getItemSpy = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new Error('Storage disabled')
+      })
+    try {
+      render(<DocsCodePanel examples={examples} />)
+      expect(screen.getByRole('tab', { name: 'curl' })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      expect(screen.getByText('curl https://api.876.dev')).toBeInTheDocument()
+    } finally {
+      getItemSpy.mockRestore()
+    }
+  })
+
+  it('renders the narrow-screen code panel with xl:hidden directly after its centre block', () => {
+    const unit = {
+      kind: 'sdk-method' as const,
+      unitKey: 'sdk-method:issues.retrieve',
+      status: 'verified' as const,
+    }
+    const detail = makePageDetail({
+      signature: 'issues.retrieve(id: string)',
+      parameters: [
+        {
+          name: 'id',
+          type: 'string',
+          required: true,
+          description: 'Issue ID.',
+        },
+      ],
+      examples: [
+        {
+          language: 'TypeScript',
+          title: 'Retrieve',
+          code: 'await client.issues.retrieve("iss_1")',
+        },
+      ],
+    })
+    const { container } = render(<DocsDetail detail={detail} unit={unit} />)
+    const section = container.querySelector('section#parameters')!
+    const centre = section.querySelector('[data-column="centre"]')!
+    const narrowRight = section.querySelector('[data-column="right"]')!
+    expect(narrowRight.className).toContain('xl:hidden')
+    expect(centre.nextElementSibling).toBe(narrowRight)
+    expect(narrowRight).toHaveTextContent(
+      'await client.issues.retrieve("iss_1")'
+    )
+  })
 })

@@ -163,11 +163,13 @@ describe('DocsDetail blocks', () => {
         unit={overview}
         detail={detailOf([
           fieldsSection({ purpose: 'Charge customers.' }),
-          section('Purpose', 'Why billing exists in detail.'),
+          section('In plain words', 'Why billing exists in detail.'),
         ])}
       />
     )
-    expect(screen.getAllByRole('heading', { name: 'Purpose' })).toHaveLength(1)
+    expect(
+      screen.getAllByRole('heading', { name: 'In plain words' })
+    ).toHaveLength(1)
     expect(screen.getByText('Charge customers.')).toBeInTheDocument()
     expect(
       screen.getByText('Why billing exists in detail.')
@@ -181,7 +183,7 @@ describe('DocsDetail blocks', () => {
         unit={overview}
         detail={detailOf([
           fieldsSection({ purpose: 'Charge customers.' }),
-          section('Purpose', 'See fields.'),
+          section('In plain words', 'See fields.'),
         ])}
       />
     )
@@ -195,7 +197,7 @@ describe('DocsDetail blocks', () => {
         unit={overview}
         detail={detailOf([
           fieldsSection({ purpose: 'Charge customers.' }),
-          section('Purpose', 'charge `customers`'),
+          section('In plain words', 'charge `customers`'),
         ])}
       />
     )
@@ -219,7 +221,7 @@ describe('DocsDetail blocks', () => {
     const headings = screen
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent)
-    expect(headings).toEqual(['Purpose', 'Glossary'])
+    expect(headings).toEqual(['In plain words', 'Glossary'])
   })
 
   it('lists only rendered blocks in the table of contents', () => {
@@ -235,7 +237,7 @@ describe('DocsDetail blocks', () => {
     const links = within(
       screen.getByRole('navigation', { name: 'On this page' })
     ).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual(['Purpose'])
+    expect(links.map((link) => link.textContent)).toEqual(['In plain words'])
   })
 
   it('shows no audience line and no footer detail beyond the updated date', () => {
@@ -423,8 +425,8 @@ describe('Markdown', () => {
           purpose: 'Charge customers.',
           capabilities: ['Invoice', 'Refund'],
         }),
-        section('Purpose', 'Why billing exists in detail.'),
-        section('Capabilities', 'See fields.'),
+        section('In plain words', 'Why billing exists in detail.'),
+        section('What it does', 'See fields.'),
         section('Quickstart', ''),
       ],
       { summary: 'How billing works.' }
@@ -433,7 +435,7 @@ describe('Markdown', () => {
     expect(markdown.match(/^## /gm)).toHaveLength(2)
     expect(markdown).toContain('# Billing overview')
     expect(markdown).toContain('How billing works.')
-    expect(markdown).toContain('## Purpose')
+    expect(markdown).toContain('## In plain words')
     expect(markdown).toContain('Why billing exists in detail.')
     expect(markdown).toContain('- Invoice')
     expect(markdown).not.toContain('See fields.')

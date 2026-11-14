@@ -160,6 +160,7 @@ export function DocsDetail({
   const { kind } = view
   const stability = readerStabilityLine(detail)
   const projectId = detail.page.projectId
+  const base = `/projects/${encodeURIComponent(projectId)}/docs`
   const updatedAt = Math.max(
     detail.page.updatedAt,
     ...detail.sections.map(
@@ -168,8 +169,17 @@ export function DocsDetail({
   )
   const possiblyStale = detail.sections.some((section) => section.possiblyStale)
   const hasExamples = view.examples.length > 0
+  const codeBlockId =
+    (kind === 'sdk-resource'
+      ? view.blocks.find((block) => block.title === 'The object')?.id
+      : kind === 'data-model'
+        ? view.blocks.find((block) => block.title === 'Fields')?.id
+        : undefined) ?? view.blocks[0]?.id
   return (
-    <article className="min-w-0">
+    <article
+      data-columns={hasExamples ? '2' : '1'}
+      className={hasExamples ? 'min-w-0' : 'w-full min-w-0'}
+    >
       <header>
         {possiblyStale ? (
           <ProjectsNotice
@@ -209,28 +219,34 @@ export function DocsDetail({
             aria-labelledby={`${block.id}-heading`}
             className="scroll-mt-24"
           >
-            <DocsSectionHeading id={block.id} title={block.title} />
-            {Object.keys(block.fields).length > 0 ? (
-              <>
+            <div data-column="centre">
+              <DocsSectionHeading id={block.id} title={block.title} />
+              {Object.keys(block.fields).length > 0 ? (
                 <DocsFields
                   fields={block.fields}
                   kind={kind}
                   omit={hasExamples ? EXAMPLE_FIELDS : []}
                   only={Object.keys(block.fields)}
+                  base={base}
+                  sectionTitle={block.title}
                 />
-                {hasExamples &&
-                EXAMPLE_FIELDS.some((name) => name in block.fields) ? (
-                  <div className="mt-4 xl:hidden">
-                    <DocsCodePanel examples={view.examples} />
-                  </div>
-                ) : null}
-              </>
-            ) : null}
-            {block.prose ? (
-              <DocsProse section={block.prose} projectId={projectId} />
+              ) : null}
+              {block.prose ? (
+                <DocsProse section={block.prose} projectId={projectId} />
+              ) : null}
+            </div>
+            {hasExamples && block.id === codeBlockId ? (
+              <div className="mt-4 xl:hidden" data-column="right">
+                <DocsCodePanel examples={view.examples} />
+              </div>
             ) : null}
           </section>
         ))}
+        {hasExamples && !codeBlockId ? (
+          <div className="mt-4 xl:hidden" data-column="right">
+            <DocsCodePanel examples={view.examples} />
+          </div>
+        ) : null}
         {view.extras.map((section) => (
           <section
             key={section.id}

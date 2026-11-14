@@ -8,6 +8,8 @@ import {
 import {
   codeExamplesFromFields,
   inferUnitKind,
+  isCallableUnitKind,
+  isObjectUnitKind,
   parseFieldsMarkdown,
   type DocsCodeExample,
   type DocsUnitMeta,
@@ -104,6 +106,23 @@ export function docsStoredFields(
   return { fields, kind }
 }
 
+const CALLABLE_RIGHT_COLUMN_FIELDS = new Set([
+  'method',
+  'path',
+  'signature',
+  'usage',
+  'example',
+  'examples',
+  'response',
+  'responseExample',
+])
+
+const OBJECT_RIGHT_COLUMN_FIELDS = new Set([
+  'example',
+  'examples',
+  'objectExample',
+])
+
 /**
  * The page as a reader sees it: one block per template section in template
  * order (fields first, then prose), minus placeholders, repeats and empty
@@ -117,16 +136,48 @@ export function buildDocsPageView(
   if (detail.page.lifecycle === 'archived')
     return { kind: null, blocks: [], extras: [], examples: [] }
   const { fields, kind } = docsStoredFields(detail, unit)
+  const examples = codeExamplesFromFields(kind, fields)
+  const rightFields =
+    examples.length > 0 && isCallableUnitKind(kind)
+      ? CALLABLE_RIGHT_COLUMN_FIELDS
+      : examples.length > 0 && isObjectUnitKind(kind)
+        ? OBJECT_RIGHT_COLUMN_FIELDS
+        : null
   const prose = detail.sections.filter((section) => section.key !== 'fields')
   const used = new Set<string>()
   const blocks: DocsViewBlock[] = []
   if (kind) {
     const template = DOCS_TEMPLATES[kind]
-    for (const title of template.sections) {
+    const sections =
+      kind === 'sdk-resource' && !isEmptyDocsValue(fields.relations)
+        ? ['Overview', 'The object', 'Relations', 'Methods']
+        : kind === 'data-model' && !isEmptyDocsValue(fields.methods)
+          ? ['Fields', 'Relations', 'Methods', 'Indexes', 'Constraints']
+          : template.sections
+    for (const title of sections) {
       const blockFields: Record<string, unknown> = {}
-      for (const field of template.fields)
+      if (kind === 'data-model' && title === 'Fields' && !isEmptyDocsValue(fields.description)) {
+        blockFields.description = fields.description
+      }
+      for (const field of template.fields) {
+        if (rightFields?.has(field.name)) continue
         if (field.section === title && !isEmptyDocsValue(fields[field.name]))
           blockFields[field.name] = fields[field.name]
+      }
+      if (
+        kind === 'sdk-resource' &&
+        title === 'Relations' &&
+        !isEmptyDocsValue(fields.relations)
+      ) {
+        blockFields.relations = fields.relations
+      }
+      if (
+        kind === 'data-model' &&
+        title === 'Methods' &&
+        !isEmptyDocsValue(fields.methods)
+      ) {
+        blockFields.methods = fields.methods
+      }
       const match = prose.find(
         (section) =>
           !used.has(section.id) && titleKey(section.title) === titleKey(title)
@@ -157,7 +208,7 @@ export function buildDocsPageView(
     kind,
     blocks,
     extras,
-    examples: codeExamplesFromFields(kind, fields),
+    examples,
   }
 }
 
@@ -188,6 +239,11 @@ export function isDocsPageHidden(
     return true
   if (!detail.page.publishedRevisionId) return true
   const view = buildDocsPageView(detail, unit)
-  if (view.blocks.length > 0 || view.extras.length > 0) return false
+  if (
+    view.blocks.length > 0 ||
+    view.extras.length > 0 ||
+    view.examples.length > 0
+  )
+    return false
   return unit ? true : !detail.page.summary
 }

@@ -52,10 +52,14 @@ describe('typed Docs reference', () => {
       screen.getByText('2 errors · 1 documented · 1 need descriptions')
     ).toBeTruthy()
     expect(
+      document.getElementById('billing/late-fee-not-applicable')
+    ).toBeTruthy()
+    expect(document.getElementById('billing/old-fee')).toBeTruthy()
+    expect(
       screen
         .getByRole('link', { name: 'billing/late-fee-not-applicable' })
         .getAttribute('href')
-    ).toBe('#error-billing%2Flate-fee-not-applicable')
+    ).toBe('#billing%2Flate-fee-not-applicable')
     expect(
       screen.getByText('Recovery: Inspect invoice status and exemption.')
     ).toBeTruthy()
@@ -399,5 +403,172 @@ describe('typed Docs reference', () => {
       if (previous === undefined) delete process.env.DOCS_STORYBOOK_BASE_URL
       else process.env.DOCS_STORYBOOK_BASE_URL = previous
     }
+  })
+
+  it('renders two OpenAPI operations with ids equal to operationId and a curl -X POST example with the JSON body on the right', () => {
+    render(
+      <DocsReference
+        generated={generated('openapi', {
+          title: 'Projects API',
+          document: {
+            servers: [{ url: 'https://api.876.dev' }],
+          },
+          operations: [
+            {
+              operationId: 'issues-list',
+              method: 'get',
+              path: '/v1/organizations/{organizationId}/issues',
+              summary: 'List issues',
+              parameters: [
+                {
+                  name: 'limit',
+                  in: 'query',
+                  required: true,
+                  example: 25,
+                  schema: { type: 'integer' },
+                },
+              ],
+            },
+            {
+              operationId: 'issues-create',
+              method: 'post',
+              path: '/v1/organizations/:organizationId/issues',
+              summary: 'Create an issue',
+              requestBody: {
+                content: {
+                  'application/json': {
+                    example: { title: 'Ship reference sets', priority: 'high' },
+                    schema: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' },
+                        priority: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              },
+              responses: {
+                '201': {
+                  description: 'Created issue',
+                  content: {
+                    'application/json': {
+                      example: { id: 'iss_1', title: 'Ship reference sets' },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        })}
+      />
+    )
+    const listBlock = document.getElementById('issues-list')
+    const createBlock = document.getElementById('issues-create')
+    expect(listBlock).toBeTruthy()
+    expect(createBlock).toBeTruthy()
+    const listRight = listBlock!.querySelector('[data-column="right"]')!
+    expect(listRight.textContent).toContain(
+      'https://api.876.dev/v1/organizations/{organizationId}/issues?limit=25'
+    )
+    const createRight = createBlock!.querySelector('[data-column="right"]')!
+    expect(createRight.textContent).toContain('curl -X POST')
+    expect(createRight.textContent).toContain(
+      'https://api.876.dev/v1/organizations/{organizationId}/issues'
+    )
+    expect(createRight.textContent).toContain('"title": "Ship reference sets"')
+    expect(createRight.textContent).toContain('"id": "iss_1"')
+  })
+
+  it('renders introduction and authentication blocks when info.description and securitySchemes exist, and omits both when absent', () => {
+    const { rerender } = render(
+      <DocsReference
+        generated={generated('openapi', {
+          title: 'Projects API',
+          document: {
+            info: {
+              title: 'Projects Integration API',
+              description: 'Manage **Issues** and **Goals** over HTTP.',
+            },
+            servers: [{ url: 'https://api.876.dev' }],
+            components: {
+              securitySchemes: {
+                bearerAuth: {
+                  type: 'http',
+                  scheme: 'bearer',
+                },
+              },
+            },
+          },
+          operations: [
+            {
+              operationId: 'issues-create',
+              method: 'post',
+              path: '/v1/issues',
+              summary: 'Create an issue',
+              scopes: ['issues:write'],
+            },
+          ],
+        })}
+      />
+    )
+    const intro = document.getElementById('introduction')
+    const auth = document.getElementById('authentication')
+    expect(intro).toBeTruthy()
+    expect(intro!.textContent).toContain('Projects Integration API')
+    expect(intro!.textContent).toContain('Manage Issues and Goals over HTTP.')
+    expect(intro!.textContent).toContain('https://api.876.dev')
+    expect(auth).toBeTruthy()
+    expect(auth!.textContent).toContain('bearerAuth')
+    expect(auth!.textContent).toContain('http (bearer)')
+    expect(auth!.textContent).toContain('issues:write')
+    expect(auth!.textContent).toContain('Create an issue')
+
+    rerender(
+      <DocsReference
+        generated={generated('openapi', {
+          title: 'Projects API',
+          document: {
+            info: { title: 'Projects API' },
+          },
+          operations: [
+            {
+              operationId: 'issues-list',
+              method: 'get',
+              path: '/v1/issues',
+            },
+          ],
+        })}
+      />
+    )
+    expect(document.getElementById('introduction')).toBeNull()
+    expect(document.getElementById('authentication')).toBeNull()
+    expect(screen.getByText('Not documented yet')).toBeTruthy()
+  })
+
+  it('gives each MCP tool an id equal to its name and renders input examples in the right column', () => {
+    render(
+      <DocsReference
+        generated={generated('mcp-tool-registry', {
+          tools: [
+            {
+              name: 'issues_create',
+              description: null,
+              inputSchema: {
+                type: 'object',
+                properties: { title: { type: 'string', example: 'Fix bug' } },
+              },
+            },
+          ],
+        })}
+      />
+    )
+    const toolBlock = document.getElementById('issues_create')
+    expect(toolBlock).toBeTruthy()
+    const centre = toolBlock!.querySelector('[data-column="centre"]')!
+    const right = toolBlock!.querySelector('[data-column="right"]')!
+    expect(centre.textContent).toContain('Not documented yet')
+    expect(centre.textContent).toContain('title')
+    expect(right.textContent).toContain('"title": "Fix bug"')
   })
 })

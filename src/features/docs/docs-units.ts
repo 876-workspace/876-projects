@@ -122,12 +122,128 @@ export const BUSINESS_RULE_STATUS = {
 } as const
 
 // ---------------------------------------------------------------------------
-// Code panel
+// Reference unit classifications & code panel
+
+export const CALLABLE_UNIT_KINDS = [
+  'endpoint',
+  'sdk-method',
+  'symbol',
+  'cli-command',
+] as const
+
+export const OBJECT_UNIT_KINDS = ['sdk-resource', 'data-model'] as const
+
+export const REFERENCE_UNIT_KINDS = [
+  ...CALLABLE_UNIT_KINDS,
+  ...OBJECT_UNIT_KINDS,
+] as const
+
+export function isCallableUnitKind(kind: DocsUnitKind | null): boolean {
+  return (
+    kind !== null &&
+    (CALLABLE_UNIT_KINDS as readonly string[]).includes(kind)
+  )
+}
+
+export function isObjectUnitKind(kind: DocsUnitKind | null): boolean {
+  return (
+    kind !== null && (OBJECT_UNIT_KINDS as readonly string[]).includes(kind)
+  )
+}
+
+export function isReferenceUnitKind(kind: DocsUnitKind | null): boolean {
+  return (
+    kind !== null && (REFERENCE_UNIT_KINDS as readonly string[]).includes(kind)
+  )
+}
 
 export type DocsCodeExample = {
   language: string
   title: string
   code: string
+  method?: string
+  path?: string
+  call?: string
+  response?: string
+}
+
+function formatExampleValue(value: unknown): string | undefined {
+  if (value === null || value === undefined) return undefined
+  if (typeof value === 'string') {
+    return value.trim() ? value : undefined
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value) && value.length === 0) return undefined
+    if (!Array.isArray(value) && Object.keys(value).length === 0)
+      return undefined
+    return JSON.stringify(value, null, 2)
+  }
+  return String(value)
+}
+
+function extractFieldResponse(fields: Record<string, unknown>): string | undefined {
+  const direct =
+    formatExampleValue(fields.response) ??
+    formatExampleValue(fields.responseExample)
+  if (direct) return direct
+  const responses = fields.responses
+  if (responses && typeof responses === 'object' && !Array.isArray(responses)) {
+    for (const entry of Object.values(responses as Record<string, unknown>)) {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const rec = entry as Record<string, unknown>
+        const ex = formatExampleValue(rec.example ?? rec.body)
+        if (ex) return ex
+      }
+    }
+  }
+  const returns = fields.returns
+  if (returns && typeof returns === 'object' && !Array.isArray(returns)) {
+    const rec = returns as Record<string, unknown>
+    const ex = formatExampleValue(rec.example)
+    if (ex) return ex
+  }
+  return undefined
+}
+
+function parseExamplesList(
+  raw: unknown,
+  defaults: {
+    defaultLanguage: string
+    method?: string
+    path?: string
+    call?: string
+    fallbackResponse?: string
+  }
+): DocsCodeExample[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((entry, index): DocsCodeExample[] => {
+    if (!entry || typeof entry !== 'object') return []
+    const rec = entry as Record<string, unknown>
+    const code = typeof rec.code === 'string' ? rec.code : ''
+    if (!code.trim()) return []
+    const language =
+      typeof rec.language === 'string' && rec.language.trim()
+        ? rec.language
+        : defaults.defaultLanguage
+    const title =
+      typeof rec.title === 'string' && rec.title.trim()
+        ? rec.title
+        : `Example ${index + 1}`
+    const response =
+      formatExampleValue(rec.response ?? rec.returns ?? rec.output) ??
+      defaults.fallbackResponse
+    return [
+      {
+        language,
+        title,
+        code,
+        ...(defaults.method ? { method: defaults.method } : {}),
+        ...(defaults.path ? { path: defaults.path } : {}),
+        ...(defaults.call ? { call: defaults.call } : {}),
+        ...(response ? { response } : {}),
+      },
+    ]
+  })
 }
 
 /** Examples to show in the right-hand code panel; empty for other kinds. */
@@ -136,28 +252,110 @@ export function codeExamplesFromFields(
   fields: Record<string, unknown>
 ): DocsCodeExample[] {
   if (kind === 'endpoint') {
-    const example = fields.example
-    return typeof example === 'string' && example.trim()
-      ? [{ language: 'text', title: 'Example', code: example }]
-      : []
+    const method =
+      typeof fields.method === 'string' && fields.method.trim()
+        ? fields.method.trim().toUpperCase()
+        : undefined
+    const path =
+      typeof fields.path === 'string' && fields.path.trim()
+        ? fields.path.trim()
+        : undefined
+    const fallbackResponse = extractFieldResponse(fields)
+    const fromList = parseExamplesList(fields.examples, {
+      defaultLanguage: 'text',
+      method,
+      path,
+      fallbackResponse,
+    })
+    const example =
+      typeof fields.example === 'string' && fields.example.trim()
+        ? fields.example
+        : undefined
+    if (example) {
+      const first: DocsCodeExample = {
+        language: /^curl\b/i.test(example.trim()) ? 'curl' : 'text',
+        title: 'Example',
+        code: example,
+        ...(method ? { method } : {}),
+        ...(path ? { path } : {}),
+        ...(fallbackResponse ? { response: fallbackResponse } : {}),
+      }
+      return [first, ...fromList]
+    }
+    if (fromList.length > 0) return fromList
+    if (method || path) {
+      return [
+        {
+          language: 'text',
+          title: 'Request',
+          code: '',
+          ...(method ? { method } : {}),
+          ...(path ? { path } : {}),
+          ...(fallbackResponse ? { response: fallbackResponse } : {}),
+        },
+      ]
+    }
+    return []
   }
-  if (kind !== 'sdk-method' || !Array.isArray(fields.examples)) return []
-  return fields.examples.flatMap((entry, index): DocsCodeExample[] => {
-    if (!entry || typeof entry !== 'object') return []
-    const { language, title, code } = entry as Record<string, unknown>
-    if (typeof code !== 'string' || !code.trim()) return []
-    return [
-      {
-        language:
-          typeof language === 'string' && language.trim() ? language : 'text',
-        title:
-          typeof title === 'string' && title.trim()
-            ? title
-            : `Example ${index + 1}`,
-        code,
-      },
-    ]
-  })
+
+  if (kind === 'sdk-method' || kind === 'symbol' || kind === 'cli-command') {
+    const rawCall =
+      kind === 'cli-command' ? fields.usage : fields.signature
+    const call =
+      typeof rawCall === 'string' && rawCall.trim() ? rawCall.trim() : undefined
+    const fallbackResponse = extractFieldResponse(fields)
+    const defaultLanguage = kind === 'cli-command' ? 'sh' : 'text'
+    const fromList = parseExamplesList(fields.examples, {
+      defaultLanguage,
+      call,
+      fallbackResponse,
+    })
+    if (fromList.length > 0) return fromList
+    const singleExample = formatExampleValue(fields.example)
+    if (singleExample) {
+      return [
+        {
+          language: defaultLanguage,
+          title: 'Example',
+          code: singleExample,
+          ...(call ? { call } : {}),
+          ...(fallbackResponse ? { response: fallbackResponse } : {}),
+        },
+      ]
+    }
+    if (call) {
+      return [
+        {
+          language: defaultLanguage,
+          title: 'Usage',
+          code: '',
+          call,
+          ...(fallbackResponse ? { response: fallbackResponse } : {}),
+        },
+      ]
+    }
+    return []
+  }
+
+  if (kind === 'sdk-resource' || kind === 'data-model') {
+    const direct = formatExampleValue(fields.example ?? fields.objectExample)
+    if (direct) {
+      return [{ language: 'json', title: 'Example', code: direct }]
+    }
+    if (Array.isArray(fields.examples) && fields.examples.length > 0) {
+      const fromList = parseExamplesList(fields.examples, {
+        defaultLanguage: 'json',
+      })
+      if (fromList.length > 0) return [fromList[0]!]
+      const firstFormatted = formatExampleValue(fields.examples[0])
+      if (firstFormatted) {
+        return [{ language: 'json', title: 'Example', code: firstFormatted }]
+      }
+    }
+    return []
+  }
+
+  return []
 }
 
 // ---------------------------------------------------------------------------
