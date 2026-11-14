@@ -75,15 +75,15 @@ Additional review points for this plan:
 
 | Phase | State | Notes |
 | ----- | ----- | ----- |
-| — | **plan decided** 2026-11-13 (committed in `aea97fed`); **amended** 2026-11-14, uncommitted on `main` | D01–D26 accepted; D27–D33 added after the owner's review of PROJ's Docs; Wave 0 and Phases 18–19 added; Phase 11 split; 8d moved into 16c |
-| 0 | not started; **unblocked** | The definitions plan's Phases 1–9 are merged (PR #123). Covers Wave 0's and Wave 1's "Confirm first" points |
-| 14, 15, 16a–16c | briefs written 2026-11-14 | Wave 0, first |
-| 17 | brief written (orchestrator) | Data only; can start with Wave 0 |
-| 1–9, 12, 13 | briefs written | "Confirm first" points are checked before each launch; 02, 03, 05, 08, 08a, 08c and 09a corrected on 2026-11-14 for Wave 0 |
-| 18, 19 | briefs written 2026-11-14 | Wave 2 |
-| 10 | not started | orchestrator |
-| 11a | brief written | PROJ first: MCP server, Projects API reference, web app Issues and Plans |
-| 11b | brief written | CLOUD, INV and CONS from the monorepo; Invoice's Invoices and Payments and the Billing service unless the owner names others |
+| — | plan decided 2026-11-13, amended 2026-11-14 | D01–D35 accepted |
+| 14, 15, 16a–16c, 18 | **accepted, committed** | Wave 0 code done; approval migration still needs the owner's go |
+| 1, 2, 3, 4, 6a, 6b, 12 | **accepted, committed and pushed** (2026-11-14) | |
+| 5 | **accepted, committed and pushed** | Gate migration (`20261114200000_docs_gate_preference`) read; apply only with the owner's go |
+| 7a | running (agy, Sonnet medium, main host) | |
+| 19 | running (agy2, Argon high, claudebox, lane-c) | |
+| 7b, 7c, 13, 8, 9 | waiting on 7a | |
+| 17, 10 | orchestrator | 17 writes to the live workspace |
+| 11a, 11b | brief written | 11a after 17 and the owner's look at the hub |
 
 ## 5. Steps only the orchestrator performs
 
