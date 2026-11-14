@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   software: {
     findProjectSource: vi.fn(),
     findEntityById: vi.fn(),
+    findEntityByKey: vi.fn(),
     upsertSoftwareEntity: vi.fn(),
+    setEntityDocDepth: vi.fn(),
   },
 }))
 vi.mock('../../../db/index.js', () => ({
@@ -25,6 +27,8 @@ vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../../software/index.js', () => mocks.software)
 const { collectReference } = await import('../docs.collectors.js')
+const { buildSetMenu, createPlacer, generatorForSections, mcpToolsFrom } =
+  await import('../docs.catalog.js')
 
 type Row = Record<string, unknown> & { id: string }
 type StatisticsSnapshot = Extract<
@@ -232,10 +236,22 @@ function database() {
               ).every(([k, v]) => s[k] === v)
             ) ?? null
         ),
+      findMany: vi
+        .fn()
+        .mockImplementation(async ({ where }) =>
+          snapshots.filter(
+            (s) =>
+              s.tenantId === where.tenantId &&
+              s.projectId === where.projectId &&
+              s.collectorKey === where.collectorKey
+          )
+        ),
       upsert: vi.fn().mockImplementation(async ({ create, update }) => {
         const existing = snapshots.find(
           (s) =>
-            s.sourceId === create.sourceId && s.sourcePath === create.sourcePath
+            s.sourceId === create.sourceId &&
+            s.collectorKey === create.collectorKey &&
+            s.sourcePath === create.sourcePath
         )
         if (existing) {
           Object.assign(existing, update)
@@ -246,15 +262,29 @@ function database() {
       }),
     },
     docsPage: {
+      findUnique: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }) =>
+            pages.find((p) =>
+              where.id
+                ? p.id === where.id
+                : p.projectId === where.projectId_key?.projectId &&
+                  p.key === where.projectId_key?.key
+            ) ?? null
+        ),
       findFirst: vi
         .fn()
         .mockImplementation(async ({ where }) =>
           pageWithSections(
-            pages.find(
-              (p) =>
-                p.tenantId === where.tenantId &&
-                p.projectId === where.projectId &&
-                p.unitKey === where.unitKey
+            pages.find((p) =>
+              where.id
+                ? p.id === where.id &&
+                  p.tenantId === where.tenantId &&
+                  p.projectId === where.projectId
+                : p.tenantId === where.tenantId &&
+                  p.projectId === where.projectId &&
+                  p.unitKey === where.unitKey
             )
           )
         ),
@@ -269,9 +299,10 @@ function database() {
         return page
       }),
       update: vi.fn().mockImplementation(async ({ where, data }) => {
-        const page = pages.find((p) => p.id === where.id)!
-        Object.assign(page, data)
-        return page
+        const index = pages.findIndex((p) => p.id === where.id)
+        const updated = { ...pages[index]!, ...data }
+        pages[index] = updated
+        return updated
       }),
       findUniqueOrThrow: vi
         .fn()
@@ -289,6 +320,31 @@ function database() {
         }
         sections.push(section)
         return section
+      }),
+      findUnique: vi
+        .fn()
+        .mockImplementation(
+          async ({ where }) =>
+            sections.find((s) =>
+              where.id
+                ? s.id === where.id
+                : s.pageId === where.pageId_key?.pageId &&
+                  s.key === where.pageId_key?.key
+            ) ?? null
+        ),
+      findFirst: vi.fn().mockImplementation(async ({ where }) => {
+        const section = sections.find(
+          (s) =>
+            s.id === where.id &&
+            s.tenantId === where.tenantId &&
+            s.projectId === where.projectId
+        )
+        if (!section) return null
+        return {
+          ...section,
+          generatedSource:
+            generated.find((g) => g.sectionId === section.id) ?? null,
+        }
       }),
       findFirstOrThrow: vi
         .fn()
@@ -867,26 +923,21 @@ describe('typedoc generated references', () => {
       db.pages.map((p) => [p.unitKey, p.entityId, p.unitKind, p.unitStatus])
     ).toEqual([
       ['sdk-resource:sdk/releases', 'sdk-owner', 'sdk-resource', 'draft'],
-      [
-        'sdk-method:sdk/releases.create',
-        'sdk-owner',
-        'sdk-method',
-        'draft',
-      ],
+      ['sdk-method:sdk/releases.create', 'sdk-owner', 'sdk-method', 'draft'],
     ])
     expect(db.sdkEntity.attributes).toEqual({ version: '0.4.2' })
 
     const resourceFields = db.sections.find(
       (s) => s.pageId === db.pages[0]!.id && s.key === 'fields'
     )!
-    expect(JSON.parse(String(resourceFields.bodyMarkdown).slice(8, -4))).toEqual(
-      {
-        name: 'releases',
-        package: '@876/projects',
-        object: input.payload.resources[0]!.object,
-        methods: ['sdk-method:sdk/releases.create'],
-      }
-    )
+    expect(
+      JSON.parse(String(resourceFields.bodyMarkdown).slice(8, -4))
+    ).toEqual({
+      name: 'releases',
+      package: '@876/projects',
+      object: input.payload.resources[0]!.object,
+      methods: ['sdk-method:sdk/releases.create'],
+    })
 
     const methodFields = db.sections.find(
       (s) => s.pageId === db.pages[1]!.id && s.key === 'fields'
@@ -1257,6 +1308,237 @@ describe('schema generated references', () => {
       db.docsCollectorSnapshot.upsert,
       db.softwareEntity.upsert,
       db.softwareEntity.update,
+    ])
+      expect(write).not.toHaveBeenCalled()
+  })
+})
+
+type McpToolsCollectorSnapshot = Extract<
+  DocsCollectorSnapshot,
+  { collectorKey: 'mcp-tools' }
+>
+
+function mcpToolsSnapshot(
+  overrides: Partial<McpToolsCollectorSnapshot> = {}
+): McpToolsCollectorSnapshot {
+  const payload: McpToolsCollectorSnapshot['payload'] = overrides.payload ?? {
+    tools: [
+      {
+        name: 'docs_check',
+        description: 'Check docs requirements.',
+        inputSchema: {
+          type: 'object',
+          properties: { paths: { type: 'array' } },
+          required: ['paths'],
+        },
+        outputSchema: { type: 'object' },
+      },
+      {
+        name: 'docs_write',
+        description: 'Write documentation units.',
+        inputSchema: {
+          type: 'object',
+          properties: { units: { type: 'array' } },
+          required: ['units'],
+        },
+        outputSchema: { type: 'object' },
+      },
+      {
+        name: 'issue_create',
+        description: 'Create an issue.',
+        inputSchema: {
+          type: 'object',
+          properties: { title: { type: 'string' } },
+          required: ['title'],
+        },
+        outputSchema: { type: 'object' },
+      },
+    ],
+  }
+  return {
+    collectorKey: 'mcp-tools',
+    collectorVersion: '1',
+    sourceId: 'source',
+    sourcePath: 'mcp/tools.json',
+    trust: 'client-observed',
+    observedRevision: null,
+    collectedAt: 100,
+    ...overrides,
+    payload,
+    fingerprint:
+      overrides.fingerprint ??
+      fingerprintJsonContract('collector-snapshot', payload).fingerprint,
+  }
+}
+
+describe('mcp-tools generated references', () => {
+  it('collects a snapshot of three tools into one page in the mcp-tools set and builds a menu with three anchored items in their groups', async () => {
+    const db = database()
+    const mcpEntity = {
+      id: 'mcp-entity',
+      key: 'mcp-tools',
+      name: 'MCP tools',
+      kind: 'subsystem',
+      parentEntityId: null,
+      summary: 'The documented MCP tool registry.',
+    }
+    mocks.software.findEntityByKey.mockResolvedValue(null)
+    mocks.software.upsertSoftwareEntity.mockResolvedValue({
+      data: mcpEntity,
+      error: null,
+    })
+    mocks.software.findEntityById.mockResolvedValue(mcpEntity)
+
+    const input = mcpToolsSnapshot()
+    const result = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+
+    const mcpPage = db.pages.find((p) => p.key === 'api/mcp-tools')!
+    const mcpSection = db.sections.find(
+      (s) => s.pageId === mcpPage.id && s.key === 'mcp-tool-registry'
+    )!
+    expect(result).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: 'api/mcp-tools',
+        sectionId: mcpSection.id,
+        refreshed: true,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 2,
+      },
+      error: null,
+    })
+    expect(mcpSection.owner).toBe('generated-tool-registry')
+
+    const genSource = db.generated.find((g) => g.sectionId === mcpSection.id)!
+    expect(genSource.rendererKey).toBe('mcp-tool-registry')
+
+    const generator = generatorForSections([
+      {
+        owner: String(mcpSection.owner),
+        generatedSource: { rendererKey: String(genSource.rendererKey) },
+      },
+    ])
+    expect(generator).toBe('mcp-tool-registry')
+
+    const catalogPage = {
+      id: mcpPage.id,
+      key: String(mcpPage.key),
+      title: String(mcpPage.title),
+      summary: String(mcpPage.summary ?? ''),
+      entityId: String(mcpPage.entityId),
+      unitKind: null,
+      generator,
+      parentPageId: String(mcpPage.parentPageId ?? ''),
+      navigationOrder: null,
+      fields: {},
+      snapshot: {
+        mcpTools: mcpToolsFrom(genSource.snapshotJson) ?? undefined,
+      },
+    }
+    const placer = createPlacer([mcpEntity])
+    expect(placer.place(catalogPage).setKey).toBe('mcp-tools')
+
+    const setMenu = buildSetMenu({
+      entities: [mcpEntity],
+      product: null,
+      setKey: 'mcp-tools',
+      pages: [catalogPage],
+      categoryGroups: [],
+    })
+    expect(setMenu.groups).toEqual([
+      {
+        key: 'docs',
+        title: 'Docs',
+        items: [
+          expect.objectContaining({
+            pageId: mcpPage.id,
+            pageKey: 'api/mcp-tools',
+            title: 'docs_check',
+            summary: 'Check docs requirements.',
+            anchor: 'docs_check',
+          }),
+          expect.objectContaining({
+            pageId: mcpPage.id,
+            pageKey: 'api/mcp-tools',
+            title: 'docs_write',
+            summary: 'Write documentation units.',
+            anchor: 'docs_write',
+          }),
+        ],
+      },
+      {
+        key: 'issue',
+        title: 'Issue',
+        items: [
+          expect.objectContaining({
+            pageId: mcpPage.id,
+            pageKey: 'api/mcp-tools',
+            title: 'issue_create',
+            summary: 'Create an issue.',
+            anchor: 'issue_create',
+          }),
+        ],
+      },
+    ])
+  })
+
+  it('changes nothing when collecting the same mcp-tools snapshot twice', async () => {
+    const db = database()
+    const mcpEntity = {
+      id: 'mcp-entity',
+      key: 'mcp-tools',
+      name: 'MCP tools',
+      kind: 'subsystem',
+      parentEntityId: null,
+      summary: 'The documented MCP tool registry.',
+    }
+    mocks.software.findEntityByKey.mockResolvedValue(mcpEntity)
+    mocks.software.findEntityById.mockResolvedValue(mcpEntity)
+
+    const input = mcpToolsSnapshot()
+    await collectReference('organization', 'project', { snapshot: input })
+    vi.clearAllMocks()
+    mocks.tenants.resolveTenant.mockResolvedValue({ id: 'tenant' })
+    mocks.projects.resolveProject.mockResolvedValue({ id: 'project' })
+    mocks.software.findProjectSource.mockResolvedValue({
+      id: 'source',
+      key: 'repository',
+    })
+    mocks.software.findEntityByKey.mockResolvedValue(mcpEntity)
+
+    const second = await collectReference('organization', 'project', {
+      snapshot: input,
+    })
+    const mcpPage = db.pages.find((p) => p.key === 'api/mcp-tools')!
+    const mcpSection = db.sections.find(
+      (s) => s.pageId === mcpPage.id && s.key === 'mcp-tool-registry'
+    )!
+    expect(second).toEqual({
+      data: {
+        object: 'projects.docs-collection',
+        pageKey: 'api/mcp-tools',
+        sectionId: mcpSection.id,
+        refreshed: false,
+        fingerprint: input.fingerprint,
+        warnings: [],
+        pagesCreated: 0,
+      },
+      error: null,
+    })
+    for (const write of [
+      db.docsPage.create,
+      db.docsPage.update,
+      db.docsSection.create,
+      db.docsSection.update,
+      db.docsGeneratedSource.upsert,
+      db.docsRevision.create,
+      db.docsPublication.create,
+      db.docsSearchDocument.create,
+      db.docsSearchDocument.deleteMany,
+      db.docsCollectorSnapshot.upsert,
     ])
       expect(write).not.toHaveBeenCalled()
   })

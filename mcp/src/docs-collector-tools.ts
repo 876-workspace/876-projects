@@ -93,12 +93,14 @@ export function registerDocsCollectorTools(
             'statistics',
             'typedoc',
             'schema',
+            'mcp-tools',
           ])
           .describe(
             [
               DOCS_TOOL_TEXT.docsCollectReference.statistics,
               DOCS_TOOL_TEXT.docsCollectReference.typedoc,
               DOCS_TOOL_TEXT.docsCollectReference.schema,
+              DOCS_TOOL_TEXT.docsCollectReference.mcpTools,
             ].join(' ')
           ),
         owner: z

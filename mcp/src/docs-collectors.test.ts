@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   collectErrorRegistry,
+  collectMcpTools,
   collectOpenApi,
   collectSchema,
   collectStatistics,
@@ -12,6 +13,8 @@ import {
   redactContract,
   collectDocsSnapshot,
 } from './docs-collectors.js'
+import { exportToolRegistry } from './scripts/export-tool-registry.js'
+import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { readFileSync } from 'node:fs'
 import billingFixture from './__fixtures__/docs/billing-reference.json'
 
@@ -301,7 +304,9 @@ describe('bounded authoritative collectors', () => {
             name: 'id',
             kind: 1024,
             type: { type: 'intrinsic', name: 'string' },
-            comment: { summary: [{ kind: 'text', text: 'Release identifier.' }] },
+            comment: {
+              summary: [{ kind: 'text', text: 'Release identifier.' }],
+            },
           },
           {
             id: 12,
@@ -479,7 +484,9 @@ describe('bounded authoritative collectors', () => {
                   blockTags: [
                     {
                       tag: '@returns',
-                      content: [{ kind: 'text', text: 'The matching release.' }],
+                      content: [
+                        { kind: 'text', text: 'The matching release.' },
+                      ],
                     },
                   ],
                 },
@@ -1062,5 +1069,92 @@ model SoftwareEntityLink {
       totalModels += parsed.models.length
     }
     expect(totalModels).toBeGreaterThan(50)
+  })
+
+  it('exports every tool name in MCP_TOOL_POLICY once, sorted by name, with JSON Schema schemas, and collects cleanly', async () => {
+    const exported = exportToolRegistry()
+    const names = exported.tools.map((tool) => tool.name)
+    const uniqueNames = new Set(names)
+    expect(names.length).toBe(uniqueNames.size)
+
+    const policyNames = Object.keys(MCP_TOOL_POLICY).sort((a, b) =>
+      a.localeCompare(b)
+    )
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
+    for (const policyName of policyNames) {
+      expect(uniqueNames.has(policyName)).toBe(true)
+    }
+
+    for (const tool of exported.tools) {
+      expect(typeof tool.description).toBe('string')
+      expect(tool.description?.length).toBeGreaterThan(0)
+      expect(tool.inputSchema).toMatchObject({ type: 'object' })
+      expect(tool.outputSchema).toMatchObject({
+        type: expect.stringMatching(/^(?:object|array)$/),
+      })
+    }
+
+    const root = await mkdtemp(join(tmpdir(), 'docs-mcp-tools-'))
+    try {
+      await writeFile(
+        join(root, 'tools.json'),
+        `${JSON.stringify(exported, null, 2)}\n`
+      )
+      const snap1 = await collectDocsSnapshot({
+        key: 'mcp-tools',
+        directory: root,
+        path: 'tools.json',
+        sourceId: 'source',
+        revision: null,
+      })
+      const snap2 = await collectDocsSnapshot({
+        key: 'mcp-tools',
+        directory: root,
+        path: 'tools.json',
+        sourceId: 'source',
+        revision: null,
+      })
+      expect(snap1.collectorKey).toBe('mcp-tools')
+      expect(snap2.fingerprint).toBe(snap1.fingerprint)
+      if (snap1.collectorKey !== 'mcp-tools')
+        throw new Error('expected mcp-tools')
+      expect(snap1.payload.tools.map((tool) => tool.name)).toEqual(names)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('rejects a file that fails mcpRegistrySnapshotSchema and names the first invalid path', async () => {
+    expect(() =>
+      collectMcpTools(
+        JSON.stringify({
+          tools: [
+            { name: 'valid_tool', description: 'Valid.' },
+            { name: '', description: 'Invalid empty name.' },
+          ],
+        })
+      )
+    ).toThrow(/tools\.1\.name/)
+
+    const root = await mkdtemp(join(tmpdir(), 'docs-mcp-tools-invalid-'))
+    try {
+      await writeFile(
+        join(root, 'invalid-tools.json'),
+        JSON.stringify({
+          tools: [{ description: 'Missing name' }],
+        })
+      )
+      await expect(
+        collectDocsSnapshot({
+          key: 'mcp-tools',
+          directory: root,
+          path: 'invalid-tools.json',
+          sourceId: 'source',
+          revision: null,
+        })
+      ).rejects.toThrow(/tools\.0\.name/)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

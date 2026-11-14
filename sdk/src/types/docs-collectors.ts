@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { docsSourceEvidenceSchema } from './docs-publication.js'
 import {
   errorCatalogEntrySchema,
+  mcpRegistrySnapshotSchema,
   openApiSnapshotSchema,
 } from '../doc-generator-contracts.js'
 export const MAX_DOCS_SNAPSHOT_BYTES = 3 * 1024 * 1024
@@ -146,6 +147,10 @@ export const docsCollectorSnapshotSchema = z.discriminatedUnion(
     metadata.extend({
       collectorKey: z.literal('schema'),
       payload: schemaSnapshotSchema,
+    }),
+    metadata.extend({
+      collectorKey: z.literal('mcp-tools'),
+      payload: mcpRegistrySnapshotSchema,
     }),
   ]
 )

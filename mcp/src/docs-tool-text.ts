@@ -10,6 +10,8 @@ export const DOCS_TOOL_TEXT = {
       "typedoc: an SDK's public surface. Pass the JSON that TypeDoc prints for the package (typedoc --json). Creates sdk-resource and sdk-method pages with signatures, parameters and types filled.",
     schema:
       'schema: data models. Pass a Prisma schema file. Creates data-model pages with fields, relations and indexes filled.',
+    mcpTools:
+      "mcp-tools: an MCP server's tools. Pass the JSON the server's tools:export script prints. Creates the MCP tools reference with each tool's description and input.",
   },
   docsCheck: {
     description:

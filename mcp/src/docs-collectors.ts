@@ -7,6 +7,7 @@ import { HttpStatus } from '@876/projects/shared/core/types/errors'
 import {
   docsCollectorSnapshotSchema,
   errorCatalogSnapshotSchema,
+  mcpRegistrySnapshotSchema,
   openApiSnapshotSchema,
   schemaSnapshotSchema,
   statisticsSnapshotSchema,
@@ -16,6 +17,7 @@ import {
   type DocsCollectorSnapshot,
   type DocsCollector,
   type ErrorCatalogSnapshot,
+  type McpRegistrySnapshot,
   type SchemaSnapshot,
   type TypedocSnapshot,
 } from '@876/projects/contracts'
@@ -322,6 +324,21 @@ export function collectStatistics(text: string) {
   return statisticsSnapshotSchema.parse(JSON.parse(text))
 }
 
+export function collectMcpTools(text: string): McpRegistrySnapshot {
+  const raw: unknown = JSON.parse(text)
+  const parsed = mcpRegistrySnapshotSchema.safeParse(raw)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const path = issue?.path.length ? issue.path.map(String).join('.') : 'root'
+    throw new Error(
+      `Invalid MCP tool registry at ${path}: ${issue?.message ?? 'invalid snapshot'}`
+    )
+  }
+  return {
+    tools: [...parsed.data.tools].sort((a, b) => a.name.localeCompare(b.name)),
+  }
+}
+
 interface TypeDocCommentPart {
   kind?: string
   text?: string
@@ -421,7 +438,10 @@ function commentText(parts?: TypeDocCommentPart[]): string {
     .trim()
 }
 
-function commentTagText(comment: TypeDocComment | undefined, tags: string[]): string {
+function commentTagText(
+  comment: TypeDocComment | undefined,
+  tags: string[]
+): string {
   const block = comment?.blockTags?.find(
     (item) => typeof item?.tag === 'string' && tags.includes(item.tag)
   )
@@ -476,7 +496,8 @@ function formatTypeDocType(
     }
     case 'union': {
       const items = (node.types ?? []).filter(
-        (member) => !stripNullish || (!isNullNode(member) && !isUndefinedNode(member))
+        (member) =>
+          !stripNullish || (!isNullNode(member) && !isUndefinedNode(member))
       )
       if (items.length === 0) return 'null'
       return items
@@ -553,7 +574,11 @@ function isPublicNode(node: TypeDocNode): boolean {
 function getMethodSignatureNode(node: TypeDocNode): TypeDocNode | null {
   if (!isPublicNode(node)) return null
   // Method (2048) or Function (64)
-  if ((node.kind === 2048 || node.kind === 64) && Array.isArray(node.signatures) && node.signatures[0]) {
+  if (
+    (node.kind === 2048 || node.kind === 64) &&
+    Array.isArray(node.signatures) &&
+    node.signatures[0]
+  ) {
     return node.signatures[0]
   }
   // Property (1024) or Variable (32) with reflection signature
@@ -570,7 +595,8 @@ function getMethodSignatureNode(node: TypeDocNode): TypeDocNode | null {
 
 function normalizeResourceName(rawName: string): string {
   const withoutFactory = rawName.replace(/^create([A-Z]\w*)Resources?$/, '$1')
-  const withoutSuffix = withoutFactory.replace(/Resources?$/, '') || withoutFactory
+  const withoutSuffix =
+    withoutFactory.replace(/Resources?$/, '') || withoutFactory
   return withoutSuffix.replace(/^[A-Z]+/, (match) =>
     match.length > 1 && match.length < withoutSuffix.length
       ? match.slice(0, -1).toLowerCase() + match.slice(-1)
@@ -578,7 +604,9 @@ function normalizeResourceName(rawName: string): string {
   )
 }
 
-function unwrapReturnType(typeNode: TypeDocType | undefined): TypeDocType | undefined {
+function unwrapReturnType(
+  typeNode: TypeDocType | undefined
+): TypeDocType | undefined {
   let current = typeNode
   let depth = 0
   while (
@@ -606,7 +634,10 @@ function resolveTypeProperties(
   if (!typeNode) return []
   if (typeNode.type === 'reflection' && typeNode.declaration) {
     return (typeNode.declaration.children ?? []).filter(
-      (child) => isPublicNode(child) && !getMethodSignatureNode(child) && child.kind !== 512
+      (child) =>
+        isPublicNode(child) &&
+        !getMethodSignatureNode(child) &&
+        child.kind !== 512
     )
   }
   if (typeNode.type === 'reference') {
@@ -627,7 +658,10 @@ function resolveTypeProperties(
     if (!decl) return []
     if (Array.isArray(decl.children) && decl.children.length > 0) {
       return decl.children.filter(
-        (child) => isPublicNode(child) && !getMethodSignatureNode(child) && child.kind !== 512
+        (child) =>
+          isPublicNode(child) &&
+          !getMethodSignatureNode(child) &&
+          child.kind !== 512
       )
     }
     if (decl.type) {
@@ -658,7 +692,9 @@ function resolveTypeProperties(
   return []
 }
 
-function toTypedocAttribute(prop: TypeDocNode): TypedocSnapshot['resources'][number]['object'][number] {
+function toTypedocAttribute(
+  prop: TypeDocNode
+): TypedocSnapshot['resources'][number]['object'][number] {
   const nullable =
     isNullNode(prop.type) ||
     (prop.type?.type === 'union' &&
@@ -685,7 +721,8 @@ function extractFlattenedParameters(
   byId: Map<number, TypeDocNode>,
   byName: Map<string, TypeDocNode>
 ): TypedocSnapshot['resources'][number]['methods'][number]['parameters'] {
-  const result: TypedocSnapshot['resources'][number]['methods'][number]['parameters'] = []
+  const result: TypedocSnapshot['resources'][number]['methods'][number]['parameters'] =
+    []
   function visitParam(
     node: TypeDocNode,
     prefix: string,
@@ -710,7 +747,8 @@ function extractFlattenedParameters(
         node.type,
         Boolean(node.flags?.isOptional)
       ),
-      required: !node.flags?.isOptional && !optionalInUnion && rawDefault === null,
+      required:
+        !node.flags?.isOptional && !optionalInUnion && rawDefault === null,
       default:
         rawDefault !== null
           ? boundText(rawDefault, MAX_TYPEDOC_TYPE_LENGTH)
@@ -722,7 +760,12 @@ function extractFlattenedParameters(
     })
     if (depth >= 4 || result.length >= 100) return
     const nextVisited = new Set(visitedTypes)
-    const nestedProps = resolveTypeProperties(node.type, byId, byName, nextVisited)
+    const nestedProps = resolveTypeProperties(
+      node.type,
+      byId,
+      byName,
+      nextVisited
+    )
     for (const child of nestedProps) {
       if (result.length >= 100) break
       visitParam(child, fullName, depth + 1, nextVisited)
@@ -764,7 +807,10 @@ function resolveTypeDocSourcePath(
 
 export function collectTypedoc(
   text: string,
-  context: { path: string; owner: string | null } = { path: 'typedoc.json', owner: null }
+  context: { path: string; owner: string | null } = {
+    path: 'typedoc.json',
+    owner: null,
+  }
 ): TypedocSnapshot {
   const parsed: unknown = JSON.parse(text)
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -804,7 +850,10 @@ export function collectTypedoc(
     raw.files.entries &&
     typeof raw.files.entries === 'object'
       ? Object.values(raw.files.entries as Record<string, unknown>)
-          .filter((entry): entry is string => typeof entry === 'string' && Boolean(entry.trim()))
+          .filter(
+            (entry): entry is string =>
+              typeof entry === 'string' && Boolean(entry.trim())
+          )
           .map((entry) => entry.trim().replace(/\\/g, '/'))
           .sort((a, b) => b.length - a.length)
       : []
@@ -830,10 +879,18 @@ export function collectTypedoc(
   }
   indexTree(root)
 
-  const declarations: Array<{ node: TypeDocNode; moduleName: string | null }> = []
-  function collectExportedDeclarations(node: TypeDocNode, moduleName: string | null) {
+  const declarations: Array<{ node: TypeDocNode; moduleName: string | null }> =
+    []
+  function collectExportedDeclarations(
+    node: TypeDocNode,
+    moduleName: string | null
+  ) {
     for (const child of node.children ?? []) {
-      if (child.flags?.isPrivate || child.flags?.isProtected || child.flags?.isExternal)
+      if (
+        child.flags?.isPrivate ||
+        child.flags?.isProtected ||
+        child.flags?.isExternal
+      )
         continue
       // Module (2)
       if (child.kind === 2) {
@@ -845,7 +902,10 @@ export function collectTypedoc(
   }
   collectExportedDeclarations(root, null)
 
-  const resourcesByName = new Map<string, TypedocSnapshot['resources'][number]>()
+  const resourcesByName = new Map<
+    string,
+    TypedocSnapshot['resources'][number]
+  >()
   for (const { node, moduleName } of declarations) {
     if (resourcesByName.size >= 200) break
     if (!isPublicNode(node)) continue
@@ -1296,6 +1356,11 @@ export const DEFAULT_DOCS_COLLECTORS: readonly DocsCollector[] = [
     collect: (text) => collectSchema(text),
   },
   {
+    key: 'mcp-tools',
+    version: '1',
+    collect: (text) => collectMcpTools(text),
+  },
+  {
     key: '876-error-registry',
     version: '2',
     collect: (text, context) => collectErrorRegistry(text, context.owner),
@@ -1327,7 +1392,11 @@ export async function collectDocsSnapshot(
     text = await readCollectorEntry(
       input.directory,
       input.path,
-      input.key === 'openapi' || input.key === 'typedoc' ? 8388608 : 1048576
+      input.key === 'openapi' ||
+        input.key === 'typedoc' ||
+        input.key === 'mcp-tools'
+        ? 8388608
+        : 1048576
     )
   } catch (error) {
     if (

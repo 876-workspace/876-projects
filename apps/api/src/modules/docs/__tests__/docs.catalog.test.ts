@@ -695,6 +695,43 @@ describe('other menus', () => {
   it('returns an empty menu for a set with no pages', () => {
     expect(menu('changelog', []).groups).toEqual([])
   })
+
+  it('groups mcp-tool-registry tools by the title-cased first underscore segment with anchored items', () => {
+    const generated = page('api/mcp-tools', {
+      title: 'MCP tools',
+      entityId: 'projects-api',
+      generator: 'mcp-tool-registry',
+      snapshot: {
+        mcpTools: [
+          { name: 'issue_create', description: 'Create an issue.' },
+          { name: 'docs_check', description: 'Check docs requirements.' },
+          { name: 'docs_write', description: 'Write docs units.' },
+        ],
+      },
+    })
+    const result = menu('mcp-tools', [generated])
+    expect(result.groups.map((g) => [g.key, g.title])).toEqual([
+      ['docs', 'Docs'],
+      ['issue', 'Issue'],
+    ])
+    expect(
+      result.groups[0]?.items.map((entry) => [
+        entry.title,
+        entry.anchor,
+        entry.summary,
+      ])
+    ).toEqual([
+      ['docs_check', 'docs_check', 'Check docs requirements.'],
+      ['docs_write', 'docs_write', 'Write docs units.'],
+    ])
+    expect(
+      result.groups[1]?.items.map((entry) => [
+        entry.title,
+        entry.anchor,
+        entry.summary,
+      ])
+    ).toEqual([['issue_create', 'issue_create', 'Create an issue.']])
+  })
 })
 
 describe('hand-written pages', () => {

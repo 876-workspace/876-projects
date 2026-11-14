@@ -237,9 +237,14 @@ export async function ensureReferenceSection(
   tenantId: string,
   projectId: string,
   entityId: string,
-  generator: 'openapi' | 'error-catalog'
+  generator: 'openapi' | 'error-catalog' | 'mcp-tool-registry'
 ) {
-  const key = generator === 'openapi' ? 'api/reference' : 'api/errors'
+  const key =
+    generator === 'openapi'
+      ? 'api/reference'
+      : generator === 'mcp-tool-registry'
+        ? 'api/mcp-tools'
+        : 'api/errors'
   const now = BigInt(Math.floor(Date.now() / 1000))
   return prisma.$transaction(async (tx) => {
     await lockDocsHierarchy(tx, tenantId, projectId)
@@ -279,11 +284,18 @@ export async function ensureReferenceSection(
           tenantId,
           projectId,
           key,
-          title: generator === 'openapi' ? 'HTTP API' : 'Errors',
+          title:
+            generator === 'openapi'
+              ? 'HTTP API'
+              : generator === 'mcp-tool-registry'
+                ? 'MCP tools'
+                : 'Errors',
           summary:
             generator === 'openapi'
               ? 'HTTP endpoints, parameters, schemas and responses.'
-              : 'Error codes, meanings, triggers and recovery.',
+              : generator === 'mcp-tool-registry'
+                ? 'MCP tools, descriptions and input schemas.'
+                : 'Error codes, meanings, triggers and recovery.',
           mode: 'reference',
           audience: 'developer',
           entityId,
@@ -295,7 +307,12 @@ export async function ensureReferenceSection(
     let section = await tx.docsSection.findUnique({
       where: { pageId_key: { pageId: page.id, key: generator } },
     })
-    const owner = generator === 'openapi' ? 'generated-openapi' : 'hybrid'
+    const owner =
+      generator === 'openapi'
+        ? 'generated-openapi'
+        : generator === 'mcp-tool-registry'
+          ? 'generated-tool-registry'
+          : 'hybrid'
     if (section && section.owner !== owner) return null
     if (!section)
       section = await tx.docsSection.create({
@@ -305,7 +322,10 @@ export async function ensureReferenceSection(
           projectId,
           pageId: page.id,
           key: generator,
-          title: generator === 'openapi' ? 'Reference' : 'Error catalog',
+          title:
+            generator === 'openapi' || generator === 'mcp-tool-registry'
+              ? 'Reference'
+              : 'Error catalog',
           order: 0,
           owner,
           createdAt: now,
@@ -612,7 +632,10 @@ export async function updateTypedocPackageVersions(
         : {}
     if (currentAttrs.version === version) continue
     const nextAttrs = { ...currentAttrs, version }
-    if ('update' in tx.softwareEntity && typeof tx.softwareEntity.update === 'function') {
+    if (
+      'update' in tx.softwareEntity &&
+      typeof tx.softwareEntity.update === 'function'
+    ) {
       await tx.softwareEntity.update({
         where: { id: entity.id },
         data: { attributes: nextAttrs as Prisma.InputJsonValue },

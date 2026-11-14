@@ -18,6 +18,7 @@
     "start": "node --env-file-if-exists=.env --conditions=react-server dist/index.js",
     "mcp": "pnpm build && pnpm start",
     "doctor": "pnpm build && node --env-file-if-exists=.env --conditions=react-server dist/doctor-cli.js",
+    "tools:export": "tsx --import ./scripts/hosted-mcp-loader.mjs -C react-server -C projects-source src/scripts/export-tool-registry.ts",
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",

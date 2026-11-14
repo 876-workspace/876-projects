@@ -5,6 +5,7 @@ import {
   GENERATOR_OWNER,
   docsSetForPage,
   errorCatalogSnapshotSchema,
+  mcpRegistrySnapshotSchema,
   openApiSnapshotSchema,
   type DocGeneratorName,
   type DocsCatalog,
@@ -49,8 +50,12 @@ export type CatalogPage = {
 /** What a set menu needs from one page beyond its listing row. */
 export type CatalogMenuPage = CatalogPage & {
   fields: Record<string, unknown>
-  /** The parsed generated snapshot of an `openapi` or `error-catalog` page. */
-  snapshot: { openapi?: OpenApiOperation[]; errors?: ErrorCode[] } | null
+  /** The parsed generated snapshot of an `openapi`, `error-catalog` or `mcp-tool-registry` page. */
+  snapshot: {
+    openapi?: OpenApiOperation[]
+    errors?: ErrorCode[]
+    mcpTools?: McpTool[]
+  } | null
 }
 
 export type OpenApiOperation = {
@@ -60,6 +65,7 @@ export type OpenApiOperation = {
   summary: string | null
 }
 export type ErrorCode = { code: string; message: string | null }
+export type McpTool = { name: string; description: string | null }
 
 export type CatalogProduct = {
   entity: CatalogEntity
@@ -399,6 +405,13 @@ function titleCase(segment: string): string {
     .join(' ')
 }
 
+/** The group of an MCP tool from the first `_`-segment of its name, title-cased. */
+export function mcpToolGroupFromName(name: string): GroupRef {
+  const segment = name.split('_')[0] ?? ''
+  const title = titleCase(segment)
+  return title ? groupRef(title) : GENERAL
+}
+
 /**
  * The resource of an API path: its first segment after the organization (and
  * Project) prefix, title-cased. Also strips a leading `/v1` and the
@@ -582,7 +595,10 @@ export function buildSetMenu(input: {
         return [group, item(page, { operation: sdkOperation(page) })]
       }
       case 'tool-group':
-        return [GENERAL, item(page)]
+        return [
+          page.title.includes('_') ? mcpToolGroupFromName(page.title) : GENERAL,
+          item(page),
+        ]
     }
   }
 
@@ -616,6 +632,19 @@ export function buildSetMenu(input: {
             title: error.code,
             summary: error.message,
             anchor: error.code,
+          }),
+          page
+        )
+      continue
+    }
+    if (page.generator === 'mcp-tool-registry' && page.snapshot?.mcpTools) {
+      for (const tool of page.snapshot.mcpTools)
+        push(
+          mcpToolGroupFromName(tool.name),
+          item(page, {
+            title: tool.name,
+            summary: tool.description,
+            anchor: tool.name,
           }),
           page
         )
@@ -794,4 +823,14 @@ export function errorCodesFrom(value: unknown): ErrorCode[] | null {
   return parsed.data.errors
     .filter((error) => error.state !== 'removed')
     .map((error) => ({ code: error.code, message: error.message }))
+}
+
+/** Tools of a stored MCP tool registry snapshot, or null when it does not parse. */
+export function mcpToolsFrom(value: unknown): McpTool[] | null {
+  const parsed = mcpRegistrySnapshotSchema.safeParse(value)
+  if (!parsed.success) return null
+  return parsed.data.tools.map((tool) => ({
+    name: tool.name,
+    description: tool.description?.trim() || null,
+  }))
 }

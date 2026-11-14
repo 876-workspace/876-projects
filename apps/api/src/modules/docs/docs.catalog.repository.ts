@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import {
   errorCodesFrom,
   generatorForSections,
+  mcpToolsFrom,
   openApiOperationsFrom,
   parseFieldsMarkdown,
   type CatalogEntity,
@@ -92,7 +93,9 @@ export async function loadMenuPages(
         { key: 'fields' },
         {
           generatedSource: {
-            rendererKey: { in: ['openapi', 'error-catalog'] },
+            rendererKey: {
+              in: ['openapi', 'error-catalog', 'mcp-tool-registry'],
+            },
           },
         },
       ],
@@ -122,7 +125,10 @@ export async function loadMenuPages(
         : page.generator === 'error-catalog' &&
             generated?.rendererKey === 'error-catalog'
           ? { errors: errorCodesFrom(generated.snapshotJson) ?? undefined }
-          : null
+          : page.generator === 'mcp-tool-registry' &&
+              generated?.rendererKey === 'mcp-tool-registry'
+            ? { mcpTools: mcpToolsFrom(generated.snapshotJson) ?? undefined }
+            : null
     return {
       ...page,
       fields: parseFieldsMarkdown(fields?.bodyMarkdown ?? null),

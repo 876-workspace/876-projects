@@ -5,6 +5,7 @@ import {
   docsProvenanceSchema,
   errorAnnotationInputSchema,
   errorAnnotationResultSchema,
+  mcpRegistrySnapshotSchema,
   normalizeRepositoryPath,
   MAX_DOCS_SNAPSHOT_BYTES,
   schemaSnapshotSchema,
@@ -80,6 +81,8 @@ export async function collectReference(
           normalizeRepositoryPath(method.source.split('#')[0]!)
     } else if (snapshot.collectorKey === 'schema') {
       schemaSnapshotSchema.parse(snapshot.payload)
+    } else if (snapshot.collectorKey === 'mcp-tools') {
+      mcpRegistrySnapshotSchema.parse(snapshot.payload)
     }
   } catch {
     return invalid('Collector paths must remain relative to their source.')
@@ -318,7 +321,11 @@ export async function collectReference(
     )
   }
   const generator =
-    snapshot.collectorKey === 'openapi' ? 'openapi' : 'error-catalog'
+    snapshot.collectorKey === 'openapi'
+      ? 'openapi'
+      : snapshot.collectorKey === 'mcp-tools'
+        ? 'mcp-tool-registry'
+        : 'error-catalog'
   if (
     snapshot.collectorKey === '876-error-registry' &&
     !snapshot.payload.errors.length &&
@@ -343,7 +350,12 @@ export async function collectReference(
       error: null,
     }
   if (!entity) {
-    const key = generator === 'openapi' ? 'http-api' : 'error-catalog'
+    const key =
+      generator === 'openapi'
+        ? 'http-api'
+        : generator === 'mcp-tool-registry'
+          ? 'mcp-tools'
+          : 'error-catalog'
     entity = await software.findEntityByKey(tenant.id, project.id, key)
     if (!entity) {
       const created = await software.upsertSoftwareEntity(
@@ -351,14 +363,21 @@ export async function collectReference(
         project.id,
         {
           key,
-          name: generator === 'openapi' ? 'HTTP API' : 'Error Catalog',
+          name:
+            generator === 'openapi'
+              ? 'HTTP API'
+              : generator === 'mcp-tool-registry'
+                ? 'MCP tools'
+                : 'Error Catalog',
           aliases: [],
           kind: 'subsystem',
           profile: generator === 'openapi' ? 'http-api' : 'generic',
           summary:
             generator === 'openapi'
               ? 'The documented HTTP interface.'
-              : 'Stable error conditions and recovery.',
+              : generator === 'mcp-tool-registry'
+                ? 'The documented MCP tool registry.'
+                : 'Stable error conditions and recovery.',
           lifecycle: 'active',
           docDepth: 'stub',
           reviewState: 'accepted',
@@ -475,7 +494,7 @@ export async function collectReference(
           await repository.snapshotsForProject(
             tenant.id,
             project.id,
-            'openapi',
+            snapshot.collectorKey,
             tx
           )
         ).find(
