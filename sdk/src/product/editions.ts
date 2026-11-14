@@ -136,6 +136,62 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
       'The Why it is this way panel: Decisions, background and changing Runs for an entity.',
   },
   {
+    key: 'docs-catalog',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'The Docs hub: Projects, products and their doc sets, with a generated reference row.',
+  },
+  {
+    key: 'docs-approval',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'The docs.approval preference: written pages wait for a person with docs.maintain; off by default.',
+  },
+  {
+    key: 'docs-depth-and-gate',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'The docs.depth and docs.gate preferences: how much documentation a change owes and whether missing documentation blocks completion.',
+  },
+  {
+    key: 'docs-generators',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'Generated reference pages: OpenAPI, error catalog, TypeDoc, schema, statistics and the MCP tool registry.',
+  },
+  {
+    key: 'docs-gaps',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'docs_gaps and documentation Briefs: what an entity or Project still owes, computed from its pages.',
+  },
+  {
+    key: 'docs-system-views',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'Generated views: System map, What changed, Undecided and Coverage.',
+  },
+  {
+    key: 'mcp-tool-reference',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'documentation' },
+    owner: 'apps/api/src/modules/docs',
+    summary:
+      'The MCP tools doc set generated from the server registry (collector mcp-tools).',
+  },
+  {
     key: 'model-guidance',
     availability: 'cloud-only',
     gate: { kind: 'capability', capability: 'modelGuidance' },
