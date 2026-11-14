@@ -31,6 +31,7 @@ ExecStart=${input.node} ${input.daemonEntry}
 Environment=PATH=${input.path}
 Restart=on-failure
 RestartSec=5
+OOMScoreAdjust=-500
 
 [Install]
 WantedBy=default.target

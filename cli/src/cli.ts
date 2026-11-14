@@ -52,6 +52,7 @@ import { commandGuidance } from './guidance-archive.js'
 import { recordCommitCommand } from './commits.js'
 import { plansExportCommand, plansImportCommand } from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
+import { commandHeavy } from './heavy.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -334,12 +335,13 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|wait|children|cancel|profiles|delegate|run|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|delegate|run|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
+  out.log('       eight76 heavy --class check|test|build|deploy|migrate [--key <key>] [--max-wait 20m] [--lock <scope>] -- command…')
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
@@ -944,6 +946,7 @@ export async function runCli(
     }
     return usage(out)
   }
+  if (group === 'heavy') return commandHeavy(env, out, [command, ...rest].filter((arg): arg is string => arg !== undefined))
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')
   switch (command) {

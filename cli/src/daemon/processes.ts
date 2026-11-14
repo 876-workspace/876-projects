@@ -14,6 +14,13 @@ export const WORKER_OOM_SCORE_ADJ = 500
 /** Enough output for the terminal event of a JSON-streaming harness. */
 const LOG_TAIL_BYTES = 16_000
 
+/** Set priority before exec so every descendant inherits the worker score. */
+export function managedCommand(command: string[], platform = process.platform) {
+  return platform === 'linux'
+    ? ['/bin/sh', '-c', `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj || exit 75; exec "$@"`, 'eight76-job', ...command]
+    : command
+}
+
 export const runLogPath = (runsDir: string, executionId: string) =>
   join(runsDir, `${executionId}.log`)
 
@@ -24,24 +31,6 @@ export type Spawned = {
   exited: Promise<{ code: number | null; signal: string | null }>
 }
 
-/**
- * On Linux the shell raises the worker's oom_score_adj before it execs the
- * command, so the score is set before the worker runs and the pid is kept.
- */
-export function withOomScore(
-  command: string[],
-  platform: NodeJS.Platform = process.platform
-): string[] {
-  return platform === 'linux'
-    ? [
-        '/bin/sh',
-        '-c',
-        `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj 2>/dev/null; exec "$0" "$@"`,
-        ...command,
-      ]
-    : command
-}
-
 /** Starts a worker in its own process group with output going to its run log. */
 export async function spawnManaged(input: {
   command: string[]
@@ -49,7 +38,7 @@ export async function spawnManaged(input: {
   env: Record<string, string>
   logFile: string
 }): Promise<Spawned> {
-  const [file, ...args] = withOomScore(input.command)
+  const [file, ...args] = managedCommand(input.command)
   const { env } = buildChildEnv(process.env, input.env)
   const log = openSync(input.logFile, 'a', 0o600)
   try {
@@ -92,6 +81,33 @@ export function terminateGroup(pid: number, graceMs = KILL_GRACE_MS) {
   signalGroup(pid, 'SIGTERM')
   const timer = setTimeout(() => signalGroup(pid, 'SIGKILL'), graceMs)
   timer.unref()
+  return () => clearTimeout(timer)
+}
+
+/** Exclusive work must keep its lease until any surviving children also exit. */
+export async function settleManagedGroup(pid: number, graceMs = KILL_GRACE_MS) {
+  if (process.platform === 'win32') return
+  const alive = async () => {
+    try { process.kill(-pid, 0) } catch { return false }
+    if (process.platform !== 'linux') return true
+    // A zombie cannot perform work and must be reaped by its own parent.
+    for (const name of await readdir('/proc')) {
+      if (!/^\d+$/.test(name)) continue
+      try {
+        const stat = await readFile(`/proc/${name}/stat`, 'utf8')
+        const fields = stat.slice(stat.lastIndexOf(')') + 2).split(/\s+/)
+        if (Number(fields[2]) === pid && fields[0] !== 'Z') return true
+      } catch { /* Exited during the scan. */ }
+    }
+    return false
+  }
+  if (!(await alive())) return
+  signalGroup(pid, 'SIGTERM')
+  const deadline = Date.now() + graceMs
+  while (await alive()) {
+    if (Date.now() >= deadline) signalGroup(pid, 'SIGKILL')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 }
 
 /** The last bytes of a run log; empty when it is missing. */

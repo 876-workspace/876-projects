@@ -455,6 +455,14 @@ export const PROJECTS_ERRORS = {
     message: 'This operation requires an identified root Execution.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/operation-lock-held': {
+    message: 'This operation scope is already locked.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/operation-lock-lost': {
+    message: 'The operation lock has expired or changed owners.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/execution-not-found': {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,
