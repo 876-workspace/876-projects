@@ -22,6 +22,23 @@ import {
 import { RICHDOC_BLOCK_TYPES } from './richdoc/schema.js'
 
 describe('planning contracts', () => {
+  it.each(['', '  \n  '])(
+    'accepts an empty Markdown body %j on create and update',
+    (body) => {
+      expect(planCreateSchema.parse({ title: 'Plan', body }).body).toBe('')
+      expect(planUpdateSchema.parse({ body }).body).toBe('')
+    }
+  )
+
+  it('keeps Markdown body size limits and rejects non-string bodies', () => {
+    for (const body of [null, 1, 'a'.repeat(100001)]) {
+      expect(planCreateSchema.safeParse({ title: 'Plan', body }).success).toBe(
+        false
+      )
+      expect(planUpdateSchema.safeParse({ body }).success).toBe(false)
+    }
+  })
+
   it('validates plan document summaries and bodies', () => {
     const summary = {
       id: 'pdoc_1',

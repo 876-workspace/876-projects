@@ -674,6 +674,34 @@ describe('delivery handlers', () => {
     expect(textOf(updated)).toContain('Warning: scope overlaps')
   })
 
+  it('retains and prints completeness warnings through SDK parsing on brief create and update', async () => {
+    const { client: sdkClient, fetchMock } = createClient()
+    const brief = { ...mockBrief, missingSections: ['Scope', 'Verification'] }
+    fetchMock.mockImplementation(async () =>
+      Response.json({ data: brief, error: null })
+    )
+    const created = await handleBriefsCreate(sdkClient, config, {
+      run: 'imprun_1',
+      key: brief.key,
+      title: brief.title,
+      bodyMarkdown: brief.bodyMarkdown,
+    })
+    const updated = await handleBriefsUpdate(sdkClient, config, {
+      brief: brief.id,
+      bodyMarkdown: brief.bodyMarkdown,
+    })
+    for (const result of [created, updated]) {
+      expect(result.isError).toBeFalsy()
+      expect(textOf(result)).toBe(
+        '[dispatched] schema-brief — Schema brief (ID: impbrf_1)\nMissing sections in schema-brief: Scope, Verification. Saved. Add them so someone without your context can do the work.'
+      )
+      expect(result.structuredContent).toMatchObject({
+        brief: { missingSections: brief.missingSections },
+      })
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
   it('briefs_create passes objective through to the delivery client', async () => {
     const createSpy = vi
       .spyOn(client.delivery.briefs, 'create')
