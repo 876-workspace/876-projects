@@ -283,11 +283,19 @@ Document capabilities and contracts, not files. One page per source file is wron
 
 Pages may include typed exhibits in fenced blocks, the same catalog Plans use. Each template lists the ones that suit it, such as \`diagram.sequence\` for workflows and \`data.schema\` for SDK objects. Exhibits are optional. A page with correct fields is complete without them, and an invalid exhibit is dropped with a warning instead of rejecting the page. Do not draw diagrams the reader can generate from the Software map, such as dependency graphs.
 
+## Where the reasons come from
+
+A reader should be able to ask why the software is the way it is. Three records answer that, and you link them instead of retelling them.
+
+- **Decisions.** Link each Decision to the entity it governs with \`decision_references_update\` (relation \`governs\`). The page then shows it. When a Decision is superseded, its pages are marked stale.
+- **Reports.** Your Execution Report has a section "How it works now". Write it for someone who will not read the code. \`phase_docs_draft\` gives it back to whoever writes the feature, workflow and subsystem pages.
+- **Research.** A Decision cites the research file it relies on. Do not copy research into a page; the page shows it as background through the Decision.
+
 ## Who writes what
 
 - **Solo agent**: everything its change requires.
 - **Worker**: the pages for what it changed. List the published unit keys and no-impact reasons in the Execution Report.
-- **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews) and Decisions that change documented behaviour. It checks the phase's paths with \`docs_check\` before ending the phase.
+- **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews), Decisions that change documented behaviour and their links to the entities they govern, a concept page for each term the delivery defines, and a how-to page for each manual check that will be repeated. It checks the phase's paths with \`docs_check\` before ending the phase.
 - Every \`docs_write\` publishes a draft. Merge reconciliation verifies drafts against the merged code.
 
 ## Starting a project
