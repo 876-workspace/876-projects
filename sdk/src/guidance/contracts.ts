@@ -477,6 +477,68 @@ export const DOCUMENT_TEMPLATES = [
     ],
   },
   {
+    key: 'brief-documentation',
+    name: 'Documentation Brief',
+    summary:
+      'A documentation Brief asks one worker to document one Software Entity and what is under it, without changing code.',
+    sections: [
+      {
+        key: 'goal',
+        heading: 'Goal',
+        synonyms: [],
+        use: 'required',
+        purpose: 'One sentence: the entity to document and the depth to reach.',
+      },
+      {
+        key: 'entity',
+        heading: 'Entity',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'The Software Entity by key, and the keys of the entities under it that are in scope.',
+      },
+      {
+        key: 'scope',
+        heading: 'Scope',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'The source paths the worker may read, and a statement that no code is changed.',
+      },
+      {
+        key: 'pages',
+        heading: 'Pages to publish',
+        synonyms: [],
+        use: 'required',
+        purpose: 'The page list from docs_gaps: kind, unit key and state.',
+      },
+      {
+        key: 'known',
+        heading: 'What is already known',
+        synonyms: [],
+        use: 'conditional',
+        when: 'any exist',
+        purpose:
+          'Decisions that govern this entity and facts the worker must not rediscover.',
+      },
+      {
+        key: 'verification',
+        heading: 'Verification',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'docs_gaps for the entity lists nothing, or only questions for a person.',
+      },
+      {
+        key: 'report',
+        heading: 'Report',
+        synonyms: [],
+        use: 'required',
+        purpose: 'Where the report goes and its template.',
+      },
+    ],
+  },
+  {
     key: 'decision',
     name: 'Decision',
     summary:
@@ -693,6 +755,52 @@ export const DOCUMENT_TEMPLATES = [
     ],
   },
   {
+    key: 'report-documentation',
+    name: 'Documentation report',
+    summary:
+      'What one documentation Brief published, what it could not confirm and what a person has to decide.',
+    sections: [
+      {
+        key: 'outcome',
+        heading: 'Outcome',
+        synonyms: [],
+        use: 'required',
+        purpose: 'What is now documented, in three to eight plain sentences.',
+      },
+      {
+        key: 'pages',
+        heading: 'Pages published',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'Each unit key, its kind and whether it is complete at the depth.',
+      },
+      {
+        key: 'unconfirmed',
+        heading: 'Could not confirm',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'Each statement published as inferred, and what would confirm it.',
+      },
+      {
+        key: 'questions',
+        heading: 'Questions for a person',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'Each choice the code makes that nobody decided, as a question with the options the code allows.',
+      },
+      {
+        key: 'not-done',
+        heading: 'Not done',
+        synonyms: [],
+        use: 'required',
+        purpose: 'Pages still missing, with the reason.',
+      },
+    ],
+  },
+  {
     key: 'report-design',
     name: 'Design report',
     summary:
@@ -903,6 +1011,7 @@ export const REPORT_TEMPLATE_BY_BRIEF_KIND = {
   implementation: 'report-implementation',
   review: 'report-review',
   verification: 'report-verification',
+  documentation: 'report-documentation',
   other: 'report-implementation',
 } as const
 // END TEMPLATE DATA

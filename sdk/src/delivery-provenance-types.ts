@@ -33,6 +33,7 @@ export const EXECUTION_REPORT_KINDS = [
   'plan',
   'other',
   'verification',
+  'documentation',
   'investigation',
   'handoff',
   'recovery',

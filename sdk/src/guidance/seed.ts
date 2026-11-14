@@ -356,11 +356,27 @@ A reader should be able to ask why the software is the way it is. Three records 
 - **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews), Decisions that change documented behaviour and their links to the entities they govern, a concept page for each term the delivery defines, and a how-to page for each manual check that will be repeated. It checks the phase's paths with \`docs_check\` before ending the phase.
 - Every \`docs_write\` publishes a draft. Merge reconciliation verifies drafts against the merged code.
 
-## Starting a project
+## Starting on a repository: the first map
 
-When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent runs \`docs_init\` once. It reads manifests and names only (packages, routes, schemas), creates the applications and packages on the Software map, and leaves stub pages to fill in progressively. Do not write prose during init.
+When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent makes the first map once. It is the same five steps for every repository:
 
-When the application declares product modules in a catalog, pass them to \`docs_init\` as \`modules\`; each becomes a Product Area.
+1. **Detect.** The profile lists the applications, services and packages from manifests.
+2. **Map.** Run \`docs_init\`. Pass the product modules the application declares in a catalog as \`modules\`. It creates the entities and stub pages.
+3. **Generate.** Run \`docs_collect_reference\` for every generator the repository can feed: openapi, schema, typedoc, error-catalog, statistics. Reference pages fill in without anyone writing them.
+4. **Outline.** Write the overview page of each application, service and package from its manifest, its README, its route list and its navigation. Read no other source. This is the only prose of the first map.
+5. **Report.** Call \`docs_gaps\` for the Project and put its totals in your report: what is mapped, what is outlined, what is still a stub.
+
+Do not document features, workflows or rules during the first map. They are written when their code changes, or in a documentation Run.
+
+## Documentation Runs
+
+A person can ask for an area to be documented without changing its code. That is a documentation Run: one Software Entity and what is under it, to the organization's depth.
+
+1. Call \`docs_gaps\` with the entity. It lists the pages that are missing, stubs, stale or incomplete, each with its template and the source paths it is bound to.
+2. Read only those paths. Publish the pages with \`docs_write\`, at most eight per call.
+3. Call \`docs_gaps\` again. Finish when it lists nothing for that entity, or when what is left needs a person: list each such question.
+
+A documentation Run changes no code. Split it by entity: one Brief per product area or subsystem.
 
 ## Generated reference
 

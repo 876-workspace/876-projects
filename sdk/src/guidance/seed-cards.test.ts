@@ -65,8 +65,8 @@ describe('contextual guidance seed', () => {
       )
     ).toBe(true)
   })
-  it('contains every templates/<key> slug for all 13 templates with kind template', () => {
-    expect(DOCUMENT_TEMPLATES).toHaveLength(13)
+  it('contains every templates/<key> slug for all 15 templates with kind template', () => {
+    expect(DOCUMENT_TEMPLATES).toHaveLength(15)
     for (const template of DOCUMENT_TEMPLATES) {
       const entry = systemGuidanceSeed.find(
         (e) => e.artifact.slug === `templates/${template.key}`
@@ -77,6 +77,17 @@ describe('contextual guidance seed', () => {
       expect(entry?.artifact.description).toBe(template.summary)
       expect(entry?.revision.card.summary).toBe(template.summary)
     }
+  })
+  it('replaces Starting a project with the first map and Documentation Runs in projects/progressive-docs', () => {
+    const entry = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/progressive-docs'
+    )
+    expect(entry).toBeDefined()
+    expect(entry?.revision.bodyMarkdown).toContain(
+      '## Starting on a repository: the first map'
+    )
+    expect(entry?.revision.bodyMarkdown).toContain('## Documentation Runs')
+    expect(entry?.revision.bodyMarkdown).not.toContain('## Starting a project')
   })
   it('contains harnesses/codex/goal with kind harness-guide and codex applicability', () => {
     const entry = systemGuidanceSeed.find(

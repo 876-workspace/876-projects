@@ -128,7 +128,11 @@ vi.mock('../../docs/index.js', () => ({
   formatBriefDocs: () => 'DOCS',
 }))
 
-import { takeBriefSnapshot } from '../delivery.brief-snapshot.js'
+import {
+  takeBriefSnapshot,
+  workIntentForBriefKind,
+} from '../delivery.brief-snapshot.js'
+import { briefKindForRole, roleForBriefKind } from '../brief-attempts.js'
 import { createBrief, updateBrief } from '../delivery.plan-service.js'
 import { joinBriefAttempt } from '../delivery.execution-service.js'
 import { getBriefContext } from '../delivery.context-service.js'
@@ -730,6 +734,12 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
       expect(result.error).toBeNull()
       expect(result.data?.snapshot).toBeNull()
+    })
+
+    it('maps documentation brief kind and documenter role', () => {
+      expect(workIntentForBriefKind('documentation')).toBe('documentation')
+      expect(roleForBriefKind('documentation')).toBe('documenter')
+      expect(briefKindForRole('documenter')).toBe('documentation')
     })
   })
 })

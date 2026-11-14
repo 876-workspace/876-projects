@@ -21,6 +21,7 @@ const workIntentByBriefKind = {
   implementation: 'implementation',
   review: 'review',
   verification: 'verification',
+  documentation: 'documentation',
   other: 'implementation',
 } as const
 

@@ -4,12 +4,17 @@ import {
   REPORT_TEMPLATE_BY_BRIEF_KIND,
   findTemplate,
   renderTemplateBody,
+  reportSectionsForKind,
   evaluateReport,
   evaluateDocument,
   extractSections,
 } from './contracts.js'
 import { systemGuidanceSeed } from './seed.js'
-import { reportContract, type BriefKind } from '../brief-kind.js'
+import {
+  briefKindSchema,
+  reportContract,
+  type BriefKind,
+} from '../brief-kind.js'
 
 describe('contracts', () => {
   it('checks only required document sections, with the existing heading and synonym rules', () => {
@@ -61,7 +66,7 @@ describe('contracts', () => {
     }
   })
 
-  it('REPORT_TEMPLATE_BY_BRIEF_KIND covers all seven Brief kinds, and each value is a template key', () => {
+  it('REPORT_TEMPLATE_BY_BRIEF_KIND covers all eight Brief kinds, and each value is a template key', () => {
     const kinds: BriefKind[] = [
       'research',
       'design',
@@ -69,6 +74,7 @@ describe('contracts', () => {
       'implementation',
       'review',
       'verification',
+      'documentation',
       'other',
     ]
     const templateKeys = new Set(DOCUMENT_TEMPLATES.map((t) => t.key))
@@ -77,6 +83,51 @@ describe('contracts', () => {
       expect(templateKey).toBeDefined()
       expect(templateKeys.has(templateKey)).toBe(true)
     }
+  })
+
+  it('has a brief and a report template for documentation work', () => {
+    expect(briefKindSchema.options).toContain('documentation')
+    expect(
+      findTemplate('brief-documentation')!.sections.map((s) => s.key)
+    ).toEqual([
+      'goal',
+      'entity',
+      'scope',
+      'pages',
+      'known',
+      'verification',
+      'report',
+    ])
+    expect(REPORT_TEMPLATE_BY_BRIEF_KIND.documentation).toBe(
+      'report-documentation'
+    )
+    expect(
+      reportSectionsForKind('documentation').sections.map((s) => s.key)
+    ).toEqual(['outcome', 'pages', 'unconfirmed', 'questions', 'not-done'])
+  })
+
+  it('reports a documentation report that lacks "Questions for a person"', () => {
+    const markdown = `# Documentation report
+
+## Outcome
+Documented the subsystem.
+
+## Pages published
+- billing/overview (overview): complete.
+
+## Could not confirm
+None.
+
+## Not done
+None.
+`
+    expect(evaluateReport(markdown, 'documentation')).toEqual([
+      {
+        code: 'missing-required',
+        sectionKey: 'questions',
+        text: 'Missing: Questions for a person.',
+      },
+    ])
   })
 
   it("renderTemplateBody(findTemplate('decision')!) equals an exact expected string", () => {
