@@ -268,6 +268,12 @@ describe('startDelegation with a t3 profile', () => {
     const full = {
       delivery: {
         ...projects.delivery,
+        fleet: {
+          retrieve: async () => ({
+            data: { suspendedRoutes: [], machines: [] },
+            error: null,
+          }),
+        },
         routeHealth: {
           list: async () => ({ data: { data: [] }, error: null }),
         },

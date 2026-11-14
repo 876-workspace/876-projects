@@ -509,6 +509,18 @@ function parseObject(value: unknown): Record<string, unknown> {
     : {}
 }
 
+/** A sub-agent's title: its type and what it was asked to do. */
+export function subagentTitle(
+  agentType: string | undefined,
+  description: string | undefined
+): string {
+  const type = agentType?.trim()
+  const what = description?.trim()
+  return (
+    type && what ? `${type}: ${what}` : (what ?? type ?? 'subagent')
+  ).slice(0, 200)
+}
+
 /**
  * The launch a SubagentStart belongs to. An exact tool-use id (from the
  * sub-agent's meta file) always wins; otherwise the oldest pending launch of
@@ -652,7 +664,10 @@ async function handle(
 
   const endChild = async (key: string, childId: string) => {
     if (api && (await api.isOpen(childId)))
-      await api.end(childId, { outcome: 'completed', summary: 'Session ended' })
+      await api.end(childId, {
+        outcome: 'completed',
+        summary: 'Sub-agent finished',
+      })
     await commit((latest) => {
       if (latest.children) delete latest.children[key]
       if (latest.agentTasks) delete latest.agentTasks[key]
@@ -713,14 +728,14 @@ async function handle(
         let id: string
         if (reusable) {
           id = reusable.id
-          await api.update(id, { identity })
+          await api.update(id, {
+            identity,
+            title: subagentTitle(info.agentType, description),
+          })
         } else {
           id = (
             await api.start({
-              title: (description ?? info.agentType ?? 'subagent').slice(
-                0,
-                200
-              ),
+              title: subagentTitle(info.agentType, description),
               parent: { sessionId: state.sessionId },
               identity: {
                 ...identityOf(harness, { harness, version: state.version }),
@@ -770,7 +785,16 @@ async function handle(
         : undefined
     if (description || resolved)
       await api.update(childId, {
-        ...(description ? { title: description.slice(0, 200) } : {}),
+        ...(description
+          ? {
+              title: subagentTitle(
+                typeof input.subagent_type === 'string'
+                  ? input.subagent_type
+                  : undefined,
+                description
+              ),
+            }
+          : {}),
         ...(resolved
           ? {
               identity: {

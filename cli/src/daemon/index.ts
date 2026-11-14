@@ -6,6 +6,7 @@ import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
+import { ProcessObserver } from './observer.js'
 import {
   handleDelegationExit,
   resolveDelegationApi,
@@ -85,7 +86,18 @@ export async function runDaemon(
   const id = await machineId(options.homeDir)
   const stored = options.api ? null : await resolveDaemonApi(options.homeDir)
   const api = options.api ?? (() => stored)
-  const machine = new MachineMonitor(options.homeDir, id, api)
+  const observer: ProcessObserver = new ProcessObserver({
+    homeDir: options.homeDir,
+    links: {
+      executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+    },
+  })
+  const machine: MachineMonitor = new MachineMonitor(
+    options.homeDir,
+    id,
+    api,
+    observer
+  )
   const journal = new Journal(paths)
   const outbox = new Outbox(
     paths.outbox,
@@ -122,7 +134,7 @@ export async function runDaemon(
     probes: options.probes,
     log: (message: string) => void log(message),
   })
-  const running = new Engine({
+  const running: Engine = new Engine({
     homeDir: options.homeDir,
     paths,
     machineId: id,
@@ -220,6 +232,7 @@ export async function runDaemon(
         cwd: params.cwd,
         install: params.install,
         maxRuntimeMs: params.maxRuntimeMs,
+        reportPath: params.reportPath,
       })
     },
     cancel: async (params) => ({

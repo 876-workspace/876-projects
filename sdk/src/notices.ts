@@ -7,6 +7,7 @@ export const EXECUTION_NOTICE_KINDS = [
   'child.exited',
   'child.lost',
   'child.report',
+  'child.report-ready',
   'child.question',
   'scope.violation',
   'route.suspended',

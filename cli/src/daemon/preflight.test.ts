@@ -184,6 +184,7 @@ describe('runPreflight', () => {
     const result = await runPreflight({
       profile,
       profileName: 'deep',
+      machineLabel: 'claudebox',
       cwd: tempDir,
       env: host,
       probes: {
@@ -196,8 +197,28 @@ describe('runPreflight', () => {
     })
     expect(result.ok).toBe(false)
     expect(result.code).toBe('auth-required')
+    expect(result.message).toBe('auth: ~/.claude on claudebox is signed out')
+  })
+
+  it('names the account instance from its config directory', async () => {
+    const result = await runPreflight({
+      profile: {
+        harness: 'claude',
+        model: 'claude-3-7-sonnet',
+        env: { CLAUDE_CONFIG_DIR: `${host.homeDir}/.claude-account2` },
+        authCheck: ['claude', 'auth', 'status'],
+      },
+      profileName: 'deep2',
+      machineLabel: 'claudebox',
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        runAuthCheck: async () => ({ ok: false }),
+      },
+    })
     expect(result.message).toBe(
-      'claude is not logged in for profile deep (not logged in: token expired). Log it in, then delegate again.'
+      'auth: ~/.claude-account2 on claudebox is signed out'
     )
   })
 

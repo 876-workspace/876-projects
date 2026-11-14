@@ -1,3 +1,5 @@
+import { resolve } from 'node:path'
+
 import {
   createProjectsClient,
   delegationRoleSchema,
@@ -42,6 +44,8 @@ import {
 } from '../projects.js'
 import { buildOtlpEnv, describeHarnessTelemetry } from '../telemetry.js'
 import { resolveDaemonCredentials } from './api.js'
+import { machineConfig } from './machine.js'
+import { accountInstance } from './observer.js'
 import { buildChildEnv } from './child-env.js'
 import type { ExitClassification } from './classify.js'
 import { startDelegationRefresh } from './credential-refresh.js'
@@ -187,6 +191,8 @@ export type StartDelegationOptions = DelegationContext & {
   install?: boolean
   /** Hard runtime limit; overrides the profile's. */
   maxRuntimeMs?: number
+  /** A file the worker writes its report to; resolved against the working directory. */
+  reportPath?: string
 }
 
 const parseBriefSize = (size: unknown): BriefSize | null => {
@@ -453,6 +459,7 @@ export async function startDelegation(
     profileName,
     cwd,
     env: host,
+    machineLabel: (await machineConfig(options.homeDir)).label,
     suspendedRoutes: suspendedRoutes ?? [],
     nextHealthyProfile: suspended?.nextProfile,
     now,
@@ -629,6 +636,17 @@ export async function startDelegation(
     maxRuntimeMs,
     minMemoryMb: profile.minMemoryMb,
     profile: profileName,
+    harness: profile.harness,
+    model: profile.model,
+    account:
+      accountInstance(
+        profile.harness,
+        { ...process.env, ...(options.env ?? {}), ...(profile.env ?? {}) },
+        options.homeDir
+      ) ?? undefined,
+    ...(options.reportPath
+      ? { reportPath: resolve(cwd, options.reportPath) }
+      : {}),
     goalRequested:
       goalObjective({ brief, harness: profile.harness, goal }) !== null,
   })

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDaemonNoticesCache } from './notices.js'
 import type { DelegationApi } from './delegations.js'
-import type { ExecutionNotice } from '@876/projects/notices'
+import { formatNoticeBlock, type ExecutionNotice } from '@876/projects/notices'
 
 describe('createDaemonNoticesCache', () => {
   const sampleNotice = (id: string, createdAt = 100): ExecutionNotice => ({
@@ -171,5 +171,37 @@ describe('createDaemonNoticesCache', () => {
 
     const seenRes = await cache.seen('exec_parent', ['n1'])
     expect(seenRes).toEqual({ seen: [], count: 0 })
+  })
+
+  it('hands the parent a report-ready notice, and the block shows it as written', async () => {
+    const ready: ExecutionNotice = {
+      ...sampleNotice('n_ready'),
+      kind: 'child.report-ready',
+      summary:
+        'claude/sonnet worker (exec_child): report ready at /work/report.md. The process has exited.',
+      payload: { path: '/work/report.md', exited: true },
+    }
+    const fakeApi = {
+      organizationId: 'org_1',
+      projects: {
+        delivery: {
+          executions: {
+            notices: {
+              list: vi.fn().mockResolvedValue({
+                data: { object: 'list', data: [ready], has_more: false },
+                error: null,
+              }),
+              seen: vi.fn(),
+            },
+          },
+        },
+      },
+    } as unknown as DelegationApi
+    const cache = createDaemonNoticesCache(async () => fakeApi)
+    const { notices } = await cache.unseen('exec_parent')
+    expect(notices.map((notice) => notice.kind)).toEqual(['child.report-ready'])
+    expect(formatNoticeBlock(notices, 100_000)).toBe(
+      '876 notices:\n- 00:01 UTC claude/sonnet worker (exec_child): report ready at /work/report.md. The process has exited.'
+    )
   })
 })

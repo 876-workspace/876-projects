@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
+import { uptime } from 'node:os'
 import { dirname } from 'node:path'
 
 import type {
@@ -30,7 +31,11 @@ import {
   type Changes,
   type ScopeCheck,
 } from './baseline.js'
-import { classifyExit, type ExitClassification } from './classify.js'
+import {
+  classifyExit,
+  kernelOomKilled,
+  type ExitClassification,
+} from './classify.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import { identifySession } from './resume.js'
 import { findTranscript } from './session-artifacts.js'
@@ -53,6 +58,7 @@ import {
   terminateGroup,
   type Spawned,
 } from './processes.js'
+import { descendants, readProcfs, type ProcessTable } from './observer.js'
 import { buildRecoveryReport } from './recovery-report.js'
 import {
   applyEvent,
@@ -77,6 +83,8 @@ export type EngineTiming = {
   reportWaitMs: number
   reportPollMs: number
   killGraceMs: number
+  /** A report file counts as final once it has been unchanged this long. */
+  reportStableMs: number
   /** Finalized entries stay available to `wait` this long. */
   retainMs: number
 }
@@ -90,6 +98,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   reportWaitMs: 30_000,
   reportPollMs: 5000,
   killGraceMs: 10_000,
+  reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
 }
 
@@ -105,6 +114,12 @@ export type EngineOptions = {
   now?: () => number
   timing?: Partial<EngineTiming>
   readMeminfo?: () => Promise<string>
+  /** Whether the kernel log names the pid as an out-of-memory kill; tests inject it. */
+  oomKilled?: (pid: number, sinceMs: number) => Promise<boolean>
+  /** The process table, for the live-children check; tests inject it. */
+  processTable?: () => Promise<ProcessTable>
+  /** When this machine booted (epoch ms); a process older than that did not survive a restart. */
+  bootedAt?: number
   machine?: {
     tick(
       processIds: string[],
@@ -164,6 +179,11 @@ export class Engine {
     }
   >()
   private readonly queuedReason = new Map<string, string>()
+  /** Per entry with a report path: the file's last change and when it stopped changing. */
+  private readonly reportWatch = new Map<
+    string,
+    { mtimeMs: number; size: number; stableSince: number }
+  >()
   private waiters: Waiter[] = []
   private routeEvents: DaemonEvent[] = []
   private busy = false
@@ -201,7 +221,9 @@ export class Engine {
       else if (!(await isProcessAlive(entry.pid!, entry.startTime)))
         await this.markExited(entry, {
           cause: 'lost',
-          detail: 'process ended while the daemon was not running',
+          detail: this.machineRestarted(entry)
+            ? 'machine restarted'
+            : 'process ended while the daemon was not running',
         })
     }
     const timing = this.timing
@@ -227,6 +249,25 @@ export class Engine {
     every(timing.admissionMs, () => this.admitQueued())
     every(1000, () => this.options.outbox.flush())
     await this.scan()
+  }
+
+  /** True when the machine booted after the process started, so no process survived. */
+  private machineRestarted(entry: Entry) {
+    const bootedAt =
+      this.options.bootedAt ?? this.now() - Math.round(uptime() * 1000)
+    return (entry.spawnedAt ?? entry.registeredAt) < bootedAt
+  }
+
+  /** The Execution a registered process belongs to; the observer links by it. */
+  executionOf(pid: number, startTime: string): string | null {
+    return (
+      this.entries().find(
+        (entry) =>
+          entry.pid === pid &&
+          entry.startTime === startTime &&
+          entry.executionId !== null
+      )?.executionId ?? null
+    )
   }
 
   stop() {
@@ -294,6 +335,7 @@ export class Engine {
       sharedTree: false,
       exit: null,
       recoveryReportId: null,
+      reportReadyAt: null,
       runtimeStatus: null,
       endReason: null,
       reportId: null,
@@ -391,6 +433,10 @@ export class Engine {
         after: params.after ?? [],
         minMemoryMb: params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
         profile: params.profile ?? null,
+        harness: params.harness ?? null,
+        model: params.model ?? null,
+        account: params.account ?? null,
+        reportPath: params.reportPath ?? null,
         goalRequested: params.goalRequested ?? false,
       },
       deadlineAt: null,
@@ -398,6 +444,7 @@ export class Engine {
       sharedTree: false,
       exit: null,
       recoveryReportId: null,
+      reportReadyAt: null,
       runtimeStatus: null,
       endReason: null,
       reportId: null,
@@ -484,7 +531,10 @@ export class Engine {
           body: {
             runtimeStatus: 'starting',
             pid: child.pid,
+            pidStartTime: child.startTime,
             machineId: this.options.machineId,
+            ...(launch.account ? { account: launch.account } : {}),
+            ...(launch.model ? { model: launch.model } : {}),
           },
         }
       )
@@ -571,7 +621,49 @@ export class Engine {
         terminateGroup(entry.pid, this.timing.killGraceMs)
       }
       if (entry.managed) await this.watchStartup(entry, now)
+      if (entry.executionId && entry.launch?.reportPath && !entry.reportReadyAt)
+        await this.watchReport(entry, now)
     }
+  }
+
+  /**
+   * Tells the parent the report is ready once its file has been unchanged for
+   * the stable window and the process has no live children. Never earlier;
+   * an exited process is handled when it is finalized.
+   */
+  private async watchReport(entry: Entry, now: number) {
+    const path = entry.launch!.reportPath!
+    const info = await stat(path).catch(() => null)
+    if (!info) {
+      this.reportWatch.delete(entry.id)
+      return
+    }
+    const seen = this.reportWatch.get(entry.id)
+    if (!seen || seen.mtimeMs !== info.mtimeMs || seen.size !== info.size) {
+      this.reportWatch.set(entry.id, {
+        mtimeMs: info.mtimeMs,
+        size: info.size,
+        stableSince: now,
+      })
+      return
+    }
+    if (now - seen.stableSince < this.timing.reportStableMs) return
+    const table = await (this.options.processTable ?? readProcfs)()
+    if (descendants(table, entry.pid!).length > 0) return
+    await this.record({
+      type: 'watch.registered',
+      id: entry.id,
+      patch: { reportReadyAt: now },
+    })
+    this.reportWatch.delete(entry.id)
+    await this.options.outbox.enqueue(
+      `ru:${entry.executionId}:report-ready`,
+      entry.executionId!,
+      {
+        kind: 'runtime-update',
+        body: { reportReady: { path, exited: false } },
+      }
+    )
   }
 
   /** Never kills: an unconfirmed start is journaled for a later notice. */
@@ -694,6 +786,21 @@ export class Engine {
       ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
       : null
     const outputTail = log ? await readLogTail(log) : null
+    const oomKilled =
+      entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
+        ? await (this.options.oomKilled ?? kernelOomKilled)(
+            entry.pid,
+            entry.spawnedAt ?? entry.registeredAt
+          )
+        : false
+    const reportReady =
+      entry.launch?.reportPath && !entry.reportReadyAt
+        ? await stat(entry.launch.reportPath).then(
+            () => ({ path: entry.launch!.reportPath!, exited: true }),
+            () => null
+          )
+        : null
+    this.reportWatch.delete(entry.id)
     const classification: ExitClassification = classifyExit({
       exitCode: exit.code,
       signal: exit.signal,
@@ -709,6 +816,8 @@ export class Engine {
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
       cause: exit.cause,
       detail: exit.detail,
+      oomKilled,
+      now: Math.floor(this.now() / 1000),
     })
     let reportId = workerReport?.id ?? null
     if (executionId) {
@@ -767,6 +876,15 @@ export class Engine {
             ...(exit.signal ? { signal: exit.signal } : {}),
             endReason: classification.endReason,
             endDetail: classification.endDetail,
+            endClass: classification.endClass,
+            ...(classification.quota
+              ? {
+                  quotaResetAt: classification.quota.resetAt,
+                  endDetail:
+                    classification.quota.limitText ?? classification.endDetail,
+                }
+              : {}),
+            ...(reportReady ? { reportReady } : {}),
             scopeViolations: [...scope.outsideScope, ...scope.forbidden],
             ...(artifacts && Object.keys(artifacts).length > 0
               ? { metadata: artifacts }

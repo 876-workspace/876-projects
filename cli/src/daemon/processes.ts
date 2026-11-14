@@ -9,6 +9,8 @@ import { buildChildEnv } from './child-env.js'
 
 export const RUN_LOGS_KEPT = 20
 export const KILL_GRACE_MS = 10_000
+/** Managed workers are the kernel's first choice under memory pressure. */
+export const WORKER_OOM_SCORE_ADJ = 500
 /** Enough output for the terminal event of a JSON-streaming harness. */
 const LOG_TAIL_BYTES = 16_000
 
@@ -22,6 +24,24 @@ export type Spawned = {
   exited: Promise<{ code: number | null; signal: string | null }>
 }
 
+/**
+ * On Linux the shell raises the worker's oom_score_adj before it execs the
+ * command, so the score is set before the worker runs and the pid is kept.
+ */
+export function withOomScore(
+  command: string[],
+  platform: NodeJS.Platform = process.platform
+): string[] {
+  return platform === 'linux'
+    ? [
+        '/bin/sh',
+        '-c',
+        `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj 2>/dev/null; exec "$0" "$@"`,
+        ...command,
+      ]
+    : command
+}
+
 /** Starts a worker in its own process group with output going to its run log. */
 export async function spawnManaged(input: {
   command: string[]
@@ -29,7 +49,7 @@ export async function spawnManaged(input: {
   env: Record<string, string>
   logFile: string
 }): Promise<Spawned> {
-  const [file, ...args] = input.command
+  const [file, ...args] = withOomScore(input.command)
   const { env } = buildChildEnv(process.env, input.env)
   const log = openSync(input.logFile, 'a', 0o600)
   try {

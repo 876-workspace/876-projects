@@ -1,0 +1,381 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import {
+  accountInstance,
+  descendants,
+  harnessOf,
+  observe,
+  ProcessObserver,
+  protectedReason,
+  readProcfs,
+  readPs,
+  type ProcessTable,
+} from './observer.js'
+
+let root: string
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), '876-observer-'))
+})
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true })
+})
+
+/** A /proc entry in the layout proc(5) documents. */
+async function fakeProcess(input: {
+  pid: number
+  ppid: number
+  name: string
+  args: string[]
+  start?: number
+  utime?: number
+  rssPages?: number
+  state?: string
+  cwd?: string
+  environ?: Record<string, string>
+}) {
+  const dir = join(root, String(input.pid))
+  await mkdir(dir, { recursive: true })
+  const fields = Array.from({ length: 50 }, () => '0')
+  fields[0] = input.state ?? 'S'
+  fields[1] = String(input.ppid)
+  fields[11] = String(input.utime ?? 0)
+  fields[19] = String(input.start ?? 1000)
+  fields[21] = String(input.rssPages ?? 100)
+  await writeFile(
+    join(dir, 'stat'),
+    `${input.pid} (${input.name}) ${fields.join(' ')}`
+  )
+  await writeFile(join(dir, 'cmdline'), `${input.args.join('\0')}\0`)
+  await writeFile(
+    join(dir, 'environ'),
+    Object.entries(input.environ ?? {})
+      .map(([key, value]) => `${key}=${value}\0`)
+      .join('')
+  )
+  if (input.cwd) await symlink(input.cwd, join(dir, 'cwd'))
+}
+
+const home = '/home/dev'
+
+describe('harness matching', () => {
+  it('knows each harness by executable or by the script an interpreter runs', () => {
+    expect(harnessOf('claude', ['claude', '-p'])).toBe('claude')
+    expect(harnessOf('node', ['node', '/x/bin/codex.js', 'exec'])).toBe('codex')
+    expect(harnessOf('agy', ['agy', '--acp'])).toBe('agy')
+    expect(harnessOf('opencode', ['opencode', 'run'])).toBe('opencode')
+    expect(harnessOf('node', ['node', '/x/cline', '--version'])).toBe('cline')
+    expect(harnessOf('gemini', ['gemini'])).toBe('gemini')
+    expect(harnessOf('python3', ['python3', '-m', 'aider'])).toBe('aider')
+    expect(harnessOf('python3', ['python3', '/x/aider'])).toBe('aider')
+    expect(harnessOf('bash', ['bash', '-c', 'claude'])).toBeNull()
+    expect(harnessOf('node', ['node', '/x/server.js'])).toBeNull()
+  })
+})
+
+describe('account attribution', () => {
+  it('uses the config directory a harness runs under, relative to home', () => {
+    expect(
+      accountInstance(
+        'claude',
+        { CLAUDE_CONFIG_DIR: '/home/dev/.claude-account2' },
+        home
+      )
+    ).toBe('~/.claude-account2')
+    expect(accountInstance('claude', { HOME: home }, home)).toBe('~/.claude')
+    expect(accountInstance('codex', { CODEX_HOME: '/srv/codex-b' }, home)).toBe(
+      '/srv/codex-b'
+    )
+    expect(accountInstance('agy', { HOME: '/home/dev/agy2-home' }, home)).toBe(
+      '~/agy2-home/.gemini'
+    )
+  })
+})
+
+describe('protected list', () => {
+  const name = (value: string, args: string[] = [value]) => ({
+    name: value,
+    args,
+  })
+  it.each([
+    [name('t3'), [], 'T3 server'],
+    [name('t3-resource-monitor'), [], 'T3 server'],
+    [name('node', ['node', '/opt/t3/t3.js']), [], 'T3 server'],
+    [name('cloudflared'), [], 'cloudflared'],
+    [name('code-server'), [], 'VS Code or code-server'],
+    [
+      name('node', ['node', '/root/.vscode-server/bin/x/out/server.js']),
+      [],
+      'VS Code agent host',
+    ],
+    [name('sshd'), [], 'sshd'],
+    [name('systemd'), [], 'systemd'],
+    [name('systemd-logind'), [], 'systemd'],
+    [name('node', ['node', '/opt/eight76/daemon.js']), [], '876 daemon'],
+    [name('codex', ['codex', 'app-server']), [], 'Codex app-server'],
+    [
+      name('opencode', ['opencode', 'serve', '--port', '4000']),
+      [],
+      'opencode serve',
+    ],
+    [
+      name('claude'),
+      [{ name: 'bash' }, { name: 'tmux: server' }],
+      'attached terminal session',
+    ],
+    [name('claude'), [{ name: 'bash' }, { name: 'code' }], 'VS Code terminal'],
+  ])('protects %j', (process, parents, reason) => {
+    expect(protectedReason(process, parents)).toBe(reason)
+  })
+
+  it('leaves an ordinary harness process unprotected', () => {
+    expect(
+      protectedReason({ name: 'claude', args: ['claude', '-p'] }, [
+        { name: 'sh' },
+        { name: 'node' },
+      ])
+    ).toBeNull()
+    expect(
+      protectedReason({ name: 'codex', args: ['codex', 'exec'] }, [])
+    ).toBeNull()
+    expect(
+      protectedReason({ name: 'opencode', args: ['opencode', 'run'] }, [])
+    ).toBeNull()
+  })
+})
+
+describe('/proc scan', () => {
+  it('reports each harness process with pid, start time, parents, cwd, memory and account', async () => {
+    await mkdir(join(root, 'cwd-target'), { recursive: true })
+    await writeFile(join(root, 'uptime'), '5000.00 100.00')
+    await fakeProcess({
+      pid: 1,
+      ppid: 0,
+      name: 'systemd',
+      args: ['/sbin/init'],
+    })
+    await fakeProcess({
+      pid: 20,
+      ppid: 1,
+      name: 'tmux: server',
+      args: ['tmux: server'],
+    })
+    await fakeProcess({ pid: 30, ppid: 20, name: 'bash', args: ['bash'] })
+    await fakeProcess({
+      pid: 40,
+      ppid: 30,
+      name: 'claude',
+      args: ['claude', '--model', 'sonnet'],
+      start: 123456,
+      utime: 500,
+      rssPages: 1000,
+      cwd: join(root, 'cwd-target'),
+      environ: {
+        CLAUDE_CONFIG_DIR: '/home/dev/.claude-account2',
+        HOME: home,
+        PROJECTS_EXECUTION_ID: 'exe_9',
+        ANTHROPIC_API_KEY: 'sk-synthetic-never-read',
+      },
+    })
+    await fakeProcess({ pid: 50, ppid: 1, name: 'bash', args: ['bash'] })
+    await fakeProcess({
+      pid: 60,
+      ppid: 1,
+      name: 'codex',
+      args: ['codex', 'app-server'],
+      state: 'S',
+    })
+    await fakeProcess({
+      pid: 70,
+      ppid: 1,
+      name: 'codex',
+      args: ['codex', 'exec'],
+      state: 'Z',
+    })
+
+    const table = await readProcfs(root)
+    expect(table.get(40)?.env).toEqual({
+      CLAUDE_CONFIG_DIR: '/home/dev/.claude-account2',
+      HOME: home,
+      PROJECTS_EXECUTION_ID: 'exe_9',
+    })
+    expect(table.has(70)).toBe(false)
+
+    const { processes } = observe(table, {
+      homeDir: home,
+      platform: 'linux',
+      now: 0,
+    })
+    expect(processes.map((process) => process.pid)).toEqual([40, 60])
+    expect(processes[0]).toMatchObject({
+      pid: 40,
+      startTime: '123456',
+      harness: 'claude',
+      parents: [
+        { pid: 30, name: 'bash' },
+        { pid: 20, name: 'tmux: server' },
+        { pid: 1, name: 'systemd' },
+      ],
+      cwd: join(root, 'cwd-target'),
+      rssBytes: 1000 * 4096,
+      account: '~/.claude-account2',
+      executionId: 'exe_9',
+      protected: true,
+      protectedReason: 'attached terminal session',
+    })
+    expect(processes[0]!.cpuPercent).toBeGreaterThan(0)
+    expect(processes[1]).toMatchObject({
+      pid: 60,
+      harness: 'codex',
+      protected: true,
+      protectedReason: 'Codex app-server',
+    })
+    expect(JSON.stringify(processes)).not.toContain('sk-synthetic-never-read')
+  })
+
+  it('does not report a helper a harness started for itself as another agent', () => {
+    const table: ProcessTable = new Map()
+    const proc = (pid: number, ppid: number, name: string) =>
+      table.set(pid, {
+        pid,
+        ppid,
+        startTime: String(pid),
+        name,
+        args: [name],
+        cpuSeconds: null,
+        cpuPercent: null,
+        rssBytes: null,
+        elapsedSeconds: null,
+        cwd: null,
+        env: {},
+      })
+    proc(1, 0, 'init')
+    proc(2, 1, 'claude')
+    proc(3, 2, 'claude')
+    expect(
+      observe(table, { homeDir: home, platform: 'linux' }).processes.map(
+        (process) => process.pid
+      )
+    ).toEqual([2])
+  })
+
+  it('links an unregistered process through the session registry', async () => {
+    await fakeProcess({
+      pid: 8,
+      ppid: 1,
+      name: 'claude',
+      args: ['claude'],
+      start: 77,
+    })
+    await writeFile(join(root, 'uptime'), '1.0 1.0')
+    const { processes } = observe(await readProcfs(root), {
+      homeDir: home,
+      platform: 'linux',
+      links: {
+        executionOf: (pid, startTime) =>
+          pid === 8 && startTime === '77' ? 'exe_linked' : null,
+      },
+    })
+    expect(processes[0]?.executionId).toBe('exe_linked')
+    const unlinked = observe(await readProcfs(root), {
+      homeDir: home,
+      platform: 'linux',
+      links: { executionOf: () => null },
+    })
+    expect(unlinked.processes[0]?.executionId).toBeNull()
+  })
+
+  it('finds the live children of a process', () => {
+    const table: ProcessTable = new Map()
+    for (const [pid, ppid] of [
+      [10, 1],
+      [11, 10],
+      [12, 11],
+      [13, 1],
+    ] as const)
+      table.set(pid, {
+        pid,
+        ppid,
+        startTime: '1',
+        name: 'x',
+        args: [],
+        cpuSeconds: null,
+        cpuPercent: null,
+        rssBytes: null,
+        elapsedSeconds: null,
+        cwd: null,
+        env: {},
+      })
+    expect(
+      descendants(table, 10)
+        .map((process) => process.pid)
+        .sort()
+    ).toEqual([11, 12])
+    expect(descendants(table, 13)).toEqual([])
+  })
+})
+
+describe('ps scan (macOS)', () => {
+  it('reports harness and pid without environment attribution', async () => {
+    const table = await readPs(async () =>
+      [
+        '  100     1  0.5  20480 Fri Nov 14 10:11:12 2026 /usr/local/bin/claude -p hello',
+        '  200   100  0.0   1024 Fri Nov 14 10:11:13 2026 /bin/zsh',
+        'garbage',
+      ].join('\n')
+    )
+    const { processes } = observe(table, {
+      homeDir: home,
+      platform: 'darwin',
+    })
+    expect(processes).toHaveLength(1)
+    expect(processes[0]).toMatchObject({
+      pid: 100,
+      harness: 'claude',
+      cpuPercent: 0.5,
+      rssBytes: 20480 * 1024,
+      account: null,
+      cwd: null,
+    })
+  })
+})
+
+describe('sending only changes', () => {
+  it('reports a changed set once and again only when something meaningful moves', async () => {
+    await writeFile(join(root, 'uptime'), '9999.0 1.0')
+    await fakeProcess({
+      pid: 5,
+      ppid: 1,
+      name: 'claude',
+      args: ['claude'],
+      utime: 0,
+    })
+    const observer = new ProcessObserver({
+      homeDir: home,
+      platform: 'linux',
+      read: () => readProcfs(root),
+      now: () => 0,
+    })
+    const first = await observer.scan()
+    expect(first.changed).toBe(true)
+    observer.sentSet(first.processes)
+    expect((await observer.scan()).changed).toBe(false)
+
+    await fakeProcess({
+      pid: 6,
+      ppid: 1,
+      name: 'opencode',
+      args: ['opencode', 'run'],
+    })
+    const grown = await observer.scan()
+    expect(grown.changed).toBe(true)
+    expect(grown.processes.map((process) => process.pid)).toEqual([5, 6])
+    observer.sentSet(grown.processes)
+
+    await rm(join(root, '6'), { recursive: true })
+    expect((await observer.scan()).changed).toBe(true)
+  })
+})

@@ -625,6 +625,8 @@ model ExecutionRuntimeBinding {
   exitCode          Int?    @map("exit_code")
   terminationReason String? @map("termination_reason")
   pid               Int?
+  pidStartTime      String? @map("pid_start_time")
+  account           String?
   machineId         String? @map("machine_id")
   heartbeatAt       BigInt? @map("heartbeat_at")
 

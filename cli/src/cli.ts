@@ -36,6 +36,7 @@ import {
 import { ensureDaemon } from '@876/projects/agent-daemon'
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
 import type { DelegationRole } from '@876/projects'
+import { commandRun } from './daemon/run-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -333,7 +334,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|wait|children|cancel|profiles|delegate|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|wait|children|cancel|profiles|delegate|run|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -348,6 +349,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+  )
+  out.log(
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
@@ -886,6 +890,12 @@ export async function runCli(
       return 1
     }
   }
+  if (group === 'run')
+    return commandRun(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   if (group === 'delegate') {
     return commandDelegate(
       env,

@@ -5090,8 +5090,20 @@ export type DelegationRuntimeUpdateInput = {
   signal?: string | null
   endReason?: import('./agent-end-reason.js').AgentEndReason | null
   endDetail?: string | null
+  /** How the daemon classified the end; the parent's notice is worded by it. */
+  endClass?: import('./agent-end-reason.js').EndClass
+  /** Epoch seconds at which a quota-limited account is expected to reset. */
+  quotaResetAt?: number | null
+  /** The worker's report file is final: the process exited, or the file settled with no live children. */
+  reportReady?: { path: string; exited: boolean }
   terminationReason?: string | null
   pid?: number | null
+  /** The kernel start tick of `pid`, so a reused pid is not mistaken for this process. */
+  pidStartTime?: string | null
+  /** The account instance (config directory) the process runs under. */
+  account?: string | null
+  /** The model the launch resolved to. */
+  model?: string | null
   machineId?: string | null
   heartbeat?: true
   metadata?: Record<string, unknown> | null

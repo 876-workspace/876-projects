@@ -143,6 +143,7 @@ describe('route events in events.next and startupUnconfirmed', () => {
       sharedTree: false,
       exit: null,
       recoveryReportId: null,
+      reportReadyAt: null,
       runtimeStatus: 'starting',
       endReason: null,
       reportId: null,
