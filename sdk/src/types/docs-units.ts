@@ -46,7 +46,7 @@ export const docsUnitInputSchema = z
   )
 export const docsCheckUnitsInputSchema = z.strictObject({
   paths: z
-    .array(docsUnitSourceSchema.pick({ path: true, hash: true }))
+    .array(docsUnitSourceSchema.pick({ path: true, hash: true }).extend({ status: z.enum(['deleted']).optional() }))
     .max(200),
   profile: docsProjectProfileSchema.optional(),
   runId: z.string().min(1).max(200).optional(),

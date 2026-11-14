@@ -42,6 +42,13 @@ import {
 } from '../docs.units.js'
 
 beforeEach(() => vi.clearAllMocks())
+it('requires action on a page whose source was removed', async () => {
+  vi.mocked(repository.checkState).mockResolvedValue({ profile: null, repoWrites: false, pages: [{
+    unitKey: 'module:./thing', unitKind: 'module', title: 'Thing', unitStatus: 'verified', sourceAnchors: [{ path: 'src/thing.ts' }],
+  }] })
+  const result = await checkUnits('o', 'p', { paths: [{ path: 'src/thing.ts', status: 'deleted' }] })
+  expect(result.data?.requirements).toEqual(expect.arrayContaining([expect.objectContaining({ suggestedUnitKey: 'module:./thing', status: 'open', reason: 'source-removed' })]))
+})
 it('returns anchor coverage without bodies, detects stale hashes and templates only open kinds (a stale anchor reopens the module requirement)', async () => {
   vi.mocked(repository.checkState).mockResolvedValue({
     profile: null,

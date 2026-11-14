@@ -27,14 +27,29 @@ import * as resolverRepository from './docs.resolver.repository.js'
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
 
+export type ObservedMergeFile = {
+  path: string
+  status:
+    | 'added'
+    | 'modified'
+    | 'removed'
+    | 'deleted'
+    | 'renamed'
+    | 'renamed-edited'
+  previousPath?: string
+  oldPath?: string
+}
+
 export async function reconcilePostMerge(
   organizationId: string,
   projectRef: string,
   input: DocsMergeInput,
   observed?: {
     repositoryId: string
-    changedPaths: string[]
+    changedPaths: Array<string | ObservedMergeFile>
     defaultBranch?: boolean
+    headRevision?: string
+    mergeRevision?: string
   }
 ): Promise<ServiceResult<DocsMergeResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
@@ -69,21 +84,56 @@ export async function reconcilePostMerge(
   const recorded = await software.listRunChanges(tenant.id, run.id)
   const pathsByRepository = new Map<string, string[]>()
   const deletedByRepository = new Map<string, string[]>()
+  const latestProviderChange = new Map<string, (typeof recorded)[number]>()
   const latestTrusted = new Map<string, (typeof recorded)[number]>()
-  for (const change of recorded)
-    if (change.source === 'github-pr' && change.invalidatedAt === null)
-      latestTrusted.set(change.repositoryId, change)
+  let recordedRevisionMismatch = false
+  for (const change of recorded) {
+    const changeRevision =
+      (change as { mergeRevision?: string | null }).mergeRevision ??
+      change.headRevision ??
+      null
+    const revisionMatches =
+      Boolean(changeRevision) &&
+      (changeRevision === input.mergeRevision ||
+        (observed.headRevision !== undefined &&
+          changeRevision === observed.headRevision))
+    if (change.source === 'github-pr' && change.invalidatedAt === null) {
+      latestProviderChange.set(change.repositoryId, change)
+      if (revisionMatches) {
+        latestTrusted.set(change.repositoryId, change)
+      } else {
+        latestTrusted.delete(change.repositoryId)
+      }
+    } else if (
+      change.repositoryId === observed.repositoryId &&
+      changeRevision !== null &&
+      !revisionMatches
+    ) {
+      recordedRevisionMismatch = true
+    }
+  }
   for (const change of recorded) {
     const list = pathsByRepository.get(change.repositoryId) ?? []
     const deletions = deletedByRepository.get(change.repositoryId) ?? []
+    const trusted = latestTrusted.get(change.repositoryId) === change
     for (const item of change.changedPaths) {
       list.push(item.path)
-      if (item.oldPath) list.push(item.oldPath)
+      const previousPath =
+        (item as { previousPath?: string | null }).previousPath ??
+        item.oldPath ??
+        null
+      if (previousPath) list.push(previousPath)
       if (
-        latestTrusted.get(change.repositoryId) === change &&
-        item.status === 'deleted'
+        trusted &&
+        (item.status === 'deleted' || item.status === 'removed')
       )
         deletions.push(item.path)
+      if (
+        trusted &&
+        (item.status === 'renamed' || item.status === 'renamed-edited') &&
+        previousPath
+      )
+        deletions.push(previousPath)
     }
     pathsByRepository.set(change.repositoryId, list)
     if (deletions.length > 0)
@@ -91,9 +141,35 @@ export async function reconcilePostMerge(
   }
   if (observed && observed.changedPaths.length > 0) {
     const list = pathsByRepository.get(observed.repositoryId) ?? []
-    list.push(...observed.changedPaths)
+    const deletions = deletedByRepository.get(observed.repositoryId) ?? []
+    for (const item of observed.changedPaths) {
+      if (typeof item === 'string') {
+        list.push(item)
+        continue
+      }
+      list.push(item.path)
+      const previousPath = item.previousPath ?? item.oldPath
+      if (previousPath) list.push(previousPath)
+      if (item.status === 'removed' || item.status === 'deleted')
+        deletions.push(item.path)
+      if (
+        (item.status === 'renamed' || item.status === 'renamed-edited') &&
+        previousPath
+      )
+        deletions.push(previousPath)
+    }
     pathsByRepository.set(observed.repositoryId, list)
+    if (deletions.length > 0)
+      deletedByRepository.set(observed.repositoryId, deletions)
   }
+  const storedRevisionMismatch =
+    recordedRevisionMismatch ||
+    (latestProviderChange.has(observed.repositoryId) &&
+      !latestTrusted.has(observed.repositoryId))
+  const observedRevisionMismatch =
+    observed.mergeRevision !== undefined &&
+    observed.mergeRevision !== input.mergeRevision
+  const revisionMismatch = storedRevisionMismatch || observedRevisionMismatch
   // Draft verification: snapshots must still sit exactly one version
   // ahead of live; new-section keys must not collide with live keys.
   const drafts = await mergeRepository.listDraftsForRun(
@@ -132,6 +208,24 @@ export async function reconcilePostMerge(
   }
 
   const entityIds = await mergeRepository.listRunEntityIds(tenant.id, run.id)
+  if (revisionMismatch) {
+    warnings.push(
+      'Skipped unit verification: change evidence revision does not match the merge revision.'
+    )
+  } else if (
+    observed.changedPaths.length > 0 ||
+    latestTrusted.has(observed.repositoryId)
+  ) {
+    await mergeRepository.reconcileUnitPages(
+      tenant.id,
+      project.id,
+      entityIds,
+      [...new Set(pathsByRepository.get(observed.repositoryId) ?? [])],
+      [...new Set(deletedByRepository.get(observed.repositoryId) ?? [])],
+      input.mergeRevision,
+      nowUnixSeconds()
+    )
+  }
   const refreshedSections: string[] = []
   const pendingGeneratedSections: string[] = []
   if (entityIds.length > 0) {
@@ -146,7 +240,7 @@ export async function reconcilePostMerge(
       snapshot: unknown
     }> = []
     const deployedSha =
-      process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA
+      process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA
     const canGenerate =
       observed?.defaultBranch === true && deployedSha === input.mergeRevision
     // Source availability is explicit per generator: the OpenAPI generator

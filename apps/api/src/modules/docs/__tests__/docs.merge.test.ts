@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     listRunEntityIds: vi.fn(),
     listDraftsForRun: vi.fn(),
     updateBindingFingerprint: vi.fn(),
+    reconcileUnitPages: vi.fn(),
   },
   revisions: { publishRevision: vi.fn() },
   obligations: { listRunObligations: vi.fn() },
@@ -147,6 +148,121 @@ const INPUT = {
 }
 
 describe('reconcilePostMerge', () => {
+  it('uses the Netlify commit revision for generators', async () => {
+    vi.stubEnv('COMMIT_REF', 'merge')
+    vi.stubEnv('VERCEL_GIT_COMMIT_SHA', '')
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1', changedPaths: [], defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.generators.refreshGeneratedSections).toHaveBeenCalled()
+    vi.unstubAllEnvs()
+  })
+  it('passes trusted deletions and renamed-away paths to unit reconciliation when revision matches', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        repositoryId: 'repo_1',
+        source: 'github-pr',
+        invalidatedAt: null,
+        headRevision: 'merge',
+        changedPaths: [
+          { path: 'old.ts', status: 'deleted' },
+          { path: 'new.ts', oldPath: 'renamed.ts', status: 'renamed' },
+        ],
+      },
+    ])
+    await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
+    expect(mocks.merge.reconcileUnitPages).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      ['swent_1'],
+      ['old.ts', 'new.ts', 'renamed.ts'],
+      ['old.ts', 'renamed.ts'],
+      'merge',
+      expect.any(Number)
+    )
+  })
+  it('marks unit pages stale when webhook payload has a removed or renamed file and verified when only modified', async () => {
+    await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [
+        { path: 'removed.ts', status: 'removed' },
+        {
+          path: 'after.ts',
+          status: 'renamed',
+          previousPath: 'before.ts',
+        },
+      ],
+      defaultBranch: true,
+    })
+    expect(mocks.merge.reconcileUnitPages).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      ['swent_1'],
+      ['apps/live/presence.ts', 'removed.ts', 'after.ts', 'before.ts'],
+      ['removed.ts', 'before.ts'],
+      'merge',
+      expect.any(Number)
+    )
+
+    mocks.merge.reconcileUnitPages.mockClear()
+    await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [{ path: 'apps/live/presence.ts', status: 'modified' }],
+      defaultBranch: true,
+    })
+    expect(mocks.merge.reconcileUnitPages).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      ['swent_1'],
+      ['apps/live/presence.ts'],
+      [],
+      'merge',
+      expect.any(Number)
+    )
+  })
+  it('skips unit verification and warns when stored change evidence has a mismatched revision', async () => {
+    mocks.software.listRunChanges.mockResolvedValue([
+      {
+        repositoryId: 'repo_1',
+        source: 'github-pr',
+        invalidatedAt: null,
+        headRevision: 'stale-sha',
+        changedPaths: [{ path: 'apps/live/presence.ts', status: 'modified' }],
+      },
+    ])
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [{ path: 'apps/live/presence.ts', status: 'modified' }],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.merge.reconcileUnitPages).not.toHaveBeenCalled()
+    expect(result.data?.warnings.join(' ')).toContain(
+      'Skipped unit verification'
+    )
+  })
+  it('keeps the old path-string caller working', async () => {
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: ['apps/live/presence.ts', 'apps/live/extra.ts'],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.merge.reconcileUnitPages).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      ['swent_1'],
+      ['apps/live/presence.ts', 'apps/live/extra.ts'],
+      [],
+      'merge',
+      expect.any(Number)
+    )
+  })
   it('never promotes a revision awaiting human approval', async () => {
     mocks.merge.listDraftsForRun.mockResolvedValue([
       {

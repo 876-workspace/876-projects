@@ -70,3 +70,20 @@ DB integration tests run against `876-projects-issues-test-postgres` only; if it
 ## Report
 
 `plans/progressive-documentation-standard/reports/18-merge-verification-and-missing-sources-report.md`.
+
+## Continuation (orchestrator, 2026-11-14): close the end-to-end gap
+
+The first worker (codex, attempt 1) implemented stale coverage, `COMMIT_REF` eligibility, deleted-source requirements in `docs_check`, and reconciliation for trusted recorded deletions and renames, with 33 API and 8 MCP tests passing; its report is `reports/18-merge-verification-and-missing-sources-report.md` (read it first). It stopped because the remaining work crosses into the code module, which this brief's scope did not allow. The scope is now widened for this continuation to also include:
+
+- `apps/api/src/modules/code/code.processor.ts`
+- `apps/api/src/modules/code/code.merge-reconciliation.ts`
+- their tests under `apps/api/src/modules/code/`
+
+Do exactly this, nothing else:
+
+1. Make the signed GitHub merged-PR webhook path keep each file's provider status (`added`, `modified`, `removed`, `renamed`, with the previous path for renames) and pass `{ path, status, previousPath? }` to `reconcilePostMerge`, instead of flattening to path strings. Keep the old string form working for the manual `POST …/docs/merge-reconcile` caller.
+2. Tie the stored change evidence to the exact merge revision (`mergeRevision`/`headRevision` of the event), and have reconciliation use the evidence only when the revision matches; otherwise skip verification and say so in the result.
+3. With that evidence, a merge that removes or renames away a page's source marks the page `stale`; a merge whose changed files do not remove its sources marks written pages `verified` ("Checked against the code on {date}"); pages awaiting approval are never touched.
+4. Tests: a webhook payload with a removed file makes the page stale; with only modified files it becomes verified; a mismatched revision verifies nothing; the old path-string caller still works; an approval-pending page is untouched.
+5. Do not add a Git-tree existence check (record "unchanged anchors are assumed to exist" as a known limitation in the report).
+6. Run the vitest files of the touched modules and `src/modules/docs`; append a "Continuation" section to the report with observed commands and results. Do not commit.

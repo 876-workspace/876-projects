@@ -107,7 +107,7 @@ export async function getProjectDocsCoverage(
     const state: DocsCoverageState =
       worst === 'needs-review'
         ? 'needs-review'
-        : worst === 'possibly-stale'
+        : worst === 'possibly-stale' || entityPages.some((page) => page.unitStatus === 'stale')
           ? 'possibly-stale'
           : depthState(entity.docDepth)
     return {

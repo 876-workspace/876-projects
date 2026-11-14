@@ -57,6 +57,13 @@ beforeEach(() => {
 })
 
 describe('getProjectDocsCoverage', () => {
+  it('counts an entity with a stale unit in the stale bucket', async () => {
+    mocks.software.listEntities.mockResolvedValue([entity({ docDepth: 'documented' })])
+    mocks.context.listPagesByEntityIds.mockResolvedValue([page({ unitStatus: 'stale', publishedRevisionId: 'rev' })])
+    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
+    expect(result.counts['possibly-stale']).toBe(1)
+    expect(result.counts.documented).toBe(0)
+  })
   it('resolves an empty catalog to zero coverage', async () => {
     const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
     expect(result).toEqual({

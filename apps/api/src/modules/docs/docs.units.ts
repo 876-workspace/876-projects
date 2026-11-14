@@ -74,7 +74,7 @@ export async function checkUnits(
               title: page.title,
               status: (page.unitStatus ?? 'draft') as 'draft',
               stale: matches.some((a) =>
-                Boolean(a.hash && path.hash && a.hash !== path.hash)
+                path.status === 'deleted' || Boolean(a.hash && path.hash && a.hash !== path.hash)
               ),
             },
           ]
@@ -136,11 +136,24 @@ export async function checkUnits(
       ? await requirementsRepository.resolutionsForRun(tenantId, input.runId)
       : undefined
   )
+  for (const path of input.paths.filter((item) => item.status === 'deleted')) {
+    for (const page of pages.filter((item) => item.anchors.some((anchor) => anchor.path === path.path))) {
+      if (!page.unitKey || !page.unitKind) continue
+      evaluated.push({
+        id: `source-removed:${page.unitKey}:${path.path}`,
+        rule: 'source-removed', tier: 'behaviour', kind: page.unitKind as DocsUnitKind,
+        label: 'Source removed', requires: 'Rewrite or archive the page whose source was removed.',
+        paths: [path.path], suggestedUnitKey: page.unitKey, entityKey: null,
+        container: '.', status: 'open', reason: 'source-removed',
+      })
+    }
+  }
   const rejected: { path: string; message: string }[] = []
   const toPersist = []
   for (const item of input.noImpact ?? []) {
     for (const req of evaluated) {
       if (req.status === 'satisfied' || !req.paths.includes(item.path)) continue
+      if (req.reason === 'source-removed') continue
       const failure = validateNoImpact(req.tier, item.reason)
       if (failure) {
         const message = DOCS_MESSAGES[failure]

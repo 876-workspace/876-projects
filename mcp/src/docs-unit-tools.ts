@@ -198,7 +198,7 @@ export function registerDocsUnitTools(
       inputSchema: lenientSchema(
         z.strictObject({
           paths: z
-            .array(z.string().min(1).max(1024))
+            .array(z.union([z.string().min(1).max(1024), z.strictObject({ path: z.string().min(1).max(1024), status: z.literal('deleted') })]))
             .max(200)
             .describe(DOCS_TOOL_TEXT.docsCheck.paths),
           noImpact: z
@@ -239,13 +239,16 @@ export function registerDocsUnitTools(
       })
       if (denial) return denial
       const directory = process.env.INIT_CWD ?? process.cwd()
-      let paths: { path: string; hash: string }[]
+      let paths: { path: string; hash?: string; status?: 'deleted' }[]
       try {
         paths = await Promise.all(
-          args.paths.map(async (path) => ({
-            path,
-            hash: await docsPathHash(directory, path),
-          }))
+          args.paths.map(async (path) => {
+            if (typeof path !== 'string') {
+              normalizeRepositoryPath(path.path)
+              return path
+            }
+            return { path, hash: await docsPathHash(directory, path) }
+          })
         )
       } catch (error) {
         return toolError(

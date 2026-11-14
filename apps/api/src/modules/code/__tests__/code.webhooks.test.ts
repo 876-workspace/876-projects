@@ -670,15 +670,101 @@ describe('GitHub signed inbound issue events', () => {
         {
           repositoryId: 'repo1',
           changedPaths: [
-            'src/server/new.ts',
-            'src/server/old.ts',
-            'src/server/touched.ts',
+            {
+              path: 'src/server/new.ts',
+              status: 'renamed',
+              previousPath: 'src/server/old.ts',
+            },
+            {
+              path: 'src/server/touched.ts',
+              status: 'modified',
+            },
           ],
           defaultBranch: false,
+          headRevision: 'a'.repeat(40),
         }
       )
     }
     expect(mocks.complete).toHaveBeenCalledWith('merge-832')
+  })
+  it('forwards added, modified, removed, and renamed provider statuses to Docs merge reconciliation', async () => {
+    const payload = {
+      action: 'closed',
+      installation: { id: 7 },
+      repository: { id: 88 },
+      pull_request: {
+        number: 832,
+        merged: true,
+        html_url: 'https://github.com/876-workspace/876/pull/832',
+        merge_commit_sha: 'b'.repeat(40),
+        head: { sha: 'a'.repeat(40) },
+        base: { sha: 'c'.repeat(40), ref: 'main' },
+      },
+    }
+    mocks.pending.mockResolvedValue([
+      {
+        deliveryId: 'merge-832',
+        installationId: '7',
+        githubRepositoryId: '88',
+        eventKind: 'pull-request-merged',
+        payload,
+        attempts: 0,
+      },
+    ])
+    mocks.connections.mockResolvedValue([
+      {
+        tenantId: 'tenant1',
+        repositoryId: 'repo1',
+        installationId: '7',
+        githubRepositoryId: '88',
+        fullName: '876-workspace/876',
+      },
+    ])
+    mocks.merge.mockResolvedValue({
+      updated: 1,
+      runIds: ['imprun_1'],
+      event: payload,
+    })
+    mocks.listFiles.mockResolvedValue([
+      { path: 'src/server/added.ts', status: 'added' },
+      { path: 'src/server/touched.ts', status: 'modified' },
+      { path: 'src/server/removed.ts', status: 'deleted' },
+      {
+        path: 'src/server/new.ts',
+        oldPath: 'src/server/old.ts',
+        status: 'renamed-edited',
+      },
+    ])
+    expect(
+      (
+        await call('/internal/github/webhooks/process', 'GET', undefined, {
+          authorization: cronAuthorization,
+        })
+      ).status
+    ).toBe(200)
+    expect(mocks.reconcilePostMerge).toHaveBeenCalledWith(
+      'org_1',
+      'prj_1',
+      expect.objectContaining({
+        runId: 'imprun_1',
+        mergeRevision: 'b'.repeat(40),
+      }),
+      {
+        repositoryId: 'repo1',
+        changedPaths: [
+          { path: 'src/server/added.ts', status: 'added' },
+          { path: 'src/server/touched.ts', status: 'modified' },
+          { path: 'src/server/removed.ts', status: 'removed' },
+          {
+            path: 'src/server/new.ts',
+            status: 'renamed',
+            previousPath: 'src/server/old.ts',
+          },
+        ],
+        defaultBranch: true,
+        headRevision: 'a'.repeat(40),
+      }
+    )
   })
   it('skips missing Runs and missing base revisions without failing the receipt', async () => {
     const payload = {
