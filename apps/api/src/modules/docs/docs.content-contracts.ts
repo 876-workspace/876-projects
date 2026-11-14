@@ -1,4 +1,9 @@
-import type { SoftwareProfile } from '@876/projects/contracts'
+import {
+  DOCS_CHANGE_NOTE_PHRASES,
+  isDocsPlaceholder,
+  type DocsUnitWarning,
+  type SoftwareProfile,
+} from '@876/projects/contracts'
 
 export function requiresEntityBinding(mode: string, ancestorTitles: string[]) {
   return (
@@ -580,3 +585,148 @@ export function lintPatchSections(sections: LintPatchSection[]): LintResult {
   }
   return { errors, warnings }
 }
+
+const CHANGE_NOTE_REGEXES = DOCS_CHANGE_NOTE_PHRASES.map((phrase) => {
+  const escaped = phrase
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\s+/g, '\\s+')
+  const prefix = /^\w/.test(phrase) ? '\\b' : ''
+  const suffix = /\w$/.test(phrase) ? '\\b' : ''
+  return { phrase, regex: new RegExp(`${prefix}${escaped}${suffix}`, 'i') }
+})
+
+export function findDocsChangeNotePhrases(text: string): string[] {
+  const matched: string[] = []
+  for (const { phrase, regex } of CHANGE_NOTE_REGEXES) {
+    if (
+      phrase === 'this change' &&
+      matched.includes('unchanged by this change')
+    )
+      continue
+    if (regex.test(text)) matched.push(phrase)
+  }
+  return matched
+}
+
+function countMarkdownSteps(markdown: string): number {
+  const text = proseOutsideFences(markdown)
+  const listItems =
+    text.match(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S/gm)?.length ?? 0
+  if (listItems > 0) return listItems
+  const stepHeadings =
+    text.match(/^[ \t]*(?:#{1,6}[ \t]+\S|(?:\*\*)?step[ \t]+\d+\b)/gim)
+      ?.length ?? 0
+  return stepHeadings
+}
+
+function hasQuickstartResultText(markdown: string): boolean {
+  const text = proseOutsideFences(markdown).trim()
+  if (!text || isDocsPlaceholder(text)) return false
+  return /\b(?:result|expected|output|verify|see|starts|listening|returns|prints|opens|ready|works)\b/i.test(
+    text
+  )
+}
+
+export type UnitWarningInput = {
+  kind?: string | null
+  fields?: Record<string, unknown>
+  sections: ReadonlyArray<{
+    key?: string
+    heading?: string
+    title?: string
+    markdown?: string | null
+    bodyMarkdown?: string | null
+  }>
+}
+
+/**
+ * Deterministic D34 section warnings for unit writes and readiness checks.
+ * Never blocks publication; surfaces placeholders, change-note phrasing, and
+ * thin quickstarts.
+ */
+export function lintUnitWarnings(input: UnitWarningInput): DocsUnitWarning[] {
+  const warnings: DocsUnitWarning[] = []
+  const authored = input.sections.filter(
+    (s) =>
+      s.key !== 'fields' && (s.heading ?? s.title ?? '') !== 'Structured fields'
+  )
+
+  for (const section of authored) {
+    const title = (section.heading ?? section.title ?? '').trim() || 'Section'
+    const body = section.markdown ?? section.bodyMarkdown ?? ''
+
+    if (isDocsPlaceholder(body)) {
+      warnings.push({ section: title, kind: 'placeholder' })
+    }
+
+    const prose = `${title}\n${proseOutsideFences(body)}`
+    for (const phrase of findDocsChangeNotePhrases(prose)) {
+      warnings.push({ section: title, kind: 'change-note', phrase })
+    }
+
+    if (
+      input.kind !== 'quickstart' &&
+      /^quickstart$/i.test(title) &&
+      !isDocsPlaceholder(body) &&
+      !/^\s*quickstart:[a-z0-9._/-]+\s*$/i.test(body)
+    ) {
+      const steps = countMarkdownSteps(body)
+      if (steps < 2 || !hasQuickstartResultText(body)) {
+        warnings.push({ section: title, kind: 'thin-quickstart' })
+      }
+    }
+  }
+
+  if (input.kind === 'quickstart') {
+    const fields = input.fields ?? {}
+    const stepsSection = authored.find((s) =>
+      /^(?:steps|quickstart)$/i.test((s.heading ?? s.title ?? '').trim())
+    )
+    const resultSection = authored.find((s) =>
+      /^(?:result|expected result|output|verify|what you see|check it works)$/i.test(
+        (s.heading ?? s.title ?? '').trim()
+      )
+    )
+    const stepsMarkdown =
+      stepsSection !== undefined
+        ? (stepsSection.markdown ?? stepsSection.bodyMarkdown ?? '')
+        : authored.map((s) => s.markdown ?? s.bodyMarkdown ?? '').join('\n')
+
+    const hasExplicitStepsArray = Array.isArray(fields.steps)
+    const fieldStepCount = hasExplicitStepsArray
+      ? (fields.steps as unknown[]).filter(
+          (item) =>
+            item !== null &&
+            item !== undefined &&
+            (typeof item !== 'string' ||
+              (item.trim() !== '' && !isDocsPlaceholder(item)))
+        ).length
+      : 0
+    const markdownStepCount = countMarkdownSteps(stepsMarkdown)
+    const stepCount = hasExplicitStepsArray
+      ? fieldStepCount
+      : markdownStepCount
+
+    const fieldResult =
+      typeof fields.result === 'string' ? fields.result.trim() : ''
+    const hasFieldResult =
+      fieldResult !== '' &&
+      !isDocsPlaceholder(fieldResult) &&
+      !/^(?:unknown|n\/?a|tbd|todo)\.?$/i.test(fieldResult)
+    const resultMarkdown =
+      resultSection?.markdown ?? resultSection?.bodyMarkdown ?? ''
+    const hasSectionResult =
+      resultMarkdown.trim() !== '' && !isDocsPlaceholder(resultMarkdown)
+    const hasExpectedResult =
+      fields.result !== undefined
+        ? hasFieldResult
+        : hasSectionResult || hasQuickstartResultText(stepsMarkdown)
+
+    if (stepCount < 2 || !hasExpectedResult) {
+      warnings.push({ section: 'Quickstart', kind: 'thin-quickstart' })
+    }
+  }
+
+  return warnings
+}
+

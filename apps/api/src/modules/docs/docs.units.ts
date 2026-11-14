@@ -139,6 +139,10 @@ export async function checkUnits(
     unitKind: page.unitKind,
     unitStatus: page.unitStatus,
     anchors: repository.anchors(page.sourceAnchors),
+    fields:
+      'fields' in page && page.fields && typeof page.fields === 'object'
+        ? (page.fields as Record<string, unknown>)
+        : {},
   }))
   const evaluated = evaluateRequirements(
     requirements,
@@ -147,6 +151,7 @@ export async function checkUnits(
       unitKind: p.unitKind,
       unitStatus: p.unitStatus,
       anchoredPaths: new Set(p.anchors.map((a) => a.path)),
+      fields: p.fields,
     })),
     (page, path) => {
       const source = pages.find((p) => p.unitKey === page.unitKey)
@@ -156,7 +161,8 @@ export async function checkUnits(
     },
     input.runId
       ? await requirementsRepository.resolutionsForRun(tenantId, input.runId)
-      : undefined
+      : undefined,
+    depth
   )
   for (const path of input.paths.filter((item) => item.status === 'deleted')) {
     for (const page of pages.filter((item) =>

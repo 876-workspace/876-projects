@@ -17,6 +17,7 @@ import {
   evaluateRequirements,
 } from './docs.requirements.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
+import { parseFieldsMarkdown } from './docs.catalog.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
@@ -166,6 +167,10 @@ export async function evaluateRunDocs(
         publishedRevisionId: true,
         unitKind: true,
         updatedAt: true,
+        sections: {
+          where: { key: 'fields' },
+          select: { bodyMarkdown: true },
+        },
       },
     }),
     prisma.docsProjectConfig.findFirst({
@@ -293,6 +298,13 @@ export async function evaluateRunDocs(
       unitKind: page.unitKind,
       unitStatus: page.unitStatus,
       anchoredPaths: anchoredPathSet(page.sourceAnchors),
+      fields:
+        'fields' in page && page.fields && typeof page.fields === 'object'
+          ? (page.fields as Record<string, unknown>)
+          : parseFieldsMarkdown(
+              (page as { sections?: { bodyMarkdown: string | null }[] })
+                .sections?.[0]?.bodyMarkdown ?? null
+            ),
     })),
     (page, path) => {
       const source = pages.find((p) => p.unitKey === page.unitKey)
@@ -302,7 +314,8 @@ export async function evaluateRunDocs(
         (!options.publishedOnly || !!source.publishedRevisionId)
       )
     },
-    resolutions
+    resolutions,
+    depth
   )
   const observed = changes.map((c) => Number(c.observedAt))
   const debt = docsDebtOf(

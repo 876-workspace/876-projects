@@ -122,6 +122,7 @@ export const projectDocReadinessRowSchema = z.object({
   rawStatus: z.string(),
   readiness: docsReadinessStateSchema,
   readinessLabel: z.string(),
+  needsRewriting: z.boolean().optional(),
   provenance: docProvenanceSchema,
   updatedAt: z.number(),
 })

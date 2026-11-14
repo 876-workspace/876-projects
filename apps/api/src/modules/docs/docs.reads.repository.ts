@@ -381,6 +381,9 @@ export function listProjectUnitPages(
       links: {
         select: { targetType: true, targetId: true, relation: true },
       },
+      sections: {
+        select: { key: true, title: true, bodyMarkdown: true },
+      },
       revisions: {
         where: { state: { not: 'discarded' } },
         orderBy: { createdAt: 'desc' },
@@ -391,6 +394,9 @@ export function listProjectUnitPages(
           runId: true,
           executionId: true,
           publicationEvidence: true,
+          sections: {
+            select: { key: true, title: true, bodyMarkdown: true },
+          },
         },
       },
     },

@@ -183,6 +183,35 @@ export async function getProjectDocsReadiness(
     const issueLink = page.links.find((l) => l.targetType === 'issue')
     const planLink = page.links.find((l) => l.targetType === 'plan')
     const latestRevision = page.revisions[0] ?? null
+    const currentSections =
+      (
+        latestRevision as {
+          sections?: {
+            key: string
+            title: string
+            bodyMarkdown: string | null
+          }[]
+        } | null
+      )?.sections ??
+      (
+        page as {
+          sections?: {
+            key: string
+            title: string
+            bodyMarkdown: string | null
+          }[]
+        }
+      ).sections ??
+      []
+    const fieldsMarkdown =
+      currentSections.find((s) => s.key === 'fields')?.bodyMarkdown ?? null
+    const needsRewriting =
+      currentSections.length > 0 &&
+      docs.lintUnitWarnings({
+        kind: page.unitKind,
+        fields: docs.parseFieldsMarkdown(fieldsMarkdown),
+        sections: currentSections,
+      }).length > 0
 
     const resolvedRunId = runLink?.targetId ?? latestRevision?.runId ?? null
     const runRecord = resolvedRunId
@@ -223,6 +252,7 @@ export async function getProjectDocsReadiness(
       rawStatus: page.unitStatus ?? 'stub',
       readiness,
       readinessLabel: DOCS_READINESS_LABELS[readiness],
+      ...(needsRewriting ? { needsRewriting: true } : {}),
       provenance: {
         plan: planRecord
           ? { id: planRecord.id, title: planRecord.title }

@@ -310,6 +310,8 @@ export const DOCS_MESSAGES = {
     'No-impact reason is too generic. Say what changed and why the page it would affect stays accurate.',
   missingCountsAsImpact:
     'No page covers this path yet. Missing documentation is impact, not an exemption.',
+  incompleteFields:
+    'Page is missing fields required at depth {depth} ({n}). Fill them with docs_write.',
   checkFirst:
     'Run docs_check with the paths you changed before session_end; it lists what to document.',
   briefHeading: 'Docs you must publish',

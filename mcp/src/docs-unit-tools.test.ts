@@ -10,6 +10,7 @@ import {
   docsManifestFiles,
   docsUnitsBatchId,
   formatDocsCheck,
+  formatDocsWrite,
   registerDocsUnitTools,
 } from './docs-unit-tools.js'
 import { config, createClient } from './handlers.test-fixtures.js'
@@ -173,7 +174,13 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   write.mockResolvedValueOnce({
     data: {
       published: [
-        { unitKey: unit.unitKey, pageId: 'page', status: 'awaiting-approval' },
+        {
+          unitKey: unit.unitKey,
+          pageId: 'page',
+          status: 'awaiting-approval',
+          missingFields: [],
+          warnings: [],
+        },
       ],
       errors: [],
       replayed: false,
@@ -322,3 +329,76 @@ it('formats governing decisions and stale pages according to §13', () => {
     'Possibly stale because a Decision changed: Coding Guidelines (page_456). Review it against P01/D03 Use TypeScript strict mode [superseded].'
   )
 })
+
+it('formats missing fields and D34 warnings in docs_write and incomplete requirements in docs_check', () => {
+  const writeText = formatDocsWrite({
+    depth: 'standard',
+    replayed: false,
+    errors: [],
+    published: [
+      {
+        unitKey: 'endpoint:apps/api/users',
+        pageId: 'page_1',
+        status: 'draft',
+        missingFields: ['auth', 'permissions'],
+        warnings: [
+          { section: 'Parameters', kind: 'placeholder' },
+          { section: 'Request', kind: 'change-note', phrase: 'as before' },
+        ],
+      },
+      {
+        unitKey: 'quickstart:apps/api/getting-started',
+        pageId: 'page_2',
+        status: 'draft',
+        missingFields: [],
+        warnings: [{ section: 'Quickstart', kind: 'thin-quickstart' }],
+      },
+    ],
+  })
+  expect(writeText).toContain('Published 2 pages.')
+  expect(writeText).toContain(
+    'endpoint:apps/api/users: missing fields required at depth standard: auth, permissions. The requirement stays open until they are filled.'
+  )
+  expect(writeText).toContain(
+    'endpoint:apps/api/users Parameters: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.'
+  )
+  expect(writeText).toContain(
+    'endpoint:apps/api/users Request: this reads like a note about a change ("as before"). Describe what the software does now; the change belongs in the Report.'
+  )
+  expect(writeText).toContain(
+    'quickstart:apps/api/getting-started: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.'
+  )
+
+  const checkText = formatDocsCheck({
+    depth: 'standard',
+    profile: null,
+    repoWrites: false,
+    covered: [],
+    missing: [],
+    templates: {},
+    owners: [],
+    requirements: [
+      {
+        id: 'feature-issue:feature:apps/api/checkout',
+        rule: 'feature-issue',
+        tier: 'behaviour',
+        kind: 'feature',
+        label: 'Feature delivered',
+        requires: 'Publish or update the feature page.',
+        paths: ['apps/api/src/checkout.ts'],
+        suggestedUnitKey: 'feature:apps/api/checkout',
+        entityKey: 'checkout',
+        status: 'open',
+        state: 'incomplete',
+        missingFields: ['behaviour', 'limits'],
+      },
+    ],
+    rejected: [],
+    decisions: [],
+    staleFromDecisions: [],
+  })
+  expect(checkText).toContain(
+    '[behaviour] Feature delivered (incomplete: missing behaviour, limits) → feature:apps/api/checkout (apps/api/src/checkout.ts)'
+  )
+})
+

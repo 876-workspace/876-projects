@@ -1742,3 +1742,74 @@ export function docsSetForPage(page: {
   }
   return page.unitKind ? (SET_BY_KIND.get(page.unitKind) ?? null) : null
 }
+
+/**
+ * Phrases that read like a note about a change rather than a description of
+ * what the software does now (D34). Ordered longest-first where one phrase
+ * contains another so matching reports the more specific phrase.
+ */
+export const DOCS_CHANGE_NOTE_PHRASES = [
+  'unchanged by this change',
+  'implementation in progress',
+  'remain unfinished',
+  'as before',
+  'this change',
+  'this phase',
+  'in this PR',
+  'PR #',
+  'previously',
+] as const
+
+const MISSING_FIELD_PLACEHOLDER = /^(?:unknown|n\/?a|tbd|todo)\.?$/i
+
+/**
+ * True when a section body or field text is empty, `{}`, or a short "See ..."
+ * pointer under 12 words (D07, D34).
+ */
+export function isDocsPlaceholder(value: string | null | undefined): boolean {
+  const text = (value ?? '').trim()
+  if (!text || text === '{}') return true
+  if (/^See\s+/i.test(text) && text.split(/\s+/).length < 12) return true
+  return false
+}
+
+function isMissingDocsFieldValue(value: unknown, depth: DocsDepth): boolean {
+  if (value === null || value === undefined) return true
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (trimmed === '' || MISSING_FIELD_PLACEHOLDER.test(trimmed)) return true
+    if (depth === 'extensive' && isDocsPlaceholder(trimmed)) return true
+    return false
+  }
+  if (Array.isArray(value)) {
+    if (
+      depth === 'extensive' &&
+      value.length > 0 &&
+      value.every((item) => typeof item === 'string' && isDocsPlaceholder(item))
+    ) {
+      return true
+    }
+    return false
+  }
+  return false
+}
+
+/**
+ * Names of fields on `DOCS_TEMPLATES[kind]` required at `depth` that are absent
+ * or empty in `fields`, in template order (D07).
+ */
+export function missingDocsFields(
+  kind: DocsUnitKind,
+  fields: Record<string, unknown>,
+  depth: DocsDepth
+): string[] {
+  const rank = docsDepthRank(depth)
+  return DOCS_TEMPLATES[kind].fields
+    .filter(
+      (field) =>
+        docsDepthRank(field.level) <= rank &&
+        isMissingDocsFieldValue(fields[field.name], depth)
+    )
+    .map((field) => field.name)
+}
+

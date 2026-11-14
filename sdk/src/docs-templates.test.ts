@@ -14,6 +14,9 @@ import {
   docsSetForPage,
   DOCS_DEPTHS,
   docsDepthRank,
+  DOCS_CHANGE_NOTE_PHRASES,
+  isDocsPlaceholder,
+  missingDocsFields,
 } from './docs-templates.js'
 import { DOC_GENERATOR_NAMES } from './doc-generator-contracts.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
@@ -289,3 +292,103 @@ describe('doc sets', () => {
     expect(docsSetForPage({ unitKind: null, generator: null })).toBeNull()
   })
 })
+
+describe('missingDocsFields', () => {
+  it('returns no missing fields when basic overview fields are present at basic depth', () => {
+    expect(
+      missingDocsFields(
+        'overview',
+        { purpose: 'x', users: ['a'], capabilities: ['b'] },
+        'basic'
+      )
+    ).toEqual([])
+  })
+
+  it('reports standard overview fields when only basic fields are present at standard depth', () => {
+    expect(
+      missingDocsFields(
+        'overview',
+        { purpose: 'x', users: ['a'], capabilities: ['b'] },
+        'standard'
+      )
+    ).toEqual(['parts', 'dependsOn', 'ownsData', 'quickstart', 'boundaries'])
+  })
+
+  it.each(['unknown', 'TBD', '', '  ', null, undefined])(
+    'treats %j as a missing field value',
+    (placeholder) => {
+      expect(
+        missingDocsFields(
+          'overview',
+          { purpose: placeholder, users: ['a'], capabilities: ['b'] },
+          'basic'
+        )
+      ).toEqual(['purpose'])
+    }
+  )
+
+  it('accepts an empty array for endpoint.permissions on a public route', () => {
+    const missing = missingDocsFields(
+      'endpoint',
+      {
+        method: 'GET',
+        path: '/health',
+        auth: 'public',
+        permissions: [],
+        dataScope: 'public',
+        params: [],
+        requestBody: { type: 'none' },
+        responses: { 200: { ok: 'boolean' } },
+        errors: [],
+        sideEffects: [],
+      },
+      'standard'
+    )
+    expect(missing).not.toContain('permissions')
+    expect(missing).toEqual([])
+  })
+
+  it('treats "See fields." as missing at extensive depth while standard does not', () => {
+    const fields = {
+      purpose: 'See fields.',
+      users: ['a'],
+      capabilities: ['b'],
+      parts: ['p'],
+      dependsOn: ['d'],
+      ownsData: ['o'],
+      quickstart: 'pnpm dev',
+      boundaries: ['none'],
+      status: 'in production',
+    }
+    expect(missingDocsFields('overview', fields, 'standard')).toEqual([])
+    expect(missingDocsFields('overview', fields, 'extensive')).toEqual([
+      'purpose',
+    ])
+  })
+
+  it('exports placeholder detection and D34 change-note phrases', () => {
+    expect(isDocsPlaceholder('')).toBe(true)
+    expect(isDocsPlaceholder('{}')).toBe(true)
+    expect(isDocsPlaceholder('See fields.')).toBe(true)
+    expect(isDocsPlaceholder('See the parameters section above.')).toBe(true)
+    expect(
+      isDocsPlaceholder(
+        'See the authentication guide when configuring organization-scoped service tokens for automated callers in production.'
+      )
+    ).toBe(false)
+    expect(DOCS_CHANGE_NOTE_PHRASES).toEqual(
+      expect.arrayContaining([
+        'as before',
+        'unchanged by this change',
+        'this change',
+        'this phase',
+        'in this PR',
+        'PR #',
+        'previously',
+        'implementation in progress',
+        'remain unfinished',
+      ])
+    )
+  })
+})
+

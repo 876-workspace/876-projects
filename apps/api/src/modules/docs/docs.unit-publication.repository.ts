@@ -162,7 +162,7 @@ async function validateBatch(
             title: s.title,
             bodyMarkdown: s.bodyMarkdown,
           }))
-      ).errors.length
+      ).errors.some((e) => e.code !== 'empty-section')
     )
       throw new PublicationEvidenceError(
         'Batch contains invalid documentation content.'

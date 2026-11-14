@@ -265,6 +265,7 @@ export async function applyPatch(
     structureVersion = resolved.page.structureVersion
   }
 
+  const isUnitPatch = input.sections.some((section) => section.key === 'fields')
   const lint = lintPatchSections(
     input.sections
       .filter((section) => !section.remove)
@@ -274,12 +275,15 @@ export async function applyPatch(
         bodyMarkdown: section.bodyMarkdown,
       }))
   )
-  if (lint.errors.length > 0)
+  const blockingLintErrors = isUnitPatch
+    ? lint.errors.filter((finding) => finding.code !== 'empty-section')
+    : lint.errors
+  if (blockingLintErrors.length > 0)
     return {
       data: null,
       error: invalidRequest(
         'sections',
-        lint.errors
+        blockingLintErrors
           .map((finding) => `Section '${finding.key}': ${finding.message}`)
           .join(' ')
       ),

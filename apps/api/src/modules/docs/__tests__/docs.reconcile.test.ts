@@ -100,6 +100,18 @@ it.each([
         sourceAnchors: [{ path: 'src/users.routes.ts' }],
         publishedRevisionId: 'revision',
         updatedAt,
+        fields: {
+          method: 'GET',
+          path: '/users',
+          auth: 'Bearer token',
+          permissions: [],
+          dataScope: 'organization',
+          params: [],
+          requestBody: 'none',
+          responses: { 200: 'User[]' },
+          errors: [],
+          sideEffects: [],
+        },
       },
     ])
     expect(await evaluateRunDocs('tenant', 'project', 'run')).toMatchObject({

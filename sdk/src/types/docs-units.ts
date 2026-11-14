@@ -84,6 +84,12 @@ export const docsUnitStatusSchema = z.enum([
   'verified',
   'stale',
 ])
+export const docsUnitWarningSchema = z.object({
+  section: z.string(),
+  kind: z.enum(['placeholder', 'change-note', 'thin-quickstart']),
+  phrase: z.string().optional(),
+})
+export type DocsUnitWarning = z.infer<typeof docsUnitWarningSchema>
 export const docsCheckUnitsResultSchema = z.object({
   depth: z.enum(DOCS_DEPTHS).default('standard'),
   profile: docsProjectProfileSchema.nullable(),
@@ -96,7 +102,7 @@ export const docsCheckUnitsResultSchema = z.object({
           unitKey: z.string(),
           kind: z.enum(DOCS_UNIT_KINDS),
           title: z.string(),
-          status: docsUnitStatusSchema,
+          status: z.union([docsUnitStatusSchema, z.literal('incomplete')]),
           stale: z.boolean(),
         })
       ),
@@ -133,6 +139,10 @@ export const docsCheckUnitsResultSchema = z.object({
         suggestedUnitKey: z.string(),
         entityKey: z.string().nullable(),
         status: z.enum(['open', 'satisfied', 'no-impact']),
+        state: z
+          .enum(['missing', 'stub', 'stale', 'incomplete', 'ok'])
+          .optional(),
+        missingFields: z.array(z.string()).optional(),
         reason: z.string().optional(),
       })
     )
@@ -169,6 +179,7 @@ export const docsCheckUnitsResultSchema = z.object({
 })
 export const docsWriteUnitsResultSchema = z.object({
   approvalEnabled: z.boolean().optional(),
+  depth: z.enum(DOCS_DEPTHS).optional(),
   errors: z
     .array(
       z.object({
@@ -183,7 +194,13 @@ export const docsWriteUnitsResultSchema = z.object({
     z.object({
       unitKey: z.string(),
       pageId: z.string(),
-      status: z.union([docsUnitStatusSchema, z.literal('awaiting-approval')]),
+      status: z.union([
+        docsUnitStatusSchema,
+        z.literal('awaiting-approval'),
+        z.literal('incomplete'),
+      ]),
+      missingFields: z.array(z.string()).default([]),
+      warnings: z.array(docsUnitWarningSchema).default([]),
     })
   ),
   replayed: z.boolean(),

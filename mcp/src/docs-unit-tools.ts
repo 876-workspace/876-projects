@@ -22,6 +22,7 @@ import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
 
 type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
+type WriteData = z.input<typeof docsWriteUnitsResultSchema>
 
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
 export function formatDocsCheck(data: CheckData): string {
@@ -63,15 +64,59 @@ export function formatDocsCheck(data: CheckData): string {
   return [
     `Depth: ${depth}.`,
     header,
-    ...open.map(
-      (r) =>
-        `[${r.tier}] ${r.label} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
-    ),
+    ...open.map((r) => {
+      const stateSuffix =
+        r.state === 'incomplete'
+          ? r.missingFields?.length
+            ? ` (incomplete: missing ${r.missingFields.join(', ')})`
+            : ' (incomplete)'
+          : ''
+      return `[${r.tier}] ${r.label}${stateSuffix} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
+    }),
     ...data.rejected.map((r) => `rejected ${r.path}: ${r.message}`),
     ...templates,
     ...decisionLines,
     ...staleLines,
   ].join('\n')
+}
+
+export function formatDocsWrite(data: WriteData): string {
+  const depth = data.depth ?? 'standard'
+  const approval =
+    data.approvalEnabled ??
+    data.published.some((unit) => unit.status === 'awaiting-approval')
+  const lines = [
+    approval
+      ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
+      : `Published ${data.published.length} pages.`,
+    ...data.published.map((u) => `${u.unitKey} ${u.status}`),
+  ]
+  for (const u of data.published) {
+    if (u.missingFields && u.missingFields.length > 0) {
+      lines.push(
+        `${u.unitKey}: missing fields required at depth ${depth}: ${u.missingFields.join(', ')}. The requirement stays open until they are filled.`
+      )
+    }
+    for (const warning of u.warnings ?? []) {
+      if (warning.kind === 'placeholder') {
+        lines.push(
+          `${u.unitKey} ${warning.section}: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.`
+        )
+      } else if (warning.kind === 'change-note') {
+        lines.push(
+          `${u.unitKey} ${warning.section}: this reads like a note about a change ("${warning.phrase ?? ''}"). Describe what the software does now; the change belongs in the Report.`
+        )
+      } else if (warning.kind === 'thin-quickstart') {
+        lines.push(
+          `${u.unitKey}: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.`
+        )
+      }
+    }
+  }
+  for (const error of data.errors ?? []) {
+    lines.push(`${error.unitKey}: ${error.code} — ${error.message}`)
+  }
+  return lines.join('\n')
 }
 
 async function resolveRunId(
@@ -361,17 +406,7 @@ export function registerDocsUnitTools(
         units,
       })
       if (result.error) return toolError(result.error)
-      return toolSuccess(
-        `${
-          (result.data.approvalEnabled ??
-          result.data.published.some(
-            (unit) => unit.status === 'awaiting-approval'
-          ))
-            ? `Saved ${result.data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
-            : `Published ${result.data.published.length} pages.`
-        }\n${result.data.published.map((u) => `${u.unitKey} ${u.status}`).join('\n')}${result.data.errors.map((error) => `\n${error.unitKey}: ${error.code} — ${error.message}`).join('')}`,
-        result.data
-      )
+      return toolSuccess(formatDocsWrite(result.data), result.data)
     })
   )
 }
