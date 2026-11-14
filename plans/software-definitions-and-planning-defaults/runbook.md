@@ -92,7 +92,7 @@ For every other brief, the review checks its Scope, its Contracts and its Tests 
 | 3 | `briefs/03-product-areas-from-a-catalog.md` | **done** 2026-11-13 | see git log | `reports/03-product-areas-from-a-catalog-report.md` | Reviewed, no findings. |
 | 4 | `briefs/04-relations-across-projects.md` | **done** 2026-11-13 | see git log | `reports/04-relations-across-projects-report.md` | Reviewed, no findings. DB cascade test not run. |
 | 5 | `briefs/05-planning-folder-default-and-guide.md` | **done** 2026-11-13 | see git log | `reports/05-planning-folder-default-and-guide-report.md` | Reviewed, no findings. |
-| 6 | `briefs/06-plan-documents.md`, 06a–06e | 06a–06d **done** 2026-11-13; 06e not started | see git log | `reports/06a-plan-document-entity-report.md` | Both migrations (02, 06a) are already applied to the shared database: see 06a report. |
+| 6 | `briefs/06-plan-documents.md`, 06a–06e | 06a–06e **done** | see git log | `reports/06a-plan-document-entity-report.md` | Both migrations (02, 06a) are already applied to the shared database: see 06a report. |
 | 7 | `briefs/07-completeness-check.md` | brief written | — | — | |
 | 8 | `briefs/08-why-it-is-this-way.md`, 08a–08c | briefs written | — | — | 08a Sonnet |
 | 9 | `briefs/09-interface-and-statistics-pages.md` | brief written | — | — | |
