@@ -26,7 +26,7 @@ vi.mock('../docs.requirements.repository.js', () => ({
   resolutionsForRun: mocks.resolutions,
   runIsFeature: mocks.feature,
 }))
-import { evaluateRunDocs } from '../docs.reconcile.js'
+import { docsDebtForRun, evaluateRunDocs } from '../docs.reconcile.js'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.changes.mockResolvedValue([
@@ -66,6 +66,7 @@ it('treats informational-only gaps as clean and open behaviour/contract gaps as 
   expect(open.debt).toEqual({
     contract: ['http-route:endpoint:./users'],
     behaviour: ['business-rule:business-rule:./late-fees'],
+    behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
     oldestObservedAt: 200,
   })
   mocks.resolutions.mockResolvedValue(
@@ -82,7 +83,40 @@ it('treats informational-only gaps as clean and open behaviour/contract gaps as 
   ).toMatchObject({
     contract: ['http-route:endpoint:./users'],
     behaviour: [],
+    behaviourUnresolved: [],
   })
+})
+it('resolves docsDebtForRun with behaviourUnresolved and the Run snapshotted docs.gate or effective fallback', async () => {
+  mocks.changes.mockResolvedValue([
+    {
+      observedAt: 200n,
+      changedPaths: [
+        { path: 'src/users.routes.ts' },
+        { path: 'src/late-fees.ts' },
+      ],
+    },
+  ])
+  mocks.runFindFirst.mockImplementation(async () => ({
+    trackingPolicySnapshot: null,
+    briefs: [
+      {
+        snapshot: {
+          preferences: [{ key: 'docs.gate', value: 'all' }],
+        },
+      },
+    ],
+    executions: [],
+  }))
+  expect(await docsDebtForRun('tenant', 'project', 'run')).toEqual({
+    blocked: 2,
+    oldestBlockedAt: 200,
+    contract: 1,
+    behaviour: 1,
+    tier1Unresolved: ['http-route:endpoint:./users'],
+    behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+    gate: 'all',
+  })
+  mocks.runFindFirst.mockImplementation(async () => null)
 })
 it.each([
   [100n, 'needs-attention', ['endpoint:api/users']],

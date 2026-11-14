@@ -985,7 +985,6 @@ model ProjectDevelopmentPolicy {
   verificationPolicy        String  @default("recommended") @map("verification_policy")
   docsImpactPolicy          String  @default("required") @map("docs_impact_policy")
   docsEnforcementPolicy     String  @default("advisory") @map("docs_enforcement_policy")
-  docsTier1Gate             Boolean @default(true)  @map("docs_tier1_gate")
   docsRigor                 String  @default("lightweight") @map("docs_rigor")
   docsSignoffPolicy         String  @default("off") @map("docs_signoff_policy")
   reconciliationPolicy      String  @default("required") @map("reconciliation_policy")

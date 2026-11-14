@@ -65,6 +65,20 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     display: words,
   }),
   definePreference({
+    key: 'docs.gate',
+    group: 'docs',
+    label: 'Finish work without documentation',
+    description:
+      'Whether a Run can complete successfully while required documentation is missing. Off: never blocked; what is missing is still shown. Contracts: blocked while a public interface is undocumented. All: blocked while any required page is missing.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['off', 'contracts', 'all']),
+    default: 'off',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'docs gate',
+    display: words,
+  }),
+  definePreference({
     key: 'docs.approval',
     group: 'docs',
     label: 'Approve documentation before readers see it',

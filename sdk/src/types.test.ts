@@ -383,25 +383,22 @@ describe('developmentTrackingPolicySchema Docs enforcement', () => {
     updatedAt: 1680000000,
   }
 
-  it('defaults Docs enforcement to advisory with the Tier 1 gate off', () => {
+  it('defaults Docs enforcement to advisory', () => {
     const result = developmentTrackingPolicySchema.safeParse(basePolicy)
     expect(result.success).toBe(true)
     if (result.success) {
       expect(result.data.docsEnforcementPolicy).toBe('advisory')
-      expect(result.data.docsTier1Gate).toBe(false)
     }
   })
 
-  it('preserves explicit required-for-health and Tier 1 gate opt-ins', () => {
+  it('preserves explicit required-for-health opt-ins', () => {
     const result = developmentTrackingPolicySchema.safeParse({
       ...basePolicy,
       docsEnforcementPolicy: 'required-for-health',
-      docsTier1Gate: true,
     })
     expect(result.success).toBe(true)
     if (result.success) {
       expect(result.data.docsEnforcementPolicy).toBe('required-for-health')
-      expect(result.data.docsTier1Gate).toBe(true)
     }
   })
 })

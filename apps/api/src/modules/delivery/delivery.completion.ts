@@ -1,5 +1,6 @@
 import type {
   CompletionBlocker,
+  DocsGate,
   RunResult,
   TrackingHealthResult,
   TrackingRequirementResult,
@@ -19,6 +20,7 @@ import {
 } from './delivery.policy-snapshot.js'
 import { canTransitionRun, isTerminalRunStatus } from './delivery.lifecycle.js'
 import {
+  DOCS_GATES,
   DOCS_MESSAGES,
   isSemanticTaskClass,
   runStatusSchema,
@@ -46,12 +48,25 @@ export type RunCompletionState = {
       contract?: number
       behaviour?: number
       tier1Unresolved?: string[]
+      behaviourUnresolved?: string[]
+      gate?: DocsGate | null
     } | null
+    docsGate?: DocsGate | null
+    preferences?:
+      | readonly { key: string; value: unknown }[]
+      | Record<string, unknown>
+      | null
+    snapshot?: unknown
+    preferenceSnapshot?: unknown
+    briefSnapshot?: unknown
     reconciledAt?: bigint | number | null
     workingBranch?: string | null
     headRevision?: string | null
     trackingPolicySnapshot?: string | Record<string, unknown> | null
   }
+  docsGate?: DocsGate | null
+  preferences?:
+    readonly { key: string; value: unknown }[] | Record<string, unknown> | null
   steps?: readonly { id: string; status: string }[]
   taskAttempts?: readonly {
     id: string
@@ -160,6 +175,72 @@ function absence(
   return mode === 'light' ? 'not-required' : 'pending'
 }
 
+function parseDocsGate(value: unknown): DocsGate | null {
+  return typeof value === 'string' &&
+    (DOCS_GATES as readonly string[]).includes(value)
+    ? (value as DocsGate)
+    : null
+}
+
+function extractDocsGate(raw: unknown): DocsGate | null {
+  if (!raw) return null
+  const directString = parseDocsGate(raw)
+  if (directString) return directString
+  if (typeof raw === 'string') {
+    try {
+      return extractDocsGate(JSON.parse(raw))
+    } catch {
+      return null
+    }
+  }
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (
+        item &&
+        typeof item === 'object' &&
+        (item as { key?: unknown }).key === 'docs.gate'
+      ) {
+        const parsed = parseDocsGate((item as { value?: unknown }).value)
+        if (parsed) return parsed
+      }
+    }
+    return null
+  }
+  if (typeof raw !== 'object') return null
+  const record = raw as Record<string, unknown>
+  const direct =
+    parseDocsGate(record['docs.gate']) ?? parseDocsGate(record.docsGate)
+  if (direct) return direct
+  if ('preferences' in record) {
+    const nested = extractDocsGate(record.preferences)
+    if (nested) return nested
+  }
+  for (const nestedKey of [
+    'snapshot',
+    'preferenceSnapshot',
+    'trackingPolicySnapshot',
+    'briefSnapshot',
+  ]) {
+    if (nestedKey in record) {
+      const nested = extractDocsGate(record[nestedKey])
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
+export function resolveEffectiveDocsGate(state: RunCompletionState): DocsGate {
+  return (
+    extractDocsGate(state.run.trackingPolicySnapshot) ??
+    extractDocsGate(state.run) ??
+    extractDocsGate(state.docsGate) ??
+    extractDocsGate(state.preferences) ??
+    extractDocsGate(state.run.docsDebt?.gate) ??
+    extractDocsGate(state.policy) ??
+    'off'
+  )
+}
+
 // Tracking v2: hard invariants protect record validity and may reject
 // completion. Everything else is a tracking gap and never blocks truthful
 // Run termination. See docs/projects tracking v2 plan.
@@ -199,17 +280,13 @@ export function resolveHardCompletionBlockers(
       !canTransitionRun(runStatusSchema.parse(state.run.status), 'completed'))
   )
     blockers.push({ kind: 'run-transition', ids: [state.run.id] })
-  // M21 opt-in Tier 1 completion gate: machine-readable public contracts
-  // cannot change without a Docs resolution (satisfied, attested, or
-  // human-waived). Blocked obligations are debt, not resolution, so they
-  // keep the gate closed.
-  const effective = resolveEffectiveRunTrackingPolicy(
-    state.run,
-    state.policy ?? null
-  )
+  const gate = resolveEffectiveDocsGate(state)
   const tier1Unresolved = state.run.docsDebt?.tier1Unresolved ?? []
-  if (effective.docsTier1Gate === true && tier1Unresolved.length > 0)
-    blockers.push({ kind: 'docs-tier1-gate', ids: tier1Unresolved })
+  const behaviourUnresolved = state.run.docsDebt?.behaviourUnresolved ?? []
+  if ((gate === 'contracts' || gate === 'all') && tier1Unresolved.length > 0)
+    blockers.push({ kind: 'docs-gate-contracts', ids: tier1Unresolved })
+  if (gate === 'all' && behaviourUnresolved.length > 0)
+    blockers.push({ kind: 'docs-gate-all', ids: behaviourUnresolved })
   return blockers
 }
 

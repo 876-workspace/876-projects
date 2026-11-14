@@ -112,6 +112,9 @@ export function docsDebtOf(
   return {
     contract: ids('contract'),
     behaviour: ids('behaviour'),
+    behaviourUnresolved: open
+      .filter((r) => r.tier === 'behaviour' && !r.reason)
+      .map((r) => r.id),
     oldestObservedAt: open.some((r) => r.tier !== 'informational')
       ? observedAt
       : null,

@@ -1,5 +1,6 @@
 import {
   decodeRunFinalizationSnapshot,
+  DOCS_MESSAGES,
   runStatusSchema,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
@@ -294,7 +295,17 @@ export async function completeRun(
                         ? 'Pass or explicitly waive required acceptance criteria.'
                         : blocker.kind === 'run-transition'
                           ? 'Enter verifying before claiming successful completion.'
-                          : 'Resolve the semantic requirement or record a non-success result.',
+                          : blocker.kind === 'docs-gate-contracts'
+                            ? DOCS_MESSAGES.contractBlocker.replace(
+                                '{n}',
+                                String(blocker.ids.length)
+                              )
+                            : blocker.kind === 'docs-gate-all'
+                              ? DOCS_MESSAGES.gateAll.replace(
+                                  '{n}',
+                                  String(blocker.ids.length)
+                                )
+                              : 'Resolve the semantic requirement or record a non-success result.',
             })),
           }),
         }

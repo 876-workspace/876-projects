@@ -345,17 +345,19 @@ describe('compact run context', () => {
     )
   })
 
-  it('does not let the docs Tier 1 gate stop a Run from terminating', async () => {
+  it('does not let docs.gate blockers stop a Run from terminating', async () => {
     mocks.completion.resolveHardCompletionBlockers.mockReturnValue([
-      { kind: 'docs-tier1-gate', ids: ['dobl_1'] },
+      { kind: 'docs-gate-contracts', ids: ['dobl_1'] },
+      { kind: 'docs-gate-all', ids: ['dobl_2'] },
     ])
     const result = await getCompactRunContext('org_1', 'imprun_1')
     expect(result.data?.lifecycle.canTerminate).toBe(true)
     expect(result.data?.lifecycle.hardBlockers).toEqual([
-      { kind: 'docs-tier1-gate', ids: ['dobl_1'] },
+      { kind: 'docs-gate-contracts', ids: ['dobl_1'] },
+      { kind: 'docs-gate-all', ids: ['dobl_2'] },
     ])
     mocks.completion.resolveHardCompletionBlockers.mockReturnValue([
-      { kind: 'docs-tier1-gate', ids: ['dobl_1'] },
+      { kind: 'docs-gate-contracts', ids: ['dobl_1'] },
       { kind: 'executions', ids: ['agex_1'] },
     ])
     const blocked = await getCompactRunContext('org_1', 'imprun_1')

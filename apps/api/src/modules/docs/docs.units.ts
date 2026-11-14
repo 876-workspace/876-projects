@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import {
   compactDocsTemplate,
   DOCS_DEPTHS,
+  DOCS_GATES,
   docsCheckUnitsResultSchema,
   docsUnitKey,
   DOCS_MESSAGES,
@@ -9,6 +10,7 @@ import {
   validateNoImpact,
   type DocsCheckUnitsInput,
   type DocsDepth,
+  type DocsGate,
   type DocsWriteUnitsInput,
   type DocsUnitKind,
   type DocsProjectProfile,
@@ -28,6 +30,13 @@ function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
     (DOCS_DEPTHS as readonly string[]).includes(value)
     ? (value as DocsDepth)
+    : null
+}
+
+function parseDocsGate(value: unknown): DocsGate | null {
+  return typeof value === 'string' &&
+    (DOCS_GATES as readonly string[]).includes(value)
+    ? (value as DocsGate)
     : null
 }
 
@@ -106,12 +115,18 @@ export async function checkUnits(
     : false
   const preferences = await resolveForProject(organizationId, projectId, [
     'docs.depth',
+    'docs.gate',
   ])
   const depth =
     parseDocsDepth(
       (preferences ?? []).find((preference) => preference.key === 'docs.depth')
         ?.value
     ) ?? 'standard'
+  const gate =
+    parseDocsGate(
+      (preferences ?? []).find((preference) => preference.key === 'docs.gate')
+        ?.value
+    ) ?? 'off'
   const documentedContainers = state.profile
     ? state.profile.containers
         .filter((c) =>
@@ -400,6 +415,7 @@ export async function checkUnits(
   return {
     data: docsCheckUnitsResultSchema.parse({
       depth,
+      gate,
       profile: state.profile,
       repoWrites: state.repoWrites,
       covered,

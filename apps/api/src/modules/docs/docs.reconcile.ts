@@ -1,10 +1,12 @@
 import type {
   DocsDepth,
+  DocsGate,
   DocsHealth,
   RunDocumentationEvidence,
 } from '@876/projects/contracts'
 import {
   DOCS_DEPTHS,
+  DOCS_GATES,
   docsProjectProfileSchema,
   resolveDocsRequirements,
 } from '@876/projects/contracts'
@@ -23,6 +25,13 @@ function parseDocsDepth(value: unknown): DocsDepth | null {
   return typeof value === 'string' &&
     (DOCS_DEPTHS as readonly string[]).includes(value)
     ? (value as DocsDepth)
+    : null
+}
+
+function parseDocsGate(value: unknown): DocsGate | null {
+  return typeof value === 'string' &&
+    (DOCS_GATES as readonly string[]).includes(value)
+    ? (value as DocsGate)
     : null
 }
 
@@ -83,6 +92,63 @@ export function extractSnapshotDocsDepth(raw: unknown): DocsDepth | null {
   return null
 }
 
+export function extractSnapshotDocsGate(raw: unknown): DocsGate | null {
+  if (!raw) return null
+  if (typeof raw === 'string') {
+    try {
+      return extractSnapshotDocsGate(JSON.parse(raw))
+    } catch {
+      return null
+    }
+  }
+  if (typeof raw !== 'object') return null
+  const record = raw as Record<string, unknown>
+  const direct =
+    parseDocsGate(record['docs.gate']) ?? parseDocsGate(record.docsGate)
+  if (direct) return direct
+  if (Array.isArray(record.preferences)) {
+    for (const item of record.preferences) {
+      if (
+        item &&
+        typeof item === 'object' &&
+        (item as { key?: unknown }).key === 'docs.gate'
+      ) {
+        const parsed = parseDocsGate((item as { value?: unknown }).value)
+        if (parsed) return parsed
+      }
+    }
+  } else if (record.preferences && typeof record.preferences === 'object') {
+    const prefs = record.preferences as Record<string, unknown>
+    const parsed =
+      parseDocsGate(prefs['docs.gate']) ?? parseDocsGate(prefs.docsGate)
+    if (parsed) return parsed
+  }
+  for (const nestedKey of [
+    'snapshot',
+    'preferenceSnapshot',
+    'trackingPolicySnapshot',
+    'briefSnapshot',
+  ]) {
+    if (nestedKey in record) {
+      const nested = extractSnapshotDocsGate(record[nestedKey])
+      if (nested) return nested
+    }
+  }
+  if (Array.isArray(record.briefs)) {
+    for (const brief of record.briefs) {
+      const nested = extractSnapshotDocsGate(brief)
+      if (nested) return nested
+    }
+  }
+  if (Array.isArray(record.executions)) {
+    for (const execution of record.executions) {
+      const nested = extractSnapshotDocsGate(execution)
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
 async function resolveRunDocsDepth(
   tenantId: string,
   projectId: string,
@@ -137,6 +203,63 @@ async function resolveRunDocsDepth(
       (preferences ?? []).find((preference) => preference.key === 'docs.depth')
         ?.value
     ) ?? 'standard'
+  )
+}
+
+export async function resolveRunDocsGate(
+  tenantId: string,
+  projectId: string,
+  runId: string
+): Promise<DocsGate> {
+  try {
+    const run = await prisma.run?.findFirst?.({
+      where: { tenantId, id: runId },
+      select: {
+        trackingPolicySnapshot: true,
+        briefs: {
+          select: { snapshot: true },
+          orderBy: { createdAt: 'asc' },
+          take: 5,
+        },
+        executions: {
+          select: { briefSnapshot: true },
+          orderBy: { createdAt: 'asc' },
+          take: 5,
+        },
+      },
+    })
+    const fromRun = extractSnapshotDocsGate(run)
+    if (fromRun) return fromRun
+  } catch {
+    // Fall through to brief lookup or effective preference
+  }
+  try {
+    const brief = await prisma.brief?.findFirst?.({
+      where: { tenantId, runId },
+      select: { snapshot: true },
+      orderBy: { createdAt: 'asc' },
+    })
+    const fromBrief = extractSnapshotDocsGate(brief)
+    if (fromBrief) return fromBrief
+  } catch {
+    // Fall through to effective preference
+  }
+  let organizationId: string | null = null
+  try {
+    organizationId = await tenants.resolveOrganizationId(tenantId)
+  } catch {
+    organizationId = null
+  }
+  const preferences = await resolveForProject(
+    organizationId ?? tenantId,
+    projectId,
+    ['docs.gate']
+  )
+  return (
+    parseDocsGate(
+      (preferences ?? []).find((preference) => preference.key === 'docs.gate')
+        ?.value
+    ) ?? 'off'
   )
 }
 
@@ -337,19 +460,24 @@ export type RunDocsEvaluation = Awaited<ReturnType<typeof evaluateRunDocs>>
 
 /**
  * Open Docs debt for a Run, in the shape completion gating reads. Contract
- * ids drive the Tier 1 gate; counts drive the agent-facing reason.
+ * and behaviour ids drive the docs.gate blockers; counts drive the agent-facing reason.
  */
 export async function docsDebtForRun(
   tenantId: string,
   projectId: string,
   runId: string
 ) {
-  const { debt } = await evaluateRunDocs(tenantId, projectId, runId)
+  const [{ debt }, gate] = await Promise.all([
+    evaluateRunDocs(tenantId, projectId, runId),
+    resolveRunDocsGate(tenantId, projectId, runId),
+  ])
   return {
     blocked: debt.contract.length + debt.behaviour.length,
     oldestBlockedAt: debt.oldestObservedAt,
     contract: debt.contract.length,
     behaviour: debt.behaviour.length,
     tier1Unresolved: debt.contract,
+    behaviourUnresolved: debt.behaviourUnresolved,
+    gate,
   }
 }

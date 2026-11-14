@@ -538,7 +538,6 @@ export const updateDevelopmentPolicyBodySchema = z
     docsEnforcementPolicy: z
       .enum(['advisory', 'required-for-health'])
       .optional(),
-    docsTier1Gate: z.boolean().optional(),
     docsRigor: z.enum(['lightweight', 'standard', 'regulated']).optional(),
     docsSignoffPolicy: z.enum(['off', 'required']).optional(),
     decisionApproval: z.enum(['agent', 'human']).optional(),

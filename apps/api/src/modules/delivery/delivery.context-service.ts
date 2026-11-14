@@ -318,10 +318,11 @@ export async function getCompactRunContext(
   }
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
-  // The Tier 1 docs gate only blocks successful completion (finalization
+  // The docs gate only blocks successful completion (finalization
   // readiness). A failed, canceled or interrupted Run can always terminate.
   const canTerminate = blockers.every(
-    (blocker) => blocker.kind === 'docs-tier1-gate'
+    (blocker) =>
+      blocker.kind === 'docs-gate-contracts' || blocker.kind === 'docs-gate-all'
   )
   const pendingChecks = gateChecks(checks)
     .filter((check) => check.status === 'pending')
@@ -526,10 +527,11 @@ export async function getRunContext(
   }
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
-  // The Tier 1 docs gate only blocks successful completion (finalization
+  // The docs gate only blocks successful completion (finalization
   // readiness). A failed, canceled or interrupted Run can always terminate.
   const canTerminate = blockers.every(
-    (blocker) => blocker.kind === 'docs-tier1-gate'
+    (blocker) =>
+      blocker.kind === 'docs-gate-contracts' || blocker.kind === 'docs-gate-all'
   )
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)

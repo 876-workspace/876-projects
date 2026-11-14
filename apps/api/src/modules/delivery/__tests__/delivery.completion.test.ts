@@ -344,32 +344,8 @@ describe('tracking v2 non-blocking completion', () => {
       'Docs debt is open on this Run (1 blocked obligation)'
     )
   })
-  it('gates completion on unresolved Tier 1 obligations when opted in', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsTier1Gate: true,
-    }
+  it('leaves completion unblocked when docs.gate is unset (default off) even with an open contract requirement', () => {
     const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsDebt: {
-          blocked: 0,
-          oldestBlockedAt: null,
-          tier1Unresolved: ['dobl_1', 'dobl_2'],
-        },
-      },
-    })
-    expect(resolveHardCompletionBlockers(s)).toEqual([
-      { kind: 'docs-tier1-gate', ids: ['dobl_1', 'dobl_2'] },
-    ])
-  })
-  it('blocks successful completion on an open contract requirement by default, and unblocks once the page exists', () => {
-    const open = state({
       run: {
         id: 'run',
         strategy: 'direct',
@@ -378,14 +354,88 @@ describe('tracking v2 non-blocking completion', () => {
           oldestBlockedAt: null,
           contract: 1,
           tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+          behaviourUnresolved: [],
         },
       },
     })
-    expect(resolveResultCompletionBlockers(open, 'completed')).toContainEqual({
-      kind: 'docs-tier1-gate',
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveResultCompletionBlockers(s, 'completed')).toEqual([])
+  })
+  it('blocks completion with docs-gate-contracts when docs.gate is contracts and a contract requirement is open', () => {
+    const s = state({
+      docsGate: 'contracts',
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 1,
+          tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+          behaviourUnresolved: [],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['http-route:endpoint:apps/api/invoices'],
+      },
+    ])
+    expect(resolveResultCompletionBlockers(s, 'completed')).toContainEqual({
+      kind: 'docs-gate-contracts',
       ids: ['http-route:endpoint:apps/api/invoices'],
     })
-    const resolved = state({
+  })
+  it('completes under docs.gate = contracts when only a behaviour requirement is open', () => {
+    const s = state({
+      docsGate: 'contracts',
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 0,
+          behaviour: 1,
+          tier1Unresolved: [],
+          behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveResultCompletionBlockers(s, 'completed')).toEqual([])
+  })
+  it('blocks completion with docs-gate-all when docs.gate is all and a behaviour requirement has no no-impact reason, and completes once a no-impact reason is recorded', () => {
+    const open = state({
+      docsGate: 'all',
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 0,
+          behaviour: 1,
+          tier1Unresolved: [],
+          behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(open)).toEqual([
+      {
+        kind: 'docs-gate-all',
+        ids: ['business-rule:business-rule:./late-fees'],
+      },
+    ])
+    expect(resolveResultCompletionBlockers(open, 'completed')).toContainEqual({
+      kind: 'docs-gate-all',
+      ids: ['business-rule:business-rule:./late-fees'],
+    })
+
+    // With a recorded no-impact reason, the requirement is no longer in behaviourUnresolved
+    const withNoImpact = state({
+      docsGate: 'all',
       run: {
         id: 'run',
         strategy: 'direct',
@@ -393,32 +443,71 @@ describe('tracking v2 non-blocking completion', () => {
           blocked: 0,
           oldestBlockedAt: null,
           contract: 0,
+          behaviour: 0,
           tier1Unresolved: [],
+          behaviourUnresolved: [],
         },
       },
     })
-    expect(
-      resolveResultCompletionBlockers(resolved, 'completed').map((b) => b.kind)
-    ).not.toContain('docs-tier1-gate')
+    expect(resolveHardCompletionBlockers(withNoImpact)).toEqual([])
+    expect(resolveResultCompletionBlockers(withNoImpact, 'completed')).toEqual(
+      []
+    )
   })
   it.each(['failed', 'canceled', 'interrupted'] as const)(
-    'lets a %s Run terminate with open contract debt',
+    'lets a %s Run terminate under docs.gate = all with open contract and behaviour requirements',
     (result) => {
       const open = state({
+        docsGate: 'all',
         run: {
           id: 'run',
           strategy: 'direct',
           docsDebt: {
-            blocked: 1,
+            blocked: 2,
             oldestBlockedAt: null,
             contract: 1,
-            tier1Unresolved: ['x'],
+            behaviour: 1,
+            tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+            behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
           },
         },
       })
       expect(resolveResultCompletionBlockers(open, result)).toEqual([])
     }
   )
+  it('reads the Run snapshotted docs.gate first and falls back to the effective preference', () => {
+    const debt = {
+      blocked: 1,
+      oldestBlockedAt: null,
+      contract: 1,
+      tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+    }
+    const snapshottedOff = state({
+      preferences: [{ key: 'docs.gate', value: 'all' }],
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        preferences: [{ key: 'docs.gate', value: 'off' }],
+        docsDebt: debt,
+      },
+    })
+    expect(resolveHardCompletionBlockers(snapshottedOff)).toEqual([])
+
+    const fallbackContracts = state({
+      preferences: [{ key: 'docs.gate', value: 'contracts' }],
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: debt,
+      },
+    })
+    expect(resolveHardCompletionBlockers(fallbackContracts)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['http-route:endpoint:apps/api/invoices'],
+      },
+    ])
+  })
   it('words docs debt with the contract and behaviour messages', () => {
     const s = state({
       policy: {
@@ -446,47 +535,7 @@ describe('tracking v2 non-blocking completion', () => {
       `${DOCS_MESSAGES.contractBlocker.replace('{n}', '1')} ${DOCS_MESSAGES.behaviourBlocker.replace('{n}', '2')}`
     )
   })
-  it('leaves the Tier 1 gate open when explicitly disabled', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsTier1Gate: false,
-    }
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsDebt: {
-          blocked: 0,
-          oldestBlockedAt: null,
-          tier1Unresolved: ['dobl_1'],
-        },
-      },
-    })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
-  })
-  it('passes the Tier 1 gate once obligations resolve', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsTier1Gate: true,
-    }
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsDebt: { blocked: 0, oldestBlockedAt: null, tier1Unresolved: [] },
-      },
-    })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
-  })
-  it('snapshots advisory enforcement and the Tier 1 gate on by default and preserves explicit opt-ins', () => {
+  it('snapshots advisory enforcement by default and preserves explicit opt-ins', () => {
     const base = {
       trackingMode: 'standard',
       planPolicy: 'on-demand',
@@ -496,14 +545,11 @@ describe('tracking v2 non-blocking completion', () => {
     }
     const snapshot = buildRunPolicySnapshot(base)
     expect(snapshot.docsEnforcementPolicy).toBe('advisory')
-    expect(snapshot.docsTier1Gate).toBe(true)
     const optedIn = buildRunPolicySnapshot({
       ...base,
       docsEnforcementPolicy: 'required-for-health',
-      docsTier1Gate: true,
     })
     expect(optedIn.docsEnforcementPolicy).toBe('required-for-health')
-    expect(optedIn.docsTier1Gate).toBe(true)
   })
   it('never blocks on missing plan, verification, reports, steps, tasks, criteria', () => {
     const policy = {
@@ -1048,7 +1094,6 @@ describe('tracking v2 requirement evaluation', () => {
       verificationPolicy: 'required',
       docsImpactPolicy: 'required',
       docsEnforcementPolicy: 'advisory',
-      docsTier1Gate: false,
       reconciliationPolicy: 'recommended',
       developmentLinkPolicy: 'when-known',
     })

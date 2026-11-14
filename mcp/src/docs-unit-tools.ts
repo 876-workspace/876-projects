@@ -62,7 +62,7 @@ export function formatDocsCheck(data: CheckData): string {
     )
   }
   return [
-    `Depth: ${depth}.`,
+    `Depth: ${depth}. Gate: ${data.gate ?? 'off'}.`,
     header,
     ...open.map((r) => {
       const stateSuffix =

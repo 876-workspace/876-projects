@@ -17,6 +17,23 @@ describe('PREFERENCE_CATALOG', () => {
       expect(definition.schema.safeParse(value).success).toBe(true)
     expect(definition.schema.safeParse('other').success).toBe(false)
   })
+  it('defaults docs.gate to off, enforced and agent-visible', () => {
+    const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.gate')!
+    expect(definition).toMatchObject({
+      default: 'off',
+      group: 'docs',
+      label: 'Finish work without documentation',
+      description:
+        'Whether a Run can complete successfully while required documentation is missing. Off: never blocked; what is missing is still shown. Contracts: blocked while a public interface is undocumented. All: blocked while any required page is missing.',
+      enforced: true,
+      agentVisible: true,
+      agentLabel: 'docs gate',
+    })
+    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
+    for (const value of ['off', 'contracts', 'all'])
+      expect(definition.schema.safeParse(value).success).toBe(true)
+    expect(definition.schema.safeParse('other').success).toBe(false)
+  })
   it('keeps Docs approval off by default and honors an organization lock', () => {
     const definition = PREFERENCE_CATALOG.find(
       (d) => d.key === 'docs.approval'
@@ -107,6 +124,7 @@ describe('PREFERENCE_CATALOG', () => {
   it('keys equal the exact ordered list', () => {
     const expected = [
       'docs.depth',
+      'docs.gate',
       'docs.approval',
       'planning.completenessCheck',
       'planning.repoStorage',

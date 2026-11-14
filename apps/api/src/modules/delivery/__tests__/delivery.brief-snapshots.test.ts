@@ -370,6 +370,11 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       )
 
       expect(snapshot.takenAt).toBeTypeOf('number')
+      expect(mocks.resolveForProject).toHaveBeenCalledWith(
+        'org_1',
+        'proj_1',
+        expect.arrayContaining(['docs.depth', 'docs.gate'])
+      )
       expect(snapshot.preferences).toHaveLength(4)
       expect(snapshot.preferences.map((p: { key: string }) => p.key)).toEqual([
         'writing.style',

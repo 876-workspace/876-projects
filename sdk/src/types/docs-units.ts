@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
+import { DOCS_GATES, DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
 import {
   DOCS_DEPTHS,
   DOCS_PROJECT_TYPES,
@@ -92,6 +92,7 @@ export const docsUnitWarningSchema = z.object({
 export type DocsUnitWarning = z.infer<typeof docsUnitWarningSchema>
 export const docsCheckUnitsResultSchema = z.object({
   depth: z.enum(DOCS_DEPTHS).default('standard'),
+  gate: z.enum(DOCS_GATES).default('off'),
   profile: docsProjectProfileSchema.nullable(),
   repoWrites: z.boolean(),
   covered: z.array(

@@ -19,11 +19,11 @@ The Software map has fifteen entity kinds in five families (product, architectur
 
 `sdk/src/docs-rules.ts` maps changed paths to requirements in three tiers:
 
-| Tier          | Examples                                                                                                      | Resolution                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| contract      | SDK exports, HTTP routes, data models, events, CLI commands, shared UI components, new application or package | A fresh page. No-impact is rejected. Blocks successful Run completion (Tier 1 gate, on by default). |
-| behaviour     | Business rules, jobs, integrations, configuration, error codes, delivered Feature Issues                      | A fresh page or a specific no-impact reason (`DocsRequirementResolution`).                          |
-| informational | Other source                                                                                                  | Never blocks.                                                                                       |
+| Tier          | Examples                                                                                                      | Resolution                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| contract      | SDK exports, HTTP routes, data models, events, CLI commands, shared UI components, new application or package | A fresh page. No-impact is rejected. Blocks successful Run completion when the organization sets `docs.gate` to `contracts` or `all`. Off by default. |
+| behaviour     | Business rules, jobs, integrations, configuration, error codes, delivered Feature Issues                      | A fresh page or a specific no-impact reason (`DocsRequirementResolution`).                                                                            |
+| informational | Other source                                                                                                  | Never blocks.                                                                                                                                         |
 
 `resolveDocsRequirements` (`sdk/src/docs-requirements.ts`) applies the rules; the API (`docs.units.ts`, `docs.reconcile.ts`) evaluates them against pages, source hashes and recorded no-impact reasons. Requirements derive from the Run's server-recorded changed paths, so a successor agent sees the same open work. Failed, cancelled and interrupted Runs still terminate.
 

@@ -22,6 +22,9 @@ export const DOCS_REQUIREMENT_TIERS = [
 ] as const
 export type DocsRequirementTier = (typeof DOCS_REQUIREMENT_TIERS)[number]
 
+export const DOCS_GATES = ['off', 'contracts', 'all'] as const
+export type DocsGate = (typeof DOCS_GATES)[number]
+
 export interface DocsRule {
   id: string
   tier: DocsRequirementTier
@@ -304,6 +307,8 @@ export const DOCS_MESSAGES = {
     'Public contract changed without documentation ({n}). Publish the required pages with docs_write. No-impact is not accepted for contracts.',
   behaviourBlocker:
     'Docs assessment open ({n}). Update the required pages with docs_write, or record a specific no-impact reason with docs_check.',
+  gateAll:
+    'Required documentation is missing ({n}). Publish the pages with docs_write, or record a specific no-impact reason with docs_check.',
   noImpactRejectedContract:
     'No-impact is not accepted for a contract requirement. Publish the page instead.',
   noImpactRejectedReason:
