@@ -132,4 +132,8 @@ export const DOCS_KIND_LABELS: Record<DocsUnitKind, string> = {
   job: 'Job',
   module: 'Code module',
   component: 'Component',
+  'ui-surface': 'Screen',
+  permissions: 'Permissions',
+  runbook: 'Runbook',
+  quickstart: 'Quickstart',
 }

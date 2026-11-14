@@ -4,6 +4,7 @@ import {
   DOCS_UNIT_KINDS,
   DOCS_UNIT_ENTITY_SHAPE,
   DOCS_PROJECT_TYPES,
+  DOCS_INTERFACE_KINDS,
   SOFTWARE_CONTAINER_SHAPE,
   compactDocsTemplate,
   defineDocsTemplate,
@@ -11,12 +12,44 @@ import {
   DOCS_SETS,
   DOCS_SET_KEYS,
   docsSetForPage,
+  DOCS_DEPTHS,
+  docsDepthRank,
 } from './docs-templates.js'
 import { DOC_GENERATOR_NAMES } from './doc-generator-contracts.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
 import { docsWriteUnitsInputSchema } from './types/docs-units.js'
 
 describe('documentation unit templates', () => {
+  it('assigns explicit and default field depths', () => {
+    const template = defineDocsTemplate(
+      'concept',
+      'example',
+      'explanation',
+      {
+        basic: ['string', 'basic', 'A basic field'],
+        ordinary: ['string', 'An ordinary field'],
+        example: 'string',
+      },
+      ['basic', 'ordinary', 'example']
+    )
+    expect(
+      template.fields.map(({ name, level, description }) => ({
+        name,
+        level,
+        description,
+      }))
+    ).toEqual([
+      { name: 'basic', level: 'basic', description: 'A basic field' },
+      { name: 'ordinary', level: 'standard', description: 'An ordinary field' },
+      {
+        name: 'example',
+        level: 'extensive',
+        description:
+          'example: observed concept contract; state unknowns explicitly.',
+      },
+    ])
+    expect(DOCS_DEPTHS.map(docsDepthRank)).toEqual([0, 1, 2])
+  })
   it.each(DOCS_UNIT_KINDS)(
     'gives every %s field a section the template names',
     (kind) => {
@@ -120,16 +153,51 @@ describe('documentation unit templates', () => {
       expect(t.fields.every((f) => f.name && f.type && f.description)).toBe(
         true
       )
+      for (const field of t.fields) {
+        expect(DOCS_DEPTHS).toContain(field.level)
+        expect(field.description.trim()).not.toBe('')
+        expect(field.description).not.toMatch(/observed .* contract/i)
+      }
       // Served only for the kinds a change touches; described fields guide
       // less capable agents, so they get a larger budget than bare types.
       const described = t.fields.some(
         (f) => !f.description.endsWith('state unknowns explicitly.')
       )
       expect(compactDocsTemplate(kind).length).toBeLessThanOrEqual(
-        described ? 1300 : 700
+        described ? 2400 : 700
       )
     }
   )
+  it('defines the sixteen-field feature template and filters compact templates by depth', () => {
+    const feature = DOCS_TEMPLATES.feature
+    expect(feature.fields).toHaveLength(16)
+    expect(
+      feature.fields.filter((f) => f.level === 'basic').map((f) => f.name)
+    ).toEqual(['purpose', 'actors', 'entryPoints', 'behaviour'])
+    expect(feature.fields.find((f) => f.name === 'checkItWorks')?.level).toBe(
+      'extensive'
+    )
+    const compactBasic = compactDocsTemplate('feature', 'basic')
+    const listedFields = compactBasic
+      .split('\n')
+      .filter((line) => line.startsWith('- '))
+    expect(listedFields).toHaveLength(4)
+    expect(listedFields.map((line) => line.slice(2).split(':')[0])).toEqual([
+      'purpose',
+      'actors',
+      'entryPoints',
+      'behaviour',
+    ])
+  })
+  it('maps every project type in DOCS_INTERFACE_KINDS to valid page kinds', () => {
+    expect(Object.keys(DOCS_INTERFACE_KINDS).sort()).toEqual(
+      [...DOCS_PROJECT_TYPES].sort()
+    )
+    for (const kinds of Object.values(DOCS_INTERFACE_KINDS)) {
+      expect(kinds.length).toBeGreaterThan(0)
+      for (const kind of kinds) expect(DOCS_UNIT_KINDS).toContain(kind)
+    }
+  })
   it('preserves a stable kind:container/name identity', () => {
     expect(docsUnitKey('endpoint', 'apps/api', 'users')).toBe(
       'endpoint:apps/api/users'

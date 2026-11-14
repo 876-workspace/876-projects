@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DocsPageDetail } from '@876/projects/contracts'
 
@@ -93,6 +99,75 @@ describe('DocsFields', () => {
       <DocsFields kind="business-rule" fields={{ status: 'undefined' }} />
     )
     expect(screen.getByText('Undecided')).toBeInTheDocument()
+  })
+  it('renders a feature page with string entryPoints and with {type,label,source} object entryPoints', () => {
+    const featureUnit = {
+      kind: 'feature' as const,
+      unitKey: 'feature:./create-invoice',
+      status: 'verified' as const,
+    }
+    const { rerender } = render(
+      <DocsDetail
+        unit={featureUnit}
+        detail={makePageDetail({
+          purpose: 'Create and send an invoice to a customer.',
+          actors: ['Billing admin'],
+          entryPoints: [
+            'POST /v1/invoices',
+            'src/features/invoices/create-invoice.tsx',
+          ],
+          behaviour: ['Validates line items and totals.'],
+        })}
+      />
+    )
+    expect(
+      screen.getByRole('heading', { name: 'How to use it' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Entry points' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('POST /v1/invoices')).toBeInTheDocument()
+    expect(
+      screen.getByText('src/features/invoices/create-invoice.tsx')
+    ).toBeInTheDocument()
+
+    rerender(
+      <DocsDetail
+        unit={featureUnit}
+        detail={makePageDetail({
+          purpose: 'Create and send an invoice to a customer.',
+          actors: ['Billing admin'],
+          entryPoints: [
+            {
+              type: 'screen',
+              label: 'New invoice dialog',
+              source: 'src/features/invoices/create-invoice.tsx',
+            },
+            {
+              type: 'endpoint',
+              label: 'POST /v1/invoices',
+              source: 'apps/api/src/modules/invoices/invoices.routes.ts#create',
+            },
+          ],
+          behaviour: ['Validates line items and totals.'],
+        })}
+      />
+    )
+    expect(
+      screen.getByRole('columnheader', { name: 'Type' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Label' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Source' })
+    ).toBeInTheDocument()
+    expect(screen.getByText('screen').tagName).toBe('CODE')
+    expect(screen.getByText('New invoice dialog')).toBeInTheDocument()
+    expect(
+      screen.getByText('src/features/invoices/create-invoice.tsx').tagName
+    ).toBe('CODE')
+    expect(screen.getByText('POST /v1/invoices')).toBeInTheDocument()
   })
 })
 
@@ -238,7 +313,8 @@ describe('Stripe-style reference layouts (16c)', () => {
     }
     const detail = makePageDetail({
       resource: 'sdk-resource:customers',
-      signature: 'customers.create(input: CreateCustomerInput): Promise<Customer>',
+      signature:
+        'customers.create(input: CreateCustomerInput): Promise<Customer>',
       parameters: [
         {
           name: 'email',
@@ -271,10 +347,7 @@ describe('Stripe-style reference layouts (16c)', () => {
     })
     const examples = docsCodeExamples(detail, unit)
     const { container } = render(
-      <DocsShell
-        nav={<nav />}
-        aside={<DocsPageAside examples={examples} />}
-      >
+      <DocsShell nav={<nav />} aside={<DocsPageAside examples={examples} />}>
         <DocsDetail detail={detail} unit={unit} />
       </DocsShell>
     )
@@ -326,10 +399,7 @@ describe('Stripe-style reference layouts (16c)', () => {
     })
     const examples = docsCodeExamples(detail, unit)
     const { container } = render(
-      <DocsShell
-        nav={<nav />}
-        aside={<DocsPageAside examples={examples} />}
-      >
+      <DocsShell nav={<nav />} aside={<DocsPageAside examples={examples} />}>
         <DocsDetail detail={detail} unit={unit} />
       </DocsShell>
     )
@@ -338,7 +408,9 @@ describe('Stripe-style reference layouts (16c)', () => {
     )!
     expect(within(desktopRight).getByText('POST')).toBeInTheDocument()
     expect(
-      within(desktopRight).getByText('/v1/organizations/{organizationId}/issues')
+      within(desktopRight).getByText(
+        '/v1/organizations/{organizationId}/issues'
+      )
     ).toBeInTheDocument()
 
     const article = container.querySelector('article')!
@@ -348,7 +420,9 @@ describe('Stripe-style reference layouts (16c)', () => {
     expect(
       within(article).getByText('projects/issue-invalid: Title is blank.')
     ).toBeInTheDocument()
-    expect(within(article).queryByRole('heading', { name: /Side effects/i })).toBeNull()
+    expect(
+      within(article).queryByRole('heading', { name: /Side effects/i })
+    ).toBeNull()
   })
 
   it('renders an sdk-resource page with attributes in the centre and example on the right, and one column without an example', () => {

@@ -99,6 +99,8 @@ const PARAMETER_LIKE_FIELDS = new Set([
   'fields',
 ])
 
+const ENTRY_POINT_COLUMNS = ['type', 'label', 'source']
+
 function ParameterTable({ rows }: { rows: Record<string, unknown>[] }) {
   return (
     <div className="border-line my-2 overflow-x-auto rounded-md border">
@@ -139,7 +141,8 @@ function ParameterTable({ rows }: { rows: Record<string, unknown>[] }) {
               row.default !== ''
             const meaning = String(row.description ?? row.meaning ?? '')
             const extras: string[] = []
-            if (typeof row.in === 'string' && row.in) extras.push(`in ${row.in}`)
+            if (typeof row.in === 'string' && row.in)
+              extras.push(`in ${row.in}`)
             if (typeof row.short === 'string' && row.short)
               extras.push(`-${row.short.replace(/^-/, '')}`)
             if (typeof row.env === 'string' && row.env)
@@ -259,6 +262,28 @@ function FieldValue({
       </ul>
     )
   }
+  if (name === 'entryPoints' && Array.isArray(value)) {
+    if (value.some(isRecord)) {
+      const rows = value.map((item): Record<string, unknown> =>
+        isRecord(item) ? item : { label: String(item ?? '') }
+      )
+      const declared = templateColumns(type) ?? ENTRY_POINT_COLUMNS
+      const extra: string[] = []
+      for (const row of rows)
+        for (const key of Object.keys(row))
+          if (!declared.includes(key) && !extra.includes(key)) extra.push(key)
+      return <FieldTable rows={rows} columns={[...declared, ...extra]} />
+    }
+    return (
+      <ul className="my-2 list-disc pl-5">
+        {value.map((item, index) => (
+          <li key={index} className="my-0.5">
+            {String(item)}
+          </li>
+        ))}
+      </ul>
+    )
+  }
   if (Array.isArray(value)) {
     if (value.every(isRecord)) {
       if (PARAMETER_LIKE_FIELDS.has(name)) {
@@ -315,7 +340,9 @@ function FieldValue({
             <dt className="text-fg-muted">{humanizeFieldName(key)}</dt>
             <dd className="min-w-0 break-words">
               {isRecord(entry) &&
-              ('type' in entry || 'description' in entry || 'meaning' in entry) ? (
+              ('type' in entry ||
+                'description' in entry ||
+                'meaning' in entry) ? (
                 <span>
                   {entry.type ? <Code>{String(entry.type)}</Code> : null}
                   {entry.type && (entry.description ?? entry.meaning)
