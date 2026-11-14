@@ -346,6 +346,11 @@ export const PROJECTS_ERRORS = {
       'This reconciliation source reference already records a different change set.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/docs-page-key-reserved': {
+    message:
+      'This page key starts with a word Docs uses for its own pages (maintain, new, revisions, products, sets). Choose another key.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/docs-page-not-found': {
     message: 'The Docs page could not be found.',
     httpStatus: 404 as HttpStatusCode,

@@ -11,6 +11,7 @@ import {
 import { DOC_GENERATOR_NAMES } from '../doc-generator-contracts.js'
 import { DOCS_ARCHETYPES, composeCategoryGroups } from '../docs-archetypes.js'
 import { createListSchema } from '../list-schema.js'
+import { docsPagePlacementSchema } from './docs-catalog.js'
 
 export const DOCS_PAGE_MODES = [
   'overview',
@@ -410,6 +411,18 @@ export const docsPageKeySchema = z
   .min(1)
   .max(160)
   .regex(/^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/)
+/** First path segments Docs uses for its own pages (D27, Maintain, revisions). */
+export const DOCS_RESERVED_KEY_WORDS = [
+  'maintain',
+  'new',
+  'revisions',
+  'products',
+  'sets',
+] as const
+export function isReservedDocsPageKey(key: string): boolean {
+  const first = key.split('/')[0] ?? ''
+  return (DOCS_RESERVED_KEY_WORDS as readonly string[]).includes(first)
+}
 export const docsSectionKeySchema = z
   .string()
   .trim()
@@ -542,6 +555,8 @@ export const docsPageDetailSchema = z.strictObject({
     .optional(),
   incomplete: z.boolean().optional(),
   object: z.literal('projects.docs-page-detail'),
+  /** Product and doc set the page belongs to (D27). */
+  placement: docsPagePlacementSchema,
   page: docsPageSchema,
   sections: z.array(docsSectionSchema),
   parents: z.array(docsNavPageSchema),

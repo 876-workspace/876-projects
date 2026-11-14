@@ -26,8 +26,11 @@ const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
 const PUBLISHED_PAGE = { publishedRevisionId: { not: null } } as const
 // docs_init stub pages have no revision and sit on a proposed stub entity; they
 // stay listed and openable so readers see what is mapped but not yet written.
-const STUB_UNIT_PAGE = { unitStatus: 'stub', unitKey: { not: null } } as const
-const READER_PAGE = {
+export const STUB_UNIT_PAGE = {
+  unitStatus: 'stub',
+  unitKey: { not: null },
+} as const
+export const READER_PAGE = {
   // The Projects reader is an internal project surface. Customer-visible
   // content belongs to the separately permissioned customer portal and must
   // never flow through these project-member reads.

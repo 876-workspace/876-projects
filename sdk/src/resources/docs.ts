@@ -25,6 +25,9 @@ import {
   type DocsPublishInput,
 } from '../types/docs-progressive.js'
 
+import type { DocsSetKey } from '../docs-templates.js'
+import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
+
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
@@ -250,6 +253,41 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsCoverageSchema
+      )
+    },
+    catalog(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/catalog`,
+          signal: options.signal,
+        },
+        docsCatalogSchema
+      )
+    },
+    setMenu(
+      organizationId: string,
+      projectId: string,
+      setKey: DocsSetKey,
+      query: { product?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const suffix = query.product
+        ? `?${new URLSearchParams({ product: query.product })}`
+        : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/catalog/sets/${encodeURIComponent(setKey)}${suffix}`,
+          signal: options.signal,
+        },
+        docsSetMenuSchema
       )
     },
     pages(

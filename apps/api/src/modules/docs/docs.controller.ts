@@ -32,6 +32,8 @@ import {
   reviewQuerySchema,
   revisionsQuerySchema,
   searchQuerySchema,
+  setMenuParamsSchema,
+  setMenuQuerySchema,
 } from './docs.schemas.js'
 import {
   docsProjectConfigInputSchema,
@@ -152,6 +154,28 @@ export async function listNav(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await reads.listNav(params.organizationId, params.projectId)
+  )
+}
+
+export async function catalog(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await reads.readCatalog(params.organizationId, params.projectId)
+  )
+}
+
+export async function catalogSet(req: Request, res: Response) {
+  const params = setMenuParamsSchema.parse(req.params)
+  const query = setMenuQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await reads.readSetMenu(
+      params.organizationId,
+      params.projectId,
+      params.setKey,
+      query.product ?? null
+    )
   )
 }
 

@@ -1,4 +1,5 @@
 import type {
+  DocsCatalog,
   DocsNavPage,
   DocsPage,
   DocsPageDetail,
@@ -6,13 +7,17 @@ import type {
   DocsRevision,
   DocsSearchResult,
   DocsSection,
+  DocsSetMenu,
 } from '@876/projects/contracts'
 import {
   docsProvenanceSchema,
   docsPublicationBoundarySchema,
   docsPublicationEvidenceSchema,
 } from '@876/projects/contracts'
-import { referenceSnapshotSchema } from '@876/projects/contracts'
+import {
+  docsSetKeySchema,
+  referenceSnapshotSchema,
+} from '@876/projects/contracts'
 import type {
   DocsPage as DocsPageRow,
   DocsRevision as DocsRevisionRow,
@@ -24,6 +29,16 @@ import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as pages from './docs.repository.js'
 import * as repository from './docs.reads.repository.js'
+import * as catalogRepository from './docs.catalog.repository.js'
+import {
+  buildCatalog,
+  buildSetMenu,
+  createPlacer,
+  generatorForSections,
+  selectPlacedPages,
+  toPlacement,
+} from './docs.catalog.js'
+import { getProjectConfig } from './docs.project-config.js'
 import { approvalDetail } from './docs.approval-detail.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { resolveApprovalActor } from './docs.approval-actor.js'
@@ -276,6 +291,83 @@ export async function listNav(
   }
 }
 
+/** Products, their doc sets and counts, and the Project's own pages (D27). */
+export async function readCatalog(
+  organizationId: string,
+  projectRef: string
+): Promise<ServiceResult<DocsCatalog>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const [entities, pages] = await Promise.all([
+    catalogRepository.listCatalogEntities(tenant.id, project.id),
+    catalogRepository.listCatalogPages(tenant.id, project.id),
+  ])
+  return {
+    data: buildCatalog({
+      project: {
+        id: project.id,
+        key: project.key,
+        name: project.name,
+        description: project.description ?? null,
+      },
+      entities,
+      pages,
+    }),
+    error: null,
+  }
+}
+
+/** The menu of one doc set of a product, or of the Project's own pages. */
+export async function readSetMenu(
+  organizationId: string,
+  projectRef: string,
+  setRef: string,
+  productKey: string | null
+): Promise<ServiceResult<DocsSetMenu>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const setKey = docsSetKeySchema.safeParse(setRef)
+  if (!setKey.success)
+    return { data: null, error: getError('projects/not-found') }
+  const [entities, pages] = await Promise.all([
+    catalogRepository.listCatalogEntities(tenant.id, project.id),
+    catalogRepository.listCatalogPages(tenant.id, project.id),
+  ])
+  const placer = createPlacer(entities)
+  const product = productKey
+    ? (placer.products.find((candidate) => candidate.entity.key === productKey)
+        ?.entity ?? null)
+    : null
+  if (productKey && !product)
+    return { data: null, error: getError('projects/not-found') }
+  const selected = selectPlacedPages(
+    placer,
+    pages,
+    product?.id ?? null,
+    setKey.data
+  )
+  const config =
+    !product && setKey.data === 'guides'
+      ? await getProjectConfig(organizationId, projectRef)
+      : null
+  return {
+    data: buildSetMenu({
+      entities,
+      product,
+      setKey: setKey.data,
+      pages: await catalogRepository.loadMenuPages(
+        tenant.id,
+        project.id,
+        selected
+      ),
+      categoryGroups: config?.data?.categoryGroups ?? [],
+    }),
+    error: null,
+  }
+}
+
 export async function retrieveDetail(
   organizationId: string,
   projectRef: string,
@@ -390,9 +482,26 @@ export async function retrieveDetail(
           ]
         })
     : full.sections.map(toSection)
+  const placer = createPlacer(
+    await catalogRepository.listCatalogEntities(tenant.id, project.id)
+  )
+  const placement = toPlacement(
+    placer.place({
+      id: full.id,
+      key: full.key,
+      title: full.title,
+      summary: full.summary,
+      entityId: full.entityId,
+      unitKind: full.unitKind,
+      generator: generatorForSections(full.sections),
+      parentPageId: full.parentPageId,
+      navigationOrder: full.navigationOrder,
+    })
+  )
   return {
     data: {
       object: 'projects.docs-page-detail',
+      placement,
       approval: pending
         ? { ...approval, awaiting: true, since: Number(pending.createdAt) }
         : approval,

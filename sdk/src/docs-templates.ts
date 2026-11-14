@@ -1,3 +1,4 @@
+import type { DocGeneratorName } from './doc-generator-contracts.js'
 import type { DocsPageMode } from './types/docs.js'
 import type { SoftwareEntityKind, SoftwareProfile } from './types/software.js'
 
@@ -790,4 +791,175 @@ export function docsUnitKey(
   name: string
 ): string {
   return `${kind}:${container.replace(/\\/g, '/').replace(/\/$/, '') || '.'}/${name.replace(/^\//, '')}`
+}
+
+/** The doc sets a reader sees, in reading order (D27). */
+export const DOCS_SET_KEYS = [
+  'overview',
+  'get-started',
+  'guides',
+  'knowledge-base',
+  'api-reference',
+  'sdk-reference',
+  'cli-reference',
+  'mcp-tools',
+  'configuration',
+  'metrics',
+  'changelog',
+  'internals',
+] as const
+export type DocsSetKey = (typeof DOCS_SET_KEYS)[number]
+/** What the menu of a doc set groups its pages by. */
+export type DocsSetGrouping =
+  | 'none'
+  | 'area'
+  | 'api-resource'
+  | 'sdk-resource'
+  | 'command'
+  | 'tool-group'
+  | 'owner'
+  | 'subsystem'
+export type DocsSet = {
+  key: DocsSetKey
+  label: string
+  kinds: readonly DocsUnitKind[]
+  generators: readonly DocGeneratorName[]
+  grouping: DocsSetGrouping
+  /** Reference sets list a resource's object first, then its operations (D28). */
+  reference: boolean
+}
+
+/**
+ * The only place a page kind or generator is mapped to a doc set (D27).
+ * `quickstart`, `runbook`, `permissions` and `ui-surface` join their sets
+ * when those kinds exist; `changelog` is filled by the What changed view.
+ */
+export const DOCS_SETS: readonly DocsSet[] = [
+  {
+    key: 'overview',
+    label: 'Overview',
+    kinds: ['overview', 'architecture'],
+    generators: [],
+    grouping: 'none',
+    reference: false,
+  },
+  {
+    key: 'get-started',
+    label: 'Get started',
+    kinds: [],
+    generators: [],
+    grouping: 'none',
+    reference: false,
+  },
+  {
+    key: 'guides',
+    label: 'Guides',
+    kinds: ['how-to'],
+    generators: [],
+    grouping: 'area',
+    reference: false,
+  },
+  {
+    key: 'knowledge-base',
+    label: 'Knowledge base',
+    kinds: [
+      'feature',
+      'workflow',
+      'business-rule',
+      'concept',
+      'integration',
+      'decision',
+    ],
+    generators: [],
+    grouping: 'area',
+    reference: false,
+  },
+  {
+    key: 'api-reference',
+    label: 'API reference',
+    kinds: ['endpoint', 'event', 'data-model', 'error'],
+    generators: ['openapi', 'error-catalog', 'schema'],
+    grouping: 'api-resource',
+    reference: true,
+  },
+  {
+    key: 'sdk-reference',
+    label: 'SDK reference',
+    kinds: ['sdk-resource', 'sdk-method', 'symbol'],
+    generators: ['typedoc'],
+    grouping: 'sdk-resource',
+    reference: true,
+  },
+  {
+    key: 'cli-reference',
+    label: 'CLI reference',
+    kinds: ['cli-command'],
+    generators: ['cli'],
+    grouping: 'command',
+    reference: true,
+  },
+  {
+    key: 'mcp-tools',
+    label: 'MCP tools',
+    kinds: [],
+    generators: ['mcp-tool-registry'],
+    grouping: 'tool-group',
+    reference: true,
+  },
+  {
+    key: 'configuration',
+    label: 'Configuration',
+    kinds: ['config'],
+    generators: ['config'],
+    grouping: 'none',
+    reference: false,
+  },
+  {
+    key: 'metrics',
+    label: 'Metrics and reports',
+    kinds: ['metric', 'analytics-report'],
+    generators: [],
+    grouping: 'owner',
+    reference: false,
+  },
+  {
+    key: 'changelog',
+    label: 'Changelog',
+    kinds: [],
+    generators: [],
+    grouping: 'none',
+    reference: false,
+  },
+  {
+    key: 'internals',
+    label: 'For maintainers',
+    kinds: ['module', 'component', 'job'],
+    generators: ['job-registry', 'storybook'],
+    grouping: 'subsystem',
+    reference: false,
+  },
+]
+
+const SET_BY_KIND = new Map<DocsUnitKind, DocsSetKey>(
+  DOCS_SETS.flatMap((set) => set.kinds.map((kind) => [kind, set.key] as const))
+)
+const SET_BY_GENERATOR = new Map<DocGeneratorName, DocsSetKey>(
+  DOCS_SETS.flatMap((set) =>
+    set.generators.map((generator) => [generator, set.key] as const)
+  )
+)
+
+/**
+ * The doc set of a page. A generated page is placed by its generator, not its
+ * kind; null when the page has neither (a page written in the editor).
+ */
+export function docsSetForPage(page: {
+  unitKind: DocsUnitKind | null
+  generator: DocGeneratorName | null
+}): DocsSetKey | null {
+  if (page.generator) {
+    const byGenerator = SET_BY_GENERATOR.get(page.generator)
+    if (byGenerator) return byGenerator
+  }
+  return page.unitKind ? (SET_BY_KIND.get(page.unitKind) ?? null) : null
 }

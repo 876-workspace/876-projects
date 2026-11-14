@@ -2,7 +2,11 @@ import express from 'express'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import { Socket } from 'node:net'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { docsPageDetailSchema } from '@876/projects/contracts'
+import {
+  docsCatalogSchema,
+  docsPageDetailSchema,
+  docsSetMenuSchema,
+} from '@876/projects/contracts'
 import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { SessionIdentityUnavailable } from '../../../platform/identity-unavailable.js'
 
@@ -13,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   reader: vi.fn(),
   pending: vi.fn(),
   published: vi.fn(),
+  entities: vi.fn(),
+  catalogPages: vi.fn(),
+  menuPages: vi.fn(),
 }))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: mocks.people,
@@ -21,7 +28,12 @@ vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant' })),
 }))
 vi.mock('../../projects/index.js', () => ({
-  resolveProject: vi.fn(async () => ({ id: 'project' })),
+  resolveProject: vi.fn(async () => ({
+    id: 'project',
+    key: 'PROJ',
+    name: 'Projects',
+    description: null,
+  })),
 }))
 vi.mock('../docs.repository.js', () => ({
   resolvePageRef: vi.fn(async () => ({ page: { id: 'page' } })),
@@ -30,6 +42,17 @@ vi.mock('../docs.reads.repository.js', () => ({
   getPageWithSections: mocks.reader,
   getPendingPageWithSections: mocks.pending,
   publishedRevision: mocks.published,
+}))
+vi.mock('../docs.catalog.repository.js', () => ({
+  listCatalogEntities: mocks.entities,
+  listCatalogPages: mocks.catalogPages,
+  loadMenuPages: mocks.menuPages,
+}))
+vi.mock('../docs.project-config.js', () => ({
+  getProjectConfig: vi.fn(async () => ({
+    data: { categoryGroups: [] },
+    error: null,
+  })),
 }))
 vi.mock('../docs.approval.repository.js', () => ({
   pendingApproval: vi.fn(async () => ({ id: 'pending', createdAt: 123n })),
@@ -164,6 +187,16 @@ beforeEach(() => {
   mocks.reader.mockResolvedValue(null)
   mocks.pending.mockResolvedValue(page())
   mocks.published.mockResolvedValue(null)
+  mocks.entities.mockResolvedValue([])
+  mocks.catalogPages.mockResolvedValue([])
+  mocks.menuPages.mockImplementation(
+    async (_t: string, _p: string, pages: unknown[]) =>
+      pages.map((entry) => ({
+        ...(entry as object),
+        fields: {},
+        snapshot: null,
+      }))
+  )
 })
 
 it.each([
@@ -289,4 +322,72 @@ it('rejects malformed opt-in values', async () => {
   expect(result.status).toBe(400)
   expect(result.body.data).toBeNull()
   expect(mocks.pending).not.toHaveBeenCalled()
+})
+
+const SERVICE = { 'x-876-service-token': 'scoped-test-token' }
+const CATALOG_ENTITIES = [
+  {
+    id: 'ent_root',
+    key: 'root',
+    name: 'Root',
+    kind: 'application',
+    parentEntityId: null,
+    summary: null,
+  },
+  {
+    id: 'ent_api',
+    key: 'projects-api',
+    name: 'Projects API',
+    kind: 'service',
+    parentEntityId: 'ent_root',
+    summary: 'The HTTP API.',
+  },
+]
+
+it('serves the catalog of a Project', async () => {
+  mocks.entities.mockResolvedValue(CATALOG_ENTITIES)
+  mocks.catalogPages.mockResolvedValue([
+    {
+      id: 'dpg_1',
+      key: 'unit-1',
+      title: 'Issues',
+      summary: null,
+      entityId: 'ent_api',
+      unitKind: 'endpoint',
+      generator: null,
+      parentPageId: null,
+      navigationOrder: null,
+    },
+  ])
+  const result = await get('catalog', SERVICE)
+  expect(result.status).toBe(200)
+  expect(docsCatalogSchema.parse(result.body.data).products).toMatchObject([
+    { key: 'projects-api', sets: [{ key: 'api-reference', pageCount: 1 }] },
+  ])
+})
+
+it('serves a doc set menu and answers not-found for unknown sets and products', async () => {
+  mocks.entities.mockResolvedValue(CATALOG_ENTITIES)
+  const menu = await get(
+    'catalog/sets/api-reference?product=projects-api',
+    SERVICE
+  )
+  expect(menu.status).toBe(200)
+  expect(docsSetMenuSchema.parse(menu.body.data)).toMatchObject({
+    product: { key: 'projects-api' },
+    set: { key: 'api-reference' },
+    groups: [],
+  })
+  const unknownSet = await get('catalog/sets/wiki', SERVICE)
+  expect(unknownSet.status).toBe(404)
+  expect(unknownSet.body.error?.code).toBe('projects/not-found')
+  const unknownProduct = await get('catalog/sets/guides?product=nope', SERVICE)
+  expect(unknownProduct.status).toBe(404)
+  const strict = await get('catalog/sets/guides?other=1', SERVICE)
+  expect(strict.status).toBe(400)
+})
+
+it('requires the internal key for catalog reads', async () => {
+  const result = await get('catalog')
+  expect(result.status).not.toBe(200)
 })

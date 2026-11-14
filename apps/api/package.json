@@ -14,6 +14,7 @@
     "generate": "node src/scripts/prisma-generate.mjs",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
+    "openapi:export": "tsx -C react-server -C projects-source --env-file-if-exists=.env src/scripts/export-integration-openapi.ts",
     "teams:identity-audit": "tsx -C react-server -C projects-source --env-file-if-exists=.env src/scripts/audit-team-identities.ts",
     "teams:test-db": "tsx -C react-server -C projects-source src/scripts/test-teams-foundation.ts",
     "teams:migration-plan": "tsx -C react-server -C projects-source --env-file-if-exists=.env src/scripts/plan-team-migration.ts",

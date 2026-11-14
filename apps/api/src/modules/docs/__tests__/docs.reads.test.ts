@@ -15,12 +15,20 @@ const mocks = vi.hoisted(() => ({
     listPageRevisions: vi.fn(),
     searchDocs: vi.fn(),
   },
+  catalog: {
+    listCatalogEntities: vi.fn(),
+    listCatalogPages: vi.fn(),
+    loadMenuPages: vi.fn(),
+  },
+  config: { getProjectConfig: vi.fn() },
 }))
 
 vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../docs.repository.js', () => mocks.pages)
 vi.mock('../docs.reads.repository.js', () => mocks.repository)
+vi.mock('../docs.catalog.repository.js', () => mocks.catalog)
+vi.mock('../docs.project-config.js', () => mocks.config)
 vi.mock('../docs.approval.repository.js', () => ({
   pendingApproval: vi.fn(async () => null),
 }))
@@ -74,7 +82,22 @@ function sectionRow(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
-  mocks.projects.resolveProject.mockResolvedValue({ id: 'prj_1', key: 'demo' })
+  mocks.projects.resolveProject.mockResolvedValue({
+    id: 'prj_1',
+    key: 'demo',
+    name: 'Demo',
+    description: null,
+  })
+  mocks.catalog.listCatalogEntities.mockResolvedValue([])
+  mocks.catalog.listCatalogPages.mockResolvedValue([])
+  mocks.catalog.loadMenuPages.mockImplementation(
+    async (_t: string, _p: string, pages: unknown[]) =>
+      pages.map((page) => ({ ...(page as object), fields: {}, snapshot: null }))
+  )
+  mocks.config.getProjectConfig.mockResolvedValue({
+    data: { categoryGroups: [] },
+    error: null,
+  })
 })
 
 describe('docs reads', () => {
@@ -377,5 +400,151 @@ describe('docs reads', () => {
     const result = await reads.retrieveDetail('org_1', 'demo', 'live/presence')
     expect(result.error).toBeNull()
     expect(result.data!.parents).toEqual([])
+  })
+})
+
+describe('docs catalog reads', () => {
+  const entities = [
+    {
+      id: 'ent_root',
+      key: 'root',
+      name: 'Root',
+      kind: 'application',
+      parentEntityId: null,
+      summary: null,
+    },
+    {
+      id: 'ent_api',
+      key: 'projects-api',
+      name: 'Projects API',
+      kind: 'service',
+      parentEntityId: 'ent_root',
+      summary: 'The HTTP API.',
+    },
+    {
+      id: 'ent_cli',
+      key: 'cli',
+      name: 'CLI',
+      kind: 'application',
+      parentEntityId: 'ent_root',
+      summary: null,
+    },
+  ]
+  const endpoint = {
+    id: 'dpg_ep',
+    key: 'unit-ep',
+    title: 'List issues',
+    summary: null,
+    entityId: 'ent_api',
+    unitKind: 'endpoint',
+    parentPageId: null,
+    navigationOrder: null,
+    generator: null,
+  }
+
+  it('places a page in the detail the way the catalog counts it', async () => {
+    mocks.catalog.listCatalogEntities.mockResolvedValue(entities)
+    mocks.catalog.listCatalogPages.mockResolvedValue([endpoint])
+    const row = pageRow({
+      id: 'dpg_ep',
+      key: 'unit-ep',
+      entityId: 'ent_api',
+      unitKind: 'endpoint',
+    })
+    mocks.pages.resolvePageRef.mockResolvedValue({ page: row })
+    mocks.repository.getPageWithSections.mockResolvedValue({
+      ...row,
+      sections: [],
+    })
+    const detail = await reads.retrieveDetail('org_1', 'demo', 'unit-ep')
+    const catalog = await reads.readCatalog('org_1', 'demo')
+    expect(detail.data?.placement).toEqual({
+      product: {
+        entityId: 'ent_api',
+        key: 'projects-api',
+        name: 'Projects API',
+      },
+      set: { key: 'api-reference', label: 'API reference', reference: true },
+    })
+    const product = catalog.data?.products.find(
+      (entry) => entry.key === detail.data?.placement?.product?.key
+    )
+    expect(product?.sets).toEqual([
+      {
+        key: 'api-reference',
+        label: 'API reference',
+        pageCount: 1,
+        reference: true,
+      },
+    ])
+    expect(catalog.data).toMatchObject({
+      object: 'projects.docs-catalog',
+      project: { id: 'prj_1', key: 'demo', name: 'Demo', description: null },
+    })
+  })
+
+  it('places a page by the generator of its generated section', async () => {
+    mocks.catalog.listCatalogEntities.mockResolvedValue(entities)
+    const row = pageRow({ entityId: 'ent_cli', unitKind: null })
+    mocks.pages.resolvePageRef.mockResolvedValue({ page: row })
+    mocks.repository.getPageWithSections.mockResolvedValue({
+      ...row,
+      sections: [
+        sectionRow({
+          owner: 'generated-openapi',
+          generatedSource: null,
+        }),
+      ],
+    })
+    const detail = await reads.retrieveDetail('org_1', 'demo', 'live/overview')
+    expect(detail.data?.placement).toMatchObject({
+      product: { key: 'cli' },
+      set: { key: 'api-reference' },
+    })
+  })
+
+  it('reads the menu of a product set and of the Project guides', async () => {
+    mocks.catalog.listCatalogEntities.mockResolvedValue(entities)
+    mocks.catalog.listCatalogPages.mockResolvedValue([
+      endpoint,
+      {
+        ...endpoint,
+        id: 'dpg_g',
+        key: 'guide',
+        unitKind: null,
+        entityId: null,
+      },
+    ])
+    const product = await reads.readSetMenu(
+      'org_1',
+      'demo',
+      'api-reference',
+      'projects-api'
+    )
+    expect(product.data?.product).toMatchObject({ key: 'projects-api' })
+    expect(
+      product.data?.groups.flatMap((group) => group.items.map((i) => i.pageKey))
+    ).toEqual(['unit-ep'])
+    const guides = await reads.readSetMenu('org_1', 'demo', 'guides', null)
+    expect(guides.data?.product).toBeNull()
+    expect(
+      guides.data?.groups.flatMap((group) => group.items.map((i) => i.pageKey))
+    ).toEqual(['guide'])
+    expect(mocks.config.getProjectConfig).toHaveBeenCalledOnce()
+  })
+
+  it('answers not-found for an unknown product or doc set', async () => {
+    mocks.catalog.listCatalogEntities.mockResolvedValue(entities)
+    const noProduct = await reads.readSetMenu('org_1', 'demo', 'guides', 'nope')
+    expect(noProduct.error?.code).toBe('projects/not-found')
+    const noSet = await reads.readSetMenu('org_1', 'demo', 'wiki', null)
+    expect(noSet.error?.code).toBe('projects/not-found')
+  })
+
+  it('reports a missing project', async () => {
+    mocks.projects.resolveProject.mockResolvedValue(null)
+    expect((await reads.readCatalog('org_1', 'nope')).error?.code).toBe(
+      'projects/project-not-found'
+    )
   })
 })

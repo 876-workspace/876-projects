@@ -12,6 +12,7 @@ import {
   docsReviewDraftSchema,
   docsSearchResultListSchema,
 } from '../types/docs.js'
+import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 import { createDocsResource } from './docs.js'
 import { docsWhySchema } from '../types/docs-progressive.js'
 
@@ -251,6 +252,53 @@ describe('documentation unit resource', () => {
         body,
       }),
       expect.anything()
+    )
+  })
+})
+
+describe('docs catalog resource', () => {
+  const resource = createDocsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+  it('reads the catalog of a Project', async () => {
+    const signal = new AbortController().signal
+    await resource.catalog('org/1', 'prj_1', { signal })
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/prj_1/docs/catalog',
+        signal,
+      },
+      docsCatalogSchema
+    )
+  })
+  it('reads the menu of a doc set with and without a product', async () => {
+    await resource.setMenu('org_1', 'prj_1', 'api-reference', {
+      product: 'projects-api',
+    })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/catalog/sets/api-reference?product=projects-api',
+        signal: undefined,
+      },
+      docsSetMenuSchema
+    )
+    await resource.setMenu('org_1', 'prj_1', 'guides')
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/catalog/sets/guides',
+        signal: undefined,
+      },
+      docsSetMenuSchema
     )
   })
 })

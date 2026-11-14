@@ -44,3 +44,11 @@ export const reviewQuerySchema = z.strictObject({
 export const searchQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(300),
 })
+
+export const setMenuParamsSchema = projectParamsSchema.extend({
+  setKey: z.string().trim().min(1).max(60),
+})
+
+export const setMenuQuerySchema = z.strictObject({
+  product: z.string().trim().min(1).max(200).optional(),
+})

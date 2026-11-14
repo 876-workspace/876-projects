@@ -3,6 +3,7 @@ import type {
   DocsApplyPatchInput,
   DocsApplyPatchResult,
 } from '@876/projects/contracts'
+import { isReservedDocsPageKey } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -171,6 +172,11 @@ export async function applyPatch(
         ),
       }
     }
+    if (isReservedDocsPageKey(spec.key))
+      return {
+        data: null,
+        error: getError('projects/docs-page-key-reserved'),
+      }
     const duplicate = await applyRepository.findPageByKey(
       tenant.id,
       project.id,

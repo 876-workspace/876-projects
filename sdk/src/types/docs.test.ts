@@ -27,6 +27,7 @@ import {
   docsSectionOwnerSchema,
   docsSectionSchema,
   docsVisibilitySchema,
+  isReservedDocsPageKey,
 } from './docs.js'
 
 const page = {
@@ -260,4 +261,18 @@ describe('docs contracts', () => {
     })
     expect(sections.data).toHaveLength(1)
   })
+})
+
+describe('reserved page keys', () => {
+  it.each(['maintain', 'new', 'revisions/1', 'products/x', 'sets/guides'])(
+    'reserves %s',
+    (key) => expect(isReservedDocsPageKey(key)).toBe(true)
+  )
+  it.each([
+    'api/errors',
+    'newsletter',
+    'unit-abc',
+    'guides/maintain',
+    'docs-home',
+  ])('allows %s', (key) => expect(isReservedDocsPageKey(key)).toBe(false))
 })

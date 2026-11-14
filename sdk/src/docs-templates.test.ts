@@ -8,7 +8,11 @@ import {
   compactDocsTemplate,
   defineDocsTemplate,
   docsUnitKey,
+  DOCS_SETS,
+  DOCS_SET_KEYS,
+  docsSetForPage,
 } from './docs-templates.js'
+import { DOC_GENERATOR_NAMES } from './doc-generator-contracts.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
 import { docsWriteUnitsInputSchema } from './types/docs-units.js'
 
@@ -165,5 +169,55 @@ describe('documentation unit templates', () => {
         units: [{ ...unit, unitKey: 'endpoint:./test' }],
       }).success
     ).toBe(false)
+  })
+})
+
+describe('doc sets', () => {
+  it('lists the sets in reading order with their labels', () => {
+    expect(DOCS_SETS.map((set) => set.key)).toEqual([...DOCS_SET_KEYS])
+    expect(DOCS_SETS.map((set) => set.label)).toEqual([
+      'Overview',
+      'Get started',
+      'Guides',
+      'Knowledge base',
+      'API reference',
+      'SDK reference',
+      'CLI reference',
+      'MCP tools',
+      'Configuration',
+      'Metrics and reports',
+      'Changelog',
+      'For maintainers',
+    ])
+    expect(DOCS_SETS.filter((set) => set.reference).map((s) => s.key)).toEqual([
+      'api-reference',
+      'sdk-reference',
+      'cli-reference',
+      'mcp-tools',
+    ])
+  })
+  it.each(DOCS_UNIT_KINDS)('maps the %s kind to exactly one set', (kind) => {
+    expect(DOCS_SETS.filter((set) => set.kinds.includes(kind))).toHaveLength(1)
+    expect(docsSetForPage({ unitKind: kind, generator: null })).not.toBeNull()
+  })
+  it.each(DOC_GENERATOR_NAMES)(
+    'maps the %s generator to exactly one set',
+    (generator) => {
+      expect(
+        DOCS_SETS.filter((set) => set.generators.includes(generator))
+      ).toHaveLength(1)
+      expect(docsSetForPage({ unitKind: null, generator })).not.toBeNull()
+    }
+  )
+  it('places a generated page by its generator, not its kind', () => {
+    expect(docsSetForPage({ unitKind: 'module', generator: 'openapi' })).toBe(
+      'api-reference'
+    )
+    expect(docsSetForPage({ unitKind: 'job', generator: null })).toBe(
+      'internals'
+    )
+  })
+  it('returns null for a page with neither a kind nor a generator', () => {
+    expect(docsSetForPage({ unitKind: null, generator: null })).toBeNull()
   })
 })
