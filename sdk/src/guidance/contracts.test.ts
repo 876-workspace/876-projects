@@ -8,6 +8,7 @@ import {
   evaluateDocument,
   extractSections,
 } from './contracts.js'
+import { systemGuidanceSeed } from './seed.js'
 import { reportContract, type BriefKind } from '../brief-kind.js'
 
 describe('contracts', () => {
@@ -362,5 +363,92 @@ Final section.
         text: 'Final section.',
       },
     ])
+  })
+
+  it('seeds projects/process and projects/cards/docs-loop without must or required in the process guide', () => {
+    const processGuide = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/process'
+    )
+    const docsLoopCard = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/cards/docs-loop'
+    )
+    expect(processGuide).toBeDefined()
+    expect(docsLoopCard).toBeDefined()
+    expect(processGuide!.revision.bodyMarkdown).toContain(
+      'Every record here is optional.'
+    )
+    expect(processGuide!.revision.bodyMarkdown).not.toMatch(
+      /\bmust\b|\brequired\b/i
+    )
+  })
+
+  it('places recommended documentation sections in plan, brief, brief-small and report-implementation withoutcompleteness findings when absent', () => {
+    const plan = findTemplate('plan')!
+    const planKeys = plan.sections.map((s) => s.key)
+    expect(planKeys.indexOf('documentation')).toBe(
+      planKeys.indexOf('phases') + 1
+    )
+    expect(plan.sections.find((s) => s.key === 'documentation')?.use).toBe(
+      'recommended'
+    )
+
+    const brief = findTemplate('brief')!
+    const briefKeys = brief.sections.map((s) => s.key)
+    expect(briefKeys.indexOf('docs')).toBe(
+      briefKeys.indexOf('verification') - 1
+    )
+    expect(brief.sections.find((s) => s.key === 'docs')?.use).toBe(
+      'recommended'
+    )
+
+    const briefSmall = findTemplate('brief-small')!
+    const briefSmallKeys = briefSmall.sections.map((s) => s.key)
+    expect(briefSmallKeys.indexOf('docs')).toBe(
+      briefSmallKeys.indexOf('done-when') + 1
+    )
+    expect(briefSmall.sections.find((s) => s.key === 'docs')?.use).toBe(
+      'recommended'
+    )
+
+    const reportImpl = findTemplate('report-implementation')!
+    const reportImplKeys = reportImpl.sections.map((s) => s.key)
+    expect(reportImplKeys.indexOf('docs')).toBe(
+      reportImplKeys.indexOf('walkthrough') + 1
+    )
+    expect(reportImpl.sections.find((s) => s.key === 'docs')?.use).toBe(
+      'recommended'
+    )
+
+    const completePlanWithoutDocs = plan.sections
+      .filter((section) => section.use === 'required')
+      .map((section) => `## ${section.heading}`)
+      .join('\n')
+    expect(evaluateDocument('plan', completePlanWithoutDocs)).toEqual([])
+
+    const completeReportWithoutDocs = `# Implementation report
+
+## Outcome
+Complete.
+
+## Work performed
+Implemented the changes.
+
+## Changes
+- sdk/src/guidance/contracts.ts: updated.
+
+## How it works now
+The evaluator checks required sections only.
+
+## Verification
+| Command | Result |
+| --- | --- |
+| pnpm test | passed (observed) |
+
+## Not done
+none.
+`
+    expect(evaluateReport(completeReportWithoutDocs, 'implementation')).toEqual(
+      []
+    )
   })
 })

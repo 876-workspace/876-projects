@@ -227,7 +227,7 @@ Source is Markdown with JSON in typed fences, for example:
     slug: 'projects/progressive-docs',
     name: 'Progressive Docs',
     changeSummary:
-      'Break software down with five questions; say where the reasons come from',
+      'Add depth levels, what counts as a feature, the first map and documentation Runs',
     summary:
       'How to document what you change: docs_check requirements, page kinds, tiers, who writes what, and docs_init.',
     body: `# Progressive Docs
@@ -242,6 +242,16 @@ Docs let a person understand the software without reading its code: what each ap
 4. Call \`docs_check\` again. Finish when it reports no open contract or behaviour requirements.
 
 A path with no page counts as impact. "Nothing was documented before" is never a no-impact reason.
+
+## How much to write
+
+The setting "docs depth" from guidance_resolve says how much is required. \`docs_check\` already applies it: it lists only the pages your organization's depth requires, and for each page the fields that depth requires.
+
+- **basic**: feature pages and overviews, in plain words.
+- **standard**: basic, plus rules, workflows your change touches and every interface.
+- **extensive**: standard, plus screens, permissions, quickstarts, runbooks, examples and diagrams, with every field filled.
+
+Writing more than the depth requires is always allowed. A page that leaves out a required field does not close its requirement; \`docs_write\` tells you which fields are missing.
 
 ## Requirement tiers
 
@@ -319,8 +329,10 @@ A register map or a memory layout is a Data Model. A hardware peripheral is an E
 
 ## Writing a page
 
-- Fill every template field. Structured fields are what the reader turns into tables, badges and diagrams, so they matter more than prose.
-- Write what the code does today. Mark anything you could not confirm with \`confidence: "inferred"\` and say what is unknown.
+- Start every feature, workflow, business rule and overview with its purpose in plain words: two to five sentences that a person who does not read code can follow. No file names, function names or jargon. The technical detail comes after.
+- Fill every field your depth requires. Structured fields are what the reader turns into tables, badges and diagrams, so they matter more than prose.
+- Write what the code does today. Mark anything you could not confirm with \`confidence: "inferred"\` and say what is unknown. Never fill a field with a guess that reads like a fact.
+- When the code makes a choice nobody decided, say so: mark the rule \`undefined\` and list the question. Those questions go to a person as proposed Decisions.
 - Anchor every page to the source paths (and symbols) it describes.
 - Keep sections short. Use tables for lists of fields, parameters or cases.
 - Never include secrets, environment values, tokens or customer data.
@@ -411,6 +423,49 @@ Remove the folder from the repository only after the final import reports no pro
 
 Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
   },
+  {
+    slug: 'projects/process',
+    name: 'A common shape for a delivery',
+    summary:
+      'Where each record goes when a delivery makes one, for one agent or an orchestrator with workers, and how documentation fits in.',
+    changeSummary: 'Add a common shape for a delivery',
+    body: `# A common shape for a delivery
+
+876 records the work; it does not prescribe how to do it. Follow the user's instructions and the repository's own process first. Use this shape when they give none, and use it to find where a record goes when you make one. Every record here is optional.
+
+| Stage | One agent | Orchestrator with workers | Record, if you make one |
+|---|---|---|---|
+| 1. Start | Use the session you were given, or session_start once. | Same. | Session, Issue |
+| 2. Understand | software_context for the paths or the concept you will touch. | Same, before you plan. | none |
+| 3. Plan | For non-trivial work: a Plan, and a Decision for each choice. | A Plan, Decisions, and a Run whose Steps are the phases. | Plan, Decisions |
+| 4. Assign | Skip. | One Brief per worker. | Briefs |
+| 5. Build | Change the code. | Workers do this for their Brief. | Changes |
+| 6. Report | A report when asked. | Each worker reports before it stops. | Reports |
+| 7. Review | Run your checks. | Read the report and the diff, run the checks. | Review, Verification |
+| 8. Close | Complete the Issue, then session_end. | Same. | none |
+
+A typo or a one-line fix is stages 1, 5 and 8. A team that plans in its own tool, or not at all, skips stage 3 here. Nothing in this table blocks work.
+
+## Documentation, when it is on: read, write, check
+
+Documentation is the one part 876 computes for you. It works out what is owed from the code you change, whatever process you follow.
+
+**Read.** Before you plan or change anything, read what is already known. software_context returns the entities that own your paths, their pages, the Decisions that govern them and the questions nobody decided. Read the pages before the code: they are shorter and they say why.
+
+**Write.** After you change code: docs_check with the changed paths, docs_write for each page it lists, docs_check again. If you write a report, explain how the result works in plain words under "How it works now"; 876 adds the list of pages you published.
+
+**Check.** Before you finish, docs_check until nothing is open. If you review someone else's work, read their pages with the diff: a page that restates the code, states a guess as a fact, or does not start in plain words needs fixing.
+
+If you write a Plan, say in it which pages each phase will create or update and which undecided questions it settles. If you write Briefs, brief_context already lists the pages each worker owes.
+
+## What 876 tells you
+
+You do not need to remember this. 876 returns what is still open and the next call to make: in brief_context and guidance_resolve when you start, in docs_check and docs_write while you build, and in execution_report_submit and session_end when you finish. Follow the line that starts with "Next:".
+
+## When Documentation is off
+
+Skip every documentation step.`,
+  },
 ]
 const defaults = [
   {
@@ -480,6 +535,20 @@ const cards = [
     rules: [
       'Write a Plan for non-trivial work and record binding choices as Decisions.',
       'For Visual Plan representation, see projects/planning-exhibits.',
+    ],
+  },
+  {
+    slug: 'projects/cards/docs-loop',
+    name: 'Docs: read, write, check',
+    summary:
+      'Read what is known before you start, document what you change, check before you finish.',
+    rules: [
+      'Before you plan or change code, call software_context for your paths and read the pages it lists.',
+      'After you change code, call docs_check with the changed paths and publish each required page with docs_write.',
+      'Start every feature, workflow, rule and overview page in plain words.',
+      'Mark what you could not confirm as inferred. Never state a guess as a fact.',
+      'Before you finish, call docs_check again until nothing is open.',
+      'Guide: guidance_get("projects/process").',
     ],
   },
 ]

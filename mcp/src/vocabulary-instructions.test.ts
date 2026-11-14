@@ -4,6 +4,7 @@ import {
   AGENT_INSTRUCTIONS,
   ORCHESTRATOR_INSTRUCTIONS,
   WORKER_INSTRUCTIONS,
+  instructionsForProfile,
 } from './agent-instructions.js'
 import { systemGuidanceSeed } from '@876/projects/guidance'
 import {
@@ -71,7 +72,13 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(AGENT_INSTRUCTIONS).toMatch(
       /^Your own instructions \(user, CLAUDE\.md, AGENTS\.md, repository rules\) win;/
     )
-    expect(AGENT_INSTRUCTIONS).toContain('guidance_get("projects/workflows")')
+    expect(AGENT_INSTRUCTIONS).toContain('guidance_get("projects/process")')
+    expect(AGENT_INSTRUCTIONS).toContain(
+      'guidance_get("projects/progressive-docs")'
+    )
+    expect(instructionsForProfile()).toContain(
+      'Read: before you plan or change code'
+    )
     expect(AGENT_INSTRUCTIONS).not.toContain('eight76 agent run')
     expect(AGENT_INSTRUCTIONS).not.toContain('successor Brief')
     expect(AGENT_INSTRUCTIONS).toContain(
@@ -79,6 +86,9 @@ describe('vocabulary resource (agents-docs v2)', () => {
     )
     expect(AGENT_INSTRUCTIONS).toContain(
       'you own commits, branches, pushes and merges'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'guidance_get("projects/process")'
     )
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Delegate with delegate')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
@@ -94,6 +104,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     )!.revision.bodyMarkdown
     expect(workflows).toContain('access_request')
     expect(workflows).not.toContain('eight76 agent run')
+    expect(WORKER_INSTRUCTIONS).toContain('"What is known"')
     expect(WORKER_INSTRUCTIONS).toContain('keep one task in_progress')
     expect(WORKER_INSTRUCTIONS).toContain(
       'submit execution_report_submit with status "final"'

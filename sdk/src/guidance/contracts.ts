@@ -78,6 +78,14 @@ export const DOCUMENT_TEMPLATES = [
           'Each phase with its brief, what it does, size, worker, dependencies and what may run in parallel.',
       },
       {
+        key: 'documentation',
+        heading: 'Documentation',
+        synonyms: ['Docs', 'Documentation impact'],
+        use: 'recommended',
+        purpose:
+          'The Software Entities this delivery changes, the pages each phase creates or updates, and each undecided question it settles, by Decision.',
+      },
+      {
         key: 'failure',
         heading: 'Failure handling',
         synonyms: ['Failure modes', 'Error handling'],
@@ -343,6 +351,14 @@ export const DOCUMENT_TEMPLATES = [
         purpose: 'Checkable conditions that prove the Brief complete.',
       },
       {
+        key: 'docs',
+        heading: 'Docs you must publish',
+        synonyms: ['Docs to publish', 'Documentation'],
+        use: 'recommended',
+        purpose:
+          'The pages this worker must publish or update, by kind and unit key, and the Decisions that govern its code.',
+      },
+      {
         key: 'verification',
         heading: 'Verification',
         synonyms: ['Tests to run', 'Checks', 'Verify'],
@@ -434,6 +450,14 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Acceptance'],
         use: 'required',
         purpose: 'Checkable conditions, each with its command.',
+      },
+      {
+        key: 'docs',
+        heading: 'Docs you must publish',
+        synonyms: ['Docs to publish', 'Documentation'],
+        use: 'recommended',
+        purpose:
+          'The pages this worker must publish or update, by kind and unit key, and the Decisions that govern its code.',
       },
       {
         key: 'not-in-this-brief',
@@ -554,6 +578,14 @@ export const DOCUMENT_TEMPLATES = [
         use: 'required',
         purpose:
           'Explain the code you wrote to someone who will not read it: where it starts, each step in order with its path and function, the rules it applies and where each is enforced, and the first file to read.',
+      },
+      {
+        key: 'docs',
+        heading: 'Documentation',
+        synonyms: ['Docs', 'Docs published', 'Docs impact'],
+        use: 'recommended',
+        purpose:
+          'Each page published or updated by unit key, each no-impact reason, and each question for a person.',
       },
       {
         key: 'contracts',

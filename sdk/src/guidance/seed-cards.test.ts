@@ -22,7 +22,7 @@ describe('contextual guidance seed', () => {
       'For Visual Plan representation, see projects/planning-exhibits.'
     )
   })
-  it('provides four bounded cards for publication', () => {
+  it('provides five bounded cards for publication', () => {
     const cards = systemGuidanceSeed.filter((entry) =>
       entry.artifact.slug.startsWith('projects/cards/')
     )
@@ -31,6 +31,7 @@ describe('contextual guidance seed', () => {
       'projects/cards/delegation',
       'projects/cards/finish',
       'projects/cards/planning',
+      'projects/cards/docs-loop',
     ])
     expect(
       cards.every(
