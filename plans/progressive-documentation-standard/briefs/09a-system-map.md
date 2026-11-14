@@ -30,7 +30,7 @@ One page shows every Application of the organization that the reader may see, wi
 
 - How the API decides which Projects a caller can read (the function the Projects list route uses). Name it here; this brief calls it and adds no second authorization rule.
 - What the definitions plan's Phase 4 report says about cross-Project relations: how `relate` stores them and how a reader without access sees one (`In another project`).
-- Where an organization-level Docs route can live in `src/app/(app)` (Docs today is under `projects/[projectId]/docs`; `settings/docs-teamspaces` is organization-level). Choose the path here. Read the matching guide in `node_modules/next/dist/docs/` before adding a route.
+- The organization-level Docs route is `src/app/(app)/docs/page.tsx` (Phase 16b, the Docs hub). The System map is a section at its top; confirm the hub's structure and read the matching guide in `node_modules/next/dist/docs/` before changing it.
 - Whether the reader can already draw a diagram from data (`docs-exhibit.tsx`, exhibit type `diagram.flow`). If it can, the map's diagram uses it.
 
 ## Context
@@ -76,7 +76,7 @@ Limits: 200 applications, 50 parts per application, 2000 relations; `truncated` 
 3. `endToEndWorkflows`: entities of kind `workflow` in readable Projects whose `workflow` page has `participants` with entity keys that belong to more than one Application.
 4. Route, controller and SDK method.
 5. Page `System map`: a list of Applications grouped by Project, each showing its name, its purpose (or `Not documented yet`), its documentation depth and its parts; a table "What depends on what" with one row per relation (from, relation type with its definition as tooltip, to, or `In another project`); the diagram when the reader can draw one; the list of end-to-end workflows.
-6. Link the page from the organization's Docs entry, above the list of Projects.
+6. Render the System map at the top of the Docs hub (`src/app/(app)/docs/page.tsx`, Phase 16b), above the Project blocks, per D12 as amended and D27. It is not a separate page or sidebar entry.
 
 ## Tests
 

@@ -29,7 +29,7 @@ Stripe documents a product for people outside it. An owner who did not write the
 
 ## 2. How documentation is organized
 
-There are no layers and no categories for a reader to learn (D01). Documentation follows the Software map: Application, then Product Area, then Software Feature. Understanding starts at the feature page; everything more detailed is a link from it.
+Readers navigate the way Stripe's documentation is navigated (D27): the Docs hub lists products (each Application, Service or Package under a Project's anchor Application), and every product shows the same doc sets: Overview, Get started, Guides, Knowledge base, its reference sets, and Changelog. A page's doc set comes from its kind (the table is `DOCS_SETS`, D27). Inside Guides and Knowledge base, pages are grouped by Product Area; inside a reference set, by resource (D28). Agents still choose page kinds, never doc sets, and nothing stores a doc set (D01 as amended). Understanding of a feature starts at its feature page in the Knowledge base; everything more detailed is a link from it.
 
 ### 2.1 Three questions (install verbatim into the guide `projects/progressive-docs`)
 
@@ -68,10 +68,11 @@ A register map or a memory layout is a Data Model. A hardware peripheral is an E
 
 | View | Shows | Built from |
 | ---- | ----- | ---------- |
+| Docs hub | Every Project the reader can read with its products, their doc sets and a Reference row (D27); the System map sits at its top | the Software map and `DOCS_SETS` |
 | System map | Every Application the reader can see across Projects, its Services and Packages, and the relations between them | the Software map and cross-Project relations |
 | What changed | For one Application: completed Runs, newest first, each with its outcome, its "How it works now" text, the pages it changed and the Decisions it made | Runs, Execution Reports, page revisions, Decisions |
 | Undecided | Every Business Rule with status `undefined` and every open question on a page | page fields |
-| Coverage | Per Application and Product Area: pages that are verified, draft, stub, stale or missing at the organization's depth | pages and the gaps computation |
+| Coverage (Maintain only, D31) | Per product and doc set: pages that are up to date, out of date, not written or awaiting approval at the organization's depth | pages and the gaps computation (Phase 8c; readiness until then) |
 | Glossary | Every `concept` page and every vocabulary term, alphabetically | pages and the SDK vocabularies |
 
 ## 4. Modes, audiences and statuses (install verbatim as descriptions)

@@ -30,7 +30,20 @@ agentVisible: true
 agentLabel: docs gate
 ```
 
-Group label: `Documentation`.
+```text
+key: docs.approval
+group: docs
+label: Approve documentation before readers see it
+description: Whether documentation written by agents waits for a person before readers see it. Off: a page is published and current as soon as it is written. On: new content waits in Maintain until someone who maintains Docs approves it; readers keep seeing the previous version.
+scopes: organization, team, project
+values: off, on
+default: off
+enforced: true
+agentVisible: true
+agentLabel: docs approval
+```
+
+Group label: `Documentation`. Phase 14 adds the group and `docs.approval`; Phases 3 and 5 add `docs.depth` and `docs.gate` to the same group.
 
 ## 2. Guide `projects/progressive-docs` (`sdk/src/guidance/seed.ts`)
 
@@ -112,8 +125,32 @@ startingAfter: Pagination cursor from a previous page.
 ### `docs_write` result lines
 
 ```text
-Published {n} pages as drafts.
+Published {n} pages.
+Saved {n} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.
 {unitKey}: missing fields required at depth {depth}: {fields}. The requirement stays open until they are filled.
+```
+
+The first line is used when `docs.approval` is `off`, the second when it is `on` (Phase 14). The third is added by Phase 4.
+
+### Docs page key reserved (error message, `apps/api/src/http/errors.ts`, code `projects/docs-page-key-reserved`)
+
+```text
+This page key starts with a word Docs uses for its own pages (maintain, new, revisions, products, sets). Choose another key.
+```
+
+### `docs_write` warnings (D34; one line per section, after the result lines)
+
+```text
+{unitKey} {section}: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.
+{unitKey} {section}: this reads like a note about a change ("{phrase}"). Describe what the software does now; the change belongs in the Report.
+{unitKey}: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.
+```
+
+### Approval errors (codes `projects/docs-approval-not-pending` and `projects/docs-approval-forbidden`)
+
+```text
+Nothing on this page is waiting for approval.
+Only a person who maintains Docs can approve documentation.
 ```
 
 ### `docs_check` first line of its result
@@ -235,6 +272,104 @@ Document this area
 Not documented yet
 {n} of {total} pages verified
 ```
+
+### 6.1 Docs hub, products and doc sets (Phases 16b, 16c)
+
+```text
+Docs
+Search Docs
+Reference
+Other pages
+Start here
+Related
+General
+Nothing here yet.
+Overview
+Get started
+Guides
+Knowledge base
+API reference
+SDK reference
+CLI reference
+MCP tools
+Configuration
+Metrics and reports
+Changelog
+For maintainers
+{setLabel} · {productName}
+On this page
+Request
+Response
+Basics
+Introduction
+Authentication
+Errors
+Copy as Markdown
+View as Markdown
+Copied
+About this page
+Updated {date}
+This page was archived on {date}.
+```
+
+The doc set labels are stored once, in `DOCS_SETS` (`sdk/src/docs-templates.ts`), and read from there.
+
+### 6.2 Coverage in Maintain (Phases 14 and 15)
+
+```text
+Coverage
+All
+Up to date
+Out of date
+Not written
+Awaiting approval
+Page
+Product
+Doc set
+Kind
+State
+Changed by
+Updated
+Nothing is in this state.
+Needs rewriting
+Approve
+Approved by {name} on {date}
+Waiting for approval since {date}
+```
+
+### 6.3 Page kind labels (Coverage's `Kind` column and Maintain lists; stored as `DOCS_KIND_LABELS` in `sdk/src/docs-vocabulary.ts`)
+
+```text
+overview: Overview
+architecture: Architecture
+feature: Feature
+workflow: Workflow
+business-rule: Business rule
+concept: Concept
+how-to: How-to guide
+decision: Decision
+integration: Integration
+endpoint: API endpoint
+event: Event
+data-model: Data model
+error: Error
+sdk-resource: SDK resource
+sdk-method: SDK method
+symbol: Function or type
+cli-command: CLI command
+config: Configuration
+metric: Metric
+analytics-report: Report
+job: Job
+module: Code module
+component: Component
+ui-surface: Screen
+permissions: Permissions
+runbook: Runbook
+quickstart: Quickstart
+```
+
+`ui-surface`, `permissions`, `runbook` and `quickstart` are added to the map by Phase 2 together with the kinds. If Phase 1 has not created `sdk/src/docs-vocabulary.ts` when Phase 15 runs, Phase 15 creates it with only `DOCS_KIND_LABELS`, and Phase 1 adds its sets to the same file.
 
 ## 7. Undecided: the proposed Decision
 
@@ -404,3 +539,19 @@ satisfied: Docs: nothing open.
 code: DOCS_OPEN
 message: Documentation is still open. Run docs_check with your changed paths and resolve each requirement before you finish.
 ```
+
+## 14. Where a page appears and where it lives (guide `projects/progressive-docs`, insert directly after the section `## Interfaces by kind of software`)
+
+```text
+## Where a page appears
+
+Readers open Docs by product: each Application, Service or Package directly under the repository's Application. Inside a product, pages are shown in doc sets chosen by their kind: Overview (overview, architecture), Get started (quickstart), Guides (how-to, runbook), Knowledge base (feature, workflow, business-rule, concept, permissions, ui-surface, integration, decision), API reference (endpoint, event, data-model, error), SDK reference (sdk-resource, sdk-method, symbol), CLI reference (cli-command), Configuration (config), Metrics and reports (metric, analytics-report) and For maintainers (module, component).
+
+You choose the page kind; the doc set follows from it. Bind every page to an entity that sits under one product, or readers will not find it. Write the page so it stands alone: never "as before", "this phase", "unchanged by this change" or a PR number. Write what the software does now; history belongs in Decisions and Reports.
+
+## Where a page lives
+
+Write a page into the Project of the repository whose code it describes, and only there. A feature that several products or editions share is documented once, where its code is; other Projects link to it with a relation. Do not write Docs pages for the repository's own development tooling (agent permission installers, harness setup, release scripts); keep that in README files. Do not rewrite a retired feature; archive its page.
+```
+
+The examples in "Where a page lives" are general on purpose. For 876's own repositories the orchestrator also states, in each documentation Brief, that `876-projects` writes to `PROJ` and the 876 monorepo writes Projects Cloud pages to `CLOUD`, Invoice pages to `INV` and Console pages to `CONS` (D30).

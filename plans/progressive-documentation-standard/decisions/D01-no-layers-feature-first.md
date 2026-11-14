@@ -32,3 +32,4 @@ The owner's goal is to understand what the software does. One page per thing a p
 ## Amendments
 
 - 2026-11-13: replaces "Five layers: Map, Guides, Reference, Operations, History" after the owner's feedback.
+- 2026-11-14: amended by [D27](D27-docs-is-a-catalog-like-stripe.md) after the owner asked for Stripe-style documentation. Readers navigate products and their doc sets (Overview, Get started, Guides, Knowledge base, the reference sets, Changelog). "No layers" still holds for authoring: agents choose page kinds, nothing stores a doc set, and the feature page is still where understanding of a feature starts. The single "Reference" entry per Application is replaced by the product's reference tabs.

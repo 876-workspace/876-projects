@@ -27,6 +27,8 @@ One preference, `docs.gate`, decides whether open documentation requirements blo
 
 ## Confirm first (orchestrator, before launch)
 
+- The preference group `docs` exists (Phase 14 added it with `docs.approval`; Phase 3 added `docs.depth`). Add `docs.gate` to it.
+
 - Every occurrence: `grep -rn "docsTier1Gate" --include=*.ts --include=*.prisma --include=*.tsx --include=*.md . | grep -v node_modules | grep -v dist/`. Paste the list into this brief's Context. Known today: `sdk/src/types.ts` (lines ~4210, ~5293), `sdk/src/run-finalization-snapshot.ts` (line 45), `delivery.policy-snapshot.ts` (lines 19, 40, 63), `delivery.service.ts` (line 525), `delivery.completion.ts` (lines 202–212), `delivery.context-service.ts` (lines ~321, ~529).
 - The policy table and column that store it, and the latest migration folder name. Give this brief the exact timestamp for its migration.
 - How a preference row at organization scope is stored (table and columns), for the data migration.
