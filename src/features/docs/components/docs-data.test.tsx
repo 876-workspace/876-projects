@@ -1,19 +1,31 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DocsEntityRelations, DocsHomeData } from './docs-data.js'
 
 const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
   pageByKey: vi.fn(),
+  catalog: vi.fn(),
   detail: vi.fn(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { docs: mocks, software: { detail: mocks.detail } },
 }))
 afterEach(cleanup)
+function catalogOf(over: Record<string, unknown> = {}) {
+  return {
+    object: 'projects.docs-catalog',
+    project: { id: 'project', key: 'PRJ', name: 'Project', description: null },
+    products: [],
+    projectSets: [],
+    projectOverviewPageKey: null,
+    ...over,
+  }
+}
 beforeEach(() => {
   mocks.pages.mockResolvedValue({ data: [], error: null })
+  mocks.catalog.mockResolvedValue({ data: catalogOf(), error: null })
 })
 
 describe('Docs entity relations', () => {
@@ -111,6 +123,50 @@ describe('Docs entity relations', () => {
   })
 })
 
+describe('Related', () => {
+  it("lists another product's entity under Related, linked to its page", async () => {
+    mocks.detail.mockResolvedValue({
+      data: {
+        entity: {
+          id: 'swent_web',
+          key: 'web',
+          name: 'Web app',
+          parentEntityId: null,
+        },
+        relations: [
+          {
+            id: 'rel_api',
+            type: 'depends-on',
+            relatedEntity: {
+              id: 'swent_api',
+              key: 'api',
+              name: 'Projects API',
+            },
+            otherProject: null,
+          },
+        ],
+      },
+      error: null,
+    })
+    mocks.pages.mockResolvedValue({
+      data: [{ entityId: 'swent_api', key: 'api/reference' }],
+      error: null,
+    })
+    render(
+      await DocsEntityRelations({
+        orgId: 'org',
+        projectId: 'prj',
+        entityId: 'swent_web',
+        canMaintain: false,
+      })
+    )
+    const related = screen.getByRole('region', { name: 'Related' })
+    expect(
+      within(related).getByRole('link', { name: 'Projects API' })
+    ).toHaveAttribute('href', '/projects/prj/docs/api/reference')
+  })
+})
+
 describe('repository-free Docs reader', () => {
   it('opens with no sources and offers manual page creation without provider setup', async () => {
     render(
@@ -142,24 +198,16 @@ describe('repository-free Docs reader', () => {
     expect(screen.getByText('No documentation yet')).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Create page' })).toBeNull()
   })
-  it('renders no category cards and no Documentation heading', async () => {
-    mocks.pages.mockResolvedValue({
+  it('renders the Project block with a Start here row and no Documentation heading', async () => {
+    mocks.catalog.mockResolvedValue({
       error: null,
-      data: [
-        {
-          id: 'product',
-          key: 'product',
-          title: 'Product',
-          summary: 'Product behavior.',
-          mode: 'overview',
-          lifecycle: 'active',
-          entityId: null,
-          parentPageId: null,
-          navigationOrder: 0,
-        },
-      ],
+      data: catalogOf({
+        projectSets: [
+          { key: 'guides', label: 'Guides', pageCount: 3, reference: false },
+        ],
+      }),
     })
-    const { container } = render(
+    render(
       await DocsHomeData({
         orgId: 'org',
         projectId: 'project',
@@ -168,8 +216,24 @@ describe('repository-free Docs reader', () => {
       })
     )
     expect(screen.queryByText('Documentation')).toBeNull()
-    expect(screen.queryByRole('link', { name: 'Product' })).toBeNull()
-    expect(screen.queryByText('Guides')).toBeNull()
-    expect(container).toBeEmptyDOMElement()
+    expect(screen.getByText('Start here')).toBeTruthy()
+    expect(
+      screen.getByRole('link', { name: /Guides/ }).getAttribute('href')
+    ).toBe('/projects/project/docs/sets/guides')
+  })
+  it('says Docs are unavailable when the catalog cannot be read', async () => {
+    mocks.catalog.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/unavailable', message: 'Try later' },
+    })
+    render(
+      await DocsHomeData({
+        orgId: 'org',
+        projectId: 'project',
+        base: '/projects/project/docs',
+        canMaintain: false,
+      })
+    )
+    expect(screen.getByText('Docs are unavailable')).toBeTruthy()
   })
 })

@@ -8,7 +8,6 @@ import { DocsCodePanel } from './docs-code-panel.js'
 import { DocsFields } from './docs-fields.js'
 import { DocsSectionBody } from './docs-section-body.js'
 import { DocsShell } from './docs-shell.js'
-import { DocsUnitNav } from './docs-unit-nav.js'
 import { DocsDetail } from './docs-data.js'
 
 describe('DocsFields', () => {
@@ -136,55 +135,10 @@ describe('DocsShell aside', () => {
   })
 })
 
-describe('DocsUnitNav', () => {
-  it('renders entity groups with exact section labels', () => {
-    render(
-      <DocsUnitNav
-        base="/docs"
-        activeId="p1"
-        groups={[
-          {
-            id: 'e',
-            name: 'Web app',
-            children: [],
-            sections: [
-              {
-                label: 'Business rules',
-                pages: [
-                  {
-                    id: 'p1',
-                    key: 'k1',
-                    title: 'Late fee',
-                    summary: null,
-                    mode: 'reference',
-                    lifecycle: 'active',
-                    entityId: 'e',
-                    parentPageId: null,
-                    navigationOrder: null,
-                    unit: {
-                      kind: 'business-rule',
-                      unitKey: null,
-                      status: 'stub',
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        ]}
-      />
-    )
-    expect(screen.getByText('Business rules')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Late fee' })).toHaveAttribute(
-      'data-status',
-      'stub'
-    )
-  })
-})
-
 describe('DocsDetail header', () => {
   const detail = {
     object: 'projects.docs-page-detail',
+    placement: null,
     page: {
       id: 'p',
       key: 'k',

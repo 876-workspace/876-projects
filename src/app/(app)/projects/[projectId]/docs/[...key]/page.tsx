@@ -10,7 +10,6 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import {
   DocsShell,
   DocsSearchForm,
@@ -20,16 +19,26 @@ import { DocsAboutPage } from '@/features/docs/components/docs-about-page'
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { DocsWhyData } from '@/features/docs/components/docs-why-data'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
+import { DocsBreadcrumb } from '@/features/docs/components/docs-breadcrumb'
+import { DocsProductTabs } from '@/features/docs/components/docs-product-tabs'
+import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
 import {
   DocsDetail,
   DocsEntityRelations,
-  DocsNavData,
   DocsPageAside,
   DocsPrevNext,
   DocsToc,
   docsCodeExamples,
 } from '@/features/docs/components/docs-data'
-import { docsPageHref } from '@/features/docs/docs-tree'
+import {
+  docsBreadcrumb,
+  placementTabs,
+  projectDocsBase,
+} from '@/features/docs/docs-catalog'
+import {
+  loadDocsCatalog,
+  loadDocsSetMenu,
+} from '@/features/docs/docs-unit-data'
 import { isDocsPageHidden } from '@/features/docs/docs-page-view'
 import { unitMetaFromPage } from '@/features/docs/docs-units'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
@@ -61,7 +70,7 @@ export default async function DocsPageDetailPage({
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, key } = await params
-  const base = `/projects/${encodeURIComponent(projectId)}/docs`
+  const base = projectDocsBase(projectId)
   const pageKey = key.map(decodeURIComponent).join('/')
   const result = await projects.docs.pageByKey(orgId, projectId, pageKey)
   if (result.error?.code === 'projects/docs-page-not-found') notFound()
@@ -80,50 +89,51 @@ export default async function DocsPageDetailPage({
   const archived = detail.page.lifecycle === 'archived'
   const hidden = !archived && isDocsPageHidden(detail, unit)
   const examples = hidden ? [] : docsCodeExamples(detail, unit)
+  const placement = detail.placement
+  const [catalog, menu] = placement
+    ? await Promise.all([
+        loadDocsCatalog(orgId, projectId),
+        loadDocsSetMenu(
+          orgId,
+          projectId,
+          placement.set.key,
+          placement.product?.key ?? null
+        ),
+      ])
+    : [null, null]
+  const catalogData = catalog?.data ?? null
+  const menuData = menu?.data ?? null
+  const crumbs = docsBreadcrumb({
+    base,
+    projectName: catalogData?.project.name ?? 'Project',
+    product: placement?.product ?? null,
+    set: placement?.set ?? null,
+  })
   return (
     <div className="projects-page">
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav
-          aria-label="Breadcrumb"
-          className="text-fg-muted text-small min-w-0 truncate"
-        >
-          <Link href={base} className="hover:text-fg">
-            Docs
-          </Link>
-          {detail.parents.map((parent) => (
-            <span key={parent.id}>
-              {' / '}
-              <Link
-                href={docsPageHref(base, parent.key)}
-                className="hover:text-fg"
-              >
-                {parent.title}
-              </Link>
-            </span>
-          ))}
-          {hidden ? null : (
-            <>
-              {' / '}
-              <span aria-current="page" className="text-fg">
-                {detail.page.title}
-              </span>
-            </>
-          )}
-        </nav>
+        <DocsBreadcrumb crumbs={crumbs} />
         <DocsSearchForm base={base} query="" />
       </div>
+      {placement && catalogData ? (
+        <DocsProductTabs
+          tabs={placementTabs(base, catalogData, placement)}
+          activeKey={placement.set.key}
+        />
+      ) : null}
       <DocsShell
         nav={
-          <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-            <DocsNavData
-              orgId={orgId}
-              projectId={projectId}
+          menuData ? (
+            <DocsSetMenuNav
+              menu={menuData}
               base={base}
-              activeId={detail.page.id}
+              activePageId={detail.page.id}
             />
-          </Suspense>
+          ) : (
+            <span />
+          )
         }
         toc={hidden ? undefined : <DocsToc detail={detail} unit={unit} />}
         aside={
@@ -183,14 +193,13 @@ export default async function DocsPageDetailPage({
             </Suspense>
           </DocsAboutPage>
         )}
-        <Suspense fallback={null}>
+        {menuData && !hidden ? (
           <DocsPrevNext
-            orgId={orgId}
-            projectId={projectId}
+            menu={menuData}
             base={base}
             currentId={detail.page.id}
           />
-        </Suspense>
+        ) : null}
       </DocsShell>
     </div>
   )

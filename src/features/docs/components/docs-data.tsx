@@ -1,27 +1,23 @@
 import Link from 'next/link'
-import type { DocsNavPage, DocsPageDetail } from '@876/projects/contracts'
+import type { DocsPageDetail, DocsSetMenu } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 
-import { buildDocsTree, docsPageHref, docsPrevNext } from '../docs-tree.js'
 import {
-  loadDocsNavEntities,
-  loadHiddenDocsPageIds,
-} from '../docs-unit-data.js'
+  catalogHasPages,
+  docsMenuItemHref,
+  setMenuPrevNext,
+} from '../docs-catalog.js'
+import { docsPageHref } from '../docs-tree.js'
+import { loadDocsCatalog, loadHiddenDocsPageIds } from '../docs-unit-data.js'
 import { docsPageMarkdown } from '../docs-markdown.js'
 import { buildDocsPageView, docsPageTocEntries } from '../docs-page-view.js'
-import {
-  groupUnitPagesForNav,
-  unitMetaFromPage,
-  type DocsCodeExample,
-  type DocsUnitMeta,
-  type DocsUnitNavPage,
-} from '../docs-units.js'
+import type { DocsCodeExample, DocsUnitMeta } from '../docs-units.js'
 import { DocsCodePanel } from './docs-code-panel.js'
 import { DocsPageActions } from './docs-page-actions.js'
-import { DocsUnitNav } from './docs-unit-nav.js'
+import { DocsProjectBlock } from './docs-project-block.js'
 import { DocsFields } from './docs-fields.js'
 import { DocsSectionBody } from './docs-section-body.js'
 import { DocsReference } from './docs-reference.js'
@@ -30,6 +26,10 @@ import { ProjectsButton } from '@/design-system/primitives/projects-button'
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
 
+/**
+ * The Project's Docs block (D27): its products and doc sets, Start here and
+ * Reference rows. Empty state when no page is visible yet.
+ */
 export async function DocsHomeData({
   orgId,
   projectId,
@@ -41,18 +41,15 @@ export async function DocsHomeData({
   base: string
   canMaintain: boolean
 }) {
-  const [result, hidden] = await Promise.all([
-    projects.docs.pages(orgId, projectId),
-    loadHiddenDocsPageIds(orgId, projectId),
-  ])
-  if (result.error)
+  const result = await loadDocsCatalog(orgId, projectId)
+  if (result.error || !result.data)
     return (
       <ProjectsNotice
         title="Docs are unavailable"
-        description={result.error.message}
+        description={result.error?.message ?? 'Please try again.'}
       />
     )
-  if (result.data.every((page) => hidden.has(page.id)))
+  if (!catalogHasPages(result.data))
     return (
       <ProjectsEmptyState
         title="No documentation yet"
@@ -66,127 +63,7 @@ export async function DocsHomeData({
         }
       />
     )
-  // The authored home has an explicit stable identity. Without one, the home
-  // is only the menu and search.
-  const home = result.data.find((page) => page.key === 'docs-home')
-  const authored = home
-    ? await projects.docs.pageByKey(orgId, projectId, home.key)
-    : null
-  return authored?.data ? <DocsDetail detail={authored.data} /> : null
-}
-
-export async function DocsNavData({
-  orgId,
-  projectId,
-  base,
-  activeId,
-}: {
-  orgId: string
-  projectId: string
-  base: string
-  activeId?: string
-}) {
-  const [result, entities, hidden] = await Promise.all([
-    projects.docs.pages(orgId, projectId),
-    loadDocsNavEntities(orgId, projectId),
-    loadHiddenDocsPageIds(orgId, projectId),
-  ])
-  if (result.error)
-    return (
-      <ProjectsNotice
-        title="Docs are unavailable"
-        description={result.error.message}
-      />
-    )
-  // The stable authored home is rendered at /docs, not as a second article
-  // in the navigation tree. Its concept categories remain top-level here.
-  const navPages = result.data.filter(
-    (page) => page.key !== 'docs-home' && !hidden.has(page.id)
-  )
-  const unitPages: DocsUnitNavPage[] = []
-  const handWritten = navPages.filter((page) => {
-    const unit = unitMetaFromPage(page)
-    if (!unit) return true
-    unitPages.push({ ...page, unit })
-    return false
-  })
-  const groups = groupUnitPagesForNav(unitPages, entities)
-  const tree = buildDocsTree(handWritten)
-  if (tree.length === 0 && groups.length === 0)
-    return (
-      <p className="text-fg-muted text-small px-2 py-1">No Docs pages yet.</p>
-    )
-  const renderNodes = (nodes: ReturnType<typeof buildDocsTree>) => (
-    <ul className="flex flex-col gap-0.5">
-      {nodes.map((node) => {
-        const active = node.page.id === activeId
-        const href = docsPageHref(base, node.page.key)
-        const row = (
-          <Link
-            href={href}
-            aria-current={active ? 'page' : undefined}
-            className={
-              active
-                ? 'bg-fg/[0.08] text-fg text-small block flex-1 rounded-md px-2 py-1.5 font-medium'
-                : 'text-fg-muted hover:bg-fg/[0.05] hover:text-fg text-small block flex-1 rounded-md px-2 py-1.5'
-            }
-          >
-            {node.page.title}
-            {node.page.incomplete ? (
-              <span className="text-fg-muted text-tiny ml-2">Incomplete</span>
-            ) : null}
-          </Link>
-        )
-        if (node.children.length === 0) return <li key={node.page.id}>{row}</li>
-        return (
-          <li key={node.page.id}>
-            <details
-              open={active || hasActive(node.page, activeId, result.data)}
-              className="group"
-            >
-              <summary className="flex cursor-pointer list-none items-center gap-0.5 [&::-webkit-details-marker]:hidden">
-                <span
-                  aria-hidden="true"
-                  className="text-fg-muted text-tiny inline-block w-4 shrink-0 text-center transition-transform group-open:rotate-90"
-                >
-                  ▸
-                </span>
-                {row}
-              </summary>
-              <div className="border-fg/10 mt-0.5 ml-2 border-l pl-2">
-                {renderNodes(node.children)}
-              </div>
-            </details>
-          </li>
-        )
-      })}
-    </ul>
-  )
-  return (
-    <nav aria-label="Docs pages" className="min-w-0">
-      {tree.length > 0 ? renderNodes(tree) : null}
-      {groups.length > 0 ? (
-        <DocsUnitNav groups={groups} base={base} activeId={activeId} />
-      ) : null}
-    </nav>
-  )
-}
-
-function hasActive(
-  page: DocsNavPage,
-  activeId: string | undefined,
-  pages: readonly DocsNavPage[]
-): boolean {
-  if (!activeId) return false
-  const byId = new Map(pages.map((entry) => [entry.id, entry]))
-  const visited = new Set<string>()
-  let current = byId.get(activeId)?.parentPageId
-  while (current && !visited.has(current)) {
-    if (current === page.id) return true
-    visited.add(current)
-    current = byId.get(current)?.parentPageId
-  }
-  return false
+  return <DocsProjectBlock catalog={result.data} base={base} />
 }
 
 function readerStabilityLine(detail: DocsPageDetail): string | null {
@@ -437,7 +314,13 @@ export async function DocsEntityRelations({
   }
 
   return (
-    <section aria-label="Related concepts" className="mt-8">
+    <section aria-labelledby="docs-related-heading" className="mt-8">
+      <h2
+        id="docs-related-heading"
+        className="text-fg text-[19px] font-semibold tracking-tight"
+      >
+        Related
+      </h2>
       {docs.error ? (
         <ProjectsNotice
           title="Related documentation is unavailable"
@@ -505,28 +388,16 @@ export function DocsToc({
   )
 }
 
-export async function DocsPrevNext({
-  orgId,
-  projectId,
+export function DocsPrevNext({
+  menu,
   base,
   currentId,
 }: {
-  orgId: string
-  projectId: string
+  menu: DocsSetMenu
   base: string
   currentId: string
 }) {
-  const [result, hidden] = await Promise.all([
-    projects.docs.pages(orgId, projectId),
-    loadHiddenDocsPageIds(orgId, projectId),
-  ])
-  if (result.error || result.data.length === 0) return null
-  const { prev, next } = docsPrevNext(
-    result.data.filter(
-      (page) => page.key !== 'docs-home' && !hidden.has(page.id)
-    ),
-    currentId
-  )
+  const { prev, next } = setMenuPrevNext(menu, currentId)
   if (!prev && !next) return null
   return (
     <nav
@@ -535,7 +406,7 @@ export async function DocsPrevNext({
     >
       {prev ? (
         <Link
-          href={docsPageHref(base, prev.key)}
+          href={docsMenuItemHref(base, prev)}
           className="text-fg-muted hover:text-fg text-small"
         >
           <span aria-hidden="true">← </span>Previous
@@ -553,7 +424,7 @@ export async function DocsPrevNext({
       )}
       {next ? (
         <Link
-          href={docsPageHref(base, next.key)}
+          href={docsMenuItemHref(base, next)}
           className="text-fg-muted hover:text-fg text-small text-right"
         >
           Next<span aria-hidden="true"> →</span>

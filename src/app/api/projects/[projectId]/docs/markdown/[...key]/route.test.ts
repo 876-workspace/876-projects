@@ -22,6 +22,7 @@ function detail(page: Record<string, unknown>) {
   return {
     data: {
       object: 'projects.docs-page-detail',
+      placement: null,
       page: {
         id: 'p1',
         projectId: 'prj_1',

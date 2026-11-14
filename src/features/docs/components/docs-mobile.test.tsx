@@ -55,7 +55,13 @@ function makeDetail(sections: DocsSection[]): DocsPageDetail {
     createdAt: 1,
     updatedAt: 1,
   }
-  return { object: 'projects.docs-page-detail', page, sections, parents: [] }
+  return {
+    object: 'projects.docs-page-detail',
+    placement: null,
+    page,
+    sections,
+    parents: [],
+  }
 }
 
 describe('DocsMobileSections', () => {

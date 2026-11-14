@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   pageByKey: vi.fn(),
+  catalog: vi.fn(),
+  setMenu: vi.fn(),
   canAccess: vi.fn(),
+  relations: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ notFound: vi.fn() }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
@@ -14,7 +17,13 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 }))
 vi.mock('@/lib/auth/access-context', () => ({ canAccess: mocks.canAccess }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { docs: { pageByKey: mocks.pageByKey } },
+  projects: {
+    docs: {
+      pageByKey: mocks.pageByKey,
+      catalog: mocks.catalog,
+      setMenu: mocks.setMenu,
+    },
+  },
 }))
 vi.mock('../../_components/project-breadcrumb.js', () => ({
   ProjectBreadcrumb: () => null,
@@ -37,12 +46,20 @@ vi.mock('@/features/docs/components/docs-data', async (importActual) => ({
   ...(await importActual<
     typeof import('@/features/docs/components/docs-data')
   >()),
-  DocsNavData: () => <nav aria-label="Docs pages" />,
-  DocsPrevNext: () => null,
-  DocsEntityRelations: () => null,
+  DocsEntityRelations: (props: { entityId: string }) => {
+    mocks.relations(props)
+    return null
+  },
 }))
 
 const { default: Page } = await import('./page')
+
+import {
+  catalogFixture,
+  guidesSet,
+  menuFixture,
+  placementFixture,
+} from '@/features/docs/docs-catalog-fixtures'
 
 function section(title: string, bodyMarkdown: string, provenance?: unknown) {
   const key = title.toLowerCase().replace(/[^a-z0-9]+/g, '-')
@@ -60,15 +77,16 @@ function section(title: string, bodyMarkdown: string, provenance?: unknown) {
 function detail(page: Record<string, unknown> = {}) {
   return {
     object: 'projects.docs-page-detail',
+    placement: placementFixture(),
     publication: {
       boundary: 'run-completion',
       revision: null,
       evidence: { boundary: 'run-completion', runId: 'run_1' },
     },
     page: {
-      id: 'pg_1',
+      id: 'pg_issues',
       projectId: 'prj_1',
-      key: 'billing/guide',
+      key: 'projects-api/issues',
       title: 'Billing guide',
       summary: null,
       entityId: 'ent_1',
@@ -94,7 +112,7 @@ async function renderPage() {
     await Page({
       params: Promise.resolve({
         projectId: 'prj_1',
-        key: ['billing', 'guide'],
+        key: ['projects-api', 'issues'],
       }),
     })
   )
@@ -102,6 +120,8 @@ async function renderPage() {
 
 beforeEach(() => {
   mocks.canAccess.mockReturnValue(true)
+  mocks.catalog.mockResolvedValue({ data: catalogFixture(), error: null })
+  mocks.setMenu.mockResolvedValue({ data: menuFixture(), error: null })
 })
 afterEach(() => {
   cleanup()
@@ -185,5 +205,152 @@ describe('Docs page route', () => {
       'Copy as Markdown',
     ])
       expect(screen.queryByText(text)).toBeNull()
+  })
+
+  it('shows the four-part breadcrumb, the set tab as current and the menu item as current', async () => {
+    mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
+    await renderPage()
+    expect(mocks.setMenu).toHaveBeenCalledWith(
+      'org_1',
+      'prj_1',
+      'api-reference',
+      { product: 'projects-api' }
+    )
+    const crumbs = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' })
+    ).getAllByRole('listitem')
+    expect(crumbs.map((item) => item.textContent?.replace('▸', ''))).toEqual([
+      'Docs',
+      'PROJ',
+      'Projects API',
+      'API reference',
+    ])
+    const tabs = screen.getByRole('navigation', { name: 'Doc sets' })
+    expect(
+      within(tabs).getByRole('link', { name: 'API reference' })
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(tabs).getByRole('link', { name: 'Overview' })
+    ).not.toHaveAttribute('aria-current')
+    const menus = screen.getAllByRole('navigation', {
+      name: 'API reference pages',
+    })
+    for (const menu of menus)
+      expect(
+        within(menu).getByRole('link', { name: 'The Issue object' })
+      ).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('follows the set menu for previous and next', async () => {
+    mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
+    await renderPage()
+    const nav = screen.getByRole('navigation', {
+      name: 'Previous and next page',
+    })
+    expect(within(nav).getByRole('link', { name: /Next/ })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/docs/projects-api/goals'
+    )
+    expect(within(nav).queryByRole('link', { name: /Previous/ })).toBeNull()
+  })
+
+  it("shows a three-part breadcrumb and the Project's set tabs for a Project page", async () => {
+    mocks.pageByKey.mockResolvedValue({
+      data: {
+        ...detail({ key: 'self-hosting', id: 'pg_self' }),
+        placement: placementFixture({
+          product: null,
+          set: { key: 'guides', label: 'Guides', reference: false },
+        }),
+      },
+      error: null,
+    })
+    mocks.catalog.mockResolvedValue({
+      data: catalogFixture({ products: [], projectSets: [guidesSet] }),
+      error: null,
+    })
+    mocks.setMenu.mockResolvedValue({
+      data: menuFixture({
+        product: null,
+        set: { key: 'guides', label: 'Guides', reference: false },
+        groups: [
+          {
+            key: 'general',
+            title: 'General',
+            items: [
+              {
+                pageId: 'pg_self',
+                pageKey: 'self-hosting',
+                title: 'Self-hosting',
+                summary: null,
+                anchor: null,
+                operation: null,
+                method: null,
+                depth: 0,
+              },
+            ],
+          },
+        ],
+      }),
+      error: null,
+    })
+    render(
+      await Page({
+        params: Promise.resolve({ projectId: 'prj_1', key: ['self-hosting'] }),
+      })
+    )
+    expect(mocks.setMenu).toHaveBeenCalledWith('org_1', 'prj_1', 'guides', {})
+    const crumbs = within(
+      screen.getByRole('navigation', { name: 'Breadcrumb' })
+    ).getAllByRole('listitem')
+    expect(crumbs.map((item) => item.textContent?.replace('▸', ''))).toEqual([
+      'Docs',
+      'PROJ',
+      'Guides',
+    ])
+    const tabs = screen.getByRole('navigation', { name: 'Doc sets' })
+    expect(within(tabs).getAllByRole('link')).toHaveLength(1)
+    expect(within(tabs).getByRole('link', { name: 'Guides' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+  })
+
+  it('keeps its own menu and asks for related entities when the page relates to another product', async () => {
+    mocks.pageByKey.mockResolvedValue({
+      data: detail({ entityId: 'ent_web' }),
+      error: null,
+    })
+    await renderPage()
+    expect(mocks.relations).toHaveBeenCalledWith(
+      expect.objectContaining({ entityId: 'ent_web' })
+    )
+    const [menu] = screen.getAllByRole('navigation', {
+      name: 'API reference pages',
+    })
+    expect(
+      within(menu!)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+    ).toEqual([
+      '/projects/prj_1/docs/projects-api/issues',
+      '/projects/prj_1/docs/projects-api/issues#issues-create',
+      '/projects/prj_1/docs/projects-api/goals',
+    ])
+  })
+
+  it('renders without tabs or menu for a page readers cannot place', async () => {
+    mocks.pageByKey.mockResolvedValue({
+      data: { ...detail(), placement: null },
+      error: null,
+    })
+    await renderPage()
+    expect(mocks.setMenu).not.toHaveBeenCalled()
+    expect(screen.queryByRole('navigation', { name: 'Doc sets' })).toBeNull()
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Breadcrumb' })
+      ).getAllByRole('listitem')
+    ).toHaveLength(2)
   })
 })

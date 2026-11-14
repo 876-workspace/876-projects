@@ -1,63 +1,101 @@
 import { cache } from 'react'
+import type {
+  DocsCatalog,
+  DocsSetKey,
+  DocsSetMenu,
+} from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
 
-import { isDocsPageHidden } from './docs-page-view.js'
-import {
-  unitMetaFromPage,
-  type DocsNavEntity,
-  type DocsUnitMeta,
-} from './docs-units.js'
+import { menuPageIds } from './docs-catalog.js'
 
-/** Software-map entities with parent links; empty when unavailable. */
-export const loadDocsNavEntities = cache(
-  async (orgId: string, projectId: string): Promise<DocsNavEntity[]> => {
-    const result = await projects.software.list(orgId, projectId, {
-      limit: 100,
-    })
-    if (result.error || !result.data) return []
-    return result.data.data.map((entity) => ({
-      id: entity.id,
-      name: entity.name,
-      kind: entity.kind,
-      parentEntityId: entity.parentEntityId,
-    }))
+/** The Project's catalog of products and doc sets (one read per request). */
+export const loadDocsCatalog = cache(async (orgId: string, projectId: string) =>
+  projects.docs.catalog(orgId, projectId)
+)
+
+/** The menu of one doc set; `productKey` null is the Project's own set. */
+export const loadDocsSetMenu = cache(
+  async (
+    orgId: string,
+    projectId: string,
+    setKey: DocsSetKey,
+    productKey: string | null
+  ) =>
+    projects.docs.setMenu(
+      orgId,
+      projectId,
+      setKey,
+      productKey === null ? {} : { product: productKey }
+    )
+)
+
+export type DocsMenus = { catalog: DocsCatalog; menus: DocsSetMenu[] }
+
+const MENU_BATCH = 8
+
+/**
+ * Every doc set menu of a Project. Every page a reader can see is exactly one
+ * item in exactly one of them, so the union is the reader's page list. Null
+ * when the catalog cannot be read; a menu that cannot be read is skipped.
+ */
+export const loadAllDocsMenus = cache(
+  async (orgId: string, projectId: string): Promise<DocsMenus | null> => {
+    const result = await loadDocsCatalog(orgId, projectId)
+    if (result.error || !result.data) return null
+    const catalog = result.data
+    const targets: Array<{ setKey: DocsSetKey; productKey: string | null }> = [
+      ...catalog.projectSets.map((set) => ({
+        setKey: set.key,
+        productKey: null,
+      })),
+      ...catalog.products.flatMap((product) =>
+        product.sets.map((set) => ({
+          setKey: set.key,
+          productKey: product.key,
+        }))
+      ),
+    ]
+    const menus: DocsSetMenu[] = []
+    for (let index = 0; index < targets.length; index += MENU_BATCH) {
+      const results = await Promise.all(
+        targets
+          .slice(index, index + MENU_BATCH)
+          .map((target) =>
+            loadDocsSetMenu(orgId, projectId, target.setKey, target.productKey)
+          )
+      )
+      for (const menu of results)
+        if (!menu.error && menu.data) menus.push(menu.data)
+    }
+    return { catalog, menus }
   }
 )
 
-const DETAIL_BATCH = 8
-
 /**
- * Ids of pages a reader never sees: stubs, pages without a published
- * revision, and pages whose reader view is empty. Only documentation units
- * are opened, because the page list does not carry their content; hand-written
- * pages stay listed. A page that cannot be read is not hidden.
+ * Ids of pages a reader never sees: those that are in no doc set menu (stubs,
+ * pages without a published revision). A page whose rendered view is empty
+ * stays listed and shows the empty state when opened. When the catalog cannot
+ * be read nothing is hidden.
  */
 export const loadHiddenDocsPageIds = cache(
   async (orgId: string, projectId: string): Promise<Set<string>> => {
-    const result = await projects.docs.pages(orgId, projectId)
+    const [pages, all] = await Promise.all([
+      projects.docs.pages(orgId, projectId),
+      loadAllDocsMenus(orgId, projectId),
+    ])
     const hidden = new Set<string>()
-    if (result.error || !result.data) return hidden
-    const toOpen: Array<{ id: string; key: string; unit: DocsUnitMeta }> = []
-    for (const page of result.data) {
-      const unit = unitMetaFromPage(page)
-      if (!unit) continue
-      if (unit.status === 'stub') hidden.add(page.id)
-      else toOpen.push({ id: page.id, key: page.key, unit })
-    }
-    for (let index = 0; index < toOpen.length; index += DETAIL_BATCH) {
-      await Promise.all(
-        toOpen.slice(index, index + DETAIL_BATCH).map(async (entry) => {
-          const detail = await projects.docs.pageByKey(
-            orgId,
-            projectId,
-            entry.key
-          )
-          if (!detail.error && isDocsPageHidden(detail.data, entry.unit))
-            hidden.add(entry.id)
-        })
-      )
-    }
+    if (pages.error || !pages.data || !all) return hidden
+    const visible = menuPageIds(all.menus)
+    const overviewKeys = new Set<string>(
+      [
+        all.catalog.projectOverviewPageKey,
+        ...all.catalog.products.map((product) => product.overviewPageKey),
+      ].filter((key): key is string => key !== null)
+    )
+    for (const page of pages.data)
+      if (!visible.has(page.id) && !overviewKeys.has(page.key))
+        hidden.add(page.id)
     return hidden
   }
 )

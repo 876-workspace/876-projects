@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectDocsReadinessData } from '@876/projects/project-reads'
@@ -107,16 +107,43 @@ describe('ProjectDocsReadiness coverage tabs', () => {
     )
   })
 
-  it('shows plain columns, a kind label and no internal keys', () => {
+  it('shows plain columns, the product and doc set, and no internal keys', () => {
     const { container } = render(
-      <ProjectDocsReadiness projectId="prj_1" data={data(false)} />
+      <ProjectDocsReadiness
+        projectId="prj_1"
+        data={data(false)}
+        placements={{
+          'billing/api': { product: 'Projects API', set: 'API reference' },
+        }}
+      />
     )
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent)
-    ).toEqual(['Page', 'Kind', 'State', 'Changed by', 'Updated'])
-    expect(screen.getByText('API endpoint')).toBeInTheDocument()
+    ).toEqual(['Page', 'Product', 'Doc set', 'State', 'Changed by', 'Updated'])
+    expect(screen.getByText('Projects API')).toBeInTheDocument()
+    expect(screen.getByText('API reference')).toBeInTheDocument()
+    expect(screen.queryByText('Kind')).toBeNull()
     expect(container.textContent).not.toMatch(/unit-|billing\/api|draft/)
     expect(container.querySelector('caption')).toBeNull()
+  })
+
+  it("shows the Project's name as the product of a Project page", () => {
+    render(
+      <ProjectDocsReadiness
+        projectId="prj_1"
+        data={data(false)}
+        placements={{ 'billing/api': { product: 'PROJ', set: 'Guides' } }}
+      />
+    )
+    const row = screen.getByRole('link', { name: 'Billing API' }).closest('tr')!
+    expect(row).toHaveTextContent('PROJ')
+    expect(row).toHaveTextContent('Guides')
+  })
+
+  it('shows dashes when a page has no placement', () => {
+    render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
+    const row = screen.getByRole('link', { name: 'Billing API' }).closest('tr')!
+    expect(within(row).getAllByText('—').length).toBeGreaterThanOrEqual(2)
   })
 
   it('never lists the page entity under Changed by', () => {
@@ -136,7 +163,15 @@ describe('ProjectDocsReadiness coverage tabs', () => {
       run: null,
       report: null,
     }
-    render(<ProjectDocsReadiness projectId="prj_1" data={empty} />)
+    render(
+      <ProjectDocsReadiness
+        projectId="prj_1"
+        data={empty}
+        placements={{
+          'billing/api': { product: 'Projects API', set: 'API reference' },
+        }}
+      />
+    )
     expect(screen.getByText('—')).toBeInTheDocument()
   })
 

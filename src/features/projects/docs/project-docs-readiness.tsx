@@ -7,7 +7,6 @@ import {
   DOCS_READINESS_STATES,
   type DocsReadinessState,
 } from '@876/projects/docs-readiness'
-import { DOCS_KIND_LABELS } from '@876/projects/docs-vocabulary'
 import type {
   ProjectDocReadinessRow,
   ProjectDocsReadinessData,
@@ -22,12 +21,19 @@ import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
 import type { TraceLinkItem } from '@/features/projects/traces/traces-to-section'
-import { isDocsUnitKind } from '@/features/docs/docs-units'
 import { runLabel } from '@/features/delivery/lib/run-label'
+
+/** Where a page sits, by page key: its product (or the Project's name) and doc set. */
+export type ProjectDocsPlacements = Record<
+  string,
+  { product: string; set: string }
+>
 
 export type ProjectDocsReadinessProps = {
   projectId: string
   data: ProjectDocsReadinessData
+  /** From the Docs catalog; pages with no entry show a dash. */
+  placements?: ProjectDocsPlacements
 }
 
 type ReadinessTabKey = 'all' | DocsReadinessState
@@ -109,14 +115,10 @@ export function buildDocTraceItems(
   return items
 }
 
-function kindLabel(row: ProjectDocReadinessRow): string {
-  if (row.kind === 'obligation') return 'Obligation'
-  return isDocsUnitKind(row.unitKind) ? DOCS_KIND_LABELS[row.unitKind] : '—'
-}
-
 export function ProjectDocsReadiness({
   projectId,
   data,
+  placements = {},
 }: ProjectDocsReadinessProps) {
   const [activeTab, setActiveTab] = useState<ReadinessTabKey>('all')
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
@@ -161,17 +163,21 @@ export function ProjectDocsReadiness({
         <ProjectsTable
           columns={[
             { key: 'page', header: 'Page' },
-            { key: 'kind', header: 'Kind' },
+            { key: 'product', header: 'Product' },
+            { key: 'doc-set', header: 'Doc set' },
             { key: 'state', header: 'State' },
             { key: 'changed-by', header: 'Changed by' },
             { key: 'updated', header: 'Updated' },
           ]}
         >
           {displayedRows.length === 0 ? (
-            <ProjectsTableEmpty colSpan={5} title="Nothing is in this state." />
+            <ProjectsTableEmpty colSpan={6} title="Nothing is in this state." />
           ) : (
             displayedRows.map((row) => {
               const traceItems = buildDocTraceItems(projectId, row)
+              const placement = row.pageKey
+                ? placements[row.pageKey]
+                : undefined
               const pageHref = row.pageKey
                 ? row.readiness === 'awaiting-approval'
                   ? maintainPageHref(base, row.pageKey)
@@ -196,7 +202,12 @@ export function ProjectDocsReadiness({
                       </span>
                     )}
                   </td>
-                  <td className="text-fg-muted text-xs">{kindLabel(row)}</td>
+                  <td className="text-fg-muted text-xs">
+                    {placement?.product ?? '—'}
+                  </td>
+                  <td className="text-fg-muted text-xs">
+                    {placement?.set ?? '—'}
+                  </td>
                   <td>
                     <StatusChip tone={readinessTone(row.readiness)}>
                       {row.readinessLabel}

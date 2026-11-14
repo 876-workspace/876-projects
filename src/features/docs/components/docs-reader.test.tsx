@@ -7,18 +7,14 @@ import type { DocsPageDetail, DocsSection } from '@876/projects/contracts'
 import { docsPageMarkdown } from '../docs-markdown.js'
 import { isDocsPageHidden } from '../docs-page-view.js'
 import { DocsAboutPage } from './docs-about-page.js'
-import {
-  DocsDetail,
-  DocsNavData,
-  DocsSearchResults,
-  DocsToc,
-} from './docs-data.js'
+import { DocsDetail, DocsSearchResults, DocsToc } from './docs-data.js'
 
 const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
   pageByKey: vi.fn(),
   search: vi.fn(),
-  list: vi.fn(),
+  catalog: vi.fn(),
+  setMenu: vi.fn(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
@@ -26,8 +22,9 @@ vi.mock('@/lib/clients/projects', () => ({
       pages: mocks.pages,
       pageByKey: mocks.pageByKey,
       search: mocks.search,
+      catalog: mocks.catalog,
+      setMenu: mocks.setMenu,
     },
-    software: { list: mocks.list },
   },
 }))
 vi.mock('./docs-page-actions.js', () => ({
@@ -35,7 +32,43 @@ vi.mock('./docs-page-actions.js', () => ({
 }))
 
 beforeEach(() => {
-  mocks.list.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.catalog.mockResolvedValue({
+    data: {
+      object: 'projects.docs-catalog',
+      project: { id: 'prj', key: 'PRJ', name: 'Project', description: null },
+      products: [],
+      projectSets: [
+        { key: 'guides', label: 'Guides', pageCount: 2, reference: false },
+      ],
+      projectOverviewPageKey: null,
+    },
+    error: null,
+  })
+  // `stub` is in no menu: only pages a reader can see are menu items.
+  mocks.setMenu.mockResolvedValue({
+    data: {
+      object: 'projects.docs-set',
+      product: null,
+      set: { key: 'guides', label: 'Guides', reference: false },
+      groups: [
+        {
+          key: 'general',
+          title: 'General',
+          items: ['shown', 'empty'].map((id) => ({
+            pageId: id,
+            pageKey: id,
+            title: `Page ${id}`,
+            summary: null,
+            anchor: null,
+            operation: null,
+            method: null,
+            depth: 0,
+          })),
+        },
+      ],
+    },
+    error: null,
+  })
 })
 afterEach(() => {
   cleanup()
@@ -84,6 +117,7 @@ function detailOf(
 ): DocsPageDetail {
   return {
     object: 'projects.docs-page-detail',
+    placement: null,
     approval: {
       awaiting: false,
       since: null,
@@ -325,27 +359,15 @@ describe('hidden pages', () => {
     ).toBe(false)
   })
 
-  it('leaves them out of the menu and search, and groups unknown entities under Other pages', async () => {
+  it('leaves pages that are in no doc set menu out of search', async () => {
     mocks.pages.mockResolvedValue({
       error: null,
       data: [
-        navPage('shown', { entityId: 'gone' }),
+        navPage('shown'),
         navPage('stub', { unitStatus: 'stub' }),
         navPage('empty'),
       ],
     })
-    mocks.pageByKey.mockImplementation(
-      async (_o: string, _p: string, key: string) => ({
-        error: null,
-        data:
-          key === 'shown'
-            ? detailOf([section('Purpose', 'Real text.')], { id: 'shown', key })
-            : detailOf([section('Purpose', 'See fields.')], {
-                id: 'empty',
-                key,
-              }),
-      })
-    )
     mocks.search.mockResolvedValue({
       error: null,
       data: {
@@ -360,27 +382,36 @@ describe('hidden pages', () => {
         })),
       },
     })
-    const base = '/projects/prj/docs'
-    const nav = render(
-      await DocsNavData({ orgId: 'o', projectId: 'prj', base })
-    )
-    expect(nav.getByText('Other pages')).toBeInTheDocument()
-    expect(nav.getByRole('link', { name: 'Page shown' })).toBeInTheDocument()
-    expect(nav.queryByText('Page stub')).toBeNull()
-    expect(nav.queryByText('Page empty')).toBeNull()
-    expect(nav.queryByText(/overview:|\.\//)).toBeNull()
-    cleanup()
     render(
       await DocsSearchResults({
         orgId: 'o',
         projectId: 'prj',
-        base,
+        base: '/projects/prj/docs',
         query: 'p',
       })
     )
     expect(screen.getByRole('link', { name: 'Page shown' })).toBeInTheDocument()
+    // An empty rendered page stays listed; opening it shows the empty state.
+    expect(screen.getByRole('link', { name: 'Page empty' })).toBeInTheDocument()
     expect(screen.queryByText('Page stub')).toBeNull()
-    expect(screen.queryByText('Page empty')).toBeNull()
+  })
+
+  it('reads the catalog once, not one page at a time', async () => {
+    mocks.pages.mockResolvedValue({
+      error: null,
+      data: [navPage('shown'), navPage('empty')],
+    })
+    mocks.search.mockResolvedValue({ error: null, data: { items: [] } })
+    render(
+      await DocsSearchResults({
+        orgId: 'o2',
+        projectId: 'prj2',
+        base: '/projects/prj2/docs',
+        query: 'p',
+      })
+    )
+    expect(mocks.pageByKey).not.toHaveBeenCalled()
+    expect(mocks.catalog).toHaveBeenCalledTimes(1)
   })
 })
 
