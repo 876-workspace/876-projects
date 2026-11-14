@@ -72,3 +72,10 @@ pnpm exec eslint src/features/docs
 ## Report
 
 `plans/progressive-documentation-standard/reports/16c-reference-sets-report.md`.
+
+## Confirmed by the orchestrator (2026-11-14, after 16b at `45424fd6`)
+
+- Files exist: `docs-reference.tsx`, `docs-code-panel.tsx`, `docs-api-explorer.tsx`, `docs-shell.tsx` (has `aside`), and `codeExamplesFromFields` in `docs-units.ts`. Describe what each renders today, in three lines each, at the top of your report (the worker does this reading; the orchestrator reviews it).
+- The generated OpenAPI renderer does **not** emit an `id` per operation: step 3 adds it. The error catalog renders `id={`error-${code}`}` today (`docs-reference.tsx` ~line 363); the set menu anchors use the plain code, so change the id to equal the code (and keep nothing else depending on the `error-` prefix: grep first).
+- Phase 2 is not built: field names are as listed under Context. The trust line (Phase 8b) does not exist yet; skip step 7's trust-line part.
+- 16b merged: the set menu (`docs-set-menu.tsx`) links generated operations to `pageKey#anchor`.
