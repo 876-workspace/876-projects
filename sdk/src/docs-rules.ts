@@ -1,4 +1,8 @@
-import type { DocsProjectType, DocsUnitKind } from './docs-templates.js'
+import type {
+  DocsDepth,
+  DocsProjectType,
+  DocsUnitKind,
+} from './docs-templates.js'
 
 /**
  * Documentation contract: which pages a change requires. Wording here is
@@ -22,6 +26,7 @@ export interface DocsRule {
   id: string
   tier: DocsRequirementTier
   kind: DocsUnitKind
+  minDepth: DocsDepth
   /** Short name shown in lists. */
   label: string
   /** What the agent must publish, served verbatim. */
@@ -58,6 +63,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'sdk-surface',
     tier: 'contract',
     kind: 'sdk-method',
+    minDepth: 'standard',
     label: 'SDK public surface',
     requires:
       'Publish an sdk-resource page for each resource and an sdk-method page for each exported method you added or changed: exact signature, typed parameters, return type, errors and a TypeScript example.',
@@ -73,6 +79,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'ui-kit-component',
     tier: 'contract',
     kind: 'component',
+    minDepth: 'standard',
     label: 'Shared UI component',
     requires:
       'Publish a component page for each exported component you added or changed: import path, props with types and defaults, variants and accessibility.',
@@ -83,6 +90,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'http-route',
     tier: 'contract',
     kind: 'endpoint',
+    minDepth: 'standard',
     label: 'HTTP endpoint',
     requires:
       'Publish an endpoint page for each route you added or changed: method, path, auth, permissions and data scope, parameters, request and response schemas, errors, side effects and an example.',
@@ -97,6 +105,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'data-model',
     tier: 'contract',
     kind: 'data-model',
+    minDepth: 'standard',
     label: 'Data model',
     requires:
       'Publish a data-model page for each model or table you added or changed: fields with types and defaults, relations, indexes and constraints.',
@@ -111,6 +120,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'event',
     tier: 'contract',
     kind: 'event',
+    minDepth: 'standard',
     label: 'Event or webhook',
     requires:
       'Publish an event page for each event or webhook you added or changed: payload schema, producer, consumers, delivery and ordering guarantees, and an example.',
@@ -120,6 +130,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'statistics',
     tier: 'behaviour',
     kind: 'metric',
+    minDepth: 'standard',
     label: 'Metric or analytics report',
     requires:
       'Refresh the generated metric and analytics-report pages with docs_collect_reference (generator statistics), or record a specific no-impact reason.',
@@ -132,6 +143,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'cli-command',
     tier: 'contract',
     kind: 'cli-command',
+    minDepth: 'standard',
     label: 'CLI command',
     requires:
       'Publish a cli-command page for each command you added or changed: usage, arguments, flags with defaults and environment variables, and exit codes.',
@@ -139,20 +151,34 @@ export const DOCS_RULES: readonly DocsRule[] = [
     containerTypes: ['cli'],
   },
   {
+    id: 'permissions',
+    tier: 'behaviour',
+    kind: 'permissions',
+    minDepth: 'extensive',
+    label: 'Permissions',
+    requires:
+      'Publish or update the permissions page for what this code protects: the roles, each permission and what it allows, which records each role can reach, and every place a permission is checked.',
+    paths: [
+      /(?:^|\/|[-_.])(?:permissions?|roles?|access|authoriz\w*|guards?)(?:[-_.][^/]*)?\.[cm]?[jt]sx?$/,
+    ],
+  },
+  {
     id: 'business-rule',
     tier: 'behaviour',
     kind: 'business-rule',
+    minDepth: 'standard',
     label: 'Business rule',
     requires:
       'Publish or update a business-rule page for each rule this code applies: the rule in one sentence, its status (specified, observed or undefined), inputs, formula, edge cases, where it is enforced, and open questions.',
     paths: [
-      /(?:^|\/|[-_.])(?:pricing|prices?|fees?|late-?fees?|tax(?:es)?|discounts?|coupons?|proration|refunds?|dunning|polic(?:y|ies)|rules?|entitlements?|permissions?|quotas?|limits?|billing-?rules?)(?:[-_.][^/]*)?\.[cm]?[jt]sx?$/,
+      /(?:^|\/|[-_.])(?:pricing|prices?|fees?|late-?fees?|tax(?:es)?|discounts?|coupons?|proration|refunds?|dunning|polic(?:y|ies)|rules?|entitlements?|quotas?|limits?|billing-?rules?)(?:[-_.][^/]*)?\.[cm]?[jt]sx?$/,
     ],
   },
   {
     id: 'job',
     tier: 'behaviour',
     kind: 'job',
+    minDepth: 'standard',
     label: 'Background job',
     requires:
       'Publish or update a job page: trigger or schedule, inputs and outputs, retries, idempotency and recovery.',
@@ -162,6 +188,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'integration',
     tier: 'behaviour',
     kind: 'integration',
+    minDepth: 'standard',
     label: 'Integration',
     requires:
       'Publish or update an integration page: provider, direction, operations used, credential type and config key (never a value), data shared and failure behaviour.',
@@ -170,9 +197,24 @@ export const DOCS_RULES: readonly DocsRule[] = [
     ],
   },
   {
+    id: 'runbook',
+    tier: 'behaviour',
+    kind: 'runbook',
+    minDepth: 'extensive',
+    label: 'Runbook',
+    requires:
+      'Publish or update the runbook of the service this deploys: how a change reaches production, how to roll back, how to tell it is healthy and what it depends on.',
+    paths: [
+      /(?:^|\/)(?:netlify\.toml|vercel\.(?:json|ts)|render\.ya?ml|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml)$/,
+      /(?:^|\/)\.github\/workflows\/.+\.ya?ml$/,
+      /(?:^|\/)deploy\//,
+    ],
+  },
+  {
     id: 'config',
     tier: 'behaviour',
     kind: 'config',
+    minDepth: 'standard',
     label: 'Configuration',
     requires:
       'Update the config page: every key with type, default, whether it is required or secret, and its scope. Never include values.',
@@ -185,15 +227,30 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'error',
     tier: 'behaviour',
     kind: 'error',
+    minDepth: 'standard',
     label: 'Error codes',
     requires:
       'Update the error page for each code you added or changed: meaning, status, causes, resolution and whether it is retryable.',
     paths: [/(?:^|\/)errors?(?:\/|\.[cm]?[jt]s$)/],
   },
   {
+    id: 'ui-surface',
+    tier: 'behaviour',
+    kind: 'ui-surface',
+    minDepth: 'extensive',
+    label: 'Screen',
+    requires:
+      'Publish or update a ui-surface page for each screen you added or changed: what it is for, where it is, who sees it, its parts, what each control does and what it shows when empty, loading or failed.',
+    paths: [
+      /(?:^|\/)app\/(?:.*\/)?page\.[jt]sx?$/,
+      /(?:^|\/)(?:screens|views|pages)\/.+\.(?:tsx|jsx|vue|svelte)$/,
+    ],
+  },
+  {
     id: 'component',
     tier: 'informational',
     kind: 'component',
+    minDepth: 'standard',
     label: 'Component',
     requires:
       'Consider a component page when the component is reused or has non-obvious props.',
@@ -203,6 +260,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'module',
     tier: 'informational',
     kind: 'module',
+    minDepth: 'standard',
     label: 'Module',
     requires:
       'Add to the owning feature, subsystem or module page when the change alters what the code is responsible for.',
@@ -215,6 +273,7 @@ export const DOCS_STATE_RULES = {
     id: 'container-overview',
     tier: 'contract',
     kind: 'overview',
+    minDepth: 'basic',
     label: 'New application or package',
     requires:
       'Publish an overview page for this application or package: purpose, who uses it, capabilities, quickstart and boundaries. Use the architecture template as well when it has more than one runtime part.',
@@ -223,9 +282,19 @@ export const DOCS_STATE_RULES = {
     id: 'feature-issue',
     tier: 'behaviour',
     kind: 'feature',
+    minDepth: 'basic',
     label: 'Feature delivered',
     requires:
       'Publish or update the feature page for the capability this Issue delivers: purpose, entry points, behaviour, business rules, dependencies and limits. Add a workflow page when the feature runs a multi-step sequence across components.',
+  },
+  packageQuickstart: {
+    id: 'package-quickstart',
+    tier: 'behaviour',
+    kind: 'quickstart',
+    minDepth: 'extensive',
+    label: 'Quickstart',
+    requires:
+      'Publish a quickstart page for this package: what the reader will have working, what they need first, each step with code that runs as written, and what they see when it worked.',
   },
 } as const satisfies Record<string, Omit<DocsRule, 'paths' | 'containerTypes'>>
 

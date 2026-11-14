@@ -51,6 +51,20 @@ const repoFolder = z
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
+    key: 'docs.depth',
+    group: 'docs',
+    label: 'Documentation depth',
+    description:
+      'How much documentation agents must write when they change code. Basic: what each feature does. Standard: how it works and every interface. Extensive: enough to understand the software without reading its code.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['basic', 'standard', 'extensive']),
+    default: 'standard',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'docs depth',
+    display: words,
+  }),
+  definePreference({
     key: 'docs.approval',
     group: 'docs',
     label: 'Approve documentation before readers see it',

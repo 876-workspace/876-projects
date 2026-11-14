@@ -3,16 +3,58 @@ import { PREFERENCE_CATALOG, modelSelectorSchema } from './catalog.js'
 import { resolvePreference } from './resolver.js'
 
 describe('PREFERENCE_CATALOG', () => {
+  it('defaults docs.depth to standard, enforced and agent-visible', () => {
+    const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.depth')!
+    expect(definition).toMatchObject({
+      default: 'standard',
+      group: 'docs',
+      enforced: true,
+      agentVisible: true,
+      agentLabel: 'docs depth',
+    })
+    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
+    for (const value of ['basic', 'standard', 'extensive'])
+      expect(definition.schema.safeParse(value).success).toBe(true)
+    expect(definition.schema.safeParse('other').success).toBe(false)
+  })
   it('keeps Docs approval off by default and honors an organization lock', () => {
-    const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.approval')!
-    expect(definition).toMatchObject({ default: 'off', group: 'docs', enforced: true, agentVisible: true, agentLabel: 'docs approval' })
+    const definition = PREFERENCE_CATALOG.find(
+      (d) => d.key === 'docs.approval'
+    )!
+    expect(definition).toMatchObject({
+      default: 'off',
+      group: 'docs',
+      enforced: true,
+      agentVisible: true,
+      agentLabel: 'docs approval',
+    })
     expect(definition.scopes).toEqual(['organization', 'team', 'project'])
     expect(definition.schema.safeParse('on').success).toBe(true)
     expect(definition.schema.safeParse(true).success).toBe(false)
-    expect(resolvePreference(definition, [
-      { key: definition.key, scopeType: 'organization', scopeId: 'org', value: 'on', locked: true, revision: 1 },
-      { key: definition.key, scopeType: 'project', scopeId: 'project', value: 'off', locked: false, revision: 1 },
-    ], { organizationId: 'org', projectId: 'project', teamIds: [] })).toMatchObject({ value: 'on' })
+    expect(
+      resolvePreference(
+        definition,
+        [
+          {
+            key: definition.key,
+            scopeType: 'organization',
+            scopeId: 'org',
+            value: 'on',
+            locked: true,
+            revision: 1,
+          },
+          {
+            key: definition.key,
+            scopeType: 'project',
+            scopeId: 'project',
+            value: 'off',
+            locked: false,
+            revision: 1,
+          },
+        ],
+        { organizationId: 'org', projectId: 'project', teamIds: [] }
+      )
+    ).toMatchObject({ value: 'on' })
   })
   it('keeps completeness checking opt-in at organization, team and project scopes', () => {
     const definition = PREFERENCE_CATALOG.find(
@@ -64,6 +106,7 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('keys equal the exact ordered list', () => {
     const expected = [
+      'docs.depth',
       'docs.approval',
       'planning.completenessCheck',
       'planning.repoStorage',
