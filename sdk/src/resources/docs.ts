@@ -23,6 +23,8 @@ import {
   docsPublishInputSchema,
   docsWhySchema,
   docsChangesSchema,
+  docsUndecidedSchema,
+  docsProposedDecisionSchema,
   docsGapsResponseSchema,
   type DocsPublishInput,
 } from '../types/docs-progressive.js'
@@ -115,6 +117,43 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsChangesSchema
+      )
+    },
+    undecided(
+      organizationId: string,
+      projectRef: string,
+      query: { limit?: number; startingAfter?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      if (query.startingAfter !== undefined)
+        params.set('startingAfter', query.startingAfter)
+      const suffix = params.size ? `?${params}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectRef)}/undecided${suffix}`,
+          signal: options.signal,
+        },
+        docsUndecidedSchema
+      )
+    },
+    proposeDecision(
+      organizationId: string,
+      projectRef: string,
+      itemId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectRef)}/undecided/${encodeURIComponent(itemId)}/propose`,
+          signal: options.signal,
+        },
+        docsProposedDecisionSchema
       )
     },
     why(

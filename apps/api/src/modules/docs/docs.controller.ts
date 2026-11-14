@@ -12,6 +12,11 @@ import { z } from 'zod'
 import { requestModules } from '../../http/module-access.js'
 import { why as readWhy } from './docs.why.js'
 import { changes as readChanges } from './docs.changes.js'
+import {
+  undecided as readUndecided,
+  proposeDecision as propose,
+} from './docs.undecided.js'
+import { isAgentCaller } from '../delivery/delivery.decision-approval.js'
 import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
@@ -24,7 +29,10 @@ import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
 import * as revisions from './docs.revisions.js'
-import { getSessionPrincipal } from '../../http/session-auth.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import { approvePage } from './docs.approval.js'
 import {
   mergeBodySchema,
@@ -141,6 +149,49 @@ export async function changes(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await readChanges(params.organizationId, params.projectId, query)
+  )
+}
+
+export async function undecided(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = z
+    .strictObject({
+      limit: z.coerce.number().int().min(1).max(50).optional(),
+      startingAfter: z.string().trim().min(1).optional(),
+    })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await readUndecided(params.organizationId, params.projectId, query)
+  )
+}
+
+export async function proposeDecision(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ itemId: z.string().trim().min(1) })
+    .parse(req.params)
+  const result = await propose(
+    params.organizationId,
+    params.projectId,
+    params.itemId,
+    {
+      agentCaller: isAgentCaller((name) => req.header(name), res.locals),
+      actorUserId:
+        getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null,
+    }
+  )
+  if (result.error) return sendProjectsResult(res, result)
+  return sendProjectsResult(
+    res,
+    {
+      data: {
+        object: 'projects.docs-proposed-decision' as const,
+        decisionId: result.data.id,
+        created: result.created,
+      },
+      error: null,
+    },
+    result.created ? 201 : 200
   )
 }
 

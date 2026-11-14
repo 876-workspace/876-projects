@@ -37,6 +37,12 @@ export function createDocsRouter(): Router {
   router.get('/coverage', readDocs, controller.coverage)
   router.get('/why', readDocs, controller.why)
   router.get('/changes', readDocs, controller.changes)
+  router.get('/undecided', readDocs, controller.undecided)
+  router.post(
+    '/undecided/:itemId/propose',
+    [...docsAccess, requireModules('delivery')],
+    controller.proposeDecision
+  )
   router.get('/pages', readDocs, controller.listNav)
   router.get('/catalog', readDocs, controller.catalog)
   router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)

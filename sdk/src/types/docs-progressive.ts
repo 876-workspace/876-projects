@@ -64,6 +64,33 @@ export const docsChangesSchema = z.object({
   hasMore: z.boolean(),
   nextCursor: z.string().nullable(),
 })
+export const undecidedItemSchema = z.object({
+  id: z.string(),
+  source: z.enum(['undefined-rule', 'open-question', 'report-question']),
+  question: z.string(),
+  behaviour: z.string().nullable(),
+  pageKey: z.string().nullable(),
+  pageTitle: z.string().nullable(),
+  entityId: z.string().nullable(),
+  sourcePath: z.string().nullable(),
+  proposedDecisionId: z.string().nullable(),
+  // The Run a proposed Decision attaches to; null means no action is offered.
+  runId: z.string().nullable(),
+})
+export const docsProposedDecisionSchema = z.object({
+  object: z.literal('projects.docs-proposed-decision'),
+  decisionId: z.string(),
+  created: z.boolean(),
+})
+export const docsUndecidedSchema = z.object({
+  object: z.literal('projects.docs-undecided'),
+  items: z.array(undecidedItemSchema),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable(),
+})
+export type UndecidedItem = z.infer<typeof undecidedItemSchema>
+export type DocsProposedDecision = z.infer<typeof docsProposedDecisionSchema>
+export type DocsUndecided = z.infer<typeof docsUndecidedSchema>
 export type DocsChangeEntry = z.infer<typeof docsChangeEntrySchema>
 export type DocsChanges = z.infer<typeof docsChangesSchema>
 
