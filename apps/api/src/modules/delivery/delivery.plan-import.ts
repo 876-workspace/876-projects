@@ -256,11 +256,11 @@ export async function importPlanningFolder(
   projectId: string,
   input: PlanImportInput
 ): Promise<ServiceResult<PlanImportResult>> {
-  const tenantResolution = await tenants.resolveTenant(organizationId)
-  if (tenantResolution.error !== null) {
-    return { data: null, error: tenantResolution.error }
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) {
+    return { data: null, error: getError('projects/tenant-not-found') }
   }
-  const tenantId = tenantResolution.tenant.id
+  const tenantId = tenant.id
   // Every lookup below is scoped to this Project, so it must belong to the organization first.
   if (!(await repository.retrieveProjectInTenant(tenantId, projectId))) {
     return { data: null, error: getError('projects/project-not-found') }

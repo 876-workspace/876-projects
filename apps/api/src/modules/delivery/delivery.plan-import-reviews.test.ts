@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../tenants/index.js', () => ({
-  resolveTenant: async () => ({ tenant: { id: 'ten_1' }, error: null }),
+  resolveTenant: async () => ({ id: 'ten_1' }),
 }))
 vi.mock('../issues/issues.service.js', () => ({
   create: async () => ({ data: { id: 'iss_1' }, error: null }),
@@ -22,6 +22,7 @@ vi.mock('../plans/plans.service.js', () => ({
   create: async () => ({ data: { id: 'plan_1' }, error: null }),
   retrieve: vi.fn(),
   update: vi.fn(),
+  checkPlanningCompleteness: async () => ({ data: [], error: null }),
 }))
 vi.mock('../plans/plan-phases.service.js', () => ({
   createPhase: vi.fn(),
