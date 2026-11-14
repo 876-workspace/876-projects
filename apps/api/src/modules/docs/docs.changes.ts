@@ -1,4 +1,7 @@
-import { docsChangesSchema, type DocsChangeEntry } from '@876/projects/contracts'
+import {
+  docsChangesSchema,
+  type DocsChangeEntry,
+} from '@876/projects/contracts'
 import { extractSections, findTemplate } from '@876/projects/guidance'
 import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
@@ -101,7 +104,10 @@ export async function changes(
       entity.id
     )
   }
-  const limit = Math.max(1, Math.min(query.limit ?? CHANGES_MAX_LIMIT, CHANGES_MAX_LIMIT))
+  const limit = Math.max(
+    1,
+    Math.min(query.limit ?? CHANGES_MAX_LIMIT, CHANGES_MAX_LIMIT)
+  )
   let cursor = parseCursor(query.startingAfter)
   const matched: Awaited<ReturnType<typeof repository.listCompletedRuns>> = []
   let exhausted = false

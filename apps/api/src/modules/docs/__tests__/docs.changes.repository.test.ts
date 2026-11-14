@@ -30,7 +30,12 @@ describe('listCompletedRuns', () => {
   })
 
   it('continues strictly after the cursor', async () => {
-    await listCompletedRuns('tenant', 'project', { completedAt: 7n, id: 'r' }, 5)
+    await listCompletedRuns(
+      'tenant',
+      'project',
+      { completedAt: 7n, id: 'r' },
+      5
+    )
     const args = mocks.findMany.mock.calls[0]![0]
     expect(args.where.completedAt).toEqual({ lte: 7n })
     expect(args.where.NOT).toEqual({ completedAt: 7n, id: { gte: 'r' } })
