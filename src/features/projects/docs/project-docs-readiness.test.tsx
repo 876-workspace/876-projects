@@ -66,6 +66,14 @@ function data(
 }
 
 describe('ProjectDocsReadiness coverage tabs', () => {
+  it('shows the rewriting note beside a flagged readiness state', () => {
+    const fixture = data(false)
+    fixture.rows[0].needsRewriting = true
+    render(<ProjectDocsReadiness projectId="prj_1" data={fixture} />)
+    const cell = screen.getByText('Needs rewriting').closest('td')!
+    expect(within(cell).getByText('Up to date')).toBeInTheDocument()
+  })
+
   it('hides Awaiting approval while approval is off', () => {
     render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
     const names = screen

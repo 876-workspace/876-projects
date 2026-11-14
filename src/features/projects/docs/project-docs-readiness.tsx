@@ -212,6 +212,11 @@ export function ProjectDocsReadiness({
                     <StatusChip tone={readinessTone(row.readiness)}>
                       {row.readinessLabel}
                     </StatusChip>
+                    {row.needsRewriting ? (
+                      <span className="text-fg-muted ml-2 text-xs">
+                        Needs rewriting
+                      </span>
+                    ) : null}
                   </td>
                   <td className="text-xs">
                     {traceItems.length > 0 ? (
