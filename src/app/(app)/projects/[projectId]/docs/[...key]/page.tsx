@@ -39,7 +39,15 @@ import {
   loadDocsCatalog,
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
-import { isDocsPageHidden } from '@/features/docs/docs-page-view'
+import {
+  docsStoredFields,
+  isDocsPageHidden,
+} from '@/features/docs/docs-page-view'
+import {
+  docsFeatureKeys,
+  loadDocsFeatureReferences,
+} from '@/features/docs/docs-feature-data'
+import { DocsFeatureLinksData } from '@/features/docs/components/docs-feature-links'
 import { unitMetaFromPage } from '@/features/docs/docs-units'
 import { DocsPageProvenanceData } from '@/features/projects/docs/project-docs-readiness-data'
 
@@ -89,6 +97,11 @@ export default async function DocsPageDetailPage({
   const archived = detail.page.lifecycle === 'archived'
   const hidden = !archived && isDocsPageHidden(detail, unit)
   const examples = hidden ? [] : docsCodeExamples(detail, unit)
+  const { fields, kind } = docsStoredFields(detail, unit)
+  const featureReferences =
+    !hidden && !archived && kind === 'feature'
+      ? loadDocsFeatureReferences(orgId, projectId, detail)
+      : null
   const placement = detail.placement
   const [catalog, menu] = placement
     ? await Promise.all([
@@ -155,7 +168,27 @@ export default async function DocsPageDetailPage({
         ) : (
           <>
             <DocsMobileSections detail={detail} unit={unit} />
-            <DocsDetail detail={detail} unit={unit} />
+            <DocsDetail
+              detail={detail}
+              unit={unit}
+              linkedFields={
+                featureReferences
+                  ? Object.fromEntries(
+                      (['businessRules', 'dependsOn'] as const).map((name) => [
+                        name,
+                        <Suspense key={name} fallback={null}>
+                          <DocsFeatureLinksData
+                            name={name}
+                            keys={docsFeatureKeys(fields[name])}
+                            base={base}
+                            references={featureReferences}
+                          />
+                        </Suspense>,
+                      ])
+                    )
+                  : undefined
+              }
+            />
           </>
         )}
         {detail.page.entityId && !archived && !hidden ? (

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import type { DocsPageDetail, DocsSetMenu } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
@@ -13,12 +14,21 @@ import {
 import { docsPageHref } from '../docs-tree.js'
 import { loadDocsCatalog, loadHiddenDocsPageIds } from '../docs-unit-data.js'
 import { docsPageMarkdown } from '../docs-markdown.js'
-import { buildDocsPageView, docsPageTocEntries } from '../docs-page-view.js'
+import {
+  buildDocsPageView,
+  docsPageTocEntries,
+  isEmptyDocsValue,
+} from '../docs-page-view.js'
+import {
+  docsFeatureKeys,
+  type DocsFeatureLinkField,
+} from '../docs-feature-data.js'
 import type { DocsCodeExample, DocsUnitMeta } from '../docs-units.js'
 import { DocsCodePanel } from './docs-code-panel.js'
 import { DocsPageActions } from './docs-page-actions.js'
 import { DocsProjectBlock } from './docs-project-block.js'
 import { DocsFields } from './docs-fields.js'
+import { DocsFeatureLinks } from './docs-feature-links.js'
 import { DocsSectionBody } from './docs-section-body.js'
 import { DocsReference } from './docs-reference.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -150,9 +160,11 @@ function DocsTombstone({ detail }: { detail: DocsPageDetail }) {
 export function DocsDetail({
   detail,
   unit,
+  linkedFields = {},
 }: {
   detail: DocsPageDetail
   unit?: DocsUnitMeta | null
+  linkedFields?: Partial<Record<DocsFeatureLinkField, ReactNode>>
 }) {
   if (detail.page.lifecycle === 'archived')
     return <DocsTombstone detail={detail} />
@@ -205,7 +217,8 @@ export function DocsDetail({
             )}
           />
         </div>
-        {detail.page.summary ? (
+        {detail.page.summary &&
+        !view.blocks.some((block) => 'purpose' in block.fields) ? (
           <p className="text-fg-muted text-body mt-2 max-w-[68ch] leading-relaxed">
             {detail.page.summary}
           </p>
@@ -221,11 +234,42 @@ export function DocsDetail({
           >
             <div data-column="centre">
               <DocsSectionHeading id={block.id} title={block.title} />
-              {Object.keys(block.fields).length > 0 ? (
+              {'purpose' in block.fields ? (
+                <p className="text-body mt-3 leading-relaxed">
+                  {String(block.fields.purpose)}
+                </p>
+              ) : null}
+              {kind === 'feature'
+                ? (['businessRules', 'dependsOn'] as const).map((name) =>
+                    !isEmptyDocsValue(block.fields[name]) ? (
+                      <div key={name}>
+                        {linkedFields[name] ?? (
+                          <DocsFeatureLinks
+                            name={name}
+                            keys={docsFeatureKeys(block.fields[name])}
+                            base={base}
+                          />
+                        )}
+                      </div>
+                    ) : null
+                  )
+                : null}
+              {Object.keys(block.fields).some(
+                (name) =>
+                  name !== 'purpose' &&
+                  (kind !== 'feature' ||
+                    (name !== 'businessRules' && name !== 'dependsOn'))
+              ) ? (
                 <DocsFields
                   fields={block.fields}
                   kind={kind}
-                  omit={hasExamples ? EXAMPLE_FIELDS : []}
+                  omit={[
+                    'purpose',
+                    ...(hasExamples ? EXAMPLE_FIELDS : []),
+                    ...(kind === 'feature'
+                      ? ['businessRules', 'dependsOn']
+                      : []),
+                  ]}
                   only={Object.keys(block.fields)}
                   base={base}
                   sectionTitle={block.title}

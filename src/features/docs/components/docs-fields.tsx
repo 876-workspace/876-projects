@@ -272,7 +272,18 @@ function FieldValue({
       for (const row of rows)
         for (const key of Object.keys(row))
           if (!declared.includes(key) && !extra.includes(key)) extra.push(key)
-      return <FieldTable rows={rows} columns={[...declared, ...extra]} />
+      const groups = new Map<unknown, Record<string, unknown>[]>()
+      for (const row of rows) {
+        const group = groups.get(row.type) ?? []
+        group.push(row)
+        groups.set(row.type, group)
+      }
+      return (
+        <FieldTable
+          rows={[...groups.values()].flat()}
+          columns={[...declared, ...extra]}
+        />
+      )
     }
     return (
       <ul className="my-2 list-disc pl-5">
@@ -401,6 +412,10 @@ export function DocsFields({
     delete fields.scopes
   }
   const order = kind ? DOCS_TEMPLATES[kind].fields.map((f) => f.name) : []
+  if (kind === 'feature') {
+    order.splice(order.indexOf('entryPoints'), 1)
+    order.unshift('entryPoints')
+  }
   const names = [
     ...order.filter((name) => name in fields),
     ...Object.keys(fields).filter((name) => !order.includes(name)),
@@ -432,6 +447,7 @@ export function DocsFields({
 
   const scalars = names.filter(
     (name) =>
+      kind !== 'feature' &&
       !handled.has(name) &&
       !isEmpty(fields[name]) &&
       !Array.isArray(fields[name]) &&

@@ -148,20 +148,43 @@ export function buildDocsPageView(
   const blocks: DocsViewBlock[] = []
   if (kind) {
     const template = DOCS_TEMPLATES[kind]
-    const sections =
+    const templateSections =
       kind === 'sdk-resource' && !isEmptyDocsValue(fields.relations)
         ? ['Overview', 'The object', 'Relations', 'Methods']
         : kind === 'data-model' && !isEmptyDocsValue(fields.methods)
           ? ['Fields', 'Relations', 'Methods', 'Indexes', 'Constraints']
           : template.sections
+    const hasPurpose = template.fields.some((field) => field.name === 'purpose')
+    const sections = [
+      ...(hasPurpose ? ['In plain words'] : []),
+      ...templateSections.filter(
+        (title) => !hasPurpose || title !== 'In plain words'
+      ),
+    ].flatMap((title) =>
+      kind === 'feature' && title === 'Rules'
+        ? ['The rules it follows', 'What it is built on']
+        : [title]
+    )
     for (const title of sections) {
       const blockFields: Record<string, unknown> = {}
-      if (kind === 'data-model' && title === 'Fields' && !isEmptyDocsValue(fields.description)) {
+      if (
+        kind === 'data-model' &&
+        title === 'Fields' &&
+        !isEmptyDocsValue(fields.description)
+      ) {
         blockFields.description = fields.description
       }
       for (const field of template.fields) {
         if (rightFields?.has(field.name)) continue
-        if (field.section === title && !isEmptyDocsValue(fields[field.name]))
+        const section =
+          hasPurpose && field.name === 'purpose'
+            ? 'In plain words'
+            : kind === 'feature' && field.name === 'dependsOn'
+              ? 'What it is built on'
+              : kind === 'feature' && field.section === 'Rules'
+                ? 'The rules it follows'
+                : field.section
+        if (section === title && !isEmptyDocsValue(fields[field.name]))
           blockFields[field.name] = fields[field.name]
       }
       if (
@@ -180,7 +203,11 @@ export function buildDocsPageView(
       }
       const match = prose.find(
         (section) =>
-          !used.has(section.id) && titleKey(section.title) === titleKey(title)
+          !used.has(section.id) &&
+          (titleKey(section.title) === titleKey(title) ||
+            (kind === 'feature' &&
+              title === 'The rules it follows' &&
+              section.title === 'Rules'))
       )
       if (match) used.add(match.id)
       const fieldText = Object.values(blockFields).map((value) =>

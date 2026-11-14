@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   setMenu: vi.fn(),
   canAccess: vi.fn(),
   relations: vi.fn(),
+  pages: vi.fn(),
+  featureLinks: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ notFound: vi.fn() }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
@@ -22,6 +24,7 @@ vi.mock('@/lib/clients/projects', () => ({
       pageByKey: mocks.pageByKey,
       catalog: mocks.catalog,
       setMenu: mocks.setMenu,
+      pages: mocks.pages,
     },
   },
 }))
@@ -51,6 +54,18 @@ vi.mock('@/features/docs/components/docs-data', async (importActual) => ({
     return null
   },
 }))
+vi.mock(
+  '@/features/docs/components/docs-feature-links',
+  async (importActual) => ({
+    ...(await importActual<
+      typeof import('@/features/docs/components/docs-feature-links')
+    >()),
+    DocsFeatureLinksData: (props: unknown) => {
+      mocks.featureLinks(props)
+      return null
+    },
+  })
+)
 
 const { default: Page } = await import('./page')
 
@@ -129,6 +144,66 @@ afterEach(() => {
 })
 
 describe('Docs page route', () => {
+  it('streams the published rule references into a feature page without blocking its purpose', async () => {
+    const rule = {
+      ...detail({
+        id: 'rule',
+        key: 'rules/date',
+        title: 'Invoice date',
+        unitKind: 'business-rule',
+        unitKey: 'business-rule:date',
+        unitStatus: 'verified',
+        entityId: null,
+      }),
+      sections: [
+        section(
+          'Structured fields',
+          JSON.stringify({ rule: 'Invoices have a date.', status: 'specified' })
+        ),
+      ].map((entry) => ({ ...entry, key: 'fields' })),
+    }
+    const feature = {
+      ...detail({
+        unitKind: 'feature',
+        unitKey: 'feature:invoices',
+        unitStatus: 'verified',
+      }),
+      sections: [
+        section(
+          'Structured fields',
+          JSON.stringify({
+            purpose: 'Create an invoice.',
+            entryPoints: 'POST /invoices',
+            businessRules: ['business-rule:date'],
+          })
+        ),
+      ].map((entry) => ({ ...entry, key: 'fields' })),
+    }
+    mocks.pageByKey.mockImplementation(async (_org, _project, key) => ({
+      data: key === 'rules/date' ? rule : feature,
+      error: null,
+    }))
+    mocks.pages.mockResolvedValue({ data: [rule.page], error: null })
+    await renderPage()
+    expect(screen.getByText('Create an invoice.')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'The rules it follows' })
+    ).toBeInTheDocument()
+    const props = mocks.featureLinks.mock.calls[0][0]
+    expect(props).toMatchObject({
+      name: 'businessRules',
+      keys: ['business-rule:date'],
+      base: '/projects/prj_1/docs',
+    })
+    expect((await props.references).get('business-rule:date')).toMatchObject({
+      title: 'Invoice date',
+      rule: 'Invoices have a date.',
+      status: 'specified',
+      pageKey: 'rules/date',
+    })
+    expect(mocks.pageByKey).toHaveBeenCalledWith('org_1', 'prj_1', 'rules/date')
+  })
+
   it('keeps sources, the publication label, review state and the Why panel inside the collapsed About block', async () => {
     mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
     await renderPage()
