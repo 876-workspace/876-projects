@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
   validateExecution: vi.fn(),
+  resolveForProject: vi.fn(),
 }))
 
 vi.mock('../delivery.repository.js', () => ({
@@ -26,6 +27,14 @@ vi.mock('../delivery.repository.js', () => ({
   countBriefExecutions: mocks.countBriefExecutions,
   listActiveProjectBriefs: mocks.listActiveProjectBriefs,
   listProjectBriefLineage: mocks.listProjectBriefLineage,
+}))
+
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: mocks.resolveForProject,
+}))
+
+vi.mock('../delivery.brief-snapshot.js', () => ({
+  takeBriefSnapshot: async () => null,
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -90,6 +99,7 @@ describe('Brief composition (05a)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    mocks.resolveForProject.mockResolvedValue([])
     currentRows = new Map()
     mocks.resolveEnabledTenant.mockResolvedValue({
       data: { id: 'ten_1' },
@@ -121,6 +131,47 @@ describe('Brief composition (05a)', () => {
     mocks.listActiveProjectBriefs.mockResolvedValue([])
     mocks.listProjectBriefLineage.mockResolvedValue([])
     mocks.retrieveBriefParentChain.mockResolvedValue([])
+  })
+
+  it('warns on creation and blocks incomplete updates before saving', async () => {
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'warn' },
+    ])
+    const created = await createBrief('org', 'run_1', {
+      key: '01-work',
+      title: 'Work',
+      bodyMarkdown: '## Goal',
+      size: 'small',
+    })
+    expect(created.error).toBeNull()
+    expect(created.data?.missingSections).toContain('Scope')
+    expect(mocks.createBrief).toHaveBeenCalledOnce()
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'block' },
+    ])
+    mocks.retrieveBrief.mockResolvedValue(row('b_1'))
+    const updated = await updateBrief('org', 'b_1', { bodyMarkdown: '## Goal' })
+    expect(updated.error).toMatchObject({
+      code: 'projects/planning-incomplete',
+      httpStatus: 422,
+    })
+    expect(mocks.updateBrief).not.toHaveBeenCalled()
+  })
+
+  it('checks an existing index against Goal and Scope only', async () => {
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'warn' },
+    ])
+    const index = row('index', { bodyMarkdown: '## Goal\n## Scope' })
+    currentRows.set(index.id, index)
+    mocks.retrieveBrief.mockResolvedValue(index)
+    mocks.listBriefsByRun.mockResolvedValue([
+      index,
+      row('child', { parentBriefId: index.id }),
+    ])
+    const result = await updateBrief('org', index.id, { title: 'Index' })
+    expect(result.error).toBeNull()
+    expect(result.data).not.toHaveProperty('missingSections')
   })
 
   // 1. Create with size: 'small', a parent in the same Run and parentSections: ['Contracts']

@@ -63,9 +63,55 @@ import type {
 import { associationTitles } from './plans.repository.js'
 import { exhibitCatalog } from '@876/projects/exhibits'
 import { z } from 'zod'
+import { evaluateDocument, findTemplate } from '@876/projects/guidance'
+import { resolveForProject } from '../preferences/index.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
+
+/** Shared preflight for individual writes and entire folders, before persistence. */
+export async function checkPlanningCompleteness(
+  organizationId: string,
+  projectId: string,
+  documents: () => Promise<
+    readonly {
+      document: string
+      templateKey: string
+      body: string
+      only?: readonly string[]
+    }[]
+  >
+): Promise<ServiceResult<{ document: string; missingSections: string[] }[]>> {
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'planning.completenessCheck',
+  ])
+  const mode =
+    preferences.find(
+      (preference) => preference.key === 'planning.completenessCheck'
+    )?.value ?? 'off'
+  if (mode !== 'warn' && mode !== 'block') return { data: [], error: null }
+  const incomplete = (await documents()).flatMap((document) => {
+    const findings = evaluateDocument(document.templateKey, document.body, {
+      only: document.only,
+    })
+    const sections = findTemplate(document.templateKey)!.sections
+    const missingSections = findings.map(
+      (finding) =>
+        sections.find((section) => section.key === finding.sectionKey)!.heading
+    )
+    return missingSections.length
+      ? [{ document: document.document, missingSections }]
+      : []
+  })
+  if (mode === 'block' && incomplete.length)
+    return {
+      data: null,
+      error: getError('projects/planning-incomplete', {
+        details: { documents: incomplete },
+      }),
+    }
+  return { data: incomplete, error: null }
+}
 
 function timestamp() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -312,7 +358,11 @@ export async function create(
         ? { data: dryRunResult({ data: null, error: pinError }), error: null }
         : { data: null, error: pinError }
   }
-  if (content.data.format === 'markdown' && !body.body && !captureId) {
+  if (
+    content.data.format === 'markdown' &&
+    body.body === undefined &&
+    !captureId
+  ) {
     const error = getError('projects/invalid-request', {
       param: 'body',
       description: 'A Markdown plan requires a body.',
@@ -321,6 +371,18 @@ export async function create(
       ? { data: dryRunResult({ data: null, error }), error: null }
       : { data: null, error }
   }
+  const completeness = await checkPlanningCompleteness(
+    organizationId,
+    resolved.data.projectId,
+    async () => [
+      {
+        document: body.title,
+        templateKey: 'plan',
+        body: content.data.body,
+      },
+    ]
+  )
+  if (completeness.error) return completeness
   const result = await repository.createPlan(
     resolved.data.tenantId,
     resolved.data.projectId,
@@ -366,7 +428,15 @@ export async function create(
       }
     )
   }
-  return retrieved
+  return retrieved.data && completeness.data.length
+    ? {
+        data: {
+          ...retrieved.data,
+          missingSections: completeness.data[0].missingSections,
+        },
+        error: null,
+      }
+    : retrieved
 }
 
 export async function history(
@@ -461,6 +531,18 @@ export async function update(
         ? { data: dryRunResult({ data: null, error: pinError }), error: null }
         : { data: null, error: pinError }
   }
+  const completeness = await checkPlanningCompleteness(
+    organizationId,
+    current.data.projectId,
+    async () => [
+      {
+        document: body.title ?? current.data.title,
+        templateKey: 'plan',
+        body: content ? content.data.body : latest.body,
+      },
+    ]
+  )
+  if (completeness.error) return completeness
   const written = await repository.updatePlan(
     current.data.page.tenantId,
     current.data.projectId,
@@ -532,7 +614,15 @@ export async function update(
       }
     )
   }
-  return retrieved
+  return retrieved.data && completeness.data.length
+    ? {
+        data: {
+          ...retrieved.data,
+          missingSections: completeness.data[0].missingSections,
+        },
+        error: null,
+      }
+    : retrieved
 }
 
 export async function linksUpdate(

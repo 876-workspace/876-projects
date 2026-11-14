@@ -13,6 +13,7 @@ import {
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import type { Config } from './config.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { createClient } from './handlers.test-fixtures.js'
 
 describe('plan_import tool', () => {
   it('has exact description and parameter descriptions from tools.md', () => {
@@ -214,6 +215,30 @@ describe('plan_import tool', () => {
       ].join('\n')
     )
     expect(result.structuredContent.items).toHaveLength(1)
+
+    const warningData = {
+      ...(await mockCreate.mock.results[0].value).data,
+      missingSections: [
+        { document: 'plan.md', missingSections: ['Current evidence'] },
+        { document: 'briefs/01-work.md', missingSections: ['Scope'] },
+      ],
+    }
+    const { client: sdkClient, fetchMock } = createClient()
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ data: warningData, error: null })
+    )
+    mockCreate.mockImplementationOnce(sdkClient.delivery.planImports.create)
+    const warned = await handler({
+      project: 'TEST',
+      files: [{ path: 'plan.md', content: '# My Plan' }],
+    })
+    expect(warned.content[0].text).toContain(
+      'Missing sections in plan.md: Current evidence. Saved. Add them so someone without your context can do the work.\nMissing sections in briefs/01-work.md: Scope. Saved. Add them so someone without your context can do the work.'
+    )
+    expect(warned.structuredContent).toMatchObject({
+      missingSections: warningData.missingSections,
+    })
+    expect(fetchMock).toHaveBeenCalledOnce()
 
     // A different plan in the same project gets its own folder; issue and dryRun pass through.
     await handler({

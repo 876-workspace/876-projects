@@ -5,11 +5,40 @@ import {
   findTemplate,
   renderTemplateBody,
   evaluateReport,
+  evaluateDocument,
   extractSections,
 } from './contracts.js'
 import { reportContract, type BriefKind } from '../brief-kind.js'
 
 describe('contracts', () => {
+  it('checks only required document sections, with the existing heading and synonym rules', () => {
+    const plan = findTemplate('plan')!
+    const body = plan.sections
+      .filter(
+        (section) => section.use === 'required' && section.key !== 'evidence'
+      )
+      .map((section) => `## ${section.heading}`)
+      .join('\n')
+    expect(evaluateDocument('plan', body)).toEqual([
+      {
+        code: 'missing-required',
+        sectionKey: 'evidence',
+        text: 'Missing: Current evidence.',
+      },
+    ])
+    expect(
+      evaluateDocument('plan', `${body}\n## **CURRENT STATE:** (from code)`)
+    ).toEqual([])
+    expect(
+      evaluateDocument('plan', `${body}\n\`\`\`md\n## Evidence\n\`\`\``)
+    ).toHaveLength(1)
+    expect(
+      evaluateDocument('brief', '## Goal\n## Scope', {
+        only: ['goal', 'scope'],
+      })
+    ).toEqual([])
+    expect(evaluateDocument('plan', '', { only: ['architecture'] })).toEqual([])
+  })
   it('template keys are unique, and every template has at least one required section', () => {
     const keys = DOCUMENT_TEMPLATES.map((t) => t.key)
     expect(new Set(keys).size).toBe(keys.length)

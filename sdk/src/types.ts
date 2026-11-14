@@ -4664,6 +4664,7 @@ export const briefSchema = z.object({
   updatedAt: z.number(),
   /** Advisory scope overlaps; only returned by create and update. */
   warnings: z.array(briefScopeOverlapSchema).optional(),
+  missingSections: z.array(z.string()).optional(),
 })
 export type Brief = z.infer<typeof briefSchema>
 export const briefListSchema = createListSchema(briefSchema)
@@ -6006,6 +6007,14 @@ export const planImportResultSchema = z.object({
     notUploaded: z.array(z.object({ path: z.string(), reason: z.string() })),
   }),
   skippedTools: z.number(),
+  missingSections: z
+    .array(
+      z.object({
+        document: z.string(),
+        missingSections: z.array(z.string()),
+      })
+    )
+    .optional(),
 })
 export type PlanImportResult = z.infer<typeof planImportResultSchema>
 

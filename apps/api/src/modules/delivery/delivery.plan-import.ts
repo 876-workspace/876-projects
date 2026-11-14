@@ -276,6 +276,24 @@ export async function importPlanningFolder(
     }
   }
 
+  const indexKeys = new Set(
+    parsed.briefs.flatMap((brief) => (brief.parentKey ? [brief.parentKey] : []))
+  )
+  const completeness = await plansService.checkPlanningCompleteness(
+    organizationId,
+    projectId,
+    async () => [
+      { document: 'plan.md', templateKey: 'plan', body: parsed.plan.body },
+      ...parsed.briefs.map((brief) => ({
+        document: brief.path,
+        templateKey: brief.size === 'small' ? 'brief-small' : 'brief',
+        body: brief.body,
+        ...(indexKeys.has(brief.key) ? { only: ['goal', 'scope'] } : {}),
+      })),
+    ]
+  )
+  if (completeness.error) return completeness
+
   const items: PlanImportItem[] = []
   const problems = [...parsed.problems]
   const documents: PlanImportResult['documents'] = {
@@ -607,7 +625,8 @@ export async function importPlanningFolder(
             forbiddenPaths: brief.forbiddenPaths,
             kind,
             status: 'ready',
-          }
+          },
+          { isIndex: indexKeys.has(brief.key) }
         )
         if (createBriefRes.error) {
           return { data: null, error: createBriefRes.error }
@@ -669,7 +688,8 @@ export async function importPlanningFolder(
               parentSections: brief.parentSections,
               scopePaths: brief.scopePaths,
               forbiddenPaths: brief.forbiddenPaths,
-            }
+            },
+            { isIndex: indexKeys.has(brief.key) }
           )
           if (updateBriefRes.error) {
             return { data: null, error: updateBriefRes.error }
@@ -1160,6 +1180,9 @@ export async function importPlanningFolder(
       problems,
       documents,
       skippedTools: parsed.skippedTools,
+      ...(completeness.data.length
+        ? { missingSections: completeness.data }
+        : {}),
     },
     error: null,
   }

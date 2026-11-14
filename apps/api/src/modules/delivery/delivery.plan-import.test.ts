@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { importPlanningFolder } from './delivery.plan-import.js'
+import type { PlanDocument } from '../../db/generated/prisma/client.js'
 
 const mocks = vi.hoisted(() => ({
-  documents: new Map<string, any>(),
+  documents: new Map<string, PlanDocument>(),
+  resolveForProject: vi.fn(),
   documentCreate: vi.fn(),
   documentUpdate: vi.fn(),
   resolveTenant: vi.fn(),
@@ -39,7 +41,7 @@ vi.mock('../../db/index.js', () => ({
     $transaction: async (fn: (tx: unknown) => unknown) =>
       fn({
         planDocument: {
-          findFirst: async ({ where }: any) =>
+          findFirst: async ({ where }: { where: { path: string } }) =>
             mocks.documents.get(where.path) ?? null,
           create: mocks.documentCreate,
           update: mocks.documentUpdate,
@@ -71,6 +73,20 @@ vi.mock('../plans/plans.service.js', () => ({
   create: mocks.plansCreate,
   retrieve: mocks.plansRetrieve,
   update: mocks.plansUpdate,
+  checkPlanningCompleteness: async (
+    ...args: Parameters<
+      typeof import('../plans/plans.service.js').checkPlanningCompleteness
+    >
+  ) => {
+    const actual = await vi.importActual<
+      typeof import('../plans/plans.service.js')
+    >('../plans/plans.service.js')
+    return actual.checkPlanningCompleteness(...args)
+  },
+}))
+
+vi.mock('../preferences/index.js', () => ({
+  resolveForProject: mocks.resolveForProject,
 }))
 
 vi.mock('../plans/plan-phases.service.js', () => ({
@@ -129,6 +145,7 @@ describe('delivery.plan-import', () => {
 
   function setDefaults() {
     vi.resetAllMocks()
+    mocks.resolveForProject.mockResolvedValue([])
     mocks.documents.clear()
     mocks.documentCreate.mockImplementation(async ({ data }) => {
       mocks.documents.set(data.path, data)
@@ -138,7 +155,7 @@ describe('delivery.plan-import', () => {
       const existing = [...mocks.documents.values()].find(
         (row) => row.id === where.id
       )
-      Object.assign(existing, data)
+      Object.assign(existing!, data)
       return existing
     })
     mocks.resolveTenant.mockResolvedValue({
@@ -164,6 +181,106 @@ describe('delivery.plan-import', () => {
     mocks.planServiceCreateDependency.mockResolvedValue(ok({ id: 'dep_1' }))
   }
   beforeEach(setDefaults)
+
+  it('saves an incomplete folder under warn and returns its missing sections', async () => {
+    mockFresh()
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'warn' },
+    ])
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: minimalFiles,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      missingSections: expect.arrayContaining([
+        {
+          document: 'plan.md',
+          missingSections: expect.arrayContaining(['Current evidence']),
+        },
+      ]),
+    })
+    expect(mocks.plansCreate).toHaveBeenCalledOnce()
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+      orgId,
+      'run_1',
+      expect.objectContaining({ key: '01-phase-one' }),
+      { isIndex: true }
+    )
+  })
+
+  it('blocks every write and names every incomplete file before importing a folder', async () => {
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'block' },
+    ])
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: [
+        {
+          path: 'plan.md',
+          content:
+            '# Plan\n## Summary\n## Current evidence\n## Decisions\n## Phases\n## Out of scope\n## Resume guide',
+        },
+        { path: 'briefs/01-index.md', content: '# Index\n## Goal\n## Scope' },
+        { path: 'briefs/01a-child.md', content: '# Child\n## Goal' },
+        { path: 'briefs/02-work.md', content: '# Work' },
+      ],
+    })
+    expect(result.error).toMatchObject({
+      code: 'projects/planning-incomplete',
+      httpStatus: 422,
+      details: {
+        documents: [
+          {
+            document: 'briefs/01a-child.md',
+            missingSections: expect.arrayContaining(['Scope']),
+          },
+          {
+            document: 'briefs/02-work.md',
+            missingSections: expect.arrayContaining(['Goal']),
+          },
+        ],
+      },
+    })
+    for (const write of [
+      mocks.plansCreate,
+      mocks.plansUpdate,
+      mocks.issuesCreate,
+      mocks.deliveryCreateRun,
+      mocks.planServiceCreateBrief,
+      mocks.planPhasesCreatePhase,
+      mocks.documentCreate,
+    ])
+      expect(write).not.toHaveBeenCalled()
+  })
+
+  it('returns completeness warnings in a dry run without treating an index as a full brief', async () => {
+    mocks.resolveForProject.mockResolvedValue([
+      { key: 'planning.completenessCheck', value: 'warn' },
+    ])
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      dryRun: true,
+      files: [
+        { path: 'plan.md', content: '# Plan' },
+        { path: 'briefs/01-index.md', content: '# Index\n## Goal\n## Scope' },
+        { path: 'briefs/01a-child.md', content: '# Child\n## Goal' },
+      ],
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      missingSections: [
+        {
+          document: 'plan.md',
+          missingSections: expect.arrayContaining(['Current evidence']),
+        },
+        {
+          document: 'briefs/01a-child.md',
+          missingSections: expect.arrayContaining(['Scope']),
+        },
+      ],
+    })
+  })
 
   const minimalFiles = [
     {
@@ -251,7 +368,7 @@ describe('delivery.plan-import', () => {
       unchanged: 0,
       notUploaded: [],
     })
-    const before = mocks.documents.get('runbook.md').updatedAt
+    const before = mocks.documents.get('runbook.md')!.updatedAt
     const second = await importPlanningFolder(orgId, projectId, {
       folder: 'docs',
       files,
@@ -263,7 +380,7 @@ describe('delivery.plan-import', () => {
       notUploaded: [],
     })
     expect(mocks.documentUpdate).not.toHaveBeenCalled()
-    expect(mocks.documents.get('runbook.md').updatedAt).toBe(before)
+    expect(mocks.documents.get('runbook.md')!.updatedAt).toBe(before)
     const third = await importPlanningFolder(orgId, projectId, {
       folder: 'docs',
       files: [files[0], { ...files[1], content: '# Changed' }],
@@ -480,7 +597,8 @@ describe('delivery.plan-import', () => {
       expect.objectContaining({
         key: '01a-child-task',
         parentBriefId: 'brief_01-phase-one',
-      })
+      }),
+      { isIndex: false }
     )
     expect(mocks.phaseServiceCreateScopedDecision).toHaveBeenCalledWith(
       orgId,
@@ -959,7 +1077,8 @@ describe('delivery.plan-import', () => {
     expect(mocks.planServiceUpdateBrief).toHaveBeenCalledWith(
       orgId,
       'brief_01a-child-task',
-      expect.objectContaining({ size: 'small' })
+      expect.objectContaining({ size: 'small' }),
+      { isIndex: false }
     )
   })
 

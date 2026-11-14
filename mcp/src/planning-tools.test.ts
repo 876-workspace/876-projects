@@ -57,14 +57,14 @@ const mockPlan = {
 }
 
 async function connectedClient() {
-  const { client: operatorClient } = createClient()
+  const { client: operatorClient, fetchMock } = createClient()
   const server = buildProjectsMcpServer(config, operatorClient)
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair()
   await server.connect(serverTransport)
   const client = new Client({ name: 'test-client', version: '1.0.0' })
   await client.connect(clientTransport)
-  return { client, operatorClient }
+  return { client, operatorClient, fetchMock }
 }
 
 function textOf(result: { content: unknown }): string {
@@ -77,6 +77,39 @@ function textOf(result: { content: unknown }): string {
 
 describe('planning tools', () => {
   afterEach(() => vi.unstubAllEnvs())
+
+  it('prints the exact completeness warning on plan create and update', async () => {
+    const { client, fetchMock } = await connectedClient()
+    const plan = {
+      ...mockPlan,
+      missingSections: ['Current evidence', 'Resume guide'],
+    }
+    fetchMock.mockImplementation(async () =>
+      Response.json({ data: plan, error: null })
+    )
+    for (const name of ['plan_create', 'plan_update']) {
+      const result = await client.callTool({
+        name,
+        arguments: {
+          projectId: 'prj_1',
+          ...(name === 'plan_update' ? { planId: 'plan_1' } : {}),
+          input: {
+            title: 'Intent',
+            body: '# Intent',
+            ...(name === 'plan_update' ? { expectedRevisionId: 'drv_9' } : {}),
+          },
+        },
+      })
+      expect(result.isError).toBeFalsy()
+      expect(textOf(result)).toContain(
+        'Missing sections in Intent: Current evidence, Resume guide. Saved. Add them so someone without your context can do the work.'
+      )
+      expect(result.structuredContent).toMatchObject({
+        plan: { missingSections: plan.missingSections },
+      })
+    }
+    await client.close()
+  })
 
   it('describes document reads and their parameters exactly as specified', async () => {
     const { client } = await connectedClient()

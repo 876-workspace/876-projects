@@ -11,6 +11,7 @@ import { hasWriteScope } from './config.js'
 import { requireWriteCapability } from './authorization.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { resolveProjectId } from './handlers.js'
+import { formatCompletenessMessage } from '@876/projects/guidance'
 
 export const PLAN_IMPORT_TOOL_NAME = 'plan_import'
 export const PLAN_IMPORT_DESCRIPTION =
@@ -49,6 +50,7 @@ export const planImportOutputSchema = z.object({
   planId: z.string().nullable().optional(),
   runId: z.string().nullable().optional(),
   issueId: z.string().nullable().optional(),
+  missingSections: planImportResultSchema.shape.missingSections,
   problems: z
     .array(z.object({ path: z.string(), message: z.string() }))
     .optional(),
@@ -115,7 +117,20 @@ export function registerPlanImportTools(
         result.data.problems,
         result.data
       )
-      return toolSuccess(summary, result.data)
+      const completeness = result.data.missingSections ?? []
+      return toolSuccess(
+        [
+          summary,
+          ...completeness.map((finding) =>
+            formatCompletenessMessage(
+              'warn',
+              finding.document,
+              finding.missingSections
+            )
+          ),
+        ].join('\n'),
+        result.data
+      )
     })
   )
 }

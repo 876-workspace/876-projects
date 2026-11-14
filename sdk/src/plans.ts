@@ -199,7 +199,7 @@ export const planContentPatchSchema = z
   .max(200)
 const editableFields = {
   title: z.string().trim().min(1).max(300),
-  body: z.string().trim().min(1).max(100000),
+  body: z.string().trim().max(100000),
   kind: planKindSchema.exclude(['implementation']),
   status: planStatusSchema,
   summary: z.string().max(5000).nullable(),
@@ -290,6 +290,7 @@ export const planSummarySchema = z.object({
   currentRevision: z.number().int().nonnegative(),
 })
 export const planSchema = planSummarySchema.extend({
+  missingSections: z.array(z.string()).optional(),
   page: planPageSchema,
   associations: z.array(
     documentLinkSchema.extend({ title: z.string().nullable().optional() })

@@ -44,6 +44,20 @@ import {
 } from './authorization.js'
 import { hasWriteScope, type Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { formatCompletenessMessage } from '@876/projects/guidance'
+
+function planWriteMessage(plan: {
+  title: string
+  webUrl: string
+  missingSections?: readonly string[]
+}) {
+  return [
+    `Plan: ${plan.webUrl}`,
+    ...(plan.missingSections?.length
+      ? [formatCompletenessMessage('warn', plan.title, plan.missingSections)]
+      : []),
+  ].join('\n')
+}
 
 const project = z.string().trim().min(1).describe('Existing Project ID or key.')
 const planId = z.string().trim().min(1).describe('Existing Plan ID.')
@@ -503,7 +517,7 @@ export function registerPlanningTools(
       if (result.error) return toolError(result.error)
       if ('valid' in result.data)
         return toolSuccess(JSON.stringify(result.data), { dryRun: result.data })
-      return toolSuccess(`Plan: ${result.data.webUrl}`, { plan: result.data })
+      return toolSuccess(planWriteMessage(result.data), { plan: result.data })
     })
   )
   server.registerTool(
@@ -539,7 +553,7 @@ export function registerPlanningTools(
       if (result.error) return toolError(result.error)
       if ('valid' in result.data)
         return toolSuccess(JSON.stringify(result.data), { dryRun: result.data })
-      return toolSuccess(`Plan: ${result.data.webUrl}`, { plan: result.data })
+      return toolSuccess(planWriteMessage(result.data), { plan: result.data })
     })
   )
   server.registerTool(
