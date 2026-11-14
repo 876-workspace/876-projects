@@ -75,7 +75,7 @@ export async function produceChildConnectedNotice(params: {
   execution: {
     id: string
     parentExecutionId: string | null
-    taskId: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null
@@ -204,7 +204,7 @@ export async function produceChildExitedNotice(params: {
   execution: {
     id: string
     parentExecutionId: string | null
-    taskId: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null

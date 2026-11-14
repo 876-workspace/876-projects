@@ -10,7 +10,11 @@ import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
 import type { DaemonApi } from './api.js'
 import { buildWorkerPreamble, type DelegationApi } from './delegations.js'
-import { runDaemon, type RunningDaemon } from './index.js'
+import {
+  runDaemon,
+  type RunDaemonOptions,
+  type RunningDaemon,
+} from './index.js'
 import { writeProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
 
@@ -340,7 +344,7 @@ console.log('ran ' + args.join(' '))
 
   async function startDaemon(
     fake: ReturnType<typeof fakeApi>,
-    probes = PROBES
+    probes: RunDaemonOptions['probes'] = PROBES
   ) {
     const daemon = await runDaemon({
       homeDir: home,

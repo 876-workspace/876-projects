@@ -86,13 +86,18 @@ export async function runDaemon(
   const id = await machineId(options.homeDir)
   const stored = options.api ? null : await resolveDaemonApi(options.homeDir)
   const api = options.api ?? (() => stored)
-  const observer = new ProcessObserver({
+  const observer: ProcessObserver = new ProcessObserver({
     homeDir: options.homeDir,
     links: {
       executionOf: (pid, startTime) => running.executionOf(pid, startTime),
     },
   })
-  const machine = new MachineMonitor(options.homeDir, id, api, observer)
+  const machine: MachineMonitor = new MachineMonitor(
+    options.homeDir,
+    id,
+    api,
+    observer
+  )
   const journal = new Journal(paths)
   const outbox = new Outbox(
     paths.outbox,
@@ -129,7 +134,7 @@ export async function runDaemon(
     probes: options.probes,
     log: (message: string) => void log(message),
   })
-  const running = new Engine({
+  const running: Engine = new Engine({
     homeDir: options.homeDir,
     paths,
     machineId: id,
