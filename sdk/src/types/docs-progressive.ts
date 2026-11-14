@@ -36,6 +36,37 @@ export const docsWhySchema = z.object({
 })
 export type DocsWhy = z.infer<typeof docsWhySchema>
 
+export const docsChangeEntrySchema = z.object({
+  runId: z.string(),
+  runTitle: z.string(),
+  issueIdentifier: z.string().nullable(),
+  completedAt: z.number().int(),
+  outcome: z.string().nullable(),
+  howItWorks: z.string().nullable(),
+  pages: z.array(
+    z.object({
+      unitKey: z.string(),
+      title: z.string(),
+      change: z.enum(['created', 'updated']),
+    })
+  ),
+  decisions: z.array(
+    z.object({
+      id: z.string(),
+      displayId: z.string().nullable(),
+      title: z.string(),
+    })
+  ),
+})
+export const docsChangesSchema = z.object({
+  object: z.literal('projects.docs-changes'),
+  entries: z.array(docsChangeEntrySchema),
+  hasMore: z.boolean(),
+  nextCursor: z.string().nullable(),
+})
+export type DocsChangeEntry = z.infer<typeof docsChangeEntrySchema>
+export type DocsChanges = z.infer<typeof docsChangesSchema>
+
 export * from './docs-provenance.js'
 
 import { docsSourceEvidenceSchema } from './docs-publication.js'

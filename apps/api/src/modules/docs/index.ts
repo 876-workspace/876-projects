@@ -14,8 +14,17 @@ export { why } from './docs.why.js'
 export {
   briefDocsRequirements,
   formatBriefDocs,
+  scopeLiteralPrefix,
   type BriefDocs,
 } from './docs.brief.js'
+export {
+  KNOWN_MAX_ENTITIES,
+  KNOWN_MAX_PAGES_PER_ENTITY,
+  formatKnown,
+  knownForPaths,
+  type KnownContext,
+  type KnownEntity,
+} from './docs.known.js'
 export { checkUnits } from './docs.units.js'
 export { lintUnitWarnings } from './docs.content-contracts.js'
 export { parseFieldsMarkdown } from './docs.catalog.js'

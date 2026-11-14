@@ -11,6 +11,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { requestModules } from '../../http/module-access.js'
 import { why as readWhy } from './docs.why.js'
+import { changes as readChanges } from './docs.changes.js'
 import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
@@ -125,6 +126,21 @@ export async function why(req: Request, res: Response) {
     await readWhy(params.organizationId, params.projectId, query.entity, {
       canReadPlans: modules?.includes('delivery') ?? false,
     })
+  )
+}
+
+export async function changes(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = z
+    .strictObject({
+      entity: z.string().trim().min(1).max(200).optional(),
+      limit: z.coerce.number().int().min(1).max(10).optional(),
+      startingAfter: z.string().trim().min(1).optional(),
+    })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await readChanges(params.organizationId, params.projectId, query)
   )
 }
 

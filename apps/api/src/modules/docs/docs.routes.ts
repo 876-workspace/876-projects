@@ -36,6 +36,7 @@ export function createDocsRouter(): Router {
   router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)
   router.get('/why', readDocs, controller.why)
+  router.get('/changes', readDocs, controller.changes)
   router.get('/pages', readDocs, controller.listNav)
   router.get('/catalog', readDocs, controller.catalog)
   router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)

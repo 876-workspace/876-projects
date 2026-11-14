@@ -123,9 +123,16 @@ vi.mock('../delivery.report-repository.js', () => ({
   latestFinalReportForBrief: mocks.latestFinalReportForBrief,
 }))
 
+vi.mock('../../software/index.js', () => ({
+  softwareModuleEnabled: async () => false,
+  listRunChanges: async () => [],
+}))
 vi.mock('../../docs/index.js', () => ({
   briefDocsRequirements: mocks.briefDocsRequirements,
   formatBriefDocs: () => 'DOCS',
+  scopeLiteralPrefix: (path: string) => path,
+  knownForPaths: async () => ({ entities: [], truncated: false }),
+  formatKnown: () => 'KNOWN',
 }))
 
 import {

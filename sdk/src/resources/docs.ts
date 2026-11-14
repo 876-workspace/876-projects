@@ -22,6 +22,7 @@ import {
 import {
   docsPublishInputSchema,
   docsWhySchema,
+  docsChangesSchema,
   docsGapsResponseSchema,
   type DocsPublishInput,
 } from '../types/docs-progressive.js'
@@ -92,6 +93,28 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsPageDetailSchema
+      )
+    },
+    changes(
+      organizationId: string,
+      projectRef: string,
+      query: { entity?: string; limit?: number; startingAfter?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.entity !== undefined) params.set('entity', query.entity)
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      if (query.startingAfter !== undefined)
+        params.set('startingAfter', query.startingAfter)
+      const suffix = params.size ? `?${params}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectRef)}/changes${suffix}`,
+          signal: options.signal,
+        },
+        docsChangesSchema
       )
     },
     why(
