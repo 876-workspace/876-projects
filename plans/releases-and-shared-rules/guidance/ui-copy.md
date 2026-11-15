@@ -34,3 +34,23 @@
 - Applies-to values: "All Projects", "{n} Projects", "{n} repositories".
 - Repository status: "In sync", "{n} behind", "{n} edited", "Not checked".
 - Action on a mirrored file: "Promote to shared rule".
+
+## Added by the feature review (D19)
+
+- Readiness pill on a candidate: "Ready", "{n} advisories", "{n} blocking". Expanded list uses the check labels in `mcp-tools.md`.
+- Release detail action: "Roll back to {version}" (production row, with `deployments.promote`). Dialog: "Redeploy {version}'s build to {environment}. Nothing is rebuilt." Fields: Reason (required), "Also withdraw {current}".
+- Smoke badge on a deployment row: "Smoke passed" / "Smoke failed".
+- Migrations notice: "This release includes {n} migrations. Run them before the service deploy."
+- Hotfix badge: "Hotfix: {n} commits not on main".
+- Compare drawer title: "{unit}: {from} → {to}". Sections: Changes, Breaking, Migrations, Packages.
+- Impact drawer: "Who this affects". Button: "Create coordinated Goal".
+- Freeze banner (What's deployed and Releases): "Deploys frozen until {until}: {reason}".
+- Approve dialog: optional "Decision" picker and "Why this risk is acceptable" text.
+- Issue and Triage pill: "Waiting for release" / "Shipped in {unit} {version}" / "In staging".
+- Docs Why and What changed pill: "Shipped in {unit} {version}" / "Merged, not released".
+- What's deployed second tab: "Shipped". Filters: date range, edition. Empty: "Nothing reached production in this period." Export button: "Export".
+- Unit page tab: "Changelog" (released versions with their public notes, newest first).
+- Contents section: "Copy verify command".
+- Shared rules: column "Size" showing "~{n} tokens"; warning "Large: agents load this often". Diff modal title: "{slug} in {repository}"; buttons "Keep 876 version (sync)", "Propose this edit".
+- Public changelog page (Phase 19): title "{Project} changelog"; version heading "{version} · {date}"; feed links "RSS", "Atom", "JSON".
+- Delivery report (Phase 18) tab: "Delivery". Cards: "Deploys per week", "Lead time to production", "Change failure rate", "Time to restore".

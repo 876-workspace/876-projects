@@ -31,3 +31,16 @@ Before writing routing or page code read the matching guide in `node_modules/nex
 
 Component tests in the existing style for each view (empty, one unit, several units, behind consumer); `pnpm lint` on
 changed files. Web `tsc` is not run on this host: say so.
+
+## Additions from the feature review (D19)
+
+Copy from `guidance/ui-copy.md` § "Added by the feature review". Each item is hidden when it does not apply.
+
+- Readiness pill on candidates, expanding to the item list.
+- Release detail: "Roll back" on the production deployment row; smoke badge on deployment rows; migrations notice;
+  hotfix badge; "Copy verify command" in Contents; Decision picker and waiver text in the approve dialog.
+- Unit page: "Changelog" tab; "Who this affects" impact drawer with "Create coordinated Goal"; compare drawer from the
+  releases table (select two rows) and from the deployed page (staging vs production).
+- What's deployed: freeze banner; second tab "Shipped" with date range, edition filter and export.
+- Issue detail and Triage: shipped pill next to the pull-request links. Docs Why and What changed panels: shipped pill
+  per Run/Issue (find their components under `src/features/docs`).

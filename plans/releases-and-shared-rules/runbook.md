@@ -16,7 +16,8 @@ Design is in `plan.md`.
    - claudebox: `git fetch origin && git checkout -B lane-rules origin/feature/releases-and-shared-rules` in
      `/root/projects/876-projects`.
 3. **Import.** Upload plan, decisions and briefs to 876 Projects (`eight76 plans import plans/releases-and-shared-rules`
-   into PROJ), create one Issue per phase with acceptance criteria, Goal "Versions, releases and shared rules".
+   into PROJ; blocked by PROJ-193 on 2026-11-15), create one Issue per phase with acceptance criteria, Goal "Versions,
+   releases and shared rules", and one Issue per deferred idea in D19 with its "brings it back" condition.
 4. **Waits.**
    - Phase 11 and the deploy steps of 12 wait until the other agent's deploys are finished **and** the user says go.
 
@@ -27,9 +28,9 @@ this table is updated first.
 
 | Who | Harness / account | Model / effort | Takes |
 | --- | --- | --- | --- |
-| Backend implementer | Codex | `gpt-6.1-sol`, high | 03b, 04, 06a, 06b, 06c, 07, 10, 14a, 15 |
+| Backend implementer | Codex | `gpt-6.1-sol`, high | 03b, 04, 06a, 06b, 06d, 06c, 07, 10, 14a, 15, 18 (API), 19 (API) |
 | General implementer | `agy2`, `agy3` (alternate, exhaust first), then `agy` | `gemini-4-argon-high` | 01, 03a, 09, 13, 16, 17 |
-| UI implementer | `agy` | `claude-sonnet-5-5-medium` (Sonnet high if the user's 2026-11-14 UI rule is in force and quota allows) | 08, 14b |
+| UI implementer | `agy` | `claude-sonnet-5-5-medium` (Sonnet high if the user's 2026-11-14 UI rule is in force and quota allows) | 08, 14b, 18 (UI), 19 (page) |
 | Data setup | Claude Code subagent (Agent tool) | `sonnet`, effort low (user's choice) | 02 |
 | Fixer | `agy` `claude-sonnet-5-5-low`, else Claude Code subagent `sonnet` low; Hydrogen chunks: Sonnet high | | every fix pass |
 | Orchestrator | this Claude Code session | Opus 5.5 high | all `guidance/` text, every review, git, migrations, deploy steps of 11 and 12, decisions in 13 |
@@ -42,7 +43,7 @@ with `< /dev/null`.
 
 ```
 Now (no deploy, no config):   01 (main host, read-only)   02 (subagent, 876 data)   13 (claudebox, read-only)
-Release lane (main host):     03a ─▶ 03b ─▶ 06a ─▶ 06b ─▶ 06c ─▶ { 07 , 08 , 09 , 10 }
+Release lane (main host):     03a ─▶ 03b ─▶ 06a ─▶ 06b ─▶ 06d ─▶ 06c ─▶ { 07 , 08 , 09 , 10 } ─▶ { 18 , 19 }
 Monorepo lane (main host):    04  (after 01)
 Rules lane (claudebox):       13 ─▶ 14a ─▶ 14b ─▶ 15
 After other agent + go:       11 ─▶ 12 ─▶ 16 ─▶ 17
@@ -98,6 +99,7 @@ Subagent (02): Agent tool, `model: sonnet`, `effort: low`, prompt = the brief pa
 | 04 | 04-monorepo-v0 | Codex Sol high | not started | | |
 | 06a | 06a-release-schema-and-service | Codex Sol high | not started | | |
 | 06b | 06b-release-api-and-sdk | Codex Sol high | not started | | |
+| 06d | 06d-release-intelligence | Codex Sol high | not started | | |
 | 06c | 06c-release-mcp | Codex Sol high | not started | | |
 | 07 | 07-release-cli | Codex Sol high | not started | | |
 | 08 | 08-release-views | agy Sonnet | not started | | |
@@ -111,3 +113,6 @@ Subagent (02): Agent tool, `model: sonnet`, `effort: low`, prompt = the brief pa
 | 15 | 15-guidance-sync | Codex Sol high | not started | | |
 | 16 | 16-cloud | Argon high | waiting | | |
 | 17 | 17-split-readiness | Argon high | waiting | | |
+| 18 | 18-delivery-insights | Codex + agy Sonnet | waiting | | |
+| 19 | 19-feeds-and-public-changelog | Codex + agy Sonnet | waiting | | |
+| 90 | 90-feature-review | Gemini 4 Hydrogen xhigh (agy2) | done 2026-11-15; triaged in D19 | reports/90-feature-review-report.md | |

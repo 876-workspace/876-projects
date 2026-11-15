@@ -89,3 +89,66 @@ Description: "Record a deployment of a Release to an environment, or its result.
 ## Guidance (Phase 14)
 
 `guidance_resolve` result lines for shared rules keep the existing format and add the source: "{name} (shared, revision {n})".
+
+## Added by the feature review (D19)
+
+### `change_entry_create` (create) — Phase 06c
+Description: "Record one change for a release unit when you changed its shipped behaviour and cannot add a changeset file (for example, working without a checkout). One line a user of that unit would understand; no Issue keys or paths."
+- `projectId`, `unit`.
+- `summary`: "One line describing the effect for a user of this unit."
+- `bump`: "patch, or minor for a breaking change."
+- `category`: "added, changed, deprecated, removed, fixed or security."
+- `userVisible`: "True when people using the product would notice it."
+- `breaking`, `migration`: "For a breaking change, what users must do."
+- `issueId`, `executionId`, `pullRequestUrl`: "Links to the work that made the change."
+
+### Missing-changeset notice — Phase 06c
+Appended to `docs_check` and `session_end` results when changed paths fall inside a release unit's `sourcePath` and no changeset or change entry names that unit:
+> "Release note missing: you changed {unit} ({n} files) without a changeset. Add one with `pnpm changeset`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect."
+
+### `guidance_resolve` release-state line — Phase 06c
+One line, only when at least one applies to the resolved Project: "Releases: {unit} {version} is a candidate awaiting publish; deploy freeze until {date} ({reason}); adopt {producer} {version} ({issue key})." Omit clauses that do not apply. Never more than one line.
+
+### `deployment_rollback` (update) — Phase 06c
+Description: "Roll an environment back to the previous released version of a unit by redeploying that release's artifact. Records a new deployment, marks the current one rolled back, and never rebuilds. The eight76 deploy rollback command calls this. Requires deployments.promote."
+- `projectId`, `unit`, `environment`.
+- `toVersion`: "Optional earlier released version; defaults to the one before the current."
+- `reason`: "Why you are rolling back; recorded on the deployment."
+- `withdraw`: "True to also mark the current release withdrawn."
+
+### `release_impact` (read) — Phase 06c
+Description: "Who is affected if this unit changes: direct and transitive consumers, the version each runs in production, and whether each builds from workspace source or a pinned version. Use before a breaking change; set createGoal to open a coordinated Goal with one Issue per consumer, producer first."
+- `projectId`, `unit`.
+- `createGoal`: "Create the coordinated Goal and consumer Issues. Requires releases.manage."
+
+### `release_compare` (read) — Phase 06c
+Description: "What differs between two releases of a unit, or between the versions in two environments: change entries, breaking changes, migrations and package versions."
+- `projectId`, `unit`.
+- `from`, `to`: "Versions, or environment names (staging, production)."
+
+### `release_status` and `release_get` readiness block — Phase 06d
+Field `readiness` (`ready | advisories | blocked`) with items, each `{ check, state, detail }`. Checks and their labels:
+`changes` "Unreleased changes", `issues` "Linked Issues open", `verification` "Checks on the candidate commit",
+`findings` "Open review findings", `docs` "Documentation gaps on changed paths", `standards` "Shared rules check",
+`notes` "Notes awaiting approval", `migrations` "Migrations in this release", `freeze` "Deploy freeze".
+
+### Notes validator warnings — Phase 10
+`release_notes_update` returns `warnings[]`, each `{ view, locale?, code, message }`:
+| Code | Message |
+| --- | --- |
+| `notes/claims-shipped` | "This text says it is live, but {unit} {version} has no succeeded production deployment. Write 'in this release' instead." |
+| `notes/internal-reference` | "Public text contains an internal reference ({match}). Remove Issue keys, paths and internal names." |
+| `notes/no-entry` | "This bullet does not match any change entry in this release. Remove it or record the change." |
+| `notes/vague-entry` | "Change entry '{summary}' is too vague for readers. Say what changed for the user." |
+With `releases.notes.lintMode = block`, these are refused with error `projects/release-notes-invalid` ("The notes have {n} problems; see warnings.").
+
+### Errors (additions)
+| Code | Message |
+| --- | --- |
+| `projects/deploy-freeze` | "Production deploys are frozen for {scope} until {until}: {reason}. Wait, or ask someone with deployments.promote to override with a reason." |
+| `projects/rollback-target-missing` | "No earlier released version of {unit} was deployed to {environment}; nothing to roll back to." |
+| `projects/release-local-dependency` | "{unit} depends on {package} through {spec}, a path outside this repository. Releases must use workspace or registry versions." |
+
+### Delivery and shipped reports — Phases 08, 18
+`report_shipped` (read): "What reached production in a date range across Projects: releases with their user-visible changes and approved public highlights. Use for 'what did customers get this month'." Params `from`, `to`, `projectIds?`, `edition?`.
+`report_delivery` (read): "Delivery metrics from recorded deployments: deployment frequency, lead time from merge to production, change failure rate and time to restore, by Project or unit and date range." Params `from`, `to`, `projectId?`, `unit?`.

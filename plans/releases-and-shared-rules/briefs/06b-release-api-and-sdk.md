@@ -30,3 +30,8 @@ zod schemas in `sdk/src/types.ts`; export from `sdk/src/index.ts`. Update `sdk/R
 ## Tests
 
 Route tests for each permission and error code; SDK resource tests with the existing fetch-mock pattern.
+
+## Additions from the feature review (D19)
+
+- `POST /release-units/:unitId/rollback` (`deployments.promote`) body `{ environment, toVersion?, reason, withdraw? }`: resolves the target release (the latest succeeded deployment's release before the current, or `toVersion`), creates a `started` Deployment with `replacesDeploymentId` that the CLI completes, marks the current deployment `rolled-back`, optionally withdraws the current release. `projects/rollback-target-missing` when none (I14).
+- Routes for 06d (readiness is inside existing reads; add `GET …/impact`, `POST …/impact/goal`, `GET …/compare?from&to`, `GET /organizations/:organizationId/releases/shipped`) and SDK methods for each.

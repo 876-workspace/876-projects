@@ -59,3 +59,31 @@ First line of every generated file, before any front matter:
 ```
 
 Sorted by `path`. No other fields.
+
+## Added by the feature review (D19)
+
+```
+eight76 release prepare <unit> --commit        Also make the release commit (for agents and the daemon)
+eight76 release prepare <unit> --at <sha>      Cut from an earlier commit on main
+eight76 release hotfix <unit> --from <tag>     Branch release/<unit>-<0.x> from a production tag and prepare a patch
+eight76 release impact <unit> [--create-goal]  Show direct and transitive consumers; optionally open a coordinated Goal
+eight76 release status <unit> --compare <a> <b>  Compare two versions or environments
+eight76 release verify <unit> <version>        Print the command that checks an artifact's sha256
+eight76 deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw]
+eight76 guidance diff --all [--json]           Show every shared file that differs
+eight76 guidance diff <slug> --propose-upstream  Send this repository's edit to 876 as a draft revision
+eight76 guidance sync --channel canary         Use canary revisions in this repository (one pilot repository)
+```
+
+Output lines:
+- hotfix: `Hotfix branch release/{unit}-{minor} from {tag}. Make the fix, then run eight76 release prepare {unit} --commit. Remember to cherry-pick the fix to main.`
+- hotfix badge on status: `  hotfix {version} has {n} commits not on main`.
+- impact: `{unit} is used by {n} units ({d} direct, {t} transitive):` then `  {consumer} ({project}) runs {version} in production [{workspace|registry}]`.
+- migrations at prepare: `This release includes {n} migrations: {first path}{, …}. Run them before deploying the service.`
+- smoke check: `Smoke check {url}: {status} in {ms} ms ({passed|failed}).` On failure add: `Roll back with: eight76 deploy rollback {unit} --env {env} --reason "smoke check failed"`.
+- freeze warning: `Deploy freeze for {scope} until {until}: {reason}.` (error text in mcp-tools.md when blocking)
+- rollback: `Rolled back {unit} in {env} from {current} to {target}. Recorded; {current} marked {rolled back|withdrawn}.`
+- linked Issues at prepare: `Linked {n} Issues referenced in commits since {previous tag}.`
+- link guard: same text as `projects/release-local-dependency`.
+- propose upstream: `Sent your edit of {slug} as draft revision {n}. A maintainer publishes it in 876 Projects.`
+- check broken link: `broken  .agents/rules/x.md links to {target}, which does not exist in this repository`.

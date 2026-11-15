@@ -47,3 +47,21 @@ Add to the release detail Notes tabs (Phase 08): edit box per view, character co
 ## Tests
 
 Context determinism (same inputs, same output), limits, approval gating per setting, generic refusal, seed present.
+
+## Additions from the feature review (D19)
+
+1. **Validator (I7, I8).** `apps/api/src/modules/releases/release-notes-validator.ts`, pure functions, used by
+   `POST change-entries` (vague-entry check) and `PATCH …/notes` (claims-shipped, internal-reference, no-entry). Codes and
+   messages from `mcp-tools.md`. Preference `releases.notes.lintMode` (`off | warn | block`, default `warn`). Internal
+   references: Issue key pattern `\b[A-Z][A-Z0-9]{1,9}-\d+\b`, repository paths (`/` with a known source folder or a file
+   extension), and the organization's Software entity keys of non-public units. Applies to public, upgrade and store views.
+2. **Capability grouping (I13).** `notes-context?groupBy=capability` (default for a first `0.1.0` release): group entries
+   by the Software entity (area, feature or subsystem) linked to each entry's Issue, then by Goal; include each group's
+   entity summary.
+3. **Template.** Include `ReleaseUnit.notesTemplate` in the context.
+4. **Decisions and waivers (I5).** Include the approval Decision and waiver note under "Why".
+5. **Project updates (I12).** In `apps/api/src/modules/coordination/draft-context.service.ts`, add releases and
+   production deployments of the Project since the last update (version, date, approved public headline).
+6. **Upgrade notes to agents (I25).** In `brief_context` (`delivery.context-service.ts`): when the Brief's Issue is an
+   adoption Issue (external key `adopt:…`) or links a Release, attach that producer release's upgrade notes and breaking
+   entries (bounded to 4,000 characters, newest first).

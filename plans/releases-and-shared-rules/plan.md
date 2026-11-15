@@ -406,6 +406,12 @@ and "behind" (bills of materials + `consumes` relations + latest releases), adop
 notes), `releases.publish` (tag, publish, mark released), `deployments.record`, `deployments.promote`. Editing Issues
 never implies publishing. Every transition is an event with the verified actor.
 
+**Added by the feature review (D19):** typed `Release.artifact` (with `migrations`), `ReleaseUnit.notesTemplate`,
+`deployConfig.smoke` and `migrationGlobs`, `ReleaseUnit.publicChangelog`, `Issue.introducedInReleaseId`; preferences
+`releases.readinessChecks`, `releases.adoptionIssues`, `releases.issueStateOnProduction`, `releases.deployFreeze`,
+`releases.notes.lintMode`, `releases.requireChangesetOnExecution`, `guidance.ruleSizeWarning` (all off or advisory by
+default). Readiness, impact, compare, adoption state, shipped state and the delivery figures are derived.
+
 **MCP tools** (text in [guidance/mcp-tools.md](guidance/mcp-tools.md)): `release_units_list`, `release_status`,
 `release_prepare`, `release_get`, `release_update`, `release_notes_context`, `release_notes_update`,
 `deployment_record`. **CLI:** `eight76 release status|prepare|publish`, `eight76 deploy <unit> --env … [--prod]`
@@ -424,7 +430,7 @@ window in §9.
 | 02 | SDK, service and product Projects, Software entities, relations, repositories registered | [02](briefs/02-projects-and-units.md) | 876 data | — | Sonnet low (user's choice) |
 | 03 | Community v0 contracts | [03 index](briefs/03-community-v0.md) | Community | 01 | 03a Argon high, 03b Codex Sol high |
 | 04 | Monorepo v0 contracts (manifest 0, flags, rule text, report version) | [04](briefs/04-monorepo-v0.md) | monorepo | 01 | Codex Sol high |
-| 06 | Release model: `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`, API, SDK, MCP, permissions | [06 index](briefs/06-release-model.md) | Community | 03a | Codex Sol high |
+| 06 | Release model: `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`, API, SDK, MCP, permissions; readiness, impact, compare, adoption Issues, shipped state, freeze (06d) | [06 index](briefs/06-release-model.md) | Community | 03a | Codex Sol high |
 | 07 | CLI: changeset and lockfile readers, `release`, `deploy`, bill of materials, Netlify/Vercel wrappers | [07](briefs/07-release-cli.md) | Community | 06 | Codex Sol high |
 | 08 | Views: Releases page, unit page, compatibility, "What's deployed" | [08](briefs/08-release-views.md) | Community | 06 | agy Claude Sonnet (UI) |
 | 09 | Changesets in both repositories; Community packages reset to 0.0.0; prerelease `alpha` | [09](briefs/09-changesets.md) | both | 06 | Argon high |
@@ -436,8 +442,10 @@ window in §9.
 | 15 | `guidance sync`, `check`, `diff`, lock file, Verification, release check; both repositories synced | [15](briefs/15-guidance-sync.md) | Community, then both | 13, 14 | Codex Sol high |
 | 16 | Cloud: pin bump, Console links to Projects release views, edition map rows | [16](briefs/16-cloud.md) | monorepo | 08, 10, 15 | Argon high |
 | 17 | Split readiness report and read-only mirrors (recommendation only; no extraction) | [17](briefs/17-split-readiness.md) | monorepo, read-only | 12 | Argon high |
+| 18 | Delivery report (deploy frequency, lead time, change failure rate, time to restore) and "introduced in" on bugs | [18](briefs/18-delivery-insights.md) | Community | 06–08 and recorded deployments | Codex Sol high + agy Sonnet (UI) |
+| 19 | What's-new feed, opt-in public changelog with RSS/Atom/JSON, release and deployment webhook events | [19](briefs/19-feeds-and-public-changelog.md) | Community | 10 | Codex Sol high + agy Sonnet (UI) |
 
-Two lanes run in parallel from the start: **release lane** (03 → 06 → 07/08/09/10) on the main host, **rules lane**
+Two lanes run in parallel from the start: **release lane** (03 → 06a → 06b → 06d → 06c → 07/08/09/10 → 18/19) on the main host, **rules lane**
 (13 → 14 → 15) on claudebox. 02 and 01 run immediately on either.
 
 ## 12. Acceptance scenarios (from Codex, kept)
@@ -455,6 +463,32 @@ Two lanes run in parallel from the start: **release lane** (03 → 06 → 07/08/
 | I | A unit's `repositoryId` changes; its Project, releases and consumers are unchanged. | 06 |
 | J | Community runs the whole flow with no 876 provider; Cloud runs it through the pinned SDK. | 12, 16 |
 | K | No `V1`/`V2` format version, name or reader remains outside history and the `/v1/` route prefix; all first-party versions are `0.x.y`. | 03, 04 |
+
+## 12a. Feature review and what we take from Linear (D19)
+
+A product review (Gemini 4 Hydrogen xhigh, `reports/90-feature-review-report.md`) proposed 50 ideas. D19 adopts the
+ones that close a loop this plan already opens and stay invisible until they apply, and defers the rest with the
+condition that brings each back. What the adopted set adds, by moment:
+
+| Moment | Added |
+| --- | --- |
+| While working | Agents are told when they changed a release unit without a changeset, and can record a change with `change_entry_create`. `guidance_resolve` mentions a waiting candidate, a freeze or an adoption due. Changeset lines are linted. |
+| Before release | One readiness answer (changes, Issues, checks, findings, docs gaps, shared-rules check, note approvals, migrations, freeze). Impact of a unit across Projects and a one-click coordinated Goal. Compare two versions or environments. Hotfix and cut-from-earlier-commit. A Decision or waiver attached to a risky approval. |
+| Notes | A validator that refuses "shipped" before production and internal references in public text; capability-grouped first release; per-unit template; project updates that include what shipped; upgrade notes handed to the agent doing an adoption. |
+| Deploy and after | Migrations called out; smoke check recorded; one-command rollback to the previous artifact; deploy freeze. |
+| After release | **Released is not Done**: every Issue shows "Waiting for release" or "Shipped in Invoice 0.4.0", and may move state on production deploy. One living adoption Issue per consumer. A "Shipped" view of what customers received in a period. |
+| Later phases | Delivery report (DORA figures) with "introduced in release" on bugs (18); in-app what's-new feed, opt-in public changelog and release webhooks (19). |
+| Shared rules | Size and token estimate per rule; diff and "propose this edit" instead of overwrite; a canary channel for one pilot repository; broken-link check. |
+
+**Linear** (Releases, April 2026, per its docs) models a release pipeline per product and environment with path
+filters, continuous or scheduled pipelines (stages, freeze, carry-over of open Issues), attaches Issues from commit
+references, separates "merged" from "done when the release completes", and drafts notes from a release's Issues with a
+per-pipeline template and a Changelog tab; its CLI `linear/linear-release` and GitHub Action are open source. 876 takes
+the per-unit template, the Changelog tab, linking Issues from commit references, and the Released-is-not-Done state.
+Scheduled trains wait (D19). 876 goes further where Linear does not reach: SDK consumers and how far behind they are,
+bills of materials, coordinated breaking changes across Projects, shared rules across repositories, and agents as
+first-class users. Whether 876 should accept reports from Linear's open-source release CLI through its Linear
+compatibility layer is an investigation Issue, not a phase.
 
 ## 13. Splitting the monorepo (recommendation, D16; not in this implementation)
 
@@ -527,3 +561,4 @@ SDK, MCP and CLI); Cloud deploys the tags it pins.
 | [D16](decisions/D16-split-strategy.md) | Release in place, pin, then move products; the monorepo becomes the platform repository |
 | [D17](decisions/D17-editions-and-defaults.md) | Edition split; gates default off; Efesto's defaults |
 | [D18](decisions/D18-ui-depends-on-domains.md) | `@876/ui` must not import domain SDKs; fixed in UI before any split |
+| [D19](decisions/D19-feature-review-triage.md) | Which feature-review ideas are built, where, and what brings each deferred one back |

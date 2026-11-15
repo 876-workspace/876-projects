@@ -38,3 +38,14 @@ Temp repositories: first sync writes files and lock; local edit → `edited`; ne
 
 Import the canonical rules decided in Phase 13 as organization artifacts, assign them, run `sync` in both repositories
 on the feature branches, commit, and run `check`.
+
+## Additions from the feature review (D19)
+
+1. `diff --all [--json]` lists every differing file (I28).
+2. `diff <slug> --propose-upstream`: `POST /organizations/:organizationId/guidance/:guidanceId/proposals` (permission
+   `guidance.draft`) with the local body; creates a draft revision with change summary "Proposed from {repository} by
+   {actor}"; the published revision is unchanged (I28).
+3. `sync --channel canary`: the for-repository route accepts `channel=canary` and returns canary revisions where they
+   exist; the lock records `"channel": "canary"` per entry; `check` compares against the same channel (I29).
+4. `check` adds `broken` findings for relative Markdown links in shared files whose target does not exist in the
+   repository (I31).

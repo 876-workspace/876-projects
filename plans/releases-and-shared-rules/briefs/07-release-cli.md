@@ -84,3 +84,32 @@ Flags `--release --env --provider --url --status [--provider-id]`; one `POST`.
 Fixture repositories in a temp dir (git init, a pnpm workspace with two packages, changesets). Cover: status, prepare
 with selection and restore, publish idempotency (scenario G), deploy failure recorded as failed with the previous
 version still current (scenario H, provider mocked).
+
+## Additions from the feature review (D19)
+
+Text: `guidance/cli-text.md` § "Added by the feature review".
+
+1. `prepare --commit`: makes the release commit itself (`release: <unit>@<version>`) and moves the Release to
+   `candidate` in one run; the two-step flow stays for people who want to inspect first (I43). `prepare --at <sha>`
+   runs in a temporary worktree at that commit on `main` (I4).
+2. `release hotfix <unit> --from <tag>`: creates `release/<unit>-<0.minor>` from the tag, prints the hotfix line;
+   `release status` shows the hotfix badge using `git cherry main <branch>` (I4).
+3. **Linked Issues (Linear).** `prepare` scans commit messages between the previous tag of the unit and the release
+   commit, limited to commits touching `sourcePath`, with the existing magic-word parser
+   (`apps/api/src/modules/development-links/magic-words.ts`; call through the API if the parser is server-only) and
+   links the referenced Issues to the Release.
+4. **Migrations (I17).** `prepare` lists files matching `deployConfig.migrationGlobs` added in the release range; stores
+   them in `artifact.migrations`; prints the migrations line; `deploy` prints it again before a production deploy.
+5. **Local dependency guard (I39).** `prepare` and `publish` refuse when `package.json` or the lockfile of the unit
+   resolves an `@876/*` or any dependency through `link:` or `file:` outside the repository root.
+6. **Smoke check (I15).** After a succeeded deploy, if `deployConfig.smoke` exists, GET the URL with the timeout;
+   record a Verification linked to the Deployment (`verificationId`) with status and duration; print the smoke line.
+7. **Rollback (I14).** `deploy rollback`: calls the rollback route, then deploys the target release's tag exactly as
+   `deploy` does, completes the Deployment, prints the rollback line.
+8. `release impact`, `release status --compare`, `release verify` call the 06d routes / print
+   `shasum -a 256 <file>` with the expected digest.
+9. **Freeze.** `deploy --env production` prints the freeze warning when the API returns one; with `block` it stops unless
+   `--override-reason` is given.
+
+Tests for each: hotfix branch and cherry detection, issue linking from commit messages, migration listing, link guard,
+smoke pass/fail recorded, rollback sequence with a mocked provider, freeze block and override.

@@ -39,3 +39,9 @@
 
 Resolver: org artifact with `projects: [A, B]` applies to A and B only; repository list; both lists; team scope with a
 list; system scope rejects lists. Promote happy path and slug conflict. Scenario A with four Projects.
+
+## Additions from the feature review (D19)
+
+- **Size (I30).** Each artifact's published revision carries `stats: { lines, bytes, tokensEstimate }`
+  (`tokensEstimate = ceil(bytes / 4)`), computed on publish. `guidance_resolve` metadata includes the total for what it
+  returned. Preference `guidance.ruleSizeWarning` (advisory, default 400 lines) marks larger artifacts `large`.

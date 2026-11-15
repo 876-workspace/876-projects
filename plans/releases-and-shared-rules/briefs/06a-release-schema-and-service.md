@@ -81,3 +81,9 @@ exact mapping.
 Unit tests for version validation, proposal, transitions, immutability; integration tests (throwaway DB) for the
 migration data step, prepare → candidate → released → deploy, derived reads with two Projects and a cross-Project
 relation, scenario I (change `repositoryId`, history unchanged).
+
+## Additions from the feature review (D19)
+
+- `Release.artifact` is typed (zod in `releases.schemas.ts`): `{ kind: 'tarball' | 'commit' | 'build', location, sha256, builtAt, builder: { machine, actor }, migrations?: string[] }` (I44, I17).
+- `ReleaseUnit.notesTemplate` (`String?`): a Markdown skeleton for public notes used by `release_notes_context` (Linear's per-pipeline template).
+- `ReleaseUnit.deployConfig` accepts `smoke: { url, expectStatus?, timeoutMs? }` and `migrationGlobs: string[]` (default `["**/prisma/migrations/**"]`) (I15, I17). No secrets.

@@ -16,3 +16,10 @@ that match. Copy: `guidance/ui-copy.md` § "Organization → Shared rules".
 ## Checks
 
 Component tests (empty, assigned to some Projects, mirrored item with promote); `pnpm lint` on changed files.
+
+## Additions from the feature review (D19)
+
+- "Size" column (`~{n} tokens`, "Large" warning) and a per-repository total in Project settings (I30).
+- Diff modal on `edited`/`behind` repository status with "Keep 876 version (sync)" (shows the command) and "Propose this
+  edit" (calls the propose-upstream route from 15) (I28). Use `diff` (jsdiff, BSD-3-Clause) if it is already a
+  dependency; otherwise a simple line diff component.

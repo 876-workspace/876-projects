@@ -26,3 +26,9 @@
 3. The `@876/ui` → domain imports (D18) with a proposed destination per symbol.
 
 Do not change anything.
+
+## Additions from the feature review (D19)
+
+Add an "import boundaries" column using `dependency-cruiser` (MIT) run with `npx` in a scratch copy, never added to the
+repository: deep imports into another workspace's non-exported paths, and imports with no declared dependency (I27).
+Also list `link:`/`file:` dependencies.
