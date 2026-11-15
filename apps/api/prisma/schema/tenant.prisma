@@ -137,6 +137,7 @@ model Tenant {
   verifications                   Verification[]
   runtimeObservers                RuntimeObserverInstance[]
   machines                        Machine[]
+  daemonCommands                  DaemonCommand[]
   runtimeObserverCredentials      RuntimeObserverCredential[]
   runtimeBindings                 RuntimeSessionBinding[]
   runtimeEvents                   RuntimeEvent[]

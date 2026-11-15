@@ -6,7 +6,9 @@ import { retrieveExecution } from './delivery.repository.js'
 import * as repository from './delivery.locks-repository.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 
-function serialize(row: NonNullable<Awaited<ReturnType<typeof repository.acquire>>>): OperationLock {
+export type LockRow = NonNullable<Awaited<ReturnType<typeof repository.acquire>>>
+
+export function serializeOperationLock(row: LockRow): OperationLock {
   return { object: 'operation-lock', scope: row.scope, holderExecutionId: row.holderExecutionId,
     machineId: row.machineId, fencingToken: String(row.fencingToken), expiresAt: Number(row.expiresAt) }
 }
@@ -30,12 +32,12 @@ export async function changeLock(
   }
   const row = action === 'acquire' ? await repository.acquire(tenant.data.id, input)
     : await repository.renew(tenant.data.id, input as OperationLockLease)
-  return row ? { data: serialize(row), error: null }
+  return row ? { data: serializeOperationLock(row), error: null }
     : { data: null, error: getError(action === 'acquire' ? 'projects/operation-lock-held' : 'projects/operation-lock-lost') }
 }
 
 export async function listLocks(organizationId: string): Promise<ServiceResult<OperationLock[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  return { data: (await repository.list(tenant.data.id)).map(serialize), error: null }
+  return { data: (await repository.list(tenant.data.id)).map(serializeOperationLock), error: null }
 }

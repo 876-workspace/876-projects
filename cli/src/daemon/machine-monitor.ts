@@ -50,6 +50,10 @@ export class MachineMonitor {
     return this.draining
   }
 
+  get registeredRepositories(): readonly { id: string; url: string | null }[] {
+    return this.repositories
+  }
+
   tick(
     processIds: string[] = [],
     queuedCount = 0,

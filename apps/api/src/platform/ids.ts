@@ -192,6 +192,7 @@ export const ENTITY_PREFIXES = {
   release: 'rel_',
   smartCommitExecution: 'ghsce_',
   teamNewClaim: 'ghtnc_',
+  daemonCommand: 'dcmd_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

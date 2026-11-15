@@ -20,6 +20,7 @@ import {
   retrieveExecutionReport,
 } from './delivery.report-service.js'
 import { retrieveAccessRequest } from './delivery.access-service.js'
+import { retrieveDaemonCommand } from './delivery.commands-service.js'
 import type { DelegationTokenClaims } from '@876/projects/contracts'
 
 type WorkerRequest = {
@@ -177,6 +178,26 @@ async function authorizeGrantedWorkerRequest(
     'POST /delivery/operation-locks/release',
   ].includes(route))
     return allowed('execution.self.write') && input.body.holderExecutionId === grant.executionId
+  if (route === 'POST /delivery/daemon/commands')
+    return (
+      allowed('execution.self.write') &&
+      input.body.kind === 'heavy_job' &&
+      input.body.requestedByExecutionId === grant.executionId
+    )
+  if (route === 'GET /delivery/daemon/commands/:commandId') {
+    if (
+      !(allowed('execution.self.read') || allowed('run.read')) ||
+      typeof input.params.commandId !== 'string'
+    )
+      return false
+    const command = await retrieveDaemonCommand(
+      input.organizationId,
+      input.params.commandId
+    )
+    return (
+      !command.error && command.data.requestedByExecutionId === grant.executionId
+    )
+  }
   if (
     (grant.scopeVersion ?? 1) >= 2 &&
     route === 'POST /delivery/executions/:executionId/access-requests'

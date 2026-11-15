@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { operationLockSchema, type OperationLock } from './types/operation-locks.js'
 import { agentRouteHealthSchema } from './route-health.js'
 
 const bytes = z.number().finite().nonnegative()
@@ -44,6 +45,7 @@ export const machineHeavySnapshotSchema = z
   .object({
     entries: z.array(machineHeavyEntrySchema).max(200),
     waiters: z.array(machineHeavyWaiterSchema).max(200),
+    learnedLimits: z.array(z.string().min(1).max(300)).max(200).optional(),
     memAvailableMb: z.number().finite().nonnegative(),
     availableMemoryBytes: bytes,
     memoryPressure: z.number().min(0).max(100).nullable(),
@@ -210,6 +212,7 @@ export const machineSchema = z.object({
   inventories: machineInventoriesSchema.nullable().optional(),
   learnedLimits: z.array(z.string()),
   agents: z.array(fleetAgentSchema),
+  locks: z.array(operationLockSchema).optional(),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
@@ -237,6 +240,14 @@ export type MachineHeartbeat = z.infer<typeof machineHeartbeatSchema>
 export type MachineEnrollment = z.infer<typeof machineEnrollmentSchema>
 export type Machine = z.infer<typeof machineSchema>
 export type FleetStatus = z.infer<typeof fleetStatusSchema>
+
+export function operationLockLine(
+  lock: OperationLock,
+  nowSeconds = Math.floor(Date.now() / 1000)
+): string {
+  const remaining = Math.max(0, Math.round(lock.expiresAt - nowSeconds))
+  return `  lock ${lock.scope} holder=${lock.holderExecutionId} machine=${lock.machineId} fence=${lock.fencingToken} (${remaining}s remaining, expiresAt ${lock.expiresAt})`
+}
 
 export function machineSummary(machine: Machine): string {
   const snapshot = machine.snapshot

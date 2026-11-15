@@ -32,6 +32,7 @@ export * from './delivery-provenance-types.js'
 export * from './issue-delivery-projection.js'
 export * from './runtime-contracts.js'
 export * from './types/operation-locks.js'
+export * from './daemon-commands.js'
 export {
   deletedSchema,
   ISSUE_STATUSES,

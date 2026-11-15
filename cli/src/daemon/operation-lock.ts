@@ -1,9 +1,33 @@
 import { createDaemonHttpApi, type DaemonHttpApi, type OperationLock, type OperationLockLease } from '@876/projects/agent-daemon'
 import { resolveDaemonCredentials } from './api.js'
 
-export async function resolveLockHttp(homeDir: string) {
+export async function resolveLockHttp(
+  homeDir: string,
+  env: Record<string, string | undefined> = process.env,
+  fetchImpl?: typeof globalThis.fetch
+): Promise<DaemonHttpApi | null> {
+  if (env.PROJECTS_DELEGATION_TOKEN) {
+    if (!env.PROJECTS_API_URL || !env.PROJECTS_ORGANIZATION_ID) return null
+    const token = env.PROJECTS_DELEGATION_TOKEN
+    return createDaemonHttpApi({
+      baseUrl: env.PROJECTS_API_URL,
+      organizationId: env.PROJECTS_ORGANIZATION_ID,
+      credential: {
+        headersFor: async () => ({
+          data: { authorization: `Bearer ${token}` },
+          error: null,
+        }),
+      },
+      ...(fetchImpl ? { fetch: fetchImpl } : {}),
+    })
+  }
   const credentials = await resolveDaemonCredentials(homeDir)
-  return credentials ? createDaemonHttpApi(credentials) : null
+  return credentials
+    ? createDaemonHttpApi({
+        ...credentials,
+        ...(fetchImpl ? { fetch: fetchImpl } : {}),
+      })
+    : null
 }
 
 /** The lease is never outboxed: a failed renewal immediately stops exclusive work. */

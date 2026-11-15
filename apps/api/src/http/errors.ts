@@ -463,6 +463,34 @@ export const PROJECTS_ERRORS = {
     message: 'The operation lock has expired or changed owners.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/machine-not-found': {
+    message: 'The target machine could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/machine-ambiguous': {
+    message: 'Multiple machines share that label. Target the machine by ID.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/machine-offline': {
+    message: 'The target machine is offline.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/machine-draining': {
+    message: 'The target machine is draining and not accepting new jobs.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/daemon-command-not-found': {
+    message: 'The daemon command could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/daemon-command-conflict': {
+    message: 'The daemon command state does not allow that transition.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/daemon-command-terminal': {
+    message: 'The daemon command has already finished.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/execution-not-found': {
     message: 'The agent execution could not be found.',
     httpStatus: 404 as HttpStatusCode,

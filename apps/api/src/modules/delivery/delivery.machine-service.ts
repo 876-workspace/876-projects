@@ -10,14 +10,32 @@ import {
   type Machine,
   type MachineEnrollment,
   type MachineHeartbeat,
+  type OperationLock,
 } from '@876/projects/contracts'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+import * as locksRepository from './delivery.locks-repository.js'
+import { serializeOperationLock } from './delivery.locks-service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
+
+const MACHINE_ONLINE_TTL_SECONDS = 180
+
+export function isMachineOnline(row: MachineRow, now = nowUnixSeconds()): boolean {
+  return row.sampledAt !== null && now - Number(row.sampledAt) <= MACHINE_ONLINE_TTL_SECONDS
+}
+
+export function selectMatchingMachines(
+  rows: MachineRow[],
+  machine: string
+): MachineRow[] {
+  const exact = rows.find((row) => row.id === machine)
+  if (exact) return [exact]
+  return rows.filter((row) => row.label === machine)
+}
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 type MachineRow = Awaited<ReturnType<typeof repository.listMachines>>[number]
@@ -88,22 +106,25 @@ export function serializeMachine(
   row: MachineRow,
   now: number,
   detail = false,
-  agents: FleetAgent[] = []
+  agents: FleetAgent[] = [],
+  locks: OperationLock[] = []
 ): Machine {
   const snapshot = machineSnapshotSchema.safeParse(row.snapshot)
+  const parsedSnapshot = snapshot.success ? snapshot.data : null
   return {
     object: 'machine',
     id: row.id,
     label: row.label,
     role: row.role,
     draining: row.draining,
-    online: row.sampledAt !== null && now - Number(row.sampledAt) <= 180,
+    online: isMachineOnline(row, now),
     sampledAt: row.sampledAt === null ? null : Number(row.sampledAt),
     lastHeartbeatAt:
       row.lastHeartbeatAt === null ? null : Number(row.lastHeartbeatAt),
-    snapshot: snapshot.success ? snapshot.data : null,
-    learnedLimits: [],
+    snapshot: parsedSnapshot,
+    learnedLimits: parsedSnapshot?.heavy?.learnedLimits ?? [],
     agents,
+    locks,
     ...(detail
       ? {
           facts: machineFactsSchema.safeParse(row.facts).data ?? null,
@@ -209,18 +230,14 @@ export async function fleetStatus(
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const [rows, routes, bindings] = await Promise.all([
+  const [rows, routes, bindings, locks] = await Promise.all([
     repository.listMachines(tenant.data.id),
     listRouteHealth(organizationId, { active: true }, now),
     repository.listActiveBindings(tenant.data.id),
+    locksRepository.list(tenant.data.id),
   ])
   if (routes.error) return routes
-  const exact = rows.find((row) => row.id === machine)
-  const selected = machine
-    ? exact
-      ? [exact]
-      : rows.filter((row) => row.label === machine)
-    : rows
+  const selected = machine ? selectMatchingMachines(rows, machine) : rows
   if (machine && selected.length !== 1)
     return {
       data: null,
@@ -228,6 +245,14 @@ export async function fleetStatus(
         message: 'Machine not found or label is ambiguous. Use the machine ID.',
       }),
     }
+  const locksByMachine = new Map<string, OperationLock[]>()
+  for (const lock of locks) {
+    if (lock.expiresAt <= BigInt(now)) continue
+    const list = locksByMachine.get(lock.machineId)
+    const serialized = serializeOperationLock(lock)
+    if (list) list.push(serialized)
+    else locksByMachine.set(lock.machineId, [serialized])
+  }
   const named = selected.flatMap(
     (row) =>
       z
@@ -251,7 +276,8 @@ export async function fleetStatus(
           row,
           now,
           !!machine,
-          machineAgents(row, bindings, executions)
+          machineAgents(row, bindings, executions),
+          locksByMachine.get(row.id) ?? []
         )
       ),
       suspendedRoutes: routes.data.filter(
@@ -260,6 +286,32 @@ export async function fleetStatus(
     },
     error: null,
   }
+}
+
+export async function resolveAvailableTargetMachine(
+  tenantId: string,
+  target: string,
+  now = nowUnixSeconds()
+): Promise<ServiceResult<MachineRow>> {
+  const rows = await repository.listMachines(tenantId)
+  const matches = selectMatchingMachines(rows, target)
+  if (matches.length === 0)
+    return { data: null, error: getError('projects/machine-not-found') }
+  if (matches.length > 1)
+    return { data: null, error: getError('projects/machine-ambiguous') }
+  const machine = matches[0]!
+  if (!isMachineOnline(machine, now))
+    return { data: null, error: getError('projects/machine-offline') }
+  if (machine.draining)
+    return { data: null, error: getError('projects/machine-draining') }
+  if (!(await repository.hasActiveMachineEnrollment(tenantId, machine.id)))
+    return {
+      data: null,
+      error: getError('projects/machine-offline', {
+        description: 'Target machine credential has been revoked.',
+      }),
+    }
+  return { data: machine, error: null }
 }
 
 export async function drainMachine(

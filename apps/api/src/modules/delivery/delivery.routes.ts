@@ -10,6 +10,7 @@ import * as controller from './delivery.controller.js'
 import * as machines from './delivery.machine-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 import { createOperationLocksRouter } from './delivery.locks-routes.js'
+import { createDaemonCommandsRouter } from './delivery.commands-routes.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -27,6 +28,7 @@ export function createDeliveryRouter(): Router {
     machines.revoke
   )
   router.get('/delivery/fleet', machineOperator, machines.fleet)
+  router.use(createDaemonCommandsRouter())
   router.use(createOperationLocksRouter())
   router.post(
     '/delivery/runs/:runId/workflow',

@@ -23,6 +23,10 @@ vi.mock('../delivery.report-service.js', () => ({
 vi.mock('../delivery.access-service.js', () => ({
   retrieveAccessRequest: vi.fn(),
 }))
+const retrieveDaemonCommandMock = vi.hoisted(() => vi.fn())
+vi.mock('../delivery.commands-service.js', () => ({
+  retrieveDaemonCommand: retrieveDaemonCommandMock,
+}))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
 import {
   listRunAssignedIssueIds,
@@ -848,5 +852,111 @@ describe('delegated hook session authority', () => {
         },
       })
     ).toBe(false)
+  })
+
+  it('allows workers to submit and poll their own remote heavy jobs while blocking daemon polling, acks, and results', async () => {
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'heavy_job',
+          machine: 'hz-1',
+          requestedByExecutionId: 'worker',
+        },
+      })
+    ).toBe(true)
+
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'heavy_job',
+          machine: 'hz-1',
+          requestedByExecutionId: 'other_worker',
+        },
+      })
+    ).toBe(false)
+
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'resume',
+          machine: 'hz-1',
+          requestedByExecutionId: 'worker',
+        },
+      })
+    ).toBe(false)
+
+    retrieveDaemonCommandMock.mockResolvedValueOnce({
+      data: { requestedByExecutionId: 'worker' },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'GET',
+        route: '/delivery/daemon/commands/:commandId',
+        params: { commandId: 'dcmd_1' },
+        body: {},
+      })
+    ).toBe(true)
+
+    retrieveDaemonCommandMock.mockResolvedValueOnce({
+      data: { requestedByExecutionId: 'other_worker' },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'GET',
+        route: '/delivery/daemon/commands/:commandId',
+        params: { commandId: 'dcmd_1' },
+        body: {},
+      })
+    ).toBe(false)
+
+    for (const denied of [
+      {
+        method: 'GET',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {},
+      },
+      {
+        method: 'POST',
+        route: '/delivery/daemon/commands/:commandId/ack',
+        params: { commandId: 'dcmd_1' },
+        body: {},
+      },
+      {
+        method: 'POST',
+        route: '/delivery/daemon/commands/:commandId/result',
+        params: { commandId: 'dcmd_1' },
+        body: { status: 'succeeded', exitCode: 0 },
+      },
+    ]) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_test',
+          ...denied,
+        })
+      ).toBe(false)
+    }
   })
 })

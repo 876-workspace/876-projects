@@ -106,4 +106,82 @@ describe('createDaemonApi deliver', () => {
       expect.anything()
     )
   })
+
+  it('unwraps DaemonCommandList envelopes and posts ack and result reports via DAEMON_ENDPOINTS', async () => {
+    const command = {
+      object: 'daemon-command',
+      id: 'dcmd/1',
+      kind: 'heavy_job',
+      machineId: 'mach/1',
+      machineLabel: 'worker',
+      status: 'pending',
+      requestedByExecutionId: null,
+      createdAt: 100,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 1000,
+      payload: {
+        repositoryId: null,
+        repositoryUrl: 'https://github.com/876/projects.git',
+        commitSha: 'a'.repeat(40),
+        script: 'test',
+        jobClass: 'test',
+        workspaceFilter: null,
+        targets: [],
+        key: 'projects:test',
+        maxWaitMs: 60_000,
+      },
+      result: null,
+    }
+    const getMock = vi.fn().mockResolvedValue({
+      data: { object: 'list', data: [command], has_more: false },
+      error: null,
+    })
+    const postMock = vi.fn().mockResolvedValue({ data: command, error: null })
+    const api = createDaemonApi({
+      session: vi.fn(),
+      reports: vi.fn(),
+      brief: vi.fn(),
+      get: getMock,
+      post: postMock,
+    } as unknown as DaemonHttpApi)
+
+    const listed = await api.commands?.('mach/1', new AbortController().signal)
+    expect(getMock).toHaveBeenCalledWith(
+      '/delivery/daemon/commands?machineId=mach%2F1',
+      expect.any(AbortSignal)
+    )
+    expect(listed).toEqual([command])
+
+    expect(await api.ackCommand?.('dcmd/1')).toBe(true)
+    expect(postMock).toHaveBeenCalledWith(
+      '/delivery/daemon/commands/dcmd%2F1/ack',
+      {},
+      expect.any(AbortSignal)
+    )
+
+    expect(
+      await api.reportCommandResult?.('dcmd/1', {
+        machineId: 'mach/1',
+        status: 'succeeded',
+        exitCode: 0,
+        busy: false,
+        outputTail: 'ok',
+        worktreeRemoved: true,
+      })
+    ).toBe(true)
+    expect(postMock).toHaveBeenLastCalledWith(
+      '/delivery/daemon/commands/dcmd%2F1/result',
+      {
+        machineId: 'mach/1',
+        status: 'succeeded',
+        exitCode: 0,
+        busy: false,
+        outputTail: 'ok',
+        worktreeRemoved: true,
+      },
+      expect.any(AbortSignal)
+    )
+  })
 })

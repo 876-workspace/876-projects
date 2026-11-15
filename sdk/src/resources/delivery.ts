@@ -10,7 +10,11 @@ import {
   type MarkNoticesSeenInput,
 } from '../notices.js'
 import { request } from '../request.js'
-import { createFleetResource, createMachinesResource } from './machines.js'
+import {
+  createDaemonCommandsResource,
+  createFleetResource,
+  createMachinesResource,
+} from './machines.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
 import type { HumanRunFinalizationInput } from '../types.js'
@@ -1833,6 +1837,7 @@ export function createDeliveryResource(
     },
     fleet: createFleetResource(runtime, base),
     machines: createMachinesResource(runtime, base),
+    daemonCommands: createDaemonCommandsResource(runtime, base),
     routeHealth: {
       upsert(
         organizationId: string,

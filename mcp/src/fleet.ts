@@ -5,6 +5,7 @@ import {
   heavyWaiterLine,
   machineSummary,
   machinesSummary,
+  operationLockLine,
   type FleetStatus,
 } from '@876/projects'
 
@@ -30,9 +31,12 @@ export function formatFleet(
       head,
       ...machine.agents.map((agent) => agentLine(agent, nowSeconds)),
       ...heavyLines,
+      ...(machine.locks ?? []).map((lock) =>
+        operationLockLine(lock, nowSeconds)
+      ),
     ].join('\n')
     return detail
-      ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories })}`
+      ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories, ...(machine.locks !== undefined ? { locks: machine.locks } : {}) })}`
       : line
   })
   if (!lines.length) lines.push('No machines enrolled.')

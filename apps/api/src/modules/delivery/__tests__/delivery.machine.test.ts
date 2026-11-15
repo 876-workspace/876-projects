@@ -9,7 +9,7 @@ import {
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 
-const { repository, shared, delivery, routeHealth } = vi.hoisted(() => ({
+const { repository, shared, delivery, routeHealth, locksRepo } = vi.hoisted(() => ({
   repository: {
     enrollMachine: vi.fn(),
     listMachines: vi.fn(),
@@ -23,11 +23,13 @@ const { repository, shared, delivery, routeHealth } = vi.hoisted(() => ({
   shared: { resolveEnabledTenant: vi.fn() },
   delivery: { listRepositories: vi.fn() },
   routeHealth: { listRouteHealth: vi.fn() },
+  locksRepo: { list: vi.fn() },
 }))
 vi.mock('../delivery.machine-repository.js', () => repository)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.repository.js', () => delivery)
 vi.mock('../delivery.route-health-service.js', () => routeHealth)
+vi.mock('../delivery.locks-repository.js', () => locksRepo)
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant', organizationId: 'org_1' })),
 }))
@@ -95,6 +97,7 @@ beforeEach(() => {
   repository.listExecutionsByIds.mockResolvedValue([])
   delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
+  locksRepo.list.mockResolvedValue([])
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       platform: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -233,6 +236,102 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(result.status).toBe(400)
     expect(repository.recordMachineHeartbeat).not.toHaveBeenCalled()
   })
+  it('serializes learnedLimits from heavy snapshot and attaches non-expired OperationLocks matched by machineId', async () => {
+    const gb = 1024 ** 3
+    const baseSnapshot = {
+      sampledAt: 1090,
+      cpuUtilization: 0.3,
+      freeMemoryBytes: 4 * gb,
+      availableMemoryBytes: 6 * gb,
+      totalMemoryBytes: 16 * gb,
+      loadAverage: [1, 1, 1] as [number, number, number],
+      swapTotalBytes: 0,
+      swapFreeBytes: 0,
+      cpuPressure: 0.5,
+      memoryPressure: 1.0,
+      diskTotalBytes: 100 * gb,
+      diskFreeBytes: 60 * gb,
+      processIds: [],
+      queuedCount: 0,
+      heavy: {
+        entries: [],
+        waiters: [],
+        learnedLimits: ['vitest:cli needs 6.2 GB; this machine has 5.0 GB'],
+        memAvailableMb: 6144,
+        availableMemoryBytes: 6 * gb,
+        memoryPressure: 1.0,
+      },
+    }
+    const baseRow = {
+      tenantId: 'ten_1',
+      role: 'agents',
+      osFingerprint: 'fp_1',
+      facts: null,
+      inventories: null,
+      observedProcesses: [],
+      draining: false,
+      createdAt: 900n,
+      updatedAt: 1090n,
+      sampledAt: 1090n,
+      lastHeartbeatAt: 1090n,
+    }
+    repository.listMachines.mockResolvedValueOnce([
+      { ...baseRow, id: 'mach_1', label: 'hz-1', snapshot: baseSnapshot },
+      { ...baseRow, id: 'mach_2', label: 'hz-2', snapshot: null },
+    ])
+    locksRepo.list.mockResolvedValueOnce([
+      {
+        scope: 'deploy:prod',
+        holderExecutionId: 'agex_1',
+        machineId: 'mach_1',
+        fencingToken: 7n,
+        expiresAt: 1200n,
+      },
+      {
+        scope: 'stale:lock',
+        holderExecutionId: 'agex_stale',
+        machineId: 'mach_1',
+        fencingToken: 8n,
+        expiresAt: 1100n,
+      },
+      {
+        scope: 'build:web',
+        holderExecutionId: 'agex_2',
+        machineId: 'mach_2',
+        fencingToken: 9n,
+        expiresAt: 1250n,
+      },
+    ])
+
+    const res = await fleetStatus('org_1', undefined, 1100)
+    expect(res.error).toBeNull()
+    expect(res.data?.machines).toHaveLength(2)
+    expect(res.data?.machines[0]?.learnedLimits).toEqual([
+      'vitest:cli needs 6.2 GB; this machine has 5.0 GB',
+    ])
+    expect(res.data?.machines[0]?.locks).toEqual([
+      {
+        object: 'operation-lock',
+        scope: 'deploy:prod',
+        holderExecutionId: 'agex_1',
+        machineId: 'mach_1',
+        fencingToken: '7',
+        expiresAt: 1200,
+      },
+    ])
+    expect(res.data?.machines[1]?.learnedLimits).toEqual([])
+    expect(res.data?.machines[1]?.locks).toEqual([
+      {
+        object: 'operation-lock',
+        scope: 'build:web',
+        holderExecutionId: 'agex_2',
+        machineId: 'mach_2',
+        fencingToken: '9',
+        expiresAt: 1250,
+      },
+    ])
+  })
+
   it('marks stale machines offline, keeps quiet machines online and returns details only on request', async () => {
     const fresh = await fleetStatus('org_1', undefined, 1180)
     expect(fresh.data?.machines[0]?.online).toBe(true)

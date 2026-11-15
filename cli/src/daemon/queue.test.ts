@@ -397,4 +397,26 @@ describe('HeavyQueue', () => {
     expect(stats.totals.exit75Count).toBe(1)
     await queue.stop()
   })
+
+  it('publishes learnedLimits from Costs.limits in liveSnapshot using host reserve', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'eight76-queue-limits-'))
+    tempDirs.push(dir)
+    const now = Date.UTC(2026, 4, 15, 10, 0, 0)
+    const costs = new Costs(join(dir, 'costs.json'), () => now)
+    await costs.record('projects:build', 7400, 8192, 12_000)
+    await costs.record('projects:test', 1200, 8192, 5_000)
+    const queue = new HeavyQueue({
+      costs,
+      machine: () => 'box',
+      capacity: async () => ({ availableMb: 4096, totalMb: 8192, cores: 4, pressure: 0 }),
+      alive: async () => true,
+      now: () => now,
+    })
+
+    await queue.tick()
+    expect(queue.liveSnapshot().learnedLimits).toEqual([
+      'projects:build needs 7.2 GB; this machine has 8.0 GB',
+    ])
+    await queue.stop()
+  })
 })
