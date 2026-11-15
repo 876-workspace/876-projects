@@ -62,9 +62,9 @@ export const deliveryClient = {
       }
     )
   },
-  runtimeTimeline(executionId: string, cursor: string) {
+  runtimeTimeline(executionId: string, cursor?: string) {
     return request<ExecutionTimelineContract>(
-      `/api/delivery/executions/${encodeURIComponent(executionId)}/timeline?cursor=${encodeURIComponent(cursor)}`
+      `/api/delivery/executions/${encodeURIComponent(executionId)}/timeline${cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`}`
     )
   },
   reconcileObservation(id: string, body: AiObservationResolutionInput) {

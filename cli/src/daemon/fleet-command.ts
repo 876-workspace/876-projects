@@ -1,0 +1,227 @@
+import { createInterface } from 'node:readline/promises'
+
+import type { CleanupReport } from '@876/projects'
+import {
+  createDaemonClient,
+  daemonPaths,
+  type DaemonClient,
+} from '@876/projects/agent-daemon'
+
+import { resolveDaemonApi, type DaemonApi } from './api.js'
+import { machineConfig, machineId } from './machine.js'
+
+const USAGE = [
+  'Usage: eight76 fleet drain <machine> [--off]',
+  '       eight76 fleet stop <machine> <pid>:<startTime> [--yes]',
+  '       eight76 fleet cleanup [--run <runId>] [--on <machine> | --all]',
+].join('\n')
+
+export type FleetDependencies = {
+  resolveApi?: (homeDir: string) => Promise<DaemonApi | null>
+  client?: DaemonClient
+  /** Asks the person to confirm; false when they decline or nobody can answer. */
+  confirm?: (question: string) => Promise<boolean>
+  /** This machine's id and label, to decide between the local daemon and the server. */
+  local?: () => Promise<{ id: string; label: string }>
+}
+
+async function askTerminal(question: string) {
+  if (!process.stdin.isTTY) return false
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  try {
+    return /^y(?:es)?$/i.test((await rl.question(`${question} [y/N] `)).trim())
+  } finally {
+    rl.close()
+  }
+}
+
+/** Every action, proposal and kept item with its reason, then the disk line. */
+export function formatCleanupReport(report: CleanupReport): string {
+  const section = (title: string, items: CleanupReport['actions']) =>
+    items.length
+      ? [
+          `${title} (${items.length}):`,
+          ...items.map(
+            (item) => `  ${item.kind} ${item.target}: ${item.reason}`
+          ),
+        ]
+      : [`${title}: none`]
+  return [
+    `Cleanup (${report.trigger}${report.runId ? `, run ${report.runId}` : ''})`,
+    ...section('Actions', report.actions),
+    ...section('Proposals', report.proposals),
+    ...section('Kept', report.kept),
+    report.disk
+      ? `Disk: ${report.disk.usedPercent}% used of ${report.disk.path}${report.disk.alert ? ' (ALERT)' : ''}`
+      : 'Disk: unknown',
+  ].join('\n')
+}
+
+function option(flags: string[], name: string) {
+  const index = flags.indexOf(name)
+  return index >= 0 ? flags[index + 1] : undefined
+}
+
+export async function commandFleet(
+  homeDir: string,
+  out: { log(message: string): void },
+  args: string[],
+  dependencies: FleetDependencies = {}
+): Promise<number> {
+  const resolveApi = dependencies.resolveApi ?? resolveDaemonApi
+  const client = () =>
+    dependencies.client ??
+    createDaemonClient(daemonPaths(homeDir, process.env).socket)
+  const local =
+    dependencies.local ??
+    (async () => ({
+      id: await machineId(homeDir),
+      label: (await machineConfig(homeDir)).label,
+    }))
+  const isLocal = async (machine: string) => {
+    const self = await local()
+    return machine === self.id || machine === self.label
+  }
+  const [action, ...rest] = args
+
+  if (action === 'drain') {
+    const [machine, ...flags] = rest
+    if (
+      !machine ||
+      machine.startsWith('-') ||
+      flags.some((flag) => flag !== '--off')
+    ) {
+      out.log(USAGE)
+      return 1
+    }
+    const api = await resolveApi(homeDir)
+    if (!api?.drainMachine) {
+      out.log('No Projects credentials.')
+      return 1
+    }
+    try {
+      await api.drainMachine(machine, !flags.includes('--off'))
+      out.log(
+        `${machine}: ${flags.includes('--off') ? 'admission enabled' : 'draining; new managed launches will be refused'}.`
+      )
+      return 0
+    } catch (error) {
+      out.log(error instanceof Error ? error.message : 'Machine drain failed.')
+      return 1
+    }
+  }
+
+  if (action === 'stop') {
+    const [machine, target, ...flags] = rest
+    const match = /^(\d+):(\d+)$/.exec(target ?? '')
+    if (
+      !machine ||
+      machine.startsWith('-') ||
+      !match ||
+      flags.some((flag) => flag !== '--yes')
+    ) {
+      out.log(USAGE)
+      return 1
+    }
+    const pid = Number(match[1])
+    const startTime = match[2]!
+    const confirmed =
+      flags.includes('--yes') ||
+      (await (dependencies.confirm ?? askTerminal)(
+        `Stop pid ${pid} (start ${startTime}) on ${machine}? The daemon rechecks the safe-to-stop rule first.`
+      ))
+    if (!confirmed) {
+      out.log(
+        'Not stopped: not confirmed (pass --yes when no terminal can answer).'
+      )
+      return 1
+    }
+    try {
+      if (await isLocal(machine)) {
+        const report = await client().call('fleet.stop', {
+          pid,
+          startTime,
+          requestedBy:
+            process.env.PROJECTS_EXECUTION_ID ?? 'eight76 fleet stop',
+        })
+        out.log(formatCleanupReport(report))
+        return report.actions.length ? 0 : 1
+      }
+      const api = await resolveApi(homeDir)
+      if (!api?.machineCommand) {
+        out.log('No Projects credentials.')
+        return 1
+      }
+      const command = await api.machineCommand(machine, {
+        kind: 'stop',
+        pid,
+        startTime,
+      })
+      out.log(
+        `Stop requested on ${machine} (command ${command.id}). Its daemon rechecks the rule at its next heartbeat and reports the result in fleet_status.`
+      )
+      return 0
+    } catch (error) {
+      out.log(error instanceof Error ? error.message : 'Stop failed.')
+      return 1
+    }
+  }
+
+  if (action === 'cleanup') {
+    const known = new Set(['--run', '--on', '--all'])
+    for (let index = 0; index < rest.length; index++) {
+      const flag = rest[index]!
+      if (
+        !known.has(flag) ||
+        ((flag === '--run' || flag === '--on') && !rest[++index])
+      ) {
+        out.log(USAGE)
+        return 1
+      }
+    }
+    const runId = option(rest, '--run') ?? null
+    const on = option(rest, '--on')
+    const all = rest.includes('--all')
+    if ((all && on) || (all && !runId)) {
+      out.log('--all needs --run and cannot be combined with --on.')
+      return 1
+    }
+    try {
+      if (!all && (!on || (await isLocal(on)))) {
+        out.log(
+          formatCleanupReport(await client().call('fleet.cleanup', { runId }))
+        )
+        return 0
+      }
+      const api = await resolveApi(homeDir)
+      if (all) {
+        if (!api?.runCleanup) {
+          out.log('No Projects credentials.')
+          return 1
+        }
+        const commands = await api.runCleanup(runId!)
+        out.log(
+          commands.length
+            ? `Cleanup for run ${runId} requested on ${commands.length} machine${commands.length === 1 ? '' : 's'}; each daemon reports at its next heartbeat.`
+            : `Run ${runId} has no Executions bound to a machine.`
+        )
+        return 0
+      }
+      if (!api?.machineCommand) {
+        out.log('No Projects credentials.')
+        return 1
+      }
+      const command = await api.machineCommand(on!, { kind: 'cleanup', runId })
+      out.log(
+        `Cleanup requested on ${on} (command ${command.id}); its daemon reports at its next heartbeat.`
+      )
+      return 0
+    } catch (error) {
+      out.log(error instanceof Error ? error.message : 'Cleanup failed.')
+      return 1
+    }
+  }
+
+  out.log(USAGE)
+  return 1
+}

@@ -130,6 +130,12 @@ export async function resolveEnabledTenant(
   return resolved
 }
 
+export async function ensureTenantAccountRefSalt(
+  tenantId: string
+): Promise<string> {
+  return tenants.ensureAccountRefSalt(tenantId)
+}
+
 export async function resolveRun(
   tenantId: string,
   runId: string

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { dataLevelSchema } from './execution-policy.js'
 import { createListSchema } from './list-schema.js'
 
 export const DELEGATION_ROLES = [
@@ -57,6 +58,7 @@ export const createDelegationInputSchema = z
       .array(z.string().trim().min(1).max(500))
       .max(200)
       .optional(),
+    dataLevel: dataLevelSchema.optional(),
     target: delegationTargetSchema.optional(),
     after: z.array(z.string().trim().min(1)).max(100).optional(),
     continuationNote: z.string().trim().min(1).max(10000).optional(),

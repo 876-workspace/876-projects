@@ -26,6 +26,7 @@ function profile<Id extends string>(
     configEffortFlags: [],
     mcp: null,
     hooks: null,
+    tap: { mode: 'process', flags: [] },
     probes: {
       help: ['--help'],
       version: ['--version'],
@@ -62,6 +63,11 @@ const verified = {
 export const HARNESS_LAUNCH_PROFILES = {
   claude: profile('claude', ['-p'], positional, {
     ...verified,
+    tap: {
+      mode: 'stream',
+      flags: ['--output-format', 'stream-json', '--verbose'],
+      sessionIdFlag: '--session-id',
+    },
     liveCapabilities: {
       activity: 'supported',
       dynamicTitle: 'supported',
@@ -105,6 +111,7 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   codex: profile('codex', ['exec'], positional, {
     ...verified,
+    tap: { mode: 'stream', flags: ['--json'] },
     liveCapabilities: {
       activity: 'partial',
       dynamicTitle: 'none',
@@ -148,6 +155,7 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   opencode: profile('opencode', ['run'], positional, {
     ...verified,
+    tap: { mode: 'hooks', flags: [] },
     liveCapabilities: {
       activity: 'supported',
       dynamicTitle: 'none',
@@ -232,6 +240,7 @@ export const HARNESS_LAUNCH_PROFILES = {
     flag('--print', '-p', '--prompt', '--prompt-interactive', '-i'),
     {
       ...verified,
+      tap: { mode: 'stream', flags: ['--output-format', 'stream-json'] },
       probes: {
         help: ['--help'],
         version: ['--version'],

@@ -20,6 +20,7 @@ import {
   retrieveExecutionReport,
 } from './delivery.report-service.js'
 import { retrieveAccessRequest } from './delivery.access-service.js'
+import { retrieveDaemonCommand } from './delivery.commands-service.js'
 import type { DelegationTokenClaims } from '@876/projects/contracts'
 
 type WorkerRequest = {
@@ -171,6 +172,32 @@ async function authorizeGrantedWorkerRequest(
     )
   }
   const route = `${input.method} ${input.route}`
+  if ([
+    'POST /delivery/operation-locks/acquire',
+    'POST /delivery/operation-locks/renew',
+    'POST /delivery/operation-locks/release',
+  ].includes(route))
+    return allowed('execution.self.write') && input.body.holderExecutionId === grant.executionId
+  if (route === 'POST /delivery/daemon/commands')
+    return (
+      allowed('execution.self.write') &&
+      input.body.kind === 'heavy_job' &&
+      input.body.requestedByExecutionId === grant.executionId
+    )
+  if (route === 'GET /delivery/daemon/commands/:commandId') {
+    if (
+      !(allowed('execution.self.read') || allowed('run.read')) ||
+      typeof input.params.commandId !== 'string'
+    )
+      return false
+    const command = await retrieveDaemonCommand(
+      input.organizationId,
+      input.params.commandId
+    )
+    return (
+      !command.error && command.data.requestedByExecutionId === grant.executionId
+    )
+  }
   if (
     (grant.scopeVersion ?? 1) >= 2 &&
     route === 'POST /delivery/executions/:executionId/access-requests'
@@ -299,7 +326,7 @@ async function authorizeGrantedWorkerRequest(
         allowed('execution.delegate')) &&
       input.params?.executionId === grant.executionId
     )
-  if (route === 'GET /delivery/route-health')
+  if (route === 'GET /delivery/fleet')
     return (
       allowed('projects.read') ||
       allowed('run.read') ||
@@ -371,7 +398,11 @@ async function authorizeGrantedWorkerRequest(
       'runtimeStatus',
       'heartbeat',
       'pid',
-      'hostId',
+      'machineId',
+      'threadRef',
+      'runRef',
+      'harness',
+      'provider',
     ])
     if (Object.keys(input.body).some((key) => !allowedSelfKeys.has(key)))
       return false
@@ -384,7 +415,10 @@ async function authorizeGrantedWorkerRequest(
     if (input.body.heartbeat !== undefined && input.body.heartbeat !== true)
       return false
     return (
-      input.body.runtimeStatus !== undefined || input.body.heartbeat === true
+      input.body.runtimeStatus !== undefined ||
+      input.body.heartbeat === true ||
+      input.body.threadRef !== undefined ||
+      input.body.runRef !== undefined
     )
   }
   if (

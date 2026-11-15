@@ -9,7 +9,7 @@ import {
 } from './notices.js'
 
 describe('ExecutionNotice SDK contracts', () => {
-  it('parses valid execution notice and enforces 300 char max summary', () => {
+  it('parses valid execution notice and enforces 2000 char max summary', () => {
     const valid = {
       id: 'exntc_123',
       tenantId: 'tenant_1',
@@ -31,7 +31,7 @@ describe('ExecutionNotice SDK contracts', () => {
 
     const tooLong = {
       ...valid,
-      summary: 'a'.repeat(301),
+      summary: 'a'.repeat(2001),
     }
     expect(() => executionNoticeSchema.parse(tooLong)).toThrow()
   })

@@ -201,4 +201,24 @@ describe('eight76 mcp', () => {
       'Usage: eight76 commits record [<sha>] --run <runId>'
     )
   })
+
+  it('routes eight76 accounts subcommands without dropping the subcommand', async () => {
+    const env = await emptyEnv()
+    await mkdir(join(env.homeDir, '.codex'), { recursive: true })
+    await writeFile(
+      join(env.homeDir, '.codex', 'auth.json'),
+      JSON.stringify({ tokens: { account_id: 'acct-cli-route' } })
+    )
+    const out = collector()
+    const code = await runCli(
+      ['accounts', 'detect', '--salt', 'salt-cli', '--json'],
+      env,
+      out
+    )
+    expect(code).toBe(0)
+    const parsed = JSON.parse(out.lines.join('\n'))
+    expect(parsed.proposed).toEqual([
+      expect.objectContaining({ id: 'codex', harness: 'codex', confidence: 'high' }),
+    ])
+  })
 })

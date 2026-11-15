@@ -32,6 +32,7 @@ const entry = (id: string): Entry => ({
   sharedTree: false,
   exit: null,
   recoveryReportId: null,
+  reportReadyAt: null,
   runtimeStatus: null,
   endReason: null,
   reportId: null,

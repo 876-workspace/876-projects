@@ -88,7 +88,7 @@ describe('server', () => {
         'access_grant',
         'agent_routing_get',
         'agent_routing_config',
-        'route_health_list',
+        'fleet_status',
         'run_workflow_apply',
         'execution_report_promote',
         'execution_review_submit',

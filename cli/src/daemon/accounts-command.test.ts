@@ -1,0 +1,431 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  computeAccountRef,
+  computeInstallAccountRef,
+} from '@876/projects/agent-daemon'
+import type { HostEnvironment } from '../env.js'
+import { readAccountsConfig } from './accounts.js'
+import { commandAccounts, type AccountsOutput } from './accounts-command.js'
+import { UsageLedger } from './usage-ledger.js'
+import { ProbeBudget, localProbeLock } from './usage-probe.js'
+import type { UsageStepDeps } from './usage-preflight.js'
+
+function collector(): AccountsOutput & { lines: string[] } {
+  const lines: string[] = []
+  return {
+    lines,
+    log: (message: string) => {
+      lines.push(message)
+    },
+  }
+}
+
+async function seedOwnerAccountsFixture(home: string, salt = 'tenant-salt-fixture') {
+  await mkdir(join(home, '.876'), { recursive: true })
+  await writeFile(
+    join(home, '.876', 'machine-credential.json'),
+    JSON.stringify({
+      machineId: 'hz1',
+      credential: 'cred-hz1-synthetic',
+      accountRefSalt: salt,
+    })
+  )
+  await mkdir(join(home, '.claude'), { recursive: true })
+  await writeFile(
+    join(home, '.claude', '.claude.json'),
+    JSON.stringify({ oauthAccount: { accountUuid: 'synth-claude-1' } })
+  )
+  await mkdir(join(home, '.claude-account2'), { recursive: true })
+  await writeFile(
+    join(home, '.claude-account2', '.claude.json'),
+    JSON.stringify({ oauthAccount: { accountUuid: 'synth-claude-2' } })
+  )
+  await mkdir(join(home, '.codex'), { recursive: true })
+  await writeFile(
+    join(home, '.codex', 'auth.json'),
+    JSON.stringify({ tokens: { account_id: 'synth-codex-1' } })
+  )
+  await mkdir(join(home, '.gemini'), { recursive: true })
+  await writeFile(
+    join(home, '.gemini', 'google_accounts.json'),
+    JSON.stringify({ googleAccountId: 'synth-agy-1' })
+  )
+  await mkdir(join(home, 'agy2-home', '.gemini'), { recursive: true })
+  await writeFile(
+    join(home, 'agy2-home', '.gemini', 'google_accounts.json'),
+    JSON.stringify({ googleAccountId: 'synth-agy-2' })
+  )
+  await mkdir(join(home, 'agy3-home', '.gemini'), { recursive: true })
+  await writeFile(
+    join(home, 'agy3-home', '.gemini', 'google_accounts.json'),
+    JSON.stringify({ googleAccountId: 'synth-agy-3' })
+  )
+  await mkdir(join(home, '.local', 'share', 'opencode'), { recursive: true })
+}
+
+describe('eight76 accounts CLI commands', () => {
+  let home: string
+  let env: HostEnvironment
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    home = await mkdtemp(join(tmpdir(), '876-accounts-cli-'))
+    env = {
+      homeDir: home,
+      pathDirs: ['/usr/bin'],
+      platform: 'linux',
+      pathSeparator: ':',
+    }
+  })
+
+  afterEach(async () => {
+    await rm(home, { recursive: true, force: true })
+  })
+
+  it('adds, maps (including OpenRouter apiKeyEnv), lists, and syncs accounts cleanly', async () => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({
+        machineId: 'hz1',
+        credential: 'cred-hz1',
+        accountRefSalt: 'tenant-salt-cli',
+      })
+    )
+
+    const emptyOut = collector()
+    expect(await commandAccounts(env, emptyOut, ['list'])).toBe(0)
+    expect(emptyOut.lines.join('\n')).toContain('No accounts configured')
+
+    const upsert = vi.fn(async (_org: string, body: unknown) => ({
+      data: body,
+      error: null,
+    }))
+    const upsertInstance = vi.fn(async (_org: string, body: unknown) => ({
+      data: { id: 'inst_1', ...(body as Record<string, unknown>) },
+      error: null,
+    }))
+    const resolveProjectApi = async () => ({
+      organizationId: 'org_1',
+      projects: {
+        delivery: {
+          accounts: { upsert, upsertInstance },
+          usage: { recordLimits: vi.fn(async () => ({ data: {}, error: null })) },
+        },
+      },
+    })
+
+    const addOut = collector()
+    expect(
+      await commandAccounts(
+        env,
+        addOut,
+        [
+          'add',
+          'claude2',
+          '--provider',
+          'anthropic',
+          '--kind',
+          'subscription',
+          '--label',
+          'Claude 2',
+          '--provider-account-id',
+          'synth-claude-2',
+          '--visibility',
+          'organization',
+          '--plan',
+          'Max 5x',
+          '--json',
+        ],
+        { resolveProjectApi: resolveProjectApi as never }
+      )
+    ).toBe(0)
+
+    const addPayload = JSON.parse(addOut.lines.join('\n'))
+    const expectedClaudeRef = computeAccountRef({
+      salt: 'tenant-salt-cli',
+      providerKey: 'anthropic',
+      identity: 'synth-claude-2',
+    })
+    expect(addPayload.accountRef).toBe(expectedClaudeRef)
+    expect(upsert).toHaveBeenCalledTimes(1)
+
+    const mapOut = collector()
+    expect(
+      await commandAccounts(
+        env,
+        mapOut,
+        [
+          'map',
+          'or-default',
+          '--harness',
+          'openrouter',
+          '--account',
+          'openrouter',
+          '--api-key-env',
+          'OPENROUTER_API_KEY',
+          '--t3-instance',
+          't3_or_1',
+          '--json',
+        ],
+        { resolveProjectApi: resolveProjectApi as never, now: () => 1763200000 }
+      )
+    ).toBe(0)
+    const mapPayload = JSON.parse(mapOut.lines.join('\n'))
+    expect(mapPayload.account.kind).toBe('api')
+    expect(mapPayload.instance.apiKeyEnv).toBe('OPENROUTER_API_KEY')
+    expect(mapPayload.instance.t3InstanceId).toBe('t3_or_1')
+    expect(upsertInstance).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        machineId: 'hz1',
+        harnessKey: 'openrouter',
+        configLocation: 'env:OPENROUTER_API_KEY',
+        t3InstanceId: 't3_or_1',
+      })
+    )
+
+    const listJson = collector()
+    expect(await commandAccounts(env, listJson, ['list', '--json'])).toBe(0)
+    const listed = JSON.parse(listJson.lines.join('\n'))
+    expect(listed.accounts).toHaveLength(2)
+
+    const listText = collector()
+    expect(await commandAccounts(env, listText, ['list'])).toBe(0)
+    expect(listText.lines.join('\n')).toContain('Claude 2 (anthropic, subscription')
+    expect(listText.lines.join('\n')).toContain('env=OPENROUTER_API_KEY t3=t3_or_1')
+  })
+
+  it('rejects secret values in add/map/set-window and invalid numeric/state options', async () => {
+    const secretAdd = collector()
+    expect(
+      await commandAccounts(env, secretAdd, [
+        'add',
+        'bad',
+        '--provider',
+        'openai',
+        '--label',
+        'sk-ant-api03-1234567890abcdef',
+      ])
+    ).toBe(1)
+    expect(secretAdd.lines.join('\n')).toContain('Refusing secret-looking value')
+
+    const badEnvAssign = collector()
+    expect(
+      await commandAccounts(env, badEnvAssign, [
+        'map',
+        'or1',
+        '--harness',
+        'openrouter',
+        '--account',
+        'openrouter',
+        '--api-key-env',
+        'OPENROUTER_API_KEY=sk-secret',
+      ])
+    ).toBe(1)
+    expect(badEnvAssign.lines.join('\n')).toContain('Invalid env variable name')
+
+    const badKind = collector()
+    expect(
+      await commandAccounts(env, badKind, [
+        'add',
+        'x',
+        '--provider',
+        'openai',
+        '--kind',
+        'bogus',
+      ])
+    ).toBe(2)
+
+    const badUsed = collector()
+    expect(
+      await commandAccounts(env, badUsed, [
+        'set-window',
+        'agy2',
+        '--harness',
+        'agy',
+        '--bucket',
+        'claude',
+        '--window',
+        'weekly',
+        '--used',
+        'not-a-number',
+      ])
+    ).toBe(2)
+
+    const badState = collector()
+    expect(
+      await commandAccounts(env, badState, [
+        'set-window',
+        'agy2',
+        '--harness',
+        'agy',
+        '--bucket',
+        'claude',
+        '--window',
+        'weekly',
+        '--state',
+        'broken',
+      ])
+    ).toBe(2)
+  })
+
+  it('fixture-driven eight76 accounts detect seeds all owner fixture accounts and persists with --apply', async () => {
+    await seedOwnerAccountsFixture(home, 'tenant-salt-detect')
+
+    const upsert = vi.fn(async (_org: string, body: unknown) => ({
+      data: body,
+      error: null,
+    }))
+    const upsertInstance = vi.fn(async (_org: string, body: unknown) => ({
+      data: { id: 'inst_1', ...(body as Record<string, unknown>) },
+      error: null,
+    }))
+    const resolveProjectApi = async () => ({
+      organizationId: 'org_1',
+      projects: {
+        delivery: {
+          accounts: { upsert, upsertInstance },
+          usage: { recordLimits: vi.fn(async () => ({ data: {}, error: null })) },
+        },
+      },
+    })
+
+    // Dry detect with --salt override keeps machineId from credential for OpenCode install ref.
+    const dryOut = collector()
+    expect(
+      await commandAccounts(env, dryOut, [
+        'detect',
+        '--salt',
+        'custom-salt-1',
+        '--json',
+      ])
+    ).toBe(0)
+    const dryParsed = JSON.parse(dryOut.lines.join('\n'))
+    expect(dryParsed.proposed.map((d: { id: string }) => d.id)).toEqual([
+      'claude',
+      'claude2',
+      'codex',
+      'agy',
+      'agy2',
+      'agy3',
+      'opencode',
+    ])
+    const dryOpenCode = dryParsed.proposed.find(
+      (d: { id: string }) => d.id === 'opencode'
+    )
+    expect(dryOpenCode.accountRef).toBe(
+      computeInstallAccountRef({
+        salt: 'custom-salt-1',
+        providerKey: 'opencode',
+        machineId: 'hz1',
+        configLocation: '~/.local/share/opencode',
+      })
+    )
+
+    // --apply persists ~/.876/accounts.json and syncs all 7 accounts + instances to API.
+    const applyOut = collector()
+    expect(
+      await commandAccounts(
+        env,
+        applyOut,
+        ['detect', '--apply', '--json'],
+        { resolveProjectApi: resolveProjectApi as never, now: () => 1763200000 }
+      )
+    ).toBe(0)
+    const saved = await readAccountsConfig(home)
+    expect(Object.keys(saved.accounts).sort()).toEqual([
+      'agy',
+      'agy2',
+      'agy3',
+      'claude',
+      'claude2',
+      'codex',
+      'opencode',
+    ])
+    expect(saved.accounts.opencode?.kind).toBe('install')
+    const rawDisk = await readFile(join(home, '.876', 'accounts.json'), 'utf8')
+    expect(rawDisk).not.toContain('cred-hz1-synthetic')
+    expect(upsert).toHaveBeenCalledTimes(7)
+    expect(upsertInstance).toHaveBeenCalledTimes(7)
+  })
+
+  it('records manual quota windows via set-window onto the ledger using canonical accountRef', async () => {
+    await seedOwnerAccountsFixture(home, 'tenant-salt-window')
+    await commandAccounts(env, collector(), ['detect', '--apply'])
+
+    const usage: UsageStepDeps = {
+      host: env,
+      now: 1763200000,
+      ledger: new UsageLedger({ homeDir: home }),
+      budget: new ProbeBudget(join(home, 'budget.json')),
+      lock: localProbeLock(home),
+      run: vi.fn(),
+    }
+
+    const out = collector()
+    expect(
+      await commandAccounts(
+        env,
+        out,
+        [
+          'set-window',
+          'agy2',
+          '--harness',
+          'agy',
+          '--bucket',
+          'claude',
+          '--window',
+          'weekly',
+          '--used',
+          '100',
+          '--limit',
+          '100',
+          '--unit',
+          'percent',
+          '--resets-in',
+          '2h',
+          '--observed-at',
+          '1763200000',
+          '--json',
+        ],
+        { usage }
+      )
+    ).toBe(0)
+
+    const expectedRef = computeAccountRef({
+      salt: 'tenant-salt-window',
+      providerKey: 'google',
+      identity: 'synth-agy-2',
+    })
+    const payload = JSON.parse(out.lines.join('\n'))
+    expect(payload.accountRef).toBe(expectedRef)
+    expect(payload.window).toMatchObject({
+      harnessKey: 'agy',
+      accountRef: expectedRef,
+      bucket: 'claude',
+      windowKind: 'weekly',
+      used: 100,
+      limit: 100,
+      usedPercent: 100,
+      state: 'exhausted',
+      provenance: 'manual',
+      confidence: 'high',
+      resetsAt: 1763200000 + 7200,
+    })
+    const rows = await usage.ledger.read()
+    expect(rows).toEqual([
+      expect.objectContaining({
+        accountRef: expectedRef,
+        provenance: 'manual',
+        state: 'exhausted',
+        unit: 'percent',
+        used: 100,
+        limit: 100,
+      }),
+    ])
+  })
+})

@@ -13,6 +13,7 @@ export const runtimeOnlyProvenanceSchema = z.enum([
   'log',
   'plugin',
   'process',
+  't3',
 ])
 export type RuntimeOnlyProvenance = z.infer<typeof runtimeOnlyProvenanceSchema>
 

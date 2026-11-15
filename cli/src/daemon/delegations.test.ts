@@ -9,10 +9,22 @@ import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
 import type { HostEnvironment } from '../env.js'
 import type { DaemonApi } from './api.js'
-import { buildWorkerPreamble, type DelegationApi } from './delegations.js'
-import { runDaemon, type RunningDaemon } from './index.js'
+import {
+  buildWorkerPreamble,
+  clearLiveCaptureCache,
+  startDelegation,
+  type DelegationApi,
+} from './delegations.js'
+import type { Engine } from './engine.js'
+import {
+  runDaemon,
+  type RunDaemonOptions,
+  type RunningDaemon,
+} from './index.js'
 import { writeProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
+import { UsageLedger } from './usage-ledger.js'
+import { ProbeBudget, localProbeLock } from './usage-probe.js'
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -37,6 +49,7 @@ const PROBES = {
   listModels: async () => ['gpt-5.4', 'gpt-5.1'],
 }
 
+const delivered: Array<{ kind: string; body: Record<string, unknown> }> = []
 const daemonApi = {
   session: async () =>
     ({
@@ -50,7 +63,10 @@ const daemonApi = {
     }) as unknown as AgentSession,
   reports: async () => [],
   briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
-  deliver: async () => ({ ok: true as const }),
+  deliver: async (op) => {
+    delivered.push({ kind: op.kind, body: op.body as Record<string, unknown> })
+    return { ok: true as const }
+  },
 } satisfies DaemonApi
 
 const ok = <T>(data: T) => ({ data, error: null })
@@ -72,7 +88,12 @@ function fakeApi(
   executions: StoredExecution[],
   preferences: { key: string; value: unknown }[] | Error = [],
   briefObjective = 'Complete the task',
-  userId: string | null = null
+  userId: string | null = null,
+  policyRetrieve?: () => Promise<
+    { data: { liveCapture: string }; error: null } | { data: null; error: { message: string } }
+  >,
+  /** Which candidate keys the execution rules refuse; everything else is allowed. */
+  refusedByRules: string[] = []
 ) {
   const store = new Map(
     executions.map((execution) => [execution.id, execution])
@@ -82,6 +103,10 @@ function fakeApi(
   const created: Record<string, unknown>[] = []
   const runtimeUpdates: { id: string; body: Record<string, unknown> }[] = []
   const preferenceQueries: { keys?: string[] }[] = []
+  const eligibilityCalls: {
+    id: string
+    candidates: { key: string; harness: string; model: string | null; accountRef: string | null }[]
+  }[] = []
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
     organizationId: 'org_test',
@@ -100,9 +125,47 @@ function fakeApi(
                 })
               : { data: null, error: { message: 'not found' } }
           },
+          policyEligibility: async (
+            _org: string,
+            id: string,
+            body: (typeof eligibilityCalls)[number]
+          ) => {
+            eligibilityCalls.push({ id, candidates: body.candidates })
+            return ok({
+              object: 'projects.execution-policy-eligibility',
+              executionId: id,
+              results: body.candidates.map((candidate) =>
+                refusedByRules.includes(candidate.key)
+                  ? {
+                      key: candidate.key,
+                      eligible: false,
+                      reviewers: [],
+                      violations: [
+                        {
+                          ruleIndex: 0,
+                          requirement: 'provider-not-allowed',
+                          detail: 'provider deepseek is not allowed',
+                          reason: 'Restricted code stays with frontier providers.',
+                        },
+                      ],
+                    }
+                  : {
+                      key: candidate.key,
+                      eligible: true,
+                      violations: [],
+                      reviewers: [],
+                    }
+              ),
+            })
+          },
         },
         runs: {
           retrieve: async () => ok({ id: 'run_test', projectId: 'prj_test' }),
+        },
+        policy: {
+          retrieve:
+            policyRetrieve ??
+            (async () => ok({ liveCapture: 'tool-metadata' })),
         },
         briefs: {
           retrieve: async () =>
@@ -125,13 +188,15 @@ function fakeApi(
             return ok({ updated: true })
           },
         },
-        routeHealth: {
-          list: async () =>
+        fleet: {
+          retrieve: async () =>
             ok({
-              data: routeHealth.filter(
+              suspendedRoutes: routeHealth.filter(
                 (r) => r.resetAt === null || (r.resetAt as number) > now()
               ),
             }),
+        },
+        routeHealth: {
           upsert: async (_org: string, body: Record<string, unknown>) => {
             upserts.push(body)
             routeHealth.push(body)
@@ -186,6 +251,7 @@ function fakeApi(
     created,
     runtimeUpdates,
     preferenceQueries,
+    eligibilityCalls,
   }
 }
 
@@ -284,6 +350,9 @@ describe('managed delegations through the daemon', () => {
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
+    vi.clearAllMocks()
+    delivered.length = 0
+    clearLiveCaptureCache()
     home = await mkdtemp(join(tmpdir(), '876-delegation-home-'))
     work = await mkdtemp(join(tmpdir(), '876-delegation-work-'))
     const bin = join(work, 'bin')
@@ -317,22 +386,54 @@ console.log('ran ' + args.join(' '))
     }
     await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
       profiles: {
-        fast: { harness: 'codex', model: 'gpt-5.4' },
-        slow: { harness: 'codex', model: 'gpt-5.1' },
+        fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
+        slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
       },
     })
   })
 
   afterEach(async () => {
+    if (daemons.length > 0) {
+      const client = createDaemonClient(daemonPaths(home, env).socket)
+      const deadline = Date.now() + 3_000
+      while (Date.now() < deadline) {
+        const status = await client.call('status', {}).catch(() => null)
+        if (!status || status.processes.every((p) => p.phase === 'finalized'))
+          break
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+    }
     for (const daemon of daemons) await daemon.stop()
     daemons = []
+    // Finalization writes its trailing journal entry after applying in-memory phase.
+    await new Promise((resolve) => setTimeout(resolve, 400))
     await rm(home, { recursive: true, force: true })
     await rm(work, { recursive: true, force: true })
-  })
+  }, 10_000)
+
+  async function nextEvent(
+    client: ReturnType<typeof createDaemonClient>,
+    executionId: string
+  ) {
+    return client.call('events.next', { executionId, timeoutMs: 5000 }, 7_000)
+  }
+
+  /** Usage dependencies that never read the host's real harness accounts. */
+  function hermeticUsage(fake: ReturnType<typeof fakeApi>) {
+    return {
+      host: { homeDir: home, pathDirs: [], platform: 'linux' as const, pathSeparator: ':' },
+      ledger: new UsageLedger({ homeDir: home, writeRouteRemote: async (route) => {
+        await fake.api.projects.delivery.routeHealth.upsert(fake.api.organizationId, route)
+        return true
+      } }),
+      budget: new ProbeBudget(join(home, 'budget.json')), lock: localProbeLock(home),
+      run: vi.fn(), reader: async () => null, probe: async () => ({ kind: 'no-probe' as const }),
+    }
+  }
 
   async function startDaemon(
     fake: ReturnType<typeof fakeApi>,
-    probes = PROBES
+    probes: RunDaemonOptions['probes'] = PROBES
   ) {
     const daemon = await runDaemon({
       homeDir: home,
@@ -342,6 +443,7 @@ console.log('ran ' + args.join(' '))
       api: () => daemonApi,
       delegationApi: fake.api,
       probes,
+      usage: hermeticUsage(fake),
     })
     if (!daemon) throw new Error('daemon did not start')
     daemons.push(daemon)
@@ -352,10 +454,10 @@ console.log('ran ' + args.join(' '))
     const deadline = Date.now() + 10_000
     while (!done() && Date.now() < deadline)
       await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(done()).toBe(true)
+    if (!done()) throw new Error(await readFile(daemonPaths(home, env).log, 'utf8'))
   }
 
-  it('suspends the route on quota output and launches exactly one fallback', async () => {
+  it('retries startup on the same execution without a terminal notice or consuming the fallback', async () => {
     const fake = fakeApi([initial])
     const client = await startDaemon(fake)
 
@@ -365,11 +467,12 @@ console.log('ran ' + args.join(' '))
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
 
-    await waitFor(() => fake.created.length > 0)
+    await waitFor(() => delivered.some((op) => op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'))
     expect(fake.upserts).toHaveLength(1)
     expect(fake.upserts[0]).toMatchObject({
       harnessKey: 'codex',
-      model: 'gpt-5.4',
+      model: null,
+      bucket: 'codex', accountRef: 'codex-a',
       status: 'suspended',
       reason: 'quota',
       observedByExecutionId: 'exec_initial',
@@ -377,23 +480,22 @@ console.log('ran ' + args.join(' '))
     expect(fake.upserts[0]!.resetAt as number).toBeGreaterThan(
       Math.floor(Date.now() / 1000) + 160 * 3600
     )
-    expect(fake.created).toEqual([
-      {
-        parentExecutionId: 'exec_parent',
-        briefId: 'brf_42',
-        role: 'implementer',
-        continuationNote: 'fallback after quota on fast',
-      },
-    ])
-
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_fallback_1',
-      timeoutMs: 5000,
+    // The binding records what was launched, and the end is classified as quota.
+    expect(
+      delivered.find((op) => op.body.runtimeStatus === 'starting')?.body
+    ).toMatchObject({
+      model: 'gpt-5.4',
+      pidStartTime: expect.any(String),
+      account: expect.any(String),
     })
-    expect(event).toMatchObject({ executionId: 'exec_fallback_1' })
-    expect(fake.created).toHaveLength(1)
+    expect(delivered.filter((op) => op.body.endClass === 'quota')).toEqual([])
+    expect(fake.created).toEqual([])
+
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).toMatchObject({ executionId: 'exec_initial' })
+    expect(fake.created).toHaveLength(0)
     expect(fake.upserts).toHaveLength(1)
-    expect(fake.launch.revokeDelegationToken).toHaveBeenCalledTimes(2)
+    await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
   }, 20_000)
 
   it('skips a denied candidate profile and starts the next allowed one', async () => {
@@ -407,10 +509,30 @@ console.log('ran ' + args.join(' '))
       cwd: work,
     })
     expect(started).toMatchObject({ ok: true, profile: 'slow' })
-    await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    await nextEvent(client, 'exec_initial')
+  }, 20_000)
+
+  it.each(['quota', 'auth'] as const)('watches a live %s line, suspends its scope once and retries before notifying the parent', async (reason) => {
+    const message = reason === 'quota' ? "You've hit your usage limit. Resets in 20h48m" : 'Not logged in. Please run codex login.'
+    await writeFile(join(work, 'fake-harness.js'), `
+const args = process.argv.slice(2)
+if (args.includes('gpt-5.4')) {
+  process.on('SIGTERM', () => {})
+  console.error(${JSON.stringify(message)})
+  setInterval(() => {}, 1000)
+} else console.log('finished')
+`)
+    const fake = fakeApi([initial])
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', { executionId: 'exec_initial', cwd: work })
+    await client.call('events.next', { executionId: 'exec_initial', timeoutMs: 5000 })
+    await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
+    expect(fake.upserts).toHaveLength(1)
+    expect(fake.upserts[0]).toMatchObject({ reason, accountRef: 'codex-a', model: null,
+      bucket: reason === 'quota' ? 'codex' : null,
+      resetAt: reason === 'quota' ? expect.any(Number) : null })
+    expect(fake.created).toEqual([])
+    expect(delivered.filter((op) => op.body.endClass === reason)).toEqual([])
   }, 20_000)
 
   it('fails with route-unavailable when no candidate is allowed', async () => {
@@ -447,10 +569,7 @@ console.log('ran ' + args.join(' '))
       reason: 'quota',
       observedByExecutionId: 'exec_initial',
     })
-    await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    await nextEvent(client, 'exec_initial')
     expect(fake.created).toHaveLength(0)
     // The exit handler asked only for the one setting it needs.
     expect(fake.preferenceQueries.at(-1)).toEqual(
@@ -466,11 +585,8 @@ console.log('ran ' + args.join(' '))
       cwd: work,
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
-    await waitFor(() => fake.created.length > 0)
-    await client.call('events.next', {
-      executionId: 'exec_fallback_1',
-      timeoutMs: 5000,
-    })
+    await waitFor(() => delivered.some((op) => op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'))
+    await nextEvent(client, 'exec_initial')
   }, 20_000)
 
   it('does not fall back when the delegation named a target', async () => {
@@ -483,10 +599,7 @@ console.log('ran ' + args.join(' '))
     })
 
     await waitFor(() => fake.upserts.length > 0)
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
     expect(fake.created).toHaveLength(0)
   }, 20_000)
@@ -499,10 +612,7 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       cwd: work,
     })
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
 
     const launched = JSON.parse(
@@ -525,6 +635,7 @@ console.log('ran ' + args.join(' '))
     for (const name of forwarded) expect(launched.env[name]).toBeDefined()
     expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
     expect(launched.args[2]).toBe('exec')
+    expect(launched.args).toContain('--json')
   }, 20_000)
 
   it('does not suspend or fall back on other failures', async () => {
@@ -539,10 +650,7 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       cwd: work,
     })
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
     expect(fake.upserts).toHaveLength(0)
     expect(fake.created).toHaveLength(0)
@@ -571,6 +679,100 @@ console.log('ran ' + args.join(' '))
     expect(processes).toHaveLength(0)
   })
 
+  it('asks the execution rules about every candidate and its account before launch', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(fake.eligibilityCalls).toHaveLength(1)
+    expect(fake.eligibilityCalls[0]).toMatchObject({
+      id: 'exec_initial',
+      candidates: [
+        expect.objectContaining({
+          key: 'fast',
+          harness: expect.any(String),
+          accountRef: expect.any(String),
+        }),
+      ],
+    })
+  })
+
+  it('refuses a route the execution rules forbid, naming the rule, and starts no process', async () => {
+    const fake = fakeApi(
+      [{ ...initial, rawProfile: 'fast' }],
+      [],
+      'Complete the task',
+      null,
+      undefined,
+      ['fast']
+    )
+    const client = await startDaemon(fake)
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'policy-refused',
+      error: expect.stringContaining(
+        'Restricted code stays with frontier providers.'
+      ),
+    })
+    expect(fake.runtimeUpdates).toEqual([
+      {
+        id: 'exec_initial',
+        body: expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endReason: 'permission-denied',
+        }),
+      },
+    ])
+    expect((await client.call('status', {})).processes).toHaveLength(0)
+  })
+
+  it('fails a launch for a signed-out account and leaves no Execution running', async () => {
+    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      profiles: {
+        signed: {
+          harness: 'codex',
+          model: 'gpt-5.1',
+          account: 'codex-b',
+          authCheck: ['codex', 'login', 'status'],
+        },
+      },
+    })
+    const fake = fakeApi([{ ...initial, rawProfile: 'signed' }])
+    const client = await startDaemon(fake, {
+      ...PROBES,
+      runAuthCheck: async () => ({ ok: false, detail: 'Not logged in' }),
+    })
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'auth-required',
+      error: expect.stringMatching(/^auth: codex-b on .+ is signed out$/),
+    })
+    expect(fake.runtimeUpdates).toEqual([
+      {
+        id: 'exec_initial',
+        body: expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endReason: 'auth',
+        }),
+      },
+    ])
+    expect((await client.call('status', {})).processes).toHaveLength(0)
+  })
+
   it('adds the ask note and strips disallowed trigger words with warnings', async () => {
     const triggerWord = 'ultra' + 'code'
     const fake = fakeApi(
@@ -592,10 +794,7 @@ console.log('ran ' + args.join(' '))
       ]),
     })
 
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
 
     const launched = JSON.parse(
@@ -647,16 +846,13 @@ console.log('ran ' + args.join(' '))
         'usr_1'
       )
       expect(result.ok).toBe(true)
-      await client.call('events.next', {
-        executionId: 'exec_initial',
-        timeoutMs: 5000,
-      })
+      await nextEvent(client, 'exec_initial')
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
       ) as { args: string[] }
       expect(launched.args.at(-1)).not.toContain('call create_goal')
       expect(goalWarning(result.warnings ?? [])).toBe(false)
-    })
+    }, 20_000)
 
     it('policy disable with personal allow is not allowed', async () => {
       const { result } = await start(
@@ -743,6 +939,202 @@ console.log('ran ' + args.join(' '))
       expect(lines[0]).toMatch(/^You are a delegated worker for 876 Projects/)
       expect(lines[1]).toBe('876 brief: brf_42')
       expect(prompt).not.toContain('call create_goal')
+    })
+  })
+
+  describe('stream tap command and liveCapture policy', () => {
+    it('adds Claude stream flags and a single --session-id while stripping parent OTLP and observer env', async () => {
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_stream: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+      env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = 'https://parent/otlp'
+      env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = 'https://parent/otlp'
+      env.OTEL_EXPORTER_OTLP_HEADERS = 'authorization=Bearer parent'
+      env.PROJECTS_OBSERVER_CREDENTIAL = 'stale-cred'
+      env.PROJECTS_OBSERVER_ID = 'stale-obs'
+      env.PROJECTS_EXTERNAL_SESSION_ID = 'stale-ext'
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_stream' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['sonnet'],
+      })
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'claude_stream' })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[]; env: Record<string, string> }
+      expect(launched.args).toContain('--output-format')
+      expect(launched.args).toContain('stream-json')
+      expect(launched.args).toContain('--verbose')
+      const sessionIdCount = launched.args.filter(
+        (arg) => arg === '--session-id'
+      ).length
+      expect(sessionIdCount).toBe(1)
+      const sessionIdx = launched.args.indexOf('--session-id')
+      expect(launched.args[sessionIdx + 1]).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      )
+      expect(launched.env.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
+      expect(launched.env.PROJECTS_OBSERVER_ID).toBeUndefined()
+      expect(launched.env.PROJECTS_EXTERNAL_SESSION_ID).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
+    }, 20_000)
+
+    it('preserves caller --output-format text profile args without duplicating --output-format', async () => {
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_text: {
+            harness: 'claude',
+            model: 'sonnet',
+            args: ['--output-format', 'text'],
+          },
+        },
+      })
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_text' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['sonnet'],
+      })
+
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(
+        launched.args.filter((arg) => arg === '--output-format')
+      ).toHaveLength(1)
+      expect(launched.args).toContain('text')
+      expect(launched.args).not.toContain('stream-json')
+    }, 20_000)
+
+    it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {
+      let currentTime = 1_700_000_000
+      let policyValue: 'off' | 'tool-metadata' | 'lifecycle' = 'lifecycle'
+      const policyCalls = vi.fn(async () => ok({ liveCapture: policyValue }))
+      const launchedTaps: Array<Record<string, unknown> | undefined> = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { tap?: Record<string, unknown> }) => {
+          launchedTaps.push(params.tap)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_tap: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'claude_tap' }],
+        [],
+        'Complete the task',
+        null,
+        policyCalls
+      )
+
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(1)
+      expect(launchedTaps[0]).toMatchObject({
+        harness: 'claude',
+        harnessVersion: '1.0.0',
+        organizationId: 'org_test',
+        projectId: 'prj_test',
+        level: 'lifecycle',
+      })
+
+      currentTime += 30
+      policyValue = 'off'
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(1)
+      expect(launchedTaps[1]).toMatchObject({ level: 'lifecycle' })
+
+      currentTime += 31
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(2)
+      expect(launchedTaps[2]).toMatchObject({ level: 'off' })
+
+      clearLiveCaptureCache()
+      const failingFake = fakeApi(
+        [{ ...initial, rawProfile: 'claude_tap' }],
+        [],
+        'Complete the task',
+        null,
+        async () => {
+          throw new Error('policy unreachable')
+        }
+      )
+      await startDelegation({
+        api: failingFake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        usage: hermeticUsage(fake),
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
     })
   })
 })

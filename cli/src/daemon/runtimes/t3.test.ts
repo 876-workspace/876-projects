@@ -1,24 +1,29 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { startDelegation, type DelegationApi } from '../delegations.js'
 import type { Engine } from '../engine.js'
+import { machineId } from '../machine.js'
 import { writeProfilesConfig } from '../profiles.js'
+import type { LaunchProjectsClient } from '../../projects.js'
 import { hostEnvironmentFromProcess } from '../../env.js'
 import type { HarnessId } from '../../harness.js'
 import {
   cancelT3Delegation,
+  matchT3ThreadByCwd,
   startT3Delegation,
+  stopT3Thread,
   t3EndReason,
   type StartT3Options,
 } from './t3.js'
 import { connectT3 } from './t3-connect.js'
 import {
   getT3CredentialsPath,
+  listT3Environments,
   readT3Token,
   writeT3Token,
 } from './t3-credentials.js'
@@ -29,6 +34,8 @@ type Call = { name: string; args: Record<string, unknown> }
 async function fakeT3(handlers: {
   wait: (call: number) => Record<string, unknown>
   read?: () => Record<string, unknown>
+  list?: () => Record<string, unknown>
+  serverVersion?: string
 }) {
   const calls: Call[] = []
   const auth: (string | undefined)[] = []
@@ -55,7 +62,10 @@ async function fakeT3(handlers: {
         return reply({
           protocolVersion: message.params.protocolVersion,
           capabilities: { tools: {} },
-          serverInfo: { name: 'fake-t3', version: '0' },
+          serverInfo: {
+            name: 'fake-t3',
+            version: handlers.serverVersion ?? '0.1.6',
+          },
         })
       if (message.method === 'tools/call') {
         const { name, arguments: args } = message.params
@@ -67,7 +77,9 @@ async function fakeT3(handlers: {
               ? handlers.wait(++waits)
               : name === 't3_thread_read'
                 ? (handlers.read?.() ?? { items: [] })
-                : { interrupted: true }
+                : name === 't3_thread_list'
+                  ? (handlers.list?.() ?? { threads: [] })
+                  : { interrupted: true }
         return reply({
           content: [{ type: 'text', text: JSON.stringify(structured) }],
           structuredContent: structured,
@@ -268,10 +280,24 @@ describe('startDelegation with a t3 profile', () => {
     const full = {
       delivery: {
         ...projects.delivery,
+        fleet: {
+          retrieve: async () => ({
+            data: { suspendedRoutes: [], machines: [] },
+            error: null,
+          }),
+        },
         routeHealth: {
           list: async () => ({ data: { data: [] }, error: null }),
         },
         executions: {
+          policyEligibility: async (_o: string, executionId: string, body: { candidates: { key: string }[] }) => ({
+            data: {
+              object: 'projects.execution-policy-eligibility',
+              executionId,
+              results: body.candidates.map(({ key }) => ({ key, eligible: true, violations: [], reviewers: [] })),
+            },
+            error: null,
+          }),
           retrieve: async () => ({
             data: {
               id: 'exec_4',
@@ -372,5 +398,391 @@ describe('eight76 t3 connect flow', () => {
     expect(
       ((await stat(getT3CredentialsPath(home))).mode & 0o777).toString(8)
     ).toBe('600')
+  })
+
+  it('lists only valid normalized environment URLs without exposing tokens', async () => {
+    await writeT3Token(home, 'https://fresh.example/', {
+      accessToken: 'secret-fresh',
+      expiresAt: 2000,
+    })
+    await writeT3Token(home, 'https://expired.example', {
+      accessToken: 'secret-old',
+      expiresAt: 500,
+    })
+    const urls = await listT3Environments(home, 1000)
+    expect(urls).toEqual(['https://fresh.example'])
+    expect(JSON.stringify(urls)).not.toContain('secret')
+  })
+})
+
+describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
+  it('binds machineId/harness, emits Tier-0 MCP observer events, revokes credentials on exit, and warns once on unseen server version', async () => {
+    const mach = await machineId(home)
+    let poll = 0
+    const t3 = await fakeT3({
+      serverVersion: '0.2.9',
+      wait: () => ({ status: ++poll < 2 ? 'running' : 'completed' }),
+      read: () => ({
+        items: [
+          {
+            id: 'it_1',
+            type: 'tool_call',
+            status: poll < 2 ? 'running' : 'completed',
+            toolName: 'Bash',
+            title: 'SECRET_TITLE_SHOULD_NOT_LEAK',
+            command: 'echo SECRET_COMMAND',
+            updatedAt: 1_700_000_005,
+          },
+          {
+            id: 'it_2',
+            type: 'user_input_request',
+            status: 'pending',
+            title: 'SECRET_PROMPT_QUESTION',
+            updatedAt: 1_700_000_006,
+          },
+        ],
+      }),
+    })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_obs',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+
+    const ingested: Record<string, unknown>[] = []
+    const revoked: string[] = []
+    const registerObserver = vi.fn(async () => ({
+      data: { id: 'rtobs_t3' },
+      error: null,
+    }))
+    const mintObserverCredential = vi.fn(async () => ({
+      data: {
+        id: 'rtcred_t3',
+        token: 'pjrt_in_mem_only',
+        expiresAt: 9999999999,
+      },
+      error: null,
+    }))
+    const launch = {
+      registerObserver,
+      mintObserverCredential,
+      revokeObserverCredential: async (id: string) => {
+        revoked.push(id)
+        return { data: true, error: null }
+      },
+      ingestRuntimeEvents: async (token: string, events: unknown[]) => {
+        expect(token).toBe('pjrt_in_mem_only')
+        ingested.push(...(events as Record<string, unknown>[]))
+        return { data: true, error: null }
+      },
+    } as unknown as LaunchProjectsClient
+
+    const { projects, binds, updates } = fakeProjects()
+    const logs: string[] = []
+    const res = await startT3Delegation({
+      executionId: 'exec_obs',
+      organizationId: 'org_1',
+      projects,
+      launch,
+      homeDir: home,
+      environmentUrl: t3.url,
+      prompt: 'SECRET_USER_PROMPT',
+      harness: 'claude',
+      timing: { waitMs: 50, heartbeatMs: 60_000 },
+      log: (msg) => logs.push(msg),
+    })
+    expect(res).toEqual({ ok: true, threadId: 'thread_1', runId: 'run_1' })
+    expect(binds[0]).toMatchObject({
+      provider: 't3',
+      authority: 'external',
+      machineId: mach,
+      harness: 'claude',
+      threadRef: 'thread_1',
+      runRef: 'run_1',
+    })
+    expect(registerObserver).toHaveBeenCalledWith(
+      expect.objectContaining({
+        executionId: 'exec_obs',
+        externalSessionId: 'thread_1',
+        harnessKey: 'claude-code',
+        harnessVersion: '0.2.9',
+        machineId: mach,
+      })
+    )
+    expect(logs.some((msg) => msg.includes('0.2.9'))).toBe(true)
+
+    await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
+    await until(() => revoked.length > 0)
+    expect(revoked).toEqual(['rtcred_t3'])
+    const serializedEvents = JSON.stringify(ingested)
+    expect(serializedEvents).not.toContain('SECRET_TITLE_SHOULD_NOT_LEAK')
+    expect(serializedEvents).not.toContain('SECRET_COMMAND')
+    expect(serializedEvents).not.toContain('SECRET_PROMPT_QUESTION')
+    expect(serializedEvents).not.toContain('SECRET_USER_PROMPT')
+    expect(serializedEvents).not.toContain('pjrt_in_mem_only')
+
+    const kinds = ingested.map((event) => event.kind)
+    expect(kinds).toContain('session.started')
+    expect(kinds).toContain('turn.started')
+    expect(kinds).toContain('tool.started')
+    expect(kinds).toContain('tool.completed')
+    expect(kinds).toContain('approval.requested')
+    expect(kinds).toContain('turn.completed')
+    expect(kinds).toContain('session.ended')
+    expect(ingested.every((event) => event.source === 't3')).toBe(true)
+
+    // Saved credentials/bindings never hold observer token on disk.
+    const creds = await readFile(getT3CredentialsPath(home), 'utf8')
+    expect(creds).not.toContain('pjrt_in_mem_only')
+    await t3.close()
+  })
+
+  it('maps extended T3 activity items with itemId and prevents canceled overwrite on accepted stop', async () => {
+    await writeT3Token(home, 'https://t3.accepted.example', {
+      accessToken: 'tok_acc',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    let resolveWait!: (value: unknown) => void
+    let callIdx = 0
+    const interruptCalls: Record<string, unknown>[] = []
+    const ingested: Record<string, unknown>[] = []
+    const session: import('./t3.js').T3Session = {
+      serverVersion: '0.1.6',
+      async callTool(name, args) {
+        if (name === 't3_thread_launch')
+          return { threadId: 'thread_acc', runId: 'run_acc' }
+        if (name === 't3_thread_wait') {
+          if (callIdx++ === 0) return { status: 'running' }
+          return await new Promise((resolve) => {
+            resolveWait = resolve
+          })
+        }
+        if (name === 't3_thread_read') {
+          return {
+            items: [
+              {
+                itemId: 'it_dyn',
+                type: 'dynamic_tool_call',
+                status: 'in_progress',
+                name: 'grep_search',
+              },
+              {
+                itemId: 'it_web',
+                type: 'web_search',
+                status: 'completed',
+              },
+              {
+                itemId: 'it_img',
+                type: 'image_view',
+                status: 'completed',
+              },
+              {
+                itemId: 'it_cmp',
+                type: 'context_compaction',
+                status: 'completed',
+              },
+              {
+                itemId: 'it_sub',
+                type: 'subagent.run',
+                status: 'running',
+              },
+            ],
+          }
+        }
+        if (name === 't3_thread_interrupt') {
+          interruptCalls.push(args)
+          resolveWait({ status: 'interrupted' })
+          return { interrupted: true }
+        }
+        return {}
+      },
+      close: async () => {},
+    }
+    const { projects, updates } = fakeProjects()
+    const launch = {
+      registerObserver: async () => ({
+        data: { id: 'rtobs_acc' },
+        error: null,
+      }),
+      mintObserverCredential: async () => ({
+        data: { id: 'rtcred_acc', token: 'tok', expiresAt: 9999999999 },
+        error: null,
+      }),
+      revokeObserverCredential: async () => ({ data: true, error: null }),
+      ingestRuntimeEvents: async (_token: string, events: unknown[]) => {
+        ingested.push(...(events as Record<string, unknown>[]))
+        return { data: true, error: null }
+      },
+    } as unknown as LaunchProjectsClient
+
+    await startT3Delegation({
+      executionId: 'exec_acc',
+      organizationId: 'org_1',
+      projects,
+      launch,
+      homeDir: home,
+      environmentUrl: 'https://t3.accepted.example',
+      prompt: 'run checks',
+      connector: async () => session,
+      timing: { waitMs: 50, heartbeatMs: 60_000 },
+    })
+
+    await until(() => typeof resolveWait === 'function')
+    expect(
+      await stopT3Thread({
+        homeDir: home,
+        executionId: 'exec_acc',
+        threadRef: 'thread_acc',
+        runRef: 'run_acc',
+      })
+    ).toBe(true)
+
+    await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
+    expect(interruptCalls).toEqual([
+      { threadId: 'thread_acc', runId: 'run_acc', stop: true },
+    ])
+    expect(updates).toContainEqual(
+      expect.objectContaining({
+        runtimeStatus: 'exited',
+        endReason: 'completed',
+        metadata: expect.objectContaining({ t3Stopped: true }),
+      })
+    )
+    expect(updates.some((u) => u.endReason === 'canceled')).toBe(false)
+    expect(updates.some((u) => u.status === 'canceled')).toBe(false)
+
+    expect(ingested.map((e) => [e.nativeItemId, e.kind])).toEqual(
+      expect.arrayContaining([
+        ['it_dyn', 'tool.started'],
+        ['it_web', 'tool.completed'],
+        ['it_img', 'tool.completed'],
+        ['it_cmp', 'compaction.completed'],
+        ['it_sub', 'subagent.started'],
+      ])
+    )
+    expect(ingested.every((e) => e.source === 't3')).toBe(true)
+    expect(ingested.some((e) => e.kind === 'turn.cancelled')).toBe(false)
+    expect(ingested).toContainEqual(
+      expect.objectContaining({
+        kind: 'session.ended',
+        safeAttributes: expect.objectContaining({ endReason: 'completed' }),
+      })
+    )
+  })
+
+  it('continues T3 delegation without failing when observer registration fails', async () => {
+    const t3 = await fakeT3({ wait: () => ({ status: 'completed' }) })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_no_obs',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    const { projects, updates } = fakeProjects()
+    const logs: string[] = []
+    const launch = {
+      registerObserver: async () => ({
+        data: null,
+        error: 'authorization context unavailable',
+      }),
+      mintObserverCredential: vi.fn(),
+      revokeObserverCredential: vi.fn(),
+    } as unknown as LaunchProjectsClient
+
+    const res = await startT3Delegation({
+      executionId: 'exec_no_obs',
+      organizationId: 'org_1',
+      projects,
+      launch,
+      homeDir: home,
+      environmentUrl: t3.url,
+      prompt: 'work',
+      timing: { waitMs: 50, heartbeatMs: 60_000 },
+      log: (msg) => logs.push(msg),
+    })
+    expect(res.ok).toBe(true)
+    expect(logs.some((m) => m.includes('observer unavailable'))).toBe(true)
+    await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
+    await t3.close()
+  })
+
+  it('passes stop: true on cancelT3Delegation and stopT3Thread, including after restart from saved bindings', async () => {
+    const t3 = await fakeT3({ wait: () => ({ status: 'completed' }) })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_stop',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    await mkdir(join(home, '.876', 'daemon'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'daemon', 't3-bindings.json'),
+      JSON.stringify({
+        exec_persisted: {
+          environmentUrl: t3.url,
+          threadId: 'thread_saved',
+          runId: 'run_saved',
+        },
+      })
+    )
+
+    expect(await cancelT3Delegation('exec_persisted', { homeDir: home })).toBe(
+      true
+    )
+    expect(
+      await stopT3Thread({
+        homeDir: home,
+        threadRef: 'thread_fallback',
+        runRef: null,
+        environmentUrl: null,
+      })
+    ).toBe(true)
+
+    const interrupts = t3.calls.filter((c) => c.name === 't3_thread_interrupt')
+    expect(interrupts).toEqual([
+      {
+        name: 't3_thread_interrupt',
+        args: { threadId: 'thread_saved', runId: 'run_saved', stop: true },
+      },
+      {
+        name: 't3_thread_interrupt',
+        args: { threadId: 'thread_fallback', stop: true },
+      },
+    ])
+
+    // Ambiguous stored URLs refuse guessed fallback cleanly.
+    await writeT3Token(home, 'http://127.0.0.1:4999', {
+      accessToken: 'tok_second',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    expect(
+      await stopT3Thread({
+        homeDir: home,
+        threadRef: 'thread_fallback',
+        environmentUrl: null,
+      })
+    ).toBe(false)
+    await t3.close()
+  })
+
+  it('matches an unambiguous active T3 thread by cwd', async () => {
+    const workdir = join(home, 'repo')
+    let threads: Record<string, unknown>[] = [
+      { id: 'thr_old', status: 'completed', cwd: workdir },
+      { id: 'thr_active', status: 'running', worktreePath: `${workdir}/` },
+    ]
+    const t3 = await fakeT3({
+      wait: () => ({ status: 'completed' }),
+      list: () => ({ threads }),
+    })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_list',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+
+    expect(await matchT3ThreadByCwd(home, workdir)).toBe('thr_active')
+
+    // Ambiguous multiple active matches in same cwd return null.
+    threads = [
+      { id: 'thr_a', status: 'running', cwd: workdir },
+      { id: 'thr_b', status: 'idle', cwd: workdir },
+    ]
+    expect(await matchT3ThreadByCwd(home, workdir)).toBeNull()
+    await t3.close()
   })
 })

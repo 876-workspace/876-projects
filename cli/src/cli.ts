@@ -36,6 +36,7 @@ import {
 import { ensureDaemon } from '@876/projects/agent-daemon'
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
 import type { DelegationRole } from '@876/projects'
+import { commandRun } from './daemon/run-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -50,6 +51,8 @@ import {
 import { commandGuidance } from './guidance-archive.js'
 import { recordCommitCommand } from './commits.js'
 import { plansExportCommand, plansImportCommand } from './plans.js'
+import { commandFleet } from './daemon/fleet-command.js'
+import { commandHeavy } from './heavy.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -332,21 +335,26 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|wait|children|cancel|profiles|delegate|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
+  out.log('       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…')
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 profiles <list|add|remove|check>')
+  out.log('       eight76 accounts <list|add|map|detect|set-window>')
   out.log(
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
     '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+  )
+  out.log(
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
@@ -780,6 +788,7 @@ export async function commandDelegate(
   }
 
   const pName = startResult.profile
+  if (startResult.chose && !json) out.log(startResult.chose)
   const hName = created.harness ?? target?.harness ?? pName
   const mName = created.model ?? target?.model ?? 'default'
   const summary =
@@ -812,6 +821,12 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  if (group === 'fleet')
+    return commandFleet(
+      env.homeDir,
+      out,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
   if (group && INTEGRATION_COMMANDS.includes(group))
     return runIntegrationCommand(
       group,
@@ -879,6 +894,12 @@ export async function runCli(
       return 1
     }
   }
+  if (group === 'run')
+    return commandRun(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   if (group === 'delegate') {
     return commandDelegate(
       env,
@@ -927,6 +948,19 @@ export async function runCli(
     }
     return usage(out)
   }
+  if (group === 'accounts') {
+    const { commandAccounts } = await import('./daemon/accounts-command.js')
+    return commandAccounts(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
+    )
+  }
+  if (group === 'usage') {
+    const { commandUsage } = await import('./daemon/usage-command.js')
+    return commandUsage(env, out, [command, ...rest].filter((v): v is string => typeof v === 'string'))
+  }
+  if (group === 'heavy') return commandHeavy(env, out, [command, ...rest].filter((arg): arg is string => arg !== undefined))
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')
   switch (command) {

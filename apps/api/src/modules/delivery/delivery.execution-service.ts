@@ -60,10 +60,13 @@ import type {
   CreateCheckBody,
   CreateExecutionBody,
   JoinBriefAttemptBody,
+  ListChecksQuery,
   SubmitReportBody,
   UpdateCheckBody,
   UpdateExecutionBody,
 } from './delivery.schemas.js'
+import * as policyRepository from './delivery.policy-repository.js'
+import { checkAcceptance } from './delivery.execution-policy-service.js'
 import { executionStatusSchema } from './delivery.schemas.js'
 import {
   canTransitionExecution,
@@ -80,6 +83,7 @@ import {
   type SerializedBrief,
   type SerializedExecution,
   type SerializedVerification,
+  type VerificationRow,
 } from './delivery.serializers.js'
 import { reconcileExecutionArtifacts } from '../agent-capture/agent-capture.reconciliation-service.js'
 import {
@@ -970,6 +974,10 @@ export async function acceptExecution(
   if (run.error !== null) return run
   if (actor.acceptedByUserId && actor.acceptedByExecutionId)
     return { data: null, error: getError('projects/invalid-request') }
+  if (!existing.accepted) {
+    const policy = await checkAcceptance(organizationId, executionId, actor)
+    if (policy.error !== null) return { data: null, error: policy.error }
+  }
   const result = await repository.withExecutionAcceptanceWrite(
     tenantId,
     run.data.id,
@@ -1017,9 +1025,28 @@ export async function acceptExecution(
   )
 }
 
+async function resolveVerificationReuse(projectId: string): Promise<string> {
+  if (typeof policyRepository.retrieveVerificationReuse !== 'function')
+    return 'allowed'
+  return (await policyRepository.retrieveVerificationReuse(projectId)) ?? 'allowed'
+}
+
+function serializeCheckWithFreshness(
+  row: VerificationRow,
+  fingerprint?: string,
+  verificationReuse?: string
+): SerializedVerification {
+  if (fingerprint === undefined) return serializeVerification(row)
+  const fresh =
+    verificationReuse !== 'never' &&
+    Boolean(row.fingerprint && row.fingerprint === fingerprint)
+  return serializeVerification(row, { fresh })
+}
+
 export async function listChecks(
   organizationId: string,
-  runId: string
+  runId: string,
+  query?: ListChecksQuery
 ): Promise<ServiceResult<SerializedVerification[]>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1028,7 +1055,17 @@ export async function listChecks(
   const run = await resolveRun(tenantId, runId)
   if (run.error !== null) return run
   const rows = await repository.listChecksByRun(tenantId, run.data.id)
-  return { data: rows.map(serializeVerification), error: null }
+  const fingerprint = query?.fingerprint
+  const verificationReuse =
+    fingerprint !== undefined && rows.length > 0
+      ? await resolveVerificationReuse(run.data.projectId)
+      : undefined
+  return {
+    data: rows.map((row) =>
+      serializeCheckWithFreshness(row, fingerprint, verificationReuse)
+    ),
+    error: null,
+  }
 }
 
 export async function createCheck(
@@ -1087,6 +1124,8 @@ export async function createCheck(
       error: getError('projects/verification-provenance-invalid'),
     }
   const timestamp = now()
+  const status = body.status ?? 'pending'
+  const marksVerified = status === 'passed' || status === 'failed'
   const row = await repository.createCheck({
     id: generateId('verification'),
     tenantId,
@@ -1098,14 +1137,26 @@ export async function createCheck(
     kind: body.kind,
     level: body.level ?? 'worker',
     command: body.command ?? '',
-    status: body.status ?? 'pending',
+    status,
     summary: body.summary ?? '',
     testCount: body.testCount ?? null,
     failureCount: body.failureCount ?? null,
     durationMs: body.durationMs ?? null,
     externalUrl: body.externalUrl ?? null,
-    verifiedAt: nullableToDbUnixSeconds(body.verifiedAt),
+    verifiedAt:
+      body.verifiedAt !== undefined
+        ? nullableToDbUnixSeconds(body.verifiedAt)
+        : marksVerified
+          ? timestamp
+          : null,
     evidenceProvenance: body.evidenceProvenance ?? null,
+    fingerprint: body.fingerprint ?? null,
+    machineId: body.machineId ?? null,
+    exitCode: body.exitCode ?? null,
+    startedAt: nullableToDbUnixSeconds(body.startedAt),
+    finishedAt: nullableToDbUnixSeconds(body.finishedAt),
+    toolchain: body.toolchain ?? null,
+    outputDigest: body.outputDigest ?? null,
     createdAt: timestamp,
     updatedAt: timestamp,
   })
@@ -1128,7 +1179,8 @@ export async function createCheck(
 
 export async function retrieveCheck(
   organizationId: string,
-  checkId: string
+  checkId: string,
+  query?: ListChecksQuery
 ): Promise<ServiceResult<SerializedVerification>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1140,7 +1192,18 @@ export async function retrieveCheck(
       data: null,
       error: getError('projects/verification-not-found'),
     }
-  return { data: serializeVerification(row), error: null }
+  const fingerprint = query?.fingerprint
+  if (fingerprint === undefined)
+    return { data: serializeVerification(row), error: null }
+  const run = await resolveRun(tenantId, row.runId)
+  const verificationReuse =
+    run.error === null
+      ? await resolveVerificationReuse(run.data.projectId)
+      : 'allowed'
+  return {
+    data: serializeCheckWithFreshness(row, fingerprint, verificationReuse),
+    error: null,
+  }
 }
 
 export async function updateCheck(
@@ -1215,6 +1278,21 @@ export async function updateCheck(
         : {}),
     ...(body.evidenceProvenance !== undefined
       ? { evidenceProvenance: body.evidenceProvenance }
+      : {}),
+    ...(body.fingerprint !== undefined
+      ? { fingerprint: body.fingerprint }
+      : {}),
+    ...(body.machineId !== undefined ? { machineId: body.machineId } : {}),
+    ...(body.exitCode !== undefined ? { exitCode: body.exitCode } : {}),
+    ...(body.startedAt !== undefined
+      ? { startedAt: nullableToDbUnixSeconds(body.startedAt) }
+      : {}),
+    ...(body.finishedAt !== undefined
+      ? { finishedAt: nullableToDbUnixSeconds(body.finishedAt) }
+      : {}),
+    ...(body.toolchain !== undefined ? { toolchain: body.toolchain } : {}),
+    ...(body.outputDigest !== undefined
+      ? { outputDigest: body.outputDigest }
       : {}),
     updatedAt: now(),
   })

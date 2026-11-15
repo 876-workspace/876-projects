@@ -28,7 +28,7 @@ describe('route events in events.next and startupUnconfirmed', () => {
     const engine = new Engine({
       homeDir: '/tmp/test',
       paths: dummyPaths,
-      hostId: 'host1',
+      machineId: 'host1',
       state: emptyState(),
       journal,
       outbox,
@@ -84,7 +84,7 @@ describe('route events in events.next and startupUnconfirmed', () => {
     const engine = new Engine({
       homeDir: '/tmp/test',
       paths: dummyPaths,
-      hostId: 'host1',
+      machineId: 'host1',
       state: emptyState(),
       journal,
       outbox,
@@ -143,6 +143,7 @@ describe('route events in events.next and startupUnconfirmed', () => {
       sharedTree: false,
       exit: null,
       recoveryReportId: null,
+      reportReadyAt: null,
       runtimeStatus: 'starting',
       endReason: null,
       reportId: null,
@@ -159,7 +160,7 @@ describe('route events in events.next and startupUnconfirmed', () => {
     const engine = new Engine({
       homeDir: '/tmp/test',
       paths: dummyPaths,
-      hostId: 'host1',
+      machineId: 'host1',
       state,
       journal,
       outbox,

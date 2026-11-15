@@ -9,11 +9,11 @@ import {
 import { testCredential } from './test-credential.js'
 
 describe('route health scope key and sanitization', () => {
-  it('builds scopeKey in "<harnessKey>|<account or *>|<model or *>" format', () => {
+  it('builds scopeKey in "<harnessKey>|<accountRef or *>|<model or *>" format', () => {
     expect(
       buildRouteHealthScopeKey({
         harnessKey: 'agy',
-        account: null,
+        accountRef: null,
         model: 'claude-sonnet-4-6',
       })
     ).toBe('agy|*|claude-sonnet-4-6')
@@ -21,11 +21,10 @@ describe('route health scope key and sanitization', () => {
     expect(
       buildRouteHealthScopeKey({
         harnessKey: 'claude-code',
-        account: 'claude2',
+        accountRef: 'acct_hash_2',
         model: '*',
       })
-    ).toBe('claude-code|claude2|*')
-
+    ).toBe('claude-code|acct_hash_2|*')
   })
 
   it('redacts secrets and truncates route health detail to 300 characters', () => {
@@ -42,7 +41,7 @@ describe('route health scope key and sanitization', () => {
     expect(truncated!.length).toBeLessThanOrEqual(300)
   })
 
-  it('validates upsertRouteHealthInputSchema', () => {
+  it('validates upsertRouteHealthInputSchema with accountRef', () => {
     expect(
       upsertRouteHealthInputSchema.safeParse({
         harnessKey: 'agy',
@@ -54,6 +53,16 @@ describe('route health scope key and sanitization', () => {
     expect(
       upsertRouteHealthInputSchema.safeParse({
         harnessKey: 'agy',
+        accountRef: 'bad|ref',
+        model: 'claude-sonnet-4-6',
+        status: 'healthy',
+      }).success
+    ).toBe(false)
+
+    expect(
+      upsertRouteHealthInputSchema.safeParse({
+        harnessKey: 'agy',
+        accountRef: 'a'.repeat(64),
         model: 'claude-sonnet-4-6',
         status: 'suspended',
         reason: 'quota',
@@ -104,15 +113,16 @@ describe('agentRoutingPolicySchema profilesByRole', () => {
 })
 
 describe('client.delivery.routeHealth', () => {
-  it('calls POST /delivery/route-health and GET /delivery/route-health?active=1', async () => {
+  it('writes route health and reads suspensions through the fleet', async () => {
     const fetchMock = vi.fn<typeof fetch>()
     const record = {
       id: 'arth_1',
       tenantId: 'tnt_1',
       scopeKey: 'agy|*|claude-sonnet-4-6',
       harnessKey: 'agy',
-      account: null,
+      accountRef: null,
       model: 'claude-sonnet-4-6',
+      bucket: null,
       status: 'suspended',
       reason: 'quota',
       resetAt: 1762641300,
@@ -132,11 +142,11 @@ describe('client.delivery.routeHealth', () => {
       new Response(
         JSON.stringify({
           data: {
-            object: 'list',
-            data: [record],
-            has_more: false,
-            total_count: 1,
-            url: '/v1/organizations/org_1/delivery/route-health',
+            object: 'fleet',
+            machines: [],
+            accounts: [],
+            protectedRules: [],
+            suspendedRoutes: [record],
           },
           error: null,
         }),
@@ -162,12 +172,9 @@ describe('client.delivery.routeHealth', () => {
     expect(upserted.error).toBeNull()
     expect(upserted.data?.scopeKey).toBe('agy|*|claude-sonnet-4-6')
 
-    const listed = await client.delivery.routeHealth.list('org_1', {
-      active: true,
-      harness: 'agy',
-    })
+    const listed = await client.delivery.fleet.retrieve('org_1')
     expect(listed.error).toBeNull()
-    expect(listed.data?.data).toHaveLength(1)
+    expect(listed.data?.suspendedRoutes).toHaveLength(1)
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -176,7 +183,7 @@ describe('client.delivery.routeHealth', () => {
     )
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://projects.example.test/v1/organizations/org_1/delivery/route-health?active=1&harness=agy',
+      'https://projects.example.test/v1/organizations/org_1/delivery/fleet',
       expect.objectContaining({ method: 'GET' })
     )
   })

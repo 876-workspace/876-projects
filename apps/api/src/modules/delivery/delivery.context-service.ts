@@ -570,7 +570,7 @@ export async function getRunContext(
   const serializedDecisions = decisions.map(serializeDecision)
   const serializedDependencies = dependencies.map(serializeRunDependency)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
-  const serializedChecks = checks.map(serializeVerification)
+  const serializedChecks = checks.map((row) => serializeVerification(row))
   const serializedExecutions = executions.map(serializeExecution)
   const serializedLinks = links.error === null ? links.data : []
 
@@ -994,7 +994,7 @@ export async function getBriefContext(
   const serializedDependencies = dependencies.map(serializeRunDependency)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
   const briefChecks = checks
-    .map(serializeVerification)
+    .map((row) => serializeVerification(row))
     .filter((check) => check.briefId === briefRow.id || check.briefId === null)
   const step =
     serializedBrief.stepId === null
@@ -1436,7 +1436,7 @@ export async function getRunHandoff(
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
   const serializedCriteria = criteria.map(serializeAcceptanceCriterion)
-  const serializedChecks = checks.map(serializeVerification)
+  const serializedChecks = checks.map((row) => serializeVerification(row))
 
   const openBriefs = serializedBriefs
     .filter(

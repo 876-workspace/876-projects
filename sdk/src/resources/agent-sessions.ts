@@ -3,6 +3,8 @@ import { STORED_END_REASONS } from '../agent-end-reason.js'
 import { request } from '../request.js'
 import { runMilestoneSchema } from '../run-milestones.js'
 import type { Runtime } from '../runtime.js'
+import { observerHealthSchema } from '../runtime/display-state.js'
+import { END_CLASSES } from '../runtime/tap.js'
 import type {
   RequestOptions,
   AgentSession,
@@ -21,6 +23,38 @@ import {
 const field = z.object({
   value: z.string().nullable(),
   source: z.enum(['observed', 'reported']).nullable(),
+})
+const runtimeSummarySchema = z.object({
+  source: z.enum(['stream', 'transcript', 'hook', 'process', 't3', 'none']),
+  observerHealth: observerHealthSchema.nullable(),
+  openTurnStartedAt: z.string().nullable(),
+  currentTool: z
+    .object({
+      name: z.string(),
+      category: z.string().nullable(),
+      startedAt: z.string(),
+    })
+    .nullable(),
+  filesTouched: z.object({
+    count: z.number(),
+    recent: z.array(z.string()),
+  }),
+  tokens: z
+    .object({
+      in: z.number(),
+      out: z.number(),
+      cached: z.number(),
+    })
+    .nullable(),
+  lastActivityAt: z.string().nullable(),
+  waiting: z
+    .object({
+      reason: z.enum(['host-busy', 'quota', 'approval', 'input', 'delegating']),
+      since: z.string(),
+      detail: z.string().nullable(),
+    })
+    .nullable(),
+  endClass: z.enum(END_CLASSES).nullable(),
 })
 const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
   z.object({
@@ -96,10 +130,15 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
         provider: z.string(),
         authority: z.string(),
         accessMode: z.string().nullable(),
+        threadRef: z.string().nullable().optional(),
+        runRef: z.string().nullable().optional(),
+        machineId: z.string().nullable().optional(),
+        pid: z.number().int().nullable().optional(),
         metadata: z.record(z.string(), z.unknown()).nullable().optional(),
       })
       .nullable()
       .optional(),
+    runtimeSummary: runtimeSummarySchema.optional(),
     processStatus: z.enum(RUNTIME_STATUSES).nullable().optional(),
     processHeartbeatAt: z.string().nullable().optional(),
     processAuthority: z.enum(RUNTIME_AUTHORITIES).nullable().optional(),

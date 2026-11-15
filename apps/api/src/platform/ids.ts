@@ -153,6 +153,12 @@ export const ENTITY_PREFIXES = {
   agentTranscriptSegment: 'atseg_',
   agentTraceArtifact: 'atrace_',
   agentRouteHealth: 'arth_',
+  account: 'acct_',
+  accountInstance: 'acinst_',
+  aiPlan: 'aiplan_',
+  aiPlanAlias: 'aiplal_',
+  subscription: 'asub_',
+  subscriptionHistory: 'asubh_',
   executionNotice: 'exntc_',
   aiProvider: 'aipvd_',
   aiModel: 'aimod_',
@@ -192,6 +198,7 @@ export const ENTITY_PREFIXES = {
   release: 'rel_',
   smartCommitExecution: 'ghsce_',
   teamNewClaim: 'ghtnc_',
+  daemonCommand: 'dcmd_',
 } as const
 
 export type EntityType = keyof typeof ENTITY_PREFIXES

@@ -1,13 +1,25 @@
-import { mkdtemp, readFile, stat, readdir, rm } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  stat,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   findHarnessPid,
   formatNativeRef,
+  hasT3Ancestor,
+  isT3ServeProcess,
   parseNativeRef,
   parseParentSession,
   processStartTime,
+  readMachineId,
+  readT3EnvThreadRef,
   registerPid,
   readPidEntry,
   removePidEntry,
@@ -148,5 +160,41 @@ describe('native lineage', () => {
   it('reads the live Linux process start time', async () => {
     if (process.platform === 'linux')
       expect(await processStartTime(process.pid)).toMatch(/^\d+$/)
+  })
+  it('reads valid machine ids, T3 env thread refs, and T3 server ancestry', async () => {
+    const dir = await home()
+    expect(await readMachineId(dir)).toBeNull()
+    await mkdir(join(dir, '.876'), { recursive: true })
+    await writeFile(join(dir, '.876', 'machine-id'), 'not-a-uuid\n')
+    expect(await readMachineId(dir)).toBeNull()
+    const uuid = '11111111-2222-3333-4444-555555555555'
+    await writeFile(join(dir, '.876', 'machine-id'), `${uuid}\n`)
+    expect(await readMachineId(dir)).toBe(uuid)
+
+    expect(readT3EnvThreadRef({ T3_THREAD_ID: ' thr_a ' })).toBe('thr_a')
+    expect(readT3EnvThreadRef({ T3CODE_THREAD_ID: 'thr_b' })).toBe('thr_b')
+    expect(readT3EnvThreadRef({})).toBeUndefined()
+
+    expect(isT3ServeProcess({ name: 't3', args: ['t3', 'serve'] })).toBe(true)
+    expect(
+      isT3ServeProcess({ name: 'node', args: ['node', '/usr/lib/t3.mjs'] })
+    ).toBe(true)
+    expect(
+      isT3ServeProcess({ name: 't3-resource-monitor', args: ['t3-resource-monitor'] })
+    ).toBe(false)
+
+    const procRoot = join(dir, 'proc')
+    await mkdir(join(procRoot, '10'), { recursive: true })
+    await mkdir(join(procRoot, '20'), { recursive: true })
+    await writeFile(join(procRoot, '20', 'stat'), '20 (claude) S 10 0 0')
+    await writeFile(join(procRoot, '20', 'cmdline'), 'claude\0')
+    await writeFile(join(procRoot, '10', 'stat'), '10 (node) S 1 0 0')
+    await writeFile(join(procRoot, '10', 'cmdline'), 'node\0/opt/t3.mjs\0')
+    expect(await hasT3Ancestor(20, { root: procRoot, platform: 'linux' })).toBe(
+      true
+    )
+    expect(await hasT3Ancestor(10, { root: procRoot, platform: 'linux' })).toBe(
+      false
+    )
   })
 })

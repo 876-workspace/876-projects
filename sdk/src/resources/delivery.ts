@@ -10,6 +10,25 @@ import {
   type MarkNoticesSeenInput,
 } from '../notices.js'
 import { request } from '../request.js'
+import {
+  createAccountSubscriptionsResource,
+  createAiPlansResource,
+} from './plan-catalog.js'
+import {
+  createDaemonCommandsResource,
+  createFleetResource,
+  createMachinesResource,
+} from './machines.js'
+import {
+  accountInstanceSchema,
+  accountListSchema,
+  accountSchema,
+  accountWithInstancesSchema,
+  type ListAccountsQuery,
+  type UpdateAccountInput,
+  type UpsertAccountInput,
+  type UpsertAccountInstanceInput,
+} from '../accounts.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
 import type { HumanRunFinalizationInput } from '../types.js'
@@ -40,7 +59,12 @@ import {
   type CreateExecutionReportInput,
   type FinalizeExecutionReportInput,
   type ListExecutionReportsQuery,
+  type AcceptExecutionInput,
 } from '../delivery-provenance-types.js'
+import {
+  executionPolicyEligibilitySchema,
+  type ExecutionPolicyEligibilityBody,
+} from '../execution-policy.js'
 import {
   acceptanceCriterionListSchema,
   acceptanceCriterionSchema,
@@ -73,9 +97,7 @@ import {
   type CreateDelegationInput,
   type ListDelegationsQuery,
   agentRouteHealthSchema,
-  agentRouteHealthListSchema,
   type UpsertRouteHealthInput,
-  type ListRouteHealthQuery,
   deliveryModuleStateSchema,
   developmentTrackingPolicySchema,
   agentArtifactCaptureInitResultSchema,
@@ -1297,16 +1319,36 @@ export function createDeliveryResource(
     accept(
       organizationId: string,
       executionId: string,
+      options: RequestOptions & AcceptExecutionInput = {}
+    ) {
+      const { signal, ...actor } = options
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/accept`,
+          body: actor,
+          signal,
+        },
+        executionSchema
+      )
+    },
+    /** Which candidate worker routes the project's execution rules allow for this Execution's work. */
+    policyEligibility(
+      organizationId: string,
+      executionId: string,
+      body: ExecutionPolicyEligibilityBody,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/accept`,
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/policy-eligibility`,
+          body,
           signal: options.signal,
         },
-        executionSchema
+        executionPolicyEligibilitySchema
       )
     },
     notices: {
@@ -1362,12 +1404,19 @@ export function createDeliveryResource(
   }
 
   const verifications = {
-    list(organizationId: string, runId: string, options: RequestOptions = {}) {
+    list(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions & { fingerprint?: string } = {}
+    ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verifications`,
+          ...(options.fingerprint !== undefined
+            ? { query: { fingerprint: options.fingerprint } }
+            : {}),
           signal: options.signal,
         },
         verificationListSchema
@@ -1393,13 +1442,16 @@ export function createDeliveryResource(
     retrieve(
       organizationId: string,
       checkId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { fingerprint?: string } = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/verifications/${encodeURIComponent(checkId)}`,
+          ...(options.fingerprint !== undefined
+            ? { query: { fingerprint: options.fingerprint } }
+            : {}),
           signal: options.signal,
         },
         verificationSchema
@@ -1832,6 +1884,95 @@ export function createDeliveryResource(
         )
       },
     },
+    fleet: createFleetResource(runtime, base),
+    machines: createMachinesResource(runtime, base),
+    daemonCommands: createDaemonCommandsResource(runtime, base),
+    aiPlans: createAiPlansResource(runtime, base),
+    subscriptions: createAccountSubscriptionsResource(runtime, base),
+    accounts: {
+      upsert(
+        organizationId: string,
+        body: UpsertAccountInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/accounts`,
+            body,
+            signal: options.signal,
+          },
+          accountSchema
+        )
+      },
+      list(
+        organizationId: string,
+        query?: ListAccountsQuery,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/accounts`,
+            query: query as
+              | Record<string, string | number | boolean | undefined>
+              | undefined,
+            signal: options.signal,
+          },
+          accountListSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        accountRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}`,
+            signal: options.signal,
+          },
+          accountWithInstancesSchema
+        )
+      },
+      update(
+        organizationId: string,
+        accountRef: string,
+        body: UpdateAccountInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PATCH',
+            path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}`,
+            body,
+            signal: options.signal,
+          },
+          accountSchema
+        )
+      },
+      upsertInstance(
+        organizationId: string,
+        body: UpsertAccountInstanceInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/account-instances`,
+            body,
+            signal: options.signal,
+          },
+          accountInstanceSchema
+        )
+      },
+    },
     routeHealth: {
       upsert(
         organizationId: string,
@@ -1847,32 +1988,6 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           agentRouteHealthSchema
-        )
-      },
-      list(
-        organizationId: string,
-        query: ListRouteHealthQuery & RequestOptions = {}
-      ) {
-        const { signal, ...rest } = query
-        const active =
-          rest.active === undefined
-            ? true
-            : rest.active === true ||
-              rest.active === '1' ||
-              rest.active === 'true'
-        const harness = rest.harness
-        return request(
-          runtime,
-          {
-            method: 'GET',
-            path: `${base(organizationId)}/route-health`,
-            query: {
-              active: active ? '1' : '0',
-              ...(harness ? { harness } : {}),
-            },
-            signal,
-          },
-          agentRouteHealthListSchema
         )
       },
     },

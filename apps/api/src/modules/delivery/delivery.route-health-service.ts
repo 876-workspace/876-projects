@@ -29,8 +29,9 @@ export function serializeRouteHealth(
     tenantId: row.tenantId,
     scopeKey: row.scopeKey,
     harnessKey: row.harnessKey,
-    account: row.account,
+    accountRef: row.accountRef,
     model: row.model,
+    bucket: row.bucket,
     status: row.status,
     reason: row.reason,
     resetAt: nullableFromDbUnixSeconds(row.resetAt),
@@ -43,19 +44,32 @@ export function serializeRouteHealth(
 }
 
 function resolveScope(body: UpsertRouteHealthBody) {
-  const account =
-    body.account?.trim() && body.account.trim() !== '*'
-      ? body.account.trim()
+  const accountRef =
+    body.accountRef?.trim() && body.accountRef.trim() !== '*'
+      ? body.accountRef.trim()
       : null
   const model =
     body.model?.trim() && body.model.trim() !== '*' ? body.model.trim() : null
-  if (account?.includes('|') || model?.includes('|')) return null
+  const bucket =
+    body.bucket?.trim() && body.bucket.trim() !== '*' ? body.bucket.trim() : null
+  if (
+    accountRef?.includes('|') ||
+    model?.includes('|') ||
+    bucket?.includes('|')
+  )
+    return null
   const harnessKey = body.harnessKey
   return {
-    scopeKey: buildRouteHealthScopeKey({ harnessKey, account, model }),
+    scopeKey: buildRouteHealthScopeKey({
+      harnessKey,
+      accountRef,
+      model,
+      bucket,
+    }),
     harnessKey,
-    account,
+    accountRef,
     model,
+    bucket,
   }
 }
 
@@ -78,8 +92,8 @@ export async function upsertRouteHealth(
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        param: 'account',
-        description: 'account and model must not contain "|".',
+        param: 'accountRef',
+        description: 'accountRef and model must not contain "|".',
       }),
     }
   }
@@ -109,7 +123,7 @@ export async function upsertRouteHealth(
   const observedAt =
     body.observedAt !== undefined ? toDbUnixSeconds(body.observedAt) : timestamp
   const resetAt =
-    body.status === 'healthy'
+    body.status === 'healthy' || body.reason === 'auth'
       ? null
       : body.resetAt !== undefined && body.resetAt !== null
         ? toDbUnixSeconds(body.resetAt)
@@ -127,8 +141,9 @@ export async function upsertRouteHealth(
     tenantId,
     scopeKey: scope.scopeKey,
     harnessKey: scope.harnessKey,
-    account: scope.account,
+    accountRef: scope.accountRef,
     model: scope.model,
+    bucket: scope.bucket,
     status: body.status,
     reason: body.reason ?? null,
     resetAt,
@@ -141,12 +156,24 @@ export async function upsertRouteHealth(
     preserveDetail: body.status === 'healthy' && body.detail === undefined,
   })
 
-  if (!existing || existing.status !== body.status) {
+  if (body.status === 'healthy' && scope.bucket && !scope.model) {
+    await repository.clearBucketRouteSuspensions({
+      tenantId,
+      harnessKey: scope.harnessKey,
+      accountRef: scope.accountRef,
+      bucket: scope.bucket,
+      now: timestamp,
+      excludeScopeKey: scope.scopeKey,
+    })
+  }
+
+  if ((!existing || existing.status !== body.status) &&
+    !(observedByExecutionId && body.status === 'suspended' && (body.reason === 'quota' || body.reason === 'auth'))) {
     await produceRouteHealthNotices({
       tenantId,
       scopeKey: scope.scopeKey,
       harnessKey: scope.harnessKey,
-      account: scope.account,
+      accountRef: scope.accountRef,
       model: scope.model,
       status: body.status,
       reason: row.reason,

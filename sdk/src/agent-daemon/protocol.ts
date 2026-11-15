@@ -1,7 +1,9 @@
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { CleanupReport } from '../machines.js'
 import type { ExecutionNotice } from '../notices.js'
+import type { TapLevel } from '../runtime/tap.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
 
 export const DAEMON_PROTOCOL = 1
@@ -45,8 +47,20 @@ export type WatchRegisterParams = {
   nativeRef: string
   cwd: string
   briefId?: string
+  t3Thread?: boolean
+  threadRef?: string
 }
+export type LaunchTapParams = {
+  harness: string
+  harnessVersion: string | null
+  organizationId: string
+  projectId: string | null
+  level: TapLevel
+  nativeSessionId?: string
+}
+
 export type LaunchParams = {
+  runId?: string
   executionId: string
   parentExecutionId?: string
   briefId?: string
@@ -57,8 +71,20 @@ export type LaunchParams = {
   after?: string[]
   minMemoryMb?: number
   profile?: string
+  /** What the binding records about the launched process. */
+  harness?: string
+  model?: string
+  /** The account instance (config directory) the process runs under. */
+  account?: string
+  /** Canonical salted account hash used for ledger readings and route health. */
+  accountRef?: string
+  /** The account label the usage ledger keys notices under. */
+  usageAccount?: string
+  /** A file the worker writes its report to; the daemon says when it is ready. */
+  reportPath?: string
   /** The worker prompt asked the harness to create a goal. */
   goalRequested?: boolean
+  tap?: LaunchTapParams
 }
 /** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
 export type DelegationStartResult =
@@ -68,6 +94,7 @@ export type DelegationStartResult =
       profile: string
       state: DaemonEntryPhase
       warnings: string[]
+      chose?: string
     }
   | {
       ok: false
@@ -116,7 +143,138 @@ export type EventsNextParams = {
   any?: boolean
 }
 
+export type HeavyClass =
+  | 'check'
+  | 'test'
+  | 'build'
+  | 'install'
+  | 'deploy'
+  | 'migrate'
+export type HeavyProvenance = 'queued' | 'guarded' | 'observed'
+export type HeavyHolder = {
+  pid: number
+  startTime: string
+  key: string
+  jobClass?: HeavyClass
+  provenance: HeavyProvenance
+  command: string
+  rssMb: number
+  peakMb: number
+  startedAt: number
+  who: string
+}
+export type HeavyVerifyResult = {
+  exitCode: number
+  durationMs: number
+  testCount: number | null
+  failureCount: number | null
+  outputDigest: string | null
+  verificationId: string | null
+  status: 'passed' | 'failed' | 'could-not-run'
+  summary: string
+  startedAt: number
+  finishedAt: number
+}
+
+export type HeavyRequest = {
+  jobClass: HeavyClass
+  key: string
+  maxWaitMs: number
+  ownerPid: number
+  ownerStartTime: string
+  executionId?: string
+  role?: string
+  provenance?: 'queued' | 'guarded'
+  command?: string
+  who?: string
+  fingerprint?: string
+  verify?: { name: string; kind?: string; level?: string; cwd?: string }
+}
+export type HeavyStatus = {
+  id: string
+  state: 'queued' | 'admitted' | 'completed' | 'expired' | 'failed'
+  reason?: string
+  position?: number
+  machine?: string
+  holder?: HeavyHolder
+  retryAfterSec?: number
+  shared?: boolean
+  verificationId?: string
+  verifyResult?: HeavyVerifyResult
+}
+export type HeavyCheckParams = {
+  jobClass?: HeavyClass
+  key?: string
+  costMb?: number
+}
+export type HeavyCheckAdmittedJob = {
+  id: string
+  key: string
+  jobClass: HeavyClass
+  provenance: 'queued' | 'guarded'
+  costMb: number
+  pid: number
+  startTime: string
+  command: string
+  rssMb: number
+  peakMb: number
+  startedAt: number
+  who: string
+  executionId?: string
+}
+export type HeavyCheckQueuedJob = {
+  id: string
+  key: string
+  jobClass: HeavyClass
+  provenance: 'queued' | 'guarded'
+  position: number
+  costMb: number
+  who: string
+  executionId?: string
+  waitedMs: number
+  behindKey?: string
+  reason?: string
+}
+export type HeavyCheckObservedTree = {
+  pid: number
+  startTime: string
+  key: string
+  command: string
+  argv: string[]
+  rssMb: number
+  cpuCores: number
+  startedAt: number
+  who: string
+  jobClass?: HeavyClass
+}
+export type HeavyCheckResult = {
+  machine: string
+  busy: boolean
+  busyReason?: string
+  concurrencyCap: number
+  memAvailableMb: number
+  totalMemoryMb: number
+  reserveMb: number
+  memoryPressure: number
+  admitted: HeavyCheckAdmittedJob[]
+  queued: HeavyCheckQueuedJob[]
+  observed: HeavyCheckObservedTree[]
+  holders: HeavyHolder[]
+  retryAfterSec?: number
+}
+
 export type DaemonMethods = {
+  'heavy.enqueue': { params: HeavyRequest; result: HeavyStatus }
+  'heavy.status': { params: { id: string }; result: HeavyStatus }
+  'heavy.started': {
+    params: { id: string; pid: number; startTime: string; verificationId?: string }
+    result: { accepted: boolean }
+  }
+  'heavy.finish': {
+    params: { id: string; expired?: boolean; verifyResult?: HeavyVerifyResult }
+    result: { released: true }
+  }
+  'heavy.check': { params: HeavyCheckParams; result: HeavyCheckResult }
   ping: {
     params: Record<string, never>
     result: {
@@ -151,6 +309,7 @@ export type DaemonMethods = {
       cwd?: string
       install?: boolean
       maxRuntimeMs?: number
+      reportPath?: string
     }
     result: DelegationStartResult
   }
@@ -175,6 +334,16 @@ export type DaemonMethods = {
     result: { seen: string[]; count: number }
   }
   shutdown: { params: Record<string, never>; result: { stopping: true } }
+  /** Runs a cleanup pass now: daemon-owned removals plus proposals. */
+  'fleet.cleanup': {
+    params: { runId?: string | null }
+    result: CleanupReport
+  }
+  /** Rechecks the safe-to-stop rule for one process and stops it if allowed. */
+  'fleet.stop': {
+    params: { pid: number; startTime: string; requestedBy?: string }
+    result: CleanupReport
+  }
 }
 export type DaemonMethod = keyof DaemonMethods
 

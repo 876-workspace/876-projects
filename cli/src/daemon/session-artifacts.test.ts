@@ -288,7 +288,7 @@ describe('command channel', () => {
     let caps = off
     const channel = startCommandChannel({
       api: () => api({ capabilities: async () => caps, commands, ackCommand }),
-      hostId: 'host',
+      machineId: 'host',
       launchResume,
       log: () => {},
       intervalMs: 3_600_000,
@@ -311,7 +311,7 @@ describe('command channel', () => {
           commands: async () => [command],
           ackCommand,
         }),
-      hostId: 'host',
+      machineId: 'host',
       launchResume: async () => false,
       log: () => {},
       intervalMs: 3_600_000,

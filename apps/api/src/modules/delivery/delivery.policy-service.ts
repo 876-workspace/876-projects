@@ -26,6 +26,7 @@ function serializePolicy(row: {
   briefPolicy: string
   reportPolicy: string
   verificationPolicy: string
+  verificationReuse?: string | null
   docsImpactPolicy: string
   docsEnforcementPolicy?: string | null
   docsRigor?: string | null
@@ -37,12 +38,14 @@ function serializePolicy(row: {
   repositoryBootstrapPolicy: string
   transcriptCapture: string
   traceCapture: string
+  liveCapture: string
   captureMainAgent: boolean
   captureSubagents: boolean
   transcriptRetentionDays: number | null
   traceRetentionDays: number | null
   captureToolPayloads: boolean
   workItemRoles: unknown
+  executionRules?: unknown
   createdAt: bigint
   updatedAt: bigint
 }): DevelopmentTrackingPolicy {
@@ -64,6 +67,8 @@ function serializePolicy(row: {
     docsRigor: row.docsRigor ?? 'lightweight',
     docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
     decisionApproval: row.decisionApproval ?? 'agent',
+    verificationReuse: row.verificationReuse ?? 'allowed',
+    executionRules: row.executionRules ?? [],
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })

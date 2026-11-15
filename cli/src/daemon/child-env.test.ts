@@ -86,4 +86,29 @@ describe('buildChildEnv', () => {
       'http://localhost:4318/v1/logs'
     )
   })
+
+  it('strips parent OTEL_* and observer grants when injection omits them', () => {
+    const { env, error } = buildChildEnv(
+      {
+        PATH: '/bin',
+        OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: 'https://orchestrator/otlp',
+        OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: 'https://orchestrator/otlp',
+        OTEL_EXPORTER_OTLP_HEADERS: 'authorization=Bearer parent',
+        PROJECTS_OBSERVER_CREDENTIAL: 'stale-credential',
+        PROJECTS_OBSERVER_ID: 'stale-observer',
+        PROJECTS_EXTERNAL_SESSION_ID: 'stale-session',
+      },
+      {
+        PROJECTS_EXECUTION_ID: 'exec_1',
+        PROJECTS_DELEGATION_TOKEN: 'tok_1',
+      }
+    )
+    expect(error).toBeNull()
+    expect(env.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
+    expect(env.PROJECTS_OBSERVER_ID).toBeUndefined()
+    expect(env.PROJECTS_EXTERNAL_SESSION_ID).toBeUndefined()
+    expect(env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
+    expect(env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
+    expect(env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
+  })
 })

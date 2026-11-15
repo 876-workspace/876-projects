@@ -2,9 +2,9 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
 import {
   buildProjectsMcpServer,
@@ -1018,5 +1018,38 @@ describe('agent surface budgets', () => {
     )
     expect(getCurrentSession()).toBeUndefined()
     setCurrentPidEntry(null)
+  })
+
+  it('forwards T3 threadRef, t3Thread, and machineId on session_start when present', async () => {
+    const homeDir = mkdtempSync(`${tmpdir()}/mcp-t3-`)
+    const machineUuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+    mkdirSync(join(homeDir, '.876'), { recursive: true })
+    writeFileSync(join(homeDir, '.876', 'machine-id'), `${machineUuid}\n`)
+    vi.stubEnv('T3_THREAD_ID', 'thr_mcp_env')
+    setCurrentSession(undefined)
+    const s = await setup()
+    try {
+      setCurrentPidEntry(null, homeDir)
+      const res = await s.client.callTool({
+        name: 'session_start',
+        arguments: { title: 'MCP T3 session', project: 'PRJ' },
+      })
+      expect(res.isError).toBeFalsy()
+      expect(s.start).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          projectKey: 'PRJ',
+          threadRef: 'thr_mcp_env',
+          t3Thread: true,
+          machineId: machineUuid,
+        })
+      )
+    } finally {
+      vi.unstubAllEnvs()
+      setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      rmSync(homeDir, { recursive: true, force: true })
+      await s.close()
+    }
   })
 })

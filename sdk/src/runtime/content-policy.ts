@@ -79,6 +79,20 @@ function isForbiddenKey(key: string): boolean {
   return FORBIDDEN_KEY_PATTERN.test(key)
 }
 
+const MAX_SAFE_FILE_PATHS = 20
+const MAX_SAFE_FILE_PATH_CHARS = 200
+
+function isSafeFilePaths(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= MAX_SAFE_FILE_PATHS &&
+    value.every(
+      (entry) =>
+        typeof entry === 'string' && entry.length <= MAX_SAFE_FILE_PATH_CHARS
+    )
+  )
+}
+
 /**
  * Scrub one attribute map to Tier 0. Forbidden keys and oversized
  * values are omitted (not truncated: truncation could keep a prefix of
@@ -97,8 +111,10 @@ export function scrubToTier0(
       continue
     }
     if (value != null && typeof value === 'object') {
-      omitted.push(key)
-      continue
+      if (!(key === 'filePaths' && isSafeFilePaths(value))) {
+        omitted.push(key)
+        continue
+      }
     }
     const size = byteSize(value)
     if (size > TIER0_MAX_ATTRIBUTE_BYTES) {

@@ -322,6 +322,8 @@ model Brief {
   recommendedCapability String?  @map("recommended_capability")
   position              Int      @default(0)
   size                  String?
+  /// `public`, `internal`, `confidential`, or `restricted`; read by execution rules.
+  dataLevel             String?  @map("data_level")
   parentBriefId         String?  @map("parent_brief_id")
   parentSections        String[] @default([]) @map("parent_sections")
   snapshot              Json?
@@ -608,6 +610,7 @@ model ExecutionLaunchProvenance {
 // liveness or replace a worker's final report and session outcome.
 model ExecutionRuntimeBinding {
   executionId       String  @id @map("execution_id")
+  tenantId          String  @map("tenant_id")
   provider          String
   authority         String
   taskRef           String? @map("task_ref")
@@ -624,10 +627,15 @@ model ExecutionRuntimeBinding {
   exitCode          Int?    @map("exit_code")
   terminationReason String? @map("termination_reason")
   pid               Int?
-  hostId            String? @map("host_id")
+  pidStartTime      String? @map("pid_start_time")
+  account           String?
+  /// Opaque Account reference the worker ran on; read by execution rules at acceptance.
+  accountRef        String? @map("account_ref")
+  machineId         String? @map("machine_id")
   heartbeatAt       BigInt? @map("heartbeat_at")
 
   execution Execution @relation(fields: [executionId], references: [id], onDelete: Cascade)
+  machine   Machine?  @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
 
   @@index([runtimeStatus, heartbeatAt])
   @@map("projects_execution_runtime_bindings")
@@ -812,23 +820,221 @@ model UsageObservation {
   @@map("projects_usage_observations")
 }
 
-/// A subscription limit reading for one harness account on one host.
-model AgentLimitSnapshot {
+/// A logical provider account shared across machines and harness installs.
+model Account {
   id          String  @id
   tenantId    String  @map("tenant_id")
-  hostId      String  @map("host_id")
-  harnessKey  String  @map("harness_key")
   accountRef  String  @map("account_ref")
-  windowKind  String  @map("window_kind")
-  scopeModel  String? @map("scope_model")
-  usedPercent Float   @map("used_percent")
-  resetsAt    BigInt? @map("resets_at")
-  observedAt  BigInt  @map("observed_at")
+  ownerUserId String? @map("owner_user_id")
+  /// `private` or `organization`.
+  visibility  String  @default("private")
+  providerKey String  @map("provider_key")
+  label       String
+  /// `subscription`, `api`, or `install`.
+  kind        String
+  planId      String? @map("plan_id")
+  planLabel   String? @map("plan_label")
+  /// Owner-set override of the plan default; null defers to the plan.
+  trainsOnInputs Boolean? @map("trains_on_inputs")
+  /// Owner-set override; null means retention is not confirmed.
+  zeroRetention  Boolean? @map("zero_retention")
+  /// `active`, `exhausted`, `suspended`, or `disabled`.
+  status      String  @default("active")
+  renewsAt    BigInt? @map("renews_at")
+  renew       String?
+  notes       String?
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instances     AccountInstance[]
+  subscriptions Subscription[]
+
+  @@unique([tenantId, accountRef])
+  @@index([tenantId, providerKey])
+  @@index([tenantId, ownerUserId])
+  @@map("projects_accounts")
+}
+
+/// A machine-local harness credential/config binding to a logical Account.
+model AccountInstance {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  accountId      String  @map("account_id")
+  machineId      String  @map("machine_id")
+  harnessKey     String  @map("harness_key")
+  configLocation String  @map("config_location")
+  t3InstanceId   String? @map("t3_instance_id")
+  lastSeenAt     BigInt? @map("last_seen_at")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "projects_account_instances_machine_fkey")
+
+  @@unique([tenantId, machineId, harnessKey, configLocation], map: "projects_account_instances_machine_harness_config_key")
+  @@index([tenantId, accountId])
+  @@index([tenantId, machineId])
+  @@map("projects_account_instances")
+}
+
+/// A provider plan as data with a lifecycle. Renames and new tiers are rows, never code.
+model AiPlan {
+  id                      String  @id
+  tenantId                String  @map("tenant_id")
+  /// Seller of access; the same opaque key an Account carries.
+  providerKey             String  @map("provider_key")
+  /// Maker of the models when it differs from the seller of access.
+  modelDeveloperKey       String? @map("model_developer_key")
+  /// Stable slug, unique per tenant and provider; imports upsert on it.
+  key                     String
+  name                    String
+  /// `consumer`, `coding`, `bundled`, `api`, `credits`, or `organization`.
+  kind                    String
+  /// `draft`, `active`, `renamed`, or `retired`.
+  status                  String  @default("active")
+  /// List prices: [{ amount, currency, period, billing, basis, label }].
+  prices                  Json    @default("[]")
+  /// Quota buckets as data: [{ key, kind, unit, windowMinutes, scope, poolKey, notes }].
+  buckets                 Json    @default("[]")
+  /// Null means unknown.
+  trainsOnInputsByDefault Boolean? @map("trains_on_inputs_by_default")
+  optOutAvailable         Boolean? @map("opt_out_available")
+  zeroRetentionAvailable  Boolean? @map("zero_retention_available")
+  supersedesPlanId        String?  @map("supersedes_plan_id")
+  effectiveFrom           BigInt?  @map("effective_from")
+  effectiveTo             BigInt?  @map("effective_to")
+  sourceUrl               String?  @map("source_url")
+  checkedAt               BigInt?  @map("checked_at")
+  notes                   String?
+  createdAt               BigInt   @map("created_at")
+  updatedAt               BigInt   @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supersedes    AiPlan?        @relation("AiPlanSupersession", fields: [supersedesPlanId], references: [id], onDelete: SetNull)
+  supersededBy  AiPlan[]       @relation("AiPlanSupersession")
+  aliases       AiPlanAlias[]
+  subscriptions Subscription[]
+
+  @@unique([tenantId, providerKey, key])
+  @@index([tenantId, providerKey, status])
+  @@index([supersedesPlanId])
+  @@map("projects_ai_plans")
+}
+
+/// An old or alternative name that still resolves to a plan.
+model AiPlanAlias {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  planId    String @map("plan_id")
+  alias     String
+  /// Lower-cased, whitespace-collapsed alias used for matching.
+  aliasKey  String @map("alias_key")
+  createdAt BigInt @map("created_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   AiPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
-  @@unique([tenantId, hostId, harnessKey, accountRef, windowKind, scopeModel])
+  @@unique([planId, aliasKey])
+  @@index([tenantId, aliasKey])
+  @@map("projects_ai_plan_aliases")
+}
+
+/// What an account actually pays for a plan. Every change appends a history row.
+model Subscription {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  accountId   String  @map("account_id")
+  planId      String  @map("plan_id")
+  priceAmount Decimal @map("price_amount") @db.Decimal(18, 4)
+  currency    String
+  /// `day`, `week`, `month`, or `year`.
+  period      String
+  startedAt   BigInt  @map("started_at")
+  renewsAt    BigInt? @map("renews_at")
+  renew       Boolean @default(true)
+  cancelledAt BigInt? @map("cancelled_at")
+  notes       String?
+  /// Counts changes; the matching history row carries the same number.
+  revision    Int     @default(1)
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  plan    AiPlan                @relation(fields: [planId], references: [id], onDelete: Restrict)
+  history SubscriptionHistory[]
+
+  @@index([tenantId, accountId])
+  @@index([tenantId, planId])
+  @@map("projects_subscriptions")
+}
+
+/// Immutable snapshot of a subscription after one change.
+model SubscriptionHistory {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  subscriptionId String  @map("subscription_id")
+  revision       Int
+  /// `created`, `updated`, or `cancelled`.
+  changeKind     String  @map("change_kind")
+  accountId      String  @map("account_id")
+  planId         String  @map("plan_id")
+  priceAmount    Decimal @map("price_amount") @db.Decimal(18, 4)
+  currency       String
+  period         String
+  startedAt      BigInt  @map("started_at")
+  renewsAt       BigInt? @map("renews_at")
+  renew          Boolean
+  cancelledAt    BigInt? @map("cancelled_at")
+  notes          String?
+  changedAt      BigInt  @map("changed_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, revision])
+  @@index([tenantId, subscriptionId])
+  @@map("projects_subscription_history")
+}
+
+/// A subscription limit reading shared by every machine using an account.
+model AgentLimitSnapshot {
+  id          String  @id
+  tenantId            String  @map("tenant_id")
+  observedOnMachineId String  @map("observed_on_machine_id")
+  harnessKey          String  @map("harness_key")
+  /// Opaque salted per-tenant account reference hash; never a raw credential or email.
+  accountRef          String  @map("account_ref")
+  /// The quota a set of models shares on this harness (`claude`, `argon`); an open string.
+  bucket              String
+  /// An open string: `five_hour`, `daily`, `weekly`, `weekly_model`, `monthly`, `credits`, `balance`, etc.
+  windowKind          String  @map("window_kind")
+  windowMinutes       Int?    @map("window_minutes")
+  /// Open limit scope: `account`, `model`, `model_family`, `tool`, `pool`, etc.
+  scope               String  @default("account")
+  scopeModel          String? @map("scope_model")
+  rawId               String? @map("raw_id")
+  unit                String?
+  used                Float?
+  limit               Float?
+  /// `available` or `exhausted`; `presumed-available` is derived when a reset time passes.
+  state               String  @default("available")
+  /// `t3`, `reader`, `reported`, `probed`, `error`, `inferred`, or `manual`.
+  provenance          String  @default("reported")
+  usedPercent         Float?  @map("used_percent")
+  /// `high`, `medium`, or `low`.
+  confidence          String  @default("medium")
+  resetsAt            BigInt? @map("resets_at")
+  observedAt          BigInt  @map("observed_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, observedOnMachineId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel], map: "projects_agent_limit_snapshots_account_bucket_window_key")
   @@index([tenantId, harnessKey, observedAt])
+  @@index([tenantId, accountRef])
   @@map("projects_agent_limit_snapshots")
 }
 
@@ -919,6 +1125,13 @@ model Verification {
   externalUrl        String? @map("external_url")
   verifiedAt         BigInt? @map("verified_at")
   evidenceProvenance String? @map("evidence_provenance")
+  fingerprint        String?
+  machineId          String? @map("machine_id")
+  exitCode           Int?    @map("exit_code")
+  startedAt          BigInt? @map("started_at")
+  finishedAt         BigInt? @map("finished_at")
+  toolchain          Json?
+  outputDigest       String? @map("output_digest")
   createdAt          BigInt  @map("created_at")
   updatedAt          BigInt  @map("updated_at")
 
@@ -930,6 +1143,7 @@ model Verification {
   findingRemediations FindingRemediation[]
 
   @@index([tenantId, runId])
+  @@index([tenantId, runId, fingerprint])
   @@map("projects_verifications")
 }
 
@@ -983,6 +1197,7 @@ model ProjectDevelopmentPolicy {
   briefPolicy               String  @default("delegated-only") @map("brief_policy")
   reportPolicy              String  @default("all-executions") @map("report_policy")
   verificationPolicy        String  @default("recommended") @map("verification_policy")
+  verificationReuse         String  @default("allowed") @map("verification_reuse")
   docsImpactPolicy          String  @default("required") @map("docs_impact_policy")
   docsEnforcementPolicy     String  @default("advisory") @map("docs_enforcement_policy")
   docsRigor                 String  @default("lightweight") @map("docs_rigor")
@@ -993,6 +1208,7 @@ model ProjectDevelopmentPolicy {
   repositoryBootstrapPolicy String  @default("link-if-known") @map("repository_bootstrap_policy")
   transcriptCapture         String  @default("off") @map("transcript_capture")
   traceCapture              String  @default("off") @map("trace_capture")
+  liveCapture               String  @default("tool-metadata") @map("live_capture")
   captureMainAgent          Boolean @default(true) @map("capture_main_agent")
   captureSubagents          Boolean @default(true) @map("capture_subagents")
   transcriptRetentionDays   Int?    @default(30) @map("transcript_retention_days")
@@ -1000,6 +1216,8 @@ model ProjectDevelopmentPolicy {
   captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
   decisionApproval          String  @default("agent") @map("decision_approval")
   workItemRoles             Json    @default("{}") @map("work_item_roles")
+  /// Ordered execution rules: who may work on which paths and data levels.
+  executionRules            Json    @default("[]") @map("execution_rules")
   createdAt                 BigInt  @map("created_at")
   updatedAt                 BigInt  @map("updated_at")
 
@@ -1168,8 +1386,10 @@ model AgentRouteHealth {
   tenantId              String  @map("tenant_id")
   scopeKey              String  @map("scope_key")
   harnessKey            String  @map("harness_key")
-  account               String?
+  accountRef            String? @map("account_ref")
   model                 String?
+  /// The quota bucket a suspension covers: every model in it is suspended together.
+  bucket                String?
   status                String
   reason                String?
   resetAt               BigInt? @map("reset_at")
@@ -1185,6 +1405,7 @@ model AgentRouteHealth {
   @@unique([tenantId, scopeKey])
   @@index([tenantId, status, resetAt])
   @@index([tenantId, harnessKey])
+  @@index([tenantId, harnessKey, accountRef, bucket], map: "projects_agent_route_health_account_bucket_idx")
   @@index([observedByExecutionId])
   @@map("projects_agent_route_health")
 }

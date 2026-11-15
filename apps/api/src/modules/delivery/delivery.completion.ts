@@ -442,7 +442,7 @@ export function resolveTrackingRequirements(
     (c) => c.status === 'failed'
   )
   const pendingChecks = gateChecks(state.checks).filter(
-    (c) => c.status === 'pending'
+    (c) => c.status === 'pending' || c.status === 'running'
   )
   const passedChecks = gateChecks(state.checks).filter(
     (c) => c.status === 'passed'

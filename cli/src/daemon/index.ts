@@ -1,10 +1,25 @@
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { hostname } from 'node:os'
-import { dirname } from 'node:path'
+import { hostname, totalmem } from 'node:os'
+import { dirname, join } from 'node:path'
 
-import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
+import {
+  createDaemonHttpApi,
+  daemonPaths,
+  DAEMON_PROTOCOL,
+} from '@876/projects/agent-daemon'
 
-import { resolveDaemonApi, type DaemonApi } from './api.js'
+import {
+  createDaemonApi,
+  resolveDaemonCredentials,
+  type DaemonApi,
+} from './api.js'
+import { createLaunchProjectsClient } from '../projects.js'
+import { createTranscriptAttacher } from './taps/attach.js'
+import { ObserverTokens } from './taps/observer-tokens.js'
+import { syncAccountsToApi } from './accounts.js'
+import { machineConfig, machineId } from './machine.js'
+import { MachineMonitor } from './machine-monitor.js'
+import { ProcessObserver } from './observer.js'
 import {
   handleDelegationExit,
   resolveDelegationApi,
@@ -12,15 +27,30 @@ import {
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
-import { startCommandChannel, resumeLauncher } from './command-channel.js'
+import {
+  machineCommandHandler,
+  startCommandChannel,
+  resumeLauncher,
+} from './command-channel.js'
+import { runRemoteHeavyJob } from './remote-job.js'
+import { cachedSessions, CleanupService } from './cleanup.js'
+import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
 import { Engine, type EngineOptions } from './engine.js'
-import { cancelT3Delegation } from './runtimes/t3.js'
+import {
+  cancelT3Delegation,
+  matchT3ThreadByCwd,
+  stopT3Thread,
+} from './runtimes/t3.js'
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
 import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
+import { Costs } from './costs.js'
+import { ProcScanner } from './proc-scan.js'
+import { HeavyQueue, memoryReserveMb, type Capacity } from './queue.js'
+import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
@@ -60,8 +90,25 @@ export type RunDaemonOptions = {
   delegationApi?: DelegationApi
   /** Preflight probes for managed delegations; tests inject fakes. */
   probes?: DelegationContext['probes']
+  usage?: DelegationContext['usage']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
+  heavyCapacity?: () => Promise<Capacity>
+  heavyScan?: ProcScanner
+}
+
+function resolveHeavyWho(
+  executionId?: string,
+  role?: string,
+  runId?: string
+): string | undefined {
+  if (role && executionId && runId)
+    return `${role} (${executionId}, run ${runId})`
+  if (role && executionId) return `${role} (${executionId})`
+  if (executionId && runId) return `${executionId} (run ${runId})`
+  if (executionId) return executionId
+  if (role) return role
+  return undefined
 }
 export type RunningDaemon = {
   /** Resolves once the daemon has stopped (shutdown request or `stop()`). */
@@ -81,11 +128,191 @@ export async function runDaemon(
   if (!(await acquireLock(paths.lock))) return null
   const log = createLogger(paths.log)
   const startedAt = Date.now()
-  const hostId = hostname()
-  const stored = options.api ? null : await resolveDaemonApi(options.homeDir)
+  const id = await machineId(options.homeDir)
+  const observerTokens = options.api ? undefined : new ObserverTokens()
+  let stored: DaemonApi | null = null
+  if (!options.api) {
+    const credentials = await resolveDaemonCredentials(options.homeDir)
+    stored = credentials
+      ? createDaemonApi(
+          createDaemonHttpApi(credentials),
+          credentials.userId,
+          {
+            launch: createLaunchProjectsClient(
+              {
+                baseUrl: credentials.baseUrl,
+                organizationId: credentials.organizationId,
+              },
+              { credential: credentials.credential }
+            ),
+            tokens: observerTokens,
+          }
+        )
+      : null
+  }
   const api = options.api ?? (() => stored)
+  let outbox!: Outbox
+  let running!: Engine
+  const delegationApi = async () =>
+    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const attacher = createTranscriptAttacher({
+    homeDir: options.homeDir,
+    outbox: () => outbox,
+    api: delegationApi,
+    observerTokens,
+    isManaged: (pid) =>
+      running
+        ?.processes()
+        .some(
+          (proc) =>
+            proc.pid === pid &&
+            proc.managed &&
+            (proc.phase === 'running' || proc.phase === 'queued')
+        ) ?? false,
+    warn: (message) => void log(`warning: ${message}`),
+  })
+  const observer: ProcessObserver = new ProcessObserver({
+    homeDir: options.homeDir,
+    links: {
+      executionOf: (pid, startTime) =>
+        running?.executionOf(pid, startTime) ?? null,
+      threadOf: (pid, startTime) => running?.threadOf(pid, startTime) ?? null,
+    },
+    onScan: (scan) => attacher.reconcile(scan),
+    onStop: () => attacher.stop(),
+  })
+  const machineLabel = await machineConfig(options.homeDir)
+    .then((cfg) => cfg.label)
+    .catch(() => hostname())
+  const { signatures, warning: signatureWarning } = await tryLoadSignatures(
+    options.homeDir
+  )
+  if (signatureWarning) void log(`warning: ${signatureWarning}`)
+  const costs = new Costs(join(paths.dir, 'costs.json'))
+  await costs.load()
+  const heavyScanner =
+    options.heavyScan ??
+    (options.heavyCapacity
+      ? undefined
+      : new ProcScanner({
+          homeDir: options.homeDir,
+          selfPid: process.pid,
+          links: {
+            executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+          },
+        }))
+  const heavy = new HeavyQueue({
+    costs,
+    machine: () => machineLabel,
+    capacity: options.heavyCapacity,
+    scanner: heavyScanner,
+    matchSignature: (argv) => {
+      const match = matchCommandArgv(argv, { signatures })
+      return match ? { jobClass: match.jobClass, key: match.key } : null
+    },
+    activity: async (id, text, isRunning) => {
+      await api()?.activity?.(id, text, isRunning)
+    },
+    warn: (message) => void log(message),
+  })
   const journal = new Journal(paths)
-  const outbox = new Outbox(
+  const sessions = cachedSessions(async (executionId) => {
+    const session = await api()?.session(executionId)
+    return session ? { endedAt: session.endedAt, runId: session.runId } : null
+  })
+  const state = await journal.load()
+  const cleanup: CleanupService = new CleanupService({
+    homeDir: options.homeDir,
+    runsDir: paths.runs,
+    dir: paths.dir,
+    entries: () => Object.values(state.entries),
+    repositories: () => machine.checkouts,
+    sessions,
+    read: () => readProcfs(),
+    report: (report) => machine.sendCleanupReport(report),
+    recordOnBinding: (executionId, action) =>
+      outbox.enqueue(`cleanup:${executionId}:${Date.now()}`, executionId, {
+        kind: 'runtime-update',
+        body: {
+          metadata: {
+            cleanup: { at: Date.now(), target: action.target, reason: action.reason },
+          },
+        },
+      }),
+    log: (message) => void log(message),
+  })
+  const runMachineCommands = machineCommandHandler(
+    {
+      cleanup: (runId, commandId) => cleanup.pass('run', runId, commandId),
+      stop: (pid, startTime, requestedBy, commandId) =>
+        cleanup.stopProcess(pid, startTime, requestedBy, commandId),
+    },
+    (message) => void log(message)
+  )
+  const machine: MachineMonitor = new MachineMonitor(
+    options.homeDir,
+    id,
+    api,
+    observer,
+    {
+      heavy: () => heavy.liveSnapshot(),
+      heavyStats: () =>
+        costs.machineStats(7, memoryReserveMb(totalmem() / 1024 / 1024)),
+      fleet: {
+        candidates: () => cleanup.candidates,
+        onCommands: (commands) => void runMachineCommands(commands),
+      },
+      log: (message) => void log(message),
+      onAcceptedT3Executions: async (accepted) => {
+        let queued = false
+        for (const item of accepted) {
+          try {
+            const stopped = await stopT3Thread({
+              homeDir: options.homeDir,
+              executionId: item.executionId,
+              threadRef: item.threadRef,
+              runRef: item.runRef,
+              environmentUrl: item.environmentUrl,
+              log: (message) => void log(message),
+            })
+            if (stopped) {
+              await outbox.enqueue(
+                `ru:${item.executionId}:t3-stopped`,
+                item.executionId,
+                {
+                  kind: 'runtime-update',
+                  body: { metadata: { t3Stopped: true } },
+                }
+              )
+              queued = true
+            }
+          } catch (error) {
+            void log(
+              `warning: t3 thread stop failed for ${item.executionId}: ${error instanceof Error ? error.message : String(error)}`
+            )
+          }
+        }
+        if (queued) void outbox.flush()
+      },
+      onEnrolled: async (enrolled) => {
+        const client = api()
+        if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+        await syncAccountsToApi({
+          homeDir: options.homeDir,
+          machineId: enrolled.machineId,
+          salt: enrolled.accountRefSalt,
+          now: Math.floor(Date.now() / 1000),
+          upsertAccount: (input) => client.upsertAccount!(input),
+          upsertInstance: (input) => client.upsertAccountInstance!(input),
+        }).catch((err) => {
+          void log(
+            `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
+          )
+        })
+      },
+    }
+  )
+  outbox = new Outbox(
     paths.outbox,
     async (op) =>
       (await api())?.deliver(op) ?? {
@@ -109,8 +336,6 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
-  const delegationApi = async () =>
-    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
   const noticesCache = createDaemonNoticesCache(delegationApi)
   const delegationContext = (api: DelegationApi) => ({
     api,
@@ -118,23 +343,32 @@ export async function runDaemon(
     homeDir: options.homeDir,
     env: options.env,
     probes: options.probes,
+    usage: options.usage,
+    observerTokens,
     log: (message: string) => void log(message),
   })
-  const running = new Engine({
+  running = new Engine({
     homeDir: options.homeDir,
     paths,
-    hostId,
-    state: await journal.load(),
+    machineId: id,
+    machineLabel: (await machineConfig(options.homeDir)).label,
+    machine,
+    state,
     journal,
     outbox,
     api,
     log: (message) => void log(message),
+    ...(observerTokens ? { tap: { observerTokens } } : {}),
     sessionArtifacts: createSessionArtifacts({
       homeDir: options.homeDir,
       api,
     }),
     timing: options.timing,
     readMeminfo: options.readMeminfo,
+    resolveT3Thread: (cwd) =>
+      matchT3ThreadByCwd(options.homeDir, cwd, {
+        log: (message) => void log(message),
+      }),
     onManagedExit: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
       const api = await delegationApi()
@@ -146,11 +380,27 @@ export async function runDaemon(
           outputTail,
         })
     },
+    onStartupFailure: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return false
+      const api = await delegationApi()
+      return api ? handleDelegationExit({
+        ...delegationContext(api), executionId: entry.executionId,
+        classification, outputTail, startup: true,
+      }) : false
+    },
+    onStartupEvidence: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return
+      const api = await delegationApi()
+      if (api) await handleDelegationExit({ ...delegationContext(api), executionId: entry.executionId,
+        classification, outputTail, evidenceOnly: true })
+    },
   })
   let finish!: () => void
   const commandChannel = startCommandChannel({
     api,
-    hostId,
+    machineId: id,
+    prepare: () => machine.tick(),
+    isDraining: () => machine.isDraining,
     log: (message) => void log(message),
     launchResume: resumeLauncher(async (executionId) => {
       const session = await api()?.session(executionId)
@@ -158,17 +408,127 @@ export async function runDaemon(
         { cwd: string; command: string[] } | undefined
       return resume ? { ...resume, parent: session?.parentId } : null
     }),
+    runHeavyJob: (command, signal, onStarted) =>
+      runRemoteHeavyJob(
+        {
+          id: command.id,
+          ...command.payload,
+        },
+        {
+          homeDir: options.homeDir,
+          queue: heavy,
+          repositories: machine.registeredRepositories,
+          signal,
+          onStarted,
+          log: (message) => void log(message),
+        }
+      ),
   })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   const stop = async () => {
     commandChannel.stop()
+    cleanup.stop()
+    await observer.stop()
     running.stop()
+    await commandChannel.settle()
+    await machine.settle()
+    await heavy.stop()
     await new Promise<void>((resolve) => server.close(() => resolve()))
     await rm(paths.socket, { force: true })
     await rm(paths.lock, { force: true })
     finish()
   }
   const server = await startServer(paths.socket, {
+    'heavy.enqueue': async (params) => {
+      const validFingerprint =
+        params.fingerprint === undefined ||
+        (typeof params.fingerprint === 'string' &&
+          params.fingerprint.length > 0 &&
+          params.fingerprint.length <= 256)
+      const validVerify =
+        params.verify === undefined ||
+        (typeof params.verify === 'object' &&
+          params.verify !== null &&
+          typeof params.verify.name === 'string' &&
+          params.verify.name.length > 0 &&
+          params.verify.name.length <= 200 &&
+          (params.verify.kind === undefined ||
+            (typeof params.verify.kind === 'string' && params.verify.kind.length <= 100)) &&
+          (params.verify.level === undefined ||
+            (typeof params.verify.level === 'string' && params.verify.level.length <= 100)) &&
+          (params.verify.cwd === undefined ||
+            (typeof params.verify.cwd === 'string' && params.verify.cwd.length <= 500)))
+      if (
+        !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
+          params.jobClass
+        ) ||
+        typeof params.key !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key) ||
+        !Number.isSafeInteger(params.ownerPid) ||
+        params.ownerPid <= 0 ||
+        typeof params.ownerStartTime !== 'string' ||
+        !params.ownerStartTime ||
+        !Number.isFinite(params.maxWaitMs) ||
+        params.maxWaitMs <= 0 ||
+        params.maxWaitMs > 86400000 ||
+        (params.provenance !== undefined &&
+          params.provenance !== 'queued' &&
+          params.provenance !== 'guarded') ||
+        (params.command !== undefined &&
+          (typeof params.command !== 'string' || params.command.length > 2000)) ||
+        !validFingerprint ||
+        !validVerify
+      )
+        throw new RequestError('bad-request', 'Invalid heavy job request.')
+      // Priority and attribution come from the Execution, never client claims.
+      const session = params.executionId
+        ? await api()?.session(params.executionId)
+        : null
+      const role = session?.identity.role ?? undefined
+      const who = resolveHeavyWho(params.executionId, role, session?.runId)
+      return heavy.enqueue({
+        ...params,
+        role,
+        who,
+      })
+    },
+    'heavy.status': async (params) => {
+      await heavy.tick()
+      return heavy.status(params.id)
+    },
+    'heavy.started': async (params) => ({
+      accepted: await heavy.started(
+        params.id,
+        params.pid,
+        params.startTime,
+        params.verificationId
+      ),
+    }),
+    'heavy.finish': async (params) => {
+      await heavy.finish(params.id, Boolean(params.expired), params.verifyResult)
+      return { released: true }
+    },
+    'heavy.check': async (params) => {
+      if (
+        params.jobClass !== undefined &&
+        !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
+          params.jobClass
+        )
+      )
+        throw new RequestError('bad-request', 'Invalid heavy class.')
+      if (
+        params.key !== undefined &&
+        (typeof params.key !== 'string' ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key))
+      )
+        throw new RequestError('bad-request', 'Invalid heavy key.')
+      if (
+        params.costMb !== undefined &&
+        (!Number.isFinite(params.costMb) || params.costMb <= 0)
+      )
+        throw new RequestError('bad-request', 'Invalid heavy cost.')
+      return heavy.check(params)
+    },
     ping: async () => ({
       version: options.version,
       protocol: DAEMON_PROTOCOL,
@@ -194,6 +554,12 @@ export async function runDaemon(
       return running.launch(params)
     },
     'delegation.start': async (params) => {
+      await machine.tick()
+      if (machine.isDraining)
+        throw new RequestError(
+          'machine-draining',
+          'Machine is draining; new managed launches are refused.'
+        )
       if (!params.executionId)
         throw new RequestError(
           'bad-request',
@@ -208,12 +574,16 @@ export async function runDaemon(
         cwd: params.cwd,
         install: params.install,
         maxRuntimeMs: params.maxRuntimeMs,
+        reportPath: params.reportPath,
       })
     },
     cancel: async (params) => ({
       cancelled:
         (await running.cancel(params.executionId, params.reason)) ||
-        (await cancelT3Delegation(params.executionId)),
+        (await cancelT3Delegation(params.executionId, {
+          homeDir: options.homeDir,
+          log: (message) => void log(message),
+        })),
     }),
     children: async (params) => ({
       children: await running.childrenOf(params),
@@ -240,12 +610,26 @@ export async function runDaemon(
         )
       return noticesCache.seen(params.executionId, params.ids)
     },
+    'fleet.cleanup': (params) =>
+      cleanup.pass(params.runId ? 'run' : 'manual', params.runId ?? null),
+    'fleet.stop': (params) => {
+      if (!Number.isSafeInteger(params.pid) || params.pid <= 0 || typeof params.startTime !== 'string' || !params.startTime)
+        throw new RequestError('bad-request', 'fleet.stop needs pid and startTime.')
+      return cleanup.stopProcess(params.pid, params.startTime, params.requestedBy ?? null)
+    },
     shutdown: async () => {
       setImmediate(() => void stop())
       return { stopping: true }
     },
   })
+  void machine
+    .tick()
+    .catch((error) =>
+      log(error instanceof Error ? error.message : 'Machine enrollment failed.')
+    )
   await running.start()
+  heavy.start()
+  cleanup.start()
   await log(`daemon ${options.version} started, pid ${process.pid}`)
   return { stopped, stop }
 }

@@ -45,6 +45,24 @@ describe('agent session activity repository', () => {
       sessionOutcome: null,
       status: 'running',
       runtimeBinding: null,
+      // A sub-agent is never stale while its parent is open; it ends on its own stop.
+      AND: [
+        {
+          OR: [
+            { parentExecutionId: null },
+            {
+              parent: {
+                is: {
+                  OR: [
+                    { finishedAt: { not: null } },
+                    { sessionOutcome: { not: null } },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      ],
       OR: [
         { lastServerActivityAt: { lte: 6400n } },
         { lastServerActivityAt: null, startedAt: { lte: 6400n } },

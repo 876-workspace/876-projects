@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { usageSummaryQuerySchema } from '@876/projects'
+import { usageSummaryQuerySchema, limitSnapshotInputSchema } from '@876/projects'
 
 const m = vi.hoisted(() => ({
   createMany: vi.fn(),
@@ -20,6 +20,8 @@ const m = vi.hoisted(() => ({
   retrieveRun: vi.fn(),
   findOpenParentExecutionIds: vi.fn(),
   createExecutionNotice: vi.fn(),
+  clearBucketRouteSuspensions: vi.fn(),
+  listAccounts: vi.fn(),
   resolveEnabledTenant: vi.fn(),
   resolveCatalogModel: vi.fn(),
   resolveForProject: vi.fn(),
@@ -41,7 +43,7 @@ vi.mock('../../db/index.js', () => ({
       findFirst: m.snapshotFind,
       findMany: m.snapshotFindMany,
       create: m.snapshotCreate,
-      update: m.snapshotUpdate,
+      updateMany: m.snapshotUpdate,
     },
   },
 }))
@@ -51,6 +53,10 @@ vi.mock('./delivery.repository.js', () => ({
   retrieveRun: m.retrieveRun,
   findOpenParentExecutionIds: m.findOpenParentExecutionIds,
   createExecutionNotice: m.createExecutionNotice,
+  clearBucketRouteSuspensions: m.clearBucketRouteSuspensions,
+}))
+vi.mock('./delivery.accounts-repository.js', () => ({
+  listAccounts: m.listAccounts,
 }))
 vi.mock('./delivery.service.js', () => ({
   resolveEnabledTenant: m.resolveEnabledTenant,
@@ -134,6 +140,8 @@ beforeEach(() => {
   m.createMany.mockResolvedValue({ count: 1 })
   m.findMany.mockResolvedValue([stored()])
   m.snapshotFindMany.mockResolvedValue([])
+  m.listAccounts.mockResolvedValue([])
+  m.clearBucketRouteSuspensions.mockResolvedValue(0)
   m.resolveForProject.mockResolvedValue([])
   m.projectFind.mockResolvedValue({ name: 'Project Alpha' })
   m.findOpenParentExecutionIds.mockResolvedValue(['ex_parent'])
@@ -321,10 +329,14 @@ describe('recordClientUsage with a malformed report', () => {
 
 describe('recordLimitSnapshots', () => {
   const snapshot = {
-    hostId: 'h',
+    observedOnMachineId: 'h',
     harnessKey: 'claude-code',
     accountRef: 'a'.repeat(64),
     windowKind: 'weekly' as const,
+    bucket: 'claude',
+    windowMinutes: 10080,
+    state: 'available' as const,
+    provenance: 'reported' as const,
     scopeModel: null,
     usedPercent: 10,
     resetsAt: null,
@@ -340,7 +352,7 @@ describe('recordLimitSnapshots', () => {
       snapshots: [{ ...snapshot, usedPercent: 40 }],
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
-      where: { id: 'lmtsnap_1' },
+      where: { id: 'lmtsnap_1', observedAt: { lte: 5n } },
       data: expect.objectContaining({ usedPercent: 40 }),
     })
   })
@@ -350,6 +362,80 @@ describe('recordLimitSnapshots', () => {
     await recordLimitSnapshots('org', { snapshots: [snapshot] })
     expect(m.snapshotUpdate).not.toHaveBeenCalled()
     expect(m.snapshotCreate).not.toHaveBeenCalled()
+  })
+
+  it('uses an account/bucket/window key across machines and accepts open windows without percentages', async () => {
+    const row = {
+      ...snapshot,
+      observedOnMachineId: 'other-machine',
+      bucket: 'pool-x',
+      windowKind: '90m',
+      windowMinutes: 90,
+      scope: 'pool',
+      rawId: 'raw_pool_x',
+      unit: 'credits',
+      used: 120,
+      limit: 120,
+      confidence: 'high' as const,
+      state: 'exhausted' as const,
+      provenance: 't3' as const,
+      usedPercent: null,
+    }
+    expect(limitSnapshotInputSchema.safeParse(row).success).toBe(true)
+    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 4n })
+    await recordLimitSnapshots('org', { snapshots: [row] })
+    expect(m.snapshotFind).toHaveBeenCalledWith({
+      where: {
+        tenantId: 't1',
+        harnessKey: 'claude-code',
+        accountRef: row.accountRef,
+        bucket: 'pool-x',
+        windowKind: '90m',
+        scopeModel: null,
+      },
+      select: { id: true, observedAt: true },
+    })
+    expect(m.snapshotUpdate).toHaveBeenCalledWith({
+      where: { id: 'lmtsnap_1', observedAt: { lte: 5n } },
+      data: expect.objectContaining({
+        observedOnMachineId: 'other-machine',
+        scope: 'pool',
+        rawId: 'raw_pool_x',
+        unit: 'credits',
+        used: 120,
+        limit: 120,
+        confidence: 'high',
+        usedPercent: null,
+        state: 'exhausted',
+        provenance: 't3',
+      }),
+    })
+    expect(m.snapshotCreate).not.toHaveBeenCalled()
+    expect(m.clearBucketRouteSuspensions).not.toHaveBeenCalled()
+  })
+
+  it('clears quota-reason bucket route suspensions when an available snapshot arrives', async () => {
+    m.snapshotFind.mockResolvedValueOnce(null)
+    await recordLimitSnapshots('org', {
+      snapshots: [
+        {
+          ...snapshot,
+          provenance: 'reader',
+          state: 'available',
+          observedAt: 250,
+        },
+      ],
+    })
+    expect(m.clearBucketRouteSuspensions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 't1',
+        harnessKey: 'claude-code',
+        accountRef: snapshot.accountRef,
+        bucket: 'claude',
+        reasonOnly: 'quota',
+        observedAtUpTo: 250n,
+      })
+    )
   })
 })
 
@@ -445,29 +531,91 @@ describe('usageSummary', () => {
     ])
   })
 
-  it('returns latest limits per (harnessKey, windowKind, scopeModel) without accountRef or hostId', async () => {
+  it('groups limits by account with tightestWindow and full window readings', async () => {
+    const refA = 'a'.repeat(64)
+    const refB = 'b'.repeat(64)
+    m.listAccounts.mockResolvedValue([
+      {
+        id: 'acct_a',
+        tenantId: 't1',
+        accountRef: refA,
+        ownerUserId: null,
+        visibility: 'private',
+        providerKey: 'anthropic',
+        label: 'Claude Personal',
+        kind: 'subscription',
+        planId: null,
+        planLabel: null,
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1n,
+        updatedAt: 1n,
+        instances: [],
+      },
+      {
+        id: 'acct_b',
+        tenantId: 't1',
+        accountRef: refB,
+        ownerUserId: null,
+        visibility: 'organization',
+        providerKey: 'anthropic',
+        label: 'Claude Team',
+        kind: 'subscription',
+        planId: null,
+        planLabel: null,
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1n,
+        updatedAt: 1n,
+        instances: [],
+      },
+    ])
     m.snapshotFindMany.mockResolvedValue([
       {
         id: 's2',
         tenantId: 't1',
-        hostId: 'host_secret',
+        observedOnMachineId: 'host_b',
         harnessKey: 'claude-code',
-        accountRef: 'b'.repeat(64),
+        accountRef: refB,
         windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: null,
         scopeModel: null,
+        unit: 'percent',
+        used: 72,
+        limit: 100,
         usedPercent: 72,
+        bucket: 'claude',
+        state: 'available',
+        provenance: 'reported',
+        confidence: 'high',
         resetsAt: 1776456000n,
         observedAt: 200n,
       },
       {
         id: 's1',
         tenantId: 't1',
-        hostId: 'host_old',
+        observedOnMachineId: 'host_a',
         harnessKey: 'claude-code',
-        accountRef: 'a'.repeat(64),
+        accountRef: refA,
         windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: null,
         scopeModel: null,
+        unit: 'percent',
+        used: 30,
+        limit: 100,
         usedPercent: 30,
+        bucket: 'claude',
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'medium',
         resetsAt: 1776456000n,
         observedAt: 100n,
       },
@@ -480,16 +628,52 @@ describe('usageSummary', () => {
     })
     expect(res.data?.limits).toEqual([
       {
-        harnessKey: 'claude-code',
-        windowKind: 'weekly',
-        scopeModel: null,
-        usedPercent: 72,
-        resetsAt: 1776456000,
-        observedAt: 200,
+        accountRef: refA,
+        label: 'Claude Personal',
+        providerKey: 'anthropic',
+        kind: 'subscription',
+        status: 'active',
+        tightestWindow: expect.objectContaining({
+          accountRef: refA,
+          harnessKey: 'claude-code',
+          windowKind: 'weekly',
+          usedPercent: 30,
+          provenance: 'reader',
+          confidence: 'medium',
+          observedOnMachineId: 'host_a',
+        }),
+        windows: [
+          expect.objectContaining({
+            accountRef: refA,
+            windowKind: 'weekly',
+            usedPercent: 30,
+          }),
+        ],
+      },
+      {
+        accountRef: refB,
+        label: 'Claude Team',
+        providerKey: 'anthropic',
+        kind: 'subscription',
+        status: 'active',
+        tightestWindow: expect.objectContaining({
+          accountRef: refB,
+          harnessKey: 'claude-code',
+          windowKind: 'weekly',
+          usedPercent: 72,
+          provenance: 'reported',
+          confidence: 'high',
+          observedOnMachineId: 'host_b',
+        }),
+        windows: [
+          expect.objectContaining({
+            accountRef: refB,
+            windowKind: 'weekly',
+            usedPercent: 72,
+          }),
+        ],
       },
     ])
-    expect(res.data?.limits[0]).not.toHaveProperty('accountRef')
-    expect(res.data?.limits[0]).not.toHaveProperty('hostId')
   })
 })
 

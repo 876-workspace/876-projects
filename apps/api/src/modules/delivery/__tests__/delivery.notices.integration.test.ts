@@ -156,6 +156,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       await prisma.executionRuntimeBinding.create({
         data: {
+          tenantId,
           executionId: childExecutionId,
           provider: 'local',
           authority: 'observed',
@@ -339,7 +340,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const resetAtSec = Math.floor(Date.now() / 1000) + 3600
       const suspRes = await upsertRouteHealth(organizationId, {
         harnessKey: 'claude',
-        account: '*',
+        accountRef: '*',
         model: 'claude-3-7-sonnet',
         status: 'suspended',
         reason: 'quota',
@@ -371,7 +372,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // 2. Restore route to healthy
       const restRes = await upsertRouteHealth(organizationId, {
         harnessKey: 'claude',
-        account: '*',
+        accountRef: '*',
         model: 'claude-3-7-sonnet',
         status: 'healthy',
       })

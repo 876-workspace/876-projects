@@ -278,4 +278,500 @@ describe('process fields, attempts, nativeRef, and cross-Run trees', () => {
       rootId: 'root',
     })
   })
+
+  it('exposes threadRef, runRef, machineId, and pid on session runtime', () => {
+    const mapped = mapSession(
+      row({
+        runtimeBinding: {
+          provider: 't3',
+          authority: 'external',
+          accessMode: 'standard',
+          threadRef: 'thr_123',
+          runRef: 'turn_456',
+          machineId: 'mach_1',
+          pid: 4321,
+          runtimeStatus: 'running',
+          heartbeatAt: 50n,
+          runtimeUpdatedAt: 50n,
+          metadata: null,
+        },
+      }),
+      'root'
+    )
+    expect(mapped.runtime).toMatchObject({
+      provider: 't3',
+      authority: 'external',
+      accessMode: 'standard',
+      threadRef: 'thr_123',
+      runRef: 'turn_456',
+      machineId: 'mach_1',
+      pid: 4321,
+    })
+  })
+})
+
+describe('mapSession runtimeSummary', () => {
+  it('defaults to source none without events and t3 for a t3 binding', () => {
+    const empty = mapSession(root, 'root', 10_000)
+    expect(empty.runtimeSummary).toEqual({
+      source: 'none',
+      observerHealth: null,
+      openTurnStartedAt: null,
+      currentTool: null,
+      filesTouched: { count: 0, recent: [] },
+      tokens: null,
+      lastActivityAt: null,
+      waiting: null,
+      endClass: null,
+    })
+
+    const t3 = mapSession(
+      row({
+        id: 't3-exec',
+        parentExecutionId: null,
+        delegationDepth: 0,
+        runtimeBinding: {
+          provider: 't3',
+          authority: 'external',
+          harness: null,
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          runtimeStatus: 'running',
+          heartbeatAt: 250n,
+          runtimeUpdatedAt: 240n,
+          metadata: null,
+        },
+      }),
+      't3-exec',
+      300_000
+    )
+    expect(t3.runtimeSummary?.source).toBe('t3')
+    expect(t3.runtimeSummary?.lastActivityAt).toBe(
+      new Date(250 * 1000).toISOString()
+    )
+  })
+
+  it('fills runtimeSummary from projection, newest open tool, distinct recent files, tokens, and latest activity', () => {
+    const sessionRow = row({
+      id: 'live',
+      parentExecutionId: null,
+      delegationDepth: 0,
+      lastServerActivityAt: 1500n,
+      runtimeBinding: {
+        provider: 'daemon',
+        authority: 'projects',
+        harness: 'claude-code',
+        model: null,
+        reasoningEffort: null,
+        accessMode: 'full',
+        runtimeStatus: 'running',
+        heartbeatAt: 1800n,
+        runtimeUpdatedAt: 1700n,
+        metadata: null,
+      },
+    })
+    const manyPaths = Array.from({ length: 12 }, (_, idx) => `src/f${idx}.ts`)
+    const mapped = mapSession(sessionRow, 'live', 2_000_000, null, [], null, {
+      projection: {
+        observerHealth: 'healthy',
+        nativeSessionState: 'active',
+        currentActivity: 'Running Edit',
+        currentActivityAt: 1900n,
+        lastRuntimeEventAt: 1950n,
+        quotaStateJson: null,
+        openTurnStartedAt: 1200n,
+        approvalRequestedAt: null,
+        approvalDecidedAt: null,
+        quotaExhaustedAt: null,
+      },
+      items: [
+        {
+          id: 'item-closed',
+          kind: 'edit',
+          title: 'Edit',
+          status: 'completed',
+          startedAt: 1300n,
+          endedAt: 1310n,
+          safeAttributesJson: {
+            toolName: 'Edit',
+            commandCategory: 'editing',
+            filePaths: ['src/f0.ts', 'src/f1.ts'],
+          },
+          modelCall: null,
+        },
+        {
+          id: 'item-open-older',
+          kind: 'command',
+          title: 'bash',
+          status: 'in_progress',
+          startedAt: 1400n,
+          endedAt: null,
+          safeAttributesJson: { toolName: 'Bash', commandCategory: 'running' },
+          modelCall: null,
+        },
+        {
+          id: 'item-open-newer',
+          kind: 'tool_call',
+          title: 'Grep',
+          status: 'in_progress',
+          startedAt: 1600n,
+          endedAt: null,
+          safeAttributesJson: {
+            toolName: 'Grep',
+            commandCategory: 'searching',
+          },
+          modelCall: null,
+        },
+        {
+          id: 'item-model-1',
+          kind: 'model_call',
+          title: 'claude-sonnet',
+          status: 'completed',
+          startedAt: 1250n,
+          endedAt: 1260n,
+          safeAttributesJson: {},
+          modelCall: { tokensIn: 100, tokensOut: 40, tokensCached: 20 },
+        },
+        {
+          id: 'item-model-2',
+          kind: 'model_call',
+          title: 'claude-sonnet',
+          status: 'completed',
+          startedAt: 1500n,
+          endedAt: 1510n,
+          safeAttributesJson: {},
+          modelCall: { tokensIn: 50, tokensOut: 15, tokensCached: null },
+        },
+      ],
+      events: [
+        {
+          id: 'ev-old',
+          kind: 'tool.completed',
+          occurredAt: 1310n,
+          source: 'native-log',
+          safeAttributesJson: {
+            provenance: 'transcript',
+            filePaths: manyPaths.slice(0, 6),
+          },
+        },
+        {
+          id: 'ev-new',
+          kind: 'tool.started',
+          occurredAt: 1950n,
+          source: 'native-log',
+          safeAttributesJson: {
+            provenance: 'stream',
+            filePaths: [...manyPaths.slice(5), 'src/f0.ts'],
+          },
+        },
+      ],
+    })
+
+    expect(mapped.runtimeSummary).toEqual({
+      source: 'stream',
+      observerHealth: 'healthy',
+      openTurnStartedAt: new Date(1200 * 1000).toISOString(),
+      currentTool: {
+        name: 'Grep',
+        category: 'searching',
+        startedAt: new Date(1600 * 1000).toISOString(),
+      },
+      filesTouched: {
+        count: 12,
+        recent: [
+          'src/f5.ts',
+          'src/f6.ts',
+          'src/f7.ts',
+          'src/f8.ts',
+          'src/f9.ts',
+          'src/f10.ts',
+          'src/f11.ts',
+          'src/f0.ts',
+          'src/f1.ts',
+          'src/f2.ts',
+        ],
+      },
+      tokens: { in: 150, out: 55, cached: 20 },
+      lastActivityAt: new Date(1950 * 1000).toISOString(),
+      waiting: null,
+      endClass: null,
+    })
+  })
+
+  it('applies waiting precedence, clears quota after work events, and clears waiting when ended', () => {
+    const childOpen = row({
+      id: 'child-open',
+      parentExecutionId: 'p1',
+      finishedAt: null,
+      sessionOutcome: null,
+    })
+    const parentRow = row({
+      id: 'p1',
+      parentExecutionId: null,
+      delegationDepth: 0,
+      sessionActivityKind: 'delegating',
+      sessionActivityText: 'Waiting for capacity (1st, behind build)',
+      sessionActivityAt: 900n,
+    })
+
+    // quota wins over approval, host-busy, delegating, input when no later work event exists
+    const quota = mapSession(parentRow, 'p1', 1_000_000, null, [childOpen], null, {
+      projection: {
+        observerHealth: 'healthy',
+        nativeSessionState: 'awaiting-input',
+        currentActivity: 'Waiting',
+        currentActivityAt: 950n,
+        lastRuntimeEventAt: 950n,
+        quotaStateJson: { reason: 'rate limit' },
+        openTurnStartedAt: null,
+        approvalRequestedAt: 850n,
+        approvalDecidedAt: null,
+        quotaExhaustedAt: 800n,
+      },
+      items: [],
+      events: [
+        {
+          kind: 'observer.heartbeat',
+          occurredAt: 960n,
+          source: 'process',
+          safeAttributesJson: { provenance: 'process' },
+        },
+      ],
+    })
+    expect(quota.runtimeSummary?.waiting).toEqual({
+      reason: 'quota',
+      since: new Date(800 * 1000).toISOString(),
+      detail: 'rate limit',
+    })
+
+    // Later work event clears quota so approval takes precedence next
+    const approval = mapSession(
+      parentRow,
+      'p1',
+      1_000_000,
+      null,
+      [childOpen],
+      null,
+      {
+        projection: {
+          observerHealth: 'healthy',
+          nativeSessionState: 'awaiting-input',
+          currentActivity: null,
+          currentActivityAt: null,
+          lastRuntimeEventAt: 950n,
+          quotaStateJson: null,
+          openTurnStartedAt: null,
+          approvalRequestedAt: 850n,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: 800n,
+        },
+        items: [
+          {
+            id: 'app-1',
+            kind: 'approval',
+            title: 'Bash',
+            status: 'in_progress',
+            startedAt: 855n,
+            endedAt: null,
+            safeAttributesJson: {},
+          },
+        ],
+        events: [
+          {
+            kind: 'tool.started',
+            occurredAt: 820n,
+            source: 'hook',
+            safeAttributesJson: { provenance: 'hook' },
+          },
+        ],
+      }
+    )
+    expect(approval.runtimeSummary?.waiting).toEqual({
+      reason: 'approval',
+      since: new Date(855 * 1000).toISOString(),
+      detail: 'Bash',
+    })
+
+    // Host-busy beats delegating and input
+    const hostBusy = mapSession(
+      parentRow,
+      'p1',
+      1_000_000,
+      null,
+      [childOpen],
+      null,
+      {
+        projection: {
+          observerHealth: 'healthy',
+          nativeSessionState: 'awaiting-input',
+          currentActivity: null,
+          currentActivityAt: null,
+          lastRuntimeEventAt: 950n,
+          quotaStateJson: null,
+          openTurnStartedAt: null,
+          approvalRequestedAt: null,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: null,
+        },
+        items: [],
+        events: [],
+      }
+    )
+    expect(hostBusy.runtimeSummary?.waiting).toEqual({
+      reason: 'host-busy',
+      since: new Date(900 * 1000).toISOString(),
+      detail: 'Waiting for capacity (1st, behind build)',
+    })
+
+    // Delegating requires an open child; otherwise falls through to input
+    const delegatingRow = row({
+      id: 'p1',
+      parentExecutionId: null,
+      delegationDepth: 0,
+      sessionActivityKind: 'delegating',
+      sessionActivityText: 'Delegating subtask',
+      sessionActivityAt: 910n,
+    })
+    const delegating = mapSession(
+      delegatingRow,
+      'p1',
+      1_000_000,
+      null,
+      [childOpen],
+      null,
+      {
+        projection: {
+          observerHealth: null,
+          nativeSessionState: 'awaiting-input',
+          currentActivity: 'Needs prompt',
+          currentActivityAt: 920n,
+          lastRuntimeEventAt: 920n,
+          quotaStateJson: null,
+          openTurnStartedAt: null,
+          approvalRequestedAt: null,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: null,
+        },
+        items: [],
+        events: [],
+      }
+    )
+    expect(delegating.runtimeSummary?.waiting?.reason).toBe('delegating')
+
+    const inputOnly = mapSession(
+      delegatingRow,
+      'p1',
+      1_000_000,
+      null,
+      [{ ...childOpen, finishedAt: 915n }],
+      null,
+      {
+        projection: {
+          observerHealth: null,
+          nativeSessionState: 'awaiting-input',
+          currentActivity: 'Needs prompt',
+          currentActivityAt: 920n,
+          lastRuntimeEventAt: 920n,
+          quotaStateJson: null,
+          openTurnStartedAt: null,
+          approvalRequestedAt: null,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: null,
+        },
+        items: [],
+        events: [],
+      }
+    )
+    expect(inputOnly.runtimeSummary?.waiting).toEqual({
+      reason: 'input',
+      since: new Date(920 * 1000).toISOString(),
+      detail: 'Needs prompt',
+    })
+
+    const ended = mapSession(
+      row({
+        ...parentRow,
+        finishedAt: 990n,
+        sessionOutcome: 'failed',
+        terminationReason: 'usage-limit: Hit cap',
+      }),
+      'p1',
+      1_000_000,
+      null,
+      [childOpen],
+      null,
+      {
+        projection: {
+          observerHealth: 'healthy',
+          nativeSessionState: 'ended',
+          currentActivity: null,
+          currentActivityAt: null,
+          lastRuntimeEventAt: 990n,
+          quotaStateJson: null,
+          openTurnStartedAt: null,
+          approvalRequestedAt: null,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: 985n,
+        },
+        items: [],
+        events: [],
+      }
+    )
+    expect(ended.runtimeSummary?.waiting).toBeNull()
+    expect(ended.runtimeSummary?.endClass).toBe('quota')
+  })
+
+  it('derives endClass from session.ended attribute, terminationReason, and sessionOutcome fallback', () => {
+    const fromEvent = mapSession(
+      row({
+        id: 'e1',
+        terminationReason: 'crashed: exit 1',
+        sessionOutcome: 'failed',
+      }),
+      'e1',
+      10_000,
+      null,
+      [],
+      null,
+      {
+        projection: null,
+        items: [],
+        events: [
+          {
+            kind: 'session.ended',
+            occurredAt: 500n,
+            source: 'native-log',
+            safeAttributesJson: { provenance: 'stream', endClass: 'oom' },
+          },
+        ],
+      }
+    )
+    expect(fromEvent.runtimeSummary?.endClass).toBe('oom')
+
+    expect(
+      mapSession(
+        row({ id: 'e2', terminationReason: 'auth: bad token' }),
+        'e2'
+      ).runtimeSummary?.endClass
+    ).toBe('auth')
+    expect(
+      mapSession(
+        row({ id: 'e3', terminationReason: 'canceled: user stopped' }),
+        'e3'
+      ).runtimeSummary?.endClass
+    ).toBe('killed')
+    expect(
+      mapSession(
+        row({ id: 'e4', terminationReason: 'completed: done' }),
+        'e4'
+      ).runtimeSummary?.endClass
+    ).toBe('ok')
+    expect(
+      mapSession(
+        row({ id: 'e5', sessionOutcome: 'failed' }),
+        'e5'
+      ).runtimeSummary?.endClass
+    ).toBe('crash')
+  })
 })

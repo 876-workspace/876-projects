@@ -1,6 +1,13 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import {
+  formatLimitQuantity,
+  formatResetDuration,
+  usageAccountLimitsSchema,
+  usageLimitReadingSchema,
+  usageSummarySchema,
+} from '@876/projects'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { resolveProjectId } from './handlers.js'
@@ -39,23 +46,11 @@ export const usageSummaryGroupOutputSchema = z.object({
   unpricedObservations: z.number(),
 })
 
-export const usageLimitReadingOutputSchema = z.object({
-  harnessKey: z.string(),
-  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
-  scopeModel: z.string().nullable(),
-  usedPercent: z.number(),
-  resetsAt: z.number().nullable(),
-  observedAt: z.number(),
-})
+export const usageLimitReadingOutputSchema = usageLimitReadingSchema
 
-export const usageSummaryOutputSchema = z.object({
-  since: z.string(),
-  until: z.string(),
-  groupBy: z.enum(['day', 'model', 'harness', 'project', 'user', 'run']),
-  costLabel: z.literal('estimate'),
-  groups: z.array(usageSummaryGroupOutputSchema),
-  limits: z.array(usageLimitReadingOutputSchema),
-})
+export const usageAccountLimitsOutputSchema = usageAccountLimitsSchema
+
+export const usageSummaryOutputSchema = usageSummarySchema
 
 export type UsageSummaryOutput = z.infer<typeof usageSummaryOutputSchema>
 
@@ -82,15 +77,32 @@ export function formatUsageSummary(summary: UsageSummaryOutput): string {
   }
   if (summary.limits.length > 0) {
     lines.push('Limits:')
-    for (const limit of summary.limits) {
-      const modelPart = limit.scopeModel ? ` (${limit.scopeModel})` : ''
-      const resetPart =
-        limit.resetsAt !== null
-          ? `, resets ${formatUtcTimestamp(limit.resetsAt)} UTC`
+    for (const account of summary.limits) {
+      const tightestReset =
+        account.tightestWindow?.resetsIn !== null &&
+        account.tightestWindow?.resetsIn !== undefined
+          ? `, resets in ${formatResetDuration(account.tightestWindow.resetsIn)}`
           : ''
+      const tightestPart = account.tightestWindow
+        ? `; tightest ${account.tightestWindow.windowKind} (${formatLimitQuantity(account.tightestWindow)}${tightestReset})`
+        : ''
       lines.push(
-        `- ${limit.harnessKey} ${limit.windowKind}${modelPart}: ${limit.usedPercent}% used${resetPart}`
+        `- ${account.label} (${account.providerKey}, ${account.kind}, ${account.status}${tightestPart}):`
       )
+      for (const limit of account.windows) {
+        const scopePart =
+          limit.scope !== 'account' ? ` [${limit.scope}]` : ''
+        const modelPart = limit.scopeModel ? ` (${limit.scopeModel})` : ''
+        const resetPart =
+          limit.resetsAt !== null
+            ? `, resets ${formatUtcTimestamp(limit.resetsAt)} UTC`
+            : limit.resetsIn !== null
+              ? `, resets in ${formatResetDuration(limit.resetsIn)}`
+              : ''
+        lines.push(
+          `  - ${limit.harnessKey} ${limit.bucket}/${limit.windowKind}${scopePart}${modelPart}: ${limit.state}, ${formatLimitQuantity(limit)}${resetPart} (${limit.provenance}, ${limit.confidence})`
+        )
+      }
     }
   }
   return lines.join('\n')

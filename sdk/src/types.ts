@@ -1,8 +1,17 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
+export * from './accounts.js'
 export * from './route-health.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
+export * from './usage-ledger.js'
+import { accountKindSchema, accountStatusSchema } from './accounts.js'
+import {
+  limitConfidenceSchema,
+  limitProvenanceSchema,
+  limitStateSchema,
+  usageLimitReadingSchema,
+} from './usage-ledger.js'
 import {
   briefPhaseContextSchema,
   briefScopeOverlapSchema,
@@ -21,6 +30,11 @@ import {
   type BriefKind,
 } from './brief-kind.js'
 import { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
+import {
+  dataLevelSchema,
+  executionRulesSchema,
+  type DataLevel,
+} from './execution-policy.js'
 export { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
 import { resolvedPreferenceSchema } from './types/preferences.js'
 export type { ResolvedPreference } from './types/preferences.js'
@@ -37,6 +51,7 @@ import {
   type ProjectIdentityObservation,
 } from './project-identity.js'
 import { runDocumentationEvidenceSchema } from './documentation-evidence.js'
+import { TAP_LEVELS } from './runtime/tap.js'
 export { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 export type { RunDocumentationEvidence } from './documentation-evidence.js'
 import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
@@ -4659,6 +4674,7 @@ export const briefSchema = z.object({
   recommendedCapability: z.string().nullable(),
   position: z.number(),
   size: briefSizeSchema.nullable().default(null),
+  dataLevel: dataLevelSchema.nullable().default(null),
   parentBriefId: z.string().nullable().default(null),
   parentSections: z.array(z.string()).default([]),
   createdAt: z.number(),
@@ -4688,6 +4704,7 @@ export type CreateBriefInput = {
   recommendedCapability?: string | null
   position?: number
   size?: BriefSize | null
+  dataLevel?: DataLevel | null
   parentBriefId?: string | null
   parentSections?: string[]
   executionId?: string | null
@@ -4704,6 +4721,7 @@ export type UpdateBriefInput = {
   recommendedCapability?: string | null
   position?: number
   size?: BriefSize | null
+  dataLevel?: DataLevel | null
   parentBriefId?: string | null
   parentSections?: string[]
   executionId?: string | null
@@ -5072,7 +5090,7 @@ export type DelegationRuntimeBindingInput = {
   provider: string
   authority: 'projects' | 'external' | 'observed'
   pid?: number | null
-  hostId?: string | null
+  machineId?: string | null
   taskRef?: string | null
   threadRef?: string | null
   runRef?: string | null
@@ -5091,9 +5109,27 @@ export type DelegationRuntimeUpdateInput = {
   signal?: string | null
   endReason?: import('./agent-end-reason.js').AgentEndReason | null
   endDetail?: string | null
+  /** How the daemon classified the end; the parent's notice is worded by it. */
+  endClass?: import('./agent-end-reason.js').EndClass
+  endNotice?: string
+  /** Epoch seconds at which a quota-limited account is expected to reset. */
+  quotaResetAt?: number | null
+  /** The worker's report file is final: the process exited, or the file settled with no live children. */
+  reportReady?: { path: string; exited: boolean }
   terminationReason?: string | null
   pid?: number | null
-  hostId?: string | null
+  /** The kernel start tick of `pid`, so a reused pid is not mistaken for this process. */
+  pidStartTime?: string | null
+  /** The account instance (config directory) the process runs under. */
+  account?: string | null
+  /** The model the launch resolved to. */
+  model?: string | null
+  machineId?: string | null
+  provider?: string
+  authority?: import('./types/agent-sessions.js').RuntimeAuthority
+  harness?: string
+  threadRef?: string | null
+  runRef?: string | null
   heartbeat?: true
   metadata?: Record<string, unknown> | null
   scopeViolations?: string[]
@@ -5170,6 +5206,20 @@ export type SubmitExecutionReportInput = {
   status?: z.infer<typeof executionStatusSchema>
 }
 
+export const verificationToolchainSchema = z.object({
+  node: z.string(),
+  pnpm: z.string().nullable(),
+  tsc: z.string().nullable().optional(),
+  vitest: z.string().nullable().optional(),
+  platform: z.string(),
+})
+export type VerificationToolchain = z.infer<
+  typeof verificationToolchainSchema
+>
+
+export const verificationReuseSchema = z.enum(['allowed', 'never'])
+export type VerificationReuse = z.infer<typeof verificationReuseSchema>
+
 export const verificationSchema = z.object({
   object: z.literal('projects.verification'),
   id: z.string(),
@@ -5189,6 +5239,14 @@ export const verificationSchema = z.object({
   durationMs: z.number().nullable(),
   externalUrl: z.string().nullable(),
   verifiedAt: z.number().nullable(),
+  fingerprint: z.string().nullable().default(null),
+  machineId: z.string().nullable().default(null),
+  exitCode: z.number().int().nullable().default(null),
+  startedAt: z.number().nullable().default(null),
+  finishedAt: z.number().nullable().default(null),
+  toolchain: verificationToolchainSchema.nullable().default(null),
+  outputDigest: z.string().nullable().default(null),
+  fresh: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -5210,6 +5268,13 @@ export type CreateVerificationInput = {
   durationMs?: number | null
   externalUrl?: string | null
   verifiedAt?: number | null
+  fingerprint?: string | null
+  machineId?: string | null
+  exitCode?: number | null
+  startedAt?: number | null
+  finishedAt?: number | null
+  toolchain?: VerificationToolchain | null
+  outputDigest?: string | null
 }
 export type UpdateVerificationInput = {
   name?: string
@@ -5222,6 +5287,13 @@ export type UpdateVerificationInput = {
   externalUrl?: string | null
   verifiedAt?: number | null
   executionId?: string | null
+  fingerprint?: string | null
+  machineId?: string | null
+  exitCode?: number | null
+  startedAt?: number | null
+  finishedAt?: number | null
+  toolchain?: VerificationToolchain | null
+  outputDigest?: string | null
 }
 
 export const acceptanceCriterionSchema = z.object({
@@ -5319,12 +5391,15 @@ export const developmentTrackingPolicySchema = z.object({
     'raw-restricted',
   ]),
   traceCapture: z.enum(['off', 'lifecycle', 'tool-metadata', 'full-redacted']),
+  liveCapture: z.enum(TAP_LEVELS),
   captureMainAgent: z.boolean(),
   captureSubagents: z.boolean(),
   transcriptRetentionDays: z.number().int().nonnegative().nullable(),
   traceRetentionDays: z.number().int().nonnegative().nullable(),
   captureToolPayloads: z.boolean(),
   workItemRoles: workItemRolesSchema.default({}),
+  verificationReuse: verificationReuseSchema.default('allowed'),
+  executionRules: executionRulesSchema.default([]),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -5348,11 +5423,14 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'decisionApproval'
   | 'childResultVisibility'
   | 'repositoryBootstrapPolicy'
+  | 'liveCapture'
   | 'captureMainAgent'
   | 'captureSubagents'
   | 'transcriptRetentionDays'
   | 'traceRetentionDays'
   | 'workItemRoles'
+  | 'verificationReuse'
+  | 'executionRules'
 >
 
 export type UpdateDevelopmentTrackingPolicyInput = Partial<
@@ -6082,7 +6160,7 @@ export const planImportInputSchema = z.strictObject({
 export type PlanImportInput = z.infer<typeof planImportInputSchema>
 
 export const usageObservationInputSchema = z.strictObject({
-  source: z.enum(['history-scan', 'live-event', 'client-report']),
+  source: z.enum(['history-scan', 'live-event', 'client-report', 'probe']),
   sourceEventId: z.string().min(1).max(300),
   sourceFingerprint: z.string().max(300).optional(),
   harnessKey: z.string().max(100).optional(),
@@ -6123,22 +6201,36 @@ export const recordUsageResultSchema = z.object({
 })
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
 
+/**
+ * One account, bucket, and window reading. `windowKind`, `scope`, and `bucket` are
+ * open strings so provider-specific windows can be recorded without schema lock-in.
+ */
 export const limitSnapshotInputSchema = z.strictObject({
-  hostId: z.string().min(1).max(200),
+  observedOnMachineId: z.string().min(1).max(200),
   harnessKey: z.string().min(1).max(100),
-  accountRef: z.string().regex(/^[0-9a-f]{64}$/),
-  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
+  accountRef: z.string().min(1).max(200),
+  bucket: z.string().min(1).max(100),
+  windowKind: z.string().min(1).max(60),
+  windowMinutes: z.number().int().positive().nullable(),
+  scope: z.string().min(1).max(60).default('account'),
+  rawId: z.string().max(200).nullable().default(null),
   scopeModel: z.string().max(200).nullable(),
-  usedPercent: z.number().min(0).max(100),
+  unit: z.string().max(60).nullable().default(null),
+  used: z.number().finite().nullable().default(null),
+  limit: z.number().finite().nullable().default(null),
+  usedPercent: z.number().min(0).max(100).nullable(),
+  state: limitStateSchema,
+  provenance: limitProvenanceSchema,
+  confidence: limitConfidenceSchema.default('medium'),
   resetsAt: z.number().int().nullable(),
   observedAt: z.number().int(),
 })
-export type LimitSnapshotInput = z.infer<typeof limitSnapshotInputSchema>
+export type LimitSnapshotInput = z.input<typeof limitSnapshotInputSchema>
 
 export const recordLimitSnapshotsInputSchema = z.strictObject({
   snapshots: z.array(limitSnapshotInputSchema).max(50),
 })
-export type RecordLimitSnapshotsInput = z.infer<
+export type RecordLimitSnapshotsInput = z.input<
   typeof recordLimitSnapshotsInputSchema
 >
 
@@ -6211,15 +6303,16 @@ export const usageSummaryGroupSchema = z.object({
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
-export const usageLimitReadingSchema = z.object({
-  harnessKey: z.string(),
-  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
-  scopeModel: z.string().nullable(),
-  usedPercent: z.number(),
-  resetsAt: z.number().int().nullable(),
-  observedAt: z.number().int(),
+export const usageAccountLimitsSchema = z.object({
+  accountRef: z.string(),
+  label: z.string(),
+  providerKey: z.string(),
+  kind: accountKindSchema,
+  status: accountStatusSchema,
+  tightestWindow: usageLimitReadingSchema.nullable(),
+  windows: z.array(usageLimitReadingSchema),
 })
-export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
+export type UsageAccountLimits = z.infer<typeof usageAccountLimitsSchema>
 
 export const usageSummarySchema = z.object({
   since: z.string(),
@@ -6227,6 +6320,6 @@ export const usageSummarySchema = z.object({
   groupBy: usageSummaryGroupBySchema,
   costLabel: z.literal('estimate'),
   groups: z.array(usageSummaryGroupSchema),
-  limits: z.array(usageLimitReadingSchema),
+  limits: z.array(usageAccountLimitsSchema),
 })
 export type UsageSummary = z.infer<typeof usageSummarySchema>

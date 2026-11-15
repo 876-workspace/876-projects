@@ -3,6 +3,7 @@ import type {
   IssueList,
   Project,
   RecordAttachment,
+  Verification,
 } from '@876/projects/contracts'
 import type { Discussion, DiscussionPost } from '@876/projects'
 import { describe, expect, it } from 'vitest'
@@ -19,6 +20,7 @@ import {
   formatProject,
   formatRecordAttachment,
   formatRecordAttachmentList,
+  formatVerification,
   toolError,
   type ToolResult,
 } from './format.js'
@@ -578,5 +580,56 @@ describe('intake evidence formatters', () => {
     })
     expect(output).toContain('0 attachments recorded.')
     expect(output).toContain('record_attachment_get')
+  })
+
+  it('formats verification checks with evidence metadata when present', () => {
+    const baseCheck: Verification = {
+      object: 'projects.verification',
+      id: 'verchk_1',
+      tenantId: 'tnt_123',
+      runId: 'imprun_1',
+      stepId: null,
+      briefId: null,
+      executionId: 'agex_1',
+      name: 'typecheck',
+      kind: 'typecheck',
+      level: 'worker',
+      command: 'pnpm typecheck',
+      status: 'passed',
+      summary: 'Clean.',
+      testCount: null,
+      failureCount: null,
+      durationMs: 1200,
+      externalUrl: null,
+      verifiedAt: 1788400100,
+      fingerprint: null,
+      machineId: null,
+      exitCode: null,
+      startedAt: null,
+      finishedAt: null,
+      toolchain: null,
+      outputDigest: null,
+      createdAt: 1788400000,
+      updatedAt: 1788400100,
+    }
+
+    expect(formatVerification(baseCheck)).toBe(
+      '[passed] typecheck/worker typecheck (ID: verchk_1)'
+    )
+
+    const formatted = formatVerification({
+      ...baseCheck,
+      exitCode: 0,
+      fingerprint: 'sha256:fp_123',
+      fresh: false,
+      machineId: 'mch_box',
+      outputDigest: 'sha256:out_456',
+    })
+    expect(formatted).toContain('ID: verchk_1')
+    expect(formatted).toContain('exitCode=0')
+    expect(formatted).toContain('fingerprint=sha256:fp_123')
+    expect(formatted).toContain('fresh=false')
+    expect(formatted).toContain('machineId=mch_box')
+    expect(formatted).toContain('outputDigest=sha256:out_456')
   })
 })

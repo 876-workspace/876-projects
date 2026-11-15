@@ -1,6 +1,11 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
+export * from './accounts.js'
+export * from './plan-catalog.js'
+export * from './execution-policy.js'
 export * from './route-health.js'
+export * from './machines.js'
+export * from './usage-ledger.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
 export * from './run-milestones.js'
@@ -154,6 +159,8 @@ export {
   decisionCheckSchema,
   executionSchema,
   executionListSchema,
+  verificationToolchainSchema,
+  verificationReuseSchema,
   verificationSchema,
   verificationListSchema,
   acceptanceCriterionSchema,
@@ -393,6 +400,7 @@ export {
   recordLimitSnapshotsInputSchema,
   recordLimitSnapshotsResultSchema,
   usageSummaryQuerySchema,
+  usageAccountLimitsSchema,
   usageSummarySchema,
   planImportInputSchema,
   planImportItemSchema,
@@ -491,6 +499,8 @@ export type {
   CreateExecutionInput,
   UpdateExecutionInput,
   SubmitExecutionReportInput,
+  VerificationToolchain,
+  VerificationReuse,
   Verification,
   VerificationList,
   CreateVerificationInput,
@@ -818,6 +828,7 @@ export type {
   RecordUsageInput,
   RecordUsageResult,
   UsageSummary,
+  UsageAccountLimits,
   UsageSummaryGroup,
   UsageSummaryQuery,
   PlanImportInput,
@@ -869,3 +880,5 @@ export {
   guidanceArtifactSchema,
   guidanceRevisionSchema,
 } from './types/guidance.js'
+export * from './daemon-commands.js'
+export * from './types/operation-locks.js'

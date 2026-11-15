@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { UsageLedger } from './usage-ledger.js'
+import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
@@ -34,6 +36,7 @@ describe('runPreflight', () => {
   it('verifies PREFLIGHT_ERROR_CODES mapping matches guidance/errors.md', () => {
     const expectedMappings: Record<PreflightCode, string> = {
       'route-suspended': 'projects/route-suspended',
+      'no-quota': 'projects/no-quota',
       'invalid-model': 'projects/invalid-model',
       'harness-unavailable': 'projects/harness-unavailable',
       'auth-required': 'projects/auth-required',
@@ -43,6 +46,7 @@ describe('runPreflight', () => {
       'mcp-unavailable': 'projects/mcp-unavailable',
       'profile-not-found': 'projects/profile-not-found',
       'no-healthy-route': 'projects/no-healthy-route',
+      'policy-refused': 'projects/execution-policy-refused',
     }
     expect(PREFLIGHT_ERROR_CODES).toEqual(expectedMappings)
   })
@@ -86,22 +90,20 @@ describe('runPreflight', () => {
     )
   })
 
-  it('fails with route-suspended when profile route matches suspended route', async () => {
+  it('refuses an exhausted bucket through the usage step before invoking the harness', async () => {
     const profile: LaunchProfileEntry = {
       harness: 'agy',
       model: 'gemini-3.8-flash-high',
     }
     const resetAt = now + 3600
-    const resetTime = new Date(resetAt * 1000)
-      .toISOString()
-      .replace('.000Z', 'Z')
     const suspendedRoutes: AgentRouteHealth[] = [
       {
         id: 'arth_1',
         scopeKey: 'agy|*|gemini-3.8-flash-high',
         harnessKey: 'agy',
-        account: null,
+        accountRef: null,
         model: 'gemini-3.8-flash-high',
+        bucket: 'gemini',
         status: 'suspended',
         reason: 'quota',
         resetAt,
@@ -117,8 +119,15 @@ describe('runPreflight', () => {
       profile,
       cwd: tempDir,
       env: host,
-      suspendedRoutes,
-      nextHealthyProfile: 'claude-deep',
+      usage: {
+        candidates: [{ name: 'agy', profile }],
+        deps: {
+          host, now, suspendedRoutes,
+          ledger: new UsageLedger({ homeDir: tempDir }),
+          run: vi.fn(), budget: new ProbeBudget(join(tempDir, 'budget.json')),
+          lock: localProbeLock(tempDir),
+        },
+      },
       now,
       probes: {
         probeVersion: async () => '1.0.0',
@@ -126,10 +135,9 @@ describe('runPreflight', () => {
       },
     })
     expect(result.ok).toBe(false)
-    expect(result.code).toBe('route-suspended')
-    expect(result.message).toBe(
-      `Route agy|*|gemini-3.8-flash-high is suspended until ${resetTime} (quota). Next healthy profile: claude-deep. Delegate without a target to use it, or wait for the reset.`
-    )
+    expect(result.code).toBe('no-quota')
+    expect(result.message).toContain('876-no-quota: gemini-3.8-flash-high')
+    expect(result.message).toContain('(gemini)  exhausted')
   })
 
   it('fails with access-unsupported when trusted access is requested for unsupported harness', async () => {
@@ -184,6 +192,7 @@ describe('runPreflight', () => {
     const result = await runPreflight({
       profile,
       profileName: 'deep',
+      machineLabel: 'claudebox',
       cwd: tempDir,
       env: host,
       probes: {
@@ -196,8 +205,28 @@ describe('runPreflight', () => {
     })
     expect(result.ok).toBe(false)
     expect(result.code).toBe('auth-required')
+    expect(result.message).toBe('auth: ~/.claude on claudebox is signed out')
+  })
+
+  it('names the account instance from its config directory', async () => {
+    const result = await runPreflight({
+      profile: {
+        harness: 'claude',
+        model: 'claude-3-7-sonnet',
+        env: { CLAUDE_CONFIG_DIR: `${host.homeDir}/.claude-account2` },
+        authCheck: ['claude', 'auth', 'status'],
+      },
+      profileName: 'deep2',
+      machineLabel: 'claudebox',
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        runAuthCheck: async () => ({ ok: false }),
+      },
+    })
     expect(result.message).toBe(
-      'claude is not logged in for profile deep (not logged in: token expired). Log it in, then delegate again.'
+      'auth: ~/.claude-account2 on claudebox is signed out'
     )
   })
 

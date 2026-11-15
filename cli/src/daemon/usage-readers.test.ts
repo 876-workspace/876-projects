@@ -13,11 +13,10 @@ import type { Journal } from './journal.js'
 import type { Outbox, QueuedOp } from './outbox.js'
 import { emptyState, type Entry } from './state.js'
 import {
-  accountRef,
   buildFingerprint,
   readClaudeSession,
-  readCodexAccountId,
   readCodexRollout,
+  readOpenRouterUsage,
 } from './usage-readers.js'
 import * as sessionArtifacts from './session-artifacts.js'
 
@@ -29,11 +28,11 @@ describe('usage-readers', () => {
       join(FIXTURES_DIR, 'codex-rollout.jsonl'),
       'utf8'
     )
-    const testAccount = accountRef('host_codex_test', 'codex-account-1')
+    const testAccount = 'codex-account-1'
 
     const result = readCodexRollout(text, {
       sessionId: 'sess_codex_123',
-      hostId: 'host_codex_test',
+      machineId: 'host_codex_test',
       accountRef: testAccount,
       fingerprint: 'host_codex_test:codex:hash_dir_1',
     })
@@ -88,22 +87,42 @@ describe('usage-readers', () => {
     expect(result.limits).toHaveLength(2)
 
     expect(result.limits[0]).toEqual({
-      hostId: 'host_codex_test',
+      observedOnMachineId: 'host_codex_test',
       harnessKey: 'codex',
       accountRef: testAccount,
-      windowKind: 'session',
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+      bucket: 'codex',
+      scope: 'account',
+      rawId: 'lim_1',
       scopeModel: null,
+      unit: 'percent',
+      used: 55.0,
+      limit: 100,
+      state: 'available',
+      provenance: 'reported',
+      confidence: 'high',
       usedPercent: 55.0,
       resetsAt: 1762689600,
       observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
     })
 
     expect(result.limits[1]).toEqual({
-      hostId: 'host_codex_test',
+      observedOnMachineId: 'host_codex_test',
       harnessKey: 'codex',
       accountRef: testAccount,
       windowKind: 'weekly',
+      windowMinutes: 10080,
+      bucket: 'codex',
+      scope: 'account',
+      rawId: 'lim_1',
       scopeModel: null,
+      unit: 'percent',
+      used: 25.0,
+      limit: 100,
+      state: 'available',
+      provenance: 'reported',
+      confidence: 'high',
       usedPercent: 25.0,
       resetsAt: 1763290800,
       observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
@@ -180,7 +199,7 @@ describe('usage-readers', () => {
     expect(() => {
       codexResult = readCodexRollout(text, {
         sessionId: 'sess_malformed',
-        hostId: 'host_test',
+        machineId: 'host_test',
         accountRef: '0'.repeat(64),
         fingerprint: 'fp',
       })
@@ -200,25 +219,6 @@ describe('usage-readers', () => {
     expect(claudeResult?.observations).toHaveLength(0)
   })
 
-  it('accountRef is a per-host salted sha256 of the account id', () => {
-    const hash = accountRef('host_1', 'acct_a')
-    expect(hash).toMatch(/^[0-9a-f]{64}$/)
-    expect(hash).toBe(accountRef('host_1', 'acct_a'))
-    expect(accountRef('host_1', 'acct_b')).not.toBe(hash)
-    expect(accountRef('host_2', 'acct_a')).not.toBe(hash)
-  })
-
-  it('readCodexAccountId reads the account id from the Codex auth file and returns null without one', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'usage-home-'))
-    expect(await readCodexAccountId(home)).toBeNull()
-    await mkdir(join(home, '.codex'))
-    await writeFile(
-      join(home, '.codex', 'auth.json'),
-      JSON.stringify({ tokens: { account_id: 'acct_real' } })
-    )
-    expect(await readCodexAccountId(home)).toBe('acct_real')
-  })
-
   it('skips readings with a malformed number instead of poisoning the batch', () => {
     const line = (usage: Record<string, unknown>) =>
       JSON.stringify({
@@ -234,7 +234,7 @@ describe('usage-readers', () => {
     ].join('\n')
     const result = readCodexRollout(text, {
       sessionId: 's',
-      hostId: 'h',
+      machineId: 'h',
       accountRef: '0'.repeat(64),
       fingerprint: 'fp',
     })
@@ -260,7 +260,7 @@ describe('usage-readers', () => {
       })
     const ctx = {
       sessionId: 's',
-      hostId: 'h',
+      machineId: 'h',
       accountRef: '0'.repeat(64),
       fingerprint: 'fp',
     }
@@ -310,6 +310,146 @@ describe('usage-readers', () => {
     const fp = buildFingerprint('host_1', 'codex', '/path/to/sessions')
     expect(fp).toMatch(/^host_1:codex:[0-9a-f]{64}$/)
   })
+
+  it('readOpenRouterUsage reads key budget, free daily quota, and account credits from the official API without leaking the key', async () => {
+    const fakeSecret = 'sk-or-synthetic-test-000000000000'
+    const calls: Array<{ url: string; auth: string | null }> = []
+    const fakeFetch: typeof fetch = vi.fn(async (input, init) => {
+      const url = String(input)
+      const headers = new Headers(init?.headers)
+      calls.push({ url, auth: headers.get('authorization') })
+      if (url.endsWith('/key')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              limit: 20,
+              limit_remaining: 5,
+              usage: 15,
+              limit_reset: 'weekly',
+              free_model_daily_requests: { limit: 50, remaining: 0, usage: 50 },
+            },
+          }),
+          { status: 200 }
+        )
+      }
+      if (url.endsWith('/credits')) {
+        return new Response(
+          JSON.stringify({ data: { total_credits: 100, total_usage: 40 } }),
+          { status: 200 }
+        )
+      }
+      return new Response('not found', { status: 404 })
+    })
+
+    const rows = await readOpenRouterUsage({
+      machineId: 'm_or_1',
+      accountRef: 'or-account-ref-1',
+      apiKeyEnv: 'SYNTH_OPENROUTER_KEY',
+      env: { SYNTH_OPENROUTER_KEY: fakeSecret },
+      observedAt: 1763200000,
+      fetch: fakeFetch,
+      baseUrl: 'https://openrouter.example.test/api/v1',
+    })
+
+    expect(calls).toEqual([
+      {
+        url: 'https://openrouter.example.test/api/v1/key',
+        auth: `Bearer ${fakeSecret}`,
+      },
+      {
+        url: 'https://openrouter.example.test/api/v1/credits',
+        auth: `Bearer ${fakeSecret}`,
+      },
+    ])
+    expect(rows).toEqual([
+      {
+        observedOnMachineId: 'm_or_1',
+        harnessKey: 'openrouter',
+        accountRef: 'or-account-ref-1',
+        bucket: 'openrouter',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: 'openrouter:key',
+        scopeModel: null,
+        unit: 'usd',
+        used: 15,
+        limit: 20,
+        usedPercent: 75,
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: expect.any(Number),
+        observedAt: 1763200000,
+      },
+      {
+        observedOnMachineId: 'm_or_1',
+        harnessKey: 'openrouter',
+        accountRef: 'or-account-ref-1',
+        bucket: 'openrouter:free',
+        windowKind: 'daily',
+        windowMinutes: 1440,
+        scope: 'model_family',
+        rawId: 'openrouter:free_daily',
+        scopeModel: ':free',
+        unit: 'requests',
+        used: 50,
+        limit: 50,
+        usedPercent: 100,
+        state: 'exhausted',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: null,
+        observedAt: 1763200000,
+      },
+      {
+        observedOnMachineId: 'm_or_1',
+        harnessKey: 'openrouter',
+        accountRef: 'or-account-ref-1',
+        bucket: 'openrouter',
+        windowKind: 'credits',
+        windowMinutes: null,
+        scope: 'account',
+        rawId: 'openrouter:credits',
+        scopeModel: null,
+        unit: 'usd',
+        used: 40,
+        limit: 100,
+        usedPercent: 40,
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: null,
+        observedAt: 1763200000,
+      },
+    ])
+    expect(JSON.stringify(rows)).not.toContain(fakeSecret)
+  })
+
+  it('readOpenRouterUsage returns [] when env var is missing or API returns errors', async () => {
+    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    expect(
+      await readOpenRouterUsage({
+        machineId: 'm_1',
+        accountRef: 'or_ref',
+        apiKeyEnv: 'MISSING_OPENROUTER_KEY',
+        env: {},
+        fetch: fetchMock as typeof fetch,
+      })
+    ).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    expect(
+      await readOpenRouterUsage({
+        machineId: 'm_1',
+        accountRef: 'or_ref',
+        apiKeyEnv: 'SYNTH_OPENROUTER_KEY',
+        env: { SYNTH_OPENROUTER_KEY: 'sk-or-synthetic-bad-key-0000' },
+        fetch: fetchMock as typeof fetch,
+      })
+    ).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })
 
 describe('Engine finalize usage capture', () => {
@@ -339,7 +479,7 @@ describe('Engine finalize usage capture', () => {
         log: '/tmp/test_home/daemon.log',
         runs: '/tmp/test_home/runs',
       },
-      hostId: 'host_test_1',
+      machineId: 'host_test_1',
       state: emptyState(),
       journal,
       outbox,
@@ -375,6 +515,11 @@ describe('Engine finalize usage capture', () => {
         after: [],
         minMemoryMb: 50,
         profile: 'standard',
+        usageAccount: 'codex-personal',
+        harness: null,
+        model: null,
+        account: null,
+        reportPath: null,
       },
       deadlineAt: null,
       startupUnconfirmed: false,
@@ -388,6 +533,7 @@ describe('Engine finalize usage capture', () => {
         detail: null,
       },
       recoveryReportId: null,
+      reportReadyAt: null,
       runtimeStatus: null,
       endReason: null,
       reportId: null,
@@ -421,11 +567,6 @@ describe('Engine finalize usage capture', () => {
     } as unknown as AgentSession
 
     const homeDir = await mkdtemp(join(tmpdir(), 'usage-engine-'))
-    await mkdir(join(homeDir, '.codex'))
-    await writeFile(
-      join(homeDir, '.codex', 'auth.json'),
-      JSON.stringify({ tokens: { account_id: 'acct_real' } })
-    )
 
     // --- Scenario A: tracking is 'on' ---
     {
@@ -456,13 +597,7 @@ describe('Engine finalize usage capture', () => {
       expect(limitsCalls[0][0]).toMatch(/^limits:host_test_1:\d+$/)
       expect(limitsCalls[0][2].body.snapshots).toHaveLength(2)
       expect(usageTrackingEnabled).toHaveBeenCalledWith('proj_test_1')
-      // The ref comes from the account id, not from the launch profile name.
-      expect(limitsCalls[0][2].body.snapshots[0].accountRef).toBe(
-        accountRef('host_test_1', 'acct_real')
-      )
-      expect(limitsCalls[0][2].body.snapshots[0].accountRef).not.toBe(
-        accountRef('host_test_1', 'standard')
-      )
+      expect(limitsCalls[0][2].body.snapshots[0].accountRef).toBe('codex-personal')
     }
 
     // --- Scenario B: tracking is 'off' ---
@@ -488,7 +623,7 @@ describe('Engine finalize usage capture', () => {
       expect(limitsCalls).toHaveLength(0)
     }
 
-    // --- Scenario B2: no real account id -> observations but no limits ---
+    // Account labels suffice; no auth file is needed for a limit reading.
     {
       const fakeApi: Partial<DaemonApi> = {
         session: vi.fn().mockResolvedValue(fakeSession),
@@ -503,7 +638,7 @@ describe('Engine finalize usage capture', () => {
       ).toBeGreaterThan(0)
       expect(
         enqueue.mock.calls.filter((c) => c[2]?.kind === 'limits')
-      ).toHaveLength(0)
+      ).toHaveLength(1)
     }
 
     // --- Scenario B3: the session has no project -> nothing is read or sent ---
@@ -567,7 +702,7 @@ describe('Periodic usage capture', () => {
         log: '/tmp/test_home/daemon.log',
         runs: '/tmp/test_home/runs',
       },
-      hostId: 'host_test_1',
+      machineId: 'host_test_1',
       state: emptyState(),
       journal: { append: vi.fn() } as unknown as Journal,
       outbox: { enqueue, flush: vi.fn() } as unknown as Outbox,
@@ -654,6 +789,7 @@ describe('Heartbeat usage tick', () => {
       sharedTree: false,
       exit: null,
       recoveryReportId: null,
+      reportReadyAt: null,
       runtimeStatus: null,
       endReason: null,
       reportId: null,
@@ -731,6 +867,7 @@ describe('createDaemonApi deliver', () => {
       brief: vi.fn(),
       get: vi.fn(),
       post: postMock,
+      patch: vi.fn(),
     }
 
     const api = createDaemonApi(fakeHttp)

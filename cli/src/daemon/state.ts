@@ -2,7 +2,10 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
-import type { DaemonEntryPhase } from '@876/projects/agent-daemon'
+import type {
+  DaemonEntryPhase,
+  LaunchTapParams,
+} from '@876/projects/agent-daemon'
 import type { RuntimeStatus } from '@876/projects'
 
 import type { Baseline } from './baseline.js'
@@ -30,19 +33,33 @@ export type Entry = {
   parentExecutionId: string | null
   briefId: string | null
   nativeRef: string | null
+  t3Thread?: boolean
+  threadRef?: string | null
+  /** Ordered launch profiles and account labels retained across startup retries. */
+  startupAttempts?: string[]
   cwd: string
   registeredAt: number
   spawnedAt: number | null
   baseline: Baseline | null
   /** Launch request without its environment, which can hold credentials. */
   launch: {
+    runId?: string | null
     command: string[]
     maxRuntimeMs: number | null
     after: string[]
     minMemoryMb: number
     profile: string | null
+    harness: string | null
+    model: string | null
+    account: string | null
+    /** The account label the usage ledger keys this launch's quota under. */
+    usageAccount?: string | null
+    accountRef?: string | null
+    /** Absolute path of the report file the worker writes, if the launch named one. */
+    reportPath: string | null
     /** The worker prompt asked the harness to create a goal. */
     goalRequested?: boolean
+    tap?: LaunchTapParams | null
   } | null
   deadlineAt: number | null
   startupUnconfirmed: boolean
@@ -50,6 +67,8 @@ export type Entry = {
   sharedTree: boolean
   exit: ExitRecord | null
   recoveryReportId: string | null
+  /** When the parent was told the report is ready; once per process. */
+  reportReadyAt: number | null
   runtimeStatus: RuntimeStatus | null
   endReason: AgentEndReason | null
   reportId: string | null

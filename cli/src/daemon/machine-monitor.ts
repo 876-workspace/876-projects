@@ -1,0 +1,324 @@
+import { chmod, readFile, writeFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import { join } from 'node:path'
+import type {
+  CleanupReport,
+  MachineCommand,
+  MachineEnrollment,
+  MachineFacts,
+  MachineHeavyStats,
+  MachineInventories,
+  StopCandidate,
+  T3LinkedEnvironment,
+} from '@876/projects'
+import type { AcceptedT3Execution, DaemonApi } from './api.js'
+
+export type MachineCredential = {
+  machineId: string
+  credential: string
+  accountRefSalt?: string
+}
+
+export async function readMachineCredential(
+  homeDir: string
+): Promise<MachineCredential | null> {
+  try {
+    const parsed = JSON.parse(
+      await readFile(join(homeDir, '.876', 'machine-credential.json'), 'utf8')
+    ) as Partial<MachineCredential>
+    if (
+      typeof parsed.machineId !== 'string' ||
+      !parsed.machineId ||
+      typeof parsed.credential !== 'string' ||
+      !parsed.credential
+    ) {
+      return null
+    }
+    return {
+      machineId: parsed.machineId,
+      credential: parsed.credential,
+      ...(typeof parsed.accountRefSalt === 'string' && parsed.accountRefSalt
+        ? { accountRefSalt: parsed.accountRefSalt }
+        : {}),
+    }
+  } catch {
+    return null
+  }
+}
+import {
+  MachineInventory,
+  MachineSampler,
+  machineConfig,
+  machineFacts,
+  type MachineConfig,
+  type MachineHeavyState,
+} from './machine.js'
+import type { ProcessObserver } from './observer.js'
+import {
+  createT3VersionGuard,
+  probeT3,
+  type T3ProbeResult,
+} from './runtimes/t3-probe.js'
+
+const HEAVY_STATS_INTERVAL_MS = 10 * 60_000
+
+/** What the cleanup service gives the monitor: stop candidates to publish and commands to run. */
+export type MachineFleetHooks = {
+  candidates: () => readonly StopCandidate[]
+  onCommands: (commands: readonly MachineCommand[]) => void
+}
+
+export type MachineMonitorOptions = {
+  log?: (message: string) => void
+  /** Runs once the server has enrolled this machine, with the credential it issued. */
+  onEnrolled?: (enrolled: MachineEnrollment) => Promise<void> | void
+  heavy?: MachineHeavyProvider
+  /** Heavy-work statistics for the fleet page; sent when they change, at most every ten minutes. */
+  heavyStats?: () => MachineHeavyStats | null
+  fleet?: MachineFleetHooks
+  probeT3?: () => Promise<T3ProbeResult>
+  onAcceptedT3Executions?: (
+    accepted: AcceptedT3Execution[]
+  ) => Promise<void> | void
+}
+
+export type { MachineHeavyState } from './machine.js'
+
+export type MachineHeavyProvider = () =>
+  | MachineHeavyState
+  | null
+  | undefined
+  | Promise<MachineHeavyState | null | undefined>
+
+/** One machine sample per heartbeat, including when no executions are running. */
+export class MachineMonitor {
+  private credential: string | null = null
+  private accountRefSaltValue: string | null = null
+  private enrolled = false
+  private config: MachineConfig | null = null
+  private facts: MachineFacts | null = null
+  private inventories: MachineInventories | null = null
+  private inventory: MachineInventory | null = null
+  private repositories: { id: string; url: string | null }[] = []
+  private pending: Promise<void> | null = null
+  private draining = false
+  private lastTick = 0
+  private lastInventoryPublished = 0
+  private sentCandidates: string | null = null
+  private sentHeavyStats: { key: string; at: number } | null = null
+  private publishedT3Signature: string | null = null
+  private readonly log: (message: string) => void
+  private readonly probeT3Fn: () => Promise<T3ProbeResult>
+  private readonly onAcceptedT3Executions?: (
+    accepted: AcceptedT3Execution[]
+  ) => Promise<void> | void
+  private readonly onEnrolled?: MachineMonitorOptions['onEnrolled']
+  private readonly heavyState?: MachineHeavyProvider
+  private readonly heavyStatsProvider?: () => MachineHeavyStats | null
+  private readonly fleet?: MachineFleetHooks
+  private readonly t3VersionGuard: ReturnType<typeof createT3VersionGuard>
+  readonly sampler: MachineSampler
+
+  constructor(
+    private readonly homeDir: string,
+    readonly id: string,
+    private readonly api: () => DaemonApi | null,
+    private readonly observer?: ProcessObserver,
+    options?: MachineMonitorOptions
+  ) {
+    this.sampler = new MachineSampler(homeDir)
+    this.log = options?.log ?? (() => undefined)
+    this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
+    this.onAcceptedT3Executions = options?.onAcceptedT3Executions
+    this.onEnrolled = options?.onEnrolled
+    this.heavyState = options?.heavy
+    this.heavyStatsProvider = options?.heavyStats
+    this.fleet = options?.fleet
+    this.t3VersionGuard = createT3VersionGuard((message) => this.log(message))
+  }
+
+  get isDraining() {
+    return this.draining
+  }
+
+  get registeredRepositories(): readonly { id: string; url: string | null }[] {
+    return this.repositories
+  }
+
+  get accountRefSalt(): string | null {
+    return this.accountRefSaltValue
+  }
+
+  tick(
+    processIds: string[] = [],
+    queuedCount = 0,
+    force = false
+  ): Promise<void> {
+    if (!force && Date.now() - this.lastTick < 60_000)
+      return this.pending ?? Promise.resolve()
+    this.pending ??= this.publish(processIds, queuedCount).finally(() => {
+      this.pending = null
+    })
+    return this.pending
+  }
+
+  private async publish(processIds: string[], queuedCount: number) {
+    const api = this.api()
+    if (!api?.enrollMachine || !api.machineHeartbeat) return
+    const file = join(this.homeDir, '.876', 'machine-credential.json')
+    this.config ??= await machineConfig(this.homeDir)
+    const baseFacts = await machineFacts(this.homeDir)
+    const t3 = await this.probeT3Fn().catch((): T3ProbeResult => ({
+      t3EnvironmentId: null,
+      t3Version: null,
+      t3LinkedEnvironments: [],
+    }))
+    const checkedVersion = this.t3VersionGuard.check(t3.t3Version)
+    const hasT3 = Boolean(
+      t3.t3EnvironmentId || checkedVersion || t3.t3LinkedEnvironments.length > 0
+    )
+    const t3Fields: {
+      t3EnvironmentId: string | null
+      t3Version: string | null
+      t3LinkedEnvironments: T3LinkedEnvironment[]
+    } = {
+      t3EnvironmentId: t3.t3EnvironmentId,
+      t3Version: checkedVersion,
+      t3LinkedEnvironments: t3.t3LinkedEnvironments,
+    }
+    const t3Signature = JSON.stringify(t3Fields)
+    const includeT3 = hasT3 || this.publishedT3Signature !== null
+    const t3Changed =
+      this.publishedT3Signature === null
+        ? hasT3
+        : t3Signature !== this.publishedT3Signature
+    const facts: MachineFacts = includeT3
+      ? { ...baseFacts, ...t3Fields }
+      : baseFacts
+    // Free disk is a live snapshot fact; it must not trigger fixed-fact updates.
+    const fixed = (value: MachineFacts) =>
+      JSON.stringify({ ...value, diskFreeBytes: null })
+    const changedFacts = !this.facts || fixed(facts) !== fixed(this.facts)
+    if (!this.enrolled) {
+      try {
+        const saved = JSON.parse(await readFile(file, 'utf8')) as {
+          machineId: string
+          credential: string
+          accountRefSalt?: string
+        }
+        if (saved.machineId !== this.id || typeof saved.credential !== 'string')
+          throw new Error('Machine credential does not match machine-id.')
+        await chmod(file, 0o600)
+        this.credential = saved.credential
+        if (typeof saved.accountRefSalt === 'string' && saved.accountRefSalt) {
+          this.accountRefSaltValue = saved.accountRefSalt
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+      if (!this.credential) {
+        this.credential = `machine_${randomBytes(32).toString('base64url')}`
+        await writeFile(
+          file,
+          JSON.stringify({ machineId: this.id, credential: this.credential }),
+          { mode: 0o600 }
+        )
+        await chmod(file, 0o600)
+      }
+      const enrolled = await api.enrollMachine(
+        {
+          machineId: this.id,
+          label: this.config.label,
+          role: this.config.role,
+          facts,
+        },
+        this.credential
+      )
+      this.credential = enrolled.credential
+      this.accountRefSaltValue = enrolled.accountRefSalt
+      await writeFile(file, JSON.stringify(enrolled), { mode: 0o600 })
+      await chmod(file, 0o600)
+      this.enrolled = true
+      await this.onEnrolled?.(enrolled)
+    }
+    const heavy = await Promise.resolve()
+      .then(() => this.heavyState?.() ?? null)
+      .catch(() => null)
+    const sample = await this.sampler.sample(processIds, queuedCount, heavy)
+    const publishSnapshot = this.sampler.shouldPublish(sample)
+    this.inventory ??= new MachineInventory(this.homeDir, this.config.roots)
+    // Tool probes are cached for six hours; names/mtimes and checkouts refresh here.
+    const inventories = await this.inventory.collect(this.repositories)
+    const inventoryChanged =
+      inventories.refreshedAt - this.lastInventoryPublished >= 6 * 3600 ||
+      JSON.stringify({ ...inventories, refreshedAt: 0 }) !==
+        JSON.stringify(
+          this.inventories && { ...this.inventories, refreshedAt: 0 }
+        )
+    // Observation never blocks the heartbeat: a failed scan sends nothing new.
+    const scan = await this.observer?.scan().catch(() => null)
+    const candidates = this.fleet ? [...this.fleet.candidates()] : null
+    const candidatesKey = candidates && JSON.stringify(candidates)
+    const heavyStats =
+      !this.sentHeavyStats ||
+      Date.now() - this.sentHeavyStats.at >= HEAVY_STATS_INTERVAL_MS
+        ? (this.heavyStatsProvider?.() ?? null)
+        : null
+    // The computation time alone never counts as a change.
+    const heavyStatsKey =
+      heavyStats && JSON.stringify({ ...heavyStats, computedAt: 0 })
+    const sendHeavyStats =
+      heavyStats !== null && heavyStatsKey !== this.sentHeavyStats?.key
+    const result = await api.machineHeartbeat(this.id, this.credential!, {
+      sampledAt: sample.sampledAt,
+      ...(scan?.changed ? { processes: scan.processes } : {}),
+      ...(candidates && candidatesKey !== this.sentCandidates
+        ? { stopCandidates: candidates }
+        : {}),
+      ...(sendHeavyStats ? { heavyStats } : {}),
+      ...(publishSnapshot ? { snapshot: sample } : {}),
+      ...(changedFacts ? { facts } : {}),
+      ...(t3Changed ? t3Fields : {}),
+      ...(inventoryChanged ? { inventories } : {}),
+    })
+    if (t3Changed) this.publishedT3Signature = t3Signature
+    if (scan?.changed) this.observer?.sentSet(scan.processes)
+    if (candidatesKey) this.sentCandidates = candidatesKey
+    if (heavyStatsKey)
+      this.sentHeavyStats = { key: heavyStatsKey, at: Date.now() }
+    if (result.commands?.length) this.fleet?.onCommands(result.commands)
+    this.draining = result.draining
+    this.repositories = result.repositories
+    if (result.acceptedT3Executions?.length && this.onAcceptedT3Executions) {
+      try {
+        await this.onAcceptedT3Executions(result.acceptedT3Executions)
+      } catch (error) {
+        this.log(
+          `Failed handling accepted T3 executions: ${error instanceof Error ? error.message : String(error)}`
+        )
+      }
+    }
+    if (publishSnapshot) this.sampler.publishedSnapshot(sample)
+    this.facts = facts
+    this.inventories = inventories
+    if (inventoryChanged) this.lastInventoryPublished = inventories.refreshedAt
+    this.lastTick = Date.now()
+  }
+
+  /** Main checkouts of registered repositories found on this machine. */
+  get checkouts(): string[] {
+    return this.inventories?.checkouts.map((checkout) => checkout.path) ?? []
+  }
+
+  /** Sends a cleanup report once the machine is enrolled. */
+  async sendCleanupReport(report: CleanupReport) {
+    const api = this.api()
+    if (!api?.cleanupReport || !this.credential || !this.enrolled)
+      throw new Error('Machine is not enrolled.')
+    await api.cleanupReport(this.id, this.credential, report)
+  }
+
+  async settle() {
+    await this.pending?.catch(() => undefined)
+  }
+}

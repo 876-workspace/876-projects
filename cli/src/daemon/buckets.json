@@ -1,0 +1,88 @@
+[
+  {
+    "harness": "agy",
+    "models": [
+      "claude-*",
+      "gpt-oss-*"
+    ],
+    "bucket": "claude",
+    "windows": [
+      {
+        "kind": "five_hour",
+        "minutes": 300
+      },
+      {
+        "kind": "weekly",
+        "minutes": 10080
+      }
+    ],
+    "probeModel": "claude-sonnet-5-5-low"
+  },
+  {
+    "harness": "agy",
+    "models": [
+      "gemini-4-argon-*",
+      "gemini-pro-orchestrator-*"
+    ],
+    "bucket": "argon",
+    "windows": [
+      {
+        "kind": "weekly",
+        "minutes": 10080
+      }
+    ],
+    "probeModel": "gemini-4-argon-low"
+  },
+  {
+    "harness": "agy",
+    "models": [
+      "gemini-*"
+    ],
+    "bucket": "gemini",
+    "windows": [
+      {
+        "kind": "five_hour",
+        "minutes": 300
+      },
+      {
+        "kind": "weekly",
+        "minutes": 10080
+      }
+    ],
+    "probeModel": "gemini-3.8-flash-low"
+  },
+  {
+    "harness": "codex",
+    "models": [
+      "*"
+    ],
+    "bucket": "codex",
+    "windows": [
+      {
+        "kind": "five_hour",
+        "minutes": 300
+      },
+      {
+        "kind": "weekly",
+        "minutes": 10080
+      }
+    ]
+  },
+  {
+    "harness": "claude",
+    "models": [
+      "*"
+    ],
+    "bucket": "claude",
+    "windows": [
+      {
+        "kind": "five_hour",
+        "minutes": 300
+      },
+      {
+        "kind": "weekly",
+        "minutes": 10080
+      }
+    ]
+  }
+]

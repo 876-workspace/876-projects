@@ -78,6 +78,18 @@ describe('runtimeEventIngestSchema', () => {
       kind: 'turn.started',
     })
     expect(parsed.safeAttributes).toEqual({})
+    expect(
+      runtimeEventIngestSchema.parse({
+        sourceEventId: 'src_t3',
+        credentialId: 'rtcred_1',
+        occurredAt: 1000,
+        organizationId: 'org_1',
+        externalSessionId: 'thread_1',
+        harnessKey: 'codex-cli',
+        source: 't3',
+        kind: 'tool.started',
+      }).source
+    ).toBe('t3')
   })
 
   it('rejects server-stamped fields on ingest', () => {

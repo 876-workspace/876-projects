@@ -12,6 +12,7 @@ import {
   decisionReferenceRemoveSchema,
   decisionTargetTypeSchema,
   decisionRelationSchema,
+  executionPolicyEligibilityBodySchema,
 } from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
@@ -29,6 +30,7 @@ import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
+import * as executionPolicyService from './delivery.execution-policy-service.js'
 import * as delegationService from './delivery.delegation-service.js'
 import * as runtimeService from './delivery.runtime-service.js'
 import * as accessService from './delivery.access-service.js'
@@ -79,7 +81,6 @@ import {
   listNoticesQuerySchema,
   markNoticesSeenBodySchema,
   upsertRouteHealthBodySchema,
-  listRouteHealthQueryParamsSchema,
   phaseBriefsQuerySchema,
   workContextQuerySchema,
   orgParamsSchema,
@@ -129,6 +130,7 @@ import {
   humanRunFinalizationSchema,
   operatorActorBodySchema,
   updateStepBodySchema,
+  listChecksQuerySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
@@ -1254,6 +1256,21 @@ export async function submitExecutionReport(req: Request, res: Response) {
   )
 }
 
+export async function checkExecutionPolicyEligibility(
+  req: Request,
+  res: Response
+) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionPolicyService.checkEligibility(
+      params.organizationId,
+      params.executionId,
+      executionPolicyEligibilityBodySchema.parse(req.body)
+    )
+  )
+}
+
 export async function acceptExecution(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -1346,9 +1363,10 @@ export async function finalizeExecutionReport(req: Request, res: Response) {
 
 export async function listChecks(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
+  const query = listChecksQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await executionService.listChecks(params.organizationId, params.runId),
+    await executionService.listChecks(params.organizationId, params.runId, query),
     `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/verifications`
   )
 }
@@ -1368,9 +1386,14 @@ export async function createCheck(req: Request, res: Response) {
 
 export async function retrieveCheck(req: Request, res: Response) {
   const params = checkParamsSchema.parse(req.params)
+  const query = listChecksQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await executionService.retrieveCheck(params.organizationId, params.checkId)
+    await executionService.retrieveCheck(
+      params.organizationId,
+      params.checkId,
+      query
+    )
   )
 }
 
@@ -1514,16 +1537,6 @@ export async function upsertRouteHealth(req: Request, res: Response) {
       body,
       callerPrincipal
     )
-  )
-}
-
-export async function listRouteHealth(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const query = listRouteHealthQueryParamsSchema.parse(req.query)
-  return sendProjectsList(
-    res,
-    await routeHealthService.listRouteHealth(params.organizationId, query),
-    `/v1/organizations/${params.organizationId}/delivery/route-health`
   )
 }
 

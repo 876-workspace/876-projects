@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+
+import { availableMemoryMb, decideAdmission } from './queue.js'
+
+describe('admission', () => {
+  it('reads MemAvailable from meminfo', async () => {
+    expect(
+      await availableMemoryMb(
+        async () => 'MemTotal: 8000000 kB\nMemAvailable: 2097152 kB\n'
+      )
+    ).toBe(2048)
+  })
+
+  it('queues while memory is short and admits when it recovers', () => {
+    const base = { minMemoryMb: 1500, after: [], isTerminal: () => true }
+    expect(decideAdmission({ ...base, availableMb: 1000 })).toEqual({
+      admit: false,
+      reason: '1000 MB available, 1500 MB required',
+    })
+    expect(decideAdmission({ ...base, availableMb: 1600 })).toEqual({
+      admit: true,
+    })
+  })
+
+  it('waits for dependencies to finish first', () => {
+    const decision = decideAdmission({
+      minMemoryMb: 100,
+      availableMb: 5000,
+      after: ['agex_a', 'agex_b'],
+      isTerminal: (id) => id === 'agex_a',
+    })
+    expect(decision).toEqual({ admit: false, reason: 'waiting for agex_b' })
+  })
+})

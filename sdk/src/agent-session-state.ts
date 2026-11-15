@@ -56,6 +56,8 @@ export interface SessionState {
   kinds?: Record<string, string>
   /** Last time (ms) a hook sent a throttled signal, keyed by 876 session id. */
   sent?: Record<string, number>
+  /** Set when a daemon tap owns session bookkeeping so hooks skip duplicate updates. */
+  tapped?: { by: 'stream' | 'transcript'; at: number }
 }
 
 const processAlive = (pid: number) => {

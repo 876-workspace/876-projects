@@ -482,7 +482,8 @@ it('loads selected session tasks and notes', async () => {
   fireEvent.click(screen.getByRole('button', { name: /^Open/ }))
   expect(await screen.findByText('Verify agents')).toBeInTheDocument()
   expect(screen.getAllByText('Working on the page')[0]).toBeInTheDocument()
-  expect(screen.getByText('(Completed)')).toHaveClass('sr-only')
+  const trail = screen.getByTestId('agent-trail')
+  expect(within(trail).getByText('Done')).toBeInTheDocument()
 })
 
 const START = Date.parse(session.startedAt) / 1000

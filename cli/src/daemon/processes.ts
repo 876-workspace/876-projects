@@ -9,8 +9,17 @@ import { buildChildEnv } from './child-env.js'
 
 export const RUN_LOGS_KEPT = 20
 export const KILL_GRACE_MS = 10_000
+/** Managed workers are the kernel's first choice under memory pressure. */
+export const WORKER_OOM_SCORE_ADJ = 500
 /** Enough output for the terminal event of a JSON-streaming harness. */
 const LOG_TAIL_BYTES = 16_000
+
+/** Set priority before exec so every descendant inherits the worker score. */
+export function managedCommand(command: string[], platform = process.platform) {
+  return platform === 'linux'
+    ? ['/bin/sh', '-c', `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj || exit 75; exec "$@"`, 'eight76-job', ...command]
+    : command
+}
 
 export const runLogPath = (runsDir: string, executionId: string) =>
   join(runsDir, `${executionId}.log`)
@@ -29,7 +38,7 @@ export async function spawnManaged(input: {
   env: Record<string, string>
   logFile: string
 }): Promise<Spawned> {
-  const [file, ...args] = input.command
+  const [file, ...args] = managedCommand(input.command)
   const { env } = buildChildEnv(process.env, input.env)
   const log = openSync(input.logFile, 'a', 0o600)
   try {
@@ -72,6 +81,33 @@ export function terminateGroup(pid: number, graceMs = KILL_GRACE_MS) {
   signalGroup(pid, 'SIGTERM')
   const timer = setTimeout(() => signalGroup(pid, 'SIGKILL'), graceMs)
   timer.unref()
+  return () => clearTimeout(timer)
+}
+
+/** Exclusive work must keep its lease until any surviving children also exit. */
+export async function settleManagedGroup(pid: number, graceMs = KILL_GRACE_MS) {
+  if (process.platform === 'win32') return
+  const alive = async () => {
+    try { process.kill(-pid, 0) } catch { return false }
+    if (process.platform !== 'linux') return true
+    // A zombie cannot perform work and must be reaped by its own parent.
+    for (const name of await readdir('/proc')) {
+      if (!/^\d+$/.test(name)) continue
+      try {
+        const stat = await readFile(`/proc/${name}/stat`, 'utf8')
+        const fields = stat.slice(stat.lastIndexOf(')') + 2).split(/\s+/)
+        if (Number(fields[2]) === pid && fields[0] !== 'Z') return true
+      } catch { /* Exited during the scan. */ }
+    }
+    return false
+  }
+  if (!(await alive())) return
+  signalGroup(pid, 'SIGTERM')
+  const deadline = Date.now() + graceMs
+  while (await alive()) {
+    if (Date.now() >= deadline) signalGroup(pid, 'SIGKILL')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
 }
 
 /** The last bytes of a run log; empty when it is missing. */
@@ -84,7 +120,7 @@ export async function readLogTail(file: string): Promise<string> {
   }
 }
 
-/** Keeps the newest run logs and removes the rest. */
+/** Keeps the newest run logs and removes the rest; returns the removed file names. */
 export async function pruneRunLogs(runsDir: string, keep = RUN_LOGS_KEPT) {
   await mkdir(runsDir, { recursive: true, mode: 0o700 })
   const logs = await Promise.all(
@@ -95,6 +131,7 @@ export async function pruneRunLogs(runsDir: string, keep = RUN_LOGS_KEPT) {
         mtime: (await stat(join(runsDir, name))).mtimeMs,
       }))
   )
-  for (const log of logs.sort((a, b) => b.mtime - a.mtime).slice(keep))
-    await rm(join(runsDir, log.name), { force: true })
+  const removed = logs.sort((a, b) => b.mtime - a.mtime).slice(keep)
+  for (const log of removed) await rm(join(runsDir, log.name), { force: true })
+  return removed.map((log) => log.name)
 }

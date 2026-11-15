@@ -29,8 +29,50 @@ describe('usage_summary tool', () => {
     expect(shape.run.description).toBe('Only this Run.')
   })
 
-  it('formats the exact §15 lines for two models and one limit reading', () => {
+  it('formats token estimates and limits grouped by account', () => {
     const resetsAt = Math.floor(Date.parse('2026-04-20T14:30:00Z') / 1000)
+    const claudeWindow = {
+      harnessKey: 'claude-code',
+      accountRef: 'ref_claude_1',
+      bucket: 'claude',
+      windowKind: 'weekly',
+      windowMinutes: 10080,
+      scope: 'account',
+      rawId: null,
+      scopeModel: 'claude-sonnet-4-5',
+      unit: 'percent',
+      used: 64,
+      limit: 100,
+      usedPercent: 64,
+      state: 'available' as const,
+      provenance: 'reported' as const,
+      confidence: 'high' as const,
+      resetsAt,
+      resetsIn: 3600,
+      observedAt: resetsAt - 3600,
+      observedOnMachineId: 'mach_1',
+    }
+    const openRouterWindow = {
+      harnessKey: 'openrouter',
+      accountRef: 'ref_or_1',
+      bucket: 'openrouter',
+      windowKind: 'balance',
+      windowMinutes: null,
+      scope: 'account',
+      rawId: null,
+      scopeModel: null,
+      unit: 'usd',
+      used: 12.5,
+      limit: 50,
+      usedPercent: 25,
+      state: 'available' as const,
+      provenance: 'reader' as const,
+      confidence: 'high' as const,
+      resetsAt: null,
+      resetsIn: null,
+      observedAt: resetsAt - 600,
+      observedOnMachineId: 'mach_1',
+    }
     const text = formatUsageSummary({
       since: '2026-04-01',
       until: '2026-04-17',
@@ -62,12 +104,22 @@ describe('usage_summary tool', () => {
       ],
       limits: [
         {
-          harnessKey: 'claude-code',
-          windowKind: 'weekly',
-          scopeModel: 'claude-sonnet-4-5',
-          usedPercent: 64,
-          resetsAt,
-          observedAt: resetsAt - 3600,
+          accountRef: 'ref_claude_1',
+          label: 'Claude Personal',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          status: 'active',
+          tightestWindow: claudeWindow,
+          windows: [claudeWindow],
+        },
+        {
+          accountRef: 'ref_or_1',
+          label: 'OpenRouter Team',
+          providerKey: 'openrouter',
+          kind: 'api',
+          status: 'active',
+          tightestWindow: openRouterWindow,
+          windows: [openRouterWindow],
         },
       ],
     })
@@ -78,7 +130,10 @@ describe('usage_summary tool', () => {
         '- claude-sonnet-4-5: 120000 in / 15000 out tokens (30000 cached), about 0.50 USD',
         '- custom-unpriced: 5000 in / 1000 out tokens (0 cached), cost unknown',
         'Limits:',
-        '- claude-code weekly (claude-sonnet-4-5): 64% used, resets 2026-04-20 14:30 UTC',
+        '- Claude Personal (anthropic, subscription, active; tightest weekly (64% used, resets in 1h)):',
+        '  - claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported, high)',
+        '- OpenRouter Team (openrouter, api, active; tightest balance (12.5/50 usd (25%))):',
+        '  - openrouter openrouter/balance: available, 12.5/50 usd (25%) (reader, high)',
       ].join('\n')
     )
   })

@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
+import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -286,6 +287,7 @@ export function AgentRow({
         >
           {meta}
         </p>
+        <SessionFleetLine execution={execution} now={now} />
       </div>
       {trailing}
     </div>

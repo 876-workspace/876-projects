@@ -157,8 +157,9 @@ describe('profiles configuration and resolution', () => {
           id: 'arth_1',
           scopeKey: 'agy|*|gemini-3.8-flash-high',
           harnessKey: 'agy',
-          account: null,
+          accountRef: null,
           model: 'gemini-3.8-flash-high',
+          bucket: null,
           status: 'suspended',
           reason: 'quota',
           resetAt: now + 3600,
@@ -299,8 +300,9 @@ describe('profiles configuration and resolution', () => {
               id: 'arth_1',
               scopeKey: 'agy|*|gemini-3.8-flash-high',
               harnessKey: 'agy',
-              account: null,
+              accountRef: null,
               model: 'gemini-3.8-flash-high',
+              bucket: null,
               status: 'suspended',
               reason: 'quota',
               resetAt: now + 3600,
@@ -346,8 +348,9 @@ describe('profiles configuration and resolution', () => {
           id: 'arth_1',
           scopeKey: 'agy|*|gemini-3.8-flash-high',
           harnessKey: 'agy',
-          account: null,
+          accountRef: null,
           model: 'gemini-3.8-flash-high',
+          bucket: null,
           status: 'suspended',
           reason: 'quota',
           resetAt: now + 3600,
@@ -380,8 +383,9 @@ describe('profiles configuration and resolution', () => {
           id: 'arth_1',
           scopeKey: 'agy|*|gemini-3.8-flash-high',
           harnessKey: 'agy',
-          account: null,
+          accountRef: null,
           model: 'gemini-3.8-flash-high',
+          bucket: null,
           status: 'suspended',
           reason: 'quota',
           resetAt: now - 10, // expired 10 seconds ago
@@ -408,8 +412,9 @@ describe('profiles configuration and resolution', () => {
           id: 'arth_1',
           scopeKey: 'agy|*|gemini-3.8-flash-high',
           harnessKey: 'agy',
-          account: null,
+          accountRef: null,
           model: 'gemini-3.8-flash-high',
+          bucket: null,
           status: 'suspended',
           reason: 'quota',
           resetAt: now + 7200,
@@ -456,16 +461,17 @@ describe('profiles configuration and resolution', () => {
       const mockClient = {
         delivery: {
           catalog: { resolve: resolveCatalog },
-          routeHealth: {
-            list: async () => ({
+          fleet: {
+            retrieve: async () => ({
               data: {
-                data: [
+                suspendedRoutes: [
                   {
                     id: 'arth_1',
                     scopeKey: 'agy|*|gemini-3.8-flash-high',
                     harnessKey: 'agy',
-                    account: null,
+                    accountRef: null,
                     model: 'gemini-3.8-flash-high',
+                    bucket: null,
                     status: 'suspended' as const,
                     reason: 'quota' as const,
                     resetAt: now + 3600,
@@ -490,9 +496,9 @@ describe('profiles configuration and resolution', () => {
         now,
       })
 
-      // 'fast' is suspended -> returns 'deep'
-      expect(result.profileName).toBe('deep')
-      expect(result.profile.model).toBe('claude-3-7-sonnet')
+      // Resolution preserves candidate order; the shared preflight decides availability.
+      expect(result.profileName).toBe('fast')
+      expect(result.candidates.map((candidate) => candidate.name)).toEqual(['fast', 'deep', 'secondary'])
       // No rule uses a family, so the catalog is not asked.
       expect(resolveCatalog).not.toHaveBeenCalled()
     })
@@ -514,7 +520,7 @@ describe('profiles configuration and resolution', () => {
       const client = {
         delivery: {
           catalog: { resolve: resolveCatalog },
-          routeHealth: { list: async () => ({ data: { data: [] } }) },
+          fleet: { retrieve: async () => ({ data: { suspendedRoutes: [] } }) },
         },
       }
       const result = await resolveProfileWithSdk(env, client, 'org_1', {

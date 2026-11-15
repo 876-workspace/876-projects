@@ -1,21 +1,29 @@
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
   CATALOG_LAUNCH_IDS,
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESS_MODELS,
 } from '@876/projects/ai-catalog/seed'
-import {
-  buildRouteHealthScopeKey,
-  type AgentRouteHealth,
-} from '@876/projects/route-health'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
-import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
+import { accountInstance } from './observer.js'
+import type { LaunchProfileEntry } from './profiles.js'
+import {
+  runEligibilityStep,
+  type EligibilityCandidate,
+  type EligibilityCheck,
+} from './eligibility.js'
 import { redactSecrets } from './redact.js'
+import {
+  runUsageStep,
+  type UsageCandidate,
+  type UsageStepDeps,
+} from './usage-preflight.js'
 
 /**
  * Upper bound for the preflight check that the Projects MCP server starts.
@@ -200,24 +208,28 @@ export type PreflightCode =
   | 'auth-required'
   | 'invalid-model'
   | 'route-suspended'
+  | 'no-quota'
   | 'workspace-missing'
   | 'workspace-not-installed'
   | 'mcp-unavailable'
   | 'access-unsupported'
   | 'profile-not-found'
   | 'no-healthy-route'
+  | 'policy-refused'
 
 export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'harness-unavailable': 'projects/harness-unavailable',
   'auth-required': 'projects/auth-required',
   'invalid-model': 'projects/invalid-model',
   'route-suspended': 'projects/route-suspended',
+  'no-quota': 'projects/no-quota',
   'workspace-missing': 'projects/workspace-missing',
   'workspace-not-installed': 'projects/workspace-not-installed',
   'mcp-unavailable': 'projects/mcp-unavailable',
   'access-unsupported': 'projects/access-unsupported',
   'profile-not-found': 'projects/profile-not-found',
   'no-healthy-route': 'projects/no-healthy-route',
+  'policy-refused': 'projects/execution-policy-refused',
 }
 
 export interface PreflightResult {
@@ -226,6 +238,11 @@ export interface PreflightResult {
   message?: string
   details?: Record<string, unknown>
   warning?: string
+  /** The candidate the usage step picked, when it is not the one asked for. */
+  chosen?: UsageCandidate
+  /** `chose claude2 (agy* claude exhausted)` for the delegate result. */
+  chose?: string
+  harnessVersion?: string
 }
 
 export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
@@ -411,12 +428,33 @@ export async function resolveHarnessModels(
 export interface RunPreflightOptions {
   profile: LaunchProfileEntry
   profileName?: string
+  /** The machine's label, named in a signed-out failure. */
+  machineLabel?: string
   cwd?: string
   env?: HostEnvironment
-  suspendedRoutes?: AgentRouteHealth[]
-  nextHealthyProfile?: string | null
+  /**
+   * The eligibility step, which runs before the usage step: the candidates the
+   * project's execution rules are asked about. Candidates a rule refuses never
+   * reach the usage step; a refusal names the rule, never a quota.
+   */
+  eligibility?: {
+    candidates: EligibilityCandidate[]
+    check: EligibilityCheck
+  }
+  /**
+   * The usage step: candidates in order of preference (an explicit target has
+   * one), every profile on the machine for naming the accounts free now, and
+   * the readers the step may use. Without it no quota check is made.
+   */
+  usage?: {
+    candidates: UsageCandidate[]
+    profiles?: Record<string, LaunchProfileEntry>
+    deps: UsageStepDeps
+  }
   now?: number
   skipMcp?: boolean
+  /** Standalone availability check; launch callers continue through all checks. */
+  usageOnly?: boolean
   probes?: {
     probeVersion?: ProbeVersionFn
     probeMcp?: ProbeMcpFn
@@ -439,91 +477,126 @@ export interface RunPreflightOptions {
 export async function runPreflight(
   options: RunPreflightOptions
 ): Promise<PreflightResult> {
-  const profile = options.profile
-  // T3 profiles launch no local harness; T3 credentials are checked at launch.
-  if (profile.runtime === 't3') return { ok: true }
-  const profileName = options.profileName ?? profile.harness
+  let profile = options.profile
+  let profileName = options.profileName ?? profile.harness
   const cwd = options.cwd ?? process.cwd()
   const host = options.env ?? hostEnvironmentFromProcess()
   const now = options.now ?? Math.floor(Date.now() / 1000)
   const probes = options.probes ?? {}
+  const warnings: string[] = []
 
-  // 1. Workspace check
-  if (probes.checkWorkspace) {
-    const ws = probes.checkWorkspace(cwd)
-    if (!ws.exists) {
-      return {
-        ok: false,
-        code: 'workspace-missing',
-        message: `Working directory ${cwd} does not exist.`,
-        details: { cwd },
+  // 1. Workspace check; a T3 thread works in its own environment.
+  const workspaceFailure = (): PreflightResult | null => {
+    if (probes.checkWorkspace) {
+      const ws = probes.checkWorkspace(cwd)
+      if (!ws.exists) {
+        return {
+          ok: false,
+          code: 'workspace-missing',
+          message: `Working directory ${cwd} does not exist.`,
+          details: { cwd },
+        }
+      }
+      if (ws.hasPackageJson && !ws.hasNodeModules) {
+        return {
+          ok: false,
+          code: 'workspace-not-installed',
+          message: `${cwd} has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.`,
+          details: { cwd },
+        }
+      }
+    } else {
+      if (!existsSync(cwd)) {
+        return {
+          ok: false,
+          code: 'workspace-missing',
+          message: `Working directory ${cwd} does not exist.`,
+          details: { cwd },
+        }
+      }
+      const hasPackageJson = existsSync(join(cwd, 'package.json'))
+      const hasNodeModules = existsSync(join(cwd, 'node_modules'))
+      if (hasPackageJson && !hasNodeModules) {
+        return {
+          ok: false,
+          code: 'workspace-not-installed',
+          message: `${cwd} has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.`,
+          details: { cwd },
+        }
       }
     }
-    if (ws.hasPackageJson && !ws.hasNodeModules) {
-      return {
-        ok: false,
-        code: 'workspace-not-installed',
-        message: `${cwd} has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.`,
-        details: { cwd },
-      }
-    }
-  } else {
-    if (!existsSync(cwd)) {
-      return {
-        ok: false,
-        code: 'workspace-missing',
-        message: `Working directory ${cwd} does not exist.`,
-        details: { cwd },
-      }
-    }
-    const hasPackageJson = existsSync(join(cwd, 'package.json'))
-    const hasNodeModules = existsSync(join(cwd, 'node_modules'))
-    if (hasPackageJson && !hasNodeModules) {
-      return {
-        ok: false,
-        code: 'workspace-not-installed',
-        message: `${cwd} has a package.json but no node_modules. Run the project's install command there, or delegate again with install: true.`,
-        details: { cwd },
-      }
-    }
+    return null
+  }
+  if (profile.runtime !== 't3' && !options.usageOnly) {
+    const failure = workspaceFailure()
+    if (failure) return failure
   }
 
-  // 2. Route suspension check
-  if (options.suspendedRoutes && options.suspendedRoutes.length > 0) {
-    const { suspended, record } = isRouteSuspended(
-      profile.harness,
-      profile.account,
-      profile.model,
-      options.suspendedRoutes,
-      now
+  // 2. Eligibility: may this route work on this Brief at all?
+  let usageCandidates = options.usage?.candidates
+  if (options.eligibility) {
+    const eligibility = await runEligibilityStep(
+      options.eligibility.candidates,
+      options.eligibility.check
     )
-    if (suspended && record) {
-      const route = buildRouteHealthScopeKey({
-        harnessKey: profile.harness,
-        account: profile.account,
-        model: profile.model,
-      })
-      const resetTime =
-        record.resetAt !== null
-          ? new Date(record.resetAt * 1000).toISOString().replace('.000Z', 'Z')
-          : 'unknown'
-      const reasonText = record.reason ?? 'quota'
-      const nextProfile = options.nextHealthyProfile ?? 'none'
+    if (!eligibility.ok)
       return {
         ok: false,
-        code: 'route-suspended',
-        message: `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile}. Delegate without a target to use it, or wait for the reset.`,
-        details: {
-          route,
-          resetAt: record.resetAt,
-          reasonText,
-          nextProfile,
-        },
+        code: 'policy-refused',
+        message: eligibility.message,
+        details: eligibility.details,
       }
+    const allowed = new Set(eligibility.eligible.map((entry) => entry.name))
+    usageCandidates = usageCandidates?.filter((entry) => allowed.has(entry.name))
+    if (!allowed.has(profileName)) {
+      const next = usageCandidates?.[0] ?? eligibility.eligible[0]!
+      profile = next.profile
+      profileName = next.name
     }
   }
 
-  // 3. Access mode check
+  // 3. Usage: is there quota for this account and bucket now?
+  let chose: string | undefined
+  if (options.usage) {
+    const usage = await runUsageStep(
+      { candidates: usageCandidates ?? [], profiles: options.usage.profiles },
+      options.usage.deps
+    )
+    if (!usage.ok)
+      return {
+        ok: false,
+        code: usage.reason === 'auth' ? 'auth-required' : 'no-quota',
+        message: usage.message,
+        details: usage.details,
+      }
+    profile = usage.chosen.profile
+    profileName = usage.chosen.name
+    if (usage.chose) chose = usage.chose
+    if (usage.unverified)
+      warnings.push(
+        `quota for ${usage.chosen.profile.account ?? usage.chosen.profile.harness} could not be verified; launching anyway`
+      )
+  }
+  const withUsage = (result: PreflightResult): PreflightResult => ({
+    ...result,
+    ...(profileName !== (options.profileName ?? options.profile.harness)
+      ? { chosen: { name: profileName, profile } }
+      : {}),
+    ...(chose ? { chose } : {}),
+    ...(warnings.length
+      ? { warning: [result.warning, ...warnings].filter(Boolean).join(' ') }
+      : {}),
+  })
+  if (options.usageOnly) return withUsage({ ok: true })
+  // T3 profiles launch no local harness; T3 credentials are checked at launch.
+  if (profile.runtime === 't3') return withUsage({ ok: true })
+  if (options.profile.runtime === 't3') {
+    // The step moved a T3 request onto a local profile: its workspace matters now.
+    const failure = workspaceFailure()
+    if (failure) return failure
+  }
+
+  // 4. Access mode check
   const accessMode = profile.access ?? 'standard'
   if (accessMode === 'trusted') {
     if (profile.harness !== 'codex' && profile.harness !== 'claude') {
@@ -542,7 +615,7 @@ export async function runPreflight(
     }
   }
 
-  // 4. Harness availability check
+  // 5. Harness availability check
   const probeVersion = probes.probeVersion ?? probeHarnessVersion
   const harnessVersion = await probeVersion(profile.harness as HarnessId, host)
   if (harnessVersion === null) {
@@ -555,7 +628,9 @@ export async function runPreflight(
     }
   }
 
-  // 5. Auth check
+  // 6. Auth check
+  const signedOutMessage = () =>
+    `auth: ${profile.account ?? accountInstance(profile.harness, profile.env ?? {}, host.homeDir) ?? profileName} on ${options.machineLabel ?? hostname()} is signed out`
   if (profile.authCheck && profile.authCheck.length > 0) {
     if (probes.runAuthCheck) {
       const authResult = await probes.runAuthCheck(
@@ -567,7 +642,7 @@ export async function runPreflight(
         return {
           ok: false,
           code: 'auth-required',
-          message: `${profile.harness} is not logged in for profile ${profileName} (${detail}). Log it in, then delegate again.`,
+          message: signedOutMessage(),
           details: { profile: profileName, harness: profile.harness, detail },
         }
       }
@@ -631,14 +706,14 @@ export async function runPreflight(
         return {
           ok: false,
           code: 'auth-required',
-          message: `${profile.harness} is not logged in for profile ${profileName} (${detail}). Log it in, then delegate again.`,
+          message: signedOutMessage(),
           details: { profile: profileName, harness: profile.harness, detail },
         }
       }
     }
   }
 
-  // 6. Model validation check
+  // 7. Model validation check
   const availableModels = await resolveHarnessModels(
     profile.harness as HarnessId,
     profile.account,
@@ -665,7 +740,7 @@ export async function runPreflight(
     }
   }
 
-  // 7. MCP server availability check
+  // 8. MCP server availability check
   if (
     !options.skipMcp &&
     HARNESS_LAUNCH_PROFILES[profile.harness as HarnessId]?.mcp
@@ -686,7 +761,7 @@ export async function runPreflight(
     }
   }
 
-  return { ok: true }
+  return withUsage({ ok: true, harnessVersion })
 }
 
 /**

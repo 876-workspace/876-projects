@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -39,6 +40,19 @@ export async function resolveOrganizationId(
 ): Promise<string | null> {
   const row = await repository.retrieveById(tenantId)
   return row?.organizationId ?? null
+}
+
+/**
+ * Generates and stores a per-tenant opaque account reference salt on first use.
+ * Uses an atomic conditional update so concurrent machine enrollments share one salt.
+ */
+export async function ensureAccountRefSalt(tenantId: string): Promise<string> {
+  const candidate = randomBytes(32).toString('base64url')
+  return repository.ensureAccountRefSalt(
+    tenantId,
+    candidate,
+    toDbUnixSeconds(nowUnixSeconds())
+  )
 }
 
 export async function setPresetKey(

@@ -18,6 +18,7 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
+import { fleetSummary } from './fleet.js'
 import { delimitUntrusted } from './coordination-tools.js'
 import {
   withSessionActivity,
@@ -2619,7 +2620,10 @@ export async function handleRunContext(
     parsed.data.run
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(result.data.markdown, { context: result.data })
+  return toolSuccess(
+    `${result.data.markdown}\n${await fleetSummary(client, config.organizationId)}`,
+    { context: result.data }
+  )
 }
 
 export async function handleIssuePlansGet(
@@ -2718,7 +2722,7 @@ export async function handleDevelopmentPolicyGet(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `${result.data.projectId} [${result.data.trackingMode}] plan=${result.data.planPolicy}, nativeTaskSync=${result.data.nativeTaskSync}, reports=${result.data.reportPolicy}.`,
+    `${result.data.projectId} [${result.data.trackingMode}] plan=${result.data.planPolicy}, nativeTaskSync=${result.data.nativeTaskSync}, reports=${result.data.reportPolicy}, verificationReuse=${result.data.verificationReuse ?? 'allowed'}, executionRules=${result.data.executionRules.length}.`,
     { policy: result.data }
   )
 }
@@ -2807,7 +2811,7 @@ export async function handleDevelopmentPolicyUpdate(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `${result.data.projectId} development policy updated [${result.data.trackingMode}].`,
+    `${result.data.projectId} development policy updated [${result.data.trackingMode}] (verificationReuse=${result.data.verificationReuse ?? 'allowed'}, executionRules=${result.data.executionRules.length}).`,
     { policy: result.data }
   )
 }

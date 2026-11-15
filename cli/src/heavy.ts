@@ -1,0 +1,1160 @@
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { basename } from 'node:path'
+import { constants, hostname } from 'node:os'
+import type { Verification } from '@876/projects'
+import {
+  createDaemonClient,
+  DAEMON_ENDPOINTS,
+  daemonPaths,
+  DEFAULT_SCRIPT_JOB_CLASS,
+  isTerminalDaemonCommandStatus,
+  MAX_REMOTE_HEAVY_MAX_WAIT_MS,
+  submitHeavyJobSchema,
+  type DaemonClient,
+  type DaemonHttpApi,
+  type HeavyCheckResult,
+  type HeavyClass,
+  type HeavyHolder,
+  type HeavyJobDaemonCommand,
+  type RemoteHeavyJobClass,
+  type RemoteHeavyScript,
+  type HeavyVerifyResult,
+} from '@876/projects/agent-daemon'
+import type { FleetStatus } from '@876/projects'
+import { processStartTime, resolveAncestorEntry } from '@876/projects/agent-lineage'
+import type { HostEnvironment } from './env.js'
+import type { CliOutput } from './cli.js'
+import { resolveVerificationApi, type HeavyVerificationApi } from './daemon/api.js'
+import {
+  computeVerificationFingerprint,
+  type VerificationFingerprintResult,
+} from './daemon/fingerprint.js'
+import { machineConfig, machineId } from './daemon/machine.js'
+import { managedCommand, terminateGroup, settleManagedGroup } from './daemon/processes.js'
+import { isHolderAlive, readLocalHeavyCheck } from './daemon/proc-scan.js'
+import { OperationLease, resolveLockHttp } from './daemon/operation-lock.js'
+import {
+  HEAVY_KEY_PATTERN,
+  inspectLocalRepoCommit,
+  parseRemoteHeavyCommand,
+} from './daemon/remote-job.js'
+import { formatElapsedAge, formatHostBusyBlock } from './guard/busy.js'
+import { commandHeavyStats } from './heavy-stats.js'
+
+const CLASSES: HeavyClass[] = ['check', 'test', 'build', 'install', 'deploy', 'migrate']
+const REMOTE_CLASSES: RemoteHeavyJobClass[] = ['check', 'test', 'build']
+const MACHINE_TARGET_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:@/-]{0,159}$/
+const COMMIT_ARG_PATTERN = /^[0-9a-f]{7,64}$/i
+const WAIT_UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3600_000 }
+const HOLDER_POLL_MS = 100
+const REMOTE_POLL_MS = 1_000
+const REMOTE_POLL_GRACE_MS = 35 * 60_000
+const VERIFY_KINDS = [
+  'typecheck',
+  'lint',
+  'unit-test',
+  'integration-test',
+  'build',
+  'migration',
+  'runtime',
+  'ui',
+  'security',
+  'manual-review',
+] as const
+const VERIFY_LEVELS = ['worker', 'orchestrator', 'product'] as const
+export type VerifyKind = (typeof VERIFY_KINDS)[number]
+export type VerifyLevel = (typeof VERIFY_LEVELS)[number]
+export const MAX_VERIFY_OUTPUT_BYTES = 65_536
+const ANSI_ESCAPE_PATTERN = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))/g
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+export type VerifyOutputCapture = {
+  outputDigest: string
+  testCount: number | null
+  failureCount: number | null
+}
+
+/** Rolling tail buffer retaining at most the final 64 KB of combined output bytes. */
+export class TailByteBuffer {
+  private buffer = Buffer.alloc(0)
+
+  append(chunk: Buffer | string): void {
+    const next = typeof chunk === 'string' ? Buffer.from(chunk, 'utf8') : chunk
+    if (next.length === 0) return
+    if (next.length >= MAX_VERIFY_OUTPUT_BYTES) {
+      this.buffer = Buffer.from(next.subarray(next.length - MAX_VERIFY_OUTPUT_BYTES))
+      return
+    }
+    const combined = Buffer.concat([this.buffer, next])
+    this.buffer =
+      combined.length > MAX_VERIFY_OUTPUT_BYTES
+        ? Buffer.from(combined.subarray(combined.length - MAX_VERIFY_OUTPUT_BYTES))
+        : combined
+  }
+
+  toBuffer(): Buffer {
+    return this.buffer
+  }
+
+  digestHex(): string {
+    return createHash('sha256').update(this.buffer).digest('hex')
+  }
+}
+
+export function stripAnsi(text: string): string {
+  return text.replace(ANSI_ESCAPE_PATTERN, '')
+}
+
+/** Parse Vitest `Tests ... (N)` summary counts from ANSI-stripped output. */
+export function parseVitestCounts(rawText: string): {
+  testCount: number | null
+  failureCount: number | null
+} {
+  const clean = stripAnsi(rawText)
+  const lineRegex = /^\s*Tests\s+([^\r\n]+?\(\d+\))\s*$/gm
+  let lastLineBody: string | null = null
+  for (const match of clean.matchAll(lineRegex)) {
+    lastLineBody = match[1] ?? null
+  }
+  if (!lastLineBody) return { testCount: null, failureCount: null }
+
+  const totalMatch = /\((\d+)\)\s*$/.exec(lastLineBody)
+  if (!totalMatch) return { testCount: null, failureCount: null }
+  const testCount = Number(totalMatch[1])
+  const failedMatch = /\b(\d+)\s+failed\b/.exec(lastLineBody)
+  const failureCount = failedMatch ? Number(failedMatch[1]) : 0
+  return {
+    testCount: Number.isFinite(testCount) ? testCount : null,
+    failureCount: Number.isFinite(failureCount) ? failureCount : null,
+  }
+}
+
+export type ParsedHeavyArgs =
+  | {
+      mode: 'run'
+      jobClass: HeavyClass
+      key: string
+      maxWaitMs: number
+      lock?: string
+      verify?: {
+        name: string
+        kind: VerifyKind
+        level: VerifyLevel
+      }
+      command: string[]
+    }
+  | {
+      mode: 'remote'
+      machine: string
+      commit?: string
+      jobClass: RemoteHeavyJobClass
+      script: RemoteHeavyScript
+      workspaceFilter?: string
+      targets: string[]
+      key: string
+      maxWaitMs: number
+    }
+  | {
+      mode: 'check'
+      json: boolean
+      jobClass?: HeavyClass
+      key?: string
+    }
+  | {
+      mode: 'stats'
+      args: string[]
+    }
+
+function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check' }> {
+  if (args.includes('--')) throw new Error('heavy --check does not accept a command')
+  let json = false
+  let jobClass: HeavyClass | undefined
+  let key: string | undefined
+  let seenCheck = false
+  for (let index = 0; index < args.length; index++) {
+    const flag = args[index]!
+    if (flag === '--check') {
+      if (seenCheck) throw new Error('Duplicate --check option')
+      seenCheck = true
+      continue
+    }
+    if (flag === '--json') {
+      json = true
+      continue
+    }
+    if (flag === '--class' || flag === '--key') {
+      const value = args[index + 1]
+      if (!value || value.startsWith('--')) throw new Error(`Invalid heavy option: ${flag}`)
+      if (flag === '--class') {
+        if (jobClass !== undefined) throw new Error('Duplicate --class option')
+        if (!CLASSES.includes(value as HeavyClass))
+          throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
+        jobClass = value as HeavyClass
+      } else {
+        if (key !== undefined) throw new Error('Duplicate --key option')
+        if (!HEAVY_KEY_PATTERN.test(value)) throw new Error('Invalid heavy key')
+        key = value
+      }
+      index += 1
+      continue
+    }
+    throw new Error(`Invalid heavy option: ${flag}`)
+  }
+  return { mode: 'check', json, ...(jobClass ? { jobClass } : {}), ...(key ? { key } : {}) }
+}
+
+function inferVerifyJobClass(command: readonly string[]): HeavyClass {
+  const runsTestRunner = command.some((token) =>
+    /(?:^|[\\/])(vitest|jest|pytest)(?:\.[mc]?[jt]s)?$/i.test(token) ||
+    /\b(?:vitest|jest|pytest)\b/i.test(token)
+  )
+  return runsTestRunner ? 'test' : 'check'
+}
+
+function inferVerifyKind(
+  command: readonly string[],
+  verifyName: string,
+  jobClass: HeavyClass
+): VerifyKind {
+  const corpus = `${command.join(' ')} ${verifyName}`.toLowerCase()
+  if (/\b(?:integration[- ]?test|e2e)\b/.test(corpus)) return 'integration-test'
+  if (/\b(?:vitest|jest|pytest|unit[- ]?test)\b/.test(corpus) || jobClass === 'test') {
+    return 'unit-test'
+  }
+  if (/\b(?:tsc|typecheck|type-check|svelte-check|pyright|mypy)\b/.test(corpus)) {
+    return 'typecheck'
+  }
+  if (/\b(?:eslint|oxlint|biome|lint|prettier)\b/.test(corpus)) return 'lint'
+  if (/\bbuild\b/.test(corpus)) return 'build'
+  if (/\bmigrat/.test(corpus)) return 'migration'
+  return 'runtime'
+}
+
+export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
+  if (args[0] === 'stats') return { mode: 'stats', args: args.slice(1) }
+  if (args.includes('--check')) return parseCheckArgs(args)
+  const separator = args.indexOf('--')
+  if (separator < 0 || separator === args.length - 1) throw new Error('heavy requires -- command…')
+  const values = new Map<string, string>()
+  const allowedFlags = ['--class', '--key', '--max-wait', '--lock', '--on', '--commit', '--verify', '--kind', '--level']
+  for (let index = 0; index < separator; index += 2) {
+    const flag = args[index]!
+    const value = args[index + 1]
+    if (!allowedFlags.includes(flag) || !value || value.startsWith('--') || values.has(flag))
+      throw new Error(`Invalid heavy option: ${flag}`)
+    values.set(flag, value)
+  }
+  const command = args.slice(separator + 1)
+  const verifyName = values.get('--verify')
+  const rawKind = values.get('--kind')
+  const rawLevel = values.get('--level')
+  if ((rawKind !== undefined || rawLevel !== undefined) && !verifyName) {
+    throw new Error('--kind and --level require --verify <name>')
+  }
+  if (verifyName !== undefined && (!verifyName.trim() || verifyName.length > 200)) {
+    throw new Error('Invalid --verify name')
+  }
+  if (rawKind !== undefined && !(VERIFY_KINDS as readonly string[]).includes(rawKind)) {
+    throw new Error(`Invalid --kind: ${rawKind}`)
+  }
+  if (rawLevel !== undefined && !(VERIFY_LEVELS as readonly string[]).includes(rawLevel)) {
+    throw new Error(`Invalid --level: ${rawLevel}`)
+  }
+
+  const duration = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(values.get('--max-wait') ?? '20m')
+  const maxWaitMs = duration ? Number(duration[1]) * (WAIT_UNITS[duration[2]!] ?? 0) : 0
+  const targetMachine = values.get('--on')
+  const commit = values.get('--commit')
+
+  if (targetMachine !== undefined) {
+    if (!MACHINE_TARGET_PATTERN.test(targetMachine) || targetMachine.includes('..')) {
+      throw new Error('Invalid --on machine target')
+    }
+    if (values.has('--lock')) {
+      throw new Error('heavy --on cannot be combined with --lock')
+    }
+    if (verifyName !== undefined) {
+      throw new Error('heavy --on cannot be combined with --verify')
+    }
+    const requestedClass = values.get('--class') as HeavyClass | undefined
+    if (requestedClass !== undefined && !REMOTE_CLASSES.includes(requestedClass as RemoteHeavyJobClass)) {
+      throw new Error('heavy --on only supports check, test, or build classes')
+    }
+    if (commit !== undefined && !COMMIT_ARG_PATTERN.test(commit)) {
+      throw new Error('Invalid --commit SHA: expected 7-64 hex characters')
+    }
+    if (!Number.isFinite(maxWaitMs) || maxWaitMs < 1_000 || maxWaitMs > MAX_REMOTE_HEAVY_MAX_WAIT_MS) {
+      throw new Error('Invalid --max-wait for remote job (between 1s and 1h)')
+    }
+    const spec = parseRemoteHeavyCommand(command)
+    const jobClass = (requestedClass as RemoteHeavyJobClass | undefined) ?? DEFAULT_SCRIPT_JOB_CLASS[spec.script]
+    const key = values.get('--key') ?? `${basename(process.cwd())}:${jobClass}`
+    if (!HEAVY_KEY_PATTERN.test(key) || key.includes('..')) throw new Error('Invalid heavy key')
+    return {
+      mode: 'remote',
+      machine: targetMachine,
+      ...(commit ? { commit } : {}),
+      jobClass,
+      script: spec.script,
+      ...(spec.workspaceFilter ? { workspaceFilter: spec.workspaceFilter } : {}),
+      targets: spec.targets,
+      key,
+      maxWaitMs: Math.trunc(maxWaitMs),
+    }
+  }
+
+  if (commit !== undefined) throw new Error('heavy --commit requires --on <machine>')
+  const explicitClass = values.get('--class') as HeavyClass | undefined
+  if (explicitClass !== undefined && !CLASSES.includes(explicitClass)) {
+    throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
+  }
+  if (explicitClass === undefined && !verifyName) {
+    throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
+  }
+  const jobClass = explicitClass ?? inferVerifyJobClass(command)
+  if (!Number.isFinite(maxWaitMs) || maxWaitMs <= 0 || maxWaitMs > 86400000) throw new Error('Invalid --max-wait (maximum 24h)')
+  const key = values.get('--key') ?? `${basename(process.cwd())}:${jobClass}`
+  if (!HEAVY_KEY_PATTERN.test(key)) throw new Error('Invalid heavy key')
+  const lock = values.get('--lock')
+  if (lock !== undefined && (!lock.trim() || lock.length > 200)) throw new Error('Invalid lock scope')
+  if ((jobClass === 'deploy' || jobClass === 'migrate') && !lock) throw new Error('deploy and migrate require --lock <scope>')
+
+  const verify = verifyName
+    ? {
+        name: verifyName.trim(),
+        kind: (rawKind as VerifyKind | undefined) ?? inferVerifyKind(command, verifyName, jobClass),
+        level: (rawLevel as VerifyLevel | undefined) ?? 'worker',
+      }
+    : undefined
+
+  return { mode: 'run', jobClass, key, maxWaitMs, lock, ...(verify ? { verify } : {}), command }
+}
+
+/** Execute with inherited terminal streams (or live-forwarded tail capture for --verify), argument boundaries and exit status. */
+export async function runHeavyCommand(command: string[], options: {
+  lease?: OperationLease
+  verify?: () => Promise<boolean>
+  out: CliOutput
+  captureOutput?: boolean
+  stdoutStream?: Pick<NodeJS.WriteStream, 'write'>
+  stderrStream?: Pick<NodeJS.WriteStream, 'write'>
+  onOutputCapture?: (capture: VerifyOutputCapture) => void
+}) {
+  const [file, ...args] = managedCommand(command)
+  const capturing = Boolean(options.captureOutput)
+  const child = spawn(file!, args, {
+    stdio: capturing ? ['inherit', 'pipe', 'pipe'] : 'inherit',
+    detached: process.platform !== 'win32',
+    env: {
+      ...process.env,
+      EIGHT76_HEAVY_ACTIVE: '1',
+      ...(options.lease ? { PROJECTS_OPERATION_FENCING_TOKEN: options.lease.fencingToken } : {}),
+    },
+  })
+  const tailBuffer = capturing ? new TailByteBuffer() : null
+  if (capturing && tailBuffer) {
+    const stdoutTarget = options.stdoutStream ?? process.stdout
+    const stderrTarget = options.stderrStream ?? process.stderr
+    child.stdout?.on('data', (chunk: Buffer) => {
+      tailBuffer.append(chunk)
+      stdoutTarget.write(chunk)
+    })
+    child.stderr?.on('data', (chunk: Buffer) => {
+      tailBuffer.append(chunk)
+      stderrTarget.write(chunk)
+    })
+  }
+  let lost = false
+  let checking = false
+  let finished = false
+  let interrupted: number | undefined
+  let cancelTermination: (() => void) | undefined
+  const stop = () => { if (child.pid && !cancelTermination) cancelTermination = terminateGroup(child.pid) }
+  const onLost = () => { if (lost || finished) return; lost = true; options.out.log('Operation lease or daemon connection lost; stopping command.'); stop() }
+  const interrupt = () => { interrupted = 130; stop() }
+  const terminate = () => { interrupted = 143; stop() }
+  process.on('SIGINT', interrupt)
+  process.on('SIGTERM', terminate)
+  options.lease?.start(onLost)
+  const timer = options.verify ? setInterval(() => {
+    if (checking) return
+    checking = true
+    void options.verify!().then((ok) => { if (!ok) onLost() }, onLost).finally(() => { checking = false })
+  }, 1000) : undefined
+  let exitCode = 1
+  try {
+    exitCode = await new Promise<number>((resolve) => {
+      child.once('error', (error) => { options.out.log(`Could not start heavy command: ${error.message}`); resolve(127) })
+      child.once(capturing ? 'close' : 'exit', (code, signal) => {
+        const signalNumber = signal ? constants.signals[signal] : undefined
+        resolve(code ?? (signalNumber ? 128 + signalNumber : 1))
+      })
+    })
+  } finally {
+    clearInterval(timer)
+    cancelTermination?.()
+    if (child.pid) await settleManagedGroup(child.pid)
+    finished = true
+    process.off('SIGINT', interrupt)
+    process.off('SIGTERM', terminate)
+    if (capturing && tailBuffer) {
+      const counts = parseVitestCounts(tailBuffer.toBuffer().toString('utf8'))
+      options.onOutputCapture?.({
+        outputDigest: tailBuffer.digestHex(),
+        testCount: counts.testCount,
+        failureCount: counts.failureCount,
+      })
+    }
+  }
+  return lost ? 75 : interrupted ?? exitCode
+}
+
+export function formatHeavyCheck(result: HeavyCheckResult, now = Date.now()): string {
+  const activeCount = result.admitted.length + result.observed.length
+  const headroomMb = Math.max(0, Math.floor(result.memAvailableMb - result.reserveMb))
+  const lines = [
+    result.busy
+      ? `busy (${result.machine}): ${result.busyReason ?? 'host capacity limit'}`
+      : `free (${result.machine}): ${Math.max(0, result.concurrencyCap - activeCount)} slot(s) available`,
+    `capacity: ${activeCount}/${result.concurrencyCap} heavy, ${headroomMb} MB headroom (${Math.round(result.memAvailableMb)} MB available, ${result.reserveMb} MB reserve), PSI ${result.memoryPressure}%`,
+  ]
+  for (const holder of result.holders) {
+    const gb = (Math.max(0, holder.rssMb) / 1024).toFixed(1)
+    const age = formatElapsedAge(Math.max(0, now - holder.startedAt))
+    const pidPart = holder.pid > 0 ? `pid ${holder.pid}` : 'pid unknown'
+    lines.push(
+      `holder: ${holder.key} (${holder.provenance}, ${pidPart}, ${gb} GB, ${age}, ${holder.who})`
+    )
+  }
+  for (const waiter of result.queued) {
+    const age = formatElapsedAge(waiter.waitedMs)
+    lines.push(
+      `queued #${waiter.position}: ${waiter.key} (${waiter.jobClass}, ${age}, ${waiter.who}${waiter.behindKey ? `, behind ${waiter.behindKey}` : ''})`
+    )
+  }
+  if (result.retryAfterSec !== undefined) {
+    lines.push(`retry-after: ${result.retryAfterSec}s`)
+  }
+  return lines.join('\n')
+}
+
+export type HeavyDependencies = {
+  client?: DaemonClient
+  run?: typeof runHeavyCommand
+  stderr?: (line: string) => void
+  stdoutStream?: Pick<NodeJS.WriteStream, 'write'>
+  stderrStream?: Pick<NodeJS.WriteStream, 'write'>
+  localCheck?: typeof readLocalHeavyCheck
+  stats?: typeof commandHeavyStats
+  holderAlive?: (pid: number, startTime: string) => Promise<boolean>
+  http?: DaemonHttpApi
+  cwd?: string
+  inspectRepo?: typeof inspectLocalRepoCommit
+  pollIntervalMs?: number
+  computeFingerprint?: typeof computeVerificationFingerprint
+  verificationApi?: HeavyVerificationApi
+  machineId?: (homeDir: string) => Promise<string>
+}
+
+type VerifyTarget = {
+  api: HeavyVerificationApi
+  runId: string
+  machineId: string | null
+  executionId: string
+}
+
+function buildVerifySummary(exitCode: number, capture?: VerifyOutputCapture): string {
+  if (capture?.testCount !== null && capture?.testCount !== undefined) {
+    const failed = capture.failureCount ?? 0
+    return failed > 0 ? `${failed} of ${capture.testCount} failed` : `${capture.testCount} passed`
+  }
+  return exitCode === 0 ? 'passed' : `exited with code ${exitCode}`
+}
+
+async function resolveVerifyTarget(
+  env: HostEnvironment,
+  verifyExecId: string | undefined,
+  dependencies: HeavyDependencies
+): Promise<VerifyTarget | null> {
+  if (!verifyExecId) return null
+  try {
+    const api = dependencies.verificationApi ?? (await resolveVerificationApi(env.homeDir))
+    if (!api) return null
+    const [runId, resolvedMachineId] = await Promise.all([
+      api.resolveRunId(verifyExecId),
+      (dependencies.machineId ?? machineId)(env.homeDir).catch(() => null),
+    ])
+    if (!runId) return null
+    return { api, runId, machineId: resolvedMachineId, executionId: verifyExecId }
+  } catch {
+    return null
+  }
+}
+
+function toUnixSeconds(ms: number): number {
+  return Math.floor(ms / 1000)
+}
+
+async function createCouldNotRunVerification(params: {
+  verify: NonNullable<Extract<ParsedHeavyArgs, { mode: 'run' }>['verify']>
+  command: string[]
+  verifyTarget: VerifyTarget | null
+  fpResult?: VerificationFingerprintResult
+  startedAtMs: number
+  reason: string
+}): Promise<{ verificationId?: string; verifyResult: HeavyVerifyResult }> {
+  const finishedAtMs = Date.now()
+  const durationMs = Math.max(0, finishedAtMs - params.startedAtMs)
+  const startedAt = toUnixSeconds(params.startedAtMs)
+  const finishedAt = toUnixSeconds(finishedAtMs)
+  const summary = `Could not run (${params.reason})`
+  let verificationId: string | undefined
+  if (params.verifyTarget) {
+    const created = await params.verifyTarget.api
+      .createVerification(params.verifyTarget.runId, {
+        name: params.verify.name,
+        kind: params.verify.kind,
+        level: params.verify.level,
+        command: params.command.join(' '),
+        executionId: params.verifyTarget.executionId,
+        status: 'could-not-run',
+        summary,
+        fingerprint: params.fpResult?.fingerprint ?? null,
+        machineId: params.verifyTarget.machineId,
+        exitCode: 75,
+        startedAt,
+        finishedAt,
+        durationMs,
+        toolchain: params.fpResult?.toolchain ?? null,
+      })
+      .catch(() => null)
+    verificationId = created?.id ?? undefined
+  }
+  return {
+    verificationId,
+    verifyResult: {
+      exitCode: 75,
+      durationMs,
+      testCount: null,
+      failureCount: null,
+      outputDigest: null,
+      verificationId: verificationId ?? null,
+      status: 'could-not-run',
+      summary,
+      startedAt,
+      finishedAt,
+    },
+  }
+}
+
+async function executeCheckedCommand(params: {
+  run: typeof runHeavyCommand
+  parsed: Extract<ParsedHeavyArgs, { mode: 'run' }>
+  out: CliOutput
+  lease?: OperationLease
+  verifyAdmission?: () => Promise<boolean>
+  dependencies: HeavyDependencies
+  fpResult?: VerificationFingerprintResult
+  verifyTarget: VerifyTarget | null
+  onStarted?: (verificationId: string | undefined) => Promise<boolean>
+}): Promise<{ exitCode: number; verifyResult?: HeavyVerifyResult; abortedBeforeRun?: boolean }> {
+  if (!params.parsed.verify) {
+    if (params.onStarted && !(await params.onStarted(undefined))) {
+      return { exitCode: 75, abortedBeforeRun: true }
+    }
+    const exitCode = await params.run(params.parsed.command, {
+      out: params.out,
+      lease: params.lease,
+      verify: params.verifyAdmission,
+    })
+    return { exitCode }
+  }
+
+  const startedAtMs = Date.now()
+  const startedAt = toUnixSeconds(startedAtMs)
+  let verificationId: string | undefined
+  if (params.verifyTarget) {
+    const created = await params.verifyTarget.api
+      .createVerification(params.verifyTarget.runId, {
+        name: params.parsed.verify.name,
+        kind: params.parsed.verify.kind,
+        level: params.parsed.verify.level,
+        command: params.parsed.command.join(' '),
+        executionId: params.verifyTarget.executionId,
+        status: 'running',
+        fingerprint: params.fpResult?.fingerprint ?? null,
+        machineId: params.verifyTarget.machineId,
+        startedAt,
+        toolchain: params.fpResult?.toolchain ?? null,
+      })
+      .catch(() => null)
+    verificationId = created?.id ?? undefined
+  }
+
+  if (params.onStarted && !(await params.onStarted(verificationId))) {
+    const finishedAtMs = Date.now()
+    const finishedAt = toUnixSeconds(finishedAtMs)
+    const durationMs = Math.max(0, finishedAtMs - startedAtMs)
+    const summary = 'Could not run (host busy: admission was withdrawn)'
+    if (params.verifyTarget && verificationId) {
+      await params.verifyTarget.api
+        .updateVerification(verificationId, {
+          status: 'could-not-run',
+          exitCode: 75,
+          finishedAt,
+          durationMs,
+          summary,
+        })
+        .catch(() => false)
+    }
+    return {
+      exitCode: 75,
+      abortedBeforeRun: true,
+      verifyResult: {
+        exitCode: 75,
+        durationMs,
+        testCount: null,
+        failureCount: null,
+        outputDigest: null,
+        verificationId: verificationId ?? null,
+        status: 'could-not-run',
+        summary,
+        startedAt,
+        finishedAt,
+      },
+    }
+  }
+
+  let capture: VerifyOutputCapture | undefined
+  const exitCode = await params.run(params.parsed.command, {
+    out: params.out,
+    lease: params.lease,
+    verify: params.verifyAdmission,
+    captureOutput: true,
+    stdoutStream: params.dependencies.stdoutStream,
+    stderrStream: params.dependencies.stderrStream,
+    onOutputCapture: (cap) => {
+      capture = cap
+    },
+  })
+
+  const finishedAtMs = Date.now()
+  const finishedAt = toUnixSeconds(finishedAtMs)
+  const durationMs = Math.max(0, finishedAtMs - startedAtMs)
+  const status: 'passed' | 'failed' = exitCode === 0 ? 'passed' : 'failed'
+  const summary = buildVerifySummary(exitCode, capture)
+  const verifyResult: HeavyVerifyResult = {
+    exitCode,
+    durationMs,
+    testCount: capture?.testCount ?? null,
+    failureCount: capture?.failureCount ?? null,
+    outputDigest: capture?.outputDigest ?? null,
+    verificationId: verificationId ?? null,
+    status,
+    summary,
+    startedAt,
+    finishedAt,
+  }
+
+  if (params.verifyTarget && verificationId) {
+    await params.verifyTarget.api
+      .updateVerification(verificationId, {
+        status,
+        exitCode,
+        durationMs,
+        startedAt,
+        finishedAt,
+        verifiedAt: finishedAt,
+        testCount: verifyResult.testCount,
+        failureCount: verifyResult.failureCount,
+        outputDigest: verifyResult.outputDigest,
+        summary,
+      })
+      .catch(() => false)
+  }
+
+  return { exitCode, verifyResult }
+}
+
+async function commandHeavyCheck(
+  env: HostEnvironment,
+  out: CliOutput,
+  parsed: Extract<ParsedHeavyArgs, { mode: 'check' }>,
+  dependencies: HeavyDependencies
+): Promise<number> {
+  const client =
+    dependencies.client ??
+    createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
+  let result: HeavyCheckResult
+  try {
+    if (process.env.PROJECTS_DAEMON === 'off' && !dependencies.client) {
+      throw new Error('disabled')
+    }
+    await client.call('ping', {})
+    result = await client.call('heavy.check', {
+      ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
+      ...(parsed.key ? { key: parsed.key } : {}),
+    })
+  } catch {
+    const localCheck = dependencies.localCheck ?? readLocalHeavyCheck
+    result = await localCheck({
+      homeDir: env.homeDir,
+      ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
+      ...(parsed.key ? { key: parsed.key } : {}),
+    })
+  }
+  out.log(parsed.json ? JSON.stringify(result, null, 2) : formatHeavyCheck(result))
+  return result.busy ? 75 : 0
+}
+
+async function waitForHeavyStep(
+  stepMs: number,
+  holder: HeavyHolder | undefined,
+  holderAlive: (pid: number, startTime: string) => Promise<boolean>
+) {
+  if (!holder || holder.pid <= 0 || !holder.startTime || process.platform !== 'linux') {
+    await sleep(stepMs)
+    return
+  }
+  let remaining = stepMs
+  while (remaining > 0) {
+    const slice = Math.min(HOLDER_POLL_MS, remaining)
+    await sleep(slice)
+    remaining -= slice
+    if (!(await holderAlive(holder.pid, holder.startTime).catch(() => true))) {
+      return
+    }
+  }
+}
+
+async function resolveTargetMachine(
+  http: DaemonHttpApi,
+  target: string,
+  out: CliOutput
+): Promise<{ ok: true; machineId: string } | { ok: false; code: number }> {
+  const fleet = await http.get<FleetStatus>(
+    `/delivery/fleet?machine=${encodeURIComponent(target)}`,
+    AbortSignal.timeout(15_000)
+  )
+  if (fleet.error || !fleet.data) {
+    out.log(fleet.error?.message ?? 'Unable to query fleet machines.')
+    return { ok: false, code: fleet.error?.code === 'network/offline' ? 75 : 1 }
+  }
+  const exactId = fleet.data.machines.find((machine) => machine.id === target)
+  const labelMatches = exactId
+    ? [exactId]
+    : fleet.data.machines.filter((machine) => machine.label === target)
+  if (labelMatches.length === 0) {
+    out.log(`Unknown target machine: ${target}`)
+    return { ok: false, code: 1 }
+  }
+  if (labelMatches.length > 1) {
+    out.log(`Ambiguous machine label "${target}". Pass an exact machine ID.`)
+    return { ok: false, code: 1 }
+  }
+  const machine = labelMatches[0]!
+  if (!machine.online) {
+    out.log(`Target machine ${machine.label} (${machine.id}) is offline.`)
+    return { ok: false, code: 75 }
+  }
+  if (machine.draining) {
+    out.log(`Target machine ${machine.label} (${machine.id}) is draining.`)
+    return { ok: false, code: 75 }
+  }
+  return { ok: true, machineId: machine.id }
+}
+
+async function commandHeavyRemote(
+  env: HostEnvironment,
+  out: CliOutput,
+  parsed: Extract<ParsedHeavyArgs, { mode: 'remote' }>,
+  dependencies: HeavyDependencies
+): Promise<number> {
+  let repo: Awaited<ReturnType<typeof inspectLocalRepoCommit>>
+  try {
+    repo = await (dependencies.inspectRepo ?? inspectLocalRepoCommit)(
+      dependencies.cwd ?? process.cwd(),
+      parsed.commit
+    )
+  } catch (error) {
+    out.log(error instanceof Error ? error.message : String(error))
+    return 1
+  }
+
+  const http = dependencies.http ?? (await resolveLockHttp(env.homeDir))
+  if (!http) {
+    out.log('Remote heavy jobs require Projects credentials.')
+    return 1
+  }
+
+  const resolved = await resolveTargetMachine(http, parsed.machine, out)
+  if (!resolved.ok) return resolved.code
+
+  const executionId =
+    process.env.PROJECTS_EXECUTION_ID ??
+    (await resolveAncestorEntry(env.homeDir))?.executionId ??
+    undefined
+
+  let submitBody: ReturnType<typeof submitHeavyJobSchema.parse>
+  try {
+    submitBody = submitHeavyJobSchema.parse({
+      kind: 'heavy_job',
+      machine: resolved.machineId,
+      repositoryUrl: repo.repositoryUrl,
+      commitSha: repo.commitSha,
+      script: parsed.script,
+      jobClass: parsed.jobClass,
+      ...(parsed.workspaceFilter ? { workspaceFilter: parsed.workspaceFilter } : {}),
+      ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}),
+      key: parsed.key,
+      maxWaitMs: parsed.maxWaitMs,
+      ...(executionId ? { requestedByExecutionId: executionId } : {}),
+    })
+  } catch (error) {
+    out.log(error instanceof Error ? error.message : String(error))
+    return 1
+  }
+
+  const submitted = await http.post<HeavyJobDaemonCommand>(
+    DAEMON_ENDPOINTS.submitCommand(),
+    submitBody,
+    AbortSignal.timeout(15_000)
+  )
+  if (submitted.error || !submitted.data) {
+    const code = submitted.error?.code ?? ''
+    out.log(submitted.error?.message ?? 'Failed to submit remote heavy job.')
+    return /busy|offline|draining/i.test(code) ? 75 : 1
+  }
+
+  let current = submitted.data
+  out.log(
+    `Submitted ${parsed.key} to ${current.machineLabel ?? current.machineId} (${current.id}) at ${repo.commitSha.slice(0, 12)}`
+  )
+
+  const pollIntervalMs = Math.max(10, dependencies.pollIntervalMs ?? REMOTE_POLL_MS)
+  const deadline = Date.now() + parsed.maxWaitMs + REMOTE_POLL_GRACE_MS
+  let lastStatus = current.status
+  let pollErrors = 0
+  let interrupted: number | undefined
+  const onSigInt = () => { interrupted = 130 }
+  const onSigTerm = () => { interrupted = 143 }
+  process.on('SIGINT', onSigInt)
+  process.on('SIGTERM', onSigTerm)
+
+  try {
+    while (!isTerminalDaemonCommandStatus(current.status)) {
+      if (interrupted !== undefined) {
+        out.log(`Stopped waiting for remote job ${current.id}.`)
+        return interrupted
+      }
+      if (Date.now() >= deadline) {
+        out.log(`Timed out waiting for remote job ${current.id}.`)
+        return 75
+      }
+      await sleep(Math.min(pollIntervalMs, Math.max(1, deadline - Date.now())))
+      if (interrupted !== undefined) {
+        out.log(`Stopped waiting for remote job ${current.id}.`)
+        return interrupted
+      }
+      const next = await http.get<HeavyJobDaemonCommand>(
+        DAEMON_ENDPOINTS.command(current.id),
+        AbortSignal.timeout(15_000)
+      )
+      if (next.error || !next.data) {
+        pollErrors += 1
+        const code = next.error?.code ?? ''
+        const transient = /network\/|timeout|unavailable|rate/i.test(code)
+        if (!transient || pollErrors >= 3) {
+          out.log(next.error?.message ?? `Lost status for remote job ${current.id}.`)
+          return transient ? 75 : 1
+        }
+        continue
+      }
+      pollErrors = 0
+      current = next.data
+      if (current.status !== lastStatus && !isTerminalDaemonCommandStatus(current.status)) {
+        lastStatus = current.status
+        out.log(`Remote job ${current.id}: ${current.status}`)
+      }
+    }
+  } finally {
+    process.off('SIGINT', onSigInt)
+    process.off('SIGTERM', onSigTerm)
+  }
+
+  const tail = current.result?.outputTail?.trimEnd()
+  if (tail) out.log(tail)
+
+  if (current.status === 'busy' || current.result?.busy) {
+    out.log(
+      current.result?.error ??
+        `Target machine ${current.machineLabel ?? current.machineId} is busy.`
+    )
+    return current.result?.exitCode ?? 75
+  }
+  if (current.status === 'expired') {
+    out.log(
+      current.result?.error ??
+        `Remote job ${current.id} expired waiting for target machine.`
+    )
+    return 75
+  }
+  if (current.status === 'succeeded') {
+    out.log(`Remote job ${current.id} succeeded (exit 0)`)
+    return current.result?.exitCode ?? 0
+  }
+  if (current.result?.error) out.log(current.result.error)
+  if (current.status === 'cancelled') {
+    out.log(`Remote job ${current.id} cancelled`)
+    return current.result?.exitCode ?? 130
+  }
+  const code = current.result?.exitCode ?? 1
+  out.log(`Remote job ${current.id} failed (exit ${code})`)
+  return code
+}
+
+export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: string[], dependencies: HeavyDependencies = {}): Promise<number> {
+  let parsed: ParsedHeavyArgs
+  try { parsed = parseHeavyArgs(args) }
+  catch (error) { out.log((error as Error).message); return 1 }
+  if (parsed.mode === 'stats') {
+    return (dependencies.stats ?? commandHeavyStats)(env, out, parsed.args)
+  }
+  if (parsed.mode === 'check') {
+    return commandHeavyCheck(env, out, parsed, dependencies)
+  }
+  if (parsed.mode === 'remote') {
+    return commandHeavyRemote(env, out, parsed, dependencies)
+  }
+  const run = dependencies.run ?? runHeavyCommand
+  const stderr = dependencies.stderr ?? console.error
+  const holderAlive = dependencies.holderAlive ?? ((pid, startTime) => isHolderAlive(pid, startTime))
+  const client = dependencies.client ?? createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
+  const exclusive = !!parsed.lock
+  const cwd = dependencies.cwd ?? process.cwd()
+  const verifyExecId = process.env.PROJECTS_EXECUTION_ID?.trim() || undefined
+
+  let fpResult: VerificationFingerprintResult | undefined
+  if (parsed.verify) {
+    try {
+      fpResult = await (dependencies.computeFingerprint ?? computeVerificationFingerprint)({
+        command: parsed.command,
+        cwd,
+      })
+    } catch (error) {
+      out.log(`Warning: verification fingerprint unavailable (${error instanceof Error ? error.message : String(error)}); running without sharing.`)
+    }
+  }
+
+  const verifyTarget = parsed.verify
+    ? await resolveVerifyTarget(env, verifyExecId, dependencies)
+    : null
+
+  try {
+    if (process.env.PROJECTS_DAEMON === 'off' && !dependencies.client) throw new Error('disabled')
+    await client.call('ping', {})
+  } catch {
+    if (exclusive) { out.log('Daemon unavailable; exclusive work requires the daemon and an operation lock.'); return 75 }
+    out.log('Warning: daemon unavailable; running heavy command directly.')
+    const executed = await executeCheckedCommand({
+      run,
+      parsed,
+      out,
+      dependencies,
+      fpResult,
+      verifyTarget,
+    })
+    return executed.exitCode
+  }
+  const ownerStartTime = await processStartTime(process.pid)
+  if (!ownerStartTime) { out.log('Cannot identify the heavy client process.'); return 75 }
+  const executionId = verifyExecId ?? (await resolveAncestorEntry(env.homeDir))?.executionId ?? undefined
+  let id: string | undefined
+  let admitted = false
+  let settledShared = false
+  let verifyResult: HeavyVerifyResult | undefined
+  let lease: OperationLease | undefined
+  const waitStartedAt = Date.now()
+
+  const emitBusyBlock = async (status: {
+    machine?: string
+    holder?: HeavyHolder
+    retryAfterSec?: number
+    reason?: string
+  }) => {
+    const machine =
+      status.machine ??
+      (await machineConfig(env.homeDir)
+        .then((cfg) => cfg.label)
+        .catch(() => hostname()))
+    const holder = status.holder
+      ? {
+          command: status.holder.command || status.holder.key,
+          pid: status.holder.pid > 0 ? status.holder.pid : null,
+          rssMb: status.holder.rssMb,
+          elapsedMs: Math.max(0, Date.now() - status.holder.startedAt),
+          who: status.holder.who,
+        }
+      : null
+    stderr(
+      formatHostBusyBlock({
+        machine,
+        jobClass: parsed.jobClass,
+        key: parsed.key,
+        waitedMs: Math.max(0, Date.now() - waitStartedAt),
+        retryAfterSec: status.retryAfterSec,
+        holder,
+        reason: status.reason,
+      })
+    )
+  }
+
+  try {
+    let status = await client.call('heavy.enqueue', {
+      jobClass: parsed.jobClass,
+      key: parsed.key,
+      maxWaitMs: parsed.maxWaitMs,
+      ownerPid: process.pid,
+      ownerStartTime,
+      executionId,
+      provenance: 'queued',
+      command: parsed.command.join(' '),
+      ...(fpResult ? { fingerprint: fpResult.fingerprint } : {}),
+      ...(parsed.verify
+        ? {
+            verify: {
+              name: parsed.verify.name,
+              kind: parsed.verify.kind,
+              level: parsed.verify.level,
+              cwd: fpResult?.relCwd ?? '.',
+            },
+          }
+        : {}),
+    }, 15_000)
+    id = status.id
+    if (status.state === 'queued') {
+      if (status.shared) {
+        out.log(
+          `Sharing in-flight verification ${parsed.verify?.name ?? parsed.key}${status.verificationId ? ` (${status.verificationId})` : ''}`
+        )
+      } else {
+        out.log(`Queued ${parsed.key}: ${status.reason}`)
+      }
+    }
+    const deadline = waitStartedAt + parsed.maxWaitMs
+    while (status.state === 'queued' && Date.now() < deadline) {
+      await waitForHeavyStep(
+        Math.min(status.shared ? 200 : 1000, Math.max(1, deadline - Date.now())),
+        status.holder,
+        holderAlive
+      )
+      status = await client.call('heavy.status', { id })
+    }
+
+    if (
+      status.shared &&
+      (status.state === 'completed' || status.state === 'expired' || status.state === 'failed')
+    ) {
+      settledShared = true
+      const verifId = status.verifyResult?.verificationId ?? status.verificationId
+      if (status.state === 'completed') {
+        const exitCode = status.verifyResult?.exitCode ?? 0
+        out.log(
+          `Shared verification ${parsed.verify?.name ?? parsed.key}${verifId ? ` (${verifId})` : ''}: ${status.verifyResult?.status ?? 'completed'} (exit ${exitCode})`
+        )
+        return exitCode
+      }
+      if (status.state === 'expired') {
+        if (verifId) {
+          out.log(
+            `Shared verification ${parsed.verify?.name ?? parsed.key} (${verifId}): could not run`
+          )
+        }
+        await emitBusyBlock(status)
+        return status.verifyResult?.exitCode ?? 75
+      }
+      const exitCode = status.verifyResult?.exitCode ?? 75
+      out.log(
+        `Shared verification ${parsed.verify?.name ?? parsed.key}${verifId ? ` (${verifId})` : ''}: ${status.reason ?? 'failed'}`
+      )
+      return exitCode
+    }
+
+    if (status.state !== 'admitted') {
+      await emitBusyBlock(status)
+      if (parsed.verify && !status.shared) {
+        const busyReason = status.reason ?? 'host busy'
+        const detail = status.holder
+          ? `${busyReason}; held by ${status.holder.command || status.holder.key}`
+          : busyReason
+        const recorded = await createCouldNotRunVerification({
+          verify: parsed.verify,
+          command: parsed.command,
+          verifyTarget,
+          fpResult,
+          startedAtMs: waitStartedAt,
+          reason: detail,
+        })
+        verifyResult = recorded.verifyResult
+      }
+      return 75
+    }
+    admitted = true
+    out.log(`Admitted ${parsed.key}`)
+    if (parsed.lock) {
+      if (!executionId) { out.log('An operation lock requires a current Execution.'); return 75 }
+      const http = await resolveLockHttp(env.homeDir)
+      if (!http) { out.log('Operation lock unavailable: no Projects credentials.'); return 75 }
+      const acquired = await OperationLease.acquire(http, { scope: parsed.lock, holderExecutionId: executionId,
+        machineId: await machineId(env.homeDir), ttlSeconds: 90 })
+      if (acquired.error) { out.log(`Operation lock refused: ${acquired.error.code}`); return 75 }
+      lease = acquired.data!
+    }
+    // The owner is the command wrapper; descendants inherit its OOM score.
+    const executed = await executeCheckedCommand({
+      run,
+      parsed,
+      out,
+      lease,
+      verifyAdmission: async () => (await client.call('heavy.status', { id: id! })).state === 'admitted',
+      dependencies,
+      fpResult,
+      verifyTarget,
+      onStarted: async (verificationId) => {
+        const started = await client.call('heavy.started', {
+          id: id!,
+          pid: process.pid,
+          startTime: ownerStartTime,
+          ...(verificationId ? { verificationId } : {}),
+        })
+        if (!started.accepted) {
+          out.log('host busy: admission was withdrawn')
+          return false
+        }
+        return true
+      },
+    })
+    verifyResult = executed.verifyResult
+    if (executed.abortedBeforeRun) admitted = false
+    return executed.exitCode
+  } catch (error) {
+    out.log(`Heavy work stopped: ${error instanceof Error ? error.message : String(error)}`)
+    return 75
+  } finally {
+    if (lease) {
+      const released = await lease.release().then((result) => !result.error, () => false)
+      if (!released) out.log('Operation lock release failed; it will expire.')
+    }
+    if (id && !settledShared) {
+      await client
+        .call(
+          'heavy.finish',
+          admitted
+            ? { id, ...(verifyResult ? { verifyResult } : {}) }
+            : { id, expired: true, ...(verifyResult ? { verifyResult } : {}) }
+        )
+        .catch(() => undefined)
+    }
+  }
+}

@@ -7,10 +7,94 @@ import {
 } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './delivery.controller.js'
+import * as accounts from './delivery.accounts-controller.js'
+import * as planCatalog from './delivery.plan-catalog-controller.js'
+import * as machines from './delivery.machine-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
+import { createOperationLocksRouter } from './delivery.locks-routes.js'
+import { createDaemonCommandsRouter } from './delivery.commands-routes.js'
 
 export function createDeliveryRouter(): Router {
   const router = Router({ mergeParams: true })
+  const machineOperator = [requireInternalKey, requireModules('delivery')]
+  router.post('/delivery/machines/enroll', machineOperator, machines.enroll)
+  router.post('/delivery/machines/:machineId/heartbeat', machines.heartbeat)
+  router.post(
+    '/delivery/machines/:machineId/drain',
+    machineOperator,
+    machines.drain
+  )
+  router.post(
+    '/delivery/machines/:machineId/revoke',
+    machineOperator,
+    machines.revoke
+  )
+  router.post(
+    '/delivery/machines/:machineId/commands',
+    machineOperator,
+    machines.command
+  )
+  router.post(
+    '/delivery/machines/:machineId/cleanup-report',
+    machines.cleanupReport
+  )
+  router.post(
+    '/delivery/runs/:runId/cleanup',
+    machineOperator,
+    machines.runCleanup
+  )
+  router.get('/delivery/fleet', machineOperator, machines.fleet)
+  router.use(createDaemonCommandsRouter())
+  router.post('/delivery/accounts', machineOperator, accounts.upsertAccount)
+  router.get('/delivery/accounts', machineOperator, accounts.listAccounts)
+  router.get(
+    '/delivery/accounts/:accountRef',
+    machineOperator,
+    accounts.retrieveAccount
+  )
+  router.patch(
+    '/delivery/accounts/:accountRef',
+    machineOperator,
+    accounts.updateAccount
+  )
+  router.post(
+    '/delivery/account-instances',
+    machineOperator,
+    accounts.upsertAccountInstance
+  )
+  router.post('/delivery/ai-plans', machineOperator, planCatalog.upsertAiPlan)
+  router.post(
+    '/delivery/ai-plans/import',
+    machineOperator,
+    planCatalog.importAiPlans
+  )
+  router.get('/delivery/ai-plans', machineOperator, planCatalog.listAiPlans)
+  router.get(
+    '/delivery/ai-plans/:planId',
+    machineOperator,
+    planCatalog.retrieveAiPlan
+  )
+  router.post(
+    '/delivery/subscriptions',
+    machineOperator,
+    planCatalog.createSubscription
+  )
+  router.get(
+    '/delivery/subscriptions',
+    machineOperator,
+    planCatalog.listSubscriptions
+  )
+  router.get(
+    '/delivery/subscriptions/:subscriptionId',
+    machineOperator,
+    planCatalog.retrieveSubscription
+  )
+  router.patch(
+    '/delivery/subscriptions/:subscriptionId',
+    machineOperator,
+    planCatalog.updateSubscription
+  )
+  router.use(createOperationLocksRouter())
   router.post(
     '/delivery/runs/:runId/workflow',
     [requireInternalKey, requireModules('delivery')],
@@ -454,6 +538,11 @@ export function createDeliveryRouter(): Router {
     controller.submitExecutionReport
   )
   router.post(
+    '/delivery/executions/:executionId/policy-eligibility',
+    [requireInternalKey, requireModules('delivery')],
+    controller.checkExecutionPolicyEligibility
+  )
+  router.post(
     '/delivery/executions/:executionId/accept',
     [requireInternalKey, requireModules('delivery')],
     controller.acceptExecution
@@ -503,11 +592,6 @@ export function createDeliveryRouter(): Router {
     '/delivery/route-health',
     [requireInternalKey, requireModules('delivery')],
     controller.upsertRouteHealth
-  )
-  router.get(
-    '/delivery/route-health',
-    [requireInternalKey, requireModules('delivery')],
-    controller.listRouteHealth
   )
   router.get(
     '/delivery/access-requests/:requestId',

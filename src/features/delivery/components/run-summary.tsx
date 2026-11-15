@@ -19,7 +19,14 @@ export function VerificationSummary({
   checks: readonly Verification[]
 }) {
   const counts = { passed: 0, failed: 0, pending: 0, skipped: 0, waived: 0 }
-  for (const check of checks) counts[check.status]++
+  for (const check of checks) {
+    // A check that is running, or could not run on its machine, is still unresolved.
+    const key =
+      check.status === 'running' || check.status === 'could-not-run'
+        ? 'pending'
+        : check.status
+    counts[key]++
+  }
   return (
     <span className="flex min-w-0 flex-col gap-2">
       <VerificationBar

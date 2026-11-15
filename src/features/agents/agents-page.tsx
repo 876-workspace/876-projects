@@ -2,15 +2,23 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { type AgentSession } from '@876/projects/contracts'
+import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
+import { cn } from '@/lib/utils'
+import { FleetBadge } from '@/features/fleet/fleet-badge'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
 import { isLiveSession } from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
+import { fetchFleet, FLEET_REFRESH_MS } from '@/features/fleet/fleet-page'
 import { toPresenceExecution } from './presence/adapter'
-import { LiveTodos } from './presence/live-todos'
+import { AgentCrew } from './fleet/agent-crew'
+import { AgentTrail } from './fleet/agent-trail'
+import { FleetFactsProvider } from './fleet/fleet-facts'
+import { SessionFleetLine } from './fleet/session-fleet-line'
+import { SessionTimeline } from './fleet/session-timeline'
+import { groupSessionsByMachine } from './fleet/group-by-machine'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -28,6 +36,7 @@ export function agentSessionsQuery(filters: AgentFilters) {
   return query.toString()
 }
 const pollInterval = () => 30_000
+const fleetInterval = () => FLEET_REFRESH_MS
 export const AgentSessionRow = AgentPresenceCard
 
 function SessionDetails({
@@ -39,8 +48,9 @@ function SessionDetails({
 }) {
   const owner = toPresenceExecution(session, now)
   return (
-    <section aria-label="Selected agent session" className="space-y-3">
+    <section aria-label="Selected agent session" className="space-y-4">
       <h2 className="text-fg font-medium">{owner.title}</h2>
+      <SessionFleetLine execution={owner} now={now} />
       {session.note ? (
         <p className="text-fg-muted text-sm whitespace-pre-wrap">
           {session.note}
@@ -51,11 +61,9 @@ function SessionDetails({
           {session.summary}
         </p>
       ) : null}
-      {session.tasks?.length ? (
-        <LiveTodos todos={owner.todos} owner={owner} />
-      ) : (
-        <p className="text-fg-subtle text-sm">No plan tasks reported.</p>
-      )}
+      <AgentTrail tasks={session.tasks ?? []} />
+      <AgentCrew session={session} now={now} />
+      <SessionTimeline executionId={session.id} />
     </section>
   )
 }
@@ -117,12 +125,14 @@ export function AgentsPage({
   initialError = false,
   generatedAt,
   liveViewInclude,
+  initialFleet = null,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
   initialError?: boolean
   generatedAt: number
   liveViewInclude?: string[]
+  initialFleet?: FleetStatus | null
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -132,6 +142,7 @@ export function AgentsPage({
   const [selectedId, setSelectedId] = useState<string | null>(
     initialSelectedId ?? null
   )
+  const [groupByMachine, setGroupByMachine] = useState(false)
   const [detail, setDetail] = useState<AgentSession | null>(null)
   const [detailError, setDetailError] = useState(false)
   const query = agentSessionsQuery(filters)
@@ -163,6 +174,15 @@ export function AgentsPage({
     true,
     fetchSnapshot,
     pollInterval
+  )
+  // Machines report on a slower heartbeat than sessions do, so they refresh on their own clock.
+  const fleet = useLiveSnapshot(
+    initialFleet,
+    generatedAt,
+    initialFleet ? 'ok' : 'error',
+    true,
+    fetchFleet,
+    fleetInterval
   )
   useEffect(() => {
     if (!selectedId) return
@@ -211,97 +231,150 @@ export function AgentsPage({
     setDetail(null)
     setFilters((previous) => ({ ...previous, [key]: value }))
   }
+  const selectSession = (id: string) => {
+    setSelectedId(id)
+    setDetail(null)
+    setDetailError(false)
+  }
   return (
-    <div className="space-y-5">
-      <div
-        className="text-fg-muted flex flex-wrap items-end gap-4 text-xs"
-        aria-label="Agent filters"
-      >
-        <label className="space-y-1">
-          State
-          <select
-            className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
-            value={filters.state}
-            onChange={(event) => update('state', event.target.value)}
-          >
-            <option value="live">Live</option>
-            <option value="ended">Ended</option>
-            <option value="all">All</option>
-          </select>
-        </label>
-        {(['harness', 'projectId'] as const).map((key) => (
-          <label key={key} className="space-y-1">
-            {key === 'harness' ? 'Harness' : 'Project'}
-            <input
+    <FleetFactsProvider fleet={fleet.data}>
+      <div className="space-y-5">
+        <div
+          className="text-fg-muted flex flex-wrap items-end gap-4 text-xs"
+          aria-label="Agent filters"
+        >
+          <label className="space-y-1">
+            State
+            <select
               className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
-              placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
-              value={filters[key]}
-              onChange={(event) => update(key, event.target.value)}
-            />
+              value={filters.state}
+              onChange={(event) => update('state', event.target.value)}
+            >
+              <option value="live">Live</option>
+              <option value="ended">Ended</option>
+              <option value="all">All</option>
+            </select>
           </label>
-        ))}
-      </div>
-      {live.failed || live.authRequired ? (
-        <ProjectsNotice
-          title="Agents could not be refreshed"
-          description={
-            live.authRequired
-              ? live.status === 403
-                ? 'Agents are not enabled for this workspace, or you do not have access.'
-                : 'Sign in again to view agents.'
-              : 'Showing the last available sessions.'
-          }
-        />
-      ) : null}
-      {hasHiddenSessions ? (
-        <p className="text-fg-muted text-sm">
-          <Link
-            href="/settings/personal-agents"
-            className="text-fg focus-visible:outline-info hover:underline focus-visible:outline-2"
-          >
-            Some sessions are hidden by your live view settings.
-          </Link>
-        </p>
-      ) : null}
-      {roots.length ? (
-        <ul className="space-y-3">
-          {roots.map((session) => (
-            <AgentSessionRow
-              key={session.id}
-              session={session}
-              now={live.now}
-              onSelect={(id) => {
-                setSelectedId(id)
-                setDetail(null)
-                setDetailError(false)
-              }}
-            />
+          {(['harness', 'projectId'] as const).map((key) => (
+            <label key={key} className="space-y-1">
+              {key === 'harness' ? 'Harness' : 'Project'}
+              <input
+                className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
+                placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
+                value={filters[key]}
+                onChange={(event) => update(key, event.target.value)}
+              />
+            </label>
           ))}
-        </ul>
-      ) : !live.failed ? (
-        <ProjectsCard>
-          <ProjectsEmptyState
-            title="No agents running."
-            description="Agents appear here when an AI agent calls session_start through the 876 Projects MCP."
+          <button
+            type="button"
+            aria-pressed={groupByMachine}
+            onClick={() => setGroupByMachine((value) => !value)}
+            className={cn(
+              'border-line focus-visible:outline-info min-h-11 rounded-lg border px-3 focus-visible:outline-2',
+              groupByMachine
+                ? 'bg-surface-2 text-fg'
+                : 'bg-surface text-fg-muted'
+            )}
+          >
+            Group by machine
+          </button>
+        </div>
+        {live.failed || live.authRequired ? (
+          <ProjectsNotice
+            title="Agents could not be refreshed"
+            description={
+              live.authRequired
+                ? live.status === 403
+                  ? 'Agents are not enabled for this workspace, or you do not have access.'
+                  : 'Sign in again to view agents.'
+                : 'Showing the last available sessions.'
+            }
           />
-        </ProjectsCard>
-      ) : null}
-      {selectedId ? (
-        <ProjectsCard>
-          {detailError ? (
-            <ProjectsNotice
-              title="Agent session could not be loaded"
-              description="Select the session again to retry."
-            />
-          ) : detail ? (
-            <SessionDetails session={detail} now={live.now} />
+        ) : null}
+        {hasHiddenSessions ? (
+          <p className="text-fg-muted text-sm">
+            <Link
+              href="/settings/personal-agents"
+              className="text-fg focus-visible:outline-info hover:underline focus-visible:outline-2"
+            >
+              Some sessions are hidden by your live view settings.
+            </Link>
+          </p>
+        ) : null}
+        {roots.length ? (
+          groupByMachine ? (
+            <div className="space-y-5">
+              {groupSessionsByMachine(roots, fleet.data?.machines ?? []).map(
+                (group) => (
+                  <section
+                    key={group.id ?? 'none'}
+                    aria-label={`Sessions on ${group.label}`}
+                    data-testid="machine-group"
+                    className="space-y-1"
+                  >
+                    <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
+                      {group.label}
+                      {group.state ? (
+                        <FleetBadge
+                          tone={group.state === 'Online' ? 'good' : 'warn'}
+                          dot
+                        >
+                          {group.state}
+                        </FleetBadge>
+                      ) : null}
+                    </h2>
+                    <ul className="space-y-3">
+                      {group.sessions.map((session) => (
+                        <AgentSessionRow
+                          key={session.id}
+                          session={session}
+                          now={live.now}
+                          onSelect={selectSession}
+                        />
+                      ))}
+                    </ul>
+                  </section>
+                )
+              )}
+            </div>
           ) : (
-            <p role="status" className="text-fg-muted text-sm">
-              Loading agent session…
-            </p>
-          )}
-        </ProjectsCard>
-      ) : null}
-    </div>
+            <ul className="space-y-3">
+              {roots.map((session) => (
+                <AgentSessionRow
+                  key={session.id}
+                  session={session}
+                  now={live.now}
+                  onSelect={selectSession}
+                />
+              ))}
+            </ul>
+          )
+        ) : !live.failed ? (
+          <ProjectsCard>
+            <ProjectsEmptyState
+              title="No agents running."
+              description="Agents appear here when an AI agent calls session_start through the 876 Projects MCP."
+            />
+          </ProjectsCard>
+        ) : null}
+        {selectedId ? (
+          <ProjectsCard>
+            {detailError ? (
+              <ProjectsNotice
+                title="Agent session could not be loaded"
+                description="Select the session again to retry."
+              />
+            ) : detail ? (
+              <SessionDetails session={detail} now={live.now} />
+            ) : (
+              <p role="status" className="text-fg-muted text-sm">
+                Loading agent session…
+              </p>
+            )}
+          </ProjectsCard>
+        ) : null}
+      </div>
+    </FleetFactsProvider>
   )
 }

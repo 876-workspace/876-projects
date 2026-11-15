@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_TAP_LEVEL } from './runtime/tap.js'
 
 import {
   commentSchema,
@@ -17,6 +18,9 @@ import {
   decisionImpactSchema,
   decisionCheckSchema,
   briefSchema,
+  verificationReuseSchema,
+  verificationSchema,
+  verificationToolchainSchema,
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
   PROJECT_HEALTHS,
@@ -24,6 +28,7 @@ import {
   PROJECT_STATUSES,
   type Issue,
 } from './types.js'
+import { CHECK_STATUSES, checkStatusSchema } from './delivery-enums.js'
 
 const sampleType = {
   object: 'projects.work-item-type' as const,
@@ -374,6 +379,7 @@ describe('developmentTrackingPolicySchema Docs enforcement', () => {
     repositoryBootstrapPolicy: 'link-if-known' as const,
     transcriptCapture: 'off' as const,
     traceCapture: 'off' as const,
+    liveCapture: DEFAULT_TAP_LEVEL,
     captureMainAgent: true,
     captureSubagents: true,
     transcriptRetentionDays: 30,
@@ -615,5 +621,141 @@ describe('decision schemas (04d)', () => {
     expect(defaulted.size).toBeNull()
     expect(defaulted.parentBriefId).toBeNull()
     expect(defaulted.parentSections).toEqual([])
+  })
+})
+
+describe('verification contracts and reuse policy', () => {
+  it('supports running and could-not-run check statuses', () => {
+    expect(CHECK_STATUSES).toEqual([
+      'pending',
+      'running',
+      'passed',
+      'failed',
+      'could-not-run',
+      'skipped',
+      'waived',
+    ])
+    expect(checkStatusSchema.parse('running')).toBe('running')
+    expect(checkStatusSchema.parse('could-not-run')).toBe('could-not-run')
+  })
+
+  it('parses verification toolchain and verification reuse enum', () => {
+    expect(
+      verificationToolchainSchema.parse({
+        node: 'v22.14.0',
+        pnpm: '10.6.0',
+        tsc: '5.9.3',
+        vitest: null,
+        platform: 'linux-x64',
+      })
+    ).toEqual({
+      node: 'v22.14.0',
+      pnpm: '10.6.0',
+      tsc: '5.9.3',
+      vitest: null,
+      platform: 'linux-x64',
+    })
+    expect(verificationReuseSchema.parse('allowed')).toBe('allowed')
+    expect(verificationReuseSchema.parse('never')).toBe('never')
+    expect(verificationReuseSchema.safeParse('always').success).toBe(false)
+  })
+
+  it('parses verification evidence fields, optional fresh flag, and null defaults', () => {
+    const base = {
+      object: 'projects.verification' as const,
+      id: 'verchk_1',
+      tenantId: 'ten_1',
+      runId: 'imprun_1',
+      stepId: null,
+      briefId: null,
+      executionId: 'agex_1',
+      name: 'unit tests',
+      kind: 'unit-test' as const,
+      level: 'worker' as const,
+      command: 'pnpm test',
+      status: 'passed' as const,
+      summary: '12 passed',
+      testCount: 12,
+      failureCount: 0,
+      durationMs: 420,
+      externalUrl: null,
+      verifiedAt: 1788400100,
+      createdAt: 1788400000,
+      updatedAt: 1788400100,
+    }
+
+    const withoutEvidence = verificationSchema.parse(base)
+    expect(withoutEvidence.fingerprint).toBeNull()
+    expect(withoutEvidence.machineId).toBeNull()
+    expect(withoutEvidence.exitCode).toBeNull()
+    expect(withoutEvidence.startedAt).toBeNull()
+    expect(withoutEvidence.finishedAt).toBeNull()
+    expect(withoutEvidence.toolchain).toBeNull()
+    expect(withoutEvidence.outputDigest).toBeNull()
+    expect('fresh' in withoutEvidence).toBe(false)
+
+    const fingerprinted = verificationSchema.parse({
+      ...base,
+      fingerprint: 'sha256:fp1',
+      machineId: 'mch_1',
+      exitCode: 0,
+      startedAt: 1788400090,
+      finishedAt: 1788400100,
+      toolchain: {
+        node: 'v22.14.0',
+        pnpm: '10.6.0',
+        platform: 'linux-x64',
+      },
+      outputDigest: 'sha256:out1',
+      fresh: true,
+    })
+    expect(fingerprinted.fingerprint).toBe('sha256:fp1')
+    expect(fingerprinted.exitCode).toBe(0)
+    expect(fingerprinted.fresh).toBe(true)
+
+    expect(
+      verificationSchema.safeParse({
+        ...base,
+        exitCode: 1.5,
+      }).success
+    ).toBe(false)
+  })
+
+  it('defaults verificationReuse to allowed and preserves never', () => {
+    const basePolicy = {
+      object: 'projects.development-tracking-policy' as const,
+      id: 'dtp_1',
+      tenantId: 'ten_1',
+      projectId: 'prj_1',
+      trackingMode: 'standard' as const,
+      planPolicy: 'on-demand' as const,
+      nativeTaskSync: false,
+      briefPolicy: 'delegated-only' as const,
+      reportPolicy: 'all-executions' as const,
+      verificationPolicy: 'recommended' as const,
+      docsImpactPolicy: 'required' as const,
+      childResultVisibility: 'summary' as const,
+      repositoryBootstrapPolicy: 'link-if-known' as const,
+      transcriptCapture: 'off' as const,
+      traceCapture: 'off' as const,
+      liveCapture: DEFAULT_TAP_LEVEL,
+      captureMainAgent: true,
+      captureSubagents: true,
+      transcriptRetentionDays: 30,
+      traceRetentionDays: 30,
+      captureToolPayloads: false,
+      createdAt: 1680000000,
+      updatedAt: 1680000000,
+    }
+
+    expect(
+      developmentTrackingPolicySchema.parse(basePolicy).verificationReuse
+    ).toBe('allowed')
+    expect(
+      developmentTrackingPolicySchema.parse({
+        ...basePolicy,
+        verificationReuse: 'never',
+      }).verificationReuse
+    ).toBe('never')
   })
 })

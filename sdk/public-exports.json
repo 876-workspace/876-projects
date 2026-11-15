@@ -59,6 +59,7 @@
     "./runtime/opencode-native",
     "./runtime/otlp-records",
     "./runtime/projection",
+    "./runtime/tap",
     "./runtime/tool-kinds",
     "./runtime/trust",
     "./service",
@@ -75,7 +76,10 @@
     "./delivery-capabilities",
     "./notices",
     "./delegation-policy",
-    "./route-health"
+    "./accounts",
+    "./plan-catalog",
+    "./route-health",
+    "./usage-ledger"
   ],
   "nodeUtilities": [
     "./agent-daemon",
@@ -86,6 +90,7 @@
     "./guidance/digest",
     "./runtime/claude-otlp",
     "./runtime/codex-otlp",
+    "./runtime/file-tail",
     "./runtime/otlp-shared",
     "./agent-lineage"
   ],

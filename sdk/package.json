@@ -202,6 +202,24 @@
       "import": "./dist/route-health.js",
       "default": "./dist/route-health.js"
     },
+    "./accounts": {
+      "projects-source": "./src/accounts.ts",
+      "types": "./dist/accounts.d.ts",
+      "import": "./dist/accounts.js",
+      "default": "./dist/accounts.js"
+    },
+    "./plan-catalog": {
+      "projects-source": "./src/plan-catalog.ts",
+      "types": "./dist/plan-catalog.d.ts",
+      "import": "./dist/plan-catalog.js",
+      "default": "./dist/plan-catalog.js"
+    },
+    "./usage-ledger": {
+      "projects-source": "./src/usage-ledger.ts",
+      "types": "./dist/usage-ledger.d.ts",
+      "import": "./dist/usage-ledger.js",
+      "default": "./dist/usage-ledger.js"
+    },
     "./delegation-policy": {
       "projects-source": "./src/delegation-policy.ts",
       "types": "./dist/delegation-policy.d.ts",
@@ -225,6 +243,18 @@
       "types": "./dist/runtime/envelope.d.ts",
       "import": "./dist/runtime/envelope.js",
       "default": "./dist/runtime/envelope.js"
+    },
+    "./runtime/tap": {
+      "projects-source": "./src/runtime/tap.ts",
+      "types": "./dist/runtime/tap.d.ts",
+      "import": "./dist/runtime/tap.js",
+      "default": "./dist/runtime/tap.js"
+    },
+    "./runtime/file-tail": {
+      "projects-source": "./src/runtime/file-tail.ts",
+      "types": "./dist/runtime/file-tail.d.ts",
+      "import": "./dist/runtime/file-tail.js",
+      "default": "./dist/runtime/file-tail.js"
     },
     "./runtime/capabilities": {
       "projects-source": "./src/runtime/capabilities.ts",

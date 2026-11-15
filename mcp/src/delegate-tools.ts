@@ -18,6 +18,7 @@ import {
 import { getRequestSession } from './agent-session-tools.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { fleetSummary } from './fleet.js'
 
 const annotations = {
   readOnlyHint: false,
@@ -29,6 +30,7 @@ const annotations = {
 /** Daemon preflight codes, each an agent-visible code of `guidance/errors.md`. */
 export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'route-suspended': 'projects/route-suspended',
+  'no-quota': 'projects/no-quota',
   'invalid-model': 'projects/invalid-model',
   'harness-unavailable': 'projects/harness-unavailable',
   'auth-required': 'projects/auth-required',
@@ -38,6 +40,7 @@ export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'mcp-unavailable': 'projects/mcp-unavailable',
   'profile-not-found': 'projects/profile-not-found',
   'no-healthy-route': 'projects/no-healthy-route',
+  'policy-refused': 'projects/execution-policy-refused',
   'not-process-owner': 'projects/not-process-owner',
 }
 
@@ -330,6 +333,12 @@ export function registerDelegateTools(
           .max(200)
           .optional()
           .describe('Globs the worker must not edit.'),
+        dataLevel: z
+          .enum(['public', 'internal', 'confidential', 'restricted'])
+          .optional()
+          .describe(
+            "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
+          ),
         after: z
           .array(z.string().trim().min(1))
           .max(100)
@@ -410,6 +419,7 @@ export function registerDelegateTools(
           issue: input.issue,
           scopePaths: input.scopePaths,
           forbiddenPaths: input.forbiddenPaths,
+          dataLevel: input.dataLevel,
           target: input.target,
           after: input.after,
           continuationNote: input.continuationNote,
@@ -470,7 +480,10 @@ export function registerDelegateTools(
           status: 'queued',
           summary,
         }
-        return toolSuccess(summary, resultStatus)
+        return toolSuccess(
+          `${summary}\n${await fleetSummary(client, config.organizationId)}`,
+          resultStatus
+        )
       }
 
       let startResult
@@ -522,7 +535,10 @@ export function registerDelegateTools(
           })) ?? currentStatus
       }
 
-      return toolSuccess(currentStatus.summary ?? summary, currentStatus)
+      return toolSuccess(
+        `${currentStatus.summary ?? summary}${startResult.chose ? `\n${startResult.chose}` : ''}\n${await fleetSummary(client, config.organizationId)}`,
+        currentStatus
+      )
     })
   )
 

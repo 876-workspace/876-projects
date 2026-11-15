@@ -2,7 +2,10 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   findHarnessPid,
+  hasT3Ancestor,
+  readMachineId,
   readPidEntry,
+  readT3EnvThreadRef,
   type HarnessKey,
   type PidEntry,
   type ProcessIO,
@@ -14,6 +17,7 @@ import { unfinishedChildren } from '@876/projects/contracts'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
+import { fleetSummary } from './fleet.js'
 import { lenientSchema } from './lenient.js'
 import { requireWriteCapability } from './authorization.js'
 import { homedir } from 'node:os'
@@ -295,11 +299,16 @@ export function registerAgentSessionTools(
                 a.role ?? bound.data.identity?.role ?? undefined
               )
               return toolSuccess(
-                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.${guidance}`,
+                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.${guidance}\n${await fleetSummary(client, org)}`,
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
             const project = a.project ?? process.env.PROJECTS_PROJECT_ID
+            const threadRef = readT3EnvThreadRef(process.env)
+            const t3Thread =
+              Boolean(threadRef) ||
+              (await hasT3Ancestor(process.pid).catch(() => false))
+            const machineId = await readMachineId(getCurrentPidHomeDir())
             const result = await client.agentSessions.start(org, {
               title: a.title,
               plan: a.plan,
@@ -312,6 +321,9 @@ export function registerAgentSessionTools(
               issueKey: a.issue,
               goalId: a.goal,
               ...(a.parent ? { parent: { sessionId: a.parent } } : {}),
+              ...(threadRef ? { threadRef } : {}),
+              ...(t3Thread ? { t3Thread: true } : {}),
+              ...(machineId ? { machineId } : {}),
               identity: {
                 harness:
                   a.parent && a.harness
@@ -363,6 +375,7 @@ export function registerAgentSessionTools(
                 `run: ${session.runId}`,
                 `issue: ${session.issueKey ?? session.issueId}`,
                 url,
+                await fleetSummary(client, org),
                 a.parent
                   ? brief
                   : 'To give another agent work, use delegate or launch it with the Brief id in its prompt.',

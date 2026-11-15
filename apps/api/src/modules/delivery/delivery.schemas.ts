@@ -6,12 +6,15 @@ import {
   upsertRouteHealthInputSchema,
   listRouteHealthQuerySchema,
   decisionAlternativesSchema,
+  dataLevelSchema,
+  executionRulesSchema,
 } from '@876/projects/contracts'
-import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
+import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
+import { TAP_LEVELS } from '@876/projects/runtime/tap'
 import {
   executionMetadataSchema,
   briefKindSchema,
@@ -150,12 +153,26 @@ export const checkLevelSchema = z.enum(CHECK_LEVELS)
 
 export const CHECK_STATUSES = [
   'pending',
+  'running',
   'passed',
   'failed',
+  'could-not-run',
   'skipped',
   'waived',
 ] as const
 export const checkStatusSchema = z.enum(CHECK_STATUSES)
+
+export const verificationToolchainSchema = z.object({
+  node: z.string().trim().min(1).max(120),
+  pnpm: z.string().trim().min(1).max(120).nullable(),
+  tsc: z.string().trim().min(1).max(120).nullable().optional(),
+  vitest: z.string().trim().min(1).max(120).nullable().optional(),
+  platform: z.string().trim().min(1).max(120),
+})
+
+export const listChecksQuerySchema = z.strictObject({
+  fingerprint: z.string().trim().min(1).max(256).optional(),
+})
 
 export const CRITERION_STATUSES = [
   'pending',
@@ -241,7 +258,7 @@ export const bindDelegationRuntimeBodySchema = z.strictObject({
   provider: z.string().trim().min(1).max(120),
   authority: z.enum(RUNTIME_AUTHORITIES),
   pid: z.number().int().positive().nullable().optional(),
-  hostId: z.string().trim().min(1).max(200).nullable().optional(),
+  machineId: z.string().trim().min(1).max(200).nullable().optional(),
   taskRef: z.string().nullable().optional(),
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
@@ -263,9 +280,27 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   signal: z.string().trim().min(1).max(64).nullable().optional(),
   endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
   endDetail: z.string().trim().min(1).max(300).nullable().optional(),
+  endClass: z.enum(END_CLASSES).optional(),
+  endNotice: z.string().max(2000).optional(),
+  quotaResetAt: z.number().int().positive().nullable().optional(),
+  reportReady: z
+    .strictObject({
+      path: z.string().trim().min(1).max(500),
+      exited: z.boolean(),
+    })
+    .optional(),
   terminationReason: z.string().max(1000).nullable().optional(),
   pid: z.number().int().positive().nullable().optional(),
-  hostId: z.string().trim().min(1).max(200).nullable().optional(),
+  pidStartTime: z.string().trim().min(1).max(40).nullable().optional(),
+  account: z.string().trim().min(1).max(500).nullable().optional(),
+  accountRef: z.string().trim().min(1).max(200).nullable().optional(),
+  model: z.string().trim().min(1).max(200).nullable().optional(),
+  machineId: z.string().trim().min(1).max(200).nullable().optional(),
+  provider: z.string().trim().min(1).max(100).optional(),
+  authority: z.enum(RUNTIME_AUTHORITIES).optional(),
+  harness: z.string().trim().min(1).max(100).optional(),
+  threadRef: z.string().trim().min(1).max(200).nullable().optional(),
+  runRef: z.string().trim().min(1).max(200).nullable().optional(),
   heartbeat: z.literal(true).optional(),
   metadata: z.record(z.string(), z.json()).nullable().optional(),
   scopeViolations: z
@@ -553,6 +588,7 @@ export const updateDevelopmentPolicyBodySchema = z
       .optional(),
     transcriptCapture: z.enum(['off', 'metadata-only', 'redacted']).optional(),
     traceCapture: z.enum(['off', 'lifecycle', 'tool-metadata']).optional(),
+    liveCapture: z.enum(TAP_LEVELS).optional(),
     captureMainAgent: z.boolean().optional(),
     captureSubagents: z.boolean().optional(),
     transcriptRetentionDays: z
@@ -565,6 +601,8 @@ export const updateDevelopmentPolicyBodySchema = z
     traceRetentionDays: z.number().int().min(1).max(3650).nullable().optional(),
     captureToolPayloads: z.literal(false).optional(),
     workItemRoles: workItemRolesSchema.optional(),
+    verificationReuse: z.enum(['allowed', 'never']).optional(),
+    executionRules: executionRulesSchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one development tracking policy field is required.',
@@ -720,6 +758,7 @@ export const createBriefBodySchema = z
       .optional(),
     position: z.number().int().min(0).optional(),
     size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+    dataLevel: dataLevelSchema.nullable().optional(),
     parentBriefId: z.string().trim().min(1).nullable().optional(),
     parentSections: z
       .array(z.string().trim().min(1).max(200))
@@ -754,6 +793,7 @@ export const updateBriefBodySchema = z
       .optional(),
     position: z.number().int().min(0).optional(),
     size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+    dataLevel: dataLevelSchema.nullable().optional(),
     parentBriefId: z.string().trim().min(1).nullable().optional(),
     parentSections: z
       .array(z.string().trim().min(1).max(200))
@@ -985,6 +1025,13 @@ export const createCheckBodySchema = z.strictObject({
   externalUrl: z.url().max(2000).nullable().optional(),
   verifiedAt: z.number().int().nullable().optional(),
   evidenceProvenance: evidenceProvenanceSchema.nullable().optional(),
+  fingerprint: z.string().trim().min(1).max(256).nullable().optional(),
+  machineId: z.string().trim().min(1).max(200).nullable().optional(),
+  exitCode: z.number().int().nullable().optional(),
+  startedAt: z.number().int().nullable().optional(),
+  finishedAt: z.number().int().nullable().optional(),
+  toolchain: verificationToolchainSchema.nullable().optional(),
+  outputDigest: z.string().trim().min(1).max(256).nullable().optional(),
 })
 
 export const updateCheckBodySchema = z
@@ -999,6 +1046,13 @@ export const updateCheckBodySchema = z
     externalUrl: z.url().max(2000).nullable().optional(),
     verifiedAt: z.number().int().nullable().optional(),
     evidenceProvenance: evidenceProvenanceSchema.nullable().optional(),
+    fingerprint: z.string().trim().min(1).max(256).nullable().optional(),
+    machineId: z.string().trim().min(1).max(200).nullable().optional(),
+    exitCode: z.number().int().nullable().optional(),
+    startedAt: z.number().int().nullable().optional(),
+    finishedAt: z.number().int().nullable().optional(),
+    toolchain: verificationToolchainSchema.nullable().optional(),
+    outputDigest: z.string().trim().min(1).max(256).nullable().optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -1047,7 +1101,7 @@ export type VerifyDelegationTokenBody = z.infer<
   typeof verifyDelegationTokenBodySchema
 >
 export const attachExecutionBodySchema = z.strictObject({
-  hostIdentity: z.string().min(1).max(500).optional(),
+  machineId: z.string().min(1).max(500).optional(),
   delegationToken: z.string().trim().min(1),
   nativeSessionId: z.string().trim().min(1).max(300),
   harnessKey: z.string().trim().min(1).max(100),
@@ -1121,6 +1175,7 @@ export const createDelegationBodySchema = z
     issue: requiredText(200).optional(),
     scopePaths: z.array(requiredText(500)).max(200).optional(),
     forbiddenPaths: z.array(requiredText(500)).max(200).optional(),
+    dataLevel: dataLevelSchema.optional(),
     target: delegationTargetBodySchema.optional(),
     after: z.array(requiredText(200)).max(100).optional(),
     continuationNote: z.string().trim().min(1).max(10000).optional(),
@@ -1168,6 +1223,8 @@ export type JoinBriefAttemptBody = z.infer<typeof joinBriefAttemptBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>
+export type VerificationToolchain = z.infer<typeof verificationToolchainSchema>
+export type ListChecksQuery = z.infer<typeof listChecksQuerySchema>
 export type CreateCheckBody = z.infer<typeof createCheckBodySchema>
 export type UpdateCheckBody = z.infer<typeof updateCheckBodySchema>
 export type CreateCriterionBody = z.infer<typeof createCriterionBodySchema>

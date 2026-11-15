@@ -14,6 +14,8 @@ import {
   resolveLineage,
   formatNativeRef,
   parentInput,
+  readMachineId,
+  readT3EnvThreadRef,
 } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
@@ -22,6 +24,7 @@ import {
   startDaemonForHook,
   watchWithDaemon,
 } from '../daemon/hook.js'
+import { hasT3Ancestor } from '../daemon/observer.js'
 import { GUIDANCE_NUDGE } from './hook-config.js'
 import {
   STOP_NOTICE_LEAD,
@@ -345,6 +348,8 @@ export interface HookDeps {
   /** Overridable for tests; defaults to the credentials file + HTTP client. */
   api?: HookSessionApi | null
   timeoutMs?: number
+  /** Overridable for tests; defaults to inspecting the parent chain of `harnessPid`. */
+  hasT3Ancestor?: (pid: number) => Promise<boolean>
 }
 
 async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
@@ -509,6 +514,18 @@ function parseObject(value: unknown): Record<string, unknown> {
     : {}
 }
 
+/** A sub-agent's title: its type and what it was asked to do. */
+export function subagentTitle(
+  agentType: string | undefined,
+  description: string | undefined
+): string {
+  const type = agentType?.trim()
+  const what = description?.trim()
+  return (
+    type && what ? `${type}: ${what}` : (what ?? type ?? 'subagent')
+  ).slice(0, 200)
+}
+
 /**
  * The launch a SubagentStart belongs to. An exact tool-use id (from the
  * sub-agent's meta file) always wins; otherwise the oldest pending launch of
@@ -585,6 +602,18 @@ async function handle(
   }
   const subKey = (agentId: string) => agentId.replace(/^agent-/, '')
   const childOf = (agentId: string) => state.children?.[subKey(agentId)]
+  const detectT3 = async (): Promise<{
+    t3Thread: boolean
+    threadRef?: string
+  }> => {
+    const threadRef = readT3EnvThreadRef(deps.env)
+    if (threadRef) return { t3Thread: true, threadRef }
+    if (!harnessPid) return { t3Thread: false }
+    const isT3 = await (deps.hasT3Ancestor ?? hasT3Ancestor)(harnessPid).catch(
+      () => false
+    )
+    return { t3Thread: isT3 }
+  }
   // At most one send per agent each 5s. The server throttles activity too;
   // this keeps tool hooks from queueing a request per tool call.
   type Live = {
@@ -633,6 +662,8 @@ async function handle(
           state.sessionId = latest.sessionId
           return
         }
+        const t3 = await detectT3()
+        const machineId = await readMachineId(homeDir)
         const started = await api.start({
           title: title.slice(0, 200),
           ...(plan ? { plan, stage: 'planning' as const } : {}),
@@ -642,6 +673,9 @@ async function handle(
             : {}),
           ...(parent ? { parent } : projectId ? { projectId } : { projectKey }),
           identity: identityOf(harness, state),
+          ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
+          ...(t3.t3Thread ? { t3Thread: true } : {}),
+          ...(machineId ? { machineId } : {}),
         })
         state.sessionId = started.id
         await save()
@@ -652,7 +686,10 @@ async function handle(
 
   const endChild = async (key: string, childId: string) => {
     if (api && (await api.isOpen(childId)))
-      await api.end(childId, { outcome: 'completed', summary: 'Session ended' })
+      await api.end(childId, {
+        outcome: 'completed',
+        summary: 'Sub-agent finished',
+      })
     await commit((latest) => {
       if (latest.children) delete latest.children[key]
       if (latest.agentTasks) delete latest.agentTasks[key]
@@ -713,14 +750,14 @@ async function handle(
         let id: string
         if (reusable) {
           id = reusable.id
-          await api.update(id, { identity })
+          await api.update(id, {
+            identity,
+            title: subagentTitle(info.agentType, description),
+          })
         } else {
           id = (
             await api.start({
-              title: (description ?? info.agentType ?? 'subagent').slice(
-                0,
-                200
-              ),
+              title: subagentTitle(info.agentType, description),
               parent: { sessionId: state.sessionId },
               identity: {
                 ...identityOf(harness, { harness, version: state.version }),
@@ -770,7 +807,16 @@ async function handle(
         : undefined
     if (description || resolved)
       await api.update(childId, {
-        ...(description ? { title: description.slice(0, 200) } : {}),
+        ...(description
+          ? {
+              title: subagentTitle(
+                typeof input.subagent_type === 'string'
+                  ? input.subagent_type
+                  : undefined,
+                description
+              ),
+            }
+          : {}),
         ...(resolved
           ? {
               identity: {
@@ -854,7 +900,8 @@ async function handle(
         await ensureSession('Delegated work', { sessionId: parent.sessionId })
       if (api && state.sessionId) await api.connected(state.sessionId)
       const startTime = harnessPid ? await processStartTime(harnessPid) : null
-      if (harnessPid && startTime)
+      if (harnessPid && startTime) {
+        const t3 = await detectT3()
         await watchWithDaemon(deps, {
           pid: harnessPid,
           startTime,
@@ -867,7 +914,10 @@ async function handle(
           ...(deps.env.PROJECTS_BRIEF_ID
             ? { briefId: deps.env.PROJECTS_BRIEF_ID }
             : {}),
+          ...(t3.t3Thread ? { t3Thread: true } : {}),
+          ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
         })
+      }
       if (api && state.sessionId)
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
@@ -1027,6 +1077,24 @@ async function handle(
           } else {
             state.sessionId = id
             await save()
+            const startTime = harnessPid
+              ? await processStartTime(harnessPid)
+              : null
+            if (harnessPid && startTime) {
+              const t3 = await detectT3()
+              await watchWithDaemon(deps, {
+                pid: harnessPid,
+                startTime,
+                nativeRef: ownRef,
+                cwd: deps.env.PWD ?? process.cwd(),
+                executionId: id,
+                ...(deps.env.PROJECTS_BRIEF_ID
+                  ? { briefId: deps.env.PROJECTS_BRIEF_ID }
+                  : {}),
+                ...(t3.t3Thread ? { t3Thread: true } : {}),
+                ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
+              })
+            }
           }
           if (api)
             await api.update(id, {
@@ -1203,6 +1271,60 @@ function identityOf(harness: string, state: SessionState) {
   }
 }
 
+function eventApi(
+  event: HookEvent,
+  deps: HookDeps
+): Promise<HookSessionApi | null> {
+  // Launch bookkeeping and the notice-only hook read local state first and
+  // never wait for credentials; notices resolve the API only when needed.
+  return event.kind === 'agent-launch' ||
+    event.kind === 'delegate-launch' ||
+    event.kind === 'notices'
+    ? Promise.resolve(null)
+    : resolveApi(deps)
+}
+
+async function raceHookTimeout<T>(
+  work: () => Promise<T>,
+  fallback: T,
+  timeoutMs: number | undefined
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const task = Promise.resolve().then(work)
+    task.catch(() => undefined)
+    const timeout = new Promise<T>((resolve) => {
+      timer = setTimeout(() => resolve(fallback), timeoutMs ?? HOOK_TIMEOUT_MS)
+    })
+    return await Promise.race([task.catch(() => fallback), timeout])
+  } catch {
+    return fallback
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/**
+ * Dispatches an already-normalized hook event through the hook handler.
+ * Resolves the API the same way `runHook` does, enforces the same timeout,
+ * and never throws.
+ */
+export async function handleHookEvent(
+  harness: HookHarness,
+  event: HookEvent,
+  deps: HookDeps
+): Promise<void> {
+  if (event.kind === 'ignore') return
+  await raceHookTimeout(
+    async () => {
+      const api = await eventApi(event, deps)
+      await handle(harness, event, deps, api)
+    },
+    undefined,
+    deps.timeoutMs
+  )
+}
+
 /**
  * Entry point. Never throws, never exceeds the timeout, and returns only the
  * stdout the harness expects (empty for pure bookkeeping).
@@ -1213,17 +1335,34 @@ export async function runHook(
   stdin: string,
   deps: HookDeps
 ): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let event: HookEvent
   try {
-    let payload: unknown = {}
-    try {
-      payload = stdin.trim() ? JSON.parse(stdin) : {}
-    } catch {
-      return ''
-    }
-    const event = normalizeHookPayload(harness, eventName, payload)
-    if (event.kind === 'ignore') return ''
-    const work = (async () => {
+    const payload: unknown = stdin.trim() ? JSON.parse(stdin) : {}
+    event = normalizeHookPayload(harness, eventName, payload)
+  } catch {
+    return ''
+  }
+  if (event.kind === 'ignore') return ''
+  return raceHookTimeout(
+    async () => {
+      // A live tap owns bookkeeping; hooks yield except notice-only hooks and
+      // Stop hooks that may inject terminal delegation notices.
+      if (event.kind !== 'notices') {
+        const existing = await readState(deps.homeDir, event.nativeId)
+        if (existing?.tapped) {
+          if (
+            event.kind === 'identity' &&
+            !event.agentId &&
+            event.stop &&
+            !event.stop.hookActive
+          ) {
+            return noticeContext(harness, 'stop', existing, deps, () =>
+              resolveApi(deps)
+            )
+          }
+          return ''
+        }
+      }
       if (event.kind === 'session-start') {
         const nativeRef = formatNativeRef({
           harness,
@@ -1279,24 +1418,10 @@ export async function runHook(
           )
         }
       }
-      // Launch bookkeeping and the notice-only hook read local state first and
-      // never wait for credentials; notices resolve the API only when needed.
-      const api =
-        event.kind === 'agent-launch' ||
-        event.kind === 'delegate-launch' ||
-        event.kind === 'notices'
-          ? null
-          : await resolveApi(deps)
+      const api = await eventApi(event, deps)
       return handle(harness, event, deps, api)
-    })()
-    work.catch(() => undefined)
-    const timeout = new Promise<string>((resolve) => {
-      timer = setTimeout(() => resolve(''), deps.timeoutMs ?? HOOK_TIMEOUT_MS)
-    })
-    return await Promise.race([work.catch(() => ''), timeout])
-  } catch {
-    return ''
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
+    },
+    '',
+    deps.timeoutMs
+  )
 }

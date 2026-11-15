@@ -2,6 +2,75 @@
 // and current projections. Execution and harness references stay opaque:
 // the runtime module never joins delivery tables.
 
+model Machine {
+  id                String
+  tenantId          String  @map("tenant_id")
+  label             String
+  role              String  @default("agents")
+  osFingerprint     String? @map("os_fingerprint")
+  facts             Json?
+  snapshot          Json?
+  sampledAt         BigInt? @map("sampled_at")
+  lastHeartbeatAt   BigInt? @map("last_heartbeat_at")
+  inventories          Json?
+  observedProcesses    Json?   @map("observed_processes")
+  stopCandidates       Json?   @map("stop_candidates")
+  cleanupReport        Json?   @map("cleanup_report")
+  heavyStats           Json?   @map("heavy_stats")
+  t3EnvironmentId      String? @map("t3_environment_id")
+  t3Version            String? @map("t3_version")
+  t3LinkedEnvironments Json?   @map("t3_linked_environments")
+  draining             Boolean @default(false)
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments     MachineEnrollment[]
+  runtimeBindings ExecutionRuntimeBinding[]
+  limitSnapshots   AgentLimitSnapshot[]
+  accountInstances AccountInstance[]
+  sessionBindings RuntimeSessionBinding[]
+  commands        MachineCommand[]
+
+  @@id([tenantId, id])
+  @@map("projects_machines")
+}
+
+/// A cleanup or stop the server asks one machine's daemon to run; the daemon's report completes it.
+model MachineCommand {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  machineId   String  @map("machine_id")
+  kind        String
+  runId       String? @map("run_id")
+  pid         Int?
+  startTime   String? @map("start_time")
+  requestedBy String  @map("requested_by")
+  requestedAt BigInt  @map("requested_at")
+  deliveredAt BigInt? @map("delivered_at")
+  completedAt BigInt? @map("completed_at")
+  result      Json?
+
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, machineId, completedAt])
+  @@map("projects_machine_commands")
+}
+
+model MachineEnrollment {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  machineId String  @map("machine_id")
+  tokenHash String  @unique @map("token_hash")
+  revokedAt BigInt? @map("revoked_at")
+  createdAt BigInt  @map("created_at")
+
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, machineId])
+  @@map("projects_machine_enrollments")
+}
+
 model RuntimeObserverInstance {
   id                    String  @id
   tenantId              String  @map("tenant_id")
@@ -60,13 +129,15 @@ model RuntimeSessionBinding {
   executionId        String? @map("execution_id")
   bindingGeneration  Int     @map("binding_generation")
   observerInstanceId String  @map("observer_instance_id")
-  hostIdentity       String? @map("host_identity")
+  machineId          String? @map("machine_id")
   harnessVersion     String? @map("harness_version")
   boundAt            BigInt  @map("bound_at")
   endedAt            BigInt? @map("ended_at")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   observer RuntimeObserverInstance @relation(fields: [observerInstanceId], references: [id], onDelete: Restrict)
+
+  machine Machine? @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
 
   @@unique([tenantId, externalSessionId, bindingGeneration])
   @@index([tenantId, executionId])

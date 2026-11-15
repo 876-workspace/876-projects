@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEVELOPMENT_POLICY_DEFAULTS } from './delivery.policy-defaults.js'
 
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
@@ -18,8 +19,11 @@ vi.mock('./delivery.policy-repository.js', () => ({
   updatePolicy: mocks.updatePolicy,
 }))
 
-const { getDevelopmentPolicy, adoptTrackingPolicyVersion } =
-  await import('./delivery.policy-service.js')
+const {
+  getDevelopmentPolicy,
+  adoptTrackingPolicyVersion,
+  updateDevelopmentPolicy,
+} = await import('./delivery.policy-service.js')
 const { updateDevelopmentPolicyBodySchema } =
   await import('./delivery.schemas.js')
 
@@ -42,6 +46,7 @@ function row(overrides: Record<string, unknown> = {}) {
     repositoryBootstrapPolicy: 'link-if-known',
     transcriptCapture: 'off',
     traceCapture: 'off',
+    liveCapture: DEVELOPMENT_POLICY_DEFAULTS.liveCapture,
     captureMainAgent: true,
     captureSubagents: true,
     transcriptRetentionDays: 30,
@@ -63,6 +68,42 @@ beforeEach(() => {
   mocks.projectsRetrieve.mockResolvedValue({
     data: { id: 'prj_1' },
     error: null,
+  })
+})
+
+describe('development policy live capture', () => {
+  it('returns tool-metadata for a policy created with the defaults', async () => {
+    mocks.ensurePolicy.mockResolvedValue(row())
+
+    const result = await getDevelopmentPolicy('org_1', 'PROJ')
+
+    expect(result.error).toBeNull()
+    expect(result.data?.liveCapture).toBe('tool-metadata')
+  })
+
+  it('round-trips an update to off through policy reads', async () => {
+    let stored = row({ traceCapture: 'lifecycle' })
+    mocks.ensurePolicy.mockImplementation(async () => stored)
+    mocks.updatePolicy.mockImplementation(
+      async (_projectId: string, patch: Record<string, unknown>) => {
+        stored = { ...stored, ...patch }
+        return stored
+      }
+    )
+    const input = updateDevelopmentPolicyBodySchema.parse({ liveCapture: 'off' })
+
+    const updated = await updateDevelopmentPolicy('org_1', 'PROJ', input)
+    const retrieved = await getDevelopmentPolicy('org_1', 'PROJ')
+
+    expect(updated.error).toBeNull()
+    expect(updated.data?.liveCapture).toBe('off')
+    expect(retrieved).toEqual(updated)
+    expect(retrieved.data?.traceCapture).toBe('lifecycle')
+    expect(mocks.updatePolicy).toHaveBeenCalledTimes(1)
+    expect(mocks.updatePolicy).toHaveBeenCalledWith('prj_1', {
+      liveCapture: 'off',
+      updatedAt: expect.any(BigInt),
+    })
   })
 })
 

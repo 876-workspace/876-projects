@@ -1,6 +1,11 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
+export * from './accounts.js'
+export * from './plan-catalog.js'
+export * from './execution-policy.js'
 export * from './route-health.js'
+export * from './machines.js'
+export * from './usage-ledger.js'
 export * from './notices.js'
 export * from './run-milestones.js'
 export * from './issue-filters.js'
@@ -30,6 +35,8 @@ export * from './doc-generator-contracts.js'
 export * from './delivery-provenance-types.js'
 export * from './issue-delivery-projection.js'
 export * from './runtime-contracts.js'
+export * from './types/operation-locks.js'
+export * from './daemon-commands.js'
 export {
   deletedSchema,
   ISSUE_STATUSES,
@@ -169,6 +176,8 @@ export {
   delegationTokenIssueSchema,
   delegationTokenSchema,
   delegationTokenClaimsSchema,
+  verificationToolchainSchema,
+  verificationReuseSchema,
   verificationSchema,
   verificationListSchema,
   acceptanceCriterionSchema,
@@ -361,6 +370,14 @@ export {
   presetListSchema,
   listEnvelopeSchema,
   createListSchema,
+  limitSnapshotInputSchema,
+  recordLimitSnapshotsInputSchema,
+  recordLimitSnapshotsResultSchema,
+  usageSummaryGroupBySchema,
+  usageSummaryGroupSchema,
+  usageSummaryQuerySchema,
+  usageAccountLimitsSchema,
+  usageSummarySchema,
 } from './types.js'
 export type {
   ClientError,
@@ -715,6 +732,8 @@ export type {
   DelegationToken,
   DelegationTokenClaims,
   DelegationTokenIssueInput,
+  VerificationToolchain,
+  VerificationReuse,
   Verification,
   VerificationList,
   CreateVerificationInput,
@@ -741,6 +760,14 @@ export type {
   RunContext,
   BriefContext,
   RunHandoff,
+  LimitSnapshotInput,
+  RecordLimitSnapshotsInput,
+  RecordLimitSnapshotsResult,
+  UsageSummaryGroupBy,
+  UsageSummaryGroup,
+  UsageSummaryQuery,
+  UsageAccountLimits,
+  UsageSummary,
 } from './types.js'
 export * from './branch-name.js'
 export * from './layout-rules.js'

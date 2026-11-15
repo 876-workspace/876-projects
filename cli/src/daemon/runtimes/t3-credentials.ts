@@ -60,3 +60,16 @@ export async function writeT3Token(
   await writeFile(file, JSON.stringify(all, null, 2) + '\n', { mode: 0o600 })
   await chmod(file, 0o600).catch(() => {})
 }
+
+/** Normalized URLs for local T3 environments with a non-expired credential. */
+export async function listT3Environments(
+  homeDir: string,
+  nowSeconds: number = Math.floor(Date.now() / 1000)
+): Promise<string[]> {
+  const all = await readAll(homeDir)
+  return Object.entries(all.environments)
+    .filter(
+      ([, entry]) => Boolean(entry?.accessToken) && entry.expiresAt > nowSeconds
+    )
+    .map(([url]) => normalizeT3Url(url))
+}

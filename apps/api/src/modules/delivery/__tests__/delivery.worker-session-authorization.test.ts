@@ -23,6 +23,10 @@ vi.mock('../delivery.report-service.js', () => ({
 vi.mock('../delivery.access-service.js', () => ({
   retrieveAccessRequest: vi.fn(),
 }))
+const retrieveDaemonCommandMock = vi.hoisted(() => vi.fn())
+vi.mock('../delivery.commands-service.js', () => ({
+  retrieveDaemonCommand: retrieveDaemonCommandMock,
+}))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
 import {
   listRunAssignedIssueIds,
@@ -46,6 +50,15 @@ const grant: DelegationTokenClaims = {
 beforeEach(() => verify.mockResolvedValue({ data: grant, error: null }))
 
 describe('delegated hook session authority', () => {
+  it.each(['acquire', 'renew', 'release'])('allows lock %s only for the delegated execution with write authority', async (action) => {
+    const input = { organizationId: 'org', token: 'scoped', method: 'POST',
+      route: `/delivery/operation-locks/${action}`, params: {}, body: { holderExecutionId: 'worker' } }
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    expect(await authorizeWorkerRequest({ ...input, body: { holderExecutionId: 'parent' } })).toBe(false)
+    verify.mockResolvedValueOnce({ data: { ...grant, capabilities: ['execution.self.read'] }, error: null })
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    expect(await authorizeWorkerRequest({ ...input, method: 'GET' })).toBe(false)
+  })
   it('allows only an orchestrator with delegation authority to read routing policy', async () => {
     const input = {
       organizationId: 'org',
@@ -775,7 +788,7 @@ describe('delegated hook session authority', () => {
     expect(getRejectedOther).toBe(false)
   })
 
-  it('authorizes GET and POST /delivery/route-health for scoped tokens', async () => {
+  it('authorizes fleet reads and route health writes for scoped tokens', async () => {
     verify.mockResolvedValueOnce({
       data: {
         ...grant,
@@ -788,7 +801,7 @@ describe('delegated hook session authority', () => {
         organizationId: 'org',
         token: 'pjdt_test',
         method: 'GET',
-        route: '/delivery/route-health',
+        route: '/delivery/fleet',
         params: {},
         body: {},
       })
@@ -836,6 +849,159 @@ describe('delegated hook session authority', () => {
           status: 'suspended',
           reason: 'quota',
           observedByExecutionId: 'other_worker',
+        },
+      })
+    ).toBe(false)
+  })
+
+  it('allows workers to submit and poll their own remote heavy jobs while blocking daemon polling, acks, and results', async () => {
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'heavy_job',
+          machine: 'hz-1',
+          requestedByExecutionId: 'worker',
+        },
+      })
+    ).toBe(true)
+
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'heavy_job',
+          machine: 'hz-1',
+          requestedByExecutionId: 'other_worker',
+        },
+      })
+    ).toBe(false)
+
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {
+          kind: 'resume',
+          machine: 'hz-1',
+          requestedByExecutionId: 'worker',
+        },
+      })
+    ).toBe(false)
+
+    retrieveDaemonCommandMock.mockResolvedValueOnce({
+      data: { requestedByExecutionId: 'worker' },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'GET',
+        route: '/delivery/daemon/commands/:commandId',
+        params: { commandId: 'dcmd_1' },
+        body: {},
+      })
+    ).toBe(true)
+
+    retrieveDaemonCommandMock.mockResolvedValueOnce({
+      data: { requestedByExecutionId: 'other_worker' },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'GET',
+        route: '/delivery/daemon/commands/:commandId',
+        params: { commandId: 'dcmd_1' },
+        body: {},
+      })
+    ).toBe(false)
+
+    for (const denied of [
+      {
+        method: 'GET',
+        route: '/delivery/daemon/commands',
+        params: {},
+        body: {},
+      },
+      {
+        method: 'POST',
+        route: '/delivery/daemon/commands/:commandId/ack',
+        params: { commandId: 'dcmd_1' },
+        body: {},
+      },
+      {
+        method: 'POST',
+        route: '/delivery/daemon/commands/:commandId/result',
+        params: { commandId: 'dcmd_1' },
+        body: { status: 'succeeded', exitCode: 0 },
+      },
+    ]) {
+      expect(
+        await authorizeWorkerRequest({
+          organizationId: 'org',
+          token: 'pjdt_test',
+          ...denied,
+        })
+      ).toBe(false)
+    }
+  })
+
+  it('authorizes self threadRef/runRef attachment on runtime-update while rejecting authority escalation', async () => {
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        capabilities: ['execution.self.write'],
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/executions/:executionId/runtime-update',
+        params: { executionId: 'worker' },
+        body: {
+          provider: 't3',
+          harness: 'codex',
+          machineId: 'mach_1',
+          threadRef: 'thr_123',
+          runRef: 'turn_456',
+        },
+      })
+    ).toBe(true)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        capabilities: ['execution.self.write'],
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/executions/:executionId/runtime-update',
+        params: { executionId: 'worker' },
+        body: {
+          authority: 'projects',
+          threadRef: 'thr_123',
         },
       })
     ).toBe(false)

@@ -10,6 +10,7 @@ import {
   produceChildConnectedNotice,
   producePolicyModelDeniedNotice,
   produceChildExitedNotice,
+  produceChildReportReadyNotice,
   produceChildUnconfirmedNotice,
   produceScopeViolationNotice,
 } from './delivery.notice-service.js'
@@ -100,7 +101,7 @@ export async function bindDelegationRuntime(
       provider: input.provider,
       authority: input.authority,
       ...(input.pid !== undefined ? { pid: input.pid } : {}),
-      ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
+      ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
       taskRef: input.taskRef ?? null,
       threadRef: input.threadRef ?? null,
       runRef: input.runRef ?? null,
@@ -140,6 +141,7 @@ export async function updateDelegationRuntime(
         input.runtimeStatus !== 'connected' &&
         input.runtimeStatus !== 'running') ||
       input.status !== undefined ||
+      input.authority !== undefined ||
       input.exitCode !== undefined ||
       input.endReason !== undefined ||
       input.terminationReason !== undefined
@@ -202,7 +204,18 @@ export async function updateDelegationRuntime(
     ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
     ...(terminationReason !== undefined ? { terminationReason } : {}),
     ...(input.pid !== undefined ? { pid: input.pid } : {}),
-    ...(input.hostId !== undefined ? { hostId: input.hostId } : {}),
+    ...(input.pidStartTime !== undefined
+      ? { pidStartTime: input.pidStartTime }
+      : {}),
+    ...(input.account !== undefined ? { account: input.account } : {}),
+    ...(input.accountRef !== undefined ? { accountRef: input.accountRef } : {}),
+    ...(input.model !== undefined ? { model: input.model } : {}),
+    ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
+    ...(input.provider !== undefined ? { provider: input.provider } : {}),
+    ...(input.authority !== undefined ? { authority: input.authority } : {}),
+    ...(input.harness !== undefined ? { harness: input.harness } : {}),
+    ...(input.threadRef !== undefined ? { threadRef: input.threadRef } : {}),
+    ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
     ...(input.heartbeat !== undefined ? { heartbeat: input.heartbeat } : {}),
     ...(input.metadata !== undefined
       ? {
@@ -256,7 +269,9 @@ export async function updateDelegationRuntime(
     }
     if (
       input.runtimeStatus &&
-      ['exited', 'startup_failed', 'cancelled'].includes(input.runtimeStatus)
+      ['exited', 'startup_failed', 'cancelled', 'lost'].includes(
+        input.runtimeStatus
+      )
     ) {
       const latestReport = await repository.retrieveLatestReport(
         tenant.data.id,
@@ -266,7 +281,10 @@ export async function updateDelegationRuntime(
         tenantId: tenant.data.id,
         execution: execContext,
         status: input.runtimeStatus as
-          'exited' | 'startup_failed' | 'cancelled',
+          'exited' | 'startup_failed' | 'cancelled' | 'lost',
+        ...(input.endClass ? { endClass: input.endClass } : {}),
+        endNotice: input.endNotice,
+        quotaResetAt: input.quotaResetAt ?? null,
         causeText:
           terminationReason ?? input.endReason ?? input.terminationReason,
         reasonText: input.endDetail ?? input.endReason,
@@ -274,6 +292,14 @@ export async function updateDelegationRuntime(
         timestamp,
       })
     }
+    if (input.reportReady)
+      await produceChildReportReadyNotice({
+        tenantId: tenant.data.id,
+        execution: execContext,
+        path: input.reportReady.path,
+        exited: input.reportReady.exited,
+        timestamp,
+      })
     if (
       input.metadata &&
       typeof input.metadata === 'object' &&

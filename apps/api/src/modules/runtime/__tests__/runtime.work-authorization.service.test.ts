@@ -124,4 +124,39 @@ describe('immediate native session admission', () => {
     expect(mocks.authorization).not.toHaveBeenCalled()
     expect(mocks.admit).not.toHaveBeenCalled()
   })
+
+  it('forwards machineId and harnessVersion when binding and claiming an admitted observer', async () => {
+    mocks.claim.mockResolvedValue({ data: { binding: { id: 'b1' } }, error: null })
+    expect(
+      await service.bindAdmittedObserver(
+        'org-a',
+        'tenant-a',
+        'observer-a',
+        {
+          ...input,
+          executionId: 'agex-a',
+          machineId: 'mach_1',
+          harnessVersion: '0.12.0',
+        },
+        {
+          sessionId: 'session-a',
+          issueId: 'issue-a',
+          activity: 'Planning',
+        }
+      )
+    ).toBeNull()
+    expect(mocks.binding).toHaveBeenCalledWith(
+      'tenant-a',
+      'observer-a',
+      'project-a',
+      'native-a',
+      { machineId: 'mach_1', harnessVersion: '0.12.0' }
+    )
+    expect(mocks.claim).toHaveBeenCalledWith('org-a', 'native-a', {
+      executionId: 'agex-a',
+      harnessSessionId: 'session-a',
+      machineId: 'mach_1',
+      harnessVersion: '0.12.0',
+    })
+  })
 })

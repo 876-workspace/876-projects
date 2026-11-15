@@ -3,6 +3,10 @@ import { buildRunPolicySnapshot } from '../delivery.policy-snapshot.js'
 const milestoneReader = vi.hoisted(() => vi.fn(async () => new Map()))
 const attemptReader = vi.hoisted(() => vi.fn(async () => new Map()))
 const workerTask = vi.hoisted(() => vi.fn())
+const acceptancePolicy = vi.hoisted(() => ({
+  checkAcceptance: vi.fn(),
+}))
+vi.mock('../delivery.execution-policy-service.js', () => acceptancePolicy)
 vi.mock('../../run-tasks/run-task.worker.repository.js', () => ({
   resolveWorkerTask: workerTask,
 }))
@@ -285,6 +289,7 @@ function executionRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  acceptancePolicy.checkAcceptance.mockResolvedValue({ data: null, error: null })
   // Admission itself is covered in delivery.admission.service.test.ts; these
   // service tests assume an admitted subject unless denying explicitly.
   admissionMod.requireExecutionAdmission.mockResolvedValue(null)
@@ -1936,6 +1941,36 @@ describe('executions', () => {
     })
     expect(result.error?.code).toBe('projects/identity-immutable')
     expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
+  it('stops acceptance when the execution rules block it', async () => {
+    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveRun.mockResolvedValue(runRow())
+    acceptancePolicy.checkAcceptance.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/execution-policy-acceptance-blocked' },
+    })
+    const result = await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByUserId: 'user',
+    })
+    expect(result.error?.code).toBe(
+      'projects/execution-policy-acceptance-blocked'
+    )
+    expect(acceptancePolicy.checkAcceptance).toHaveBeenCalledWith(
+      'org_1',
+      'agex_1',
+      { acceptedByUserId: 'user' }
+    )
+    expect(repository.withExecutionAcceptanceWrite).not.toHaveBeenCalled()
+  })
+
+  it('does not re-check an Execution that is already accepted', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ accepted: true })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    await executionService.acceptExecution('org_1', 'agex_1')
+    expect(acceptancePolicy.checkAcceptance).not.toHaveBeenCalled()
   })
 
   it('accepts through the atomic execution/brief boundary', async () => {

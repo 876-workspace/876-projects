@@ -846,6 +846,7 @@ export async function createBrief(params: {
   recommendedCapability: string | null
   position: number
   size?: string | null
+  dataLevel?: string | null
   parentBriefId?: string | null
   parentSections?: string[]
   createdAt: bigint
@@ -1036,6 +1037,7 @@ export async function updateBrief(
     recommendedCapability?: string | null
     position?: number
     size?: string | null
+    dataLevel?: string | null
     parentBriefId?: string | null
     parentSections?: string[]
     snapshot?: Prisma.InputJsonValue | null
@@ -1728,7 +1730,7 @@ export async function bindExecutionRuntime(params: {
     provider: string
     authority: 'projects' | 'external' | 'observed'
     pid?: number | null
-    hostId?: string | null
+    machineId?: string | null
     taskRef: string | null
     threadRef: string | null
     runRef: string | null
@@ -1758,7 +1760,7 @@ export async function bindExecutionRuntime(params: {
       const existing = await tx.executionRuntimeBinding.findUnique({
         where: { executionId: execution.id },
       })
-      const { pid = null, hostId = null, ...coreBinding } = params.binding
+      const { pid = null, machineId = null, ...coreBinding } = params.binding
       if (existing) {
         if (params.parentExecutionId !== undefined) {
           const {
@@ -1767,7 +1769,10 @@ export async function bindExecutionRuntime(params: {
             exitCode: _exitCode,
             terminationReason: _terminationReason,
             pid: _pid,
-            hostId: _hostId,
+            pidStartTime: _pidStartTime,
+            account: _account,
+            machineId: _machineId,
+            tenantId: _tenantId,
             heartbeatAt: _heartbeatAt,
             ...immutableBinding
           } = existing
@@ -1776,12 +1781,12 @@ export async function bindExecutionRuntime(params: {
             executionId: execution.id,
           })
           if (!matches) return 'conflict' as const
-          if (pid !== null || hostId !== null) {
+          if (pid !== null || machineId !== null) {
             await tx.executionRuntimeBinding.update({
               where: { executionId: execution.id },
               data: {
                 ...(pid !== null ? { pid } : {}),
-                ...(hostId !== null ? { hostId } : {}),
+                ...(machineId !== null ? { machineId } : {}),
               },
             })
           }
@@ -1797,7 +1802,7 @@ export async function bindExecutionRuntime(params: {
           data: {
             ...coreBinding,
             ...(pid !== null ? { pid } : {}),
-            ...(hostId !== null ? { hostId } : {}),
+            ...(machineId !== null ? { machineId } : {}),
             metadata: params.binding.metadata ?? Prisma.DbNull,
           },
         })
@@ -1807,7 +1812,8 @@ export async function bindExecutionRuntime(params: {
         data: {
           ...coreBinding,
           pid,
-          hostId,
+          machineId,
+          tenantId: params.tenantId,
           metadata: params.binding.metadata ?? Prisma.DbNull,
           executionId: execution.id,
         },
@@ -1849,7 +1855,16 @@ export async function updateProcessRuntime(params: {
   exitCode?: number | null
   terminationReason?: string | null
   pid?: number | null
-  hostId?: string | null
+  pidStartTime?: string | null
+  account?: string | null
+  accountRef?: string | null
+  model?: string | null
+  machineId?: string | null
+  provider?: string
+  authority?: 'projects' | 'external' | 'observed'
+  harness?: string
+  threadRef?: string | null
+  runRef?: string | null
   heartbeat?: true
   metadata?: Prisma.InputJsonObject | null
   signal?: string | null
@@ -1880,6 +1895,30 @@ export async function updateProcessRuntime(params: {
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
       if (TERMINAL_PROCESS_STATUSES.has(currentStatus)) {
+        if (
+          currentStatus === 'exited' &&
+          params.runtimeStatus === undefined &&
+          !params.heartbeat &&
+          typeof params.metadata?.t3Stopped === 'boolean' &&
+          binding
+        ) {
+          const existingMeta =
+            binding.metadata &&
+            typeof binding.metadata === 'object' &&
+            !Array.isArray(binding.metadata)
+              ? (binding.metadata as Record<string, Prisma.InputJsonValue>)
+              : {}
+          await tx.executionRuntimeBinding.update({
+            where: { executionId: execution.id },
+            data: {
+              metadata: {
+                ...existingMeta,
+                t3Stopped: params.metadata.t3Stopped,
+              },
+            },
+          })
+          return { kind: 'updated' as const, runtimeStatus: currentStatus }
+        }
         if (params.runtimeStatus === currentStatus && !params.heartbeat)
           return { kind: 'updated' as const, runtimeStatus: currentStatus }
         return { kind: 'terminal' as const, currentStatus }
@@ -1931,7 +1970,23 @@ export async function updateProcessRuntime(params: {
         runtimeUpdatedAt,
         heartbeatAt,
         ...(params.pid !== undefined ? { pid: params.pid } : {}),
-        ...(params.hostId !== undefined ? { hostId: params.hostId } : {}),
+        ...(params.pidStartTime !== undefined
+          ? { pidStartTime: params.pidStartTime }
+          : {}),
+        ...(params.account !== undefined ? { account: params.account } : {}),
+        ...(params.accountRef !== undefined
+          ? { accountRef: params.accountRef }
+          : {}),
+        ...(params.model !== undefined ? { model: params.model } : {}),
+        ...(params.machineId !== undefined
+          ? { machineId: params.machineId }
+          : {}),
+        ...(params.provider !== undefined ? { provider: params.provider } : {}),
+        ...(params.harness !== undefined ? { harness: params.harness } : {}),
+        ...(params.threadRef !== undefined
+          ? { threadRef: params.threadRef }
+          : {}),
+        ...(params.runRef !== undefined ? { runRef: params.runRef } : {}),
         ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
         ...(params.terminationReason !== undefined
           ? { terminationReason: params.terminationReason }
@@ -1941,14 +1996,21 @@ export async function updateProcessRuntime(params: {
       if (binding) {
         await tx.executionRuntimeBinding.update({
           where: { executionId: execution.id },
-          data,
+          data: {
+            ...data,
+            ...(params.authority !== undefined &&
+            binding.authority !== 'projects'
+              ? { authority: params.authority }
+              : {}),
+          },
         })
       } else {
         await tx.executionRuntimeBinding.create({
           data: {
             executionId: execution.id,
-            provider: 'local',
-            authority: 'observed',
+            provider: params.provider ?? 'local',
+            tenantId: params.tenantId,
+            authority: params.authority ?? 'observed',
             ...data,
             metadata: mergedMeta ?? Prisma.DbNull,
           },
@@ -2943,12 +3005,28 @@ export async function createCheck(params: {
   externalUrl: string | null
   verifiedAt: bigint | null
   evidenceProvenance: string | null
+  fingerprint: string | null
+  machineId: string | null
+  exitCode: number | null
+  startedAt: bigint | null
+  finishedAt: bigint | null
+  toolchain: Record<string, unknown> | Prisma.InputJsonValue | null
+  outputDigest: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<VerificationRow | null> {
-  return withRunTransaction(params.tenantId, params.runId, async (tx) =>
-    tx.verification.create({ data: params })
-  )
+  return withRunTransaction(params.tenantId, params.runId, async (tx) => {
+    const { toolchain, ...rest } = params
+    return tx.verification.create({
+      data: {
+        ...rest,
+        toolchain:
+          toolchain === null || toolchain === undefined
+            ? Prisma.DbNull
+            : (toolchain as Prisma.InputJsonValue),
+      },
+    })
+  })
 }
 
 export async function updateCheck(
@@ -2965,6 +3043,13 @@ export async function updateCheck(
     externalUrl?: string | null
     verifiedAt?: bigint | null
     evidenceProvenance?: string | null
+    fingerprint?: string | null
+    machineId?: string | null
+    exitCode?: number | null
+    startedAt?: bigint | null
+    finishedAt?: bigint | null
+    toolchain?: Record<string, unknown> | Prisma.InputJsonValue | null
+    outputDigest?: string | null
     updatedAt: bigint
   }
 ): Promise<VerificationRow | null> {
@@ -2974,13 +3059,21 @@ export async function updateCheck(
   })
   if (!check) return null
   return withRunTransaction(tenantId, check.runId, async (tx) => {
-    const { summary, command, ...rest } = params
+    const { summary, command, toolchain, ...rest } = params
     return tx.verification.update({
       where: { tenantId, id },
       data: {
         ...rest,
         ...(summary !== undefined ? { summary: summary ?? '' } : {}),
         ...(command !== undefined ? { command: command ?? '' } : {}),
+        ...(toolchain !== undefined
+          ? {
+              toolchain:
+                toolchain === null
+                  ? Prisma.DbNull
+                  : (toolchain as Prisma.InputJsonValue),
+            }
+          : {}),
       },
     })
   })
@@ -3191,6 +3284,7 @@ export async function createManagedDelegation(params: {
     objective: string | null
     scopePaths: string[]
     forbiddenPaths: string[]
+    dataLevel?: string | null
     authorExecutionId: string
     issuedAt: bigint
     createdAt: bigint
@@ -3288,6 +3382,7 @@ export async function createManagedDelegation(params: {
           status: 'ready',
           scopePaths: params.newBrief.scopePaths,
           forbiddenPaths: params.newBrief.forbiddenPaths,
+          dataLevel: params.newBrief.dataLevel ?? null,
           recommendedCapability: null,
           position,
           authorExecutionId: params.newBrief.authorExecutionId,
@@ -3388,6 +3483,7 @@ export async function createManagedDelegation(params: {
       data: {
         executionId: params.execution.id,
         provider: params.runtimeBinding.provider,
+        tenantId: params.tenantId,
         authority: params.runtimeBinding.authority,
         runtimeStatus: params.runtimeBinding.runtimeStatus,
         harness: params.runtimeBinding.harness,
@@ -3447,8 +3543,9 @@ export async function upsertRouteHealth(params: {
   tenantId: string
   scopeKey: string
   harnessKey: string
-  account: string | null
+  accountRef: string | null
   model: string | null
+  bucket: string | null
   status: string
   reason: string | null
   resetAt: bigint | null
@@ -3472,8 +3569,9 @@ export async function upsertRouteHealth(params: {
       tenantId: params.tenantId,
       scopeKey: params.scopeKey,
       harnessKey: params.harnessKey,
-      account: params.account,
+      accountRef: params.accountRef,
       model: params.model,
+      bucket: params.bucket,
       status: params.status,
       reason: params.reason,
       resetAt: params.resetAt,
@@ -3485,8 +3583,9 @@ export async function upsertRouteHealth(params: {
     },
     update: {
       harnessKey: params.harnessKey,
-      account: params.account,
+      accountRef: params.accountRef,
       model: params.model,
+      bucket: params.bucket,
       status: params.status,
       ...(params.preserveReason ? {} : { reason: params.reason }),
       resetAt: params.resetAt,
@@ -3496,6 +3595,42 @@ export async function upsertRouteHealth(params: {
       updatedAt: params.updatedAt,
     },
   })
+}
+
+export async function clearBucketRouteSuspensions(params: {
+  tenantId: string
+  harnessKey: string
+  accountRef: string | null
+  bucket: string
+  now: bigint
+  reasonOnly?: string
+  excludeScopeKey?: string
+  observedAtUpTo?: bigint
+}): Promise<number> {
+  const result = await prisma.agentRouteHealth.updateMany({
+    where: {
+      tenantId: params.tenantId,
+      harnessKey: params.harnessKey,
+      accountRef: params.accountRef,
+      bucket: params.bucket,
+      status: 'suspended',
+      ...(params.reasonOnly ? { reason: params.reasonOnly } : {}),
+      ...(params.excludeScopeKey
+        ? { scopeKey: { not: params.excludeScopeKey } }
+        : {}),
+      ...(params.observedAtUpTo !== undefined
+        ? { observedAt: { lte: params.observedAtUpTo } }
+        : {}),
+    },
+    data: {
+      status: 'healthy',
+      reason: null,
+      resetAt: null,
+      observedAt: params.now,
+      updatedAt: params.now,
+    },
+  })
+  return result.count
 }
 
 export async function listRouteHealth(

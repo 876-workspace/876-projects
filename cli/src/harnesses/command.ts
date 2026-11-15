@@ -30,10 +30,39 @@ export class DelegationCommandError extends Error {
   }
 }
 
+export type DelegatedCommandOptions = {
+  nativeSessionId?: string
+  args?: readonly string[]
+}
+
+function hasFlagOption(
+  args: readonly string[] | undefined,
+  flag: string
+): boolean {
+  return (
+    args?.some((arg) => arg === flag || arg.startsWith(`${flag}=`)) ?? false
+  )
+}
+
+function omitFlagOption(flags: readonly string[], flag: string): string[] {
+  const result: string[] = []
+  for (let i = 0; i < flags.length; i++) {
+    const arg = flags[i]!
+    if (arg === flag) {
+      if (i + 1 < flags.length && !flags[i + 1]!.startsWith('-')) i++
+      continue
+    }
+    if (arg.startsWith(`${flag}=`)) continue
+    result.push(arg)
+  }
+  return result
+}
+
 /** Build a headless command without silently dropping requested settings. */
 export function buildDelegatedHarnessCommand(
   spec: DelegationSpec,
-  prompt: string
+  prompt: string,
+  commandOptions?: DelegatedCommandOptions
 ): string[] {
   const profile: HarnessLaunchProfile = HARNESS_LAUNCH_PROFILES[spec.harness]
   const options: string[] = []
@@ -72,6 +101,19 @@ export function buildDelegatedHarnessCommand(
         `${spec.harness} cannot represent trusted access`
       )
   }
+  const extraArgs = commandOptions?.args
+  const tapFlags = hasFlagOption(extraArgs, '--output-format')
+    ? omitFlagOption(profile.tap.flags, '--output-format')
+    : profile.tap.flags
+  options.push(...tapFlags)
+  if (
+    profile.tap.sessionIdFlag &&
+    commandOptions?.nativeSessionId &&
+    !hasFlagOption(extraArgs, profile.tap.sessionIdFlag)
+  ) {
+    options.push(profile.tap.sessionIdFlag, commandOptions.nativeSessionId)
+  }
+  if (extraArgs?.length) options.push(...extraArgs)
   return [
     profile.binaries[0]!,
     ...profile.command,

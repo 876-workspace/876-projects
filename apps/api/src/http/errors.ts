@@ -419,6 +419,14 @@ export const PROJECTS_ERRORS = {
       '{model} is not allowed to work on this project. Allowed: {allowed}.',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/execution-policy-refused': {
+    message: '{summary}',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/execution-policy-acceptance-blocked': {
+    message: '{summary}',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/delegation-limit-reached': {
     message:
       'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',
@@ -466,6 +474,42 @@ export const PROJECTS_ERRORS = {
   },
   'projects/execution-required': {
     message: 'This operation requires an identified root Execution.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/operation-lock-held': {
+    message: 'This operation scope is already locked.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/operation-lock-lost': {
+    message: 'The operation lock has expired or changed owners.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/machine-not-found': {
+    message: 'The target machine could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/machine-ambiguous': {
+    message: 'Multiple machines share that label. Target the machine by ID.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/machine-offline': {
+    message: 'The target machine is offline.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/machine-draining': {
+    message: 'The target machine is draining and not accepting new jobs.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/daemon-command-not-found': {
+    message: 'The daemon command could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/daemon-command-conflict': {
+    message: 'The daemon command state does not allow that transition.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/daemon-command-terminal': {
+    message: 'The daemon command has already finished.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/execution-not-found': {
@@ -1636,6 +1680,22 @@ export const PROJECTS_ERRORS = {
   'projects/not-found': {
     message: 'Not found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/account-not-found': {
+    message: 'Account not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/ai-plan-not-found': {
+    message: 'Plan not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/subscription-not-found': {
+    message: 'Subscription not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/subscription-conflict': {
+    message: 'This subscription changed while it was being edited. Retry.',
+    httpStatus: 409 as HttpStatusCode,
   },
 } as const satisfies Record<
   string,

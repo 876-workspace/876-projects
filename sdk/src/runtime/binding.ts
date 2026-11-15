@@ -15,6 +15,8 @@ export const runtimeSessionBindingSchema = z.object({
   executionId: z.string().nullable(),
   bindingGeneration: z.number().int().min(0),
   observerInstanceId: z.string().min(1),
+  machineId: z.string().nullable().optional(),
+  harnessVersion: z.string().nullable().optional(),
   boundAt: z.number().int(),
   endedAt: z.number().int().nullable(),
 })

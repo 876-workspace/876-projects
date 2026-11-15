@@ -112,6 +112,14 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
       'Optional check for missing sections in Plans and Briefs; off unless the planning.completenessCheck preference turns it on.',
   },
   {
+    key: 'execution-rules',
+    availability: 'shared',
+    gate: { kind: 'module', module: 'delivery' },
+    owner: 'apps/api/src/modules/delivery',
+    summary:
+      'Per-project rules for which providers, data treatments, harness families and reviewers may work on which paths.',
+  },
+  {
     key: 'cross-project-software-relations',
     availability: 'shared',
     gate: { kind: 'module', module: 'documentation' },

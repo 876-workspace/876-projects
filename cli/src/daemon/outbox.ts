@@ -1,6 +1,8 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
+
 export const OUTBOX_MAX_AGE_MS = 24 * 3_600_000
 const BACKOFF_START_MS = 1000
 const BACKOFF_MAX_MS = 60_000
@@ -13,6 +15,44 @@ export type OutboxOp =
   | { kind: 'changes'; body: object }
   | { kind: 'usage'; body: object }
   | { kind: 'limits'; body: object }
+  | {
+      kind: 'runtime-events'
+      body: { observerId: string; events: RuntimeEventIngest[] }
+    }
+
+/** Builds the idempotency key for a runtime-events batch. */
+export function runtimeEventsKey(
+  observerId: string,
+  events: readonly Pick<RuntimeEventIngest, 'sourceEventId'>[]
+): string {
+  return `re:${observerId}:${events[0]?.sourceEventId ?? ''}`
+}
+
+function sanitizeRuntimeEventsBody(body: {
+  observerId: string
+  events: RuntimeEventIngest[]
+}) {
+  return {
+    observerId: body.observerId,
+    events: body.events.map((event) => ({ ...event, credentialId: '' })),
+  }
+}
+
+function sanitizeOp(op: OutboxOp): OutboxOp {
+  if (op.kind !== 'runtime-events') return op
+  return {
+    kind: 'runtime-events',
+    body: sanitizeRuntimeEventsBody(op.body),
+  }
+}
+
+function sanitizeQueuedOp(op: QueuedOp): QueuedOp {
+  if (op.kind !== 'runtime-events') return op
+  return {
+    ...op,
+    body: sanitizeRuntimeEventsBody(op.body),
+  }
+}
 
 export type QueuedOp = OutboxOp & {
   /** Idempotency key: a pending op with the same key is replaced or kept. */
@@ -33,6 +73,8 @@ export type Delivery =
 export class Outbox {
   private ops: QueuedOp[] = []
   private flushing: Promise<void> | null = null
+  private persisting: Promise<void> = Promise.resolve()
+  private tmpSeq = 0
 
   constructor(
     private readonly file: string,
@@ -54,22 +96,27 @@ export class Outbox {
       this.ops = (await readFile(this.file, 'utf8'))
         .split('\n')
         .filter((line) => line.trim())
-        .map((line) => JSON.parse(line) as QueuedOp)
+        .map((line) => sanitizeQueuedOp(JSON.parse(line) as QueuedOp))
     } catch {
       this.ops = []
     }
   }
 
-  private async persist() {
-    await mkdir(dirname(this.file), { recursive: true, mode: 0o700 })
-    const tmp = `${this.file}.tmp`
-    await writeFile(
-      tmp,
-      this.ops.map((op) => JSON.stringify(op)).join('\n') +
-        (this.ops.length ? '\n' : ''),
-      { mode: 0o600 }
-    )
-    await rename(tmp, this.file)
+  private persist(): Promise<void> {
+    const next = this.persisting.then(async () => {
+      await mkdir(dirname(this.file), { recursive: true, mode: 0o700 })
+      const tmp = `${this.file}.${process.pid}.${++this.tmpSeq}.tmp`
+      await writeFile(
+        tmp,
+        this.ops.map((op) => JSON.stringify(op)).join('\n') +
+          (this.ops.length ? '\n' : ''),
+        { mode: 0o600 }
+      )
+      await rename(tmp, this.file)
+    })
+    // Swallow failure on the tail so one error never poisons subsequent persists.
+    this.persisting = next.catch(() => undefined)
+    return next
   }
 
   /**
@@ -85,7 +132,7 @@ export class Outbox {
     const now = this.hooks.now()
     const index = this.ops.findIndex((queued) => queued.key === key)
     const queued: QueuedOp = {
-      ...op,
+      ...sanitizeOp(op),
       key,
       executionId,
       createdAt: now,

@@ -1,0 +1,394 @@
+import { mkdtemp, mkdir, readFile, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { DaemonApi } from './api.js'
+import { Engine } from './engine.js'
+import { emptyState } from './state.js'
+
+const { facts, sample, collect, sampleSpy } = vi.hoisted(() => ({
+  facts: {
+    os: 'linux',
+    arch: 'x64',
+    kernel: 'synthetic',
+    cpuModel: 'test',
+    cpuCount: 4,
+    totalMemoryBytes: 8000,
+    diskTotalBytes: 10000,
+    diskFreeBytes: 5000,
+    osFingerprint: 'a'.repeat(64),
+  },
+  sample: {
+    sampledAt: 1000,
+    cpuUtilization: 0,
+    freeMemoryBytes: 2000,
+    availableMemoryBytes: 4000,
+    totalMemoryBytes: 8000,
+    loadAverage: [0, 0, 0],
+    swapTotalBytes: 0,
+    swapFreeBytes: 0,
+    cpuPressure: 0,
+    memoryPressure: 0,
+    diskTotalBytes: 10000,
+    diskFreeBytes: 5000,
+    processIds: [],
+    queuedCount: 0,
+  },
+  collect: vi.fn(),
+  sampleSpy: vi.fn(),
+}))
+vi.mock('./machine.js', () => ({
+  machineConfig: async () => ({
+    label: 'hz-test',
+    role: 'agents',
+    roots: ['/synthetic/projects'],
+  }),
+  machineFacts: async () => facts,
+  MachineSampler: class {
+    sample = (...args: unknown[]) => sampleSpy(...args)
+    shouldPublish = vi.fn().mockReturnValue(true)
+    publishedSnapshot = vi.fn()
+  },
+  MachineInventory: class {
+    collect = collect
+  },
+}))
+import { MachineMonitor } from './machine-monitor.js'
+import type { T3ProbeResult } from './runtimes/t3-probe.js'
+
+const dirs: string[] = []
+// Keep the tests hermetic: never probe a T3 server that happens to run on the host.
+const noT3Options = {
+  probeT3: async (): Promise<T3ProbeResult> => ({
+    t3EnvironmentId: null,
+    t3Version: null,
+    t3LinkedEnvironments: [],
+  }),
+}
+beforeEach(() => {
+  vi.useRealTimers()
+  vi.clearAllMocks()
+  sampleSpy.mockResolvedValue(sample)
+  collect.mockResolvedValue({
+    refreshedAt: 1000,
+    tools: [],
+    credentials: [],
+    checkouts: [],
+  })
+})
+afterEach(async () => {
+  vi.useRealTimers()
+  for (const dir of dirs.splice(0))
+    await rm(dir, { recursive: true, force: true })
+})
+async function home() {
+  const dir = await mkdtemp(join(tmpdir(), '876-machine-monitor-'))
+  dirs.push(dir)
+  await mkdir(join(dir, '.876'))
+  return dir
+}
+
+describe('machine monitor heartbeat integration', () => {
+  it('persists a private credential before enrollment, publishes the machine, and learns drain state', async () => {
+    const dir = await home()
+    const enrollMachine = vi.fn(async (_input, credential) => {
+      const saved = JSON.parse(
+        await readFile(join(dir, '.876/machine-credential.json'), 'utf8')
+      )
+      expect(saved.credential).toBe(credential)
+      return { machineId: 'machine', credential }
+    })
+    const machineHeartbeat = vi
+      .fn()
+      .mockResolvedValue({ draining: true, repositories: [] })
+    const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
+    await monitor.tick()
+    expect(
+      (await stat(join(dir, '.876/machine-credential.json'))).mode & 0o777
+    ).toBe(0o600)
+    expect(machineHeartbeat).toHaveBeenCalledWith(
+      'machine',
+      expect.any(String),
+      expect.objectContaining({ sampledAt: 1000, snapshot: sample, facts })
+    )
+    expect(monitor.isDraining).toBe(true)
+    await monitor.tick()
+    expect(machineHeartbeat).toHaveBeenCalledOnce()
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat).toHaveBeenCalledTimes(2)
+    const restarted = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
+    await restarted.tick()
+    expect(enrollMachine.mock.calls[1]![1]).toBe(
+      enrollMachine.mock.calls[0]![1]
+    )
+  })
+  it('retries an offline enrollment with the same identity and token', async () => {
+    const dir = await home()
+    const enrollMachine = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(async (_input, credential) => ({
+        machineId: 'machine',
+        credential,
+      }))
+    const api = {
+      enrollMachine,
+      machineHeartbeat: vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] }),
+    } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
+    await expect(monitor.tick()).rejects.toThrow('offline')
+    await monitor.tick()
+    expect(enrollMachine.mock.calls[0]![1]).toBe(
+      enrollMachine.mock.calls[1]![1]
+    )
+  })
+  it('refuses managed launches before journaling anything while draining', async () => {
+    const tick = vi.fn().mockResolvedValue(undefined),
+      append = vi.fn()
+    const engine = new Engine({
+      homeDir: '/synthetic',
+      paths: {} as never,
+      machineId: 'machine',
+      state: emptyState(),
+      journal: { append } as never,
+      outbox: {} as never,
+      api: () => null,
+      log: vi.fn(),
+      machine: { tick, isDraining: true },
+    })
+    await expect(
+      engine.launch({
+        executionId: 'execution',
+        cwd: '/synthetic',
+        command: ['node'],
+        env: {},
+      })
+    ).rejects.toThrow('Machine is draining')
+    expect(append).not.toHaveBeenCalled()
+    await engine.admitQueued()
+    expect(engine.processes()).toEqual([])
+  })
+  it('forwards optional heavy-state provider output to sampler and fails open on error', async () => {
+    const dir = await home()
+    const heavyState = {
+      entries: [
+        {
+          key: 'tsc:apps-api',
+          class: 'check' as const,
+          provenance: 'guarded' as const,
+          who: 'orchestrator (exe_1 / run_1)',
+          startedAt: 950,
+          rssMb: 2048,
+          peakMb: 2048,
+          pidStart: '41822:98765',
+        },
+      ],
+      waiters: [],
+      memAvailableMb: 2048,
+      availableMemoryBytes: 2048 * 1024 * 1024,
+      memoryPressure: 4,
+    }
+    const heavyProvider = vi
+      .fn()
+      .mockResolvedValueOnce(heavyState)
+      .mockRejectedValueOnce(new Error('proc scan error'))
+    const api = {
+      enrollMachine: vi.fn(async (_input, credential) => ({
+        machineId: 'machine',
+        credential,
+      })),
+      machineHeartbeat: vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] }),
+    } as unknown as DaemonApi
+    const monitor = new MachineMonitor(
+      dir,
+      'machine',
+      () => api,
+      undefined,
+      { ...noT3Options, heavy: heavyProvider }
+    )
+    await monitor.tick(['exec_1'], 1, true)
+    expect(sampleSpy).toHaveBeenCalledWith(['exec_1'], 1, heavyState)
+    await monitor.tick([], 0, true)
+    expect(sampleSpy).toHaveBeenLastCalledWith([], 0, null)
+  })
+
+  it('sends heavy statistics when they change, at most every ten minutes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const dir = await home()
+      const stats = (waitMinutes: number, computedAt: number) => ({
+        sinceDays: 7,
+        computedAt,
+        keys: [],
+        cannotFit: [],
+        daily: [],
+        totals: { waitMinutes, exit75Count: 0 },
+      })
+      const heavyStats = vi
+        .fn()
+        .mockReturnValueOnce(stats(1, 100))
+        .mockReturnValueOnce(stats(1, 200))
+        .mockReturnValueOnce(stats(2, 300))
+      const machineHeartbeat = vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] })
+      const api = {
+        enrollMachine: vi.fn(async (_input, credential) => ({
+          machineId: 'machine',
+          credential,
+        })),
+        machineHeartbeat,
+      } as unknown as DaemonApi
+      const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+        ...noT3Options,
+        heavyStats,
+      })
+      await monitor.tick([], 0, true)
+      expect(machineHeartbeat.mock.calls[0]![2]).toMatchObject({
+        heavyStats: stats(1, 100),
+      })
+      // Inside the interval the provider is not read and nothing is sent.
+      await monitor.tick([], 0, true)
+      expect(heavyStats).toHaveBeenCalledTimes(1)
+      expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty(
+        'heavyStats'
+      )
+      // After the interval an unchanged result (only the clock differs) is not resent.
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(heavyStats).toHaveBeenCalledTimes(2)
+      expect(machineHeartbeat.mock.calls[2]![2]).not.toHaveProperty(
+        'heavyStats'
+      )
+      // A real change is sent.
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(machineHeartbeat.mock.calls[3]![2]).toMatchObject({
+        heavyStats: stats(2, 300),
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('probes T3 metadata on enrollment and heartbeat changes, warns once on untested versions, and forwards accepted T3 executions', async () => {
+    const dir = await home()
+    const enrollMachine = vi.fn(async (_input, credential) => ({
+      machineId: 'machine',
+      credential,
+    }))
+    const accepted = [
+      {
+        executionId: 'agex_done',
+        organizationId: 'org_1',
+        threadRef: 'thread_9',
+        runRef: 'run_9',
+        environmentUrl: 'http://127.0.0.1:3773',
+      },
+    ]
+    const machineHeartbeat = vi
+      .fn()
+      .mockResolvedValueOnce({
+        draining: false,
+        repositories: [],
+        acceptedT3Executions: accepted,
+      })
+      .mockResolvedValueOnce({ draining: false, repositories: [] })
+      .mockResolvedValueOnce({ draining: false, repositories: [] })
+    const log = vi.fn()
+    const onAccepted = vi.fn(async () => {
+      throw new Error('t3 offline')
+    })
+    let currentProbe: T3ProbeResult = {
+      t3EnvironmentId: 'env_1',
+      t3Version: '0.2.0',
+      t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
+    }
+    const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+      log,
+      probeT3: async () => currentProbe,
+      onAcceptedT3Executions: onAccepted,
+    })
+
+    await monitor.tick()
+    expect(enrollMachine).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facts: expect.objectContaining({
+          t3EnvironmentId: 'env_1',
+          t3Version: '0.2.0',
+          t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
+        }),
+      }),
+      expect.any(String)
+    )
+    expect(machineHeartbeat).toHaveBeenNthCalledWith(
+      1,
+      'machine',
+      expect.any(String),
+      expect.objectContaining({
+        t3EnvironmentId: 'env_1',
+        t3Version: '0.2.0',
+        t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
+      })
+    )
+    expect(onAccepted).toHaveBeenCalledWith(accepted)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('0.2.0'))
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('t3 offline'))
+
+    // Unchanged T3 metadata stays omitted on subsequent heartbeats; same version does not warn twice.
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty('t3Version')
+    expect(log).toHaveBeenCalledTimes(2)
+
+    // Updated T3 metadata is published on heartbeat change.
+    currentProbe = {
+      t3EnvironmentId: 'env_1',
+      t3Version: '0.2.0',
+      t3LinkedEnvironments: [
+        { id: 'env_1', status: 'online' },
+        { id: 'env_2', url: 'https://peer.example', status: 'connected' },
+      ],
+    }
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.calls[2]![2]).toMatchObject({
+      t3EnvironmentId: 'env_1',
+      t3LinkedEnvironments: currentProbe.t3LinkedEnvironments,
+    })
+  })
+
+  it('persists accountRefSalt from enrollment and notifies onEnrolled', async () => {
+    const dir = await home()
+    const onEnrolled = vi.fn()
+    const enrollMachine = vi.fn(async (_input, credential) => ({
+      machineId: 'machine',
+      credential,
+      accountRefSalt: 'tenant_salt_synthetic_123',
+    }))
+    const api = {
+      enrollMachine,
+      machineHeartbeat: vi.fn().mockResolvedValue({ draining: false, repositories: [] }),
+    } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+      ...noT3Options,
+      onEnrolled,
+    })
+    await monitor.tick()
+    expect(monitor.accountRefSalt).toBe('tenant_salt_synthetic_123')
+    expect(onEnrolled).toHaveBeenCalledWith(
+      expect.objectContaining({
+        machineId: 'machine',
+        accountRefSalt: 'tenant_salt_synthetic_123',
+      })
+    )
+    const saved = JSON.parse(
+      await readFile(join(dir, '.876/machine-credential.json'), 'utf8')
+    )
+    expect(saved.accountRefSalt).toBe('tenant_salt_synthetic_123')
+  })
+})

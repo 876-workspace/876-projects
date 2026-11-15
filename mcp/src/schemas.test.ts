@@ -10,6 +10,7 @@ import {
   issueGetSchema,
   issuesListSchema,
   issueUpdateSchema,
+  developmentPolicyAgentUpdateSchema,
   developmentPolicyUpdateSchema,
   labelCreateSchema,
   labelsListSchema,
@@ -20,6 +21,8 @@ import {
   projectUpdateSchema,
   runStepsCreateSchema,
   runStepsUpdateSchema,
+  verificationCreateSchema,
+  verificationUpdateSchema,
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
@@ -67,6 +70,27 @@ describe('schemas', () => {
         developmentPolicyUpdateSchema.safeParse({
           project: 'PRJ',
           traceRetentionDays: 3651,
+        }).success
+      ).toBe(false)
+    })
+
+    it('accepts verificationReuse allowed or never on both policy update schemas', () => {
+      expect(
+        developmentPolicyUpdateSchema.safeParse({
+          project: 'PRJ',
+          verificationReuse: 'never',
+        }).success
+      ).toBe(true)
+      expect(
+        developmentPolicyAgentUpdateSchema.safeParse({
+          project: 'PRJ',
+          verificationReuse: 'allowed',
+        }).success
+      ).toBe(true)
+      expect(
+        developmentPolicyUpdateSchema.safeParse({
+          project: 'PRJ',
+          verificationReuse: 'always',
         }).success
       ).toBe(false)
     })
@@ -386,6 +410,52 @@ describe('schemas', () => {
       const updateObjective =
         runStepsUpdateSchema.shape.objectiveMarkdown.description
       expect(updateObjective).toContain('New Step objective')
+    })
+  })
+
+  describe('verificationCreateSchema and verificationUpdateSchema', () => {
+    it('accepts running and could-not-run statuses plus execution evidence fields', () => {
+      const created = verificationCreateSchema.safeParse({
+        run: 'imprun_1',
+        name: 'unit tests',
+        kind: 'unit-test',
+        status: 'running',
+        fingerprint: 'sha256:fp_1',
+        machineId: 'mch_1',
+        exitCode: 0,
+        startedAt: 1788400000,
+        finishedAt: '2026-09-01T00:00:00Z',
+        toolchain: {
+          node: 'v22.14.0',
+          pnpm: '10.6.0',
+          tsc: null,
+          platform: 'linux-x64',
+        },
+        outputDigest: 'sha256:out_1',
+      })
+      expect(created.success).toBe(true)
+
+      const updated = verificationUpdateSchema.safeParse({
+        check: 'verchk_1',
+        status: 'could-not-run',
+        fingerprint: null,
+        machineId: null,
+        exitCode: null,
+        startedAt: null,
+        finishedAt: null,
+        toolchain: null,
+        outputDigest: null,
+      })
+      expect(updated.success).toBe(true)
+
+      expect(
+        verificationCreateSchema.safeParse({
+          run: 'imprun_1',
+          name: 'unit tests',
+          kind: 'unit-test',
+          exitCode: 1.5,
+        }).success
+      ).toBe(false)
     })
   })
 })

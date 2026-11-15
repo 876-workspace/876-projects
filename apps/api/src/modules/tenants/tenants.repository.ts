@@ -17,6 +17,22 @@ export async function retrieveById(id: string): Promise<TenantRow | null> {
   })
 }
 
+export async function ensureAccountRefSalt(
+  tenantId: string,
+  candidateSalt: string,
+  updatedAt: bigint
+): Promise<string> {
+  await prisma.tenant.updateMany({
+    where: { id: tenantId, accountRefSalt: null },
+    data: { accountRefSalt: candidateSalt, updatedAt },
+  })
+  const row = await prisma.tenant.findUniqueOrThrow({
+    where: { id: tenantId },
+    select: { accountRefSalt: true },
+  })
+  return row.accountRefSalt ?? candidateSalt
+}
+
 export async function updatePresetKey(
   id: string,
   presetKey: string,

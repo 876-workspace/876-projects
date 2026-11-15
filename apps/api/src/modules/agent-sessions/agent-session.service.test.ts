@@ -201,7 +201,15 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
+  executionRuntimeBinding: {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
   runtimeSessionBinding: { findMany: vi.fn() },
+  executionRuntimeProjection: { findMany: vi.fn() },
+  executionItem: { findMany: vi.fn() },
+  runtimeEvent: { findMany: vi.fn() },
   runTask: {
     createMany: vi.fn(),
     update: vi.fn(),
@@ -216,6 +224,9 @@ beforeEach(() => {
   rows = []
   mocks.reconcile.mockResolvedValue([])
   tx.runtimeSessionBinding.findMany.mockResolvedValue([])
+  tx.executionRuntimeProjection.findMany.mockResolvedValue([])
+  tx.executionItem.findMany.mockResolvedValue([])
+  tx.runtimeEvent.findMany.mockResolvedValue([])
   events = []
   mocks.stageEvents.mockImplementation((_tx, _tenant, executionIds: string[]) =>
     events.filter((event) => executionIds.includes(event.executionId))
@@ -1408,5 +1419,195 @@ describe('session activity', () => {
     const stored = rows.find((entry) => entry.id === 'root')!
     expect(stored.sessionActivityText ?? null).toBeNull()
     expect(mapSession(stored, 'root', Date.now()).activity).toBeUndefined()
+  })
+
+  it('batches projection, item, and runtime event queries for 20 listed sessions in a fixed query count', async () => {
+    const count = 20
+    const sessionRows = Array.from({ length: count }, (_, idx) =>
+      row(`exec-${idx}`, {
+        runId: `run-${idx}`,
+        run: {
+          id: `run-${idx}`,
+          projectId: 'project',
+          issueId: `issue-${idx}`,
+          title: `Task ${idx}`,
+          issue: {
+            id: `issue-${idx}`,
+            identifier: `PRJ-${idx + 1}`,
+            title: `Task ${idx}`,
+            goalId: null,
+          },
+          steps: [],
+        },
+        lastServerActivityAt: timestamp + BigInt(idx),
+      })
+    )
+    rows.push(...sessionRows)
+
+    tx.executionRuntimeProjection.findMany.mockResolvedValue([
+      {
+        executionId: 'exec-0',
+        tenantId: 'tenant',
+        observerHealth: 'healthy',
+        nativeSessionState: 'active',
+        runtimeActivity: 'working',
+        currentActivity: 'Editing',
+        currentActivityAt: timestamp + 50n,
+        coverageJson: null,
+        lastRuntimeEventAt: timestamp + 50n,
+        lastMcpActivityAt: null,
+        quotaStateJson: null,
+        openTurnId: 'turn-0',
+        openTurnStartedAt: timestamp + 10n,
+        approvalRequestedAt: null,
+        approvalDecidedAt: null,
+        quotaExhaustedAt: null,
+        updatedAt: timestamp + 50n,
+      },
+      {
+        executionId: 'exec-19',
+        tenantId: 'tenant',
+        observerHealth: 'degraded',
+        nativeSessionState: 'awaiting-input',
+        runtimeActivity: 'waiting',
+        currentActivity: 'Awaiting reply',
+        currentActivityAt: timestamp + 70n,
+        coverageJson: null,
+        lastRuntimeEventAt: timestamp + 70n,
+        lastMcpActivityAt: null,
+        quotaStateJson: null,
+        openTurnId: null,
+        openTurnStartedAt: null,
+        approvalRequestedAt: null,
+        approvalDecidedAt: null,
+        quotaExhaustedAt: null,
+        updatedAt: timestamp + 70n,
+      },
+    ])
+    tx.executionItem.findMany.mockResolvedValue([
+      {
+        id: 'item-0',
+        executionId: 'exec-0',
+        kind: 'edit',
+        title: 'Edit',
+        status: 'in_progress',
+        startedAt: timestamp + 40n,
+        endedAt: null,
+        safeAttributesJson: {
+          toolName: 'Edit',
+          commandCategory: 'editing',
+          filePaths: ['src/index.ts'],
+        },
+        modelCall: { tokensIn: 120, tokensOut: 30, tokensCached: 10 },
+      },
+    ])
+    tx.runtimeEvent.findMany.mockResolvedValue([
+      {
+        id: 'ev-0',
+        executionId: 'exec-0',
+        kind: 'tool.started',
+        occurredAt: timestamp + 50n,
+        receivedAt: timestamp + 50n,
+        source: 'native-log',
+        safeAttributesJson: { provenance: 'stream' },
+      },
+    ])
+
+    const result = await service.list('org', { limit: 50 })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.sessions).toHaveLength(20)
+    expect(tx.executionRuntimeProjection.findMany).toHaveBeenCalledTimes(1)
+    expect(tx.executionItem.findMany).toHaveBeenCalledTimes(1)
+    expect(tx.runtimeEvent.findMany).toHaveBeenCalledTimes(1)
+    expect(tx.runtimeSessionBinding.findMany).toHaveBeenCalledTimes(1)
+
+    const expectedIds = sessionRows.map((entry) => entry.id)
+    expect(tx.executionRuntimeProjection.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', executionId: { in: expectedIds } },
+    })
+    expect(tx.executionItem.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', executionId: { in: expectedIds } },
+      include: { modelCall: true },
+      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+    })
+    expect(tx.runtimeEvent.findMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', executionId: { in: expectedIds } },
+      orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
+    })
+
+    const first = result.data?.sessions.find((s) => s.id === 'exec-0')
+    expect(first?.runtimeSummary).toMatchObject({
+      source: 'stream',
+      observerHealth: 'healthy',
+      currentTool: { name: 'Edit', category: 'editing' },
+      filesTouched: { count: 1, recent: ['src/index.ts'] },
+      tokens: { in: 120, out: 30, cached: 10 },
+    })
+
+    const last = result.data?.sessions.find((s) => s.id === 'exec-19')
+    expect(last?.runtimeSummary).toMatchObject({
+      source: 'none',
+      observerHealth: 'degraded',
+      waiting: { reason: 'input', detail: 'Awaiting reply' },
+    })
+
+    const single = await service.retrieve('org', 'exec-0')
+    expect(single.data?.runtimeSummary).toMatchObject({
+      source: 'stream',
+      observerHealth: 'healthy',
+      currentTool: { name: 'Edit', category: 'editing' },
+    })
+  })
+
+  it('attaches threadRef, runRef, and machineId to runtime binding on session start', async () => {
+    tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
+    const result = await service.start('org', {
+      title: 'T3 session',
+      projectKey: 'PRJ',
+      threadRef: 'thr_start',
+      runRef: 'turn_start',
+      machineId: 'mach_start',
+      identity: { harness: 'codex', model: 'gpt-5', source: 'reported' },
+    })
+    expect(result.error).toBeNull()
+    expect(tx.executionRuntimeBinding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        provider: 't3',
+        threadRef: 'thr_start',
+        runRef: 'turn_start',
+        machineId: 'mach_start',
+      }),
+    })
+  })
+
+  it('marks provider t3 from t3Thread ancestry and drops unknown machineId to avoid FK failure', async () => {
+    const txWithMachine = tx as typeof tx & {
+      machine: { findUnique: ReturnType<typeof vi.fn> }
+    }
+    txWithMachine.machine = { findUnique: vi.fn().mockResolvedValue(null) }
+    tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
+    const result = await service.start('org', {
+      title: 'Observed T3 ancestor session',
+      projectKey: 'PRJ',
+      t3Thread: true,
+      machineId: 'mach_unenrolled',
+      identity: { harness: 'claude-code', source: 'reported' },
+    })
+    expect(result.error).toBeNull()
+    expect(txWithMachine.machine.findUnique).toHaveBeenCalledWith({
+      where: {
+        tenantId_id: { tenantId: 'tenant', id: 'mach_unenrolled' },
+      },
+      select: { id: true },
+    })
+    expect(tx.executionRuntimeBinding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        provider: 't3',
+        machineId: null,
+        threadRef: null,
+      }),
+    })
+    delete (tx as { machine?: unknown }).machine
   })
 })
