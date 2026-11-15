@@ -226,6 +226,12 @@
       "import": "./dist/runtime/envelope.js",
       "default": "./dist/runtime/envelope.js"
     },
+    "./runtime/tap": {
+      "projects-source": "./src/runtime/tap.ts",
+      "types": "./dist/runtime/tap.d.ts",
+      "import": "./dist/runtime/tap.js",
+      "default": "./dist/runtime/tap.js"
+    },
     "./runtime/capabilities": {
       "projects-source": "./src/runtime/capabilities.ts",
       "types": "./dist/runtime/capabilities.d.ts",
