@@ -22,7 +22,7 @@ import {
   availableMemoryMb,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
-} from './admission.js'
+} from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
 import {
   captureBaseline,

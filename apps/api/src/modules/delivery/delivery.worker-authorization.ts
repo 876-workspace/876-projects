@@ -171,6 +171,12 @@ async function authorizeGrantedWorkerRequest(
     )
   }
   const route = `${input.method} ${input.route}`
+  if ([
+    'POST /delivery/operation-locks/acquire',
+    'POST /delivery/operation-locks/renew',
+    'POST /delivery/operation-locks/release',
+  ].includes(route))
+    return allowed('execution.self.write') && input.body.holderExecutionId === grant.executionId
   if (
     (grant.scopeVersion ?? 1) >= 2 &&
     route === 'POST /delivery/executions/:executionId/access-requests'
