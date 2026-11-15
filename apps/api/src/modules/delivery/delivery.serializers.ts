@@ -296,7 +296,9 @@ export type ExecutionRow = {
 export type VerificationRow = {
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
+  subjectType?: string
+  subjectId?: string | null
   stepId: string | null
   briefId: string | null
   executionId: string | null
@@ -318,6 +320,7 @@ export type VerificationRow = {
   startedAt?: NullableDbTime
   finishedAt?: NullableDbTime
   toolchain?: unknown
+  metadata?: unknown
   outputDigest?: string | null
   createdAt: DbTime
   updatedAt: DbTime
@@ -544,7 +547,9 @@ export type SerializedVerification = {
   object: 'projects.verification'
   id: string
   tenantId: string
-  runId: string
+  runId: string | null
+  subjectType: string
+  subjectId: string | null
   stepId: string | null
   briefId: string | null
   executionId: string | null
@@ -566,6 +571,7 @@ export type SerializedVerification = {
   startedAt: number | null
   finishedAt: number | null
   toolchain: import('@876/projects/contracts').VerificationToolchain | null
+  metadata?: unknown
   outputDigest: string | null
   fresh?: boolean
   createdAt: number
@@ -816,7 +822,9 @@ export function serializeVerification(
     object: 'projects.verification',
     id: row.id,
     tenantId: row.tenantId,
-    runId: row.runId,
+    runId: row.runId ?? null,
+    subjectType: row.subjectType ?? 'run',
+    subjectId: row.subjectId ?? null,
     stepId: row.stepId,
     briefId: row.briefId,
     executionId: row.executionId,
@@ -841,6 +849,7 @@ export function serializeVerification(
       row.toolchain !== undefined && row.toolchain !== null
         ? (row.toolchain as import('@876/projects/contracts').VerificationToolchain)
         : null,
+    ...(row.metadata !== undefined ? { metadata: row.metadata } : {}),
     outputDigest: row.outputDigest ?? null,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),

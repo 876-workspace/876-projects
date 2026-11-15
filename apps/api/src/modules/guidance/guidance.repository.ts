@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../db/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
 import {
   computeGuidanceStats,
@@ -671,4 +672,126 @@ export async function entriesForRevisionIds(
     },
     revision: revision(row, { published: true }),
   }))
+}
+
+export async function findRepositoryMeta(
+  tenantId: string,
+  repositoryRef: string
+): Promise<{
+  id: string
+  name: string
+  fullName: string | null
+  url: string | null
+} | null> {
+  const byId = await prisma.repository.findFirst({
+    where: { tenantId, id: repositoryRef },
+    select: { id: true, name: true, fullName: true, url: true },
+  })
+  if (byId) return byId
+
+  const normalized = normalizeRemoteUrl(repositoryRef)
+  if (!normalized) return null
+  const repos = await prisma.repository.findMany({
+    where: { tenantId, url: { not: null } },
+    select: { id: true, name: true, fullName: true, url: true },
+  })
+  return (
+    repos.find((repo) => repo.url && normalizeRemoteUrl(repo.url) === normalized) ??
+    null
+  )
+}
+
+/** Resolve repository ID, its projects (registered or software-bound), and their teams. */
+export async function resolveRepositoryGuidanceContext(
+  tenantId: string,
+  repositoryRef: string
+): Promise<{
+  repositoryId: string | null
+  projectIds: string[]
+  teamIds: string[]
+}> {
+  const repositoryId = await resolveRepositoryId(tenantId, repositoryRef)
+  if (!repositoryId) {
+    return { repositoryId: null, projectIds: [], teamIds: [] }
+  }
+  const [directLinks, softwareLinks] = await Promise.all([
+    prisma.projectRepository.findMany({
+      where: { tenantId, repositoryId },
+      select: { projectId: true },
+    }),
+    prisma.softwareBindingLink.findMany({
+      where: {
+        tenantId,
+        ownerType: 'software-entity',
+        binding: { repositoryId },
+      },
+      select: { projectId: true },
+    }),
+  ])
+  const projectIds = [
+    ...new Set([
+      ...directLinks.map((row) => row.projectId),
+      ...softwareLinks.map((row) => row.projectId),
+    ]),
+  ]
+  if (projectIds.length === 0) {
+    return { repositoryId, projectIds: [], teamIds: [] }
+  }
+  const projectTeams = await prisma.projectTeam.findMany({
+    where: { tenantId, projectId: { in: projectIds } },
+    select: { teamId: true, role: true },
+  })
+  const teamIds = [
+    ...new Set(
+      [...projectTeams]
+        .sort((a, b) =>
+          a.role === 'lead' && b.role !== 'lead'
+            ? -1
+            : a.role !== 'lead' && b.role === 'lead'
+              ? 1
+              : 0
+        )
+        .map((row) => row.teamId)
+    ),
+  ]
+  return { repositoryId, projectIds, teamIds }
+}
+
+/** Record a standards-check Verification for a repository. */
+export async function recordStandardsCheckVerification(params: {
+  tenantId: string
+  repositoryId: string
+  status: 'passed' | 'failed'
+  summary: string
+  failureCount: number
+  metadata: Prisma.InputJsonValue
+}): Promise<{ id: string; repositoryId: string; verifiedAt: number }> {
+  const at = BigInt(Math.floor(Date.now() / 1000))
+  const id = `ver_${randomUUID().replaceAll('-', '')}`
+  await prisma.verification.create({
+    data: {
+      id,
+      tenantId: params.tenantId,
+      runId: null,
+      subjectType: 'repository',
+      subjectId: params.repositoryId,
+      name: 'standards-check',
+      kind: 'standards-check',
+      level: 'product',
+      command: 'eight76 guidance check',
+      status: params.status,
+      summary: params.summary,
+      failureCount: params.failureCount,
+      verifiedAt: at,
+      evidenceProvenance: 'cli',
+      metadata: params.metadata,
+      createdAt: at,
+      updatedAt: at,
+    },
+  })
+  return {
+    id,
+    repositoryId: params.repositoryId,
+    verifiedAt: Number(at),
+  }
 }

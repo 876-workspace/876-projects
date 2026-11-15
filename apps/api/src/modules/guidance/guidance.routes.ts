@@ -12,6 +12,11 @@ export function createGuidanceRouter() {
     controller.archiveInstructions
   )
   router.get('/guidance/version', requireInternalKey, controller.version)
+  router.get(
+    '/guidance/for-repository',
+    requireInternalKey,
+    controller.forRepository
+  )
   router.post(
     '/guidance/:guidanceId/promote',
     requireInternalKey,
@@ -21,6 +26,16 @@ export function createGuidanceRouter() {
     '/guidance/:guidanceId/applicability',
     requireInternalKey,
     controller.patchApplicability
+  )
+  router.post(
+    '/guidance/:guidanceId/proposals',
+    requireInternalKey,
+    controller.proposeUpstream
+  )
+  router.post(
+    '/repositories/:repositoryId/standards-checks',
+    requireInternalKey,
+    controller.recordStandardsCheck
   )
   router.get('/guidance/:slug', requireInternalKey, controller.retrieve)
   router.get('/guidance-admin', requireInternalKey, controller.list)

@@ -1109,7 +1109,9 @@ model DeliveryEvent {
 model Verification {
   id                 String  @id
   tenantId           String  @map("tenant_id")
-  runId              String  @map("run_id")
+  runId              String? @map("run_id")
+  subjectType        String  @default("run") @map("subject_type")
+  subjectId          String? @map("subject_id")
   stepId             String? @map("step_id")
   briefId            String? @map("brief_id")
   executionId        String? @map("execution_id")
@@ -1131,12 +1133,13 @@ model Verification {
   startedAt          BigInt? @map("started_at")
   finishedAt         BigInt? @map("finished_at")
   toolchain          Json?
+  metadata           Json?
   outputDigest       String? @map("output_digest")
   createdAt          BigInt  @map("created_at")
   updatedAt          BigInt  @map("updated_at")
 
   tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  run       Run        @relation(fields: [runId], references: [id], onDelete: Cascade)
+  run       Run?       @relation(fields: [runId], references: [id], onDelete: Cascade)
   step      RunStep?   @relation(fields: [stepId], references: [id], onDelete: SetNull)
   brief     Brief?     @relation(fields: [briefId], references: [id], onDelete: SetNull)
   execution Execution? @relation(fields: [executionId], references: [id], onDelete: SetNull)
@@ -1144,6 +1147,7 @@ model Verification {
 
   @@index([tenantId, runId])
   @@index([tenantId, runId, fingerprint])
+  @@index([tenantId, subjectType, subjectId, kind, createdAt])
   @@map("projects_verifications")
 }
 

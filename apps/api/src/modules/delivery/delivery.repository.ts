@@ -3062,7 +3062,7 @@ export async function updateCheck(
     where: { tenantId, id },
     select: { runId: true },
   })
-  if (!check) return null
+  if (!check || !check.runId) return null
   return withRunTransaction(tenantId, check.runId, async (tx) => {
     const { summary, command, toolchain, ...rest } = params
     return tx.verification.update({

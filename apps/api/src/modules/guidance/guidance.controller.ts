@@ -8,6 +8,8 @@ import {
   guidanceDeliverInputSchema,
   guidanceScopeTypeSchema,
   instructionArchiveInputSchema,
+  guidanceProposeUpstreamInputSchema,
+  standardsCheckInputSchema,
   type GuidancePermission,
 } from '@876/projects/guidance'
 import * as repository from './guidance.repository.js'
@@ -220,5 +222,45 @@ export async function patchApplicability(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.patchApplicability(p.organizationId, p.guidanceId, body, actor)
+  )
+}
+
+export async function forRepository(req: Request, res: Response) {
+  if (!(await authorizeGuidanceRead(req, res)))
+    return sendProjectsError(res, 'projects/forbidden')
+  const p = params.parse(req.params)
+  const q = z
+    .object({
+      repository: z.string().trim().min(1),
+      channel: z.enum(['stable', 'canary']).default('stable'),
+    })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await service.forRepository(p.organizationId, q.repository, q.channel)
+  )
+}
+
+export async function proposeUpstream(req: Request, res: Response) {
+  const actor = await authorizeGuidance(req, 'guidance.draft')
+  if (!actor) return sendProjectsError(res, 'projects/forbidden')
+  const p = params.extend({ guidanceId: z.string().min(1) }).parse(req.params)
+  const body = guidanceProposeUpstreamInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.proposeUpstream(p.organizationId, p.guidanceId, body, actor),
+    201
+  )
+}
+
+export async function recordStandardsCheck(req: Request, res: Response) {
+  if (!(await authorizeGuidanceRead(req, res)))
+    return sendProjectsError(res, 'projects/forbidden')
+  const p = params.extend({ repositoryId: z.string().min(1) }).parse(req.params)
+  const body = standardsCheckInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.recordStandardsCheck(p.organizationId, p.repositoryId, body),
+    201
   )
 }

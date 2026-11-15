@@ -177,8 +177,16 @@ export const CHECK_KINDS = [
   'ui',
   'security',
   'manual-review',
+  'standards-check',
 ] as const
 export const checkKindSchema = z.enum(CHECK_KINDS)
+export const VERIFICATION_SUBJECT_TYPES = ['run', 'repository'] as const
+export const verificationSubjectTypeSchema = z.enum(
+  VERIFICATION_SUBJECT_TYPES
+)
+export type VerificationSubjectType = z.infer<
+  typeof verificationSubjectTypeSchema
+>
 export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
 export const checkLevelSchema = z.enum(CHECK_LEVELS)
 export const CHECK_STATUSES = [

@@ -338,3 +338,19 @@ export async function decisionExists(tenantId: string, decisionId: string) {
     })
   )
 }
+
+export async function retrieveLatestStandardsCheck(
+  tenantId: string,
+  repositoryId: string
+) {
+  return prisma.verification.findFirst({
+    where: {
+      tenantId,
+      subjectType: 'repository',
+      subjectId: repositoryId,
+      kind: 'standards-check',
+    },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, status: true, verifiedAt: true, createdAt: true },
+  })
+}

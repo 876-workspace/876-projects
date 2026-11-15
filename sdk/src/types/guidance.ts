@@ -556,3 +556,113 @@ export type InstructionArchiveSkipped = z.infer<
 export type InstructionArchiveResult = z.infer<
   typeof instructionArchiveResultSchema
 >
+
+export const guidanceForRepositoryItemSchema = z.object({
+  guidanceId: z.string(),
+  slug: z.string(),
+  kind: z.enum(['rule', 'skill']),
+  scopeType: z.enum(['organization', 'team']),
+  scopeId: z.string().nullable(),
+  channel: z.enum(['stable', 'canary']),
+  revisionId: z.string(),
+  revision: z.number().int().positive(),
+  targetPath: z.string(),
+  body: z.string(),
+  sha256: z.string(),
+  applicability: guidanceApplicabilitySchema,
+})
+
+export const guidanceForRepositoryResultSchema = z.object({
+  organizationId: z.string(),
+  repositoryId: z.string().nullable(),
+  channel: z.enum(['stable', 'canary']),
+  files: z.array(guidanceForRepositoryItemSchema),
+})
+
+export const guidanceProposeUpstreamInputSchema = z
+  .object({
+    body: z.string().min(1),
+    repository: z.string().min(1).max(2000).optional(),
+  })
+  .strict()
+
+export const guidanceProposeUpstreamResultSchema = z.object({
+  artifact: guidanceArtifactSchema,
+  revision: guidanceRevisionSchema,
+})
+
+export const STANDARDS_CHECK_FINDING_KINDS = [
+  'edited',
+  'behind',
+  'missing',
+  'unknown',
+  'broken',
+] as const
+export const standardsCheckFindingKindSchema = z.enum(
+  STANDARDS_CHECK_FINDING_KINDS
+)
+
+export const standardsCheckFindingSchema = z.object({
+  kind: standardsCheckFindingKindSchema,
+  path: z.string().min(1).max(1024),
+  slug: z.string().nullable().optional(),
+  revision: z.number().int().positive().nullable().optional(),
+  latestRevision: z.number().int().positive().nullable().optional(),
+  target: z.string().nullable().optional(),
+  message: z.string().max(2000).optional(),
+})
+
+export const standardsCheckLockEntrySchema = z.object({
+  path: z.string().min(1).max(1024),
+  slug: z.string().min(1),
+  revision: z.number().int().positive(),
+  sha256: z.string().min(1).max(128),
+  channel: z.enum(['stable', 'canary']).optional(),
+})
+
+export const standardsCheckLockSchema = z.object({
+  organization: z.string().min(1),
+  generatedAt: z.string().min(1),
+  files: z.array(standardsCheckLockEntrySchema),
+})
+
+export const standardsCheckInputSchema = z
+  .object({
+    result: z.enum(['clean', 'findings']),
+    findings: z.array(standardsCheckFindingSchema).max(500).default([]),
+    lock: standardsCheckLockSchema.nullable().optional(),
+    summary: z.string().max(2000).optional(),
+  })
+  .strict()
+
+export const standardsCheckResultSchema = z.object({
+  id: z.string(),
+  repositoryId: z.string(),
+  result: z.enum(['clean', 'findings']),
+  status: z.enum(['passed', 'failed']),
+  findingCount: z.number().int().nonnegative(),
+  verifiedAt: z.number(),
+})
+
+export type GuidanceForRepositoryItem = z.infer<
+  typeof guidanceForRepositoryItemSchema
+>
+export type GuidanceForRepositoryResult = z.infer<
+  typeof guidanceForRepositoryResultSchema
+>
+export type GuidanceProposeUpstreamInput = z.infer<
+  typeof guidanceProposeUpstreamInputSchema
+>
+export type GuidanceProposeUpstreamResult = z.infer<
+  typeof guidanceProposeUpstreamResultSchema
+>
+export type StandardsCheckFindingKind = z.infer<
+  typeof standardsCheckFindingKindSchema
+>
+export type StandardsCheckFinding = z.infer<typeof standardsCheckFindingSchema>
+export type StandardsCheckLockEntry = z.infer<
+  typeof standardsCheckLockEntrySchema
+>
+export type StandardsCheckLock = z.infer<typeof standardsCheckLockSchema>
+export type StandardsCheckInput = z.infer<typeof standardsCheckInputSchema>
+export type StandardsCheckResult = z.infer<typeof standardsCheckResultSchema>

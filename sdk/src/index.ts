@@ -870,6 +870,16 @@ export type {
   GuidanceTargetResult,
   GuidanceArtifact,
   GuidanceRevision,
+  GuidanceForRepositoryItem,
+  GuidanceForRepositoryResult,
+  GuidanceProposeUpstreamInput,
+  GuidanceProposeUpstreamResult,
+  StandardsCheckFindingKind,
+  StandardsCheckFinding,
+  StandardsCheckLockEntry,
+  StandardsCheckLock,
+  StandardsCheckInput,
+  StandardsCheckResult,
 } from './types/guidance.js'
 export {
   modelMatchSchema,
@@ -879,6 +889,17 @@ export {
   guidanceTargetResultSchema,
   guidanceArtifactSchema,
   guidanceRevisionSchema,
+  guidanceForRepositoryItemSchema,
+  guidanceForRepositoryResultSchema,
+  guidanceProposeUpstreamInputSchema,
+  guidanceProposeUpstreamResultSchema,
+  STANDARDS_CHECK_FINDING_KINDS,
+  standardsCheckFindingKindSchema,
+  standardsCheckFindingSchema,
+  standardsCheckLockEntrySchema,
+  standardsCheckLockSchema,
+  standardsCheckInputSchema,
+  standardsCheckResultSchema,
 } from './types/guidance.js'
 export * from './daemon-commands.js'
 export * from './types/operation-locks.js'

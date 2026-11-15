@@ -177,9 +177,13 @@ export async function requireInternalKey(
             'guidance.publish',
           ]
         : route.startsWith('/guidance/') &&
-            (route.endsWith('/promote') || route.endsWith('/applicability'))
+            (route.endsWith('/promote') ||
+              route.endsWith('/applicability') ||
+              route.endsWith('/proposals'))
           ? ['projects.platform.manage', 'guidance.draft']
-          : route.startsWith('/guidance/')
+          : route.startsWith('/guidance/') ||
+              (route.startsWith('/repositories/') &&
+                route.endsWith('/standards-checks'))
             ? ['projects.platform.manage', 'guidance.read']
             : ['projects.platform.manage']
     )

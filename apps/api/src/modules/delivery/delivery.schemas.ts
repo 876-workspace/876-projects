@@ -145,6 +145,7 @@ export const CHECK_KINDS = [
   'ui',
   'security',
   'manual-review',
+  'standards-check',
 ] as const
 export const checkKindSchema = z.enum(CHECK_KINDS)
 

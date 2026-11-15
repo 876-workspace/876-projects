@@ -25,6 +25,10 @@ const { prismaMock, tenantsMock, projectsMock, preferencesMock } = vi.hoisted(
     activityEvent: {
       createMany: vi.fn(),
     },
+    verification: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+    },
     $transaction: vi.fn(),
   },
   tenantsMock: {
@@ -408,6 +412,7 @@ describe('releases.service', () => {
       preferencesMock.resolveForProject.mockResolvedValueOnce([
         { key: 'releases.requireStandardsCheck', value: true },
       ])
+      prismaMock.verification.findFirst.mockResolvedValueOnce(null)
       const res = await releasesService.update(
         'org_1',
         'prj_1',
@@ -417,6 +422,54 @@ describe('releases.service', () => {
       )
       expect(res.error?.code).toBe('projects/release-standards-check-required')
       expect(prismaMock.release.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('blocks releasing when the latest standards-check Verification has findings', async () => {
+      loadRelease(publishable)
+      preferencesMock.resolveForProject.mockResolvedValueOnce([
+        { key: 'releases.requireStandardsCheck', value: true },
+      ])
+      prismaMock.verification.findFirst.mockResolvedValueOnce({
+        id: 'ver_1',
+        status: 'failed',
+        verifiedAt: 1700000000n,
+        createdAt: 1700000000n,
+      })
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'released' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-standards-check-required')
+      expect(prismaMock.release.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('allows releasing when the latest standards-check Verification passed', async () => {
+      loadRelease(publishable)
+      preferencesMock.resolveForProject.mockResolvedValueOnce([
+        { key: 'releases.requireStandardsCheck', value: true },
+      ])
+      prismaMock.verification.findFirst.mockResolvedValueOnce({
+        id: 'ver_2',
+        status: 'passed',
+        verifiedAt: 1700000001n,
+        createdAt: 1700000001n,
+      })
+      prismaMock.release.updateMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow({ status: 'released', revision: 2 })
+      )
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'released' },
+        ACTOR
+      )
+      expect(res.error).toBeNull()
+      expect(res.data?.status).toBe('released')
     })
 
     it('rejects every change to a released release except withdrawing it', async () => {

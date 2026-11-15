@@ -3,6 +3,11 @@ import path from 'node:path'
 import { redactSecrets } from './daemon/redact.js'
 import type { HostEnvironment } from './env.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
+import {
+  commandGuidanceCheck,
+  commandGuidanceDiff,
+  commandGuidanceSync,
+} from './guidance-sync.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -107,6 +112,27 @@ export function formatImportRepoSummary(params: {
   return `Archived ${params.count} instruction files from ${params.repository}@${params.shortSha} (${params.skipped.length} skipped: ${reasons}). They are stored, not delivered to agents.`
 }
 
+function logGuidanceHelp(out: CliOutput): void {
+  out.log(
+    '       guidance sync [--channel canary] [--repo <path>]            Write the shared rules and skills that apply to this repository'
+  )
+  out.log(
+    "       guidance check [--strict] [--repo <path>]                  Compare this repository's copies with 876 Projects"
+  )
+  out.log(
+    '       guidance diff <slug> [--repo <path>]                       Show how a copy differs from the published revision'
+  )
+  out.log(
+    '       guidance diff --all [--json] [--repo <path>]               Show every shared file that differs'
+  )
+  out.log(
+    "       guidance diff <slug> --propose-upstream [--repo <path>]    Send this repository's edit to 876 as a draft revision"
+  )
+  out.log(
+    "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
+  )
+}
+
 export async function commandGuidance(
   env: HostEnvironment,
   out: CliOutput,
@@ -115,19 +141,23 @@ export async function commandGuidance(
 ): Promise<number> {
   const [subcommand, ...rest] = args
   if (!subcommand || subcommand === '--help' || subcommand === '-h') {
-    out.log(
-      'Usage: eight76 guidance import-repo --project <id|key> [--repo <path>]'
-    )
-    out.log(
-      "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
-    )
+    out.log('Usage: eight76 guidance <sync|check|diff|import-repo>')
+    logGuidanceHelp(out)
     return subcommand ? 0 : 2
+  }
+  if (subcommand === 'sync') {
+    return commandGuidanceSync(rest, { env, out, git })
+  }
+  if (subcommand === 'check') {
+    return commandGuidanceCheck(rest, { env, out, git })
+  }
+  if (subcommand === 'diff') {
+    return commandGuidanceDiff(rest, { env, out, git })
   }
   if (subcommand !== 'import-repo') {
     out.log(`Unknown guidance command: ${subcommand}`)
-    out.log(
-      'Usage: eight76 guidance import-repo --project <id|key> [--repo <path>]'
-    )
+    out.log('Usage: eight76 guidance <sync|check|diff|import-repo>')
+    logGuidanceHelp(out)
     return 2
   }
 

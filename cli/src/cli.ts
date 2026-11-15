@@ -359,6 +359,21 @@ function usage(out: CliOutput): number {
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
+    '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
+  )
+  out.log(
+    "       guidance check [--strict]                 Compare this repository's copies with 876 Projects"
+  )
+  out.log(
+    '       guidance diff <slug>                      Show how a copy differs from the published revision'
+  )
+  out.log(
+    '       guidance diff --all [--json]              Show every shared file that differs'
+  )
+  out.log(
+    "       guidance diff <slug> --propose-upstream   Send this repository's edit to 876 as a draft revision"
+  )
+  out.log(
     "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
   )
   out.log(

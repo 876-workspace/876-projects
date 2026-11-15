@@ -7,6 +7,11 @@ import {
   guidanceArtifactInputSchema,
   guidanceResolveInputSchema,
   guidanceRevisionInputSchema,
+  guidanceForRepositoryResultSchema,
+  guidanceProposeUpstreamResultSchema,
+  standardsCheckResultSchema,
+  type StandardsCheckInput,
+  type GuidanceProposeUpstreamInput,
   applyCardFeatures,
   selectDeliverableCards,
   sortModelGuides,
@@ -1027,4 +1032,231 @@ export async function bumpGuidanceVersion(
   organizationId: string
 ): Promise<void> {
   await repository.bumpGuidanceVersion(organizationId)
+}
+
+function targetPathForSharedArtifact(
+  kind: 'rule' | 'skill',
+  slug: string
+): string {
+  return kind === 'rule'
+    ? `.agents/rules/${slug}.md`
+    : `.agents/skills/${slug}/SKILL.md`
+}
+
+function matchesRepositoryApplicability(
+  applicability: GuidanceApplicability,
+  repositoryId: string | null,
+  projectIds: readonly string[]
+): boolean {
+  if (
+    applicability.repositories.length > 0 &&
+    (!repositoryId || !applicability.repositories.includes(repositoryId))
+  ) {
+    return false
+  }
+  if (
+    applicability.projects.length > 0 &&
+    !applicability.projects.some((projectId) => projectIds.includes(projectId))
+  ) {
+    return false
+  }
+  return true
+}
+
+export async function forRepository(
+  organizationId: string,
+  repositoryRef: string,
+  channel: 'stable' | 'canary' = 'stable'
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+
+  const ctx = await repository.resolveRepositoryGuidanceContext(
+    organizationId,
+    repositoryRef
+  )
+  const published = await repository.published(channel, organizationId)
+
+  const candidatesBySlug = new Map<string, typeof published>()
+  for (const entry of published) {
+    if (
+      entry.artifact.organizationId !== organizationId ||
+      (entry.artifact.scopeType !== 'organization' &&
+        entry.artifact.scopeType !== 'team') ||
+      (entry.artifact.kind !== 'rule' && entry.artifact.kind !== 'skill') ||
+      entry.artifact.sourceMode === 'mirrored'
+    ) {
+      continue
+    }
+    const list = candidatesBySlug.get(entry.artifact.slug) ?? []
+    list.push(entry)
+    candidatesBySlug.set(entry.artifact.slug, list)
+  }
+
+  const scopes: GuidanceScopes = {
+    organizationId,
+    teamIds: ctx.teamIds,
+  }
+
+  const files = []
+  for (const slug of [...candidatesBySlug.keys()].sort()) {
+    const group = candidatesBySlug.get(slug) ?? []
+    const winningArtifact = selectGuidanceWinner(
+      group.map((entry) => entry.artifact),
+      scopes
+    )
+    const winner = winningArtifact
+      ? group.find((entry) => entry.artifact.id === winningArtifact.id)
+      : undefined
+    if (!winner) continue
+    if (
+      !matchesRepositoryApplicability(
+        winner.revision.applicability,
+        ctx.repositoryId,
+        ctx.projectIds
+      )
+    ) {
+      continue
+    }
+    const itemChannel =
+      channel === 'canary' &&
+      winner.artifact.canaryRevisionId === winner.revision.id &&
+      winner.artifact.canaryRevisionId !== winner.artifact.stableRevisionId
+        ? ('canary' as const)
+        : ('stable' as const)
+    const sha256 = guidanceBodyDigest(winner.revision.bodyMarkdown).replace(
+      /^sha256:/,
+      ''
+    )
+    files.push({
+      guidanceId: winner.artifact.id,
+      slug: winner.artifact.slug,
+      kind: winner.artifact.kind as 'rule' | 'skill',
+      scopeType: winner.artifact.scopeType as 'organization' | 'team',
+      scopeId: winner.artifact.scopeId,
+      channel: itemChannel,
+      revisionId: winner.revision.id,
+      revision: winner.revision.revision,
+      targetPath: targetPathForSharedArtifact(
+        winner.artifact.kind as 'rule' | 'skill',
+        winner.artifact.slug
+      ),
+      body: winner.revision.bodyMarkdown,
+      sha256,
+      applicability: winner.revision.applicability,
+    })
+  }
+
+  files.sort((a, b) => a.targetPath.localeCompare(b.targetPath))
+  return guidanceForRepositoryResultSchema.parse({
+    organizationId,
+    repositoryId: ctx.repositoryId,
+    channel,
+    files,
+  })
+}
+
+export async function proposeUpstream(
+  organizationId: string,
+  guidanceId: string,
+  input: GuidanceProposeUpstreamInput,
+  actor: GuidanceActor
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+
+  const artifact = await repository.retrieveById(organizationId, guidanceId)
+  if (
+    !artifact ||
+    artifact.organizationId !== organizationId ||
+    artifact.scopeType === 'system'
+  ) {
+    return getError('projects/guidance-not-found')
+  }
+  if (artifact.sourceMode === 'mirrored') {
+    return getError('projects/guidance-mirrored-not-publishable')
+  }
+  const revisions = await repository.revisions(artifact.id)
+  const latest = revisions[0]
+  if (!latest) return getError('projects/guidance-not-found')
+
+  const repoMeta = input.repository
+    ? await repository.findRepositoryMeta(organizationId, input.repository)
+    : null
+  const repositoryLabel =
+    repoMeta?.fullName ||
+    repoMeta?.name ||
+    repoMeta?.url ||
+    input.repository ||
+    'local repository'
+  const actorLabel =
+    actor.operatorName?.trim() || actor.operatorId?.trim() || actor.actorId
+  const changeSummary = `Proposed from ${repositoryLabel} by ${actorLabel}`.slice(
+    0,
+    1000
+  )
+
+  const drafted = await repository.draft(
+    artifact.id,
+    guidanceRevisionInputSchema.parse({
+      bodyMarkdown: input.body,
+      card: { summary: latest.card.summary, rules: latest.card.rules },
+      applicability: latest.applicability,
+      enforcement: latest.enforcement,
+      changeSummary,
+    }),
+    actor,
+    'api'
+  )
+  if (!drafted.revision) {
+    return getError('projects/guidance-not-found')
+  }
+
+  return guidanceProposeUpstreamResultSchema.parse({
+    artifact,
+    revision: drafted.revision,
+  })
+}
+
+export async function recordStandardsCheck(
+  organizationId: string,
+  repositoryId: string,
+  input: StandardsCheckInput
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+
+  const repo = await repository.findRepositoryMeta(organizationId, repositoryId)
+  if (!repo || repo.id !== repositoryId) {
+    return getError('projects/repository-not-found')
+  }
+
+  const status = input.result === 'clean' ? ('passed' as const) : ('failed' as const)
+  const summary =
+    input.summary ??
+    (input.result === 'clean'
+      ? 'Shared rules match 876 Projects.'
+      : `Standards check found ${input.findings.length} issue(s).`)
+
+  const created = await repository.recordStandardsCheckVerification({
+    tenantId: organizationId,
+    repositoryId,
+    status,
+    summary,
+    failureCount: input.findings.length,
+    metadata: {
+      result: input.result,
+      findings: input.findings,
+      lock: input.lock ?? null,
+    },
+  })
+
+  return standardsCheckResultSchema.parse({
+    id: created.id,
+    repositoryId: created.repositoryId,
+    result: input.result,
+    status,
+    findingCount: input.findings.length,
+    verifiedAt: created.verifiedAt,
+  })
 }

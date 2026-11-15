@@ -8,12 +8,17 @@ import {
   guidanceResolveResultSchema,
   guidanceVersionSchema,
   instructionArchiveResultSchema,
+  guidanceForRepositoryResultSchema,
+  guidanceProposeUpstreamResultSchema,
+  standardsCheckResultSchema,
   type GuidanceResolveInput,
   type GuidanceArtifact,
   type GuidanceArtifactInput,
   type GuidancePatchApplicabilityInput,
   type GuidanceRevisionInput,
   type InstructionArchiveInput,
+  type GuidanceProposeUpstreamInput,
+  type StandardsCheckInput,
 } from '../types/guidance.js'
 import {
   guidanceDeliverResultSchema,
@@ -180,6 +185,62 @@ export function createGuidanceResource(runtime: Runtime) {
         guidanceId,
         { repositories: repositoryIds },
         options
+      )
+    },
+    forRepository(
+      org: string,
+      input: {
+        repository: string
+        channel?: 'stable' | 'canary'
+      },
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(org)}/guidance/for-repository`,
+          query: {
+            repository: input.repository,
+            ...(input.channel ? { channel: input.channel } : {}),
+          },
+          signal: options.signal,
+        },
+        guidanceForRepositoryResultSchema
+      )
+    },
+    proposeUpstream(
+      org: string,
+      guidanceId: string,
+      input: GuidanceProposeUpstreamInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/guidance/${encodeURIComponent(guidanceId)}/proposals`,
+          body: input,
+          signal: options.signal,
+        },
+        guidanceProposeUpstreamResultSchema
+      )
+    },
+    recordStandardsCheck(
+      org: string,
+      repositoryId: string,
+      input: StandardsCheckInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/repositories/${encodeURIComponent(repositoryId)}/standards-checks`,
+          body: input,
+          signal: options.signal,
+        },
+        standardsCheckResultSchema
       )
     },
   }
