@@ -467,17 +467,23 @@ describe('incident replay', () => {
       expect((await client.call('status', {})).processes).toHaveLength(0)
     })
 
-    it('10. quota exhaustion suspends the route until the parsed reset and falls back once', async () => {
-      await profiles()
+    it('10. quota exhaustion suspends the account bucket until the parsed reset and retries startup once', async () => {
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
+          slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
+        },
+      })
       const bin = join(home, 'bin')
       mkdirSync(bin)
+      // The quota reader starts no worker and must not file a worker report.
       // Quota on gpt-5.4, a clean final report on any other model.
       writeFileSync(
         join(bin, 'codex'),
-        `#!/bin/sh\ncase "$*" in *gpt-5.4*) FAKE_QUOTA_MODEL=gpt-5.4 exec "${node}" "${FAKE('quota-exit.mjs')}";; esac\nFAKE_REPORT_FILE="${api.reportMarker}" exec "${node}" "${FAKE('report-then-exit.mjs')}"\n`
+        `#!/bin/sh\ncase "$1" in app-server) exit 0;; esac\ncase "$*" in *gpt-5.4*) FAKE_QUOTA_MODEL=gpt-5.4 exec "${node}" "${FAKE('quota-exit.mjs')}";; esac\nFAKE_REPORT_FILE="${api.reportMarker}" exec "${node}" "${FAKE('report-then-exit.mjs')}"\n`
       )
       chmodSync(join(bin, 'codex'), 0o755)
-      const fake = delegationApi([initial])
+      const fake = delegationApi([initial, { ...initial, id: 'exec_next' }])
       const { client } = await start({
         delegationApi: fake.api,
         probes: PROBES,
@@ -487,35 +493,43 @@ describe('incident replay', () => {
           PATH: `${bin}:${process.env.PATH}`,
         },
       })
-      await client.call('delegation.start', {
+      const started = await client.call('delegation.start', {
         executionId: 'exec_initial',
         cwd: repo,
       })
-      await until(() => fake.created.length > 0)
+      expect(started).toMatchObject({ ok: true, profile: 'fast' })
+      await until(() => updates('exited').length === 1)
       expect(fake.upserts).toHaveLength(1)
       expect(fake.upserts[0]).toMatchObject({
         harnessKey: 'codex',
-        model: 'gpt-5.4',
+        account: 'codex-a',
+        model: null,
+        bucket: 'codex',
         status: 'suspended',
         reason: 'quota',
       })
       expect(fake.upserts[0]!.resetAt as number).toBeGreaterThan(
         Math.floor(Date.now() / 1000) + 160 * 3600
       )
-      expect(fake.created).toEqual([
-        expect.objectContaining({
-          continuationNote: 'fallback after quota on fast',
-        }),
+      // Startup attempts share one Execution and leave its fallback unused.
+      expect(fake.created).toEqual([])
+      expect(updates('starting')).toMatchObject([
+        { executionId: 'exec_initial', body: { model: 'gpt-5.4' } },
+        { executionId: 'exec_initial', body: { model: 'gpt-5.1' } },
       ])
-      // The next delegation without a target skips the suspended route.
-      fake.created.length = 0
-      const second = await client.call('delegation.start', {
+      expect(updates('exited')[0]).toMatchObject({
         executionId: 'exec_initial',
+        body: { endClass: 'ok', endReason: 'completed' },
+      })
+      // The next delegation without a target skips the suspended route.
+      const second = await client.call('delegation.start', {
+        executionId: 'exec_next',
         cwd: repo,
       })
       expect(second).toMatchObject({ ok: true, profile: 'slow' })
       await until(() => updates('exited').length >= 2)
       expect(fake.created).toHaveLength(0)
+      expect(fake.upserts).toHaveLength(1)
     }, 30_000)
   })
 
