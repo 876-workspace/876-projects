@@ -146,7 +146,11 @@ function hasT3Ancestor(
   ) {
     return true
   }
-  if (proc.parents.some((parent) => T3_ANCESTOR_RE.test(parent.name))) {
+  if (
+    proc.parents.some((parent: ObservedProcess['parents'][number]) =>
+      T3_ANCESTOR_RE.test(parent.name)
+    )
+  ) {
     return true
   }
   const seen = new Set<number>([proc.pid])
@@ -579,7 +583,7 @@ export function createTranscriptAttacher(
           return project.id
         }
       }
-      if (!projects.data.hasMore || projects.data.data.length === 0) {
+      if (!projects.data.has_more || projects.data.data.length === 0) {
         return null
       }
       startingAfter = projects.data.data[projects.data.data.length - 1]!.id

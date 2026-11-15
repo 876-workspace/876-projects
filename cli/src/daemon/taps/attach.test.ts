@@ -105,7 +105,7 @@ function makeFakeApi(overrides?: {
           data: {
             object: 'list' as const,
             data: projectIds.map((id) => ({ id })),
-            hasMore: false,
+            has_more: false,
           },
           error: null,
         })),
@@ -113,7 +113,7 @@ function makeFakeApi(overrides?: {
       delivery: {
         repositories: {
           list: vi.fn(async () => ({
-            data: { object: 'list' as const, data: repos, hasMore: false },
+            data: { object: 'list' as const, data: repos, has_more: false },
             error: null,
           })),
           listByProject: vi.fn(async (_org: string, projectId: string) => ({
@@ -122,7 +122,7 @@ function makeFakeApi(overrides?: {
               data: (projectLinks[projectId] ?? []).map((repositoryId) => ({
                 repositoryId,
               })),
-              hasMore: false,
+              has_more: false,
             },
             error: null,
           })),

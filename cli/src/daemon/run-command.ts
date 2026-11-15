@@ -485,7 +485,7 @@ async function markAttachFailed(
       parentExecutionId,
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
+      endReason: 'crashed',
       endDetail: detail.slice(0, 300),
     })
     .catch(() => undefined)

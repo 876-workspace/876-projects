@@ -536,7 +536,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
+      endReason: 'crashed',
       endDetail: 'duplicate session: pair-dup',
     })
     expect(lines).toEqual(['duplicate session: pair-dup'])
@@ -550,7 +550,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
+      endReason: 'crashed',
       endDetail: 'Could not issue delegation token for pair-tok: token denied',
     })
     expect(lines).toEqual([
@@ -569,7 +569,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
+      endReason: 'crashed',
       endDetail: 'Attached process 4321 for pair-gone exited before registration.',
     })
     expect(lines).toEqual([
@@ -590,7 +590,7 @@ describe('commandRun --attach', () => {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'startup-failed',
+      endReason: 'crashed',
       endDetail:
         'Could not register pair-reg with local daemon: socket closed',
     })

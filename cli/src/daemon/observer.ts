@@ -6,6 +6,8 @@ import { promisify } from 'node:util'
 import type { ObservedProcess } from '@876/projects'
 import { OBSERVED_HARNESSES } from '@876/projects'
 
+export type { ObservedProcess }
+
 const exec = promisify(execFile)
 const PAGE_BYTES = 4096
 const CLOCK_TICKS = 100
