@@ -90,6 +90,78 @@ describe('composePrismaSchema', () => {
     )
   })
 
+  it('keeps relative generator outputs at their original destinations', () => {
+    const paths = tree()
+    paths.outDir = join(paths.schemaDir, '..', '.composed')
+    const sources = {
+      'schema.prisma': `generator client {
+  provider = "prisma-client"
+  output   = "../../src/db/generated/prisma" // API client
+}
+
+generator types {
+  provider = "types-generator"
+  output = "./generated/types"
+}
+`,
+      'generators.prisma': `generator docs {
+  provider = "docs-generator"
+  output = "generated/docs"
+}
+`,
+    }
+    for (const [file, source] of Object.entries(sources))
+      writeFileSync(join(paths.schemaDir, file), source)
+
+    const composed = composePrismaSchema(paths)
+    for (const [file, source] of Object.entries(sources)) {
+      const outputs = (text) =>
+        [...text.matchAll(/output\s*=\s*"([^"]+)"/g)].map(
+          (match) => match[1]
+        )
+      const result = readFileSync(join(composed.schemaPath, file), 'utf8')
+      assert.deepEqual(
+        outputs(result).map((output) => resolve(composed.schemaPath, output)),
+        outputs(source).map((output) => resolve(paths.schemaDir, output))
+      )
+      assert.equal(readFileSync(join(paths.schemaDir, file), 'utf8'), source)
+    }
+    assert.match(
+      readFileSync(join(composed.schemaPath, 'schema.prisma'), 'utf8'),
+      /output   = "\.\.\/\.\.\/\.\.\/src\/db\/generated\/prisma" \/\/ API client/
+    )
+  })
+
+  it('preserves absolute, environment and omitted generator outputs', () => {
+    const paths = tree()
+    const source = `generator absolute {
+  provider = "prisma-client"
+  output = ${JSON.stringify(join(scratch, 'generated/prisma'))}
+}
+
+generator configured {
+  provider = "prisma-client"
+  output = env("PRISMA_CLIENT_OUTPUT")
+}
+
+generator defaultClient {
+  provider = "prisma-client-js"
+  // output = "./commented-output"
+}
+
+model Artifact {
+  id String @id
+  output String @default("./artifact-output")
+}
+`
+    writeFileSync(join(paths.schemaDir, 'schema.prisma'), source)
+    const composed = composePrismaSchema(paths)
+    assert.equal(
+      readFileSync(join(composed.schemaPath, 'schema.prisma'), 'utf8'),
+      source
+    )
+  })
+
   const rejects = (name, setup, pattern) =>
     it(name, () =>
       assert.throws(() => composePrismaSchema(tree(setup)), pattern)
