@@ -5,8 +5,10 @@ section.
 
 ## Working
 
-- Work only in the worktree and branch your brief names. Never touch `/root/projects/876-projects` or
-  `/root/projects/876` checkouts: another agent works there.
+- Work only in the checkout and branch your brief names. Community work happens in `/root/projects/876-projects` on
+  `feature/releases-and-shared-rules` (the user assigned it to this run on 2026-11-15; no other agent uses it now).
+  Monorepo work happens in `/root/projects/876-releases-wt` on `feat/releases-and-shared-rules`. Never touch any
+  other checkout or branch, including `/root/projects/876`.
 - pnpm only. Use the harness's native edit tools.
 - Do not commit, push, merge, deploy, publish, run `netlify`/`vercel` with `--prod`, or change provider settings.
 - Do not run `tsc` for the web app, `apps/api` or `sdk` on the main host (it runs out of memory). MCP typecheck is
