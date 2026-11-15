@@ -16,7 +16,7 @@ correct the brief (not the worker's output) when the code moved.
 | --- | --- |
 | Branch | `feature/releases-and-shared-rules` in the main tree `/root/projects/876-projects` (pushed). Monorepo work goes in a worktree `/root/projects/876-releases-wt` on `feat/releases-and-shared-rules` (not created yet). |
 | Plan in 876 | Not imported: PROJ-193 (`eight76 plans import` fails on write). Phase 00b fixes it. Until then, Issues listed in §6 track the work. |
-| 876 records | Goal and one Issue per phase in Projects Community (PROJ); keys in §6. |
+| 876 records | Goal "Versions, releases and shared rules" (`ms_e2cf82dc807a406b8f34e41a4a83063e`) in Projects Community (PROJ) with one Issue per main phase (PROJ-193 to PROJ-215, keys in §6); PROJ-216 tracks the later phases and split stages. Move PROJ-198 (monorepo Core work) to the Core Project after Phase 02. |
 | User decisions already made | Everything v0 (`0.x.y` software, `0` formats); HTTP routes **stay `/v1/`**; Changesets; SDK/service Project rule (D10); production deploys only from tags; feature-review triage (D19). |
 | Waiting on the user | Phase 11 provider settings; production steps of Phase 12 (first `0.1.0`); S0 mirror repositories; S3/S4; any npm publication (`--npm`); Efesto preference values (below). |
 | Other agents | Another agent deployed recent Projects and Console updates on 2026-11-15. Check `git worktree list`, `ps` and `/root/bin/worker status` before each wave; never touch another agent's worktree or branch. |
@@ -136,33 +136,33 @@ Subagent (02): Agent tool, `model: sonnet`, `effort: low`, prompt = the brief pa
 
 ## 6. Status
 
-| Phase | Brief | Worker | State | Report | Commit |
-| --- | --- | --- | --- | --- | --- |
-| 00 | guidance/ | orchestrator | done 2026-11-15 | — | (plan commit) |
-| 00b | 00b-import-fix | Codex Sol high | not started (PROJ-193) | | |
-| 01 | 01-baseline-audit | Argon high | not started | | |
-| 02 | 02-projects-and-units | Sonnet low subagent | not started | | |
-| 03a | 03a-v0-names-and-client-version | Argon high | not started | | |
-| 03b | 03b-one-tracking-policy | Codex Sol high | not started | | |
-| 04 | 04-monorepo-v0 | Codex Sol high | not started | | |
-| 06a | 06a-release-schema-and-service | Codex Sol high | not started | | |
-| 06b | 06b-release-api-and-sdk | Codex Sol high | not started | | |
-| 06d | 06d-release-intelligence | Codex Sol high | not started | | |
-| 06c | 06c-release-mcp | Codex Sol high | not started | | |
-| 07 | 07-release-cli | Codex Sol high | not started | | |
-| 08 | 08-release-views | agy Sonnet | not started | | |
-| 09 | 09-changesets | Argon high | not started | | |
-| 10 | 10-release-notes | Codex Sol high | not started | | |
-| 11 | 11-deploy-control | orchestrator + Argon | waiting for other agent | | |
-| 12 | 12-pilot | orchestrator | waiting | | |
-| 13 | 13-rule-drift | Argon high + orchestrator | not started | | |
-| 14a | 14a-applicability | Codex Sol high | not started | | |
-| 14b | 14b-shared-rules-page | agy Sonnet | not started | | |
-| 15 | 15-guidance-sync | Codex Sol high | not started | | |
-| 16 | 16-cloud | Argon high | waiting | | |
-| 17 | 17-split-readiness | Argon high | waiting | | |
-| 18 | 18-delivery-insights | Codex + agy Sonnet | waiting | | |
-| 19 | 19-feeds-and-public-changelog | Codex + agy Sonnet | waiting | | |
-| 90 | 90-feature-review | Gemini 4 Hydrogen xhigh (agy2) | done 2026-11-15; triaged in D19 | reports/90-feature-review-report.md | |
-| L01–L19 | L00-later-phases (index) | per index | waiting for triggers | | |
-| S0–S4 | S00-split-stages (index) | per index | waiting for the user | | |
+| Phase | Brief | Worker | State | Report | Commit | Issue |
+| --- | --- | --- | --- | --- | --- | --- |
+| 00 | guidance/ | orchestrator | done 2026-11-15 | — | (plan commit) | — |
+| 00b | 00b-import-fix | Codex Sol high | not started (PROJ-193) | | | PROJ-193 |
+| 01 | 01-baseline-audit | Argon high | not started | | | PROJ-194 |
+| 02 | 02-projects-and-units | Sonnet low subagent | not started | | | PROJ-195 |
+| 03a | 03a-v0-names-and-client-version | Argon high | not started | | | PROJ-196 |
+| 03b | 03b-one-tracking-policy | Codex Sol high | not started | | | PROJ-197 |
+| 04 | 04-monorepo-v0 | Codex Sol high | not started | | | PROJ-198 |
+| 06a | 06a-release-schema-and-service | Codex Sol high | not started | | | PROJ-199 |
+| 06b | 06b-release-api-and-sdk | Codex Sol high | not started | | | PROJ-200 |
+| 06d | 06d-release-intelligence | Codex Sol high | not started | | | PROJ-201 |
+| 06c | 06c-release-mcp | Codex Sol high | not started | | | PROJ-202 |
+| 07 | 07-release-cli | Codex Sol high | not started | | | PROJ-203 |
+| 08 | 08-release-views | agy Sonnet | not started | | | PROJ-204 |
+| 09 | 09-changesets | Argon high | not started | | | PROJ-205 |
+| 10 | 10-release-notes | Codex Sol high | not started | | | PROJ-206 |
+| 11 | 11-deploy-control | orchestrator + Argon | waiting for other agent | | | PROJ-207 |
+| 12 | 12-pilot | orchestrator | waiting | | | PROJ-208 |
+| 13 | 13-rule-drift | Argon high + orchestrator | not started | | | PROJ-209 |
+| 14a | 14a-applicability | Codex Sol high | not started | | | PROJ-210 |
+| 14b | 14b-shared-rules-page | agy Sonnet | not started | | | PROJ-210 |
+| 15 | 15-guidance-sync | Codex Sol high | not started | | | PROJ-211 |
+| 16 | 16-cloud | Argon high | waiting | | | PROJ-212 |
+| 17 | 17-split-readiness | Argon high | waiting | | | PROJ-213 |
+| 18 | 18-delivery-insights | Codex + agy Sonnet | waiting | | | PROJ-214 |
+| 19 | 19-feeds-and-public-changelog | Codex + agy Sonnet | waiting | | | PROJ-215 |
+| 90 | 90-feature-review | Gemini 4 Hydrogen xhigh (agy2) | done 2026-11-15; triaged in D19 | reports/90-feature-review-report.md | | — |
+| L01–L19 | L00-later-phases (index) | per index | waiting for triggers | | | PROJ-216 |
+| S0–S4 | S00-split-stages (index) | per index | waiting for the user | | | PROJ-216 |
