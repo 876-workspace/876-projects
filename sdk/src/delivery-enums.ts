@@ -183,8 +183,10 @@ export const CHECK_LEVELS = ['worker', 'orchestrator', 'product'] as const
 export const checkLevelSchema = z.enum(CHECK_LEVELS)
 export const CHECK_STATUSES = [
   'pending',
+  'running',
   'passed',
   'failed',
+  'could-not-run',
   'skipped',
   'waived',
 ] as const

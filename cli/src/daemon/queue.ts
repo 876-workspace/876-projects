@@ -10,6 +10,7 @@ import type {
   HeavyProvenance,
   HeavyRequest,
   HeavyStatus,
+  HeavyVerifyResult,
 } from '@876/projects/agent-daemon'
 
 import { Costs, DEFAULT_COST_MB } from './costs.js'
@@ -23,6 +24,7 @@ import { isProcessAlive } from './watcher.js'
 
 export const DEFAULT_MIN_MEMORY_MB = 1500
 export const ADMISSION_RECHECK_MS = 15_000
+export const COMPLETED_STATUS_TTL_MS = 60_000
 export { HEAVY_SAMPLE_MS }
 
 export async function availableMemoryMb(
@@ -178,6 +180,42 @@ type Job = {
   lastActivityRssMb?: number
   holderPidStart?: string
   countedExit75?: boolean
+  verificationId?: string
+  dedupKey?: string
+}
+
+type SharedWaiter = {
+  id: string
+  request: HeavyRequest
+  leaderId: string
+  dedupKey: string
+  deadline: number
+  enqueuedAt: number
+}
+
+type CompletedStatusEntry = {
+  status: HeavyStatus
+  expiresAt: number
+}
+
+function verificationDedupKey(request: HeavyRequest): string | undefined {
+  if (!request.fingerprint || !request.command) return undefined
+  return JSON.stringify([request.fingerprint, request.command])
+}
+
+function jobAsHolder(job: Job): HeavyHolder {
+  return {
+    pid: job.pid ?? job.request.ownerPid,
+    startTime: job.startTime ?? job.request.ownerStartTime,
+    key: job.request.key,
+    jobClass: job.request.jobClass,
+    provenance: (job.request.provenance ?? 'queued') as HeavyProvenance,
+    command: job.request.command ?? job.request.key,
+    rssMb: job.rssMb > 0 ? job.rssMb : job.costMb,
+    peakMb: job.peakMb > 0 ? job.peakMb : job.costMb,
+    startedAt: job.startedAt ?? job.enqueuedAt,
+    who: job.who,
+  }
 }
 
 type TrackedObserved = ObservedBusyTree & {
@@ -214,6 +252,10 @@ function defaultJobWho(request: HeavyRequest): string {
 /** One host-local queue; slots reserve memory until the child's RSS catches up. */
 export class HeavyQueue {
   private jobs = new Map<string, Job>()
+  private waiters = new Map<string, SharedWaiter>()
+  private activeByKey = new Map<string, string>()
+  private completedStatuses = new Map<string, CompletedStatusEntry>()
+  private settledWaitersByLeader = new Map<string, Set<string>>()
   private observedHolders = new Map<string, TrackedObserved>()
   private timer?: ReturnType<typeof setInterval>
   private ticking: Promise<void> | null = null
@@ -242,6 +284,7 @@ export class HeavyQueue {
       ) => Promise<void>
       warn?: (message: string) => void
       now?: () => number
+      completedTtlMs?: number
     }
   ) {
     this.scanner =
@@ -266,11 +309,37 @@ export class HeavyQueue {
     await Promise.all(this.activities)
     await this.flushCosts()
     this.jobs.clear()
+    this.waiters.clear()
+    this.activeByKey.clear()
+    this.completedStatuses.clear()
+    this.settledWaitersByLeader.clear()
     this.observedHolders.clear()
   }
 
   async enqueue(request: HeavyRequest): Promise<HeavyStatus> {
     const id = randomUUID()
+    const dedupKey = verificationDedupKey(request)
+    if (dedupKey && this.activeByKey.has(dedupKey)) {
+      await this.tick()
+      const leaderId = this.activeByKey.get(dedupKey)
+      const leader = leaderId ? this.jobs.get(leaderId) : undefined
+      if (
+        leader &&
+        (leader.status.state === 'queued' || leader.status.state === 'admitted')
+      ) {
+        const now = this.options.now?.() ?? Date.now()
+        this.waiters.set(id, {
+          id,
+          request,
+          leaderId: leader.status.id,
+          dedupKey,
+          deadline: now + request.maxWaitMs,
+          enqueuedAt: now,
+        })
+        return this.status(id)
+      }
+    }
+
     const now = this.options.now?.() ?? Date.now()
     const machine = this.machineName()
     this.jobs.set(id, {
@@ -289,29 +358,96 @@ export class HeavyQueue {
       peakMb: 0,
       rssMb: 0,
       who: defaultJobWho(request),
+      dedupKey,
     })
+    if (dedupKey) this.activeByKey.set(dedupKey, id)
     await this.tick()
     return this.status(id)
   }
 
   status(id: string): HeavyStatus {
-    return (
-      this.jobs.get(id)?.status ?? {
-        id,
-        state: 'failed',
-        reason: 'heavy job is no longer registered',
+    const job = this.jobs.get(id)
+    if (job) {
+      return job.verificationId
+        ? { ...job.status, verificationId: job.verificationId }
+        : job.status
+    }
+
+    const waiter = this.waiters.get(id)
+    if (waiter) {
+      const leader = this.jobs.get(waiter.leaderId)
+      if (
+        leader &&
+        (leader.status.state === 'queued' || leader.status.state === 'admitted')
+      ) {
+        const holder =
+          leader.status.state === 'admitted'
+            ? jobAsHolder(leader)
+            : (leader.status.holder ?? jobAsHolder(leader))
+        return {
+          id: waiter.id,
+          state: 'queued',
+          shared: true,
+          reason:
+            leader.status.state === 'admitted'
+              ? `sharing active verification (${leader.request.key})`
+              : `sharing queued verification (${leader.request.key})`,
+          position: leader.status.position ?? 1,
+          machine: this.machineName(),
+          holder,
+          ...(leader.status.retryAfterSec !== undefined
+            ? { retryAfterSec: leader.status.retryAfterSec }
+            : {}),
+          ...(leader.verificationId
+            ? { verificationId: leader.verificationId }
+            : {}),
+        }
       }
-    )
+      return {
+        id: waiter.id,
+        state: 'failed',
+        shared: true,
+        reason: 'shared verification holder is no longer registered',
+      }
+    }
+
+    const completed = this.completedStatuses.get(id)
+    if (completed) {
+      const now = this.options.now?.() ?? Date.now()
+      if (now < completed.expiresAt) return completed.status
+      this.completedStatuses.delete(id)
+    }
+
+    return {
+      id,
+      state: 'failed',
+      reason: 'heavy job is no longer registered',
+    }
   }
 
-  async started(id: string, pid: number, startTime: string) {
+  async started(
+    id: string,
+    pid: number,
+    startTime: string,
+    verificationId?: string
+  ) {
     const job = this.jobs.get(id)
     if (!job || job.status.state !== 'admitted') return false
-    Object.assign(job, { pid, startTime })
+    Object.assign(job, {
+      pid,
+      startTime,
+      ...(verificationId !== undefined ? { verificationId } : {}),
+    })
     return true
   }
 
-  async finish(id: string, expired = false) {
+  async finish(id: string, expired = false, verifyResult?: HeavyVerifyResult) {
+    if (this.waiters.has(id)) {
+      this.waiters.delete(id)
+      await this.tick()
+      return
+    }
+
     const job = this.jobs.get(id)
     if (!job) return
     const now = this.options.now?.() ?? Date.now()
@@ -329,6 +465,49 @@ export class HeavyQueue {
         }
       }
     }
+
+    this.releaseActiveKey(job)
+    const terminalState: 'completed' | 'expired' | 'failed' = isExpired
+      ? 'expired'
+      : verifyResult || job.status.state === 'admitted'
+        ? 'completed'
+        : 'failed'
+    const hadWaiters = this.settleWaitersForLeader(job, {
+      state: terminalState,
+      reason: isExpired
+        ? (job.status.reason ?? 'maximum wait exceeded')
+        : terminalState === 'failed'
+          ? 'shared verification aborted before running'
+          : undefined,
+      verifyResult,
+      now,
+      holder: job.status.holder,
+      retryAfterSec: job.status.retryAfterSec,
+    })
+    const verificationId = verifyResult?.verificationId ?? job.verificationId
+    if (job.dedupKey || verifyResult || verificationId || hadWaiters) {
+      this.recordCompletedStatus(
+        id,
+        {
+          id,
+          state: terminalState,
+          machine: this.machineName(),
+          ...(isExpired && job.status.reason
+            ? { reason: job.status.reason }
+            : {}),
+          ...(isExpired && job.status.holder
+            ? { holder: job.status.holder }
+            : {}),
+          ...(isExpired && job.status.retryAfterSec !== undefined
+            ? { retryAfterSec: job.status.retryAfterSec }
+            : {}),
+          ...(verificationId ? { verificationId } : {}),
+          ...(verifyResult ? { verifyResult } : {}),
+        },
+        now
+      )
+    }
+
     this.jobs.delete(id)
     if (job.peakMb > 0) {
       const capacity =
@@ -559,18 +738,7 @@ export class HeavyQueue {
     observed: readonly TrackedObserved[]
   ): HeavyHolder[] {
     return [
-      ...active.map((job) => ({
-        pid: job.pid ?? job.request.ownerPid,
-        startTime: job.startTime ?? job.request.ownerStartTime,
-        key: job.request.key,
-        jobClass: job.request.jobClass,
-        provenance: (job.request.provenance ?? 'queued') as HeavyProvenance,
-        command: job.request.command ?? job.request.key,
-        rssMb: job.rssMb > 0 ? job.rssMb : job.costMb,
-        peakMb: job.peakMb > 0 ? job.peakMb : job.costMb,
-        startedAt: job.startedAt ?? job.enqueuedAt,
-        who: job.who,
-      })),
+      ...active.map(jobAsHolder),
       ...observed.map((tree) => ({
         pid: tree.pid,
         startTime: tree.startTime,
@@ -584,6 +752,104 @@ export class HeavyQueue {
         who: tree.who,
       })),
     ]
+  }
+
+  private releaseActiveKey(job: Job) {
+    if (job.dedupKey && this.activeByKey.get(job.dedupKey) === job.status.id) {
+      this.activeByKey.delete(job.dedupKey)
+    }
+  }
+
+  private recordCompletedStatus(id: string, status: HeavyStatus, now: number) {
+    const ttlMs = this.options.completedTtlMs ?? COMPLETED_STATUS_TTL_MS
+    this.completedStatuses.set(id, {
+      status,
+      expiresAt: now + ttlMs,
+    })
+  }
+
+  private pruneCompletedStatuses(now: number) {
+    for (const [id, entry] of this.completedStatuses) {
+      if (now >= entry.expiresAt) {
+        this.completedStatuses.delete(id)
+        this.settledWaitersByLeader.delete(id)
+      }
+    }
+    for (const [leaderId, waiterIds] of this.settledWaitersByLeader) {
+      for (const waiterId of waiterIds) {
+        if (!this.completedStatuses.has(waiterId)) {
+          waiterIds.delete(waiterId)
+        }
+      }
+      if (waiterIds.size === 0 && !this.jobs.has(leaderId)) {
+        this.settledWaitersByLeader.delete(leaderId)
+      }
+    }
+  }
+
+  private settleWaitersForLeader(
+    leader: Job,
+    options: {
+      state: 'completed' | 'expired' | 'failed'
+      reason?: string
+      verifyResult?: HeavyVerifyResult
+      now: number
+      holder?: HeavyHolder
+      retryAfterSec?: number
+    }
+  ): boolean {
+    const leaderId = leader.status.id
+    const machine = this.machineName()
+    const verificationId =
+      options.verifyResult?.verificationId ?? leader.verificationId
+    let settledIds = this.settledWaitersByLeader.get(leaderId)
+    let hadWaiters = Boolean(settledIds && settledIds.size > 0)
+
+    if (settledIds && (options.verifyResult || verificationId)) {
+      for (const waiterId of settledIds) {
+        const existing = this.completedStatuses.get(waiterId)
+        if (!existing) continue
+        this.recordCompletedStatus(
+          waiterId,
+          {
+            ...existing.status,
+            ...(verificationId ? { verificationId } : {}),
+            ...(options.verifyResult ? { verifyResult: options.verifyResult } : {}),
+          },
+          options.now
+        )
+      }
+    }
+
+    for (const [waiterId, waiter] of this.waiters) {
+      if (waiter.leaderId !== leaderId) continue
+      hadWaiters = true
+      this.waiters.delete(waiterId)
+      if (!settledIds) {
+        settledIds = new Set<string>()
+        this.settledWaitersByLeader.set(leaderId, settledIds)
+      }
+      settledIds.add(waiterId)
+      this.recordCompletedStatus(
+        waiterId,
+        {
+          id: waiterId,
+          state: options.state,
+          shared: true,
+          machine,
+          ...(options.reason ? { reason: options.reason } : {}),
+          ...(options.holder ? { holder: options.holder } : {}),
+          ...(options.retryAfterSec !== undefined
+            ? { retryAfterSec: options.retryAfterSec }
+            : {}),
+          ...(verificationId ? { verificationId } : {}),
+          ...(options.verifyResult ? { verifyResult: options.verifyResult } : {}),
+        },
+        options.now
+      )
+    }
+
+    return hadWaiters
   }
 
   private sendActivity(executionId: string, text: string, running: boolean) {
@@ -605,6 +871,7 @@ export class HeavyQueue {
   private async update() {
     const alive = this.options.alive ?? isProcessAlive
     const now = this.options.now?.() ?? Date.now()
+    this.pruneCompletedStatuses(now)
     const sampling = now - this.lastSampleAt >= HEAVY_SAMPLE_MS
     if (sampling) this.lastSampleAt = now
 
@@ -691,6 +958,12 @@ export class HeavyQueue {
       if (!(await alive(job.request.ownerPid, job.request.ownerStartTime))) {
         if (job.status.state === 'queued')
           this.options.costs.addWaitMs(now - job.waitAccountedAt)
+        this.releaseActiveKey(job)
+        this.settleWaitersForLeader(job, {
+          state: 'failed',
+          reason: 'shared verification holder exited unexpectedly',
+          now,
+        })
         this.jobs.delete(id)
         const durationMs =
           job.startedAt !== undefined ? Math.max(0, now - job.startedAt) : undefined
@@ -710,6 +983,32 @@ export class HeavyQueue {
             ? scan.treeRssMb(job.pid, job.startTime)
             : await processTreeRssMb(job.pid, job.startTime).catch(() => 0)
         job.peakMb = Math.max(job.peakMb, job.rssMb)
+      }
+    }
+
+    for (const [waiterId, waiter] of this.waiters) {
+      if (!(await alive(waiter.request.ownerPid, waiter.request.ownerStartTime))) {
+        this.waiters.delete(waiterId)
+        continue
+      }
+      if (now >= waiter.deadline) {
+        this.waiters.delete(waiterId)
+        const leader = this.jobs.get(waiter.leaderId)
+        this.recordCompletedStatus(
+          waiterId,
+          {
+            id: waiterId,
+            state: 'expired',
+            shared: true,
+            reason: 'maximum wait exceeded',
+            machine: this.machineName(),
+            ...(leader ? { holder: jobAsHolder(leader) } : {}),
+            ...(leader?.verificationId
+              ? { verificationId: leader.verificationId }
+              : {}),
+          },
+          now
+        )
       }
     }
 
@@ -772,14 +1071,25 @@ export class HeavyQueue {
         : 60
 
       if (tickNow >= job.deadline) {
+        const expireReason = decision.admit
+          ? 'maximum wait exceeded'
+          : decision.reason
         job.status = {
           id: job.status.id,
           state: 'expired',
-          reason: decision.admit ? 'maximum wait exceeded' : decision.reason,
+          reason: expireReason,
           machine,
           ...(primaryHolder ? { holder: primaryHolder } : {}),
           retryAfterSec,
         }
+        this.releaseActiveKey(job)
+        this.settleWaitersForLeader(job, {
+          state: 'expired',
+          reason: expireReason,
+          now: tickNow,
+          holder: primaryHolder,
+          retryAfterSec,
+        })
         if (!job.countedExit75) {
           job.countedExit75 = true
           this.options.costs.addExit75(1)

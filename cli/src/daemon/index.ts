@@ -378,6 +378,24 @@ export async function runDaemon(
   }
   const server = await startServer(paths.socket, {
     'heavy.enqueue': async (params) => {
+      const validFingerprint =
+        params.fingerprint === undefined ||
+        (typeof params.fingerprint === 'string' &&
+          params.fingerprint.length > 0 &&
+          params.fingerprint.length <= 256)
+      const validVerify =
+        params.verify === undefined ||
+        (typeof params.verify === 'object' &&
+          params.verify !== null &&
+          typeof params.verify.name === 'string' &&
+          params.verify.name.length > 0 &&
+          params.verify.name.length <= 200 &&
+          (params.verify.kind === undefined ||
+            (typeof params.verify.kind === 'string' && params.verify.kind.length <= 100)) &&
+          (params.verify.level === undefined ||
+            (typeof params.verify.level === 'string' && params.verify.level.length <= 100)) &&
+          (params.verify.cwd === undefined ||
+            (typeof params.verify.cwd === 'string' && params.verify.cwd.length <= 500)))
       if (
         !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
           params.jobClass
@@ -395,7 +413,9 @@ export async function runDaemon(
           params.provenance !== 'queued' &&
           params.provenance !== 'guarded') ||
         (params.command !== undefined &&
-          (typeof params.command !== 'string' || params.command.length > 2000))
+          (typeof params.command !== 'string' || params.command.length > 2000)) ||
+        !validFingerprint ||
+        !validVerify
       )
         throw new RequestError('bad-request', 'Invalid heavy job request.')
       // Priority and attribution come from the Execution, never client claims.
@@ -415,10 +435,15 @@ export async function runDaemon(
       return heavy.status(params.id)
     },
     'heavy.started': async (params) => ({
-      accepted: await heavy.started(params.id, params.pid, params.startTime),
+      accepted: await heavy.started(
+        params.id,
+        params.pid,
+        params.startTime,
+        params.verificationId
+      ),
     }),
     'heavy.finish': async (params) => {
-      await heavy.finish(params.id, Boolean(params.expired))
+      await heavy.finish(params.id, Boolean(params.expired), params.verifyResult)
       return { released: true }
     },
     'heavy.check': async (params) => {

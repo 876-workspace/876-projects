@@ -10,6 +10,7 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   briefPolicy: 'delegated-only',
   reportPolicy: 'all-executions',
   verificationPolicy: 'recommended',
+  verificationReuse: 'allowed',
   docsImpactPolicy: 'required',
   // Shadow-first rollout: enforcement stays advisory until quality is
   // measured on real history. Synthetic shadow coverage is regression

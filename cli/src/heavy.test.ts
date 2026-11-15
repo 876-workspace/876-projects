@@ -1,9 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DaemonClient, DaemonHttpApi, HeavyCheckResult, HeavyStatus } from '@876/projects/agent-daemon'
-import { commandHeavy, formatHeavyCheck, parseHeavyArgs, runHeavyCommand } from './heavy.js'
+import {
+  MAX_VERIFY_OUTPUT_BYTES,
+  TailByteBuffer,
+  commandHeavy,
+  formatHeavyCheck,
+  parseHeavyArgs,
+  parseVitestCounts,
+  runHeavyCommand,
+  stripAnsi,
+} from './heavy.js'
+import type { HeavyVerificationApi } from './daemon/api.js'
+import type { VerificationFingerprintResult } from './daemon/fingerprint.js'
 import { managedCommand } from './daemon/processes.js'
 import { OperationLease } from './daemon/operation-lock.js'
 import * as operationLock from './daemon/operation-lock.js'
@@ -755,5 +767,342 @@ describe('operation lease', () => {
     expect(post).toHaveBeenLastCalledWith('/delivery/operation-locks/release', expect.objectContaining({ fencingToken: '42', machineId: 'agents' }), expect.any(AbortSignal))
     await vi.advanceTimersByTimeAsync(90000)
     expect(post).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('heavy --verify', () => {
+  const sampleFp = (fingerprint = 'f'.repeat(64)): VerificationFingerprintResult => ({
+    fingerprint,
+    relCwd: '.',
+    repoRoot: '/repo',
+    toolchain: {
+      node: 'v22.23.2',
+      pnpm: '10.1.0',
+      tsc: '5.9.3',
+      vitest: '4.1.11',
+      platform: 'linux',
+    },
+  })
+
+  it('infers jobClass and default kind/level from --verify and validates options', () => {
+    expect(parseHeavyArgs(['--verify', 'cli-tests', '--', 'pnpm', 'exec', 'vitest', 'run'])).toMatchObject({
+      mode: 'run',
+      jobClass: 'test',
+      verify: { name: 'cli-tests', kind: 'unit-test', level: 'worker' },
+    })
+    expect(parseHeavyArgs(['--verify', 'typecheck', '--', 'tsc', '--noEmit'])).toMatchObject({
+      mode: 'run',
+      jobClass: 'check',
+      verify: { name: 'typecheck', kind: 'typecheck', level: 'worker' },
+    })
+    expect(parseHeavyArgs(['--verify', 'web-build', '--', 'pnpm', 'vite', 'build'])).toMatchObject({
+      mode: 'run',
+      jobClass: 'check',
+      verify: { name: 'web-build', kind: 'build', level: 'worker' },
+    })
+    expect(
+      parseHeavyArgs(['--class', 'build', '--verify', 'custom', '--kind', 'integration-test', '--level', 'orchestrator', '--', 'node', 'check.js'])
+    ).toMatchObject({
+      mode: 'run',
+      jobClass: 'build',
+      verify: { name: 'custom', kind: 'integration-test', level: 'orchestrator' },
+    })
+
+    expect(() => parseHeavyArgs(['--class', 'check', '--kind', 'typecheck', '--', 'tsc'])).toThrow(/require --verify/i)
+    expect(() => parseHeavyArgs(['--verify', 'bad-kind', '--kind', 'bogus', '--', 'tsc'])).toThrow(/Invalid --kind/)
+    expect(() => parseHeavyArgs(['--verify', 'bad-level', '--level', 'global', '--', 'tsc'])).toThrow(/Invalid --level/)
+  })
+
+  it('strips ANSI escapes, parses vitest counts, and hashes exact last 64 KB output', async () => {
+    const ansiLog = [
+      '\x1b[32m ✓ \x1b[39m src/a.test.ts (3 tests)',
+      ' Test Files  1 failed | 1 passed (2)',
+      '      Tests  \x1b[31m2 failed\x1b[39m | \x1b[32m10 passed\x1b[39m | \x1b[33m1 skipped\x1b[39m (13)',
+    ].join('\n')
+    expect(stripAnsi(ansiLog)).not.toContain('\x1b[')
+    expect(parseVitestCounts(ansiLog)).toEqual({ testCount: 13, failureCount: 2 })
+    expect(parseVitestCounts('     Tests  8 passed (8)\n')).toEqual({ testCount: 8, failureCount: 0 })
+    expect(parseVitestCounts('plain compiler success\n')).toEqual({ testCount: null, failureCount: null })
+
+    const tail = new TailByteBuffer()
+    tail.append(Buffer.alloc(10_000, 'a'))
+    tail.append(Buffer.alloc(MAX_VERIFY_OUTPUT_BYTES + 123, 'b'))
+    expect(tail.toBuffer().byteLength).toBe(MAX_VERIFY_OUTPUT_BYTES)
+    expect(tail.digestHex()).toBe(createHash('sha256').update(Buffer.alloc(MAX_VERIFY_OUTPUT_BYTES, 'b')).digest('hex'))
+
+    // Real runHeavyCommand capturing >64KB output while forwarding live stdout/stderr + parsing vitest line
+    const stdoutChunks: Buffer[] = []
+    const stderrChunks: Buffer[] = []
+    let captured: { outputDigest: string; testCount: number | null; failureCount: number | null } | undefined
+    const script = [
+      'process.stdout.write("X".repeat(70000));',
+      'const summary = "\\n      Tests  \\x1b[32m4 passed\\x1b[39m (4)\\n";',
+      'process.stdout.write(summary);',
+      'process.stderr.write("warn\\n");',
+      'process.exit(0);',
+    ].join('')
+    const code = await runHeavyCommand([process.execPath, '-e', script], {
+      out: { log: vi.fn() },
+      captureOutput: true,
+      stdoutStream: { write: (chunk) => { stdoutChunks.push(Buffer.from(chunk)); return true } },
+      stderrStream: { write: (chunk) => { stderrChunks.push(Buffer.from(chunk)); return true } },
+      onOutputCapture: (cap) => { captured = cap },
+    })
+    expect(code).toBe(0)
+    const combinedAll = Buffer.concat([
+      Buffer.from('X'.repeat(70000)),
+      Buffer.from('\n      Tests  \x1b[32m4 passed\x1b[39m (4)\n'),
+      Buffer.from('warn\n'),
+    ])
+    const expectedTail = combinedAll.subarray(combinedAll.length - MAX_VERIFY_OUTPUT_BYTES)
+    expect(Buffer.concat(stdoutChunks).toString('utf8')).toContain('Tests')
+    expect(Buffer.concat(stderrChunks).toString('utf8')).toBe('warn\n')
+    expect(captured).toEqual({
+      outputDigest: createHash('sha256').update(expectedTail).digest('hex'),
+      testCount: 4,
+      failureCount: 0,
+    })
+  })
+
+  it('creates running then passed Verification records with Unix seconds and passes verificationId + verifyResult to daemon', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_700_000_010_250)
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_verify_1')
+    const fp = sampleFp('a'.repeat(64))
+    const computeFingerprint = vi.fn(async () => fp)
+    const verificationApi: HeavyVerificationApi = {
+      resolveRunId: vi.fn(async () => 'run_77'),
+      createVerification: vi.fn(async () => ({ id: 'verif_running_1' })),
+      updateVerification: vi.fn(async () => true),
+    }
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job_v1', state: 'admitted' }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const run = vi.fn<typeof runHeavyCommand>(async (_cmd, opts) => {
+      vi.setSystemTime(1_700_000_015_750)
+      opts.onOutputCapture?.({ outputDigest: 'd'.repeat(64), testCount: 15, failureCount: 0 })
+      return 0
+    })
+
+    const code = await commandHeavy(
+      env,
+      { log: vi.fn() },
+      ['--verify', 'cli-unit', '--', 'pnpm', 'exec', 'vitest', 'run'],
+      {
+        client: { call } as DaemonClient,
+        run,
+        computeFingerprint,
+        verificationApi,
+        machineId: async () => 'mach_1',
+        cwd: '/repo/cli',
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(verificationApi.resolveRunId).toHaveBeenCalledWith('exec_verify_1')
+    expect(verificationApi.createVerification).toHaveBeenCalledWith(
+      'run_77',
+      expect.objectContaining({
+        name: 'cli-unit',
+        kind: 'unit-test',
+        level: 'worker',
+        status: 'running',
+        fingerprint: fp.fingerprint,
+        machineId: 'mach_1',
+        toolchain: fp.toolchain,
+        command: 'pnpm exec vitest run',
+        executionId: 'exec_verify_1',
+        startedAt: 1_700_000_010,
+      })
+    )
+    expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.objectContaining({
+      jobClass: 'test',
+      fingerprint: fp.fingerprint,
+      verify: { name: 'cli-unit', kind: 'unit-test', level: 'worker', cwd: '.' },
+    }), 15000)
+    expect(call).toHaveBeenCalledWith('heavy.started', expect.objectContaining({
+      id: 'job_v1',
+      verificationId: 'verif_running_1',
+    }))
+    expect(verificationApi.updateVerification).toHaveBeenCalledWith(
+      'verif_running_1',
+      expect.objectContaining({
+        status: 'passed',
+        exitCode: 0,
+        durationMs: 5500,
+        startedAt: 1_700_000_010,
+        finishedAt: 1_700_000_015,
+        verifiedAt: 1_700_000_015,
+        testCount: 15,
+        failureCount: 0,
+        outputDigest: 'd'.repeat(64),
+      })
+    )
+    expect(call).toHaveBeenCalledWith('heavy.finish', {
+      id: 'job_v1',
+      verifyResult: expect.objectContaining({
+        exitCode: 0,
+        durationMs: 5500,
+        startedAt: 1_700_000_010,
+        finishedAt: 1_700_000_015,
+        testCount: 15,
+        failureCount: 0,
+        outputDigest: 'd'.repeat(64),
+        verificationId: 'verif_running_1',
+        status: 'passed',
+      }),
+    })
+  })
+
+  it('records could-not-run Verification on exit 75 queue expiry with Unix seconds and busy reason', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_700_000_100_200)
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_busy_1')
+    const fp = sampleFp('b'.repeat(64))
+    const verificationApi: HeavyVerificationApi = {
+      resolveRunId: vi.fn(async () => 'run_88'),
+      createVerification: vi.fn(async () => ({ id: 'verif_busy_1' })),
+      updateVerification: vi.fn(async () => true),
+    }
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') {
+        vi.setSystemTime(1_700_000_103_450)
+        return {
+          id: 'job_busy',
+          state: 'expired',
+          reason: 'memory pressure 25% (limit <20%)',
+          machine: 'dev-host',
+          retryAfterSec: 45,
+        }
+      }
+      return {}
+    })
+    const stderr = vi.fn()
+    const run = vi.fn(async () => 0)
+
+    const code = await commandHeavy(
+      env,
+      { log: vi.fn() },
+      ['--verify', 'typecheck', '--', 'tsc', '--noEmit'],
+      {
+        client: { call } as DaemonClient,
+        run,
+        stderr,
+        computeFingerprint: async () => fp,
+        verificationApi,
+        machineId: async () => 'mach_busy',
+      }
+    )
+
+    expect(code).toBe(75)
+    expect(run).not.toHaveBeenCalled()
+    expect(stderr).toHaveBeenCalledOnce()
+    expect(verificationApi.createVerification).toHaveBeenCalledWith(
+      'run_88',
+      expect.objectContaining({
+        status: 'could-not-run',
+        exitCode: 75,
+        fingerprint: fp.fingerprint,
+        machineId: 'mach_busy',
+        toolchain: fp.toolchain,
+        startedAt: 1_700_000_100,
+        finishedAt: 1_700_000_103,
+        durationMs: 3250,
+        summary: expect.stringContaining('memory pressure 25%'),
+      })
+    )
+    expect(call).toHaveBeenCalledWith('heavy.finish', {
+      id: 'job_busy',
+      expired: true,
+      verifyResult: expect.objectContaining({
+        exitCode: 75,
+        durationMs: 3250,
+        startedAt: 1_700_000_100,
+        finishedAt: 1_700_000_103,
+        status: 'could-not-run',
+        verificationId: 'verif_busy_1',
+      }),
+    })
+  })
+
+  it('waits without spawning when heavy.status settles as shared with verifyResult and returns shared exitCode', async () => {
+    vi.useFakeTimers()
+    const out = { log: vi.fn() }
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') {
+        return {
+          id: 'waiter_1',
+          state: 'queued',
+          shared: true,
+          verificationId: 'verif_shared_99',
+        }
+      }
+      if (method === 'heavy.status') {
+        return {
+          id: 'waiter_1',
+          state: 'completed',
+          shared: true,
+          verificationId: 'verif_shared_99',
+          verifyResult: {
+            exitCode: 1,
+            durationMs: 200,
+            testCount: 5,
+            failureCount: 2,
+            outputDigest: 'e'.repeat(64),
+            verificationId: 'verif_shared_99',
+            status: 'failed',
+            summary: '2 of 5 failed',
+            startedAt: 1000,
+            finishedAt: 1200,
+          },
+        }
+      }
+      return {}
+    })
+    const run = vi.fn(async () => 0)
+    const result = commandHeavy(env, out, ['--verify', 'cli-tests', '--', 'vitest', 'run'], {
+      client: { call } as DaemonClient,
+      run,
+      computeFingerprint: async () => sampleFp(),
+    })
+    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
+    await vi.advanceTimersByTimeAsync(250)
+
+    expect(await result).toBe(1)
+    expect(run).not.toHaveBeenCalled()
+    expect(out.log.mock.calls.map(([line]) => line)).toEqual([
+      'Sharing in-flight verification cli-tests (verif_shared_99)',
+      'Shared verification cli-tests (verif_shared_99): failed (exit 1)',
+    ])
+  })
+
+  it('fails gracefully when Verification API throws or is unreachable without breaking command exit code', async () => {
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_api_down')
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job_ok', state: 'admitted' }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const run = vi.fn<typeof runHeavyCommand>(async () => 0)
+    const code = await commandHeavy(
+      env,
+      { log: vi.fn() },
+      ['--verify', 'cli-tests', '--', 'vitest', 'run'],
+      {
+        client: { call } as DaemonClient,
+        run,
+        computeFingerprint: async () => sampleFp(),
+        verificationApi: {
+          resolveRunId: async () => { throw new Error('ECONNREFUSED') },
+          createVerification: async () => { throw new Error('ECONNREFUSED') },
+          updateVerification: async () => { throw new Error('ECONNREFUSED') },
+        },
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(run).toHaveBeenCalledOnce()
   })
 })

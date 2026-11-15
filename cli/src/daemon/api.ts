@@ -10,6 +10,7 @@ import {
 import {
   createProjectsServiceCredential,
   type AgentSession,
+  type CreateVerificationInput,
   type ExecutionReport,
   type RuntimeCapabilities,
   type EnrollMachine,
@@ -18,6 +19,8 @@ import {
   type MachineCommandRequest,
   type MachineEnrollment,
   type MachineHeartbeat,
+  type UpdateVerificationInput,
+  type Verification,
 } from '@876/projects'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
@@ -496,6 +499,62 @@ export async function resolveDaemonCredentials(
   }
 }
 
+export type HeavyVerificationApi = {
+  resolveRunId(executionId: string): Promise<string | null>
+  createVerification(
+    runId: string,
+    input: CreateVerificationInput
+  ): Promise<{ id: string } | null>
+  updateVerification(
+    checkId: string,
+    input: UpdateVerificationInput
+  ): Promise<boolean>
+}
+
+/** Verification API adapter for short-lived CLI checks; fails open to null/false. */
+export function createDaemonVerificationApi(
+  http: DaemonHttpApi
+): HeavyVerificationApi {
+  return {
+    async resolveRunId(executionId) {
+      try {
+        const result = await http.session(
+          executionId,
+          AbortSignal.timeout(READ_TIMEOUT_MS)
+        )
+        return result.error ? null : (result.data.runId ?? null)
+      } catch {
+        return null
+      }
+    },
+    async createVerification(runId, input) {
+      try {
+        const result = await http.post<Verification>(
+          DAEMON_ENDPOINTS.verificationsForRun(runId),
+          input,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        )
+        if (result.error || !result.data?.id) return null
+        return { id: result.data.id }
+      } catch {
+        return null
+      }
+    },
+    async updateVerification(checkId, input) {
+      try {
+        const result = await http.patch<Verification>(
+          DAEMON_ENDPOINTS.verification(checkId),
+          input,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS)
+        )
+        return !result.error
+      } catch {
+        return false
+      }
+    },
+  }
+}
+
 export async function resolveDaemonApi(
   homeDir: string
 ): Promise<DaemonApi | null> {
@@ -510,5 +569,14 @@ export async function resolveDaemonApi(
           { credential: credentials.credential }
         ),
       })
+    : null
+}
+
+export async function resolveVerificationApi(
+  homeDir: string
+): Promise<HeavyVerificationApi | null> {
+  const credentials = await resolveDaemonCredentials(homeDir)
+  return credentials
+    ? createDaemonVerificationApi(createDaemonHttpApi(credentials))
     : null
 }

@@ -1099,7 +1099,23 @@ export function formatExecutionReportList(
 }
 
 export function formatVerification(check: Verification): string {
-  return `[${check.status}] ${check.kind}/${check.level} ${check.name} (ID: ${check.id})`
+  const details = [`ID: ${check.id}`]
+  if (check.exitCode !== null && check.exitCode !== undefined) {
+    details.push(`exitCode=${check.exitCode}`)
+  }
+  if (check.fingerprint) {
+    details.push(`fingerprint=${check.fingerprint}`)
+  }
+  if (check.fresh !== undefined) {
+    details.push(`fresh=${check.fresh}`)
+  }
+  if (check.machineId) {
+    details.push(`machineId=${check.machineId}`)
+  }
+  if (check.outputDigest) {
+    details.push(`outputDigest=${check.outputDigest}`)
+  }
+  return `[${check.status}] ${check.kind}/${check.level} ${check.name} (${details.join(', ')})`
 }
 
 export function formatAcceptanceCriterion(

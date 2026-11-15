@@ -4,6 +4,7 @@ afterEach(() => vi.unstubAllEnvs())
 
 import type {
   AcceptanceCriterion,
+  DevelopmentTrackingPolicy,
   Execution,
   ExecutionReport,
   ExecutionReportSummaryList,
@@ -61,6 +62,8 @@ import {
   handleRunContext,
   handleDecisionsCreate,
   handleDecisionsUpdate,
+  handleDevelopmentPolicyGet,
+  handleDevelopmentPolicyUpdate,
   handleRunHandoff,
   handleRunsComplete,
   handleRunsCreate,
@@ -310,6 +313,13 @@ describe('delivery handlers', () => {
     durationMs: null,
     externalUrl: null,
     verifiedAt: 1788400100,
+    fingerprint: null,
+    machineId: null,
+    exitCode: null,
+    startedAt: null,
+    finishedAt: null,
+    toolchain: null,
+    outputDigest: null,
     createdAt: 1788400000,
     updatedAt: 1788400100,
   }
@@ -1437,6 +1447,147 @@ describe('delivery handlers', () => {
     expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'verchk_1', {
       status: 'passed',
     })
+  })
+
+  it('verification_create and verification_update forward evidence fields and format output', async () => {
+    const evidencedCheck: Verification = {
+      ...mockCheck,
+      fingerprint: 'sha256:fp_abc',
+      machineId: 'mch_1',
+      exitCode: 0,
+      startedAt: 1788400090,
+      finishedAt: 1788400100,
+      toolchain: {
+        node: 'v22.14.0',
+        pnpm: '10.6.0',
+        platform: 'linux-x64',
+      },
+      outputDigest: 'sha256:out_xyz',
+      fresh: true,
+    }
+    const createSpy = vi
+      .spyOn(client.delivery.verifications, 'create')
+      .mockResolvedValueOnce({ data: evidencedCheck, error: null })
+    const created = await handleVerificationCreate(client, config, {
+      run: 'imprun_1',
+      name: 'typecheck',
+      kind: 'typecheck',
+      status: 'passed',
+      fingerprint: 'sha256:fp_abc',
+      machineId: 'mch_1',
+      exitCode: 0,
+      startedAt: 1788400090,
+      finishedAt: 1788400100,
+      toolchain: {
+        node: 'v22.14.0',
+        pnpm: '10.6.0',
+        platform: 'linux-x64',
+      },
+      outputDigest: 'sha256:out_xyz',
+    })
+    expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
+      name: 'typecheck',
+      kind: 'typecheck',
+      status: 'passed',
+      fingerprint: 'sha256:fp_abc',
+      machineId: 'mch_1',
+      exitCode: 0,
+      startedAt: 1788400090,
+      finishedAt: 1788400100,
+      toolchain: {
+        node: 'v22.14.0',
+        pnpm: '10.6.0',
+        platform: 'linux-x64',
+      },
+      outputDigest: 'sha256:out_xyz',
+    })
+    expect(textOf(created)).toContain('fingerprint=sha256:fp_abc')
+    expect(textOf(created)).toContain('fresh=true')
+    expect(textOf(created)).toContain('exitCode=0')
+    expect(textOf(created)).toContain('machineId=mch_1')
+    expect(textOf(created)).toContain('outputDigest=sha256:out_xyz')
+
+    vi.spyOn(client.delivery.verifications, 'retrieve').mockResolvedValue({
+      data: mockCheck,
+      error: null,
+    })
+    const updateSpy = vi
+      .spyOn(client.delivery.verifications, 'update')
+      .mockResolvedValueOnce({ data: evidencedCheck, error: null })
+    await handleVerificationUpdate(client, config, {
+      check: 'verchk_1',
+      status: 'could-not-run',
+      exitCode: 75,
+      machineId: 'mch_1',
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'verchk_1', {
+      status: 'could-not-run',
+      exitCode: 75,
+      machineId: 'mch_1',
+    })
+  })
+
+  it('development policy tools report and forward verificationReuse', async () => {
+    const policy: DevelopmentTrackingPolicy = {
+      object: 'projects.development-tracking-policy',
+      id: 'dtp_1',
+      tenantId: 'tnt_123',
+      projectId: 'prj_console',
+      policyVersion: 2,
+      closePolicy: 'on-run-complete',
+      startedStateId: null,
+      completedStateId: null,
+      trackingMode: 'standard',
+      planPolicy: 'on-demand',
+      nativeTaskSync: false,
+      briefPolicy: 'delegated-only',
+      reportPolicy: 'all-executions',
+      verificationPolicy: 'required',
+      docsImpactPolicy: 'ask-on-change',
+      docsEnforcementPolicy: 'advisory',
+      docsTier1Gate: false,
+      docsRigor: 'lightweight',
+      docsSignoffPolicy: 'off',
+      reconciliationPolicy: 'recommended',
+      developmentLinkPolicy: 'when-known',
+      decisionApproval: 'agent',
+      childResultVisibility: 'summary',
+      repositoryBootstrapPolicy: 'link-if-known',
+      transcriptCapture: 'off',
+      traceCapture: 'off',
+      captureMainAgent: true,
+      captureSubagents: true,
+      transcriptRetentionDays: null,
+      traceRetentionDays: null,
+      captureToolPayloads: false,
+      workItemRoles: {},
+      verificationReuse: 'never',
+      createdAt: 1788400000,
+      updatedAt: 1788400100,
+    }
+    vi.spyOn(client.delivery.policy, 'retrieve').mockResolvedValueOnce({
+      data: policy,
+      error: null,
+    })
+    const fetched = await handleDevelopmentPolicyGet(client, config, {
+      project: 'CONSOLE',
+    })
+    expect(textOf(fetched)).toContain('verificationReuse=never')
+
+    const updateSpy = vi
+      .spyOn(client.delivery.policy, 'update')
+      .mockResolvedValueOnce({
+        data: { ...policy, verificationReuse: 'allowed' },
+        error: null,
+      })
+    const updated = await handleDevelopmentPolicyUpdate(client, config, {
+      project: 'CONSOLE',
+      verificationReuse: 'allowed',
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE', {
+      verificationReuse: 'allowed',
+    })
+    expect(textOf(updated)).toContain('verificationReuse=allowed')
   })
 
   it('acceptance_criteria_list scopes criteria to the issue', async () => {

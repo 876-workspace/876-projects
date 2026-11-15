@@ -42,3 +42,13 @@ export async function retrieveDecisionApproval(
   })
   return row?.decisionApproval ?? null
 }
+
+export async function retrieveVerificationReuse(
+  projectId: string
+): Promise<string | null> {
+  const row = await prisma.projectDevelopmentPolicy.findUnique({
+    where: { projectId },
+    select: { verificationReuse: true },
+  })
+  return row?.verificationReuse ?? null
+}

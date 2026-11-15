@@ -26,6 +26,7 @@ function serializePolicy(row: {
   briefPolicy: string
   reportPolicy: string
   verificationPolicy: string
+  verificationReuse?: string | null
   docsImpactPolicy: string
   docsEnforcementPolicy?: string | null
   docsTier1Gate?: boolean | null
@@ -67,6 +68,7 @@ function serializePolicy(row: {
     docsRigor: row.docsRigor ?? 'lightweight',
     docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
     decisionApproval: row.decisionApproval ?? 'agent',
+    verificationReuse: row.verificationReuse ?? 'allowed',
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })

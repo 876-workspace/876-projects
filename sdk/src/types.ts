@@ -5184,6 +5184,20 @@ export type SubmitExecutionReportInput = {
   status?: z.infer<typeof executionStatusSchema>
 }
 
+export const verificationToolchainSchema = z.object({
+  node: z.string(),
+  pnpm: z.string().nullable(),
+  tsc: z.string().nullable().optional(),
+  vitest: z.string().nullable().optional(),
+  platform: z.string(),
+})
+export type VerificationToolchain = z.infer<
+  typeof verificationToolchainSchema
+>
+
+export const verificationReuseSchema = z.enum(['allowed', 'never'])
+export type VerificationReuse = z.infer<typeof verificationReuseSchema>
+
 export const verificationSchema = z.object({
   object: z.literal('projects.verification'),
   id: z.string(),
@@ -5203,6 +5217,14 @@ export const verificationSchema = z.object({
   durationMs: z.number().nullable(),
   externalUrl: z.string().nullable(),
   verifiedAt: z.number().nullable(),
+  fingerprint: z.string().nullable().default(null),
+  machineId: z.string().nullable().default(null),
+  exitCode: z.number().int().nullable().default(null),
+  startedAt: z.number().nullable().default(null),
+  finishedAt: z.number().nullable().default(null),
+  toolchain: verificationToolchainSchema.nullable().default(null),
+  outputDigest: z.string().nullable().default(null),
+  fresh: z.boolean().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -5224,6 +5246,13 @@ export type CreateVerificationInput = {
   durationMs?: number | null
   externalUrl?: string | null
   verifiedAt?: number | null
+  fingerprint?: string | null
+  machineId?: string | null
+  exitCode?: number | null
+  startedAt?: number | null
+  finishedAt?: number | null
+  toolchain?: VerificationToolchain | null
+  outputDigest?: string | null
 }
 export type UpdateVerificationInput = {
   name?: string
@@ -5236,6 +5265,13 @@ export type UpdateVerificationInput = {
   externalUrl?: string | null
   verifiedAt?: number | null
   executionId?: string | null
+  fingerprint?: string | null
+  machineId?: string | null
+  exitCode?: number | null
+  startedAt?: number | null
+  finishedAt?: number | null
+  toolchain?: VerificationToolchain | null
+  outputDigest?: string | null
 }
 
 export const acceptanceCriterionSchema = z.object({
@@ -5341,6 +5377,7 @@ export const developmentTrackingPolicySchema = z.object({
   traceRetentionDays: z.number().int().nonnegative().nullable(),
   captureToolPayloads: z.boolean(),
   workItemRoles: workItemRolesSchema.default({}),
+  verificationReuse: verificationReuseSchema.default('allowed'),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -5370,6 +5407,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'transcriptRetentionDays'
   | 'traceRetentionDays'
   | 'workItemRoles'
+  | 'verificationReuse'
 >
 
 export type UpdateDevelopmentTrackingPolicyInput = Partial<

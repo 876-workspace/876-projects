@@ -933,6 +933,13 @@ model Verification {
   externalUrl        String? @map("external_url")
   verifiedAt         BigInt? @map("verified_at")
   evidenceProvenance String? @map("evidence_provenance")
+  fingerprint        String?
+  machineId          String? @map("machine_id")
+  exitCode           Int?    @map("exit_code")
+  startedAt          BigInt? @map("started_at")
+  finishedAt         BigInt? @map("finished_at")
+  toolchain          Json?
+  outputDigest       String? @map("output_digest")
   createdAt          BigInt  @map("created_at")
   updatedAt          BigInt  @map("updated_at")
 
@@ -944,6 +951,7 @@ model Verification {
   findingRemediations FindingRemediation[]
 
   @@index([tenantId, runId])
+  @@index([tenantId, runId, fingerprint])
   @@map("projects_verifications")
 }
 
@@ -997,6 +1005,7 @@ model ProjectDevelopmentPolicy {
   briefPolicy               String  @default("delegated-only") @map("brief_policy")
   reportPolicy              String  @default("all-executions") @map("report_policy")
   verificationPolicy        String  @default("recommended") @map("verification_policy")
+  verificationReuse         String  @default("allowed") @map("verification_reuse")
   docsImpactPolicy          String  @default("required") @map("docs_impact_policy")
   docsEnforcementPolicy     String  @default("advisory") @map("docs_enforcement_policy")
   docsTier1Gate             Boolean @default(true)  @map("docs_tier1_gate")

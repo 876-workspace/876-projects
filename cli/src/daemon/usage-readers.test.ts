@@ -708,6 +708,7 @@ describe('createDaemonApi deliver', () => {
       brief: vi.fn(),
       get: vi.fn(),
       post: postMock,
+      patch: vi.fn(),
     }
 
     const api = createDaemonApi(fakeHttp)
