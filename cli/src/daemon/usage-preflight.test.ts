@@ -23,7 +23,7 @@ describe('usage preflight and ledger', () => {
       host: { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
       now: 2000, ledger: new UsageLedger({ homeDir: home }),
       budget: new ProbeBudget(join(home, 'budget.json')), lock: localProbeLock(home),
-      run: vi.fn(), reader: vi.fn(async () => null), probe: vi.fn(async () => ({ kind: 'budget-spent' })),
+      run: vi.fn(), reader: vi.fn(async () => null), probe: vi.fn(async () => ({ kind: 'budget-spent' as const })),
     }
   })
   afterEach(async () => { await rm(home, { recursive: true, force: true }) })

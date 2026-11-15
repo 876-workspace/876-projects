@@ -136,13 +136,13 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
         : inferred
           ? { windowKind: inferred.kind, windowInferred: inferred.inferred }
           : {}),
-      evidence: sanitizeActivityText(quotaLine, EVIDENCE_MAX),
+      evidence: sanitizeActivityText(quotaLine, EVIDENCE_MAX) ?? '',
     }
   }
   if (authLine)
     return {
       class: 'auth',
-      evidence: sanitizeActivityText(authLine, EVIDENCE_MAX),
+      evidence: sanitizeActivityText(authLine, EVIDENCE_MAX) ?? '',
     }
   return NONE
 }

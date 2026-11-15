@@ -96,7 +96,7 @@ export async function commandUsage(
   const result = await runPreflight({
     profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,
     usage: { candidates: [{ name: matching?.[0] ?? account, profile }], profiles,
-      deps: { ...usage, now, suspendedRoutes: fleet?.data?.suspendedRoutes ?? usage.suspendedRoutes } },
+      deps: { ...usage, now, suspendedRoutes: fleet?.data?.suspendedRoutes } },
   })
   out.log(result.ok ? `876-quota: go account=${account}${result.warning ? ` (${result.warning})` : ''}` : result.message ?? 'Preflight failed.')
   return result.ok ? 0 : result.code === 'no-quota' ? 75 : 1
