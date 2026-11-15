@@ -5,8 +5,11 @@ import {
   IssueAssigneeControl,
   IssueDueDateControl,
   IssueEstimateControl,
+  IssueIntroducedInReleaseControl,
   IssueLabelsControl,
   IssuePriorityControl,
+  formatIntroducedInReleaseLabel,
+  type IntroducedInReleaseOption,
 } from '@/features/projects/components/issue-property-controls'
 import { IssueDuplicateAction } from '@/features/projects/components/issue-duplicate-action'
 import { IssueParentControl } from '@/features/projects/components/issue-parent-control'
@@ -55,6 +58,7 @@ export function IssueMetaRail({
   customFields = [],
   userLabels = {},
   projectHref,
+  releaseOptions = [],
   externalTracking = <span className="text-fg-muted">Not linked</span>,
   editable,
 }: {
@@ -63,6 +67,7 @@ export function IssueMetaRail({
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
   projectHref?: string
+  releaseOptions?: readonly IntroducedInReleaseOption[]
   externalTracking?: ReactNode
   editable?: IssueMetaRailEditable
 }) {
@@ -197,6 +202,44 @@ export function IssueMetaRail({
     ],
     ['Started', formatDate(issue.startedAt)],
     ['Type', typeValue],
+    ...(issue.typeKey === 'bug'
+      ? [
+          [
+            // TODO(guidance): "Introduced in" fact label has no copy in guidance/ui-copy.md.
+            'Introduced in',
+            editable ? (
+              <IssueIntroducedInReleaseControl
+                key="introduced-in"
+                issueRef={editable.issueRef}
+                revision={editable.revision}
+                canEdit={editable.canEdit}
+                introducedInReleaseId={issue.introducedInReleaseId ?? null}
+                releases={releaseOptions}
+              />
+            ) : (
+              (() => {
+                const rel = releaseOptions.find(
+                  (r) => r.id === issue.introducedInReleaseId
+                )
+                return rel ? (
+                  <Link
+                    href={`/projects/${rel.projectId}/releases/${rel.id}`}
+                    className="focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    {formatIntroducedInReleaseLabel(rel)}
+                  </Link>
+                ) : issue.introducedInReleaseId ? (
+                  <span className="font-mono text-xs">
+                    {issue.introducedInReleaseId}
+                  </span>
+                ) : (
+                  '—'
+                )
+              })()
+            ),
+          ] as [string, ReactNode],
+        ]
+      : []),
     [
       'Labels',
       editable ? (

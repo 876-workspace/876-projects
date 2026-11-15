@@ -61,6 +61,7 @@ import type {
   Verification,
   TimeSummary,
   WorkloadReport,
+  DeliveryReport,
   WorkReport,
   WorkflowStateList,
   WorkItemTypeList,
@@ -1517,5 +1518,29 @@ export function formatReleaseNotesUpdate(
     ...release.warnings.map(
       (w) => `  - [${w.code}] (${w.view}${w.locale ? `:${w.locale}` : ''}) ${w.message}`
     ),
+  ].join('\n')
+}
+
+export function formatDeliveryReport(report: DeliveryReport): string {
+  const formatFigure = (
+    label: string,
+    figure: DeliveryReport['deploymentFrequency'],
+    unit: string
+  ) =>
+    figure.value === null
+      ? `${label}: ${figure.reason ?? 'Not enough deployments yet'} (sampleSize=${figure.sampleSize})`
+      : `${label}: ${figure.value}${unit} (sampleSize=${figure.sampleSize})`
+  const failureRatePercent =
+    report.changeFailureRate.value === null
+      ? report.changeFailureRate
+      : {
+          ...report.changeFailureRate,
+          value: Math.round(report.changeFailureRate.value * 1000) / 10,
+        }
+  return [
+    formatFigure('Deploys per week', report.deploymentFrequency, '/wk'),
+    formatFigure('Lead time to production', report.leadTimeSeconds, 's'),
+    formatFigure('Change failure rate', failureRatePercent, '%'),
+    formatFigure('Time to restore', report.timeToRestoreSeconds, 's'),
   ].join('\n')
 }

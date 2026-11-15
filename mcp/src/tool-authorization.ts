@@ -48,6 +48,7 @@ export function requiredReleasePermission(
     case 'release_compare':
     case 'report_shipped':
     case 'release_notes_context':
+    case 'report_delivery':
       return 'projects.view'
     case 'change_entry_create':
       return 'projects.edit'

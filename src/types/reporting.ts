@@ -44,6 +44,7 @@ export const REPORT_SLUGS = [
   'time',
   'budget-variance',
   'workload',
+  'delivery',
 ] as const
 
 export type ReportSlug = (typeof REPORT_SLUGS)[number]
@@ -57,6 +58,7 @@ export const REPORT_LINKS = [
     href: '/reports/budget-variance',
   },
   { key: 'workload', label: 'Workload', href: '/reports/workload' },
+  { key: 'delivery', label: 'Delivery', href: '/reports/delivery' },
   { key: 'ai-delivery', label: 'AI Delivery', href: '/reports/ai-delivery' },
   { key: 'deployed', label: "What's deployed", href: '/reports/deployed' },
 ] as const

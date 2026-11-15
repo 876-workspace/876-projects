@@ -2,9 +2,11 @@ import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as service from './reports.service.js'
+import * as deliveryReportService from './delivery-report.service.js'
 import {
   toCsv,
   budgetVarianceReportToCsv,
+  deliveryReportToCsv,
   healthReportToCsv,
   timeReportToCsv,
   workloadReportToCsv,
@@ -16,6 +18,7 @@ import {
   budgetVarianceQuerySchema,
   capacityParamsSchema,
   createCapacityBodySchema,
+  deliveryReportQuerySchema,
   healthReportQuerySchema,
   listCapacitiesQuerySchema,
   organizationParamsSchema,
@@ -231,6 +234,24 @@ export async function getWorkloadReport(req: Request, res: Response) {
       .status(200)
       .type('text/csv')
       .send(workloadReportToCsv(result.data))
+  }
+  return sendProjectsResult(res, result)
+}
+
+export async function getDeliveryReport(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = deliveryReportQuerySchema.parse(req.query)
+  const result = await deliveryReportService.getDeliveryReport(
+    params.organizationId,
+    query,
+    readableTeamIds(res)
+  )
+  if (wantsCsv(query)) {
+    if (result.error !== null) return sendProjectsResult(res, result)
+    return res
+      .status(200)
+      .type('text/csv')
+      .send(deliveryReportToCsv(result.data))
   }
   return sendProjectsResult(res, result)
 }

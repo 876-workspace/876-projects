@@ -549,3 +549,75 @@ export function IssueDueDateControl({
     </span>
   )
 }
+
+export type IntroducedInReleaseOption = {
+  id: string
+  projectId: string
+  name: string
+  version: string | null
+}
+
+export function formatIntroducedInReleaseLabel(
+  release: IntroducedInReleaseOption
+): string {
+  return release.version ? `${release.name} (${release.version})` : release.name
+}
+
+export function IssueIntroducedInReleaseControl({
+  issueRef,
+  revision,
+  introducedInReleaseId,
+  releases,
+  canEdit,
+}: ControlProps & {
+  introducedInReleaseId: string | null
+  releases: readonly IntroducedInReleaseOption[]
+}) {
+  const { mutate, pending } = useIssuePropertyMutation(issueRef, revision)
+  const [draft, setDraft] = useState(introducedInReleaseId ?? '')
+  const [serverValue, setServerValue] = useState(introducedInReleaseId)
+
+  if (serverValue !== introducedInReleaseId) {
+    setServerValue(introducedInReleaseId)
+    setDraft(introducedInReleaseId ?? '')
+  }
+
+  const current = releases.find((release) => release.id === draft)
+
+  if (!canEdit) {
+    return (
+      <span title={READ_ONLY_TITLE} className="text-fg-muted">
+        {current ? formatIntroducedInReleaseLabel(current) : 'None'}
+      </span>
+    )
+  }
+
+  return (
+    <ProjectsNativeSelect
+      // TODO(guidance): "Introduced in" control aria-label has no copy in guidance/ui-copy.md.
+      aria-label="Introduced in"
+      value={draft}
+      disabled={pending}
+      onChange={(event) => {
+        const next = event.target.value
+        const previous = draft
+        setDraft(next)
+        void mutate(
+          { introducedInReleaseId: next || null },
+          {
+            inverse: { introducedInReleaseId: previous || null },
+            onRollback: () => setDraft(previous),
+          }
+        )
+      }}
+      className="w-40 max-w-full"
+    >
+      <option value="">None</option>
+      {releases.map((release) => (
+        <option key={release.id} value={release.id}>
+          {formatIntroducedInReleaseLabel(release)}
+        </option>
+      ))}
+    </ProjectsNativeSelect>
+  )
+}

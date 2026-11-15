@@ -106,6 +106,7 @@ export type CreateIssueParams = {
   taskListId?: string | null
   cycleId?: string | null
   releaseId?: string | null
+  introducedInReleaseId?: string | null
   priority: string
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -156,6 +157,7 @@ export type UpdateIssueParams = {
   taskListId?: string | null
   cycleId?: string | null
   releaseId?: string | null
+  introducedInReleaseId?: string | null
   priority?: string
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -969,6 +971,13 @@ export async function clearIssueRelease(
       releaseId: input.releaseId,
     },
     data: { releaseId: null, updatedAt: input.now },
+  })
+  await tx.issue.updateMany({
+    where: {
+      tenantId: input.tenantId,
+      introducedInReleaseId: input.releaseId,
+    },
+    data: { introducedInReleaseId: null, updatedAt: input.now },
   })
 }
 

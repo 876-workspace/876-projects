@@ -658,6 +658,12 @@ export async function create(
       }
   }
 
+  const introducedInRelease = body.introducedInReleaseId
+    ? await releases.resolveReleaseById(tenant.id, body.introducedInReleaseId)
+    : null
+  if (body.introducedInReleaseId && !introducedInRelease)
+    return { data: null, error: getError('projects/release-not-found') }
+
   const customFieldValidation =
     await workStructure.validateIssueCustomFieldValues(
       tenant.id,
@@ -764,6 +770,7 @@ export async function create(
         taskListId: taskList?.id ?? null,
         cycleId: cycle?.id ?? null,
         releaseId: release?.id ?? null,
+        introducedInReleaseId: introducedInRelease?.id ?? null,
         priority,
         assigneeUserId: body.assigneeUserId ?? null,
         creatorUserId: actor.type === 'user' ? (actor.id ?? null) : null,
@@ -1246,6 +1253,19 @@ async function updateWithoutOutbound(
       }
   }
 
+  const targetIntroducedInRelease =
+    body.introducedInReleaseId === undefined ||
+    body.introducedInReleaseId === null
+      ? null
+      : await releases.resolveReleaseById(tenant.id, body.introducedInReleaseId)
+  if (
+    body.introducedInReleaseId !== undefined &&
+    body.introducedInReleaseId !== null &&
+    !targetIntroducedInRelease
+  ) {
+    return { data: null, error: getError('projects/release-not-found') }
+  }
+
   if (body.customFields !== undefined || body.typeKey !== undefined) {
     const validation = await workStructure.validateIssueCustomFieldValues(
       tenant.id,
@@ -1526,6 +1546,18 @@ async function updateWithoutOutbound(
     })
   }
 
+  if (
+    body.introducedInReleaseId !== undefined &&
+    (existing.introducedInReleaseId ?? null) !==
+      (targetIntroducedInRelease?.id ?? null)
+  ) {
+    eventsToWrite.push({
+      type: 'introduced-in-release-changed',
+      fromValue: existing.introducedInReleaseId ?? null,
+      toValue: targetIntroducedInRelease?.id ?? null,
+    })
+  }
+
   if (resolvedLabelIds !== undefined) {
     const existingLabelIds = existing.labels
       ? existing.labels.map((issueLabel) => issueLabel.label.id)
@@ -1601,6 +1633,8 @@ async function updateWithoutOutbound(
   if (body.cycleId !== undefined) updateParams.cycleId = targetCycle?.id ?? null
   if (body.releaseId !== undefined)
     updateParams.releaseId = targetRelease?.id ?? null
+  if (body.introducedInReleaseId !== undefined)
+    updateParams.introducedInReleaseId = targetIntroducedInRelease?.id ?? null
   if (body.priority !== undefined) updateParams.priority = body.priority
   if (body.assigneeUserId !== undefined)
     updateParams.assigneeUserId = body.assigneeUserId

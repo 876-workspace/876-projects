@@ -71,6 +71,14 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   })
   const goalResults = await listProjectGoals(orgId, projectItems)
   const taskListResults = await listProjectTaskLists(orgId, projectItems)
+  const releaseResults =
+    issueResult.data.typeKey === 'bug'
+      ? await Promise.all(
+          projectItems.map((project) =>
+            projects.releases.list(orgId, project.id, { limit: 50 })
+          )
+        )
+      : []
   const loadError = [
     types.error,
     states.error,
@@ -122,6 +130,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
       goals={goalResults.flatMap((result) => result.data?.data ?? [])}
       taskLists={taskListResults.flatMap((result) => result.data?.data ?? [])}
       cycles={cycles.data?.data ?? []}
+      releases={releaseResults.flatMap((result) => result.data?.data ?? [])}
       customFields={fields.data?.data ?? []}
       labels={labels.data?.data ?? []}
       issues={issueList.data?.data ?? []}

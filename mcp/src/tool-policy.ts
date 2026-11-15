@@ -508,6 +508,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     profiles: [],
     resource: 'args.releaseId identifies the release whose notes are updated',
   },
+  report_delivery: read('projects.read', []),
 }
 
 /** Tools presented on the worker surface, derived from the registry. */

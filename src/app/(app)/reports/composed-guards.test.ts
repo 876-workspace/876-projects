@@ -13,6 +13,7 @@ const COMPOSED_REPORTS: Record<string, string[]> = {
   workload: ['reports', 'issues', 'time-tracking'],
   'budget-variance': ['reports', 'project-finance', 'time-tracking'],
   deployed: ['reports', 'projects'],
+  delivery: ['reports', 'projects'],
 }
 
 function guardCallOf(page: string): string {

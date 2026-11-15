@@ -1239,6 +1239,8 @@ export async function handleIssueUpdate(
   if (parsed.data.estimate !== undefined) input.estimate = parsed.data.estimate
   if (parsed.data.dueDate !== undefined) input.dueDate = parsed.data.dueDate
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
+  if (parsed.data.introducedInReleaseId !== undefined)
+    input.introducedInReleaseId = parsed.data.introducedInReleaseId
   if (parsed.data.expectedRevision !== undefined)
     input.expectedRevision = parsed.data.expectedRevision
   if (!worker && config.defaultUserId) input.actorUserId = config.defaultUserId

@@ -6,7 +6,7 @@ import {
   retrieveQualityExecution,
 } from '../delivery/index.js'
 import type { ServiceResult } from '../delivery/index.js'
-import { retrieve as retrieveIssue } from '../issues/index.js'
+import { retrieve as retrieveIssue, update as updateIssue } from '../issues/index.js'
 import type {
   EscapedDefectRecordInput,
   ExecutionReviewSubmitResult,
@@ -75,6 +75,21 @@ export async function recordEscapedDefect(
         description: reason,
       }),
     }
+  }
+
+  if (input.introducedInReleaseId !== undefined) {
+    const actorRef = actor.userId
+      ? { type: 'user' as const, id: actor.userId }
+      : actor.executionId
+        ? { type: 'agent' as const, id: actor.executionId }
+        : { type: 'system' as const }
+    const issueUpdate = await updateIssue(
+      organizationId,
+      issue.data.id,
+      { introducedInReleaseId: input.introducedInReleaseId },
+      { actor: actorRef }
+    )
+    if (issueUpdate.error !== null) return { data: null, error: issueUpdate.error }
   }
 
   const sourceRef = `${ESCAPED_SOURCE_PREFIX}${issue.data.id}:${execution.id}`

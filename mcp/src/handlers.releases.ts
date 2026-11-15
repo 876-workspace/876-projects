@@ -16,6 +16,7 @@ import {
   formatReleaseUnitStatus,
   formatRollbackResult,
   formatShippedReport,
+  formatDeliveryReport,
   toolError,
   toolSuccess,
   type ToolResult,
@@ -33,6 +34,7 @@ import {
   releaseStatusInputSchema,
   releaseUnitsListSchema,
   releaseUpdateSchema,
+  reportDeliveryInputSchema,
   reportShippedInputSchema,
 } from './schemas.js'
 
@@ -435,4 +437,21 @@ export async function handleReleaseNotesUpdate(
   )
   if (res.error !== null) return toolError(res.error)
   return toolSuccess(formatReleaseNotesUpdate(res.data), res.data)
+}
+
+export async function handleReportDelivery(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = parseInput(reportDeliveryInputSchema, args)
+  if (parsed.error) return parsed.error
+  const res = await client.reports.delivery(config.organizationId, {
+    from: parsed.data.from,
+    to: parsed.data.to,
+    ...(parsed.data.projectId ? { projectId: parsed.data.projectId } : {}),
+    ...(parsed.data.unit ? { unit: parsed.data.unit } : {}),
+  })
+  if (res.error !== null) return toolError(res.error)
+  return toolSuccess(formatDeliveryReport(res.data), res.data)
 }

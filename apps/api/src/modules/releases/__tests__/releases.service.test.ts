@@ -584,17 +584,31 @@ describe('releases.service', () => {
 
   it('returns JSON-safe issues, pullRequests, and deployments in getReleasePage', async () => {
     prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
-    prismaMock.issue.findMany.mockResolvedValueOnce([
-      {
-        id: 'iss_1',
-        identifier: 'PRJ-1',
-        title: 'Ship release page',
-        status: 'in_progress',
-        priority: 'high',
-        assigneeUserId: 'usr_1',
-        updatedAt: 1700000123n,
-      },
-    ])
+    prismaMock.issue.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'iss_1',
+          identifier: 'PRJ-1',
+          title: 'Ship release page',
+          status: 'in_progress',
+          priority: 'high',
+          assigneeUserId: 'usr_1',
+          updatedAt: 1700000123n,
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'iss_2',
+          projectId: 'prj_1',
+          identifier: 'PRJ-2',
+          title: 'Regression bug',
+          typeKey: 'bug',
+          status: 'todo',
+          priority: 'high',
+          assigneeUserId: null,
+          updatedAt: 1700000200n,
+        },
+      ])
     const linkRows = [
       {
         id: 'dl_pr',
@@ -656,6 +670,19 @@ describe('releases.service', () => {
         updatedAt: 1700000123,
       },
     ])
+    expect(res.data?.regressions).toEqual([
+      {
+        id: 'iss_2',
+        projectId: 'prj_1',
+        identifier: 'PRJ-2',
+        title: 'Regression bug',
+        typeKey: 'bug',
+        status: 'todo',
+        priority: 'high',
+        assigneeUserId: null,
+        updatedAt: 1700000200,
+      },
+    ])
     expect(res.data?.pullRequests).toHaveLength(1)
     expect(res.data?.pullRequests[0]?.id).toBe('dl_pr')
     expect(res.data?.deployments).toHaveLength(1)
@@ -665,9 +692,11 @@ describe('releases.service', () => {
 
   it('keeps pull requests when deployments fill the link limit', async () => {
     prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
-    prismaMock.issue.findMany.mockResolvedValueOnce([
-      { id: 'iss_1', identifier: 'PRJ-1', title: 't', status: 'todo', priority: 'none', assigneeUserId: null, updatedAt: 1700000123n },
-    ])
+    prismaMock.issue.findMany
+      .mockResolvedValueOnce([
+        { id: 'iss_1', identifier: 'PRJ-1', title: 't', status: 'todo', priority: 'none', assigneeUserId: null, updatedAt: 1700000123n },
+      ])
+      .mockResolvedValueOnce([])
     const row = (id: string, kind: string, updatedAt: bigint) => ({
       id, tenantId: 'ten_1', workItemId: 'iss_1', kind,
       url: `https://example.com/${id}`, label: id, externalId: id, state: 'open',

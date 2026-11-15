@@ -1,6 +1,10 @@
 import { prisma } from '../../db/index.js'
 import type {
   CapacityRow,
+  DeliveryChangeEntryRow,
+  DeliveryDeploymentRow,
+  DeliveryRegressionBugRow,
+  DeliveryReportUnitRow,
   ReportBillingRow,
   ReportBudgetRow,
   ReportIssueRow,
@@ -302,4 +306,198 @@ export async function retrieveReportBilling(
     select: { projectId: true, currency: true },
   })
   return row as unknown as ReportBillingRow | null
+}
+
+export async function retrieveReportReleaseUnit(
+  tenantId: string,
+  unitRef: string,
+  projectId?: string
+): Promise<DeliveryReportUnitRow | null> {
+  const row = await prisma.releaseUnit.findFirst({
+    where: {
+      tenantId,
+      ...(projectId ? { projectId } : {}),
+      OR: [
+        { id: unitRef },
+        { tagPrefix: unitRef },
+        { packageName: unitRef },
+        { softwareEntityId: unitRef },
+      ],
+    },
+    select: {
+      id: true,
+      projectId: true,
+      tagPrefix: true,
+      packageName: true,
+    },
+  })
+  return row
+}
+
+export async function listDeliveryDeployments(
+  tenantId: string,
+  filter: {
+    projectId?: string
+    releaseUnitId?: string
+    readableProjectIds?: string[]
+  }
+): Promise<DeliveryDeploymentRow[]> {
+  if (filter.readableProjectIds && filter.readableProjectIds.length === 0) {
+    return []
+  }
+  const projectFilter = filter.projectId
+    ? { projectId: filter.projectId }
+    : filter.readableProjectIds
+      ? { projectId: { in: filter.readableProjectIds } }
+      : {}
+  const rows = await prisma.deployment.findMany({
+    where: {
+      tenantId,
+      environment: 'production',
+      release: {
+        ...projectFilter,
+        ...(filter.releaseUnitId ? { releaseUnitId: filter.releaseUnitId } : {}),
+      },
+    },
+    select: {
+      id: true,
+      releaseId: true,
+      environment: true,
+      status: true,
+      startedAt: true,
+      finishedAt: true,
+      release: {
+        select: {
+          releaseUnitId: true,
+          projectId: true,
+        },
+      },
+    },
+    orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows.map((row) => ({
+    id: row.id,
+    releaseId: row.releaseId,
+    releaseUnitId: row.release.releaseUnitId,
+    projectId: row.release.projectId,
+    environment: row.environment,
+    status: row.status,
+    startedAt: row.startedAt,
+    finishedAt: row.finishedAt,
+  }))
+}
+
+export async function listDeliveryChangeEntriesWithMergeTimes(
+  tenantId: string,
+  releaseIds: string[]
+): Promise<DeliveryChangeEntryRow[]> {
+  if (releaseIds.length === 0) return []
+  const entries = await prisma.changeEntry.findMany({
+    where: { tenantId, releaseId: { in: releaseIds } },
+    select: {
+      id: true,
+      releaseId: true,
+      pullRequestUrl: true,
+      issueId: true,
+      createdAt: true,
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+
+  const prUrls = Array.from(
+    new Set(
+      entries
+        .map((entry) => entry.pullRequestUrl)
+        .filter((url): url is string => Boolean(url))
+    )
+  )
+  const issueIds = Array.from(
+    new Set(
+      entries
+        .map((entry) => entry.issueId)
+        .filter((id): id is string => Boolean(id))
+    )
+  )
+
+  const [prsByUrl, issueLinks] = await Promise.all([
+    prUrls.length > 0
+      ? prisma.codePullRequest.findMany({
+          where: { tenantId, url: { in: prUrls }, mergedAt: { not: null } },
+          select: { url: true, mergedAt: true },
+        })
+      : Promise.resolve([]),
+    issueIds.length > 0
+      ? prisma.workItemDevelopmentLink.findMany({
+          where: {
+            tenantId,
+            workItemId: { in: issueIds },
+            codePullRequestId: { not: null },
+            codePullRequest: { mergedAt: { not: null } },
+          },
+          select: {
+            workItemId: true,
+            codePullRequest: { select: { url: true, mergedAt: true } },
+          },
+        })
+      : Promise.resolve([]),
+  ])
+
+  const mergedByUrl = new Map<string, bigint>()
+  for (const pr of prsByUrl) {
+    if (pr.mergedAt !== null) mergedByUrl.set(pr.url, pr.mergedAt)
+  }
+  const mergedByIssue = new Map<string, bigint>()
+  for (const link of issueLinks) {
+    const mergedAt = link.codePullRequest?.mergedAt
+    if (mergedAt === null || mergedAt === undefined) continue
+    if (link.codePullRequest?.url) {
+      mergedByUrl.set(link.codePullRequest.url, mergedAt)
+    }
+    const existing = mergedByIssue.get(link.workItemId)
+    if (existing === undefined || mergedAt > existing) {
+      mergedByIssue.set(link.workItemId, mergedAt)
+    }
+  }
+
+  return entries
+    .filter((entry): entry is typeof entry & { releaseId: string } =>
+      Boolean(entry.releaseId)
+    )
+    .map((entry) => {
+      const mergedFromUrl = entry.pullRequestUrl
+        ? (mergedByUrl.get(entry.pullRequestUrl) ?? null)
+        : null
+      const mergedFromIssue = entry.issueId
+        ? (mergedByIssue.get(entry.issueId) ?? null)
+        : null
+      return {
+        id: entry.id,
+        releaseId: entry.releaseId,
+        createdAt: entry.createdAt,
+        mergedAt: mergedFromUrl ?? mergedFromIssue,
+      }
+    })
+}
+
+export async function listDeliveryRegressionBugs(
+  tenantId: string,
+  releaseIds: string[]
+): Promise<DeliveryRegressionBugRow[]> {
+  if (releaseIds.length === 0) return []
+  const rows = await prisma.issue.findMany({
+    where: {
+      tenantId,
+      deletedAt: null,
+      introducedInReleaseId: { in: releaseIds },
+    },
+    select: {
+      id: true,
+      introducedInReleaseId: true,
+      createdAt: true,
+    },
+  })
+  return rows.filter(
+    (row): row is DeliveryRegressionBugRow =>
+      row.introducedInReleaseId !== null
+  )
 }

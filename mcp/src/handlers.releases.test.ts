@@ -16,6 +16,7 @@ import {
   handleReleaseStatus,
   handleReleaseUnitsList,
   handleReleaseUpdate,
+  handleReportDelivery,
   handleReportShipped,
 } from './handlers.releases.js'
 import { buildProjectsMcpServer } from './server.js'
@@ -326,6 +327,26 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
     }),
   } as unknown as typeof client.deployments
 
+  client.reports = {
+    ...(client.reports ?? {}),
+    delivery: vi.fn().mockResolvedValue({
+      data: {
+        object: 'projects.delivery-report',
+        period: { from: NOW - 1209600, to: NOW },
+        deploymentFrequency: { value: 2.5, sampleSize: 5, reason: null },
+        leadTimeSeconds: { value: 3600, sampleSize: 4, reason: null },
+        changeFailureRate: { value: 0.2, sampleSize: 5, reason: null },
+        timeToRestoreSeconds: {
+          value: null,
+          sampleSize: 1,
+          reason: 'Not enough deployments yet',
+        },
+        weeklySeries: [{ weekStart: NOW - 1209600, deployments: 5, failures: 1 }],
+      },
+      error: null,
+    }),
+  } as unknown as typeof client.reports
+
   return client
 }
 
@@ -535,6 +556,30 @@ describe('release MCP tool handlers', () => {
     })
     expect((result.content[0] as { text: string }).text).toContain('Billing rounding fix')
   })
+
+  it('report_delivery forwards filters and formats delivery metrics', async () => {
+    const { client } = createClient()
+    addReleaseMocks(client)
+    const result = await handleReportDelivery(client, config, {
+      from: '2026-10-01T00:00:00Z',
+      to: '2026-10-15T00:00:00Z',
+      projectId: 'prj_1',
+      unit: '@876/billing',
+    })
+    expect(result.isError).toBeUndefined()
+    expect(client.reports.delivery).toHaveBeenCalledWith(config.organizationId, {
+      from: Math.floor(Date.parse('2026-10-01T00:00:00Z') / 1000),
+      to: Math.floor(Date.parse('2026-10-15T00:00:00Z') / 1000),
+      projectId: 'prj_1',
+      unit: '@876/billing',
+    })
+    expect((result.content[0] as { text: string }).text).toContain(
+      'Deploys per week: 2.5/wk'
+    )
+    expect((result.content[0] as { text: string }).text).toContain(
+      'Time to restore: Not enough deployments yet'
+    )
+  })
 })
 
 describe('release MCP profile visibility & authorization', () => {
@@ -556,12 +601,12 @@ describe('release MCP profile visibility & authorization', () => {
     }
   }
 
-  it('exposes only release_status and release_get on agent profile, all 11 on full, none on worker', async () => {
+  it('exposes only release_status and release_get on agent profile, all 14 on full, none on worker', async () => {
     const agentConn = await connectServer({ profile: 'agent' })
     try {
       const names = (await agentConn.mcpClient.listTools()).tools
         .map((t) => t.name)
-        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped)/.test(n))
+        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped|report_delivery)/.test(n))
         .sort()
       expect(names).toEqual(['release_get', 'release_status'])
     } finally {
@@ -572,8 +617,8 @@ describe('release MCP profile visibility & authorization', () => {
     try {
       const names = (await fullConn.mcpClient.listTools()).tools
         .map((t) => t.name)
-        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped)/.test(n))
-      expect(names).toHaveLength(13)
+        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped|report_delivery)/.test(n))
+      expect(names).toHaveLength(14)
     } finally {
       await fullConn.close()
     }
@@ -582,7 +627,7 @@ describe('release MCP profile visibility & authorization', () => {
     try {
       const names = (await workerConn.mcpClient.listTools()).tools
         .map((t) => t.name)
-        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped)/.test(n))
+        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped|report_delivery)/.test(n))
       expect(names).toEqual([])
     } finally {
       await workerConn.close()

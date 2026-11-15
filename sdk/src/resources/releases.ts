@@ -221,6 +221,7 @@ export function createReleasesResource(runtime: Runtime) {
           changeEntries: z.array(changeEntrySchema),
           deploymentRecords: z.array(deploymentSchema),
           issues: z.array(z.record(z.string(), z.unknown())),
+          regressions: z.array(z.record(z.string(), z.unknown())).default([]),
           pullRequests: z.array(z.record(z.string(), z.unknown())),
           deployments: z.array(z.record(z.string(), z.unknown())),
         })

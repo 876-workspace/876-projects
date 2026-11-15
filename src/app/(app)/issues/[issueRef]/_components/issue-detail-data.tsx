@@ -109,6 +109,10 @@ export async function IssueDetailData({
   const visibilityPromise = canToggleVisibility
     ? getIssueVisibility(orgId, decodedIssueRef)
     : Promise.resolve(null)
+  const releasesPromise =
+    issue.typeKey === 'bug' && issue.projectId
+      ? projects.releases.list(orgId, issue.projectId, { limit: 50 })
+      : Promise.resolve(null)
   const [
     fieldsResult,
     membersResult,
@@ -118,6 +122,7 @@ export async function IssueDetailData({
     visible,
     commentsResult,
     timelineEventsResult,
+    releasesResult,
   ] = await Promise.all([
     fieldsPromise,
     membersPromise,
@@ -127,6 +132,7 @@ export async function IssueDetailData({
     visibilityPromise,
     commentsPromise,
     timelineEventsPromise,
+    releasesPromise,
   ])
   const executionIds = [
     ...new Set(
@@ -169,6 +175,12 @@ export async function IssueDetailData({
     userLabels: membersResult.labels,
     issuesHref: '/issues',
     projectHref: issue.projectId ? `/projects/${issue.projectId}` : undefined,
+    releaseOptions: (releasesResult?.data?.data ?? []).map((release) => ({
+      id: release.id,
+      projectId: release.projectId,
+      name: release.name,
+      version: release.version,
+    })),
   }
   const editHref = `/issues/${issue.identifier}/edit`
   const appOrigin =

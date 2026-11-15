@@ -61,6 +61,11 @@ export function createReportsRouter(): Router {
     controller.getWorkloadReport
   )
   router.get(
+    '/reports/delivery',
+    [requireInternalKey, requireModules('reports'), teamRead],
+    controller.getDeliveryReport
+  )
+  router.get(
     '/capacity',
     [requireInternalKey, requireModules('projects')],
     controller.listCapacities

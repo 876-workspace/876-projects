@@ -437,3 +437,74 @@ export function workloadReportToCsv(report: WorkloadReport): string {
     ])
   )
 }
+
+export type DeliveryMetricFigure = {
+  value: number | null
+  sampleSize: number
+  reason: string | null
+}
+
+export type DeliveryWeeklyPoint = {
+  weekStart: number
+  deployments: number
+  failures: number
+}
+
+export type DeliveryReport = {
+  object: 'projects.delivery-report'
+  period: ReportPeriod
+  deploymentFrequency: DeliveryMetricFigure
+  leadTimeSeconds: DeliveryMetricFigure
+  changeFailureRate: DeliveryMetricFigure
+  timeToRestoreSeconds: DeliveryMetricFigure
+  weeklySeries: DeliveryWeeklyPoint[]
+}
+
+export type DeliveryReportUnitRow = {
+  id: string
+  projectId: string
+  tagPrefix: string
+  packageName: string | null
+}
+
+export type DeliveryDeploymentRow = {
+  id: string
+  releaseId: string
+  releaseUnitId: string
+  projectId: string
+  environment: string
+  status: string
+  startedAt: bigint | number
+  finishedAt: bigint | number | null
+}
+
+export type DeliveryChangeEntryRow = {
+  id: string
+  releaseId: string
+  createdAt: bigint | number
+  mergedAt: bigint | number | null
+}
+
+export type DeliveryRegressionBugRow = {
+  id: string
+  introducedInReleaseId: string
+  createdAt: bigint | number
+}
+
+export function deliveryReportToCsv(report: DeliveryReport): string {
+  const rows = [
+    ['deploymentFrequency', report.deploymentFrequency],
+    ['leadTimeSeconds', report.leadTimeSeconds],
+    ['changeFailureRate', report.changeFailureRate],
+    ['timeToRestoreSeconds', report.timeToRestoreSeconds],
+  ] as const
+  return toCsv(
+    ['metric', 'value', 'sampleSize', 'reason'],
+    rows.map(([metric, figure]) => [
+      metric,
+      figure.value,
+      figure.sampleSize,
+      figure.reason,
+    ])
+  )
+}

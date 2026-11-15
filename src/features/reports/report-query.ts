@@ -50,12 +50,19 @@ export function reportHref(
 /** The app route that streams a report as CSV, with the period preserved. */
 export function csvExportHref(
   slug: ReportSlug,
-  params: { period?: ReportPeriod; groupBy?: ReportGroup } = {}
+  params: {
+    period?: ReportPeriod
+    groupBy?: ReportGroup
+    projectId?: string
+    unit?: string
+  } = {}
 ): string {
   return `/api/reports/${slug}${query({
     from: params.period?.from,
     to: params.period?.to,
     groupBy: params.groupBy,
+    projectId: params.projectId,
+    unit: params.unit,
     format: 'csv',
   })}`
 }

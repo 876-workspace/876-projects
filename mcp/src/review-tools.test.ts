@@ -882,6 +882,7 @@ describe('review MCP tools (17d)', () => {
           execution: 'exe_target',
           title: 'Wrong total',
           description: 'The total ignored discounts.',
+          introducedInReleaseId: 'rel_1',
         },
       })
       expect(ok.isError).toBeFalsy()
@@ -891,6 +892,7 @@ describe('review MCP tools (17d)', () => {
         executionId: 'exe_target',
         title: 'Wrong total',
         description: 'The total ignored discounts.',
+        introducedInReleaseId: 'rel_1',
       })
       const failed = await mcpClient.callTool({
         name: 'escaped_defect_record',

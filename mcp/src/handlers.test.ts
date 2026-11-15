@@ -654,6 +654,7 @@ describe('handlers', () => {
       status: 'ready-for-qa',
       typeKey: 'task',
       goalId: null,
+      introducedInReleaseId: 'rel_intro_1',
       customFields: [{ fieldId: 'cf_severity', value: 'high' }],
     })
 
@@ -661,6 +662,7 @@ describe('handlers', () => {
       status: 'ready-for-qa',
       typeKey: 'task',
       goalId: null,
+      introducedInReleaseId: 'rel_intro_1',
       customFields: [{ fieldId: 'cf_severity', value: 'high' }],
     })
   })

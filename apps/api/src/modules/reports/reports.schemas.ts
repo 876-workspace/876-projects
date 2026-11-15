@@ -68,6 +68,15 @@ export const workloadQuerySchema = z.strictObject({
 })
 export type WorkloadQuery = z.infer<typeof workloadQuerySchema>
 
+export const deliveryReportQuerySchema = z.strictObject({
+  projectId: z.string().trim().min(1).optional(),
+  unit: z.string().trim().min(1).optional(),
+  from: z.coerce.number().int().nonnegative(),
+  to: z.coerce.number().int().nonnegative(),
+  format: formatSchema.optional(),
+})
+export type DeliveryReportQuery = z.infer<typeof deliveryReportQuerySchema>
+
 export type ReportPeriod = { from: number; to: number }
 
 export function toReportPeriod(query: {

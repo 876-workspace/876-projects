@@ -11,12 +11,15 @@ import {
 } from '../delivery-provenance-types.js'
 import {
   budgetVarianceReportSchema,
+  deliveryReportSchema,
   healthReportSchema,
   timeReportSchema,
   workloadReportSchema,
   workReportSchema,
   type BudgetVarianceReport,
+  type DeliveryReport,
   type GetBudgetVarianceReportQuery,
+  type GetDeliveryReportQuery,
   type GetHealthReportQuery,
   type GetTimeReportQuery,
   type GetWorkloadReportQuery,
@@ -267,6 +270,42 @@ export function createReportsResource(runtime: Runtime) {
     )
   }
 
+  async function delivery(
+    organizationId: string,
+    query: GetDeliveryReportQuery & ReportRequestOptions & { format: 'csv' }
+  ): Promise<Result<string>>
+  async function delivery(
+    organizationId: string,
+    query: GetDeliveryReportQuery & ReportRequestOptions
+  ): Promise<Result<DeliveryReport>>
+  async function delivery(
+    organizationId: string,
+    query: GetDeliveryReportQuery & ReportRequestOptions
+  ): Promise<Result<DeliveryReport | string>> {
+    const { from, to, projectId, unit, format, signal, actorMembershipId } =
+      query
+    const search = new URLSearchParams()
+    search.set('from', String(from))
+    search.set('to', String(to))
+    if (projectId !== undefined) search.set('projectId', projectId)
+    if (unit !== undefined) search.set('unit', unit)
+    const path = `${root(organizationId)}/reports/delivery?${search.toString()}${formatSuffix(format)}`
+    if (format === 'csv')
+      return requestText(runtime, path, signal, actorMembershipId)
+    return request(
+      runtime,
+      {
+        method: 'GET',
+        path,
+        signal,
+        ...(actorMembershipId
+          ? { headers: actorHeaders(actorMembershipId) }
+          : {}),
+      },
+      deliveryReportSchema
+    )
+  }
+
   function aiReport<T>(name: string, schema: z.ZodType<T>) {
     async function retrieve(
       orgId: string,
@@ -302,6 +341,7 @@ export function createReportsResource(runtime: Runtime) {
     time,
     budgetVariance,
     workload,
+    delivery,
     aiDelivery: {
       results: aiReport('results', aiDeliveryResultReportSchema),
       overview: aiReport('overview', aiDeliveryOverviewSchema),

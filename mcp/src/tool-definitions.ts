@@ -37,6 +37,7 @@ import {
   handleReleaseStatus,
   handleReleaseUnitsList,
   handleReleaseUpdate,
+  handleReportDelivery,
   handleReportShipped,
 } from './handlers.releases.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -368,6 +369,8 @@ import {
   releaseUnitsListOutputSchema,
   releaseUnitsListSchema,
   releaseUpdateSchema,
+  reportDeliveryInputSchema,
+  reportDeliveryOutputSchema,
   reportShippedInputSchema,
   reportShippedOutputSchema,
 } from './schemas.js'
@@ -2037,5 +2040,17 @@ export function registerProjectTools(
     withToolErrorBoundary((args) =>
       handleReleaseNotesUpdate(client, config, args)
     )
+  )
+
+  server.registerTool(
+    'report_delivery',
+    {
+      description:
+        'Delivery metrics from recorded deployments: deployment frequency, lead time from merge to production, change failure rate and time to restore, by Project or unit and date range.',
+      inputSchema: reportDeliveryInputSchema,
+      outputSchema: reportDeliveryOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReportDelivery(client, config, args))
   )
 }

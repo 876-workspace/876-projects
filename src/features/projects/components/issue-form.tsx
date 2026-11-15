@@ -12,6 +12,7 @@ import {
   type Label,
   type Goal,
   type Project,
+  type Release,
   type TaskList,
   type WorkItemType,
   type WorkKind,
@@ -64,6 +65,7 @@ type Props = {
   customFields: CustomField[]
   taskLists?: TaskList[]
   cycles?: Cycle[]
+  releases?: Release[]
   labels?: Label[]
   members?: MemberOption[]
   issues?: Issue[]
@@ -182,6 +184,8 @@ function projectMoveOnly(input: IssueUpdatePatch, issue: Issue): boolean {
       input.taskListId === (issue.taskListId ?? null)) &&
     (input.cycleId === undefined ||
       input.cycleId === (issue.cycleId ?? null)) &&
+    (input.introducedInReleaseId === undefined ||
+      input.introducedInReleaseId === (issue.introducedInReleaseId ?? null)) &&
     (input.teamId === undefined || input.teamId === (issue.teamId ?? null)) &&
     labelSignature(input.labelIds) ===
       labelSignature(issue.labels.map((label) => label.id)) &&
@@ -225,6 +229,7 @@ function IssueForm({
   customFields,
   taskLists = [],
   cycles = [],
+  releases = [],
   labels = [],
   members = [],
   issues = [],
@@ -260,6 +265,9 @@ function IssueForm({
   const [goalId, setGoalId] = useState(issue?.goal?.id ?? '')
   const [taskListId, setTaskListId] = useState(issue?.taskListId ?? '')
   const [cycleId, setCycleId] = useState(issue?.cycleId ?? '')
+  const [introducedInReleaseId, setIntroducedInReleaseId] = useState(
+    issue?.introducedInReleaseId ?? ''
+  )
   const [priority, setPriority] = useState<
     'none' | 'low' | 'medium' | 'high' | 'urgent'
   >(issue?.priority ?? 'none')
@@ -495,6 +503,11 @@ function IssueForm({
       ...(issue && cycleId !== (issue.cycleId ?? '')
         ? { cycleId: cycleId || null }
         : {}),
+      ...(issue &&
+      typeKey === 'bug' &&
+      introducedInReleaseId !== (issue.introducedInReleaseId ?? '')
+        ? { introducedInReleaseId: introducedInReleaseId || null }
+        : {}),
       ...(layoutCustomFields.length > 0
         ? { customFields: layoutCustomFields }
         : {}),
@@ -513,6 +526,9 @@ function IssueForm({
           ...(teamId ? { teamId } : {}),
           typeKey: typeKey || undefined,
           ...(cycleId ? { cycleId } : {}),
+          ...(typeKey === 'bug' && introducedInReleaseId
+            ? { introducedInReleaseId }
+            : {}),
           ...(parentIssueId ? { parentIssueId } : {}),
           ...(system.labelIds.length > 0 ? { labelIds: system.labelIds } : {}),
           ...(layoutCustomFields.length > 0
@@ -613,6 +629,11 @@ function IssueForm({
       ...(issue && cycleId !== (issue.cycleId ?? '')
         ? { cycleId: cycleId || null }
         : {}),
+      ...(issue &&
+      typeKey === 'bug' &&
+      introducedInReleaseId !== (issue.introducedInReleaseId ?? '')
+        ? { introducedInReleaseId: introducedInReleaseId || null }
+        : {}),
     }
     const expectedRevision = issue
       ? currentIssueRevision(issue.identifier, issue.revision)
@@ -633,6 +654,9 @@ function IssueForm({
           ...(goalId ? { goalId } : {}),
           ...(taskListId ? { taskListId } : {}),
           ...(cycleId ? { cycleId } : {}),
+          ...(typeKey === 'bug' && introducedInReleaseId
+            ? { introducedInReleaseId }
+            : {}),
           ...(priority !== 'none' ? { priority } : {}),
           ...(assigneeUserId ? { assigneeUserId } : {}),
           ...(parentIssueId ? { parentIssueId } : {}),
@@ -1016,6 +1040,26 @@ function IssueForm({
           ))}
         </ProjectsNativeSelect>
       </ProjectsFormRow>
+      {typeKey === 'bug' && (
+        // TODO(guidance): "Introduced in" form row label has no copy in guidance/ui-copy.md.
+        <ProjectsFormRow label="Introduced in" htmlFor="introduced-in-release">
+          <ProjectsNativeSelect
+            id="introduced-in-release"
+            value={introducedInReleaseId}
+            onChange={(event) => setIntroducedInReleaseId(event.target.value)}
+            className="w-full"
+          >
+            <option value="">None</option>
+            {releases.map((release) => (
+              <option key={release.id} value={release.id}>
+                {release.version
+                  ? `${release.name} (${release.version})`
+                  : release.name}
+              </option>
+            ))}
+          </ProjectsNativeSelect>
+        </ProjectsFormRow>
+      )}
       <ProjectsFormRow label="Priority" htmlFor="priority">
         <ProjectsNativeSelect
           id="priority"

@@ -219,20 +219,38 @@ export async function getReleasePageData(
   const issueLimit = Math.min(limits.issues ?? 100, 100)
   const linkLimit = Math.min(limits.links ?? 100, 100)
 
-  const issues = await prisma.issue.findMany({
-    where: { tenantId, projectId, releaseId, deletedAt: null },
-    take: issueLimit,
-    orderBy: [{ number: 'asc' }],
-    select: {
-      id: true,
-      identifier: true,
-      title: true,
-      status: true,
-      priority: true,
-      assigneeUserId: true,
-      updatedAt: true,
-    },
-  })
+  const [issues, regressions] = await Promise.all([
+    prisma.issue.findMany({
+      where: { tenantId, projectId, releaseId, deletedAt: null },
+      take: issueLimit,
+      orderBy: [{ number: 'asc' }],
+      select: {
+        id: true,
+        identifier: true,
+        title: true,
+        status: true,
+        priority: true,
+        assigneeUserId: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.issue.findMany({
+      where: { tenantId, introducedInReleaseId: releaseId, deletedAt: null },
+      take: issueLimit,
+      orderBy: [{ number: 'asc' }],
+      select: {
+        id: true,
+        projectId: true,
+        identifier: true,
+        title: true,
+        typeKey: true,
+        status: true,
+        priority: true,
+        assigneeUserId: true,
+        updatedAt: true,
+      },
+    }),
+  ])
 
   const issueIds = issues.map((i) => i.id)
 
@@ -258,7 +276,44 @@ export async function getReleasePageData(
       ...issue,
       updatedAt: fromDbUnixSeconds(issue.updatedAt),
     })),
+    regressions: regressions.map((issue) => ({
+      ...issue,
+      updatedAt: fromDbUnixSeconds(issue.updatedAt),
+    })),
     pullRequestRows,
     deploymentRows,
   }
+}
+
+/**
+ * Open regression Issues attributed to Releases of a ReleaseUnit.
+ * Exposed for release-notes context and delivery reporting.
+ */
+export async function listOpenRegressionsForUnit(
+  tenantId: string,
+  releaseUnitId: string,
+  limit = 100
+) {
+  return prisma.issue.findMany({
+    where: {
+      tenantId,
+      deletedAt: null,
+      archivedAt: null,
+      status: { notIn: ['done', 'canceled'] },
+      introducedInRelease: { releaseUnitId },
+    },
+    take: Math.min(limit, 100),
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    select: {
+      id: true,
+      projectId: true,
+      identifier: true,
+      title: true,
+      typeKey: true,
+      status: true,
+      priority: true,
+      introducedInReleaseId: true,
+      introducedInRelease: { select: { id: true, name: true, version: true } },
+    },
+  })
 }

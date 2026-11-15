@@ -41,6 +41,7 @@ const updateIssueSchema = z
     goalId: z.string().trim().min(1).nullable().optional(),
     taskListId: z.string().trim().min(1).nullable().optional(),
     cycleId: z.string().trim().min(1).nullable().optional(),
+    introducedInReleaseId: z.string().trim().min(1).nullable().optional(),
     priority: issuePrioritySchema.optional(),
     assigneeUserId: z.string().trim().min(1).nullable().optional(),
     parentIssueId: z.string().trim().min(1).nullable().optional(),

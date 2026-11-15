@@ -29,6 +29,7 @@ const createIssueSchema = z.strictObject({
   goalId: z.string().trim().min(1).nullable().optional(),
   taskListId: z.string().trim().min(1).nullable().optional(),
   cycleId: z.string().trim().min(1).nullable().optional(),
+  introducedInReleaseId: z.string().trim().min(1).nullable().optional(),
   priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),
   assigneeUserId: z.string().trim().min(1).nullable().optional(),
   parentIssueId: z.string().trim().min(1).nullable().optional(),

@@ -24,8 +24,10 @@ import {
 import { EntityChip } from '@/design-system/primitives/entity-chip'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
 import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { issuesClient } from '@/lib/client'
 import {
   READINESS_CHECK_LABELS,
   RELEASE_STATUS_LABELS,
@@ -47,6 +49,7 @@ export interface ReleaseIssueSummary {
   identifier?: string
   key?: string
   title: string
+  status?: string
 }
 
 export interface ReleaseDevelopmentLinkSummary {
@@ -190,6 +193,7 @@ export function ReleaseDetailView({
   changeEntries = [],
   deploymentRecords = [],
   issues = [],
+  regressions = [],
   pullRequests = [],
   deployments = [],
   activity = [],
@@ -197,6 +201,7 @@ export function ReleaseDetailView({
   rollbackTargetVersion = null,
   canPromoteDeployments = false,
   canPublishReleases = false,
+  canEditIssues = false,
 }: {
   projectId: string
   release: Release
@@ -205,6 +210,7 @@ export function ReleaseDetailView({
   changeEntries?: ChangeEntry[]
   deploymentRecords?: ReleaseDeploymentWithSmoke[]
   issues?: ReleaseIssueSummary[]
+  regressions?: ReleaseIssueSummary[]
   pullRequests?: ReleaseDevelopmentLinkSummary[]
   deployments?: ReleaseDevelopmentLinkSummary[]
   activity?: ReleaseActivityItem[]
@@ -212,6 +218,7 @@ export function ReleaseDetailView({
   rollbackTargetVersion?: string | null
   canPromoteDeployments?: boolean
   canPublishReleases?: boolean
+  canEditIssues?: boolean
 }) {
   const router = useRouter()
   const [readinessOpen, setReadinessOpen] = useState(false)
@@ -254,6 +261,42 @@ export function ReleaseDetailView({
   const [rollingBack, setRollingBack] = useState(false)
   const [rollbackError, setRollbackError] = useState<string | null>(null)
   const [rollbackSuccess, setRollbackSuccess] = useState<string | null>(null)
+  const [regressionInput, setRegressionInput] = useState('')
+  const [regressionBusy, setRegressionBusy] = useState(false)
+  const [regressionError, setRegressionError] = useState<string | null>(null)
+
+  async function handleLinkRegression(event: FormEvent) {
+    event.preventDefault()
+    const issueRef = regressionInput.trim()
+    if (!issueRef || regressionBusy) return
+    setRegressionBusy(true)
+    setRegressionError(null)
+    const res = await issuesClient.update(issueRef, {
+      introducedInReleaseId: release.id,
+    })
+    setRegressionBusy(false)
+    if (res.error) {
+      setRegressionError(res.error.message)
+      return
+    }
+    setRegressionInput('')
+    router.refresh()
+  }
+
+  async function handleUnlinkRegression(issueRef: string) {
+    if (regressionBusy) return
+    setRegressionBusy(true)
+    setRegressionError(null)
+    const res = await issuesClient.update(issueRef, {
+      introducedInReleaseId: null,
+    })
+    setRegressionBusy(false)
+    if (res.error) {
+      setRegressionError(res.error.message)
+      return
+    }
+    router.refresh()
+  }
 
   const resolvedUnitName =
     unitName ?? (unit ? unitDisplayName(unit) : release.releaseUnitId)
@@ -889,6 +932,75 @@ export function ReleaseDetailView({
             </ProjectsTableCard>
           ) : null}
         </div>
+      )}
+
+      {regressions.length > 0 && (
+        <ProjectsTableCard title="Known regressions">
+          {regressionError ? (
+            <div className="px-4 pt-3">
+              <ProjectsNotice tone="error" title={regressionError} />
+            </div>
+          ) : null}
+          <ul className="divide-line divide-y">
+            {regressions.map((bug) => {
+              const ref = bug.identifier ?? bug.key ?? bug.id
+              return (
+                <li
+                  key={bug.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`/issues/${encodeURIComponent(ref)}`}
+                      className="text-fg hover:underline"
+                    >
+                      {`${bug.identifier ?? bug.key ?? ''} ${bug.title}`.trim()}
+                    </Link>
+                    {bug.status ? (
+                      <span className="text-fg-muted text-xs">{bug.status}</span>
+                    ) : null}
+                  </div>
+                  {canEditIssues ? (
+                    <ProjectsButton
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={regressionBusy}
+                      onClick={() => handleUnlinkRegression(ref)}
+                    >
+                      {/* TODO(guidance): Regression unlink button label has no copy in guidance/ui-copy.md. */}
+                      Unlink
+                    </ProjectsButton>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+          {canEditIssues ? (
+            <form
+              onSubmit={handleLinkRegression}
+              className="border-line flex flex-wrap items-center gap-2 border-t px-4 py-2.5"
+            >
+              <ProjectsInput
+                aria-label="Link regression bug"
+                value={regressionInput}
+                onChange={(event) => setRegressionInput(event.target.value)}
+                placeholder="Issue key (e.g. ENG-42)"
+                className="w-48"
+                disabled={regressionBusy}
+              />
+              <ProjectsButton
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={regressionBusy || !regressionInput.trim()}
+              >
+                {/* TODO(guidance): Regression link button label has no copy in guidance/ui-copy.md. */}
+                Add regression
+              </ProjectsButton>
+            </form>
+          ) : null}
+        </ProjectsTableCard>
       )}
 
       <ProjectsTableCard title="Activity">

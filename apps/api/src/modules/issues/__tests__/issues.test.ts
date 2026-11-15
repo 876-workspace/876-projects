@@ -1852,6 +1852,7 @@ describe('issues module', () => {
             taskListId: null,
             cycleId: null,
             releaseId: null,
+            introducedInReleaseId: null,
             customFields: [],
             priority: 'none',
             assigneeUserId: null,
@@ -2358,6 +2359,36 @@ describe('issues module', () => {
     expect(txMock.updateIssue).toHaveBeenCalledWith(
       mockIssueRow.id,
       expect.objectContaining({ releaseId: 'rel_1' })
+    )
+  })
+
+  it('update accepts introducedInReleaseId from any project and writes introduced-in-release-changed event', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      introducedInReleaseId: null,
+    })
+    releasesRepo.retrieveReleaseById.mockResolvedValue({
+      id: 'rel_other',
+      tenantId: tenant.id,
+      projectId: 'prj_other',
+      name: 'v2.0.0',
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      introducedInReleaseId: 'rel_other',
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'introduced-in-release-changed',
+        fromValue: null,
+        toValue: 'rel_other',
+      })
+    )
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({ introducedInReleaseId: 'rel_other' })
     )
   })
 

@@ -9,6 +9,7 @@ import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import {
   budgetVarianceReportSchema,
+  deliveryReportSchema,
   healthReportSchema,
   timeReportSchema,
   workloadReportSchema,
@@ -309,5 +310,78 @@ describe('reports resource', () => {
         ],
       }).success
     ).toBe(true)
+    expect(
+      deliveryReportSchema.safeParse({
+        object: 'projects.delivery-report',
+        period: { from: 1000, to: 2000 },
+        deploymentFrequency: { value: 1.5, sampleSize: 3, reason: null },
+        leadTimeSeconds: { value: 3600, sampleSize: 3, reason: null },
+        changeFailureRate: {
+          value: null,
+          sampleSize: 2,
+          reason: 'Not enough deployments yet',
+        },
+        timeToRestoreSeconds: {
+          value: null,
+          sampleSize: 0,
+          reason: 'Not enough deployments yet',
+        },
+        weeklySeries: [{ weekStart: 1000, deployments: 3, failures: 0 }],
+      }).success
+    ).toBe(true)
+  })
+
+  it('fetches the delivery report in JSON and CSV with project and unit filters', async () => {
+    const resource = createReportsResource(
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+      })
+    )
+    await resource.delivery('org 1', {
+      projectId: 'prj_1',
+      unit: 'projects-api',
+      from: 1000,
+      to: 2000,
+      actorMembershipId: 'mem_1',
+    })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%201/reports/delivery?from=1000&to=2000&projectId=prj_1&unit=projects-api',
+        headers: { 'x-actor-membership-id': 'mem_1' },
+        signal: undefined,
+      },
+      deliveryReportSchema
+    )
+
+    const fetchMock = vi.fn(
+      async () =>
+        new Response('section,key,value,sampleSize,reason\r\n', { status: 200 })
+    )
+    const csvResource = createReportsResource(
+      buildRuntime({
+        baseUrl: 'http://localhost:4030',
+        credential: testCredential().credential,
+        fetch: fetchMock,
+      })
+    )
+    const csv = await csvResource.delivery('org 1', {
+      unit: 'projects-api',
+      from: 1000,
+      to: 2000,
+      format: 'csv',
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(
+        '/reports/delivery?from=1000&to=2000&unit=projects-api&format=csv'
+      ),
+      expect.objectContaining({ method: 'GET' })
+    )
+    expect(csv).toEqual({
+      data: 'section,key,value,sampleSize,reason\r\n',
+      error: null,
+    })
   })
 })

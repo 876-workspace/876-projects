@@ -327,6 +327,16 @@ export const escapedDefectRecordInputSchema = z
       .trim()
       .min(1)
       .describe('What went wrong and what the Brief required instead.'),
+    introducedInReleaseId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      // TODO(guidance): Parameter description for introducedInReleaseId has no copy in guidance/mcp-tools.md.
+      .describe(
+        'Optional Release ID that introduced the regression on the linked Issue.'
+      ),
   })
   .strict()
 
@@ -344,6 +354,9 @@ export async function handleEscapedDefectRecord(
       executionId: input.execution,
       title: input.title,
       description: input.description,
+      ...(input.introducedInReleaseId !== undefined
+        ? { introducedInReleaseId: input.introducedInReleaseId }
+        : {}),
     },
     actorOptions(config)
   )

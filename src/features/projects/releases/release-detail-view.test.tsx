@@ -186,6 +186,7 @@ describe('ReleaseDetailView', () => {
       screen.getByText('status changed: candidate → released')
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'PRJ-9 Auth redirect' })).toBeInTheDocument()
+    expect(screen.queryByText('Known regressions')).not.toBeInTheDocument()
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Copy verify command' })
@@ -349,5 +350,33 @@ describe('ReleaseDetailView', () => {
     expect(
       screen.queryByRole('button', { name: /Approve .* notes/ })
     ).not.toBeInTheDocument()
+  })
+
+  it('renders Known regressions card when regressions exist', () => {
+    render(
+      <ReleaseDetailView
+        projectId="prj_1"
+        release={RELEASE}
+        unit={UNIT}
+        unitName="@876/api"
+        regressions={[
+          {
+            id: 'iss_bug_1',
+            identifier: 'PRJ-42',
+            title: 'Checkout rounds down on zero tax',
+            status: 'todo',
+          },
+        ]}
+        canEditIssues={true}
+      />
+    )
+
+    expect(screen.getByText('Known regressions')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', {
+        name: 'PRJ-42 Checkout rounds down on zero tax',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeInTheDocument()
   })
 })

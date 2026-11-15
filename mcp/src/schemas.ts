@@ -46,6 +46,7 @@ import {
   timeReportSchema,
   timeSummaryGroupBySchema,
   timeSummarySchema,
+  deliveryReportSchema,
   workloadReportSchema,
   workReportSchema,
   workKindSchema,
@@ -668,6 +669,13 @@ export const issueUpdateSchema = z
       .array(trimmedString)
       .optional()
       .describe('Replacement label names or IDs.'),
+    introducedInReleaseId: trimmedString
+      .nullable()
+      .optional()
+      // TODO(guidance): Parameter description for introducedInReleaseId has no copy in guidance/mcp-tools.md.
+      .describe(
+        'Optional Release ID that introduced this regression bug (null to clear).'
+      ),
     expectedRevision: z
       .number()
       .int()
@@ -4249,6 +4257,24 @@ export const releaseNotesUpdateInputSchema = z
   })
   .strict()
 
+export const reportDeliveryInputSchema = z
+  .object({
+    from: requiredTimestampSchema.describe(
+      'Report window start as Unix timestamp in seconds or ISO-8601 date string.'
+    ),
+    to: requiredTimestampSchema.describe(
+      'Report window end as Unix timestamp in seconds or ISO-8601 date string.'
+    ),
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Optional Project ID or key to filter.'),
+    unit: releaseUnitRefField.optional(),
+  })
+  .strict()
+
 export const releaseImpactOutputSchema = z.object({
   unitId: z.string().optional(),
   unit: z.string().optional(),
@@ -4269,6 +4295,7 @@ export {
   shippedReportSchema as reportShippedOutputSchema,
   releaseNotesContextSchema as releaseNotesContextOutputSchema,
   releaseWithNotesWarningsSchema as releaseNotesUpdateOutputSchema,
+  deliveryReportSchema as reportDeliveryOutputSchema,
 }
 
 export type ReleaseUnitsListArgs = z.infer<typeof releaseUnitsListSchema>
@@ -4288,3 +4315,4 @@ export type ReleaseNotesContextArgs = z.infer<
 export type ReleaseNotesUpdateArgs = z.infer<
   typeof releaseNotesUpdateInputSchema
 >
+export type ReportDeliveryArgs = z.infer<typeof reportDeliveryInputSchema>

@@ -204,6 +204,29 @@ describe('IssueMetaRail', () => {
 
     expect(markup).toContain('Initiative')
     expect(markup).not.toContain('Epic')
+    expect(markup).not.toContain('Introduced in')
+  })
+
+  it('shows Introduced in release only for bug issues', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue({
+          typeKey: 'bug',
+          introducedInReleaseId: 'rel_1',
+        })}
+        releaseOptions={[
+          {
+            id: 'rel_1',
+            projectId: 'prj_1',
+            name: 'Web',
+            version: '1.2.0',
+          },
+        ]}
+      />
+    )
+
+    expect(markup).toContain('Introduced in')
+    expect(markup).toContain('Web (1.2.0)')
   })
 })
 

@@ -1262,6 +1262,7 @@ export const issueSchema = z.object({
   taskListId: z.string().nullable(),
   cycleId: z.string().nullable(),
   releaseId: z.string().nullable().optional(),
+  introducedInReleaseId: z.string().nullable().optional(),
   customFields: z.array(customFieldValueSchema),
   priority: issuePrioritySchema,
   assigneeUserId: z.string().nullable(),
@@ -2084,6 +2085,7 @@ export interface CreateIssueInput {
   taskListId?: string | null
   cycleId?: string | null
   releaseId?: string | null
+  introducedInReleaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -2112,6 +2114,7 @@ export interface UpdateIssueInput {
   taskListId?: string | null
   cycleId?: string | null
   releaseId?: string | null
+  introducedInReleaseId?: string | null
   priority?: IssuePriority
   assigneeUserId?: string | null
   creatorUserId?: string | null
@@ -3440,6 +3443,31 @@ export const workloadReportSchema = z.object({
 })
 export type WorkloadReport = z.infer<typeof workloadReportSchema>
 
+export const deliveryMetricFigureSchema = z.object({
+  value: z.number().nullable(),
+  sampleSize: z.number().int(),
+  reason: z.string().nullable(),
+})
+export type DeliveryMetricFigure = z.infer<typeof deliveryMetricFigureSchema>
+
+export const deliveryWeeklyPointSchema = z.object({
+  weekStart: z.number(),
+  deployments: z.number().int(),
+  failures: z.number().int(),
+})
+export type DeliveryWeeklyPoint = z.infer<typeof deliveryWeeklyPointSchema>
+
+export const deliveryReportSchema = z.object({
+  object: z.literal('projects.delivery-report'),
+  period: reportPeriodSchema,
+  deploymentFrequency: deliveryMetricFigureSchema,
+  leadTimeSeconds: deliveryMetricFigureSchema,
+  changeFailureRate: deliveryMetricFigureSchema,
+  timeToRestoreSeconds: deliveryMetricFigureSchema,
+  weeklySeries: z.array(deliveryWeeklyPointSchema),
+})
+export type DeliveryReport = z.infer<typeof deliveryReportSchema>
+
 export const memberCapacitySchema = z.object({
   object: z.literal('projects.member-capacity'),
   id: z.string(),
@@ -3485,6 +3513,14 @@ export interface GetWorkloadReportQuery {
   from: number
   to: number
   projectId?: string
+  format?: ReportFormat
+}
+
+export interface GetDeliveryReportQuery {
+  from: number
+  to: number
+  projectId?: string
+  unit?: string
   format?: ReportFormat
 }
 

@@ -39,6 +39,10 @@ const { layoutsRepo, projectCustomFieldsRepo, tenantsRepo, repository } =
       listReportBudgets: vi.fn(),
       listReportRates: vi.fn(),
       retrieveReportBilling: vi.fn(),
+      retrieveReportReleaseUnit: vi.fn(),
+      listDeliveryDeployments: vi.fn(),
+      listDeliveryChangeEntriesWithMergeTimes: vi.fn(),
+      listDeliveryRegressionBugs: vi.fn(),
     },
   }))
 
@@ -452,5 +456,34 @@ describe('reports routes', () => {
       id: 'cap_1',
       deleted: true,
     })
+  })
+
+  it('serves delivery report JSON and CSV via /reports/delivery', async () => {
+    repository.listDeliveryDeployments.mockResolvedValue([])
+    repository.listDeliveryChangeEntriesWithMergeTimes.mockResolvedValue([])
+    repository.listDeliveryRegressionBugs.mockResolvedValue([])
+
+    const jsonResponse = await requestRaw(
+      'GET',
+      '/v1/organizations/org_rep_1/reports/delivery?from=1700000000&to=1701209600'
+    )
+    expect(jsonResponse.status).toBe(200)
+    expect(JSON.parse(jsonResponse.text).data).toMatchObject({
+      object: 'projects.delivery-report',
+      deploymentFrequency: {
+        value: null,
+        sampleSize: 0,
+        reason: 'Not enough deployments yet',
+      },
+    })
+
+    const csvResponse = await requestRaw(
+      'GET',
+      '/v1/organizations/org_rep_1/reports/delivery?from=1700000000&to=1701209600&format=csv'
+    )
+    expect(csvResponse.status).toBe(200)
+    expect(csvResponse.contentType).toContain('text/csv')
+    expect(csvResponse.text).toContain('metric,value,sampleSize,reason')
+    expect(csvResponse.text).toContain('deploymentFrequency')
   })
 })

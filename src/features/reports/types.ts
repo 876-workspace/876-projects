@@ -65,6 +65,25 @@ type WorkloadReport = {
   period: ReportPeriod
   data: WorkloadRow[]
 }
+type DeliveryMetricFigure = {
+  value: number | null
+  sampleSize: number
+  reason: string | null
+}
+type DeliveryWeeklyPoint = {
+  weekStart: number
+  deployments: number
+  failures: number
+}
+type DeliveryReport = {
+  object: 'projects.delivery-report'
+  period: ReportPeriod
+  deploymentFrequency: DeliveryMetricFigure
+  leadTimeSeconds: DeliveryMetricFigure
+  changeFailureRate: DeliveryMetricFigure
+  timeToRestoreSeconds: DeliveryMetricFigure
+  weeklySeries: DeliveryWeeklyPoint[]
+}
 
 export type {
   ReportPeriod,
@@ -78,4 +97,7 @@ export type {
   BudgetVarianceReport,
   WorkloadRow,
   WorkloadReport,
+  DeliveryMetricFigure,
+  DeliveryWeeklyPoint,
+  DeliveryReport,
 }

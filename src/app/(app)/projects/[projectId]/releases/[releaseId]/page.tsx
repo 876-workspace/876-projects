@@ -35,12 +35,14 @@ async function ReleaseDetailData({
   releaseId,
   canPromoteDeployments,
   canPublishReleases,
+  canEditIssues,
 }: {
   orgId: string
   projectId: string
   releaseId: string
   canPromoteDeployments: boolean
   canPublishReleases: boolean
+  canEditIssues: boolean
 }) {
   const [pageResult, activityResult] = await Promise.all([
     projects.releases.page(orgId, projectId, releaseId),
@@ -116,6 +118,9 @@ async function ReleaseDetailData({
       issues={
         (pageResult.data.issues ?? []) as unknown as ReleaseIssueSummary[]
       }
+      regressions={
+        (pageResult.data.regressions ?? []) as unknown as ReleaseIssueSummary[]
+      }
       pullRequests={
         (pageResult.data.pullRequests ??
           []) as unknown as ReleaseDevelopmentLinkSummary[]
@@ -128,6 +133,7 @@ async function ReleaseDetailData({
       rollbackTargetVersion={rollbackCandidate?.version ?? null}
       canPromoteDeployments={canPromoteDeployments}
       canPublishReleases={canPublishReleases}
+      canEditIssues={canEditIssues}
     />
   )
 }
@@ -156,6 +162,7 @@ export default async function ProjectReleaseDetailPage({
           releaseId={releaseId}
           canPromoteDeployments={canAccess(access, 'deployments.promote')}
           canPublishReleases={canAccess(access, 'releases.publish')}
+          canEditIssues={canAccess(access, 'issues.edit')}
         />
       </Suspense>
     </div>

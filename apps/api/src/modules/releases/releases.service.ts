@@ -565,6 +565,7 @@ export async function getReleasePage(
       changeEntries: entries.map(serializeChangeEntry),
       deploymentRecords: deploymentRows.map(serializeDeployment),
       issues: pageData.issues,
+      regressions: pageData.regressions,
       pullRequests: (
         pageData.pullRequestRows as unknown as DevelopmentLinkRow[]
       ).map(serializeDevelopmentLink),
@@ -574,4 +575,12 @@ export async function getReleasePage(
     },
     error: null,
   }
+}
+
+export async function listOpenRegressionsForUnit(
+  tenantId: string,
+  releaseUnitId: string,
+  limit?: number
+) {
+  return repository.listOpenRegressionsForUnit(tenantId, releaseUnitId, limit)
 }

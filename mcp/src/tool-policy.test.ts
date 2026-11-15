@@ -89,6 +89,9 @@ describe('MCP_TOOL_POLICY structure', () => {
           'release_impact',
           'release_compare',
           'report_shipped',
+          'report_delivery',
+          'release_notes_context',
+          'release_notes_update',
         ]).toContain(tool)
         continue
       }

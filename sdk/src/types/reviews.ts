@@ -465,5 +465,6 @@ export const escapedDefectRecordSchema = z.object({
   description: z.string().min(1),
   category: findingCategorySchema.optional(),
   severity: findingSeveritySchema.optional(),
+  introducedInReleaseId: z.string().min(1).nullable().optional(),
 })
 export type EscapedDefectRecordInput = z.infer<typeof escapedDefectRecordSchema>

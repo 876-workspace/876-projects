@@ -41,6 +41,7 @@ export type IssueRow = {
   taskListId?: string | null
   cycleId?: string | null
   releaseId?: string | null
+  introducedInReleaseId?: string | null
   priority: string
   assigneeUserId: string | null
   creatorUserId: string | null
@@ -115,6 +116,7 @@ export type SerializedIssue = {
   taskListId: string | null
   cycleId: string | null
   releaseId: string | null
+  introducedInReleaseId: string | null
   customFields: SerializedCustomFieldValue[]
   priority: string
   assigneeUserId: string | null
@@ -237,6 +239,7 @@ export function serializeIssue(
     taskListId: row.taskListId ?? null,
     cycleId: row.cycleId ?? null,
     releaseId: row.releaseId ?? null,
+    introducedInReleaseId: row.introducedInReleaseId ?? null,
     customFields: options?.customFields ?? [],
     priority: row.priority,
     assigneeUserId: row.assigneeUserId,
