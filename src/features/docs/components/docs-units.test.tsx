@@ -352,7 +352,9 @@ describe('Stripe-style reference layouts (16c)', () => {
       </DocsShell>
     )
     const article = container.querySelector('article')!
-    const centre = article.querySelector('#parameters [data-column="centre"]')!
+    const centre = article.querySelector<HTMLDivElement>(
+      '#parameters [data-column="centre"]'
+    )!
     expect(within(centre).getByText('email')).toBeInTheDocument()
     expect(within(centre).getByText('required')).toBeInTheDocument()
     expect(within(centre).getByText('optional')).toBeInTheDocument()
@@ -363,7 +365,7 @@ describe('Stripe-style reference layouts (16c)', () => {
     expect(nestedCell).toHaveAttribute('data-depth', '1')
     expect(nestedCell.getAttribute('style')).toContain('padding-left')
 
-    const desktopRight = container.querySelector(
+    const desktopRight = container.querySelector<HTMLDivElement>(
       '.xl\\:block[data-column="right"]'
     )!
     expect(desktopRight).toHaveTextContent(
@@ -403,7 +405,7 @@ describe('Stripe-style reference layouts (16c)', () => {
         <DocsDetail detail={detail} unit={unit} />
       </DocsShell>
     )
-    const desktopRight = container.querySelector(
+    const desktopRight = container.querySelector<HTMLDivElement>(
       '.xl\\:block[data-column="right"]'
     )!
     expect(within(desktopRight).getByText('POST')).toBeInTheDocument()

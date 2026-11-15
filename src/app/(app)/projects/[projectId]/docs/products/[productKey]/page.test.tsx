@@ -168,6 +168,26 @@ describe('Product page', () => {
     )
   })
 
+  it('lists the product sets when the overview lookup returns no data', async () => {
+    mocks.pageByKey.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/not-found', message: 'Page not found.' },
+    })
+
+    render(await render_())
+
+    expect(screen.queryByRole('article')).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole('region', { name: 'Doc sets' })).getByRole(
+        'link',
+        { name: 'API reference' }
+      )
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/docs/products/projects-api/api-reference'
+    )
+  })
+
   it('is not found for an unknown product', async () => {
     await expect(render_('nope')).rejects.toThrow('NEXT_NOT_FOUND')
   })

@@ -31,7 +31,7 @@ beforeEach(() => {
   mocks.context.mockResolvedValue({ orgId: 'org', userId: 'user' })
   mocks.membership.mockResolvedValue('member')
   mocks.retrieve.mockResolvedValue({
-    data: { entity: { id: 'area', name: 'Billing' } },
+    data: { id: 'area', name: 'Billing' },
     error: null,
   })
   mocks.create.mockResolvedValue({

@@ -76,7 +76,7 @@ export default async function DocsProductPage({ params }: { params: Params }) {
   const detail = overview?.data
   const unit = detail ? unitMetaFromPage(detail.page) : null
   const showOverview =
-    detail !== undefined &&
+    detail != null &&
     detail.page.lifecycle !== 'archived' &&
     !isDocsPageHidden(detail, unit)
   const overviewMenu = product.sets.some((set) => set.key === 'overview')
