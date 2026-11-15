@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
+  computeGuidanceStats,
   guidanceApplicabilitySchema,
   guidanceArtifactInputSchema,
   guidanceArtifactSchema,
+  guidancePatchApplicabilityInputSchema,
   guidanceRevisionSchema,
   guidanceResolveInputSchema,
   guidanceRevisionInputSchema,
@@ -12,6 +14,7 @@ import {
   type GuidanceArtifactInput,
   type GuidanceRevisionInput,
 } from './guidance.js'
+import { guidanceRevisionFingerprint } from '../guidance/digest.js'
 
 function createArtifactInput(
   overrides: Record<string, unknown> = {}
@@ -472,5 +475,103 @@ describe('guidance response contract (PROJ-174)', () => {
       code: 'unrecognized_keys',
       keys: expect.arrayContaining(['organizationId', 'scopeKey', 'locked']),
     })
+  })
+})
+
+describe('Phase 14a applicability, repository, and size stats schemas', () => {
+  it('defaults applicability projects and repositories to [] and enforces limits', () => {
+    const empty = guidanceApplicabilitySchema.parse({})
+    expect(empty.projects).toEqual([])
+    expect(empty.repositories).toEqual([])
+
+    const max = Array.from({ length: 200 }, (_, i) => `prj_${i}`)
+    expect(guidanceApplicabilitySchema.parse({ projects: max }).projects).toHaveLength(200)
+    expect(
+      guidanceApplicabilitySchema.safeParse({ projects: [...max, 'prj_200'] }).success
+    ).toBe(false)
+    expect(guidanceApplicabilitySchema.safeParse({ repositories: [''] }).success).toBe(
+      false
+    )
+    expect(
+      guidanceApplicabilitySchema.safeParse({ projects: ['a'.repeat(101)] }).success
+    ).toBe(false)
+  })
+
+  it('parses repository filter on resolve input and patch applicability payloads', () => {
+    expect(
+      guidanceResolveInputSchema.parse({
+        repository: 'https://github.com/acme/repo.git',
+      }).repository
+    ).toBe('https://github.com/acme/repo.git')
+
+    expect(
+      guidancePatchApplicabilityInputSchema.parse({
+        projects: ['prj_1'],
+        repositories: ['repo_1'],
+        changeSummary: 'Narrow applicability',
+      })
+    ).toEqual({
+      projects: ['prj_1'],
+      repositories: ['repo_1'],
+      changeSummary: 'Narrow applicability',
+    })
+  })
+
+  it('computes D19 guidance stats and includes non-empty target scopes in revision fingerprint', () => {
+    expect(computeGuidanceStats('')).toEqual({
+      lines: 0,
+      bytes: 0,
+      tokensEstimate: 0,
+    })
+    expect(computeGuidanceStats('hello')).toEqual({
+      lines: 1,
+      bytes: 5,
+      tokensEstimate: 2,
+    })
+    expect(computeGuidanceStats('line 1\né')).toEqual({
+      lines: 2,
+      bytes: 9,
+      tokensEstimate: 3,
+    })
+
+    const parsedRev = guidanceRevisionSchema.parse({
+      id: 'rev_1',
+      guidanceId: 'gdnc_1',
+      revision: 1,
+      bodyMarkdown: 'hello',
+      card: { summary: 'S', rules: [] },
+      applicability: {},
+      enforcement: 'recommended',
+      checksum: `sha256:${'a'.repeat(64)}`,
+      source: 'console',
+      changeSummary: 'Initial revision',
+      createdByUserId: null,
+      createdAt: 1,
+      stats: { lines: 1, bytes: 5, tokensEstimate: 2 },
+    })
+    expect(parsedRev.stats).toEqual({ lines: 1, bytes: 5, tokensEstimate: 2 })
+
+    const baseRev = createRevisionInput() as GuidanceRevisionInput
+    const baseApp = guidanceApplicabilitySchema.parse({})
+    expect(
+      guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp })
+    ).toBe(
+      guidanceRevisionFingerprint({
+        ...baseRev,
+        applicability: { ...baseApp, projects: [], repositories: [] },
+      })
+    )
+    expect(
+      guidanceRevisionFingerprint({
+        ...baseRev,
+        applicability: { ...baseApp, projects: ['prj_1'] },
+      })
+    ).not.toBe(guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp }))
+    expect(
+      guidanceRevisionFingerprint({
+        ...baseRev,
+        applicability: { ...baseApp, repositories: ['repo_1'] },
+      })
+    ).not.toBe(guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp }))
   })
 })

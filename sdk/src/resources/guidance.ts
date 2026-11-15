@@ -11,6 +11,7 @@ import {
   type GuidanceResolveInput,
   type GuidanceArtifact,
   type GuidanceArtifactInput,
+  type GuidancePatchApplicabilityInput,
   type GuidanceRevisionInput,
   type InstructionArchiveInput,
 } from '../types/guidance.js'
@@ -119,6 +120,66 @@ export function createGuidanceResource(runtime: Runtime) {
           signal: options.signal,
         },
         instructionArchiveResultSchema
+      )
+    },
+    promote(org: string, guidanceId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(org)}/guidance/${encodeURIComponent(guidanceId)}/promote`,
+          signal: options.signal,
+        },
+        z.object({
+          artifact: guidanceArtifactSchema,
+          revision: guidanceRevisionSchema,
+        })
+      )
+    },
+    patchApplicability(
+      org: string,
+      guidanceId: string,
+      body: GuidancePatchApplicabilityInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${root(org)}/guidance/${encodeURIComponent(guidanceId)}/applicability`,
+          body,
+          signal: options.signal,
+        },
+        z.object({
+          drift: z.boolean(),
+          revision: guidanceRevisionSchema.nullable(),
+        })
+      )
+    },
+    assignProjects(
+      org: string,
+      guidanceId: string,
+      projectIds: string[],
+      options: RequestOptions = {}
+    ) {
+      return this.patchApplicability(
+        org,
+        guidanceId,
+        { projects: projectIds },
+        options
+      )
+    },
+    assignRepositories(
+      org: string,
+      guidanceId: string,
+      repositoryIds: string[],
+      options: RequestOptions = {}
+    ) {
+      return this.patchApplicability(
+        org,
+        guidanceId,
+        { repositories: repositoryIds },
+        options
       )
     },
   }

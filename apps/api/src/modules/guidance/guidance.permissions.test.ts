@@ -233,4 +233,84 @@ describe('guidance publication permissions', () => {
       operatorName: 'Operator Two',
     })
   })
+
+  it('requires guidance.draft for promote and PATCH applicability', async () => {
+    const app = createApp()
+    const promoteSpy = vi
+      .spyOn(service, 'promote')
+      .mockResolvedValue({
+        artifact: { id: 'gdnc_2' },
+        revision: { id: 'rev_2' },
+      } as never)
+    const patchSpy = vi
+      .spyOn(service, 'patchApplicability')
+      .mockResolvedValue({
+        drift: false,
+        revision: { id: 'rev_3' },
+      } as never)
+
+    as({ userId: 'u_read', permissions: ['guidance.read'] }, ['guidance.draft'])
+    const deniedPromoteOp = await request(app)
+      .post('/v1/organizations/org_1/guidance/gdnc_1/promote')
+      .set('x-876-service-token', 'token')
+      .send({})
+    expect(deniedPromoteOp.status).toBe(403)
+    expect(promoteSpy).not.toHaveBeenCalled()
+
+    const deniedPatchOp = await request(app)
+      .patch('/v1/organizations/org_1/guidance/gdnc_1/applicability')
+      .set('x-876-service-token', 'token')
+      .send({ projects: ['prj_1'] })
+    expect(deniedPatchOp.status).toBe(403)
+    expect(patchSpy).not.toHaveBeenCalled()
+
+    // Service token also requires guidance.draft or projects.platform.manage
+    as({ userId: 'u_draft', permissions: ['guidance.draft'] }, [
+      'guidance.read',
+    ])
+    const deniedPromoteScope = await request(app)
+      .post('/v1/organizations/org_1/guidance/gdnc_1/promote')
+      .set('x-876-service-token', 'token')
+      .send({})
+    expect(deniedPromoteScope.status).toBe(403)
+    expect(promoteSpy).not.toHaveBeenCalled()
+
+    as({ userId: 'u_draft', permissions: ['guidance.draft'] }, [
+      'guidance.draft',
+    ])
+    const allowedPromote = await request(app)
+      .post('/v1/organizations/org_1/guidance/gdnc_1/promote')
+      .set('x-876-service-token', 'token')
+      .send({})
+    expect(allowedPromote.status).toBe(201)
+    expect(promoteSpy).toHaveBeenCalledWith(
+      'org_1',
+      'gdnc_1',
+      expect.objectContaining({ operatorId: 'u_draft' })
+    )
+
+    promoteSpy.mockResolvedValueOnce({
+      code: 'projects/guidance-slug-taken',
+      httpStatus: 409,
+      message:
+        'A shared rule named .agents/rules/ts already exists. Open it and add this Project to it instead.',
+    } as never)
+    const takenPromote = await request(app)
+      .post('/v1/organizations/org_1/guidance/gdnc_1/promote')
+      .set('x-876-service-token', 'token')
+      .send({})
+    expect(takenPromote.status).toBe(409)
+
+    const allowedPatch = await request(app)
+      .patch('/v1/organizations/org_1/guidance/gdnc_1/applicability')
+      .set('x-876-service-token', 'token')
+      .send({ projects: ['prj_1'], changeSummary: 'Assign prj_1' })
+    expect(allowedPatch.status).toBe(200)
+    expect(patchSpy).toHaveBeenCalledWith(
+      'org_1',
+      'gdnc_1',
+      { projects: ['prj_1'], changeSummary: 'Assign prj_1' },
+      expect.objectContaining({ operatorId: 'u_draft' })
+    )
+  })
 })

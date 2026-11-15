@@ -42,6 +42,7 @@ import * as repository from './delivery.repository.js'
 import { recordClientUsage } from './delivery.usage.js'
 import {
   deliveredGuidance,
+  mergeSnapshotGuidance,
   parseBriefSnapshot,
   snapshotJson,
 } from './delivery.brief-snapshot.js'
@@ -1636,7 +1637,10 @@ export async function joinBriefAttempt(
         takenAt: briefSnapshot?.takenAt ?? Number(timestamp),
         preferences: briefSnapshot?.preferences ?? [],
         decisions: briefSnapshot?.decisions ?? [],
-        guidance: delivered,
+        guidance: mergeSnapshotGuidance(
+          briefSnapshot?.guidance ?? [],
+          delivered
+        ),
       })
     )
   } catch (error) {

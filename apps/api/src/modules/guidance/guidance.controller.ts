@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { Request, Response } from 'express'
 import {
   guidanceArtifactInputSchema,
+  guidancePatchApplicabilityInputSchema,
   guidanceRevisionInputSchema,
   guidanceResolveInputSchema,
   guidanceDeliverInputSchema,
@@ -197,5 +198,27 @@ export async function archiveInstructions(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await archiveInstructionsService(p.organizationId, p.projectId, body, actor)
+  )
+}
+
+export async function promote(req: Request, res: Response) {
+  const actor = await authorizeGuidance(req, 'guidance.draft')
+  if (!actor) return sendProjectsError(res, 'projects/forbidden')
+  const p = params.extend({ guidanceId: z.string().min(1) }).parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.promote(p.organizationId, p.guidanceId, actor),
+    201
+  )
+}
+
+export async function patchApplicability(req: Request, res: Response) {
+  const actor = await authorizeGuidance(req, 'guidance.draft')
+  if (!actor) return sendProjectsError(res, 'projects/forbidden')
+  const p = params.extend({ guidanceId: z.string().min(1) }).parse(req.params)
+  const body = guidancePatchApplicabilityInputSchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.patchApplicability(p.organizationId, p.guidanceId, body, actor)
   )
 }

@@ -49,8 +49,43 @@ export const guidanceApplicabilitySchema = z
     // returned one of the named error codes. Empty means unconstrained.
     tools: z.array(z.string().min(1).max(100)).max(50).default([]),
     errorCodes: z.array(z.string().min(1).max(200)).max(50).default([]),
+    projects: z.array(z.string().min(1).max(100)).max(200).default([]),
+    repositories: z.array(z.string().min(1).max(100)).max(200).default([]),
   })
   .strict()
+export type GuidanceApplicability = z.infer<typeof guidanceApplicabilitySchema>
+
+export const guidanceStatsSchema = z.object({
+  lines: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  tokensEstimate: z.number().int().nonnegative(),
+})
+export type GuidanceStats = z.infer<typeof guidanceStatsSchema>
+
+export const guidanceResolvedSourceSchema = z.object({
+  scope: guidanceScopeTypeSchema,
+  shared: z.boolean(),
+  revision: z.number().int().positive(),
+})
+export type GuidanceResolvedSource = z.infer<
+  typeof guidanceResolvedSourceSchema
+>
+
+/** Computes line count, UTF-8 byte size, and estimated tokens (`ceil(bytes / 4)`) for markdown content. */
+export function computeGuidanceStats(bodyMarkdown: string): GuidanceStats {
+  const bytes = new TextEncoder().encode(bodyMarkdown).length
+  const lines =
+    bodyMarkdown.length === 0
+      ? 0
+      : bodyMarkdown.endsWith('\n')
+        ? bodyMarkdown.split(/\r?\n/).length - 1
+        : bodyMarkdown.split(/\r?\n/).length
+  return {
+    lines,
+    bytes,
+    tokensEstimate: Math.ceil(bytes / 4),
+  }
+}
 export const guidanceCardSchema = z
   .object({
     summary: z
@@ -159,6 +194,24 @@ export function guidanceScopeKey(scopeType: string, scopeId: string | null) {
  * still validated: an unknown `kind` or scope is a breaking change that the
  * client-version check reports instead.
  */
+export const guidancePatchApplicabilityInputSchema = z
+  .object({
+    projects: z.array(z.string().min(1).max(100)).max(200).optional(),
+    repositories: z.array(z.string().min(1).max(100)).max(200).optional(),
+    applicability: guidanceApplicabilitySchema.partial().optional(),
+    changeSummary: z.string().max(1000).optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.projects !== undefined ||
+      value.repositories !== undefined ||
+      value.applicability !== undefined,
+    'At least one applicability field is required'
+  )
+export type GuidancePatchApplicabilityInput = z.infer<
+  typeof guidancePatchApplicabilityInputSchema
+>
 const guidanceResponseApplicabilitySchema = z
   .object({
     workIntents: z.array(z.string()).default([]),
@@ -172,6 +225,8 @@ const guidanceResponseApplicabilitySchema = z
     paths: z.array(z.string()).default([]),
     tools: z.array(z.string()).default([]),
     errorCodes: z.array(z.string()).default([]),
+    projects: z.array(z.string()).default([]),
+    repositories: z.array(z.string()).default([]),
   })
   .loose()
 const guidanceResponseCardSchema = z
@@ -191,6 +246,7 @@ export const guidanceRevisionSchema = guidanceRevisionInputSchema
     source: z.enum(['seed', 'console', 'api']),
     createdByUserId: z.string().nullable(),
     createdAt: z.number(),
+    stats: guidanceStatsSchema.optional(),
   })
   .loose()
 const guidanceArtifactObjectSchema = guidanceArtifactInputObjectSchema.extend({
@@ -324,6 +380,14 @@ export const guidanceResolveInputSchema = z
       .max(200)
       .optional()
       .describe('Error code the failed tool returned.'),
+    repository: z
+      .string()
+      .min(1)
+      .max(2000)
+      .optional()
+      .describe(
+        'TODO(guidance): Description for optional repository parameter (remote URL or Repository id) on guidance_resolve.'
+      ),
   })
   .strict()
 export const modelMatchSchema = z.enum(['developer', 'family', 'model'])
@@ -348,7 +412,9 @@ export const resolvedGuidanceSchema = z
     locked: z.boolean().default(false),
     sourceMode: guidanceSourceModeSchema.default('projects'),
     sourcePath: z.string().nullable().default(null),
-    source: z.string().optional(),
+    source: z.union([guidanceResolvedSourceSchema, z.string()]).optional(),
+    stats: guidanceStatsSchema.optional(),
+    large: z.boolean().optional(),
     trustTier: guidanceScopeTypeSchema.default('system'),
     fetchWith: z.literal('guidance_get'),
   })
@@ -414,6 +480,7 @@ export const guidanceResolveResultSchema = z
     preferences: z.array(resolvedPreferenceSchema).default([]),
     model: guidanceResolvedModelSchema.nullable().optional(),
     targets: z.array(guidanceTargetResultSchema).default([]),
+    stats: guidanceStatsSchema.optional(),
   })
   .loose()
 export type GuidanceArtifact = z.infer<typeof guidanceArtifactSchema>

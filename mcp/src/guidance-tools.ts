@@ -31,6 +31,7 @@ import { GUIDANCE_CORE_VERSION } from './guidance-instructions.js'
 import { readGuidanceCache, writeGuidanceCache } from './guidance-cache.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { settingsLine } from './preference-tools.js'
+import { readOriginRemoteUrl } from './project-source-observation.js'
 
 const resolutions = new Map<
   string,
@@ -55,6 +56,7 @@ export async function resolveAssignmentGuidance(
   config: Config,
   input: Partial<GuidanceResolveInput>
 ) {
+  const repository = input.repository ?? (await readOriginRemoteUrl())
   const parsed = guidanceResolveInputSchema.parse({
     bundledCoreVersion: GUIDANCE_CORE_VERSION,
     channel: config.guidanceMode === 'canary' ? 'canary' : 'stable',
@@ -62,6 +64,7 @@ export async function resolveAssignmentGuidance(
       ? { executionId: config.principal.grant.executionId }
       : {}),
     ...input,
+    ...(repository ? { repository } : {}),
   })
   const key = JSON.stringify([
     config.apiUrl,
@@ -167,18 +170,47 @@ export function registerGuidanceTools(
         !featureFilterApplies(card.kind) ||
         (guidanceCardEnabled(card.slug, getFeatures()) &&
           !mentionsDisabledFeature(JSON.stringify(card), getFeatures()))
+      const required = resolved.required.filter(applies)
+      const recommended = resolved.recommended.filter(applies)
+      const optional = resolved.optional.filter(applies)
+      const returnedCards = [...required, ...recommended, ...optional]
+      const stats =
+        resolved.stats !== undefined &&
+        returnedCards.every((card) => card.stats !== undefined)
+          ? (() => {
+              const totalLines = returnedCards.reduce(
+                (sum, card) => sum + (card.stats?.lines ?? 0),
+                0
+              )
+              const totalBytes = returnedCards.reduce(
+                (sum, card) => sum + (card.stats?.bytes ?? 0),
+                0
+              )
+              return {
+                lines: totalLines,
+                bytes: totalBytes,
+                tokensEstimate: Math.ceil(totalBytes / 4),
+              }
+            })()
+          : resolved.stats
       const result = {
         ...resolved,
-        required: resolved.required.filter(applies),
-        recommended: resolved.recommended.filter(applies),
-        optional: resolved.optional.filter(applies),
+        required,
+        recommended,
+        optional,
+        ...(stats !== undefined ? { stats } : {}),
       }
       const listed =
         input.mode === 'catalog' || result.required.length === 0
           ? [...result.required, ...result.recommended, ...result.optional]
           : result.required
       const cardLines = listed
-        .map((g) => `${g.slug} (${g.revisionId}): ${g.card.summary}`)
+        .map((g) => {
+          const base = `${g.slug} (${g.revisionId}): ${g.card.summary}`
+          return g.source && typeof g.source === 'object' && g.source.shared
+            ? `${base} — ${g.name} (shared, revision ${g.source.revision})`
+            : base
+        })
         .join('\n')
       const line = settingsLine(result.preferences ?? [], getFeatures())
       return toolSuccess(

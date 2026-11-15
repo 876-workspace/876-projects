@@ -418,4 +418,19 @@ describe('guidance instruction archive API', () => {
     )
     expect(allResolvedSlugs.some((s) => s.startsWith('mirror/'))).toBe(false)
   })
+
+  it('normalizes git remote URLs consistently across HTTPS, SSH, .git suffix, and trailing slashes', () => {
+    expect(normalizeRemoteUrl('https://github.com/Acme/Repo.git')).toBe(
+      'github.com/Acme/Repo'
+    )
+    expect(normalizeRemoteUrl('HTTPS://GITHUB.COM/Acme/Repo.git/')).toBe(
+      'github.com/Acme/Repo'
+    )
+    expect(normalizeRemoteUrl('git@GitHub.com:Acme/Repo.git')).toBe(
+      'github.com/Acme/Repo'
+    )
+    expect(normalizeRemoteUrl('ssh://git@GitHub.com/Acme/Repo/')).toBe(
+      'github.com/Acme/Repo'
+    )
+  })
 })

@@ -1,10 +1,12 @@
 import { matchesGuidancePath } from './paths.js'
-import type {
-  GuidanceArtifact,
-  GuidanceEntry,
-  GuidanceResolveInput,
-  GuidanceResolveResult,
-  ModelMatch,
+import {
+  computeGuidanceStats,
+  type GuidanceArtifact,
+  type GuidanceEntry,
+  type GuidanceResolvedSource,
+  type GuidanceResolveInput,
+  type GuidanceResolveResult,
+  type ModelMatch,
 } from '../types/guidance.js'
 
 export type GuidanceScopes = {
@@ -12,7 +14,14 @@ export type GuidanceScopes = {
   // Ordered: the first team is the project's lead team.
   teamIds?: string[]
   projectId?: string
+  repositoryId?: string
 }
+
+export type ResolveGuidanceOptions = {
+  ruleSizeWarningLines?: number
+}
+
+export const DEFAULT_RULE_SIZE_WARNING_LINES = 400
 
 type ScopedArtifact = Pick<
   GuidanceArtifact,
@@ -60,6 +69,25 @@ export function selectGuidanceWinner<
   const teamOrder = ({ artifact }: (typeof tied)[number]) =>
     scopes.teamIds?.indexOf(artifact.scopeId ?? '') ?? -1
   return [...tied].sort((a, b) => teamOrder(a) - teamOrder(b))[0]!.artifact
+}
+
+const matchesTargetScopes = (
+  scopeType: GuidanceArtifact['scopeType'],
+  a: Pick<GuidanceEntry['revision']['applicability'], 'projects' | 'repositories'>,
+  scopes: GuidanceScopes
+): boolean => {
+  if (scopeType === 'system') return true
+  if (
+    (a.projects?.length ?? 0) > 0 &&
+    (!scopes.projectId || !a.projects.includes(scopes.projectId))
+  )
+    return false
+  if (
+    (a.repositories?.length ?? 0) > 0 &&
+    (!scopes.repositoryId || !a.repositories.includes(scopes.repositoryId))
+  )
+    return false
+  return true
 }
 
 const selectedRevisionId = (
@@ -145,8 +173,11 @@ export function resolveGuidance(
   entries: GuidanceEntry[],
   input: GuidanceResolveInput,
   scopes: GuidanceScopes = {},
-  identity?: GuidanceModelIdentity
+  identity?: GuidanceModelIdentity,
+  options: ResolveGuidanceOptions = {}
 ): GuidanceResolveResult {
+  const ruleSizeWarningLines =
+    options.ruleSizeWarningLines ?? DEFAULT_RULE_SIZE_WARNING_LINES
   const candidates = new Map<string, GuidanceEntry['artifact'][]>()
   for (const { artifact, revision } of entries) {
     if (artifact.status !== 'published') continue
@@ -224,13 +255,25 @@ export function resolveGuidance(
         (a.tools.length > 0 &&
           (!input.toolName || !a.tools.includes(input.toolName))) ||
         (a.errorCodes.length > 0 &&
-          (!input.errorCode || !a.errorCodes.includes(input.errorCode))))
+          (!input.errorCode || !a.errorCodes.includes(input.errorCode))) ||
+        !matchesTargetScopes(artifact.scopeType, a, scopes))
     )
       continue
     const enforcement =
       source && revision.enforcement === 'mandatory'
         ? ('recommended' as const)
         : revision.enforcement
+    const stats = revision.stats ?? computeGuidanceStats(revision.bodyMarkdown)
+    const large = stats.lines > ruleSizeWarningLines
+    const resolvedSource: string | GuidanceResolvedSource = source ?? {
+      scope: artifact.scopeType,
+      shared:
+        artifact.sourceMode === 'projects' &&
+        (artifact.scopeType === 'organization' ||
+          artifact.scopeType === 'team') &&
+        artifact.scopeId !== null,
+      revision: revision.revision,
+    }
     const item = {
       slug: artifact.slug,
       name: artifact.name,
@@ -249,7 +292,9 @@ export function resolveGuidance(
       locked: artifact.locked,
       sourceMode: artifact.sourceMode,
       sourcePath: artifact.sourcePath,
-      ...(source ? { source } : {}),
+      source: resolvedSource,
+      stats,
+      large,
       trustTier: artifact.scopeType,
       fetchWith: 'guidance_get' as const,
     }
@@ -292,6 +337,20 @@ export function resolveGuidance(
       modelDeveloper: identity?.modelDeveloper ?? null,
       resolved,
     }
+  }
+  const returned = [...result.required, ...result.recommended, ...result.optional]
+  const totalLines = returned.reduce(
+    (sum, item) => sum + (item.stats?.lines ?? 0),
+    0
+  )
+  const totalBytes = returned.reduce(
+    (sum, item) => sum + (item.stats?.bytes ?? 0),
+    0
+  )
+  result.stats = {
+    lines: totalLines,
+    bytes: totalBytes,
+    tokensEstimate: Math.ceil(totalBytes / 4),
   }
   return result
 }

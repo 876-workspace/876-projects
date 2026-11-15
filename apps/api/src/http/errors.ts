@@ -269,6 +269,11 @@ export const PROJECTS_ERRORS = {
       'Mirrored repository instructions are archived, not delivered; the repository files are the source.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/guidance-slug-taken': {
+    message:
+      'A shared rule named {slug} already exists. Open it and add this Project to it instead.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/capture-not-found': {
     message: 'The capture could not be found.',
     httpStatus: 404 as HttpStatusCode,

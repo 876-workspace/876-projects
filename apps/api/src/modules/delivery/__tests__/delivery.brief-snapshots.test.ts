@@ -650,6 +650,44 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       )
     })
 
+    it('preserves Brief-time rule guidance pins when joining an Execution', async () => {
+      const briefSnapshot = {
+        takenAt: 1000,
+        preferences: [],
+        decisions: [],
+        guidance: [
+          { slug: 'rules/typescript', revisionId: 'rev_pinned_1', kind: 'rule' },
+        ],
+      }
+      storedBriefs.set(
+        'b_1',
+        makeBriefRow('b_1', { status: 'ready', snapshot: briefSnapshot })
+      )
+      mocks.createExecution.mockImplementation(async (params) =>
+        makeExecutionRow(params.id, { briefId: params.briefId })
+      )
+      mocks.updateExecutionSnapshot.mockImplementation(
+        async (_tenantId, id, snap) =>
+          makeExecutionRow(id, { briefId: 'b_1', briefSnapshot: snap })
+      )
+
+      const joinResult = await joinBriefAttempt('org_1', 'b_1', {})
+      expect(joinResult.error).toBeNull()
+      expect(mocks.updateExecutionSnapshot).toHaveBeenCalledWith(
+        'ten_1',
+        expect.any(String),
+        expect.objectContaining({
+          guidance: expect.arrayContaining([
+            expect.objectContaining({
+              slug: 'rules/typescript',
+              revisionId: 'rev_pinned_1',
+              kind: 'rule',
+            }),
+          ]),
+        })
+      )
+    })
+
     it('records delivered guidance on an Execution of a Brief without a snapshot', async () => {
       storedBriefs.set(
         'b_1',

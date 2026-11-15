@@ -1,4 +1,5 @@
 import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
+import { guidanceResolveInputSchema } from '@876/projects/guidance'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as repository from './delivery.repository.js'
@@ -89,10 +90,32 @@ export async function gatherBriefDecisions(
   )
 }
 
+export type SnapshotGuidanceEntry = {
+  slug: string
+  revisionId: string
+  kind: string
+}
+
+/** Combine pinned guidance revisions without overwriting an earlier entry for the same slug. */
+export function mergeSnapshotGuidance(
+  first: readonly SnapshotGuidanceEntry[],
+  second: readonly SnapshotGuidanceEntry[]
+): SnapshotGuidanceEntry[] {
+  const combined: SnapshotGuidanceEntry[] = []
+  const seen = new Set<string>()
+  for (const item of [...first, ...second]) {
+    if (!seen.has(item.slug)) {
+      seen.add(item.slug)
+      combined.push(item)
+    }
+  }
+  return combined
+}
+
 export async function takeBriefSnapshot(
   organizationId: string,
   tenantId: string,
-  brief: { id: string; phaseId: string | null },
+  brief: { id: string; phaseId: string | null; kind?: string | null },
   projectId: string
 ): Promise<BriefSnapshot | null> {
   const takenAt = nowUnixSeconds()
@@ -108,11 +131,40 @@ export async function takeBriefSnapshot(
 
     const decisions = await gatherBriefDecisions(tenantId, brief)
 
+    let guidance: SnapshotGuidanceEntry[] = []
+    try {
+      const resolved = await resolveGuidanceService(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'stable',
+          role: 'worker',
+          workIntent: workIntentForBriefKind(brief.kind),
+          projectId,
+        })
+      )
+      if (resolved && !('code' in resolved)) {
+        guidance = mergeSnapshotGuidance(
+          [
+            ...resolved.required,
+            ...resolved.recommended,
+            ...resolved.optional,
+          ].map((item) => ({
+            slug: item.slug,
+            revisionId: item.revisionId,
+            kind: item.kind,
+          })),
+          []
+        )
+      }
+    } catch {
+      // Keep preferences and decisions if guidance resolution fails during snapshot.
+    }
+
     return {
       takenAt,
       preferences,
       decisions,
-      guidance: [],
+      guidance,
     }
   } catch (error) {
     // No snapshot is better than an empty one: an empty snapshot would hide
@@ -193,16 +245,7 @@ export async function deliveredGuidance(
       kind: item.kind,
     }))
 
-    const combined: Array<{ slug: string; revisionId: string; kind: string }> =
-      []
-    const seen = new Set<string>()
-    for (const item of [...harnessGuides, ...modelGuides]) {
-      if (!seen.has(item.slug)) {
-        seen.add(item.slug)
-        combined.push(item)
-      }
-    }
-    return combined
+    return mergeSnapshotGuidance(harnessGuides, modelGuides)
   } catch {
     return []
   }

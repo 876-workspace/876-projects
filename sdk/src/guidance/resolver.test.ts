@@ -835,3 +835,240 @@ describe('model guidance resolution', () => {
     expect(parsedApp.models).toEqual([])
   })
 })
+
+describe('Phase 14a project/repository applicability, source metadata, and D19 stats', () => {
+  const sampleBase = entries[0]!
+
+  function makeSharedEntry(opts: {
+    id: string
+    slug: string
+    scopeType: 'system' | 'organization' | 'team' | 'project'
+    scopeId: string | null
+    revision?: number
+    bodyMarkdown?: string
+    projects?: string[]
+    repositories?: string[]
+    sourceMode?: 'projects' | 'mirrored'
+  }) {
+    const revision = opts.revision ?? 1
+    const bodyMarkdown = opts.bodyMarkdown ?? `# ${opts.slug}\nRule body.`
+    const scopeKey =
+      opts.scopeType === 'system'
+        ? 'system'
+        : `${opts.scopeType}:${opts.scopeId ?? 'org_1'}`
+    return {
+      artifact: {
+        ...sampleBase.artifact,
+        id: opts.id,
+        slug: opts.slug,
+        name: opts.slug,
+        kind: 'rule' as const,
+        ownerType: opts.scopeType === 'system' ? ('system' as const) : ('organization' as const),
+        ownerId: opts.scopeType === 'system' ? null : 'org_1',
+        scopeType: opts.scopeType,
+        scopeId: opts.scopeId,
+        organizationId: opts.scopeType === 'system' ? null : 'org_1',
+        scopeKey,
+        locked: false,
+        sourceMode: opts.sourceMode ?? 'projects',
+        managedBy: 'console' as const,
+        stableRevisionId: `${opts.id}_rev_${revision}`,
+      },
+      revision: {
+        ...sampleBase.revision,
+        id: `${opts.id}_rev_${revision}`,
+        guidanceId: opts.id,
+        revision,
+        bodyMarkdown,
+        checksum: guidanceBodyDigest(bodyMarkdown),
+        applicability: guidanceApplicabilitySchema.parse({
+          projects: opts.projects ?? [],
+          repositories: opts.repositories ?? [],
+        }),
+        enforcement: 'recommended' as const,
+        source: 'console' as const,
+      },
+    }
+  }
+
+  it('filters organization and team rules by projects and repositories using AND semantics, while system ignores them', () => {
+    const orgByProj = makeSharedEntry({
+      id: 'g_org_proj',
+      slug: 'rules/org-proj',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      revision: 3,
+      projects: ['proj_a', 'proj_b'],
+    })
+    const orgByRepo = makeSharedEntry({
+      id: 'g_org_repo',
+      slug: 'rules/org-repo',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      repositories: ['repo_1'],
+    })
+    const orgByBoth = makeSharedEntry({
+      id: 'g_org_both',
+      slug: 'rules/org-both',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      projects: ['proj_a'],
+      repositories: ['repo_1'],
+    })
+    const teamByProj = makeSharedEntry({
+      id: 'g_team_proj',
+      slug: 'rules/team-proj',
+      scopeType: 'team',
+      scopeId: 'team_1',
+      projects: ['proj_a'],
+    })
+    const sysWithLists = makeSharedEntry({
+      id: 'g_sys',
+      slug: 'rules/sys-ignores',
+      scopeType: 'system',
+      scopeId: null,
+      projects: ['proj_only_other'],
+      repositories: ['repo_only_other'],
+    })
+    const projLocal = makeSharedEntry({
+      id: 'g_proj_local',
+      slug: 'rules/proj-local',
+      scopeType: 'project',
+      scopeId: 'proj_a',
+      revision: 2,
+    })
+
+    const all = [
+      orgByProj,
+      orgByRepo,
+      orgByBoth,
+      teamByProj,
+      sysWithLists,
+      projLocal,
+    ]
+    const req = guidanceResolveInputSchema.parse({})
+
+    const resA1 = resolveGuidance(all, req, {
+      organizationId: 'org_1',
+      projectId: 'proj_a',
+      teamIds: ['team_1'],
+      repositoryId: 'repo_1',
+    })
+    expect(resA1.recommended.map((g) => g.slug).sort()).toEqual([
+      'rules/org-both',
+      'rules/org-proj',
+      'rules/org-repo',
+      'rules/proj-local',
+      'rules/sys-ignores',
+      'rules/team-proj',
+    ])
+
+    // Without repositoryId, orgByRepo and orgByBoth must be excluded
+    const resANoRepo = resolveGuidance(all, req, {
+      organizationId: 'org_1',
+      projectId: 'proj_a',
+      teamIds: ['team_1'],
+    })
+    expect(resANoRepo.recommended.map((g) => g.slug).sort()).toEqual([
+      'rules/org-proj',
+      'rules/proj-local',
+      'rules/sys-ignores',
+      'rules/team-proj',
+    ])
+
+    // On proj_b + repo_1 + team_1, orgByBoth and teamByProj must be excluded
+    const resB1 = resolveGuidance(all, req, {
+      organizationId: 'org_1',
+      projectId: 'proj_b',
+      teamIds: ['team_1'],
+      repositoryId: 'repo_1',
+    })
+    expect(resB1.recommended.map((g) => g.slug).sort()).toEqual([
+      'rules/org-proj',
+      'rules/org-repo',
+      'rules/sys-ignores',
+    ])
+
+    // On proj_c (not in orgByProj) with wrong repo, only sysWithLists matches
+    const resC = resolveGuidance(all, req, {
+      organizationId: 'org_1',
+      projectId: 'proj_c',
+      teamIds: ['team_1'],
+      repositoryId: 'repo_other',
+    })
+    expect(resC.recommended.map((g) => g.slug)).toEqual(['rules/sys-ignores'])
+  })
+
+  it('attaches source provenance, D19 item stats, large flag, and aggregated total stats', () => {
+    const shortOrgRule = makeSharedEntry({
+      id: 'g_short',
+      slug: 'rules/short',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      revision: 4,
+      bodyMarkdown: 'one\ntwo\nthree',
+    })
+    const largeOrgRule = makeSharedEntry({
+      id: 'g_large',
+      slug: 'rules/large',
+      scopeType: 'organization',
+      scopeId: 'org_1',
+      revision: 2,
+      bodyMarkdown: 'l1\nl2\nl3\nl4',
+    })
+    const localProjRule = makeSharedEntry({
+      id: 'g_local',
+      slug: 'rules/local',
+      scopeType: 'project',
+      scopeId: 'proj_1',
+      revision: 1,
+      bodyMarkdown: 'hello',
+    })
+
+    const res = resolveGuidance(
+      [shortOrgRule, largeOrgRule, localProjRule],
+      guidanceResolveInputSchema.parse({}),
+      { organizationId: 'org_1', projectId: 'proj_1' },
+      undefined,
+      { ruleSizeWarningLines: 3 }
+    )
+
+    const bySlug = new Map(res.recommended.map((g) => [g.slug, g]))
+    expect(bySlug.get('rules/short')?.source).toEqual({
+      scope: 'organization',
+      shared: true,
+      revision: 4,
+    })
+    expect(bySlug.get('rules/short')?.large).toBe(false)
+    expect(bySlug.get('rules/short')?.stats).toEqual({
+      lines: 3,
+      bytes: 13,
+      tokensEstimate: 4,
+    })
+
+    expect(bySlug.get('rules/large')?.large).toBe(true)
+    expect(bySlug.get('rules/large')?.stats).toEqual({
+      lines: 4,
+      bytes: 11,
+      tokensEstimate: 3,
+    })
+
+    expect(bySlug.get('rules/local')?.source).toEqual({
+      scope: 'project',
+      shared: false,
+      revision: 1,
+    })
+    expect(bySlug.get('rules/local')?.stats).toEqual({
+      lines: 1,
+      bytes: 5,
+      tokensEstimate: 2,
+    })
+
+    // Totals match sum of returned items (13 + 11 + 5 = 29 bytes, 3 + 4 + 1 = 8 lines, ceil(29/4) = 8)
+    expect(res.stats).toEqual({
+      lines: 8,
+      bytes: 29,
+      tokensEstimate: 8,
+    })
+  })
+})

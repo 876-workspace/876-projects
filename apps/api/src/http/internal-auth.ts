@@ -176,9 +176,12 @@ export async function requireInternalKey(
             'guidance.draft',
             'guidance.publish',
           ]
-        : route.startsWith('/guidance/')
-          ? ['projects.platform.manage', 'guidance.read']
-          : ['projects.platform.manage']
+        : route.startsWith('/guidance/') &&
+            (route.endsWith('/promote') || route.endsWith('/applicability'))
+          ? ['projects.platform.manage', 'guidance.draft']
+          : route.startsWith('/guidance/')
+            ? ['projects.platform.manage', 'guidance.read']
+            : ['projects.platform.manage']
     )
     if (!decision.ok)
       return sendProjectsError(

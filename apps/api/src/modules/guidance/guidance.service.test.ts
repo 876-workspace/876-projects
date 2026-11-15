@@ -29,19 +29,30 @@ const repository = vi.hoisted(() => ({
   teamBelongsToTenant: vi.fn(),
   leadTeamId: vi.fn(),
   issueTeamId: vi.fn(),
+  retrieveById: vi.fn(),
+  promote: vi.fn(),
+  resolveRepositoryId: vi.fn().mockResolvedValue(null),
+  briefSnapshotForExecution: vi.fn().mockResolvedValue(null),
+  entriesForRevisionIds: vi.fn().mockResolvedValue([]),
+  recordExposure: vi.fn(),
 }))
 vi.mock('./guidance.repository.js', () => repository)
 const delivery = vi.hoisted(() => ({
   getCompactRunContext: vi.fn(),
+  retrieveExecution: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: async () => ({ data: { id: 'ten_a' }, error: null }),
-  retrieveExecution: vi.fn(),
+  retrieveExecution: delivery.retrieveExecution,
   getCompactRunContext: delivery.getCompactRunContext,
   listReportsByExecution: vi.fn(),
 }))
 const agentPreferences = vi.hoisted(() => vi.fn())
-vi.mock('../preferences/index.js', () => ({ agentPreferences }))
+const resolveForProject = vi.hoisted(() => vi.fn().mockResolvedValue([]))
+vi.mock('../preferences/index.js', () => ({
+  agentPreferences,
+  resolveForProject,
+}))
 vi.mock('../harness-sessions/index.js', () => ({ retrieveSession: vi.fn() }))
 
 const service = await import('./guidance.service.js')
@@ -364,5 +375,428 @@ describe('tenant-aware guidance creation', () => {
       expect(guidanceId).toMatch(/projects\/cards\//)
       expect(guidanceId).not.toMatch(/projects\/troubleshooting\//)
     }
+  })
+})
+
+describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D19 stats', () => {
+  function publishedEntry(opts: {
+    id: string
+    slug: string
+    scopeType?: 'system' | 'organization' | 'team' | 'project'
+    scopeId?: string | null
+    revision?: number
+    revisionId?: string
+    bodyMarkdown?: string
+    projects?: string[]
+    repositories?: string[]
+  }) {
+    const scopeType = opts.scopeType ?? 'organization'
+    const scopeId = opts.scopeId ?? (scopeType === 'system' ? null : 'org_a')
+    const revision = opts.revision ?? 1
+    const revisionId = opts.revisionId ?? `${opts.id}_rev_${revision}`
+    const bodyMarkdown = opts.bodyMarkdown ?? `# ${opts.slug}\nBody`
+    return {
+      artifact: {
+        id: opts.id,
+        slug: opts.slug,
+        name: opts.slug,
+        description: `Description ${opts.slug}`,
+        kind: 'rule' as const,
+        ownerType:
+          scopeType === 'system'
+            ? ('system' as const)
+            : ('organization' as const),
+        ownerId: scopeType === 'system' ? null : 'org_a',
+        scopeType,
+        scopeId,
+        organizationId: scopeType === 'system' ? null : 'org_a',
+        scopeKey:
+          scopeType === 'system' ? 'system' : `${scopeType}:${scopeId ?? 'org_a'}`,
+        locked: false,
+        sourceMode: 'projects' as const,
+        protected: false,
+        status: 'published' as const,
+        managedBy: 'console' as const,
+        stableRevisionId: revisionId,
+        canaryRevisionId: null,
+        createdAt: 100,
+        updatedAt: 100,
+      },
+      revision: {
+        id: revisionId,
+        guidanceId: opts.id,
+        revision,
+        bodyMarkdown,
+        card: { summary: `Summary ${opts.slug}`, rules: [] },
+        applicability: {
+          workIntents: [],
+          roles: [],
+          executionPatterns: [],
+          harnesses: [],
+          modelDevelopers: [],
+          modelFamilies: [],
+          models: [],
+          projects: opts.projects ?? [],
+          repositories: opts.repositories ?? [],
+          recoveryOnly: false,
+          paths: [],
+          tools: [],
+          errorCodes: [],
+        },
+        enforcement: 'recommended' as const,
+        checksum: guidanceBodyDigest(bodyMarkdown),
+        source: 'console' as const,
+        changeSummary: 'Initial',
+        createdByUserId: 'u1',
+        createdAt: 100,
+      },
+    }
+  }
+
+  const actorObj = {
+    actorId: 'app_test',
+    serviceAppId: 'app_test',
+    operatorId: 'u1',
+    operatorName: 'Operator',
+  }
+
+  beforeEach(() => {
+    repository.retrieveById.mockReset()
+    repository.promote.mockReset()
+    repository.revisions.mockReset()
+    repository.resolveRepositoryId.mockReset().mockResolvedValue(null)
+    repository.briefSnapshotForExecution.mockReset().mockResolvedValue(null)
+    repository.entriesForRevisionIds.mockReset().mockResolvedValue([])
+    resolveForProject.mockReset().mockResolvedValue([])
+    delivery.retrieveExecution.mockReset()
+  })
+
+  it('rejects non-empty projects or repositories on system scope during draft and patchApplicability', async () => {
+    repository.retrieveExact.mockResolvedValueOnce({
+      ...publishedEntry({
+        id: 'gdnc_sys',
+        slug: 'sys/rule',
+        scopeType: 'system',
+        scopeId: null,
+      }).artifact,
+    })
+
+    const draftErr = await service.draft(
+      'org_a',
+      'sys/rule',
+      { scopeType: 'system', scopeId: null },
+      {
+        bodyMarkdown: '# sys',
+        card: { summary: 's', rules: [] },
+        applicability: {
+          workIntents: [],
+          roles: [],
+          executionPatterns: [],
+          harnesses: [],
+          modelDevelopers: [],
+          modelFamilies: [],
+          models: [],
+          projects: ['prj_1'],
+          repositories: [],
+          recoveryOnly: false,
+          paths: [],
+          tools: [],
+          errorCodes: [],
+        },
+        enforcement: 'recommended',
+        changeSummary: 'bad',
+      },
+      actorObj
+    )
+    expect(draftErr).toMatchObject({ code: 'projects/guidance-scope-invalid' })
+    expect(repository.draft).not.toHaveBeenCalled()
+
+    const sysEntry = publishedEntry({
+      id: 'gdnc_sys',
+      slug: 'sys/rule',
+      scopeType: 'system',
+      scopeId: null,
+    })
+    repository.retrieveById.mockResolvedValueOnce(sysEntry.artifact)
+    repository.revisions.mockResolvedValueOnce([sysEntry.revision])
+
+    const patchErr = await service.patchApplicability(
+      'org_a',
+      'gdnc_sys',
+      { repositories: ['repo_1'] },
+      actorObj
+    )
+    expect(patchErr).toMatchObject({ code: 'projects/guidance-scope-invalid' })
+  })
+
+  it('resolves Scenario A shared rules across 4 projects and resolves repositories by normalized URL', async () => {
+    const r1 = publishedEntry({
+      id: 'g_r1',
+      slug: 'rules/rule-one',
+      projects: ['prj_1', 'prj_2'],
+      revision: 2,
+    })
+    const r2 = publishedEntry({
+      id: 'g_r2',
+      slug: 'rules/rule-two',
+      projects: ['prj_2', 'prj_3'],
+    })
+    const repoRule = publishedEntry({
+      id: 'g_repo',
+      slug: 'rules/repo-specific',
+      repositories: ['repo_42'],
+    })
+    repository.published.mockResolvedValue([r1, r2, repoRule])
+    repository.resolveRepositoryId.mockImplementation(async (_t, ref) =>
+      ref === 'https://github.com/Acme/App.git' ? 'repo_42' : null
+    )
+
+    const resolveSlugs = async (projectId: string, repositoryRef?: string) => {
+      const res = await service.resolve(
+        'org_a',
+        guidanceResolveInputSchema.parse({
+          projectId,
+          ...(repositoryRef ? { repository: repositoryRef } : {}),
+        })
+      )
+      return res.recommended.map((item) => item.slug).sort()
+    }
+
+    expect(await resolveSlugs('prj_1')).toEqual(['rules/rule-one'])
+    expect(await resolveSlugs('prj_2')).toEqual([
+      'rules/rule-one',
+      'rules/rule-two',
+    ])
+    expect(await resolveSlugs('prj_3')).toEqual(['rules/rule-two'])
+    expect(await resolveSlugs('prj_4')).toEqual([])
+    expect(
+      await resolveSlugs('prj_4', 'https://github.com/Acme/App.git')
+    ).toEqual(['rules/repo-specific'])
+
+    const detail = await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
+    )
+    expect(detail.recommended[0]?.source).toEqual({
+      scope: 'organization',
+      shared: true,
+      revision: 2,
+    })
+  })
+
+  it('promotes a mirrored project artifact to an organization draft and catches slug collisions', async () => {
+    const mirrorEntry = publishedEntry({
+      id: 'gdnc_mirror',
+      slug: 'mirror/.agents/rules/ts',
+      scopeType: 'project',
+      scopeId: 'prj_1',
+      bodyMarkdown: '# TS rules\nUse strict mode.',
+    })
+    mirrorEntry.artifact.sourceMode = 'mirrored' as never
+    mirrorEntry.artifact.status = 'draft' as never
+    mirrorEntry.artifact.stableRevisionId = null as never
+
+    repository.retrieveById.mockResolvedValue(mirrorEntry.artifact)
+    repository.revisions.mockResolvedValue([mirrorEntry.revision])
+    repository.retrieveExact.mockResolvedValueOnce(null)
+    repository.promote.mockResolvedValueOnce({
+      artifact: {
+        ...mirrorEntry.artifact,
+        id: 'gdnc_promoted',
+        slug: '.agents/rules/ts',
+        scopeType: 'organization',
+        scopeId: 'org_a',
+        scopeKey: 'organization:org_a',
+        sourceMode: 'projects',
+      },
+      revision: {
+        ...mirrorEntry.revision,
+        id: 'rev_promoted_1',
+        guidanceId: 'gdnc_promoted',
+        applicability: {
+          ...mirrorEntry.revision.applicability,
+          projects: ['prj_1'],
+        },
+      },
+    })
+
+    const promoted = await service.promote('org_a', 'gdnc_mirror', actorObj)
+    expect('code' in promoted).toBe(false)
+    expect(repository.promote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetArtifact: expect.objectContaining({
+          slug: '.agents/rules/ts',
+          scopeType: 'organization',
+          scopeId: 'org_a',
+          sourceMode: 'projects',
+        }),
+        revision: expect.objectContaining({
+          bodyMarkdown: '# TS rules\nUse strict mode.',
+          applicability: expect.objectContaining({
+            projects: ['prj_1'],
+          }),
+        }),
+      })
+    )
+
+    // Existing slug collision returns 409 projects/guidance-slug-taken
+    repository.retrieveExact.mockResolvedValueOnce(
+      publishedEntry({ id: 'gdnc_existing', slug: '.agents/rules/ts' })
+        .artifact
+    )
+    const taken = await service.promote('org_a', 'gdnc_mirror', actorObj)
+    expect(taken).toMatchObject({
+      code: 'projects/guidance-slug-taken',
+      httpStatus: 409,
+      message:
+        'A shared rule named .agents/rules/ts already exists. Open it and add this Project to it instead.',
+    })
+  })
+
+  it('patchApplicability drafts a new revision updating projects without changing bodyMarkdown', async () => {
+    const existing = publishedEntry({
+      id: 'gdnc_org',
+      slug: 'rules/org-shared',
+      projects: ['prj_1'],
+      bodyMarkdown: '# Preserve body\nKeep content identical.',
+    })
+    repository.retrieveById.mockResolvedValueOnce(existing.artifact)
+    repository.revisions.mockResolvedValueOnce([existing.revision])
+    repository.draft.mockResolvedValueOnce({
+      drift: false,
+      revision: {
+        ...existing.revision,
+        id: 'rev_2',
+        revision: 2,
+        applicability: {
+          ...existing.revision.applicability,
+          projects: ['prj_1', 'prj_2'],
+        },
+      },
+    })
+
+    const res = await service.patchApplicability(
+      'org_a',
+      'gdnc_org',
+      { projects: ['prj_1', 'prj_2'], changeSummary: 'Add prj_2' },
+      actorObj
+    )
+    expect('code' in res).toBe(false)
+    expect(repository.draft).toHaveBeenCalledWith(
+      'gdnc_org',
+      expect.objectContaining({
+        bodyMarkdown: '# Preserve body\nKeep content identical.',
+        applicability: expect.objectContaining({
+          projects: ['prj_1', 'prj_2'],
+        }),
+        changeSummary: 'Add prj_2',
+      }),
+      actorObj,
+      'console'
+    )
+  })
+
+  it('keeps the running Brief guidance snapshot after rule assignments change (D13)', async () => {
+    const ruleOldRev1 = publishedEntry({
+      id: 'g_old',
+      slug: 'rules/old-rule',
+      revision: 1,
+      revisionId: 'rev_old_1',
+      projects: ['prj_1'],
+      bodyMarkdown: '# Old rule pinned content',
+    })
+    const ruleNew = publishedEntry({
+      id: 'g_new',
+      slug: 'rules/new-rule',
+      revision: 1,
+      revisionId: 'rev_new_1',
+      projects: ['prj_1'],
+      bodyMarkdown: '# New rule added after Brief creation',
+    })
+    // Current live state after assignment changed: old-rule removed from prj_1, new-rule added
+    repository.published.mockResolvedValue([ruleNew])
+
+    // Running Execution belongs to a Brief created before the assignment change
+    delivery.retrieveExecution.mockResolvedValue({
+      error: null,
+      data: {
+        id: 'agex_running',
+        runId: 'run_1',
+        harnessKey: 'codex',
+        role: 'worker',
+        parentExecutionId: null,
+        rawModelIdentifier: null,
+        modelKey: null,
+      },
+    })
+    delivery.getCompactRunContext.mockResolvedValue({
+      error: null,
+      data: {
+        run: { executionPattern: 'direct' },
+        taskCounts: { total: 1 },
+        executions: [{ id: 'agex_running' }],
+        trackingHealth: { requirements: [] },
+      },
+    })
+    repository.briefSnapshotForExecution.mockResolvedValueOnce({
+      guidance: [
+        { slug: 'rules/old-rule', revisionId: 'rev_old_1', kind: 'rule' },
+      ],
+    })
+    repository.entriesForRevisionIds.mockResolvedValueOnce([ruleOldRev1])
+
+    const runningRes = await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({
+        executionId: 'agex_running',
+        projectId: 'prj_1',
+      })
+    )
+    expect(runningRes.recommended.map((g) => g.slug)).toEqual([
+      'rules/old-rule',
+    ])
+    expect(runningRes.recommended[0]?.source.revision).toBe(1)
+
+    // Meanwhile a fresh resolve without an existing Brief snapshot sees the new assignment
+    const freshRes = await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
+    )
+    expect(freshRes.recommended.map((g) => g.slug)).toEqual(['rules/new-rule'])
+  })
+
+  it('applies guidance.ruleSizeWarning preference threshold to large flag and computes total stats (D19)', async () => {
+    const sixLineBody = 'l1\nl2\nl3\nl4\nl5\nl6'
+    const rule = publishedEntry({
+      id: 'g_size',
+      slug: 'rules/sized',
+      projects: ['prj_1'],
+      bodyMarkdown: sixLineBody,
+    })
+    repository.published.mockResolvedValue([rule])
+    resolveForProject.mockResolvedValueOnce([
+      { key: 'guidance.ruleSizeWarning', value: 5 },
+    ])
+
+    const warned = await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
+    )
+    expect(warned.recommended[0]?.large).toBe(true)
+    expect(warned.recommended[0]?.stats).toEqual({
+      lines: 6,
+      bytes: Buffer.byteLength(sixLineBody, 'utf8'),
+      tokensEstimate: Math.ceil(Buffer.byteLength(sixLineBody, 'utf8') / 4),
+    })
+    expect(warned.stats).toEqual(warned.recommended[0]?.stats)
+
+    resolveForProject.mockResolvedValueOnce([
+      { key: 'guidance.ruleSizeWarning', value: 10 },
+    ])
+    const ok = await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
+    )
+    expect(ok.recommended[0]?.large).toBe(false)
   })
 })

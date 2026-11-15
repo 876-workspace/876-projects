@@ -1,17 +1,21 @@
 import { randomUUID } from 'node:crypto'
 import { prisma } from '../../db/index.js'
+import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
 import {
+  computeGuidanceStats,
   guidanceArtifactSchema,
   guidanceRevisionSchema,
   guidanceScopeKey,
   type GuidanceArtifact,
   type GuidanceArtifactInput,
+  type GuidanceEntry,
   type GuidanceRevisionInput,
 } from '@876/projects/guidance'
 import {
   guidanceBodyDigest,
   guidanceRevisionFingerprint,
 } from '@876/projects/guidance/digest'
+import { normalizeRemoteUrl } from './guidance.remote-url.js'
 
 /** Who performed a guidance write: the calling service and, when verified, the human operator. */
 export type GuidanceActor = {
@@ -72,11 +76,15 @@ function artifact(
   })
 }
 function revision(
-  row: Awaited<ReturnType<typeof prisma.guidanceRevision.findFirstOrThrow>>
+  row: Awaited<ReturnType<typeof prisma.guidanceRevision.findFirstOrThrow>>,
+  options: { published?: boolean } = {}
 ) {
   return guidanceRevisionSchema.parse({
     ...row,
     createdAt: Number(row.createdAt),
+    ...(options.published
+      ? { stats: computeGuidanceStats(row.bodyMarkdown) }
+      : {}),
   })
 }
 
@@ -92,6 +100,12 @@ export async function list(organizationId: string) {
       orderBy: [{ slug: 'asc' }, { scopeKey: 'asc' }],
     })
   ).map(artifact)
+}
+export async function retrieveById(organizationId: string, guidanceId: string) {
+  const row = await prisma.guidanceArtifact.findFirst({
+    where: { id: guidanceId, ...visibleWhere(organizationId) },
+  })
+  return row ? artifact(row) : null
 }
 export async function candidates(organizationId: string, slug: string) {
   return (
@@ -166,13 +180,35 @@ export async function teamBelongsToTenant(tenantId: string, teamId: string) {
   )
 }
 export async function revisions(guidanceId: string) {
-  return (
-    await prisma.guidanceRevision.findMany({
+  const [rows, art, publishedAudits] = await Promise.all([
+    prisma.guidanceRevision.findMany({
       where: { guidanceId },
       orderBy: { revision: 'desc' },
       take: 100,
-    })
-  ).map(revision)
+    }),
+    prisma.guidanceArtifact.findUnique({
+      where: { id: guidanceId },
+      select: { stableRevisionId: true, canaryRevisionId: true },
+    }),
+    prisma.guidanceAudit.findMany({
+      where: {
+        guidanceId,
+        action: { in: ['publish-canary', 'promote-stable', 'rollback'] },
+        revisionId: { not: null },
+      },
+      select: { revisionId: true },
+    }),
+  ])
+  const publishedIds = new Set<string>(
+    [
+      art?.stableRevisionId,
+      art?.canaryRevisionId,
+      ...publishedAudits.map((a) => a.revisionId),
+    ].filter((id): id is string => Boolean(id))
+  )
+  return rows.map((row) =>
+    revision(row, { published: publishedIds.has(row.id) })
+  )
 }
 export async function retrieveRevision(
   guidanceId: string,
@@ -181,7 +217,9 @@ export async function retrieveRevision(
   const row = await prisma.guidanceRevision.findFirst({
     where: { guidanceId, ...lookup },
   })
-  return row ? revision(row) : null
+  if (!row) return null
+  const published = await wasPublished(guidanceId, row.id)
+  return revision(row, { published })
 }
 export async function retrieveRevisionById(
   organizationId: string,
@@ -198,7 +236,11 @@ export async function retrieveRevisionById(
     },
   })
   if (!art) return null
-  return { artifact: artifact(art), revision: revision(rev) }
+  const published = await wasPublished(art.id, rev.id)
+  return {
+    artifact: artifact(art),
+    revision: revision(rev, { published }),
+  }
 }
 export async function wasPublished(guidanceId: string, revisionId: string) {
   return (
@@ -226,7 +268,9 @@ export async function published(
   const rows = await prisma.guidanceRevision.findMany({
     where: { id: { in: ids } },
   })
-  const byId = new Map(rows.map((row) => [row.id, revision(row)]))
+  const byId = new Map(
+    rows.map((row) => [row.id, revision(row, { published: true })])
+  )
   return artifacts.flatMap((a) => {
     const id =
       channel === 'canary'
@@ -487,4 +531,144 @@ export async function updateSource(
       updatedAt: at,
     },
   })
+}
+
+export async function promote(params: {
+  targetArtifact: GuidanceArtifactInput
+  revision: GuidanceRevisionInput
+  actor: GuidanceActor
+}) {
+  const at = BigInt(Math.floor(Date.now() / 1000))
+  const { targetArtifact, revision: revInput, actor } = params
+  return prisma.$transaction(async (tx) => {
+    const artRow = await tx.guidanceArtifact.create({
+      data: {
+        ...targetArtifact,
+        id: `gdnc_${randomUUID().replaceAll('-', '')}`,
+        scopeKey: guidanceScopeKey(
+          targetArtifact.scopeType,
+          targetArtifact.scopeId
+        ),
+        sourceSyncedAt:
+          targetArtifact.sourceSyncedAt === null
+            ? null
+            : BigInt(targetArtifact.sourceSyncedAt),
+        managedBy: 'console',
+        createdAt: at,
+        updatedAt: at,
+      },
+    })
+    const revRow = await tx.guidanceRevision.create({
+      data: {
+        ...revInput,
+        id: `gdrv_${randomUUID().replaceAll('-', '')}`,
+        guidanceId: artRow.id,
+        revision: 1,
+        checksum: guidanceBodyDigest(revInput.bodyMarkdown),
+        source: 'console',
+        createdByUserId: actor.operatorId ?? actor.actorId,
+        createdAt: at,
+      },
+    })
+    await tx.guidanceAudit.createMany({
+      data: [
+        {
+          id: randomUUID(),
+          guidanceId: artRow.id,
+          revisionId: null,
+          action: 'created',
+          ...auditActor(actor),
+          createdAt: at,
+        },
+        {
+          id: randomUUID(),
+          guidanceId: artRow.id,
+          revisionId: revRow.id,
+          action: 'drafted',
+          ...auditActor(actor),
+          createdAt: at,
+        },
+      ],
+    })
+    return {
+      artifact: artifact(artRow),
+      revision: revision(revRow),
+    }
+  })
+}
+
+/** Resolve a repository ID or remote URL to a registered Repository ID within the tenant. */
+export async function resolveRepositoryId(
+  tenantId: string,
+  repositoryRef: string
+): Promise<string | null> {
+  const byId = await prisma.repository.findFirst({
+    where: { tenantId, id: repositoryRef },
+    select: { id: true },
+  })
+  if (byId) return byId.id
+
+  const normalized = normalizeRemoteUrl(repositoryRef)
+  if (!normalized) return null
+  const repos = await prisma.repository.findMany({
+    where: { tenantId, url: { not: null } },
+    select: { id: true, url: true },
+  })
+  const matched = repos.find(
+    (repo) => repo.url && normalizeRemoteUrl(repo.url) === normalized
+  )
+  return matched?.id ?? null
+}
+
+/** Read the snapshot pinning guidance for a running Brief execution, if one exists. */
+export async function briefSnapshotForExecution(
+  tenantId: string,
+  executionId: string
+): Promise<BriefSnapshot | null> {
+  const row = await prisma.execution.findFirst({
+    where: { id: executionId, tenantId },
+    select: {
+      briefSnapshot: true,
+      brief: { select: { snapshot: true } },
+    },
+  })
+  if (!row) return null
+  const execSnap = briefSnapshotSchema.safeParse(row.briefSnapshot)
+  const briefSnap = briefSnapshotSchema.safeParse(row.brief?.snapshot)
+  if (!execSnap.success && !briefSnap.success) return null
+  if (!execSnap.success) return briefSnap.data!
+  if (!briefSnap.success) return execSnap.data!
+  const mergedGuidance = [...briefSnap.data.guidance]
+  const seen = new Set(mergedGuidance.map((item) => item.slug))
+  for (const item of execSnap.data.guidance) {
+    if (!seen.has(item.slug)) {
+      seen.add(item.slug)
+      mergedGuidance.push(item)
+    }
+  }
+  return { ...briefSnap.data, guidance: mergedGuidance }
+}
+
+/** Load exact pinned guidance revisions so running Briefs keep their snapshotted set. */
+export async function entriesForRevisionIds(
+  organizationId: string,
+  revisionIds: readonly string[]
+): Promise<GuidanceEntry[]> {
+  if (revisionIds.length === 0) return []
+  const rows = await prisma.guidanceRevision.findMany({
+    where: {
+      id: { in: [...revisionIds] },
+      artifact: visibleWhere(organizationId),
+    },
+    include: { artifact: true },
+  })
+  return rows.map((row) => ({
+    artifact: {
+      ...artifact(row.artifact),
+      status: 'published',
+      stableRevisionId: row.id,
+      canaryRevisionId: row.id,
+    },
+    revision: revision(row, { published: true }),
+  }))
 }

@@ -423,6 +423,18 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     enforced: false,
     agentVisible: false,
   }),
+  definePreference({
+    key: 'guidance.ruleSizeWarning',
+    group: 'guidance',
+    label: 'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
+    description:
+      'TODO(guidance): Description for guidance.ruleSizeWarning preference (advisory line count threshold, default 400).',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.number().int().min(1).max(100000),
+    default: 400,
+    enforced: false,
+    agentVisible: false,
+  }),
   ...AGENT_FEATURES.flatMap((feature) => [
     definePreference({
       key: featurePolicyKey(feature.key),

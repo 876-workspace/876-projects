@@ -34,7 +34,10 @@ async function git(directory: string, args: string[]): Promise<string | null> {
 
 function remoteIdentity(raw: string | null): string | null {
   if (!raw) return null
-  const scp = raw.match(/^(?:git@)?([a-zA-Z0-9.-]+):([a-zA-Z0-9._/-]+)$/)
+  const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(raw)
+  const scp = hasScheme
+    ? null
+    : raw.match(/^(?:git@)?([a-zA-Z0-9.-]+):([^/][a-zA-Z0-9._/-]*)$/)
   const candidate = scp ? `https://${scp[1]}/${scp[2]}` : raw
   try {
     const url = new URL(candidate)
@@ -43,6 +46,29 @@ function remoteIdentity(raw: string | null): string | null {
     return `https://${url.host}${url.pathname.replace(/\.git$/, '')}`
   } catch {
     return null
+  }
+}
+
+/** Read the origin remote URL of the current working directory within a 1-second timeout; returns undefined on error. */
+export async function readOriginRemoteUrl(
+  directory: string = process.cwd()
+): Promise<string | undefined> {
+  try {
+    const result = await execute(
+      'git',
+      ['-C', directory, 'remote', 'get-url', 'origin'],
+      {
+        timeout: 1000,
+        maxBuffer: 8192,
+        encoding: 'utf8',
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+      }
+    )
+    const raw = result.stdout.trim()
+    if (!raw) return undefined
+    return remoteIdentity(raw) ?? undefined
+  } catch {
+    return undefined
   }
 }
 

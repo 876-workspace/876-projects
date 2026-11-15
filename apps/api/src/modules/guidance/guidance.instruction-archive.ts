@@ -8,7 +8,9 @@ import {
 import { resolveEnabledTenant } from '../delivery/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as repository from './guidance.repository.js'
+import { normalizeRemoteUrl } from './guidance.remote-url.js'
 
+export { normalizeRemoteUrl }
 export type GuidanceActor = repository.GuidanceActor
 
 export function instructionMirrorSlug(path: string): string {
@@ -32,18 +34,6 @@ export function instructionKind(path: string): 'core' | 'rule' | 'skill' {
     return 'skill'
   }
   return 'rule'
-}
-
-export function normalizeRemoteUrl(url: string): string {
-  let value = url
-    .trim()
-    .replace(/\.git$/i, '')
-    .replace(/\/+$/, '')
-  const ssh = /^[\w.-]+@([^:]+):(.+)$/.exec(value)
-  if (ssh) value = `${ssh[1]}/${ssh[2]}`
-  value = value.replace(/^[a-z+]+:\/\//i, '').replace(/^[^@/]+@/, '')
-  const [host, ...rest] = value.split('/')
-  return [host!.toLowerCase(), ...rest].join('/')
 }
 
 export async function resolveRepository(

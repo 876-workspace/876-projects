@@ -3,7 +3,10 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { execFileSync } from 'node:child_process'
 import { afterEach, expect, it } from 'vitest'
-import { observeLocalProjectSource } from './project-source-observation.js'
+import {
+  observeLocalProjectSource,
+  readOriginRemoteUrl,
+} from './project-source-observation.js'
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -58,4 +61,50 @@ it('strips remote credentials and distinguishes uncommitted work', async () => {
   expect(result.observation.vcs?.remoteUrl).toBe('https://github.com/acme/app')
   expect(result.committed).toBe(false)
   expect(JSON.stringify(result)).not.toContain('SECRET')
+})
+
+it('readOriginRemoteUrl reads stripped origin URL and returns undefined outside git repos', async () => {
+  const noGit = await mkdtemp(join(tmpdir(), 'no-git-'))
+  dirs.push(noGit)
+  expect(await readOriginRemoteUrl(noGit)).toBeUndefined()
+  expect(await readOriginRemoteUrl(join(noGit, 'missing-dir'))).toBeUndefined()
+
+  const withGit = await mkdtemp(join(tmpdir(), 'with-git-'))
+  dirs.push(withGit)
+  execFileSync('git', ['init', withGit])
+  expect(await readOriginRemoteUrl(withGit)).toBeUndefined()
+
+  execFileSync('git', [
+    '-C',
+    withGit,
+    'remote',
+    'add',
+    'origin',
+    'https://user:SECRET_PASS@github.com/acme/repo.git?token=SECRET',
+  ])
+  expect(await readOriginRemoteUrl(withGit)).toBe('https://github.com/acme/repo')
+
+  execFileSync('git', [
+    '-C',
+    withGit,
+    'remote',
+    'set-url',
+    'origin',
+    'https://github.com/acme/plain-repo.git',
+  ])
+  expect(await readOriginRemoteUrl(withGit)).toBe(
+    'https://github.com/acme/plain-repo'
+  )
+
+  execFileSync('git', [
+    '-C',
+    withGit,
+    'remote',
+    'set-url',
+    'origin',
+    'git@github.com:acme/ssh-repo.git',
+  ])
+  expect(await readOriginRemoteUrl(withGit)).toBe(
+    'https://github.com/acme/ssh-repo'
+  )
 })

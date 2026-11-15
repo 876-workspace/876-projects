@@ -1,17 +1,22 @@
 import {
+  DEFAULT_RULE_SIZE_WARNING_LINES,
   resolveGuidance,
   selectGuidanceWinner,
   systemGuidanceSeed,
+  guidanceApplicabilitySchema,
   guidanceArtifactInputSchema,
   guidanceResolveInputSchema,
+  guidanceRevisionInputSchema,
   applyCardFeatures,
   selectDeliverableCards,
   sortModelGuides,
   targetGuidance,
   type GuidanceModelIdentity,
+  type GuidanceApplicability,
   type GuidanceArtifact,
   type GuidanceDeliverInput,
   type GuidanceArtifactInput,
+  type GuidancePatchApplicabilityInput,
   type GuidanceResolveInput,
   type GuidanceRevisionInput,
   type GuidanceScopes,
@@ -34,10 +39,21 @@ import { getLogger } from '../../platform/logger.js'
 import { providers } from '../../providers/index.js'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import * as repository from './guidance.repository.js'
-import { agentPreferences } from '../preferences/index.js'
+import * as preferences from '../preferences/index.js'
 import { sourcedGuidance } from './guidance.sources.js'
 
 const log = getLogger('guidance')
+
+function optionalRepoFn<K extends keyof typeof repository>(
+  key: K
+): (typeof repository)[K] | undefined {
+  try {
+    const fn = repository[key]
+    return typeof fn === 'function' ? fn : undefined
+  } catch {
+    return undefined
+  }
+}
 
 type GuidanceActor = repository.GuidanceActor
 
@@ -112,7 +128,12 @@ export async function version(
 export async function scopesFor(
   tenantId: string,
   organizationId: string,
-  input: { projectId?: string; issueId?: string; teamIds?: string[] }
+  input: {
+    projectId?: string
+    issueId?: string
+    teamIds?: string[]
+    repository?: string
+  }
 ): Promise<GuidanceScopes> {
   // Another tenant's project ID must never match, so it is dropped, not rejected.
   const projectId =
@@ -133,7 +154,17 @@ export async function scopesFor(
       ...(input.teamIds ?? []),
     ]),
   ]
-  return { organizationId, projectId, teamIds }
+  const resolveRepoId = optionalRepoFn('resolveRepositoryId')
+  const repositoryId =
+    input.repository && resolveRepoId
+      ? ((await resolveRepoId(tenantId, input.repository)) ?? undefined)
+      : undefined
+  return {
+    organizationId,
+    projectId,
+    teamIds,
+    ...(repositoryId ? { repositoryId } : {}),
+  }
 }
 
 export async function retrieve(
@@ -213,6 +244,27 @@ export async function retrieveRevision(
     throw new Error('Guidance integrity violation')
   return entry
 }
+async function ruleSizeWarningThreshold(
+  organizationId: string,
+  projectId: string | undefined
+): Promise<number> {
+  try {
+    const resolved = await preferences.resolveForProject?.(
+      organizationId,
+      projectId,
+      ['guidance.ruleSizeWarning']
+    )
+    const value = resolved?.find(
+      (item) => item.key === 'guidance.ruleSizeWarning'
+    )?.value
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1
+      ? value
+      : DEFAULT_RULE_SIZE_WARNING_LINES
+  } catch {
+    return DEFAULT_RULE_SIZE_WARNING_LINES
+  }
+}
+
 export async function resolve(
   organizationId: string,
   input: GuidanceResolveInput
@@ -263,12 +315,48 @@ export async function resolve(
     ...(await repository.published(input.channel, organizationId)),
     ...(await sourcedGuidance({ organizationId, channel: input.channel })),
   ]
+  const briefSnapshotFn = optionalRepoFn('briefSnapshotForExecution')
+  const briefSnapshot =
+    input.mode !== 'catalog' && input.executionId && briefSnapshotFn
+      ? await briefSnapshotFn(tenant.data.id, input.executionId)
+      : null
+  let effectiveEntries = entries
+  if (briefSnapshot !== null) {
+    const entriesByIds = optionalRepoFn('entriesForRevisionIds')
+    const pinnedSlugs = new Set(briefSnapshot.guidance.map((g) => g.slug))
+    const pinnedEntries =
+      entriesByIds && briefSnapshot.guidance.length > 0
+        ? await entriesByIds(
+            organizationId,
+            briefSnapshot.guidance.map((g) => g.revisionId)
+          )
+        : []
+    effectiveEntries = [
+      ...pinnedEntries,
+      ...entries.filter(
+        (entry) =>
+          !pinnedSlugs.has(entry.artifact.slug) &&
+          (entry.artifact.scopeType === 'system' ||
+            entry.artifact.kind === 'model-guide' ||
+            (entry.revision.applicability.tools?.length ?? 0) > 0 ||
+            (entry.revision.applicability.errorCodes?.length ?? 0) > 0)
+      ),
+    ]
+  }
   const scopes = await scopesFor(tenant.data.id, organizationId, {
     projectId,
     issueId: input.issueId,
     teamIds: input.teamIds,
+    repository: input.repository,
   })
-  const result = resolveGuidance(entries, input, scopes, callerIdentity)
+  const warningLines = await ruleSizeWarningThreshold(organizationId, projectId)
+  const result = resolveGuidance(
+    effectiveEntries,
+    input,
+    scopes,
+    callerIdentity,
+    { ruleSizeWarningLines: warningLines }
+  )
   const requestedModel =
     input.model ??
     execution?.data.rawModelIdentifier ??
@@ -337,14 +425,18 @@ export async function resolve(
               targets: undefined,
             },
             scopes,
-            identity
+            identity,
+            { ruleSizeWarningLines: warningLines }
           )
         ),
       })
     }
   }
   result.version = await repository.publishedVersion(organizationId)
-  result.preferences = await agentPreferences(organizationId, projectId)
+  result.preferences = await preferences.agentPreferences(
+    organizationId,
+    projectId
+  )
   if (context) {
     result.compliance.tasks =
       context.data.taskCounts.total > 0 ? 'present' : 'missing'
@@ -649,6 +741,42 @@ async function createUnique(
   }
 }
 
+async function validateRevisionForArtifact(
+  organizationId: string,
+  artifact: GuidanceArtifact,
+  applicability: GuidanceApplicability | undefined,
+  enforcement: GuidanceRevisionInput['enforcement']
+) {
+  if (artifact.kind === 'model-guide') {
+    if (!(await modelGuidanceEnabled(organizationId)))
+      return modelGuidanceUnavailable()
+    if (
+      !applicability ||
+      (applicability.modelDevelopers.length === 0 &&
+        applicability.modelFamilies.length === 0 &&
+        applicability.models.length === 0)
+    )
+      return getError('projects/model-guide-applicability-required')
+  }
+  if (
+    artifact.protected &&
+    (enforcement !== 'mandatory' ||
+      Object.values(applicability ?? {}).some((v) =>
+        Array.isArray(v) ? v.length > 0 : v
+      ))
+  )
+    return getError('projects/guidance-core-protected')
+  if (
+    artifact.scopeType === 'system' &&
+    ((applicability?.projects?.length ?? 0) > 0 ||
+      (applicability?.repositories?.length ?? 0) > 0)
+  )
+    return scopeInvalid(
+      'Project and repository applicability lists are not allowed on system scope artifacts'
+    )
+  return null
+}
+
 export async function draft(
   organizationId: string,
   slug: string,
@@ -663,26 +791,133 @@ export async function draft(
     scope.scopeId
   )
   if (!artifact) return getError('projects/guidance-not-found')
-  if (artifact.kind === 'model-guide') {
-    if (!(await modelGuidanceEnabled(organizationId)))
-      return modelGuidanceUnavailable()
-    const a = input.applicability
-    if (
-      a.modelDevelopers.length === 0 &&
-      a.modelFamilies.length === 0 &&
-      a.models.length === 0
-    )
-      return getError('projects/model-guide-applicability-required')
-  }
-  if (
-    artifact.protected &&
-    (input.enforcement !== 'mandatory' ||
-      Object.values(input.applicability).some((v) =>
-        Array.isArray(v) ? v.length > 0 : v
-      ))
+  const validationError = await validateRevisionForArtifact(
+    organizationId,
+    artifact,
+    input.applicability,
+    input.enforcement
   )
-    return getError('projects/guidance-core-protected')
+  if (validationError) return validationError
   return repository.draft(artifact.id, input, actor, 'console')
+}
+
+export async function promote(
+  organizationId: string,
+  guidanceId: string,
+  actor: GuidanceActor
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+  const source = await repository.retrieveById(organizationId, guidanceId)
+  if (!source || source.organizationId !== organizationId)
+    return getError('projects/guidance-not-found')
+  if (source.sourceMode !== 'mirrored')
+    return getError('projects/guidance-release-invalid', {
+      details: { reason: 'not-mirrored' },
+    })
+  if (source.scopeType !== 'project' || !source.scopeId)
+    return scopeInvalid('Mirrored artifact has no project scope')
+
+  const slug = source.slug.startsWith('mirror/')
+    ? source.slug.slice('mirror/'.length)
+    : source.slug
+  const parsedSlug = guidanceArtifactInputSchema.safeParse({
+    slug,
+    name: source.name,
+    description: source.description,
+    kind: source.kind,
+    ownerType: 'organization',
+    ownerId: organizationId,
+    scopeType: 'organization',
+    scopeId: organizationId,
+    organizationId,
+    locked: false,
+    sourceMode: 'projects',
+    protected: false,
+  })
+  if (!parsedSlug.success)
+    return scopeInvalid('Mirrored slug is invalid for a shared rule')
+
+  const revisions = await repository.revisions(source.id)
+  const latest = revisions[0]
+  if (!latest) return getError('projects/guidance-not-found')
+
+  const existing = await repository.retrieveExact(
+    organizationId,
+    slug,
+    'organization',
+    organizationId
+  )
+  if (existing)
+    return getError('projects/guidance-slug-taken', { params: { slug } })
+
+  const revisionInput = guidanceRevisionInputSchema.parse({
+    bodyMarkdown: latest.bodyMarkdown,
+    card: { summary: latest.card.summary, rules: latest.card.rules },
+    applicability: {
+      ...latest.applicability,
+      projects: [source.scopeId],
+    },
+    enforcement: latest.enforcement,
+    changeSummary: `Promoted from ${source.slug}`,
+  })
+
+  try {
+    return await repository.promote({
+      targetArtifact: parsedSlug.data,
+      revision: revisionInput,
+      actor,
+    })
+  } catch (error) {
+    if ((error as { code?: string }).code === 'P2002')
+      return getError('projects/guidance-slug-taken', { params: { slug } })
+    throw error
+  }
+}
+
+export async function patchApplicability(
+  organizationId: string,
+  guidanceId: string,
+  input: GuidancePatchApplicabilityInput,
+  actor: GuidanceActor
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant.error
+  const artifact = await repository.retrieveById(organizationId, guidanceId)
+  if (!artifact) return getError('projects/guidance-not-found')
+  const revisions = await repository.revisions(artifact.id)
+  const latest = revisions[0]
+  if (!latest) return getError('projects/guidance-not-found')
+
+  const nextApplicability = guidanceApplicabilitySchema.parse({
+    ...latest.applicability,
+    ...(input.applicability ?? {}),
+    ...(input.projects !== undefined ? { projects: input.projects } : {}),
+    ...(input.repositories !== undefined
+      ? { repositories: input.repositories }
+      : {}),
+  })
+
+  const validationError = await validateRevisionForArtifact(
+    organizationId,
+    artifact,
+    nextApplicability,
+    latest.enforcement
+  )
+  if (validationError) return validationError
+
+  return repository.draft(
+    artifact.id,
+    guidanceRevisionInputSchema.parse({
+      bodyMarkdown: latest.bodyMarkdown,
+      card: { summary: latest.card.summary, rules: latest.card.rules },
+      applicability: nextApplicability,
+      enforcement: latest.enforcement,
+      changeSummary: input.changeSummary ?? latest.changeSummary,
+    }),
+    actor,
+    'console'
+  )
 }
 export async function release(
   organizationId: string,

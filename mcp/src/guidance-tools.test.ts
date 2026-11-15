@@ -645,6 +645,162 @@ describe('guidance protocol and populated contracts', () => {
       await server.close()
     }
   })
+
+  it('formats shared-rule revision labels, updates stats on feature filtering, and forwards repository origin/override', async () => {
+    const { execFileSync } = await import('node:child_process')
+    const { client: operator, fetchMock } = createClient()
+    const features = { ...DEFAULT_FEATURES, goals: false }
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator, {
+      initial: features,
+      onChange: () => {},
+    })
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-14a', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+
+    const resolveBodies: Array<Record<string, unknown>> = []
+    fetchMock.mockImplementation(async (url, init) => {
+      if (String(url).includes('/guidance/version')) {
+        return new Response(
+          JSON.stringify({
+            data: { object: 'guidance-version', channel: 'stable', version: 1 },
+            error: null,
+          }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      }
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as Record<
+        string,
+        unknown
+      >
+      if (parsed.mode === 'catalog') resolveBodies.push(parsed)
+      return new Response(
+        JSON.stringify({
+          data: {
+            object: 'guidance-resolution',
+            repoContract: 'current',
+            model: null,
+            targets: [],
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [
+              {
+                slug: 'rules/typescript',
+                name: 'TypeScript Rules',
+                description: 'Shared TS rules',
+                kind: 'rule',
+                guidanceId: 'gdnc_shared_1',
+                revisionId: 'gdrv_shared_1',
+                revision: 3,
+                digest:
+                  'sha256:3333333333333333333333333333333333333333333333333333333333333333',
+                enforcement: 'recommended',
+                card: {
+                  summary: 'Use strict TS',
+                  rules: ['Enable strict mode'],
+                },
+                scopeType: 'organization',
+                scopeId: 'org_1',
+                trustTier: 'organization',
+                source: { scope: 'organization', shared: true, revision: 3 },
+                stats: { lines: 10, bytes: 40, tokensEstimate: 10 },
+                large: false,
+                fetchWith: 'guidance_get',
+              },
+              {
+                slug: 'rules/goal-only',
+                name: 'Goal rule filtered out',
+                description: 'Goal guidance',
+                kind: 'rule',
+                guidanceId: 'gdnc_goal_1',
+                revisionId: 'gdrv_goal_1',
+                revision: 1,
+                digest:
+                  'sha256:4444444444444444444444444444444444444444444444444444444444444444',
+                enforcement: 'recommended',
+                card: {
+                  summary: 'Every goal must have a metric',
+                  rules: ['Use goals'],
+                },
+                scopeType: 'organization',
+                scopeId: 'org_1',
+                trustTier: 'organization',
+                source: { scope: 'organization', shared: true, revision: 1 },
+                stats: { lines: 20, bytes: 80, tokensEstimate: 20 },
+                large: false,
+                fetchWith: 'guidance_get',
+              },
+            ],
+            optional: [],
+            preferences: [],
+            stats: { lines: 30, bytes: 120, tokensEstimate: 30 },
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    })
+
+    const repoDir = await mkdtemp(join(tmpdir(), '876-origin-'))
+    directories.push(repoDir)
+    execFileSync('git', ['init', repoDir])
+    execFileSync('git', [
+      '-C',
+      repoDir,
+      'remote',
+      'add',
+      'origin',
+      'https://github.com/acme/detected-repo.git',
+    ])
+
+    const prevCwd = process.cwd()
+    try {
+      process.chdir(repoDir)
+      const autoTool = await client.callTool({
+        name: 'guidance_resolve',
+        arguments: { mode: 'catalog' },
+      })
+      expect(autoTool.isError).not.toBe(true)
+      const text = (autoTool.content[0] as { text: string }).text
+      expect(text).toContain('TypeScript Rules (shared, revision 3)')
+      expect(text).not.toContain('Goal rule filtered out')
+      expect((autoTool.structuredContent as { stats?: unknown }).stats).toEqual({
+        lines: 10,
+        bytes: 40,
+        tokensEstimate: 10,
+      })
+      expect(resolveBodies[0]?.repository).toBe(
+        'https://github.com/acme/detected-repo'
+      )
+
+      await client.callTool({
+        name: 'guidance_resolve',
+        arguments: {
+          mode: 'catalog',
+          repository: 'https://github.com/acme/override.git',
+        },
+      })
+      expect(resolveBodies[1]?.repository).toBe(
+        'https://github.com/acme/override.git'
+      )
+    } finally {
+      process.chdir(prevCwd)
+      await client.close()
+      await server.close()
+    }
+  })
 })
 
 describe('targetLines', () => {

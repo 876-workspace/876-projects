@@ -326,7 +326,7 @@ export async function agentPreferences(
 
 export async function resolveForProject(
   organizationId: string,
-  projectId: string,
+  projectId: string | undefined,
   keys: readonly string[],
   source: Definitions = preferenceDefinitionsWithExtensions
 ): Promise<ResolvedPreference[]> {
@@ -338,7 +338,9 @@ export async function resolveForProject(
     const locks = await loadLocks(organizationId)
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) return []
-    const lead = await repository.leadTeamId(tenant.data.id, projectId)
+    const lead = projectId
+      ? await repository.leadTeamId(tenant.data.id, projectId)
+      : null
     const teamIds = lead ? [lead] : []
     const rows = await repository.listValues(
       organizationId,

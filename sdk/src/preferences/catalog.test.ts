@@ -150,6 +150,7 @@ describe('PREFERENCE_CATALOG', () => {
       'usage.budget',
       'releases.requireStandardsCheck',
       'liveView.include',
+      'guidance.ruleSizeWarning',
       'agents.feature.codex-goals',
       'agents.feature.codex-goals.personal',
       'agents.feature.claude-workflow',

@@ -596,7 +596,7 @@ export async function createBrief(
   const snapshot = await takeBriefSnapshot(
     organizationId,
     tenantId,
-    { id: row.id, phaseId: row.phaseId ?? null },
+    { id: row.id, phaseId: row.phaseId ?? null, kind: row.kind },
     run.data.projectId
   )
   const updatedRow = snapshot
@@ -819,7 +819,7 @@ export async function updateBrief(
     const snapshot = await takeBriefSnapshot(
       organizationId,
       tenantId,
-      { id: row.id, phaseId: row.phaseId ?? null },
+      { id: row.id, phaseId: row.phaseId ?? null, kind: row.kind },
       run.data.projectId
     )
     if (snapshot) {
