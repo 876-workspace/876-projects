@@ -3535,7 +3535,7 @@ export async function upsertRouteHealth(params: {
   tenantId: string
   scopeKey: string
   harnessKey: string
-  account: string | null
+  accountRef: string | null
   model: string | null
   bucket: string | null
   status: string
@@ -3561,7 +3561,7 @@ export async function upsertRouteHealth(params: {
       tenantId: params.tenantId,
       scopeKey: params.scopeKey,
       harnessKey: params.harnessKey,
-      account: params.account,
+      accountRef: params.accountRef,
       model: params.model,
       bucket: params.bucket,
       status: params.status,
@@ -3575,7 +3575,7 @@ export async function upsertRouteHealth(params: {
     },
     update: {
       harnessKey: params.harnessKey,
-      account: params.account,
+      accountRef: params.accountRef,
       model: params.model,
       bucket: params.bucket,
       status: params.status,
@@ -3587,6 +3587,42 @@ export async function upsertRouteHealth(params: {
       updatedAt: params.updatedAt,
     },
   })
+}
+
+export async function clearBucketRouteSuspensions(params: {
+  tenantId: string
+  harnessKey: string
+  accountRef: string | null
+  bucket: string
+  now: bigint
+  reasonOnly?: string
+  excludeScopeKey?: string
+  observedAtUpTo?: bigint
+}): Promise<number> {
+  const result = await prisma.agentRouteHealth.updateMany({
+    where: {
+      tenantId: params.tenantId,
+      harnessKey: params.harnessKey,
+      accountRef: params.accountRef,
+      bucket: params.bucket,
+      status: 'suspended',
+      ...(params.reasonOnly ? { reason: params.reasonOnly } : {}),
+      ...(params.excludeScopeKey
+        ? { scopeKey: { not: params.excludeScopeKey } }
+        : {}),
+      ...(params.observedAtUpTo !== undefined
+        ? { observedAt: { lte: params.observedAtUpTo } }
+        : {}),
+    },
+    data: {
+      status: 'healthy',
+      reason: null,
+      resetAt: null,
+      observedAt: params.now,
+      updatedAt: params.now,
+    },
+  })
+  return result.count
 }
 
 export async function listRouteHealth(

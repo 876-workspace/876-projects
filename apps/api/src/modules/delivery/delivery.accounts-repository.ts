@@ -1,0 +1,253 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
+
+export type AccountRow = Prisma.AccountGetPayload<Record<string, never>>
+export type AccountInstanceRow = Prisma.AccountInstanceGetPayload<
+  Record<string, never>
+>
+export type AccountWithInstancesRow = Prisma.AccountGetPayload<{
+  include: { instances: true }
+}>
+
+export type UpsertAccountParams = {
+  id: string
+  tenantId: string
+  accountRef: string
+  ownerUserId?: string | null
+  visibility?: string
+  providerKey: string
+  label: string
+  kind: string
+  planId?: string | null
+  planLabel?: string | null
+  status?: string
+  renewsAt?: bigint | null
+  renew?: string | null
+  notes?: string | null
+  now: bigint
+}
+
+export async function upsertAccount(
+  params: UpsertAccountParams
+): Promise<AccountRow> {
+  return prisma.account.upsert({
+    where: {
+      tenantId_accountRef: {
+        tenantId: params.tenantId,
+        accountRef: params.accountRef,
+      },
+    },
+    create: {
+      id: params.id,
+      tenantId: params.tenantId,
+      accountRef: params.accountRef,
+      ownerUserId: params.ownerUserId ?? null,
+      visibility: params.visibility ?? 'private',
+      providerKey: params.providerKey,
+      label: params.label,
+      kind: params.kind,
+      planId: params.planId ?? null,
+      planLabel: params.planLabel ?? null,
+      status: params.status ?? 'active',
+      renewsAt: params.renewsAt ?? null,
+      renew: params.renew ?? null,
+      notes: params.notes ?? null,
+      createdAt: params.now,
+      updatedAt: params.now,
+    },
+    update: {
+      ...(params.ownerUserId !== undefined
+        ? { ownerUserId: params.ownerUserId }
+        : {}),
+      ...(params.visibility !== undefined
+        ? { visibility: params.visibility }
+        : {}),
+      providerKey: params.providerKey,
+      label: params.label,
+      kind: params.kind,
+      ...(params.planId !== undefined ? { planId: params.planId } : {}),
+      ...(params.planLabel !== undefined
+        ? { planLabel: params.planLabel }
+        : {}),
+      ...(params.status !== undefined ? { status: params.status } : {}),
+      ...(params.renewsAt !== undefined ? { renewsAt: params.renewsAt } : {}),
+      ...(params.renew !== undefined ? { renew: params.renew } : {}),
+      ...(params.notes !== undefined ? { notes: params.notes } : {}),
+      updatedAt: params.now,
+    },
+  })
+}
+
+export async function listAccounts(
+  tenantId: string,
+  filters?: {
+    providerKey?: string
+    kind?: string
+    visibility?: string
+    status?: string
+  }
+): Promise<AccountWithInstancesRow[]> {
+  return prisma.account.findMany({
+    where: {
+      tenantId,
+      ...(filters?.providerKey ? { providerKey: filters.providerKey } : {}),
+      ...(filters?.kind ? { kind: filters.kind } : {}),
+      ...(filters?.visibility ? { visibility: filters.visibility } : {}),
+      ...(filters?.status ? { status: filters.status } : {}),
+    },
+    include: {
+      instances: {
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+}
+
+export async function listAccountsByRefs(
+  tenantId: string,
+  accountRefs: string[]
+): Promise<AccountRow[]> {
+  if (accountRefs.length === 0) return []
+  return prisma.account.findMany({
+    where: {
+      tenantId,
+      accountRef: { in: accountRefs },
+    },
+  })
+}
+
+export async function findAccountByRef(
+  tenantId: string,
+  accountRef: string
+): Promise<AccountWithInstancesRow | null> {
+  return prisma.account.findUnique({
+    where: {
+      tenantId_accountRef: { tenantId, accountRef },
+    },
+    include: {
+      instances: {
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+  })
+}
+
+export type UpdateAccountParams = {
+  ownerUserId?: string | null
+  visibility?: string
+  label?: string
+  kind?: string
+  planId?: string | null
+  planLabel?: string | null
+  status?: string
+  renewsAt?: bigint | null
+  renew?: string | null
+  notes?: string | null
+  now: bigint
+}
+
+export async function updateAccountByRef(
+  tenantId: string,
+  accountRef: string,
+  params: UpdateAccountParams
+): Promise<AccountRow | null> {
+  const existing = await prisma.account.findUnique({
+    where: { tenantId_accountRef: { tenantId, accountRef } },
+    select: { id: true },
+  })
+  if (!existing) return null
+  return prisma.account.update({
+    where: { id: existing.id },
+    data: {
+      ...(params.ownerUserId !== undefined
+        ? { ownerUserId: params.ownerUserId }
+        : {}),
+      ...(params.visibility !== undefined
+        ? { visibility: params.visibility }
+        : {}),
+      ...(params.label !== undefined ? { label: params.label } : {}),
+      ...(params.kind !== undefined ? { kind: params.kind } : {}),
+      ...(params.planId !== undefined ? { planId: params.planId } : {}),
+      ...(params.planLabel !== undefined
+        ? { planLabel: params.planLabel }
+        : {}),
+      ...(params.status !== undefined ? { status: params.status } : {}),
+      ...(params.renewsAt !== undefined ? { renewsAt: params.renewsAt } : {}),
+      ...(params.renew !== undefined ? { renew: params.renew } : {}),
+      ...(params.notes !== undefined ? { notes: params.notes } : {}),
+      updatedAt: params.now,
+    },
+  })
+}
+
+export type UpsertAccountInstanceParams = {
+  id: string
+  tenantId: string
+  accountRef: string
+  machineId: string
+  harnessKey: string
+  configLocation: string
+  t3InstanceId?: string | null
+  lastSeenAt?: bigint | null
+  now: bigint
+}
+
+export type UpsertAccountInstanceResult =
+  | { kind: 'ok'; instance: AccountInstanceRow; accountRef: string }
+  | { kind: 'account-not-found' }
+  | { kind: 'machine-not-found' }
+
+export async function upsertAccountInstance(
+  params: UpsertAccountInstanceParams
+): Promise<UpsertAccountInstanceResult> {
+  const account = await prisma.account.findUnique({
+    where: {
+      tenantId_accountRef: {
+        tenantId: params.tenantId,
+        accountRef: params.accountRef,
+      },
+    },
+    select: { id: true, accountRef: true },
+  })
+  if (!account) return { kind: 'account-not-found' }
+
+  const machine = await prisma.machine.findUnique({
+    where: { tenantId_id: { tenantId: params.tenantId, id: params.machineId } },
+    select: { id: true },
+  })
+  if (!machine) return { kind: 'machine-not-found' }
+
+  const instance = await prisma.accountInstance.upsert({
+    where: {
+      tenantId_machineId_harnessKey_configLocation: {
+        tenantId: params.tenantId,
+        machineId: params.machineId,
+        harnessKey: params.harnessKey,
+        configLocation: params.configLocation,
+      },
+    },
+    create: {
+      id: params.id,
+      tenantId: params.tenantId,
+      accountId: account.id,
+      machineId: params.machineId,
+      harnessKey: params.harnessKey,
+      configLocation: params.configLocation,
+      t3InstanceId: params.t3InstanceId ?? null,
+      lastSeenAt: params.lastSeenAt ?? params.now,
+      createdAt: params.now,
+      updatedAt: params.now,
+    },
+    update: {
+      accountId: account.id,
+      ...(params.t3InstanceId !== undefined
+        ? { t3InstanceId: params.t3InstanceId }
+        : {}),
+      lastSeenAt: params.lastSeenAt ?? params.now,
+      updatedAt: params.now,
+    },
+  })
+
+  return { kind: 'ok', instance, accountRef: account.accountRef }
+}

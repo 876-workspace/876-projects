@@ -19,7 +19,7 @@ export const ROUTE_HEALTH_DETAIL_MAX_CHARS = 300
 
 export interface RouteHealthScope {
   harnessKey: string
-  account?: string | null
+  accountRef?: string | null
   model?: string | null
   /** The quota bucket a suspension covers; every model in it is suspended together. */
   bucket?: string | null
@@ -35,15 +35,15 @@ export function buildRouteHealthScopeKey(scope: RouteHealthScope): string {
   if (!harness || harness.includes('|')) {
     throw new Error('Route health scope requires a valid harnessKey.')
   }
-  const account = normalizeScopePart(scope.account)
+  const accountRef = normalizeScopePart(scope.accountRef)
   const model = normalizeScopePart(scope.model)
   const bucket = normalizeScopePart(scope.bucket)
-  if (account.includes('|') || model.includes('|') || bucket.includes('|')) {
+  if (accountRef.includes('|') || model.includes('|') || bucket.includes('|')) {
     throw new Error('Route health scope parts must not contain "|".')
   }
   return bucket === '*'
-    ? `${harness}|${account}|${model}`
-    : `${harness}|${account}|${model}|${bucket}`
+    ? `${harness}|${accountRef}|${model}`
+    : `${harness}|${accountRef}|${model}|${bucket}`
 }
 
 export function sanitizeRouteHealthDetail(
@@ -58,7 +58,7 @@ export const agentRouteHealthSchema = z.object({
   tenantId: z.string().optional(),
   scopeKey: z.string(),
   harnessKey: z.string(),
-  account: z.string().nullable(),
+  accountRef: z.string().nullable(),
   model: z.string().nullable(),
   bucket: z.string().nullable(),
   status: routeHealthStatusSchema,
@@ -85,7 +85,14 @@ export const upsertRouteHealthInputSchema = z
       .min(1)
       .max(100)
       .refine((v) => !v.includes('|'), 'harnessKey must not contain "|".'),
-    account: z.string().trim().min(1).max(100).nullable().optional(),
+    accountRef: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .refine((v) => !v.includes('|'), 'accountRef must not contain "|".')
+      .nullable()
+      .optional(),
     model: z.string().trim().min(1).max(200).nullable().optional(),
     bucket: z.string().trim().min(1).max(100).nullable().optional(),
     status: routeHealthStatusSchema,

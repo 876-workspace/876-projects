@@ -21,7 +21,7 @@ describe('quota buckets', () => {
   })
 
   it('suspends Opus after Sonnet on one account, while leaving Argon and other accounts free', () => {
-    const routes = [{ harnessKey: 'agy', account: 'agy2', model: null, bucket: 'claude', status: 'suspended', reason: 'quota', resetAt: 200 }] as AgentRouteHealth[]
+    const routes = [{ harnessKey: 'agy', accountRef: 'agy2', model: null, bucket: 'claude', status: 'suspended', reason: 'quota', resetAt: 200 }] as AgentRouteHealth[]
     expect(isRouteSuspended('agy', 'agy2', 'claude-opus-5-5', routes, 100).suspended).toBe(true)
     expect(isRouteSuspended('agy', 'agy3', 'claude-opus-5-5', routes, 100).suspended).toBe(false)
     expect(isRouteSuspended('agy', 'agy2', 'gemini-4-argon-high', routes, 100).suspended).toBe(false)
@@ -29,7 +29,7 @@ describe('quota buckets', () => {
   })
 
   it('scopes auth to the entire account with no reset', () => {
-    const routes = [{ harnessKey: 'agy', account: 'agy2', model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null }] as AgentRouteHealth[]
+    const routes = [{ harnessKey: 'agy', accountRef: 'agy2', model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null }] as AgentRouteHealth[]
     expect(isRouteSuspended('agy', 'agy2', 'gemini-4-argon-high', routes, 100).suspended).toBe(true)
     expect(isRouteSuspended('agy', 'agy3', 'gemini-4-argon-high', routes, 100).suspended).toBe(false)
   })

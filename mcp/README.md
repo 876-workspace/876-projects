@@ -10,7 +10,7 @@ Decisions (`decisions_create`, `decisions_update`), Runs (`runs_create`,
 `runs_update`, `run_steps_create`, `run_steps_update`), Briefs (`briefs_create`,
 `briefs_update`, `briefs_get`, `briefs_list`, `brief_context`), delegation
 (`delegate`, `delegation_status`, `delegation_wait`, `delegation_cancel`),
-Route Health (`route_health_list`), Runtime Capabilities (`runtime_capabilities_get`),
+Fleet Status (`fleet_status`), Runtime Capabilities (`runtime_capabilities_get`),
 Execution Reports (`execution_report_submit`, `execution_report_get`,
 `execution_reports_list`), verification (`verification_create`), and Progressive Docs
 (`docs_check`, `docs_write`, `docs_init`). The `worker` profile provides a focused 21-tool surface for

@@ -9,26 +9,34 @@ import {
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 
-const { repository, shared, delivery, routeHealth, locksRepo } = vi.hoisted(() => ({
-  repository: {
-    enrollMachine: vi.fn(),
-    listMachines: vi.fn(),
-    listLimitSnapshots: vi.fn(),
-    findMachineCredential: vi.fn(),
-    recordMachineHeartbeat: vi.fn(),
-    listActiveBindings: vi.fn(),
-    listAcceptedT3Bindings: vi.fn(),
-    listExecutionsByIds: vi.fn(),
-    setMachineDraining: vi.fn(),
-    revokeMachine: vi.fn(),
-    takePendingCommands: vi.fn(),
-  },
-  shared: { resolveEnabledTenant: vi.fn() },
-  delivery: { listRepositories: vi.fn() },
-  routeHealth: { listRouteHealth: vi.fn() },
-  locksRepo: { list: vi.fn() },
-}))
+const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
+  vi.hoisted(() => ({
+    repository: {
+      enrollMachine: vi.fn(),
+      listMachines: vi.fn(),
+      listLimitSnapshots: vi.fn(),
+      findMachineCredential: vi.fn(),
+      recordMachineHeartbeat: vi.fn(),
+      listActiveBindings: vi.fn(),
+      listAcceptedT3Bindings: vi.fn(),
+      listExecutionsByIds: vi.fn(),
+      setMachineDraining: vi.fn(),
+      revokeMachine: vi.fn(),
+      takePendingCommands: vi.fn(),
+    },
+    accountsRepo: {
+      listAccounts: vi.fn(),
+    },
+    shared: {
+      resolveEnabledTenant: vi.fn(),
+      ensureTenantAccountRefSalt: vi.fn(),
+    },
+    delivery: { listRepositories: vi.fn() },
+    routeHealth: { listRouteHealth: vi.fn() },
+    locksRepo: { list: vi.fn() },
+  }))
 vi.mock('../delivery.machine-repository.js', () => repository)
+vi.mock('../delivery.accounts-repository.js', () => accountsRepo)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.repository.js', () => delivery)
 vi.mock('../delivery.route-health-service.js', () => routeHealth)
@@ -92,9 +100,11 @@ beforeEach(() => {
     data: { id: 'tenant' },
     error: null,
   })
+  shared.ensureTenantAccountRefSalt.mockResolvedValue('salt_tenant_1')
   repository.enrollMachine.mockResolvedValue('enrolled')
   repository.listMachines.mockResolvedValue([row])
   repository.listLimitSnapshots.mockResolvedValue([])
+  accountsRepo.listAccounts.mockResolvedValue([])
   repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listActiveBindings.mockResolvedValue([])
@@ -136,10 +146,12 @@ describe('delivery.machine enrollment and fleet routes', () => {
       ).status
     ).toBe(403)
   })
-  it('hashes a per-machine credential; returns the secret only at enrollment', async () => {
+  it('hashes a per-machine credential; returns the secret and tenant salt only at enrollment', async () => {
     const result = await enrollMachine('org_1', enrollment, null)
     expect(result.error).toBeNull()
     const secret = result.data!.credential
+    expect(result.data!.accountRefSalt).toBe('salt_tenant_1')
+    expect(shared.ensureTenantAccountRefSalt).toHaveBeenCalledWith('tenant')
     expect(repository.enrollMachine).toHaveBeenCalledWith(
       expect.objectContaining({
         tenantId: 'tenant',
@@ -457,7 +469,8 @@ describe('delivery.machine enrollment and fleet routes', () => {
     ])
     expect(agents[0]).toMatchObject({
       harness: 'claude',
-      account: '~/.claude-account2',
+      accountRef: '~/.claude-account2',
+      accountLabel: null,
       model: 'claude-sonnet-5-5',
       runId: 'run_1',
       linked: true,
@@ -684,5 +697,274 @@ describe('delivery.machine enrollment and fleet routes', () => {
         },
       ],
     })
+  })
+
+  it('builds fleet accounts with tightest window, machines, suspended models, staleness, and instance label lookup', async () => {
+    const now = 4000
+    accountsRepo.listAccounts.mockResolvedValueOnce([
+      {
+        id: 'acct_1',
+        tenantId: 'tenant',
+        accountRef: 'ref_claude',
+        ownerUserId: null,
+        visibility: 'private',
+        providerKey: 'anthropic',
+        label: 'Claude Personal',
+        kind: 'subscription',
+        planId: null,
+        planLabel: 'Max',
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1n,
+        updatedAt: 1n,
+        instances: [
+          {
+            id: 'acinst_1',
+            tenantId: 'tenant',
+            accountId: 'acct_1',
+            machineId: 'machine',
+            harnessKey: 'claude',
+            configLocation: '~/.claude-account2',
+            t3InstanceId: null,
+            lastSeenAt: 3900n,
+            createdAt: 1n,
+            updatedAt: 1n,
+          },
+          {
+            id: 'acinst_2',
+            tenantId: 'tenant',
+            accountId: 'acct_1',
+            machineId: 'machine-2',
+            harnessKey: 'claude',
+            configLocation: '/home/ci/.claude',
+            t3InstanceId: null,
+            lastSeenAt: 3950n,
+            createdAt: 1n,
+            updatedAt: 1n,
+          },
+        ],
+      },
+      {
+        id: 'acct_api',
+        tenantId: 'tenant',
+        accountRef: 'ref_openrouter',
+        ownerUserId: null,
+        visibility: 'organization',
+        providerKey: 'openrouter',
+        label: 'OpenRouter Team Key',
+        kind: 'api',
+        planId: null,
+        planLabel: null,
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1n,
+        updatedAt: 1n,
+        instances: [],
+      },
+    ])
+    repository.listActiveBindings.mockResolvedValueOnce([
+      {
+        executionId: 'exe_1',
+        machineId: 'machine',
+        authority: 'projects',
+        harness: 'claude',
+        model: 'claude-sonnet-4-6',
+        account: '~/.claude-account2',
+        pid: 120,
+        runtimeStatus: 'running',
+        execution: { runId: 'run_1', startedAt: 3500n, createdAt: 3500n },
+      },
+    ])
+    repository.listLimitSnapshots.mockResolvedValueOnce([
+      {
+        id: 'snap_1',
+        tenantId: 'tenant',
+        observedOnMachineId: 'machine',
+        harnessKey: 'claude',
+        accountRef: 'ref_claude',
+        bucket: 'claude',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: 'five_hour',
+        scopeModel: null,
+        unit: 'percent',
+        used: 85,
+        limit: 100,
+        usedPercent: 85,
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: 4600n,
+        observedAt: 2100n, // 1900s ago (> 1800s -> stale)
+      },
+      {
+        id: 'snap_2',
+        tenantId: 'tenant',
+        observedOnMachineId: 'machine-2',
+        harnessKey: 'claude',
+        accountRef: 'ref_claude',
+        bucket: 'claude',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: 30,
+        limit: 100,
+        usedPercent: 30,
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: 90000n,
+        observedAt: 2000n,
+      },
+    ])
+    routeHealth.listRouteHealth.mockResolvedValueOnce({
+      data: [
+        {
+          id: 'arth_1',
+          scopeKey: 'claude|ref_claude|claude-opus-4-6|claude',
+          harnessKey: 'claude',
+          accountRef: 'ref_claude',
+          model: 'claude-opus-4-6',
+          bucket: 'claude',
+          status: 'suspended',
+          reason: 'quota',
+          resetAt: 4900,
+          detail: null,
+          observedAt: 3800,
+          observedByExecutionId: null,
+          createdAt: 3800,
+          updatedAt: 3800,
+        },
+      ],
+      error: null,
+    })
+
+    const fleet = await fleetStatus('org_1', undefined, now)
+    expect(fleet.error).toBeNull()
+    expect(fleet.data?.machines[0]?.agents[0]).toMatchObject({
+      accountRef: 'ref_claude',
+      accountLabel: 'Claude Personal',
+    })
+    expect(fleet.data?.accounts).toEqual([
+      expect.objectContaining({
+        accountRef: 'ref_claude',
+        label: 'Claude Personal',
+        providerKey: 'anthropic',
+        kind: 'subscription',
+        status: 'suspended',
+        machines: ['machine', 'machine-2'],
+        suspendedModels: ['claude-opus-4-6'],
+        stale: true,
+        nextAvailableAt: 4900,
+        tightestWindow: expect.objectContaining({
+          bucket: 'claude',
+          windowKind: 'five_hour',
+          usedPercent: 85,
+          resetsIn: 600,
+        }),
+      }),
+      expect.objectContaining({
+        accountRef: 'ref_openrouter',
+        label: 'OpenRouter Team Key',
+        kind: 'api',
+        status: 'active',
+        machines: [],
+        suspendedModels: [],
+        stale: false,
+        nextAvailableAt: null,
+        tightestWindow: null,
+        windows: [],
+      }),
+    ])
+  })
+
+  it('computes nextAvailableAt as max within a bucket and min across independent buckets', async () => {
+    const now = 4000
+    repository.listLimitSnapshots.mockResolvedValueOnce([
+      {
+        id: 'snap_a',
+        tenantId: 'tenant',
+        observedOnMachineId: 'machine',
+        harnessKey: 'agy',
+        accountRef: 'ref_agy',
+        bucket: 'claude',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: 'five_hour',
+        scopeModel: null,
+        unit: 'percent',
+        used: 100,
+        limit: 100,
+        usedPercent: 100,
+        state: 'exhausted',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: 4500n,
+        observedAt: 3950n,
+      },
+      {
+        id: 'snap_b',
+        tenantId: 'tenant',
+        observedOnMachineId: 'machine',
+        harnessKey: 'agy',
+        accountRef: 'ref_agy',
+        bucket: 'claude',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: 'weekly',
+        scopeModel: null,
+        unit: 'percent',
+        used: 100,
+        limit: 100,
+        usedPercent: 100,
+        state: 'exhausted',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: 9000n,
+        observedAt: 3950n,
+      },
+      {
+        id: 'snap_c',
+        tenantId: 'tenant',
+        observedOnMachineId: 'machine',
+        harnessKey: 'agy',
+        accountRef: 'ref_agy',
+        bucket: 'gemini',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: 'gemini_5h',
+        scopeModel: null,
+        unit: 'percent',
+        used: 100,
+        limit: 100,
+        usedPercent: 100,
+        state: 'exhausted',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: 6000n,
+        observedAt: 3950n,
+      },
+    ])
+
+    const fleet = await fleetStatus('org_1', undefined, now)
+    expect(fleet.error).toBeNull()
+    expect(fleet.data?.accounts).toEqual([
+      expect.objectContaining({
+        accountRef: 'ref_agy',
+        status: 'exhausted',
+        nextAvailableAt: 6000,
+      }),
+    ])
   })
 })

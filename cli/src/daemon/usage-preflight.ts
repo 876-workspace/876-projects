@@ -11,10 +11,13 @@ import {
   suspectBucketPairs,
   type BucketMap,
 } from './buckets.js'
+import { resolveProfileAccount } from './accounts.js'
+import { type T3UsageWindowSource } from './usage-readers.js'
 import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
 import {
   bucketStatus,
   mergeRows,
+  normalizeLedgerRow,
   type BucketStatus,
   type LedgerRow,
   UsageLedger,
@@ -31,7 +34,11 @@ import {
   localProbeLock,
 } from './usage-probe.js'
 
-export type UsageCandidate = { name: string; profile: LaunchProfileEntry }
+export type UsageCandidate = {
+  name: string
+  profile: LaunchProfileEntry
+  accountRef?: string
+}
 
 /** The ledger's label for a profile's account: its `account`, else the harness itself. */
 export const usageAccountLabel = (profile: LaunchProfileEntry): string =>
@@ -50,6 +57,9 @@ export type UsageStepDeps = {
   log?: (message: string) => void
   onTokens?: (tokens: ProbeTokens) => void | Promise<void>
   recoverAuth?: (candidate: UsageCandidate, route: AgentRouteHealth) => Promise<boolean>
+  machineId?: string
+  t3Source?: T3UsageWindowSource
+  fetch?: typeof fetch
   /** Tests replace the reader and the probe. */
   reader?: typeof readHarnessUsage
   probe?: typeof probeBucket
@@ -173,10 +183,13 @@ async function evaluate(
 ): Promise<Verdict> {
   const { profile } = candidate
   const account = usageAccountLabel(profile)
+  const accountRef =
+    candidate.accountRef ??
+    (await resolveProfileAccount(deps.host, profile)).accountRef
   const bucket = buckets.bucketOf(profile.harness, profile.model)
   const scope = {
     harnessKey: profile.harness,
-    account,
+    accountRef,
     bucket,
     model: profile.model,
   }
@@ -197,18 +210,35 @@ async function evaluate(
     ...extra,
   })
   const auth = async (evidence: string) => {
-    const scopeKey = buildRouteHealthScopeKey({ harnessKey: profile.harness, account, model: null, bucket: null })
-    await deps.ledger.recordRoute({ id: `local:${scopeKey}`, scopeKey, harnessKey: profile.harness,
-      account, model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null,
-      detail: evidence, observedAt: deps.now, observedByExecutionId: null,
-      createdAt: deps.now, updatedAt: deps.now })
+    const scopeKey = buildRouteHealthScopeKey({
+      harnessKey: profile.harness,
+      accountRef,
+      model: null,
+      bucket: null,
+    })
+    await deps.ledger.recordRoute({
+      id: `local:${scopeKey}`,
+      scopeKey,
+      harnessKey: profile.harness,
+      accountRef,
+      model: null,
+      bucket: null,
+      status: 'suspended',
+      reason: 'auth',
+      resetAt: null,
+      detail: evidence,
+      observedAt: deps.now,
+      observedByExecutionId: null,
+      createdAt: deps.now,
+      updatedAt: deps.now,
+    })
     return verdict('auth', null)
   }
 
   let status = bucketStatus(rows, scope, deps.now)
   const suspension = isRouteSuspended(
     profile.harness,
-    account,
+    accountRef,
     profile.model,
     deps.suspendedRoutes ?? [],
     deps.now,
@@ -229,14 +259,29 @@ async function evaluate(
   // An exhausted bucket is never read or probed again before its reset.
   if (status.state === 'exhausted') return verdict('exhausted', status)
   if (status.settled) return verdict('go', status)
-  // The runtime of a T3 profile owns its own readings; nothing local can ask.
-  if (profile.runtime === 't3') return verdict('unverified', status)
+  // The runtime of a T3 profile owns its own readings; nothing local can ask
+  // unless a T3 usage window source is provided.
+  if (profile.runtime === 't3' && !deps.t3Source) {
+    return verdict('unverified', status)
+  }
 
+  const resolvedInfo =
+    candidate.accountRef && !(profile.runtime === 't3' && deps.t3Source)
+      ? null
+      : await resolveProfileAccount(deps.host, profile)
   const subject: UsageSubject = {
     harness: profile.harness,
+    accountRef,
     account,
     model: profile.model,
     env: profile.env ?? {},
+    ...(resolvedInfo?.instance?.apiKeyEnv
+      ? { apiKeyEnv: resolvedInfo.instance.apiKeyEnv }
+      : {}),
+    ...(resolvedInfo?.instance?.t3InstanceId
+      ? { t3InstanceId: resolvedInfo.instance.t3InstanceId }
+      : {}),
+    ...(resolvedInfo ? { confidence: resolvedInfo.confidence } : {}),
   }
   const read = deps.reader ?? readHarnessUsage
   const reading = await read(subject, {
@@ -244,6 +289,9 @@ async function evaluate(
     run: deps.run,
     buckets,
     now: deps.now,
+    machineId: deps.machineId,
+    t3Source: deps.t3Source,
+    fetch: deps.fetch,
   }).catch(() => null)
   if (reading && !Array.isArray(reading)) return auth(reading.auth)
   if (reading) {
@@ -311,28 +359,94 @@ export async function runUsageStep(
       deps.log?.(`bucket-map-suspect: ${scope} ${a} and ${b} reset within 2 s of each other`)
   }
 
+  const resolvedRefs = new Map<LaunchProfileEntry, string>()
+  const refOf = (profile: LaunchProfileEntry, explicit?: string) =>
+    explicit ?? resolvedRefs.get(profile) ?? usageAccountLabel(profile)
+  for (const candidate of input.candidates) {
+    if (candidate.accountRef) {
+      resolvedRefs.set(candidate.profile, candidate.accountRef)
+    } else if (!resolvedRefs.has(candidate.profile)) {
+      resolvedRefs.set(
+        candidate.profile,
+        (await resolveProfileAccount(deps.host, candidate.profile)).accountRef
+      )
+    }
+  }
+  for (const profile of Object.values(input.profiles ?? {})) {
+    if (!resolvedRefs.has(profile)) {
+      resolvedRefs.set(
+        profile,
+        (await resolveProfileAccount(deps.host, profile)).accountRef
+      )
+    }
+  }
+
   const refused: Verdict[] = []
   const known = input.candidates.find((candidate) => {
     const profile = candidate.profile
-    const status = bucketStatus(rows, { harnessKey: profile.harness, account: usageAccountLabel(profile),
-      bucket: buckets.bucketOf(profile.harness, profile.model), model: profile.model }, deps.now)
-    return status.settled && status.state !== 'exhausted' && !isRouteSuspended(profile.harness,
-      usageAccountLabel(profile), profile.model, deps.suspendedRoutes, deps.now, buckets).suspended
+    const accountRef = refOf(profile, candidate.accountRef)
+    const status = bucketStatus(
+      rows,
+      {
+        harnessKey: profile.harness,
+        accountRef,
+        bucket: buckets.bucketOf(profile.harness, profile.model),
+        model: profile.model,
+      },
+      deps.now
+    )
+    return (
+      status.settled &&
+      status.state !== 'exhausted' &&
+      !isRouteSuspended(
+        profile.harness,
+        accountRef,
+        profile.model,
+        deps.suspendedRoutes,
+        deps.now,
+        buckets
+      ).suspended
+    )
   })
   for (const candidate of input.candidates) {
     deps = { ...deps, now: initialNow + Math.floor((Date.now() - startedAt) / 1000) }
+    const accountRef = refOf(candidate.profile, candidate.accountRef)
     if (known && candidate !== known) {
       const profile = candidate.profile
-      const status = bucketStatus(rows, { harnessKey: profile.harness, account: usageAccountLabel(profile),
-        bucket: buckets.bucketOf(profile.harness, profile.model), model: profile.model }, deps.now)
-      if (status.state !== 'exhausted' && !isRouteSuspended(profile.harness, usageAccountLabel(profile), profile.model, deps.suspendedRoutes, deps.now, buckets).suspended) continue
+      const status = bucketStatus(
+        rows,
+        {
+          harnessKey: profile.harness,
+          accountRef,
+          bucket: buckets.bucketOf(profile.harness, profile.model),
+          model: profile.model,
+        },
+        deps.now
+      )
+      if (
+        status.state !== 'exhausted' &&
+        !isRouteSuspended(
+          profile.harness,
+          accountRef,
+          profile.model,
+          deps.suspendedRoutes,
+          deps.now,
+          buckets
+        ).suspended
+      )
+        continue
     }
-    const verdict = await evaluate(candidate, deps, buckets, rows)
+    const resolvedCandidate: UsageCandidate = { ...candidate, accountRef }
+    const verdict = await evaluate(resolvedCandidate, deps, buckets, rows)
     if (verdict.outcome === 'go' || verdict.outcome === 'unverified')
       return {
         ok: true,
-        chosen: candidate,
-        chose: refused.length ? chooseLine(candidate, refused) : candidate !== input.candidates[0] ? `chose ${usageAccountLabel(candidate.profile)} (recent quota reading)` : null,
+        chosen: resolvedCandidate,
+        chose: refused.length
+          ? chooseLine(resolvedCandidate, refused)
+          : candidate !== input.candidates[0]
+            ? `chose ${usageAccountLabel(candidate.profile)} (recent quota reading)`
+            : null,
         unverified: verdict.outcome === 'unverified',
       }
     refused.push(verdict)
@@ -342,16 +456,22 @@ export async function runUsageStep(
   }
 
   // Accounts free now come from what the ledger already knows; nothing is probed for them.
-  const refusedAccounts = new Set(refused.map((verdict) => `${verdict.account}|${verdict.bucket}`))
+  const refusedAccounts = new Set(
+    refused.map(
+      (verdict) =>
+        `${refOf(verdict.candidate.profile, verdict.candidate.accountRef)}|${verdict.bucket}`
+    )
+  )
   const available: { account: string; model: string; info: string }[] = []
   const alternatives: string[] = []
   for (const [name, profile] of Object.entries(input.profiles ?? {})) {
     const account = usageAccountLabel(profile)
+    const accountRef = refOf(profile)
     const bucket = buckets.bucketOf(profile.harness, profile.model)
-    if (refusedAccounts.has(`${account}|${bucket}`)) continue
+    if (refusedAccounts.has(`${accountRef}|${bucket}`)) continue
     const suspended = isRouteSuspended(
       profile.harness,
-      account,
+      accountRef,
       profile.model,
       deps.suspendedRoutes ?? [],
       deps.now,
@@ -359,7 +479,7 @@ export async function runUsageStep(
     ).suspended
     const status = bucketStatus(
       rows,
-      { harnessKey: profile.harness, account, bucket, model: profile.model },
+      { harnessKey: profile.harness, accountRef, bucket, model: profile.model },
       deps.now
     )
     if (suspended || !status.settled || status.state === 'exhausted') continue
@@ -403,33 +523,77 @@ export function createUsageDependencies(input: {
   lock?: ProbeLock
   run?: RunCommand
   log?: (message: string) => void
+  t3Source?: T3UsageWindowSource
+  fetch?: typeof fetch
 }): Omit<UsageStepDeps, 'now' | 'suspendedRoutes'> {
   const { projects, organizationId, host } = input
   const run = input.run ?? spawnRunner(host)
   const ledger = new UsageLedger({
     homeDir: host.homeDir,
-    readRemote: projects && organizationId ? async () => {
-      const result = await projects.delivery.fleet.retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
-      return result.data?.accounts?.map(({ harness, account, ...row }) => ({ ...row, harnessKey: harness, accountRef: account })) ?? null
-    } : undefined,
-    writeRemote: projects && organizationId ? async (rows) => {
-      for (let i = 0; i < rows.length; i += 50) {
-        const result = await projects.delivery.usage.recordLimits(organizationId, {
-          snapshots: rows.slice(i, i + 50).map((row) => ({ ...row, observedOnMachineId: input.machineId })),
-        }, { signal: AbortSignal.timeout(5000) })
-        if (result.error) return false
-      }
-      return true
-    } : undefined,
-    writeRouteRemote: projects && organizationId ? async (route) => {
-      const result = await projects.delivery.routeHealth.upsert(organizationId, {
-        harnessKey: route.harnessKey, account: route.account, model: route.model,
-        bucket: route.bucket, status: route.status, reason: route.reason,
-        resetAt: route.resetAt, detail: route.detail, observedAt: route.observedAt,
-        observedByExecutionId: route.observedByExecutionId ?? undefined,
-      }, { signal: AbortSignal.timeout(5000) })
-      return !result.error
-    } : undefined,
+      readRemote:
+        projects && organizationId
+          ? async () => {
+              const result = await projects.delivery.fleet.retrieve(
+                organizationId,
+                { signal: AbortSignal.timeout(3000) }
+              )
+              return (
+                result.data?.accounts?.flatMap((account) =>
+                  account.windows.map(
+                    ({
+                      resetsIn: _resetsIn,
+                      observedOnMachineId: _machineId,
+                      ...window
+                    }) => normalizeLedgerRow(window)
+                  )
+                ) ?? null
+              )
+            }
+          : undefined,
+      writeRemote:
+        projects && organizationId
+          ? async (rows) => {
+              for (let i = 0; i < rows.length; i += 50) {
+                const result = await projects.delivery.usage.recordLimits(
+                  organizationId,
+                  {
+                    snapshots: rows
+                      .slice(i, i + 50)
+                      .map((row) => ({
+                        ...row,
+                        observedOnMachineId: input.machineId,
+                      })),
+                  },
+                  { signal: AbortSignal.timeout(5000) }
+                )
+                if (result.error) return false
+              }
+              return true
+            }
+          : undefined,
+      writeRouteRemote:
+        projects && organizationId
+          ? async (route) => {
+              const result = await projects.delivery.routeHealth.upsert(
+                organizationId,
+                {
+                  harnessKey: route.harnessKey,
+                  accountRef: route.accountRef,
+                  model: route.model,
+                  bucket: route.bucket,
+                  status: route.status,
+                  reason: route.reason,
+                  resetAt: route.resetAt,
+                  detail: route.detail,
+                  observedAt: route.observedAt,
+                  observedByExecutionId:
+                    route.observedByExecutionId ?? undefined,
+                },
+                { signal: AbortSignal.timeout(5000) }
+              )
+              return !result.error
+            }
+          : undefined,
   })
   const local = localProbeLock(host.homeDir)
   return {
@@ -449,6 +613,9 @@ export function createUsageDependencies(input: {
       if (result.error) return result.error.code.startsWith('network/') ? local.acquire(scope, ttl) : null
       return { fencingToken: result.data.fencingToken, release: async () => { await result.data.release() } }
     } },
+    machineId: input.machineId,
+    t3Source: input.t3Source,
+    fetch: input.fetch,
     log: input.log,
     recoverAuth: async ({ profile }, route) => {
       if (!profile.authCheck?.length) return false

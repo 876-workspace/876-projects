@@ -18,6 +18,7 @@ model Tenant {
   triageProjectId     String?              @map("triage_project_id")
   presetKey           String               @default("software-development") @map("preset_key")
   agentRoutingPolicy   Json                 @default("{}") @map("agent_routing_policy")
+  accountRefSalt      String?              @map("account_ref_salt")
   createdAt           BigInt               @map("created_at")
   updatedAt           BigInt               @map("updated_at")
 
@@ -133,6 +134,8 @@ model Tenant {
   executionUsages                 ExecutionUsage[]
   usageObservations               UsageObservation[]
   agentLimitSnapshots             AgentLimitSnapshot[]
+  accounts                        Account[]
+  accountInstances                AccountInstance[]
   deliveryEvents                  DeliveryEvent[]
   verifications                   Verification[]
   runtimeObservers                RuntimeObserverInstance[]

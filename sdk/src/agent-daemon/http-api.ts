@@ -69,6 +69,10 @@ export const DAEMON_ENDPOINTS = {
     `/delivery/runs/${encodeURIComponent(runId)}/verifications`,
   verification: (checkId: string) =>
     `/delivery/verifications/${encodeURIComponent(checkId)}`,
+  accounts: () => `/delivery/accounts`,
+  account: (accountRef: string) =>
+    `/delivery/accounts/${encodeURIComponent(accountRef)}`,
+  accountInstances: () => `/delivery/account-instances`,
 }
 
 const OFFLINE = { code: 'network/offline', message: 'Projects is unreachable.' }

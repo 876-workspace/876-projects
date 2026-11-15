@@ -44,6 +44,7 @@ const {
   repository: {
     retrieveByOrganization: vi.fn(),
     retrieveById: vi.fn(),
+    ensureAccountRefSalt: vi.fn(),
     createTenant: vi.fn(),
     ensureTriageProject: vi.fn(),
     createWithTriageProject: vi.fn(),
@@ -581,5 +582,19 @@ describe('tenants module', () => {
       },
     })
     expect(repository.retrieveByOrganization).not.toHaveBeenCalled()
+  })
+
+  it('ensureAccountRefSalt issues a cryptographic salt and persists atomically', async () => {
+    const { ensureAccountRefSalt } = await import('../tenants.service.js')
+    repository.ensureAccountRefSalt.mockImplementationOnce(
+      async (_tenantId: string, candidate: string) => candidate
+    )
+    const salt = await ensureAccountRefSalt('prjten_1')
+    expect(salt.length).toBeGreaterThanOrEqual(32)
+    expect(repository.ensureAccountRefSalt).toHaveBeenCalledWith(
+      'prjten_1',
+      salt,
+      expect.any(BigInt)
+    )
   })
 })

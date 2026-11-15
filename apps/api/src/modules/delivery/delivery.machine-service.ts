@@ -10,7 +10,6 @@ import {
   stopCandidateSchema,
   type CleanupReport,
   type EnrollMachine,
-  type FleetAccount,
   type FleetAgent,
   type FleetStatus,
   type Machine,
@@ -23,16 +22,23 @@ import {
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
+import { nowUnixSeconds } from '../../platform/timestamps.js'
 import {
   fromDbUnixSeconds,
   nowUnixSeconds,
   nullableFromDbUnixSeconds,
 } from '../../platform/timestamps.js'
-import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
+import {
+  ensureTenantAccountRefSalt,
+  resolveEnabledTenant,
+  type ServiceResult,
+} from './delivery.service.js'
+import * as accountsRepository from './delivery.accounts-repository.js'
 import * as locksRepository from './delivery.locks-repository.js'
 import { serializeOperationLock } from './delivery.locks-service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
+import { buildFleetAccounts } from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
@@ -56,11 +62,38 @@ type BindingRow = Awaited<
   ReturnType<typeof repository.listActiveBindings>
 >[number]
 
+type AccountLookupEntry = { accountRef: string; label: string }
+type AccountLookup = {
+  byRef: Map<string, AccountLookupEntry>
+  byInstance: Map<string, AccountLookupEntry>
+}
+
+const emptyAccountLookup: AccountLookup = {
+  byRef: new Map(),
+  byInstance: new Map(),
+}
+
+function resolveAgentAccount(
+  lookup: AccountLookup,
+  machineId: string,
+  harness: string | null,
+  rawAccount: string | null
+): { accountRef: string | null; accountLabel: string | null } {
+  if (!rawAccount) return { accountRef: null, accountLabel: null }
+  const match =
+    lookup.byInstance.get(`${machineId}\0${harness ?? ''}\0${rawAccount}`) ??
+    lookup.byRef.get(rawAccount)
+  return match
+    ? { accountRef: match.accountRef, accountLabel: match.label }
+    : { accountRef: rawAccount, accountLabel: null }
+}
+
 /** Managed and reported agents come from bindings; the rest from the process scan. */
 export function machineAgents(
   row: MachineRow,
   bindings: BindingRow[],
-  executions: Map<string, { runId: string; finishedAt: bigint | null }>
+  executions: Map<string, { runId: string; finishedAt: bigint | null }>,
+  accounts: AccountLookup = emptyAccountLookup
 ): FleetAgent[] {
   const mine = bindings.filter((binding) => binding.machineId === row.id)
   const bound = new Set(mine.map((binding) => binding.executionId))
@@ -68,7 +101,7 @@ export function machineAgents(
   const agents: FleetAgent[] = mine.map((binding) => ({
     provenance: binding.authority === 'projects' ? 'managed' : 'reported',
     harness: binding.harness,
-    account: binding.account,
+    ...resolveAgentAccount(accounts, row.id, binding.harness, binding.account),
     model: binding.model,
     runId: binding.execution.runId,
     executionId: binding.executionId,
@@ -101,7 +134,7 @@ export function machineAgents(
     agents.push({
       provenance: 'observed',
       harness: process.harness,
-      account: process.account,
+      ...resolveAgentAccount(accounts, row.id, process.harness, process.account),
       model: null,
       runId: execution?.runId ?? null,
       executionId: execution ? process.executionId : null,
@@ -211,7 +244,11 @@ export async function enrollMachine(
             : 'Existing machine credential is missing, invalid or revoked.',
       }),
     }
-  return { data: { machineId: enrollment.machineId, credential }, error: null }
+  const accountRefSalt = await ensureTenantAccountRefSalt(tenant.data.id)
+  return {
+    data: { machineId: enrollment.machineId, credential, accountRefSalt },
+    error: null,
+  }
 }
 
 export async function machineHeartbeat(
@@ -326,12 +363,13 @@ export async function fleetStatus(
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const [rows, routes, bindings, limits, locks] = await Promise.all([
+  const [rows, routes, bindings, limits, locks, accounts] = await Promise.all([
     repository.listMachines(tenant.data.id),
     listRouteHealth(organizationId, { active: true }, now),
     repository.listActiveBindings(tenant.data.id),
     repository.listLimitSnapshots(tenant.data.id),
     locksRepository.list(tenant.data.id),
+    accountsRepository.listAccounts(tenant.data.id),
   ])
   if (routes.error) return routes
   const selected = machine ? selectMatchingMachines(rows, machine) : rows
@@ -365,6 +403,23 @@ export async function fleetStatus(
       : []
     ).map((execution) => [execution.id, execution])
   )
+  const accountLookup: AccountLookup = {
+    byRef: new Map(),
+    byInstance: new Map(),
+  }
+  for (const account of accounts) {
+    const entry = { accountRef: account.accountRef, label: account.label }
+    accountLookup.byRef.set(account.accountRef, entry)
+    for (const instance of account.instances) {
+      accountLookup.byInstance.set(
+        `${instance.machineId}\0${instance.harnessKey}\0${instance.configLocation}`,
+        entry
+      )
+    }
+  }
+  const suspendedRoutes = routes.data.filter(
+    (route) => route.status === 'suspended'
+  )
   return {
     data: {
       object: 'fleet',
@@ -374,26 +429,17 @@ export async function fleetStatus(
           row,
           now,
           !!machine,
-          machineAgents(row, bindings, executions),
+          machineAgents(row, bindings, executions, accountLookup),
           locksByMachine.get(row.id) ?? []
         )
       ),
-      suspendedRoutes: routes.data.filter(
-        (route) => route.status === 'suspended'
-      ),
-      accounts: limits.map((limit) => ({
-        harness: limit.harnessKey,
-        account: limit.accountRef,
-        bucket: limit.bucket,
-        windowKind: limit.windowKind,
-        windowMinutes: limit.windowMinutes,
-        scopeModel: limit.scopeModel,
-        state: limit.state as FleetAccount['state'],
-        provenance: limit.provenance as FleetAccount['provenance'],
-        usedPercent: limit.usedPercent,
-        resetsAt: nullableFromDbUnixSeconds(limit.resetsAt),
-        observedAt: fromDbUnixSeconds(limit.observedAt),
-      })),
+      suspendedRoutes,
+      accounts: buildFleetAccounts({
+        accounts,
+        snapshots: limits,
+        suspendedRoutes,
+        now,
+      }),
     },
     error: null,
   }

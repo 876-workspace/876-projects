@@ -2,6 +2,7 @@ export * from './client.js'
 export * from './protocol.js'
 export * from './format.js'
 export * from './http-api.js'
+export * from './account-ref.js'
 export type { AcquireOperationLock, OperationLockLease, OperationLock } from '../types/operation-locks.js'
 export {
   REMOTE_HEAVY_SCRIPTS,

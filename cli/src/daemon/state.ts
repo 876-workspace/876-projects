@@ -52,6 +52,7 @@ export type Entry = {
     account: string | null
     /** The account label the usage ledger keys this launch's quota under. */
     usageAccount?: string | null
+    accountRef?: string | null
     /** Absolute path of the report file the worker writes, if the launch named one. */
     reportPath: string | null
     /** The worker prompt asked the harness to create a goal. */

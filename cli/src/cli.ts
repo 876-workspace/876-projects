@@ -335,7 +335,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|delegate|run|usage|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -346,6 +346,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 profiles <list|add|remove|check>')
+  out.log('       eight76 accounts <list|add|map|detect|set-window>')
   out.log(
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
@@ -946,6 +947,14 @@ export async function runCli(
       )
     }
     return usage(out)
+  }
+  if (group === 'accounts') {
+    const { commandAccounts } = await import('./daemon/accounts-command.js')
+    return commandAccounts(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
+    )
   }
   if (group === 'usage') {
     const { commandUsage } = await import('./daemon/usage-command.js')

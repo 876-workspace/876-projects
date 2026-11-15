@@ -1660,6 +1660,10 @@ export const PROJECTS_ERRORS = {
     message: 'Not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/account-not-found': {
+    message: 'Account not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
 } as const satisfies Record<
   string,
   { message: string; httpStatus: HttpStatusCode }

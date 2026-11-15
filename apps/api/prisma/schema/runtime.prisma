@@ -26,7 +26,8 @@ model Machine {
   tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments     MachineEnrollment[]
   runtimeBindings ExecutionRuntimeBinding[]
-  limitSnapshots  AgentLimitSnapshot[]
+  limitSnapshots   AgentLimitSnapshot[]
+  accountInstances AccountInstance[]
   sessionBindings RuntimeSessionBinding[]
   commands        MachineCommand[]
 

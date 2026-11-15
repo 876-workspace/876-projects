@@ -16,6 +16,7 @@ import {
 import { createLaunchProjectsClient } from '../projects.js'
 import { createTranscriptAttacher } from './taps/attach.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
+import { syncAccountsToApi } from './accounts.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
 import { ProcessObserver } from './observer.js'
@@ -290,6 +291,22 @@ export async function runDaemon(
           }
         }
         if (queued) void outbox.flush()
+      },
+      onEnrolled: async (enrolled) => {
+        const client = api()
+        if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+        await syncAccountsToApi({
+          homeDir: options.homeDir,
+          machineId: enrolled.machineId,
+          salt: enrolled.accountRefSalt,
+          now: Math.floor(Date.now() / 1000),
+          upsertAccount: (input) => client.upsertAccount!(input),
+          upsertInstance: (input) => client.upsertAccountInstance!(input),
+        }).catch((err) => {
+          void log(
+            `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
+          )
+        })
       },
     }
   )

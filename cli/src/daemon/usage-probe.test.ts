@@ -18,7 +18,7 @@ describe('usage readers and budgeted probes', () => {
       ledger: new UsageLedger({ homeDir: home }), budget: new ProbeBudget(join(home, 'budget.json')),
       lock: localProbeLock(home), now: () => 1000, onTokens: vi.fn(),
     }
-    subject = { harness: 'agy', account: 'agy2', model: 'claude-opus-5-5', env: { HOME: '/synthetic/account' } }
+    subject = { harness: 'agy', accountRef: 'agy2', model: 'claude-opus-5-5', env: { HOME: '/synthetic/account' } }
   })
   afterEach(async () => { await rm(home, { recursive: true, force: true }) })
 
@@ -105,5 +105,24 @@ describe('usage readers and budgeted probes', () => {
     const rows = await readHarnessUsage(subject, { ...deps, now: 1000 })
     expect(rows).toEqual([expect.objectContaining({ accountRef: 'agy2', bucket: 'claude', windowKind: 'weekly', usedPercent: 100, state: 'exhausted', provenance: 'reported' })])
     expect(deps.onTokens).not.toHaveBeenCalled()
+  })
+
+  it('reads openrouter key/credits windows when apiKeyEnv is configured and never spends a probe', async () => {
+    const fetchMock = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url)
+      if (target.endsWith('/key')) {
+        return new Response(JSON.stringify({ data: { limit: 100, limit_remaining: 25, usage: 75, limit_reset: 'monthly' } }), { status: 200 })
+      }
+      return new Response(JSON.stringify({ data: { total_credits: 50, total_usage: 12.5 } }), { status: 200 })
+    })
+    const rows = await readHarnessUsage(
+      { harness: 'openrouter', accountRef: 'or-ref-1', model: 'anthropic/claude-sonnet-4', apiKeyEnv: 'SYNTH_OR_KEY', env: { SYNTH_OR_KEY: 'sk-or-synthetic-unused-0000' } },
+      { ...deps, now: 1000, machineId: 'm_1', fetch: fetchMock as typeof fetch }
+    )
+    expect(rows).toEqual([
+      expect.objectContaining({ harnessKey: 'openrouter', accountRef: 'or-ref-1', windowKind: 'monthly', unit: 'usd', used: 75, limit: 100, usedPercent: 75, provenance: 'reader' }),
+      expect.objectContaining({ harnessKey: 'openrouter', accountRef: 'or-ref-1', windowKind: 'credits', unit: 'usd', used: 12.5, limit: 50, usedPercent: 25, provenance: 'reader' }),
+    ])
+    expect(deps.run).not.toHaveBeenCalled()
   })
 })

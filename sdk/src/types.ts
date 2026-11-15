@@ -1,9 +1,17 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
+export * from './accounts.js'
 export * from './route-health.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
-import { limitProvenanceSchema, limitStateSchema } from './usage-ledger.js'
+export * from './usage-ledger.js'
+import { accountKindSchema, accountStatusSchema } from './accounts.js'
+import {
+  limitConfidenceSchema,
+  limitProvenanceSchema,
+  limitStateSchema,
+  usageLimitReadingSchema,
+} from './usage-ledger.js'
 import {
   briefPhaseContextSchema,
   briefScopeOverlapSchema,
@@ -6140,9 +6148,8 @@ export const recordUsageResultSchema = z.object({
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
 
 /**
- * One account, bucket and window. `windowKind` and `bucket` are open strings,
- * so a provider's new window is stored, not rejected; `accountRef` is the
- * instance label until accounts are modelled.
+ * One account, bucket, and window reading. `windowKind`, `scope`, and `bucket` are
+ * open strings so provider-specific windows can be recorded without schema lock-in.
  */
 export const limitSnapshotInputSchema = z.strictObject({
   observedOnMachineId: z.string().min(1).max(200),
@@ -6151,19 +6158,25 @@ export const limitSnapshotInputSchema = z.strictObject({
   bucket: z.string().min(1).max(100),
   windowKind: z.string().min(1).max(60),
   windowMinutes: z.number().int().positive().nullable(),
+  scope: z.string().min(1).max(60).default('account'),
+  rawId: z.string().max(200).nullable().default(null),
   scopeModel: z.string().max(200).nullable(),
+  unit: z.string().max(60).nullable().default(null),
+  used: z.number().finite().nullable().default(null),
+  limit: z.number().finite().nullable().default(null),
+  usedPercent: z.number().min(0).max(100).nullable(),
   state: limitStateSchema,
   provenance: limitProvenanceSchema,
-  usedPercent: z.number().min(0).max(100).nullable(),
+  confidence: limitConfidenceSchema.default('medium'),
   resetsAt: z.number().int().nullable(),
   observedAt: z.number().int(),
 })
-export type LimitSnapshotInput = z.infer<typeof limitSnapshotInputSchema>
+export type LimitSnapshotInput = z.input<typeof limitSnapshotInputSchema>
 
 export const recordLimitSnapshotsInputSchema = z.strictObject({
   snapshots: z.array(limitSnapshotInputSchema).max(50),
 })
-export type RecordLimitSnapshotsInput = z.infer<
+export type RecordLimitSnapshotsInput = z.input<
   typeof recordLimitSnapshotsInputSchema
 >
 
@@ -6236,18 +6249,16 @@ export const usageSummaryGroupSchema = z.object({
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
-export const usageLimitReadingSchema = z.object({
-  harnessKey: z.string(),
-  bucket: z.string(),
-  windowKind: z.string(),
-  scopeModel: z.string().nullable(),
-  state: limitStateSchema,
-  provenance: limitProvenanceSchema,
-  usedPercent: z.number().nullable(),
-  resetsAt: z.number().int().nullable(),
-  observedAt: z.number().int(),
+export const usageAccountLimitsSchema = z.object({
+  accountRef: z.string(),
+  label: z.string(),
+  providerKey: z.string(),
+  kind: accountKindSchema,
+  status: accountStatusSchema,
+  tightestWindow: usageLimitReadingSchema.nullable(),
+  windows: z.array(usageLimitReadingSchema),
 })
-export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
+export type UsageAccountLimits = z.infer<typeof usageAccountLimitsSchema>
 
 export const usageSummarySchema = z.object({
   since: z.string(),
@@ -6255,6 +6266,6 @@ export const usageSummarySchema = z.object({
   groupBy: usageSummaryGroupBySchema,
   costLabel: z.literal('estimate'),
   groups: z.array(usageSummaryGroupSchema),
-  limits: z.array(usageLimitReadingSchema),
+  limits: z.array(usageAccountLimitsSchema),
 })
 export type UsageSummary = z.infer<typeof usageSummarySchema>

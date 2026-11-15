@@ -37,6 +37,35 @@ describe('usage commands', () => {
     expect(await deps.ledger.read()).toEqual([expect.objectContaining({ harnessKey: 'codex', accountRef: 'codex', state: 'exhausted', provenance: 'error', resetsAt: expect.any(Number) })])
   })
 
+  it('classifies onto the resolved salted accountRef when the account is configured', async () => {
+    const { mkdir, writeFile } = await import('node:fs/promises')
+    const { computeAccountRef } = await import('@876/projects/agent-daemon')
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({ machineId: 'hz1', credential: 'cred-1', accountRefSalt: 'salt-classify' })
+    )
+    await writeFile(
+      join(home, '.876', 'accounts.json'),
+      JSON.stringify({
+        accounts: {
+          codex: { accountKey: 'codex', label: 'Codex Work', providerKey: 'openai', kind: 'subscription', providerAccountId: 'org-codex-cls' },
+        },
+        instances: {},
+      })
+    )
+    const now = Date.parse('2026-11-14T23:00:00Z') / 1000
+    expect(
+      await commandUsage(deps.host, out, ['classify', '--harness', 'codex', '--account', 'codex', '--model', 'gpt-6.1-sol', '--observed-at', String(now)], {
+        usage: deps, stdin: async () => "You've hit your usage limit. Try again at Nov 15th 2:08 AM.",
+      })
+    ).toBe(0)
+    const expectedRef = computeAccountRef({ salt: 'salt-classify', providerKey: 'openai', identity: 'org-codex-cls' })
+    expect(await deps.ledger.read()).toEqual([
+      expect.objectContaining({ harnessKey: 'codex', accountRef: expectedRef, state: 'exhausted', provenance: 'error' }),
+    ])
+  })
+
   it('shows the cache without invoking a model', async () => {
     expect(await commandUsage(deps.host, out, ['show'], { usage: deps })).toBe(0)
     expect(out.log).toHaveBeenCalledWith('[]')

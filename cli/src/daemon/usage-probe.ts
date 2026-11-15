@@ -4,6 +4,7 @@ import { mkdir, open, readFile, readdir, rename, rm, stat, unlink, writeFile } f
 import { dirname, join } from 'node:path'
 
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
+import type { LimitConfidence } from '@876/projects/usage-ledger'
 
 import type { HostEnvironment } from '../env.js'
 import {
@@ -14,6 +15,7 @@ import {
 import { parseHarnessEnd } from './quota-parsers.js'
 import {
   bucketStatus,
+  normalizeLedgerRow,
   type LedgerRow,
   type UsageLedger,
 } from './usage-ledger.js'
@@ -21,6 +23,8 @@ import {
   readAgyUsage,
   readClaudeUsage,
   readCodexRollout,
+  readOptionalAccountUsage,
+  type T3UsageWindowSource,
 } from './usage-readers.js'
 
 export const PROBE_PER_BUCKET_SECONDS = 15 * 60
@@ -119,10 +123,17 @@ export function spawnRunner(host: HostEnvironment): RunCommand {
 /** The account a usage check or probe is about. */
 export type UsageSubject = {
   harness: string
-  /** The instance label the ledger keys the account under. */
-  account: string
+  /** The canonical account reference (or display label before enrollment) the ledger keys the account under. */
+  accountRef: string
+  /** Optional display label for diagnostics; defaults to `accountRef`. */
+  account?: string
   model: string
   env: Record<string, string>
+  /** Env variable name holding an API key (never the key itself). */
+  apiKeyEnv?: string | null
+  /** T3 runtime instance identifier when backed by T3. */
+  t3InstanceId?: string | null
+  confidence?: LimitConfidence
 }
 
 const binaryOf = (harness: string): string =>
@@ -167,23 +178,67 @@ export async function readHarnessUsage(
     buckets?: BucketMap
     now: number
     timeoutMs?: number
+    machineId?: string
+    t3Source?: T3UsageWindowSource
+    fetch?: typeof fetch
   }
 ): Promise<LedgerRow[] | { auth: string } | null> {
+  const label = subject.account ?? subject.accountRef
+  const confidence = subject.confidence ?? 'high'
   const ctx = {
-    account: subject.account,
+    accountRef: subject.accountRef,
     buckets: deps.buckets,
     observedAt: deps.now,
+    confidence,
   }
   const timeoutMs = deps.timeoutMs ?? 30_000
   const failure = (result: RunResult): LedgerRow[] | { auth: string } | null => {
-    const parsed = parseHarnessEnd({ exitCode: result.exitCode, signal: null,
-      tail: `${result.stdout}\n${result.stderr}`, launch: subject, now: deps.now, buckets: deps.buckets })
+    const parsed = parseHarnessEnd({
+      exitCode: result.exitCode,
+      signal: null,
+      tail: `${result.stdout}\n${result.stderr}`,
+      launch: { harness: subject.harness, account: label, model: subject.model },
+      now: deps.now,
+      buckets: deps.buckets,
+    })
     if (parsed.class === 'auth') return { auth: parsed.evidence }
     if (parsed.class !== 'quota') return null
-    return [{ harnessKey: subject.harness, accountRef: subject.account, bucket: parsed.bucket!,
-      windowKind: parsed.windowKind ?? 'unknown', windowMinutes: null, scopeModel: null,
-      state: 'exhausted', provenance: 'error', usedPercent: null,
-      resetsAt: parsed.resetsAt ?? null, observedAt: deps.now }]
+    return [
+      normalizeLedgerRow({
+        harnessKey: subject.harness,
+        accountRef: subject.accountRef,
+        bucket: parsed.bucket!,
+        windowKind: parsed.windowKind ?? 'unknown',
+        windowMinutes: null,
+        scopeModel: null,
+        state: 'exhausted',
+        provenance: 'error',
+        confidence,
+        usedPercent: null,
+        resetsAt: parsed.resetsAt ?? null,
+        observedAt: deps.now,
+      }),
+    ]
+  }
+  if (
+    (subject.t3InstanceId && deps.t3Source) ||
+    (subject.harness === 'openrouter' && subject.apiKeyEnv)
+  ) {
+    const optional = await readOptionalAccountUsage({
+      machineId: deps.machineId ?? 'local',
+      accountRef: subject.accountRef,
+      harnessKey: subject.harness,
+      confidence,
+      apiKeyEnv: subject.apiKeyEnv,
+      t3InstanceId: subject.t3InstanceId,
+      t3Source: deps.t3Source,
+      env: { ...process.env, ...subject.env },
+      observedAt: deps.now,
+      fetch: deps.fetch,
+    })
+    return optional.length
+      ? optional.map(({ observedOnMachineId: _machine, ...row }) => row)
+      : null
   }
   if (subject.harness === 'agy') {
     const result = await deps.run(
@@ -240,8 +295,8 @@ export async function readHarnessUsage(
           type: 'event_msg',
           payload: { type: 'token_count', rate_limits: { primary: window(limits.primary), secondary: window(limits.secondary) } },
         }), {
-          sessionId: 'reader', machineId: 'reader', accountRef: subject.account,
-          fingerprint: 'reader', buckets: deps.buckets,
+          sessionId: 'reader', machineId: deps.machineId ?? 'reader', accountRef: subject.accountRef,
+          fingerprint: 'reader', buckets: deps.buckets, confidence,
         })
         if (parsed.limits.length)
           return parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => row)
@@ -256,10 +311,11 @@ export async function readHarnessUsage(
     const observedAt = Math.floor((await stat(path)).mtimeMs / 1000)
     const parsed = readCodexRollout(text, {
       sessionId: 'reader',
-      machineId: 'reader',
-      accountRef: subject.account,
+      machineId: deps.machineId ?? 'reader',
+      accountRef: subject.accountRef,
       fingerprint: 'reader',
       buckets: deps.buckets,
+      confidence,
     })
     return parsed.limits.length
       ? parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => ({
@@ -449,10 +505,12 @@ export async function probeBucket(
     .rows()
     .find((candidate) => candidate.harness === subject.harness && candidate.bucket === bucket)
   if (subject.harness !== 'agy' || !row?.probeModel) return { kind: 'no-probe' }
+  const label = subject.account ?? subject.accountRef
+  const confidence = subject.confidence ?? 'high'
   const now = deps.now()
-  if (!(await deps.budget.allows(`${subject.harness}:${subject.account}`, bucket, now)))
+  if (!(await deps.budget.allows(`${subject.harness}:${subject.accountRef}`, bucket, now)))
     return { kind: 'budget-spent' }
-  const scope = `probe:${subject.harness}:${subject.account}:${bucket}`
+  const scope = `probe:${subject.harness}:${subject.accountRef}:${bucket}`
   const held = await deps.lock.acquire(scope, PROBE_LOCK_TTL_MS)
   if (!held) {
     // Another machine is probing this bucket: wait for its answer, then read it.
@@ -465,7 +523,7 @@ export async function probeBucket(
         rows,
         {
           harnessKey: subject.harness,
-          account: subject.account,
+          accountRef: subject.accountRef,
           bucket,
           model: subject.model,
         },
@@ -476,20 +534,20 @@ export async function probeBucket(
     return { kind: 'failed', evidence: 'another machine is probing this bucket' }
   }
   try {
-    if (!(await deps.budget.allows(`${subject.harness}:${subject.account}`, bucket, deps.now()))) return { kind: 'budget-spent' }
-    const latest = bucketStatus(await deps.ledger.read(), { harnessKey: subject.harness, account: subject.account, bucket, model: subject.model }, deps.now())
+    if (!(await deps.budget.allows(`${subject.harness}:${subject.accountRef}`, bucket, deps.now()))) return { kind: 'budget-spent' }
+    const latest = bucketStatus(await deps.ledger.read(), { harnessKey: subject.harness, accountRef: subject.accountRef, bucket, model: subject.model }, deps.now())
     if (latest.settled) return { kind: 'shared', rows: await deps.ledger.read() }
-    const previous = (await deps.ledger.read()).filter((entry) => entry.harnessKey === subject.harness && entry.accountRef === subject.account && entry.bucket === bucket && entry.provenance === 'probed')
+    const previous = (await deps.ledger.read()).filter((entry) => entry.harnessKey === subject.harness && entry.accountRef === subject.accountRef && entry.bucket === bucket && entry.provenance === 'probed')
     if (previous.some((entry) => now - entry.observedAt < PROBE_PER_BUCKET_SECONDS)) return { kind: 'budget-spent' }
     const day = new Date(now * 1000).toISOString().slice(0, 10)
-    const daily = await deps.lock.acquire(`probe-budget:${subject.harness}:${subject.account}:${day}`, PROBE_LOCK_TTL_MS)
+    const daily = await deps.lock.acquire(`probe-budget:${subject.harness}:${subject.accountRef}:${day}`, PROBE_LOCK_TTL_MS)
     if (!daily) return { kind: 'budget-spent' }
     try {
       // Each daily lease admission advances the shared monotonic counter. A
       // failed probe still consumes its admission, on every machine.
       if (daily.fencingToken && BigInt(daily.fencingToken) > BigInt(PROBE_PER_ACCOUNT_PER_DAY)) return { kind: 'budget-spent' }
-      if (!(await deps.budget.allows(`${subject.harness}:${subject.account}`, bucket, now))) return { kind: 'budget-spent' }
-      await deps.budget.spend(`${subject.harness}:${subject.account}`, bucket, now)
+      if (!(await deps.budget.allows(`${subject.harness}:${subject.accountRef}`, bucket, now))) return { kind: 'budget-spent' }
+      await deps.budget.spend(`${subject.harness}:${subject.accountRef}`, bucket, now)
     } finally { await daily.release() }
     const result = await deps.run(
       [
@@ -520,7 +578,7 @@ export async function probeBucket(
       exitCode: result.exitCode,
       signal: result.timedOut ? 'SIGKILL' : null,
       tail,
-      launch: { harness: subject.harness, account: subject.account, model: row.probeModel },
+      launch: { harness: subject.harness, account: label, model: row.probeModel },
       now: observedAt,
       buckets,
     })
@@ -532,19 +590,20 @@ export async function probeBucket(
           ? inferWindowKind(windows, parsed.resetsAt - observedAt)
           : null
       const rows: LedgerRow[] = [
-        {
+        normalizeLedgerRow({
           harnessKey: subject.harness,
-          accountRef: subject.account,
+          accountRef: subject.accountRef,
           bucket,
           windowKind: parsed.windowKind ?? inferred?.kind ?? windows.at(-1)?.kind ?? 'weekly',
           windowMinutes: parsed.windowInferred ? null : windows.find((w) => w.kind === parsed.windowKind)?.minutes ?? null,
           scopeModel: null,
           state: 'exhausted',
           provenance: 'probed',
+          confidence,
           usedPercent: null,
           resetsAt: parsed.resetsAt ?? null,
           observedAt,
-        },
+        }),
       ]
       await deps.ledger.record(rows)
       return { kind: 'exhausted', rows, evidence: parsed.evidence }
@@ -554,15 +613,16 @@ export async function probeBucket(
         kind: 'failed',
         evidence: tail.split('\n').filter(Boolean).slice(-1)[0] ?? 'the probe failed',
       }
-    const rows: LedgerRow[] = buckets.windowsOf(subject.harness, bucket).map((window) => ({
+    const rows: LedgerRow[] = buckets.windowsOf(subject.harness, bucket).map((window) => normalizeLedgerRow({
       harnessKey: subject.harness,
-      accountRef: subject.account,
+      accountRef: subject.accountRef,
       bucket,
       windowKind: window.kind,
       windowMinutes: window.minutes,
       scopeModel: null,
-      state: 'available' as const,
-      provenance: 'probed' as const,
+      state: 'available',
+      provenance: 'probed',
+      confidence,
       usedPercent: null,
       resetsAt: null,
       observedAt,

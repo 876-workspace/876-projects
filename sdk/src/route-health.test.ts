@@ -9,11 +9,11 @@ import {
 import { testCredential } from './test-credential.js'
 
 describe('route health scope key and sanitization', () => {
-  it('builds scopeKey in "<harnessKey>|<account or *>|<model or *>" format', () => {
+  it('builds scopeKey in "<harnessKey>|<accountRef or *>|<model or *>" format', () => {
     expect(
       buildRouteHealthScopeKey({
         harnessKey: 'agy',
-        account: null,
+        accountRef: null,
         model: 'claude-sonnet-4-6',
       })
     ).toBe('agy|*|claude-sonnet-4-6')
@@ -21,10 +21,10 @@ describe('route health scope key and sanitization', () => {
     expect(
       buildRouteHealthScopeKey({
         harnessKey: 'claude-code',
-        account: 'claude2',
+        accountRef: 'acct_hash_2',
         model: '*',
       })
-    ).toBe('claude-code|claude2|*')
+    ).toBe('claude-code|acct_hash_2|*')
   })
 
   it('redacts secrets and truncates route health detail to 300 characters', () => {
@@ -41,7 +41,7 @@ describe('route health scope key and sanitization', () => {
     expect(truncated!.length).toBeLessThanOrEqual(300)
   })
 
-  it('validates upsertRouteHealthInputSchema', () => {
+  it('validates upsertRouteHealthInputSchema with accountRef', () => {
     expect(
       upsertRouteHealthInputSchema.safeParse({
         harnessKey: 'agy',
@@ -53,6 +53,16 @@ describe('route health scope key and sanitization', () => {
     expect(
       upsertRouteHealthInputSchema.safeParse({
         harnessKey: 'agy',
+        accountRef: 'bad|ref',
+        model: 'claude-sonnet-4-6',
+        status: 'healthy',
+      }).success
+    ).toBe(false)
+
+    expect(
+      upsertRouteHealthInputSchema.safeParse({
+        harnessKey: 'agy',
+        accountRef: 'a'.repeat(64),
         model: 'claude-sonnet-4-6',
         status: 'suspended',
         reason: 'quota',
@@ -110,7 +120,7 @@ describe('client.delivery.routeHealth', () => {
       tenantId: 'tnt_1',
       scopeKey: 'agy|*|claude-sonnet-4-6',
       harnessKey: 'agy',
-      account: null,
+      accountRef: null,
       model: 'claude-sonnet-4-6',
       bucket: null,
       status: 'suspended',

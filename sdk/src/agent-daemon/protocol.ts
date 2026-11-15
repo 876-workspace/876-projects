@@ -76,7 +76,9 @@ export type LaunchParams = {
   model?: string
   /** The account instance (config directory) the process runs under. */
   account?: string
-  /** The account label the usage ledger keys this launch's quota under. */
+  /** Canonical salted account hash used for ledger readings and route health. */
+  accountRef?: string
+  /** The account label the usage ledger keys notices under. */
   usageAccount?: string
   /** A file the worker writes its report to; the daemon says when it is ready. */
   reportPath?: string

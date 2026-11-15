@@ -1,19 +1,183 @@
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   agentLine,
+  formatLimitQuantity,
+  formatResetDuration,
   heavyEntryLine,
   heavyWaiterLine,
   machineSummary,
   machinesSummary,
   operationLockLine,
+  type FleetAccount,
   type FleetStatus,
+  type UsageLimitReading,
 } from '@876/projects'
+
+function resolveWindowResetStatus(
+  window: UsageLimitReading,
+  nowSeconds: number
+): { resetsIn: number | null; passed: boolean } {
+  if (window.resetsAt !== null) {
+    const remaining = window.resetsAt - nowSeconds
+    return remaining <= 0
+      ? { resetsIn: 0, passed: true }
+      : { resetsIn: remaining, passed: false }
+  }
+  return window.resetsIn !== null
+    ? { resetsIn: Math.max(0, window.resetsIn), passed: false }
+    : { resetsIn: null, passed: false }
+}
+
+function accountNextAvailableText(
+  account: FleetAccount,
+  fleet: FleetStatus,
+  stale: boolean,
+  nowSeconds: number
+): string {
+  const authSuspended = fleet.suspendedRoutes.some(
+    (route) =>
+      route.status === 'suspended' &&
+      route.reason === 'auth' &&
+      route.accountRef === account.accountRef
+  )
+  if (authSuspended) return 'signed out'
+  if (account.nextAvailableAt !== null && account.nextAvailableAt > nowSeconds) {
+    return `at ${new Date(account.nextAvailableAt * 1000).toISOString().slice(11, 16)}Z (in ${formatResetDuration(account.nextAvailableAt - nowSeconds)})`
+  }
+  const blocked = account.windows.filter(
+    (row) =>
+      row.state === 'exhausted' &&
+      (row.resetsAt === null
+        ? nowSeconds - row.observedAt <= 1800
+        : row.resetsAt > nowSeconds)
+  )
+  if (blocked.length > 0) {
+    const scopeResets = new Map<string, number | null>()
+    for (const row of blocked) {
+      const key = `${row.harnessKey}\0${row.bucket}\0${row.scopeModel ?? ''}`
+      if (row.resetsAt === null) {
+        scopeResets.set(key, null)
+        continue
+      }
+      const prev = scopeResets.get(key)
+      if (prev === null) continue
+      scopeResets.set(
+        key,
+        prev === undefined ? row.resetsAt : Math.max(prev, row.resetsAt)
+      )
+    }
+    const knownResets = [...scopeResets.values()].filter(
+      (value): value is number => value !== null
+    )
+    const until = knownResets.length > 0 ? Math.min(...knownResets) : null
+    return until
+      ? `at ${new Date(until * 1000).toISOString().slice(11, 16)}Z (in ${formatResetDuration(until - nowSeconds)})`
+      : 'reset unknown'
+  }
+  if (account.status === 'exhausted') return 'reset unknown'
+  const hasUnverifiedWindow =
+    account.windows.length === 0
+      ? stale
+      : account.windows.some(
+          (row) =>
+            nowSeconds - row.observedAt > 1800 &&
+            !(
+              row.state === 'exhausted' &&
+              row.resetsAt !== null &&
+              row.resetsAt <= nowSeconds
+            )
+        )
+  return hasUnverifiedWindow ? 'unverified' : 'now'
+}
+
+function formatAccountSection(
+  account: FleetAccount,
+  fleet: FleetStatus,
+  machineLabelById: Map<string, string>,
+  nowSeconds: number
+): string[] {
+  const latestObservedAt = account.windows.reduce<number | null>(
+    (max, row) => (max === null || row.observedAt > max ? row.observedAt : max),
+    null
+  )
+  const stale =
+    account.stale ||
+    (latestObservedAt === null
+      ? account.kind !== 'api'
+      : nowSeconds - latestObservedAt > 1800)
+  const machineLabels = account.machines.map(
+    (id) => machineLabelById.get(id) ?? id
+  )
+  const tightest = account.tightestWindow
+  let tightestPart = 'tightest=none'
+  if (tightest) {
+    const { resetsIn, passed } = resolveWindowResetStatus(tightest, nowSeconds)
+    const resetSuffix = passed
+      ? ', reset passed'
+      : resetsIn !== null
+        ? `, resets in ${formatResetDuration(resetsIn)}`
+        : ''
+    tightestPart = `tightest=${tightest.windowKind} (${formatLimitQuantity(tightest)}${resetSuffix})`
+  }
+  const suspendedPart = account.suspendedModels.length
+    ? account.suspendedModels.join(', ')
+    : 'none'
+  const nextAvailable = accountNextAvailableText(
+    account,
+    fleet,
+    stale,
+    nowSeconds
+  )
+  const lines = [
+    `  ${account.label} (${account.providerKey}, ${account.kind}, ${account.status}${stale ? ', stale' : ''}): machines=${machineLabels.join(', ') || 'none'}; ${tightestPart}; suspendedModels=${suspendedPart}; nextAvailable=${nextAvailable}`,
+  ]
+  for (const row of account.windows) {
+    const resetPassed =
+      row.state === 'exhausted' &&
+      row.resetsAt !== null &&
+      row.resetsAt <= nowSeconds
+    const age = Math.max(0, nowSeconds - row.observedAt)
+    const state = resetPassed
+      ? 'presumed-available'
+      : age > 1800 &&
+          !(
+            row.state === 'exhausted' &&
+            row.resetsAt !== null &&
+            row.resetsAt > nowSeconds
+          )
+        ? 'unknown'
+        : row.state
+    const provenance = resetPassed ? 'inferred' : row.provenance
+    const { resetsIn, passed } = resolveWindowResetStatus(row, nowSeconds)
+    const scopeParts = [
+      row.scope !== 'account' ? row.scope : null,
+      row.scopeModel,
+      row.rawId,
+    ].filter((part): part is string => Boolean(part))
+    const scopeLabel = scopeParts.length ? ` [${scopeParts.join(':')}]` : ''
+    const resetText = row.resetsAt
+      ? `${new Date(row.resetsAt * 1000).toISOString()}${passed ? ' (passed)' : resetsIn !== null ? ` (in ${formatResetDuration(resetsIn)})` : ''}`
+      : resetsIn !== null
+        ? `in ${formatResetDuration(resetsIn)}`
+        : 'unknown'
+    lines.push(
+      `    ${row.harnessKey}/${row.bucket} (${row.windowKind}${row.windowMinutes === null ? '~' : ''})${scopeLabel}: ${state}, ${formatLimitQuantity(row)}, reset=${resetText}, provenance=${provenance}, confidence=${row.confidence}, age=${Math.floor(age / 60)}m`
+    )
+  }
+  return lines
+}
 
 export function formatFleet(
   fleet: FleetStatus,
   detail = false,
   nowSeconds = Math.floor(Date.now() / 1000)
 ): string {
+  const machineLabelById = new Map(
+    fleet.machines.map((machine) => [machine.id, machine.label])
+  )
+  const accountLabelByRef = new Map(
+    (fleet.accounts ?? []).map((account) => [account.accountRef, account.label])
+  )
   const lines = fleet.machines.map((machine) => {
     const summary = machineSummary(machine).slice(machine.label.length + 1)
     const t3Parts = [
@@ -79,34 +243,27 @@ export function formatFleet(
   })
   if (!lines.length) lines.push('No machines enrolled.')
   lines.push(`Never stopped: ${fleet.protectedRules.join(', ')}.`)
-  lines.push('Accounts and buckets:')
-  for (const account of fleet.accounts ?? []) {
-    const resetPassed = account.state === 'exhausted' && account.resetsAt !== null && account.resetsAt <= nowSeconds
-    const age = Math.max(0, nowSeconds - account.observedAt)
-    const state = resetPassed ? 'presumed-available' : age > 1800 && !(account.state === 'exhausted' && account.resetsAt && account.resetsAt > nowSeconds) ? 'unknown' : account.state
-    lines.push(`  ${account.account} (${account.harness}/${account.bucket}, ${account.windowKind}${account.windowMinutes === null ? '~' : ''}): ${state}, reset=${account.resetsAt ? new Date(account.resetsAt * 1000).toISOString() : 'unknown'}, provenance=${resetPassed ? 'inferred' : account.provenance}, age=${Math.floor(age / 60)}m`)
-  }
-  const families = new Map<string, typeof fleet.accounts>()
-  for (const account of fleet.accounts ?? []) {
-    const family = account.bucket
-    families.set(family, [...(families.get(family) ?? []), account])
-  }
-  for (const [family, readings] of families) {
-    const accounts = [...new Set(readings.map((row) => row.account))]
-    const next = accounts.map((account) => {
-      const windows = readings.filter((row) => row.account === account)
-      const auth = fleet.suspendedRoutes.some((route) => route.status === 'suspended' && route.reason === 'auth' &&
-        (!route.account || route.account === '*' || route.account === account) && windows.some((row) => row.harness === route.harnessKey))
-      if (auth) return `${account} signed out`
-      const blocked = windows.filter((row) => row.state === 'exhausted' && (row.resetsAt === null ? nowSeconds - row.observedAt <= 1800 : row.resetsAt > nowSeconds))
-      const until = blocked.some((row) => row.resetsAt === null) ? null : Math.max(...blocked.map((row) => row.resetsAt!))
-      return blocked.length ? `${account} ${until ? `at ${new Date(until * 1000).toISOString().slice(11, 16)}Z` : 'reset unknown'}` : `${account} ${windows.some((row) => nowSeconds - row.observedAt > 1800 && !(row.state === 'exhausted' && row.resetsAt !== null && row.resetsAt <= nowSeconds)) ? 'unverified' : 'now'}`
-    })
-    lines.push(`next available ${family}: ${next.join('; ')}`)
+  const accounts = fleet.accounts ?? []
+  if (accounts.length === 0) {
+    lines.push('Accounts: none.')
+  } else {
+    lines.push('Accounts:')
+    for (const account of accounts) {
+      lines.push(
+        ...formatAccountSection(account, fleet, machineLabelById, nowSeconds)
+      )
+    }
   }
   lines.push(
     fleet.suspendedRoutes.length
-      ? `Suspended routes: ${fleet.suspendedRoutes.map((route) => `${route.harnessKey}${route.account ? `/${route.account}` : ''}${route.model ? `/${route.model}` : ''} (${route.reason ?? 'unknown'}${route.resetAt ? `, resets ${new Date(route.resetAt * 1000).toISOString()}` : ''})`).join('; ')}`
+      ? `Suspended routes: ${fleet.suspendedRoutes
+          .map((route) => {
+            const accountLabel = route.accountRef
+              ? (accountLabelByRef.get(route.accountRef) ?? route.accountRef)
+              : null
+            return `${route.harnessKey}${accountLabel ? `/${accountLabel}` : ''}${route.model ? `/${route.model}` : ''} (${route.reason ?? 'unknown'}${route.resetAt ? `, resets ${new Date(route.resetAt * 1000).toISOString()}` : ''})`
+          })
+          .join('; ')}`
       : 'Suspended routes: none.'
   )
   return lines.join('\n')

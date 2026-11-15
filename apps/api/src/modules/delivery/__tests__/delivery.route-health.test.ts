@@ -12,6 +12,7 @@ const { repository, shared } = vi.hoisted(() => ({
   repository: {
     retrieveExecution: vi.fn(),
     upsertRouteHealth: vi.fn(),
+    clearBucketRouteSuspensions: vi.fn(),
     listRouteHealth: vi.fn(),
     findRouteHealthByScopeKey: vi.fn(),
     findOpenParentExecutionIds: vi.fn(),
@@ -75,6 +76,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
       status: 'running',
     })
     repository.findRouteHealthByScopeKey.mockResolvedValue(null)
+    repository.clearBucketRouteSuspensions.mockResolvedValue(0)
     repository.findOpenParentExecutionIds.mockResolvedValue([])
     repository.createExecutionNotice.mockResolvedValue(null)
     setServiceAuthenticatorForTests(
@@ -92,12 +94,12 @@ describe('delivery.route-health-service and HTTP routes', () => {
     it('persists a bucket suspension with a shared scope and no per-attempt parent notice', async () => {
       repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
       const result = await upsertRouteHealth('org_1', {
-        harnessKey: 'agy', account: 'agy2', model: null, bucket: 'claude',
+        harnessKey: 'agy', accountRef: 'ref_agy2', model: null, bucket: 'claude',
         status: 'suspended', reason: 'quota', resetAt: 1700086400,
         observedByExecutionId: 'exec_1',
       }, null, 1700000000)
       expect(result.error).toBeNull()
-      expect(result.data).toMatchObject({ scopeKey: 'agy|agy2|*|claude', bucket: 'claude', model: null })
+      expect(result.data).toMatchObject({ scopeKey: 'agy|ref_agy2|*|claude', accountRef: 'ref_agy2', bucket: 'claude', model: null })
       expect(repository.findOpenParentExecutionIds).not.toHaveBeenCalled()
       expect(repository.createExecutionNotice).not.toHaveBeenCalled()
     })
@@ -105,11 +107,11 @@ describe('delivery.route-health-service and HTTP routes', () => {
     it('stores account-wide auth without a reset even if the caller supplies one', async () => {
       repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
       const result = await upsertRouteHealth('org_1', {
-        harnessKey: 'agy', account: 'agy2', model: null, bucket: null,
+        harnessKey: 'agy', accountRef: 'ref_agy2', model: null, bucket: null,
         status: 'suspended', reason: 'auth', resetAt: 1700086400,
       }, null, 1700000000)
       expect(result.error).toBeNull()
-      expect(result.data).toMatchObject({ scopeKey: 'agy|agy2|*', model: null, bucket: null, resetAt: null })
+      expect(result.data).toMatchObject({ scopeKey: 'agy|ref_agy2|*', accountRef: 'ref_agy2', model: null, bucket: null, resetAt: null })
     })
 
     it('upserts by canonical scopeKey, redacts secrets, and caps detail to 300 chars', async () => {
@@ -125,7 +127,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
 
       const res = await upsertRouteHealth('org_1', {
         harnessKey: 'claude-code',
-        account: 'default',
+        accountRef: 'ref_default',
         model: 'claude-sonnet-4-6',
         status: 'suspended',
         reason: 'quota',
@@ -136,9 +138,9 @@ describe('delivery.route-health-service and HTTP routes', () => {
 
       expect(res.error).toBeNull()
       expect(res.data).toMatchObject({
-        scopeKey: 'claude-code|default|claude-sonnet-4-6',
+        scopeKey: 'claude-code|ref_default|claude-sonnet-4-6',
         harnessKey: 'claude-code',
-        account: 'default',
+        accountRef: 'ref_default',
         model: 'claude-sonnet-4-6',
         status: 'suspended',
         reason: 'quota',
@@ -151,7 +153,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
       expect(res.data?.detail).toContain('[redacted]')
     })
 
-    it('clears resetAt when status is healthy', async () => {
+    it('clears resetAt when status is healthy and clears bucket suspensions keyed by accountRef', async () => {
       repository.upsertRouteHealth.mockImplementationOnce(async (params) => ({
         ...params,
         createdAt: 1700000000n,
@@ -169,11 +171,35 @@ describe('delivery.route-health-service and HTTP routes', () => {
       expect(res.data).toMatchObject({
         scopeKey: 'codex|*|gpt-5.4',
         harnessKey: 'codex',
-        account: null,
+        accountRef: null,
         model: 'gpt-5.4',
         status: 'healthy',
         reason: null,
         resetAt: null,
+      })
+      expect(repository.clearBucketRouteSuspensions).not.toHaveBeenCalled()
+
+      repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
+      const bucketClear = await upsertRouteHealth(
+        'org_1',
+        {
+          harnessKey: 'claude-code',
+          accountRef: 'ref_1',
+          model: null,
+          bucket: 'claude',
+          status: 'healthy',
+        },
+        null,
+        1700000500
+      )
+      expect(bucketClear.error).toBeNull()
+      expect(repository.clearBucketRouteSuspensions).toHaveBeenCalledWith({
+        tenantId: 'tnt_1',
+        harnessKey: 'claude-code',
+        accountRef: 'ref_1',
+        bucket: 'claude',
+        now: 1700000500n,
+        excludeScopeKey: 'claude-code|ref_1|*|claude',
       })
     })
 
@@ -206,7 +232,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
           tenantId: 'tnt_1',
           scopeKey: 'claude-code|*|*',
           harnessKey: 'claude-code',
-          account: null,
+          accountRef: null,
           model: null,
           bucket: null,
           status: 'suspended',
@@ -232,7 +258,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
         tenantId: 'tnt_1',
         scopeKey: 'claude-code|*|*',
         harnessKey: 'claude-code',
-        account: null,
+        accountRef: null,
         model: null,
         bucket: null,
         status: 'suspended',
@@ -275,7 +301,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
       expect(res.body.data).toMatchObject({
         scopeKey: 'gemini|*|gemini-2.5-pro',
         harnessKey: 'gemini',
-        account: null,
+        accountRef: null,
         model: 'gemini-2.5-pro',
         status: 'suspended',
         reason: 'invalid-model',

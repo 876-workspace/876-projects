@@ -403,7 +403,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // 1. Active suspension with future resetAt
       const up1 = await upsertRouteHealth(organizationId, {
         harnessKey: 'claude-code',
-        account: 'default',
+        accountRef: 'default',
         model: 'claude-sonnet-4-6',
         status: 'suspended',
         reason: 'quota',
@@ -421,7 +421,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // 2. Upsert same scopeKey updates in-place (preserving id)
       const up1Updated = await upsertRouteHealth(organizationId, {
         harnessKey: 'claude-code',
-        account: 'default',
+        accountRef: 'default',
         model: 'claude-sonnet-4-6',
         status: 'suspended',
         reason: 'quota',

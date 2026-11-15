@@ -13,6 +13,7 @@ import {
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { resolveProfileAccount } from './accounts.js'
 import { createBucketMap, type BucketMap } from './buckets.js'
 
 export const launchProfileEntrySchema = z
@@ -162,7 +163,7 @@ export async function removeProfile(
  */
 export function isRouteSuspended(
   harness: string,
-  account: string | undefined | null,
+  accountRef: string | undefined | null,
   model: string | undefined | null,
   suspendedRoutes: AgentRouteHealth[] = [],
   now: number = Math.floor(Date.now() / 1000),
@@ -176,10 +177,10 @@ export function isRouteSuspended(
     if (record.harnessKey !== harness) continue
 
     const accountMatches =
-      record.account === null ||
-      record.account === '*' ||
-      record.account === (account ?? null) ||
-      (!record.account && !account)
+      record.accountRef === null ||
+      record.accountRef === '*' ||
+      record.accountRef === (accountRef ?? null) ||
+      (!record.accountRef && !accountRef)
 
     const modelMatches = record.bucket
       ? record.bucket === bucket
@@ -229,6 +230,8 @@ export interface ResolveLaunchProfileInput {
   harnessOrder?: string[]
   modelsByHarness?: Record<string, string>
   suspendedRoutes?: AgentRouteHealth[]
+  /** Optional canonical accountRef per profile name or account label. */
+  accountRefs?: Readonly<Record<string, string>>
   /** Model rules for the project; absent means nothing is filtered. */
   rules?: ModelPolicyRules
   briefSize?: BriefSize | null
@@ -252,26 +255,49 @@ export interface ResolvedProfileResult {
   }
 }
 
+function accountRefFor(
+  profileName: string,
+  profile: LaunchProfileEntry,
+  accountRefs?: Readonly<Record<string, string>>
+): string | undefined {
+  return (
+    accountRefs?.[profileName] ??
+    (profile.account ? accountRefs?.[profile.account] : undefined) ??
+    profile.account
+  )
+}
+
 function findNextHealthyProfile(
   profiles: Record<string, LaunchProfileEntry>,
   roleCandidates: string[] = [],
   suspendedRoutes: AgentRouteHealth[] = [],
-  now: number = Math.floor(Date.now() / 1000)
+  now: number = Math.floor(Date.now() / 1000),
+  accountRefs?: Readonly<Record<string, string>>
 ): string | null {
   for (const name of roleCandidates) {
     const p = profiles[name]
     if (!p) continue
     if (
-      !isRouteSuspended(p.harness, p.account, p.model, suspendedRoutes, now)
-        .suspended
+      !isRouteSuspended(
+        p.harness,
+        accountRefFor(name, p, accountRefs),
+        p.model,
+        suspendedRoutes,
+        now
+      ).suspended
     ) {
       return name
     }
   }
   for (const [name, p] of Object.entries(profiles)) {
     if (
-      !isRouteSuspended(p.harness, p.account, p.model, suspendedRoutes, now)
-        .suspended
+      !isRouteSuspended(
+        p.harness,
+        accountRefFor(name, p, accountRefs),
+        p.model,
+        suspendedRoutes,
+        now
+      ).suspended
     ) {
       return name
     }
@@ -369,9 +395,10 @@ function resolveRoute(
 
     if (!routeAllowed(found.harness, found.model)) throw routeUnavailable()
 
+    const foundAccountRef = accountRefFor(requestedName, found, input.accountRefs)
     const { suspended, record } = isRouteSuspended(
       found.harness,
-      found.account,
+      foundAccountRef,
       found.model,
       suspendedRoutes,
       now
@@ -381,11 +408,12 @@ function resolveRoute(
         profiles,
         roleCandidates,
         suspendedRoutes,
-        now
+        now,
+        input.accountRefs
       )
       const route = buildRouteHealthScopeKey({
         harnessKey: found.harness,
-        account: found.account,
+        accountRef: foundAccountRef,
         model: found.model,
       })
       const resetTime =
@@ -418,7 +446,7 @@ function resolveRoute(
         if (!routeAllowed(p.harness, p.model)) continue
         const { suspended } = isRouteSuspended(
           p.harness,
-          p.account,
+          accountRefFor(name, p, input.accountRefs),
           p.model,
           suspendedRoutes,
           now
@@ -451,7 +479,8 @@ function resolveRoute(
         profiles,
         roleCandidates,
         suspendedRoutes,
-        now
+        now,
+        input.accountRefs
       )
       const route = buildRouteHealthScopeKey({
         harnessKey: harness,
@@ -492,7 +521,7 @@ function resolveRoute(
     if (!routeAllowed(p.harness, p.model)) continue
     const { suspended } = isRouteSuspended(
       p.harness,
-      p.account,
+      accountRefFor(name, p, input.accountRefs),
       p.model,
       suspendedRoutes,
       now
@@ -518,7 +547,7 @@ function resolveRoute(
       ) {
         const { suspended } = isRouteSuspended(
           p.harness,
-          p.account,
+          accountRefFor(name, p, input.accountRefs),
           p.model,
           suspendedRoutes,
           now
@@ -619,6 +648,12 @@ export async function resolveProfileWithSdk(
   }
 ): Promise<ResolvedProfileResult> {
   const profilesConfig = await readProfilesConfig(env)
+  const accountRefs: Record<string, string> = {}
+  for (const [name, p] of Object.entries(profilesConfig.profiles)) {
+    const resolved = await resolveProfileAccount(env, p)
+    accountRefs[name] = resolved.accountRef
+    if (p.account) accountRefs[p.account] = resolved.accountRef
+  }
   const modelFamilies = await catalogFamilies(client, orgId, input.rules, [
     ...Object.values(profilesConfig.profiles).map((p) => p.model),
     ...Object.values(input.policy?.modelsByHarness ?? {}),
@@ -633,6 +668,7 @@ export async function resolveProfileWithSdk(
     modelsByHarness: input.policy?.modelsByHarness,
     // Availability is decided once, inside runPreflight, including explicit targets.
     suspendedRoutes: [],
+    accountRefs,
     rules: input.rules,
     briefSize: input.briefSize,
     modelFamilies,

@@ -74,7 +74,9 @@
     "./delivery-capabilities",
     "./notices",
     "./delegation-policy",
-    "./route-health"
+    "./accounts",
+    "./route-health",
+    "./usage-ledger"
   ],
   "nodeUtilities": [
     "./agent-daemon",

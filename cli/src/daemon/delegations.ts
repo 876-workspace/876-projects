@@ -75,6 +75,7 @@ import {
 import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
+import { resolveProfileAccount } from './accounts.js'
 import { createUsageDependencies, runUsageStep, usageAccountLabel, type UsageStepDeps } from './usage-preflight.js'
 import { readProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
@@ -715,6 +716,12 @@ export async function startDelegation(
       }
     : undefined
 
+  const resolvedAccount = await resolveProfileAccount(
+    hostEnvironment(options),
+    profile,
+    { env: options.env }
+  )
+
   let launched
   try {
     launched = await engine.launch(
@@ -731,7 +738,8 @@ export async function startDelegation(
         profile: profileName,
         harness: profile.harness,
         model: profile.model,
-        usageAccount: usageAccountLabel(profile),
+        usageAccount: resolvedAccount.label,
+        accountRef: resolvedAccount.accountRef,
         account:
           accountInstance(
             profile.harness,
@@ -811,9 +819,16 @@ export async function handleDelegationExit(
 
   const reason = endReason === 'usage-limit' ? 'quota' : 'auth'
   const { profileName, profile } = delegation
+  const resolvedAccount = await resolveProfileAccount(
+    delegation.usage.host,
+    profile,
+    { env: delegation.options.env }
+  )
+  const accountLabel = resolvedAccount.label
+  const accountRef = resolvedAccount.accountRef
   const parsed = parseHarnessEnd({
     exitCode: 1, signal: null, tail: options.outputTail,
-    launch: { harness: profile.harness, account: usageAccountLabel(profile), model: profile.model },
+    launch: { harness: profile.harness, account: accountLabel, model: profile.model },
     now: options.now?.() ?? nowSeconds(), buckets: delegation.usage.buckets,
   })
   const bucket = parsed.bucket ?? (delegation.usage.buckets ?? createBucketMap(readBucketOverrides(options.homeDir))).bucketOf(profile.harness, profile.model)
@@ -822,7 +837,7 @@ export async function handleDelegationExit(
     options.now?.() ?? nowSeconds()
   )
   const route = buildRouteHealthScopeKey({
-    harnessKey: profile.harness, account: usageAccountLabel(profile), model: null,
+    harnessKey: profile.harness, accountRef, model: null,
     bucket: reason === 'quota' ? bucket : null,
   })
   const observedAt = options.now?.() ?? nowSeconds()
@@ -830,7 +845,7 @@ export async function handleDelegationExit(
   await delegation.usage.ledger.recordRoute({
     id: `local:${route}`, scopeKey: route,
     harnessKey: profile.harness,
-    account: usageAccountLabel(profile),
+    accountRef,
     model: null,
     bucket: reason === 'quota' ? bucket : null,
     status: 'suspended',
@@ -849,10 +864,10 @@ export async function handleDelegationExit(
     resetAt: reason === 'auth' ? null : resetAt,
   })
   if (reason === 'quota') await delegation.usage.ledger.record([{
-    harnessKey: profile.harness, accountRef: usageAccountLabel(profile), bucket,
+    harnessKey: profile.harness, accountRef, bucket,
     windowKind: parsed.windowKind ?? 'unknown', windowMinutes: parsed.windowInferred ? null :
       delegation.usage.buckets?.windowsOf(profile.harness, bucket).find((w) => w.kind === parsed.windowKind)?.minutes ?? null,
-    scopeModel: null, state: 'exhausted', provenance: 'error', usedPercent: null,
+    scopeModel: null, state: 'exhausted', provenance: 'error', confidence: resolvedAccount.confidence, usedPercent: null,
     resetsAt: resetAt, observedAt: options.now?.() ?? nowSeconds(),
   }])
   delegation.startupEvidenceRecorded = options.evidenceOnly

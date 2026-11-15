@@ -4,12 +4,46 @@ import { join } from 'node:path'
 import type {
   CleanupReport,
   MachineCommand,
+  MachineEnrollment,
   MachineFacts,
   MachineInventories,
   StopCandidate,
   T3LinkedEnvironment,
 } from '@876/projects'
 import type { AcceptedT3Execution, DaemonApi } from './api.js'
+
+export type MachineCredential = {
+  machineId: string
+  credential: string
+  accountRefSalt?: string
+}
+
+export async function readMachineCredential(
+  homeDir: string
+): Promise<MachineCredential | null> {
+  try {
+    const parsed = JSON.parse(
+      await readFile(join(homeDir, '.876', 'machine-credential.json'), 'utf8')
+    ) as Partial<MachineCredential>
+    if (
+      typeof parsed.machineId !== 'string' ||
+      !parsed.machineId ||
+      typeof parsed.credential !== 'string' ||
+      !parsed.credential
+    ) {
+      return null
+    }
+    return {
+      machineId: parsed.machineId,
+      credential: parsed.credential,
+      ...(typeof parsed.accountRefSalt === 'string' && parsed.accountRefSalt
+        ? { accountRefSalt: parsed.accountRefSalt }
+        : {}),
+    }
+  } catch {
+    return null
+  }
+}
 import {
   MachineInventory,
   MachineSampler,
@@ -33,6 +67,8 @@ export type MachineFleetHooks = {
 
 export type MachineMonitorOptions = {
   log?: (message: string) => void
+  /** Runs once the server has enrolled this machine, with the credential it issued. */
+  onEnrolled?: (enrolled: MachineEnrollment) => Promise<void> | void
   heavy?: MachineHeavyProvider
   fleet?: MachineFleetHooks
   probeT3?: () => Promise<T3ProbeResult>
@@ -52,6 +88,7 @@ export type MachineHeavyProvider = () =>
 /** One machine sample per heartbeat, including when no executions are running. */
 export class MachineMonitor {
   private credential: string | null = null
+  private accountRefSaltValue: string | null = null
   private enrolled = false
   private config: MachineConfig | null = null
   private facts: MachineFacts | null = null
@@ -69,6 +106,7 @@ export class MachineMonitor {
   private readonly onAcceptedT3Executions?: (
     accepted: AcceptedT3Execution[]
   ) => Promise<void> | void
+  private readonly onEnrolled?: MachineMonitorOptions['onEnrolled']
   private readonly heavyState?: MachineHeavyProvider
   private readonly fleet?: MachineFleetHooks
   private readonly t3VersionGuard: ReturnType<typeof createT3VersionGuard>
@@ -85,6 +123,7 @@ export class MachineMonitor {
     this.log = options?.log ?? (() => undefined)
     this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
+    this.onEnrolled = options?.onEnrolled
     this.heavyState = options?.heavy
     this.fleet = options?.fleet
     this.t3VersionGuard = createT3VersionGuard((message) => this.log(message))
@@ -96,6 +135,10 @@ export class MachineMonitor {
 
   get registeredRepositories(): readonly { id: string; url: string | null }[] {
     return this.repositories
+  }
+
+  get accountRefSalt(): string | null {
+    return this.accountRefSaltValue
   }
 
   tick(
@@ -153,11 +196,15 @@ export class MachineMonitor {
         const saved = JSON.parse(await readFile(file, 'utf8')) as {
           machineId: string
           credential: string
+          accountRefSalt?: string
         }
         if (saved.machineId !== this.id || typeof saved.credential !== 'string')
           throw new Error('Machine credential does not match machine-id.')
         await chmod(file, 0o600)
         this.credential = saved.credential
+        if (typeof saved.accountRefSalt === 'string' && saved.accountRefSalt) {
+          this.accountRefSaltValue = saved.accountRefSalt
+        }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
@@ -168,6 +215,7 @@ export class MachineMonitor {
           JSON.stringify({ machineId: this.id, credential: this.credential }),
           { mode: 0o600 }
         )
+        await chmod(file, 0o600)
       }
       const enrolled = await api.enrollMachine(
         {
@@ -179,8 +227,11 @@ export class MachineMonitor {
         this.credential
       )
       this.credential = enrolled.credential
+      this.accountRefSaltValue = enrolled.accountRefSalt
       await writeFile(file, JSON.stringify(enrolled), { mode: 0o600 })
+      await chmod(file, 0o600)
       this.enrolled = true
+      await this.onEnrolled?.(enrolled)
     }
     const heavy = await Promise.resolve()
       .then(() => this.heavyState?.() ?? null)

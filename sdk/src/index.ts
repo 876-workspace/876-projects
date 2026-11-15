@@ -1,5 +1,6 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
+export * from './accounts.js'
 export * from './route-health.js'
 export * from './machines.js'
 export * from './usage-ledger.js'
@@ -397,6 +398,7 @@ export {
   recordLimitSnapshotsInputSchema,
   recordLimitSnapshotsResultSchema,
   usageSummaryQuerySchema,
+  usageAccountLimitsSchema,
   usageSummarySchema,
   planImportInputSchema,
   planImportItemSchema,
@@ -824,6 +826,7 @@ export type {
   RecordUsageInput,
   RecordUsageResult,
   UsageSummary,
+  UsageAccountLimits,
   UsageSummaryGroup,
   UsageSummaryQuery,
   PlanImportInput,

@@ -6,6 +6,8 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { resolveForProject } from '../preferences/index.js'
 import { produceBudgetWarningNotice } from './delivery.notice-service.js'
+import { listAccounts } from './delivery.accounts-repository.js'
+import { buildUsageAccountLimits } from './delivery.quota-windows.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import type { ExecutionUsageInput } from '@876/projects/ai-execution-runtime'
@@ -14,6 +16,7 @@ import type {
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
   RecordUsageResult,
+  UsageAccountLimits,
   UsageObservationInput,
 } from '@876/projects'
 import { usageObservationInputSchema } from '@876/projects'
@@ -404,9 +407,15 @@ export async function recordLimitSnapshots(
     const values = {
       observedOnMachineId: snapshot.observedOnMachineId,
       windowMinutes: snapshot.windowMinutes,
+      scope: snapshot.scope ?? 'account',
+      rawId: snapshot.rawId ?? null,
+      unit: snapshot.unit ?? null,
+      used: snapshot.used ?? null,
+      limit: snapshot.limit ?? null,
       state: snapshot.state,
       provenance: snapshot.provenance,
       usedPercent: snapshot.usedPercent,
+      confidence: snapshot.confidence ?? 'medium',
       resetsAt:
         snapshot.resetsAt === null ? null : toDbUnixSeconds(snapshot.resetsAt),
       observedAt: toDbUnixSeconds(snapshot.observedAt),
@@ -431,22 +440,33 @@ export async function recordLimitSnapshots(
         where: { id: existing.id, observedAt: { lte: values.observedAt } },
         data: values,
       })
-      continue
+    } else {
+      try {
+        await prisma.agentLimitSnapshot.create({
+          data: { id: generateId('limitSnapshot'), ...key, ...values },
+        })
+      } catch (error) {
+        // A concurrent post created the row first: keep the newer reading.
+        if (
+          !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+          error.code !== 'P2002'
+        )
+          throw error
+        await prisma.agentLimitSnapshot.updateMany({
+          where: { ...key, observedAt: { lte: values.observedAt } },
+          data: values,
+        })
+      }
     }
-    try {
-      await prisma.agentLimitSnapshot.create({
-        data: { id: generateId('limitSnapshot'), ...key, ...values },
-      })
-    } catch (error) {
-      // A concurrent post created the row first: keep the newer reading.
-      if (
-        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-        error.code !== 'P2002'
-      )
-        throw error
-      await prisma.agentLimitSnapshot.updateMany({
-        where: { ...key, observedAt: { lte: values.observedAt } },
-        data: values,
+    if (snapshot.state === 'available') {
+      await repository.clearBucketRouteSuspensions({
+        tenantId,
+        harnessKey: snapshot.harnessKey,
+        accountRef: snapshot.accountRef,
+        bucket: snapshot.bucket,
+        now: toDbUnixSeconds(nowUnixSeconds()),
+        reasonOnly: 'quota',
+        observedAtUpTo: values.observedAt,
       })
     }
   }
@@ -459,17 +479,7 @@ export type UsageSummary = {
   groupBy: 'day' | 'model' | 'harness' | 'project' | 'user' | 'run'
   costLabel: 'estimate'
   groups: UsageSummaryGroup[]
-  limits: Array<{
-    harnessKey: string
-    bucket: string
-    windowKind: string
-    scopeModel: string | null
-    state: LimitSnapshotInput['state']
-    provenance: LimitSnapshotInput['provenance']
-    usedPercent: number | null
-    resetsAt: number | null
-    observedAt: number
-  }>
+  limits: UsageAccountLimits[]
 }
 
 type UsageGroup = {
@@ -589,12 +599,13 @@ export async function usageSummary(
   if (tenant.error) return tenant
   const tenantId = tenant.data.id
 
+  const now = nowUnixSeconds()
   const since = query.since
   const until =
-    query.until ?? new Date(nowUnixSeconds() * 1000).toISOString().slice(0, 10)
+    query.until ?? new Date(now * 1000).toISOString().slice(0, 10)
   const groupBy = query.groupBy ?? 'model'
 
-  const [aggregated, snapshots] = await Promise.all([
+  const [aggregated, snapshots, accounts] = await Promise.all([
     aggregateUsage(tenantId, {
       since,
       until,
@@ -606,6 +617,7 @@ export async function usageSummary(
       where: { tenantId },
       orderBy: { observedAt: 'desc' },
     }),
+    listAccounts(tenantId),
   ])
 
   const groups = [...aggregated.entries()].map(([key, g]) => {
@@ -620,29 +632,6 @@ export async function usageSummary(
     }
   })
 
-  const latestLimits = new Map<string, UsageSummary['limits'][number]>()
-  for (const snap of snapshots) {
-    const key = `${snap.harnessKey}\0${snap.bucket}\0${snap.windowKind}\0${snap.scopeModel ?? ''}`
-    const observedAt = Number(snap.observedAt)
-    const prev = latestLimits.get(key)
-    if (!prev || observedAt > prev.observedAt) {
-      latestLimits.set(key, {
-        harnessKey: snap.harnessKey,
-        bucket: snap.bucket,
-        windowKind: snap.windowKind,
-        scopeModel: snap.scopeModel ?? null,
-        state: snap.state as LimitSnapshotInput['state'],
-        provenance: snap.provenance as LimitSnapshotInput['provenance'],
-        usedPercent: snap.usedPercent,
-        resetsAt:
-          snap.resetsAt === null || snap.resetsAt === undefined
-            ? null
-            : Number(snap.resetsAt),
-        observedAt,
-      })
-    }
-  }
-
   return {
     data: {
       since,
@@ -650,7 +639,11 @@ export async function usageSummary(
       groupBy,
       costLabel: 'estimate',
       groups,
-      limits: [...latestLimits.values()],
+      limits: buildUsageAccountLimits({
+        accounts,
+        snapshots,
+        now,
+      }),
     },
     error: null,
   }
