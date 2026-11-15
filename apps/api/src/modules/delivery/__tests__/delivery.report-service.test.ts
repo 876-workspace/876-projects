@@ -542,6 +542,9 @@ Implemented features.
 ## Changes
 - file.ts: added.
 
+## How it works now
+Explains how the feature works end to end.
+
 ## Verification
 | Command | Result |
 | --- | --- |
@@ -575,6 +578,9 @@ Implemented features.
 
 ## Changes
 - file.ts: added.
+
+## How it works now
+Explains how the feature works end to end.
 
 ## Verification
 | Command | Result |
