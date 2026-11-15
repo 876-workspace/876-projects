@@ -152,6 +152,7 @@ describe('accounts and open quota window contracts', () => {
     const fleet = fleetStatusSchema.parse({
       object: 'fleet',
       machines: [],
+      protectedRules: [],
       suspendedRoutes: [],
       accounts: [
         {

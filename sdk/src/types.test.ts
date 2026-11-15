@@ -741,6 +741,7 @@ describe('verification contracts and reuse policy', () => {
       repositoryBootstrapPolicy: 'link-if-known' as const,
       transcriptCapture: 'off' as const,
       traceCapture: 'off' as const,
+      liveCapture: DEFAULT_TAP_LEVEL,
       captureMainAgent: true,
       captureSubagents: true,
       transcriptRetentionDays: 30,
