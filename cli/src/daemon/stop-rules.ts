@@ -23,7 +23,7 @@ export type StopSubject = {
   pid: number
   startTime: string
   name: string
-  args: readonly string[]
+  args: string[]
   /** Nearest parent first. */
   parents: readonly { name: string; args?: readonly string[] }[]
   owner: StopOwner
