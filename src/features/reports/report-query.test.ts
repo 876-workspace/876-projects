@@ -51,6 +51,7 @@ describe('reportHref', () => {
       '/reports/budget-variance',
       '/reports/workload',
       '/reports/ai-delivery',
+      '/reports/deployed',
     ])
   })
 })

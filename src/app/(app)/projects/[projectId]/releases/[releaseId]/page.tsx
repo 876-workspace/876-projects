@@ -4,9 +4,11 @@ import { Suspense } from 'react'
 
 import {
   ReleaseDetailView,
+  type ReleaseActivityItem,
   type ReleaseDevelopmentLinkSummary,
   type ReleaseIssueSummary,
 } from '@/features/projects/releases/release-detail-view'
+import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -31,12 +33,17 @@ async function ReleaseDetailData({
   orgId,
   projectId,
   releaseId,
+  canPromoteDeployments,
 }: {
   orgId: string
   projectId: string
   releaseId: string
+  canPromoteDeployments: boolean
 }) {
-  const pageResult = await projects.releases.page(orgId, projectId, releaseId)
+  const [pageResult, activityResult] = await Promise.all([
+    projects.releases.page(orgId, projectId, releaseId),
+    projects.activity.listProjectActivity(orgId, projectId, { limit: 100 }),
+  ])
   if (
     pageResult.error?.code === 'projects/project-not-found' ||
     pageResult.error?.code === 'projects/release-not-found'
@@ -49,10 +56,61 @@ async function ReleaseDetailData({
         description={pageResult.error?.message ?? 'Unknown error'}
       />
     )
+
+  const release = pageResult.data.release
+  const [unitResult, unitReleasesResult] = await Promise.all([
+    projects.releaseUnits.retrieve(orgId, projectId, release.releaseUnitId),
+    projects.releases.list(orgId, projectId, {
+      unit: release.releaseUnitId,
+      status: 'released',
+      limit: 20,
+    }),
+  ])
+
+  const unit = unitResult.data ?? null
+  let unitName: string | undefined
+  if (unit) {
+    const entityResult = await projects.software.retrieve(
+      orgId,
+      projectId,
+      unit.softwareEntityId
+    )
+    if (entityResult.data?.name) unitName = entityResult.data.name
+  }
+
+  const rollbackCandidate = (unitReleasesResult.data?.data ?? []).find(
+    (candidate) =>
+      candidate.id !== release.id && candidate.status === 'released'
+  )
+
+  const filteredActivity: ReleaseActivityItem[] = (
+    activityResult.data?.items ?? []
+  )
+    .filter(
+      (item) =>
+        item.type.startsWith('release.') &&
+        (item.subjectId === release.id ||
+          item.toValue === release.version ||
+          item.fromValue === release.version)
+    )
+    .map((item) => ({
+      id: item.id,
+      eventType: item.type,
+      summary: item.toValue
+        ? `${item.type.replace(/^release\./, '').replace(/_/g, ' ')}: ${item.fromValue ? `${item.fromValue} → ` : ''}${item.toValue}`
+        : item.type.replace(/^release\./, '').replace(/_/g, ' '),
+      actorName: item.actor?.label ?? null,
+      createdAt: item.createdAt,
+    }))
+
   return (
     <ReleaseDetailView
       projectId={projectId}
-      release={pageResult.data.release}
+      release={release}
+      unit={unit}
+      unitName={unitName}
+      changeEntries={pageResult.data.changeEntries ?? []}
+      deploymentRecords={pageResult.data.deploymentRecords ?? []}
       issues={
         (pageResult.data.issues ?? []) as unknown as ReleaseIssueSummary[]
       }
@@ -64,6 +122,9 @@ async function ReleaseDetailData({
         (pageResult.data.deployments ??
           []) as unknown as ReleaseDevelopmentLinkSummary[]
       }
+      activity={filteredActivity}
+      rollbackTargetVersion={rollbackCandidate?.version ?? null}
+      canPromoteDeployments={canPromoteDeployments}
     />
   )
 }
@@ -73,7 +134,7 @@ export default async function ProjectReleaseDetailPage({
 }: {
   params: Promise<{ projectId: string; releaseId: string }>
 }) {
-  await requireAppAccess({
+  const access = await requireAppAccess({
     module: 'projects',
     permission: 'projects.view',
   })
@@ -90,6 +151,7 @@ export default async function ProjectReleaseDetailPage({
           orgId={orgId}
           projectId={projectId}
           releaseId={releaseId}
+          canPromoteDeployments={canAccess(access, 'deployments.promote')}
         />
       </Suspense>
     </div>

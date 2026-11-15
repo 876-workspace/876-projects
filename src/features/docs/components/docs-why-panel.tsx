@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import type { DocsWhy } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
+import type { ShippedState } from '@/features/projects/releases/release-helpers'
+import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped-pill'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -8,9 +10,11 @@ const linkClass =
 export function DocsWhyPanel({
   data,
   projectId,
+  releaseStateByRunId = {},
 }: {
   data: DocsWhy
   projectId: string
+  releaseStateByRunId?: Record<string, ShippedState>
 }) {
   const projectBase = `/projects/${encodeURIComponent(projectId)}`
   const decisionHref = (id: string) =>
@@ -100,6 +104,15 @@ export function DocsWhyPanel({
                   <> · {formatDate(run.completedAt)}</>
                 ) : null}
                 {run.issueIdentifier ? <> · {run.issueIdentifier}</> : null}
+                {releaseStateByRunId[run.runId] ? (
+                  <>
+                    {' '}
+                    <ReleaseShippedPill
+                      state={releaseStateByRunId[run.runId]}
+                      surface="docs"
+                    />
+                  </>
+                ) : null}
                 {run.hasWalkthrough ? (
                   <>
                     {' '}

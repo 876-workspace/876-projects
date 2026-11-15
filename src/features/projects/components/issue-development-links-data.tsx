@@ -1,5 +1,10 @@
-import { IssueDevelopmentLinksPanel } from './issue-development-links-panel.js'
+import {
+  deriveShippedStateFromRelease,
+  unitDisplayName,
+  type ShippedState,
+} from '@/features/projects/releases/release-helpers'
 import { projects } from '@/lib/clients/projects'
+import { IssueDevelopmentLinksPanel } from './issue-development-links-panel.js'
 
 export async function IssueDevelopmentLinksData({
   orgId,
@@ -25,13 +30,48 @@ export async function IssueDevelopmentLinksData({
       </p>
     )
   }
+
+  let shippedState: ShippedState | null = null
+  const issueData = issue.data
+  const links = result.data?.data ?? []
+  const prList = pullRequests.data?.data ?? []
+
+  if (issueData?.releaseId && issueData.projectId) {
+    const releaseResult = await projects.releases.retrieve(
+      orgId,
+      issueData.projectId,
+      issueData.releaseId
+    )
+    if (releaseResult.data) {
+      const unitResult = await projects.releaseUnits.retrieve(
+        orgId,
+        issueData.projectId,
+        releaseResult.data.releaseUnitId
+      )
+      const unitLabel = unitResult.data
+        ? unitDisplayName(unitResult.data)
+        : releaseResult.data.releaseUnitId
+      shippedState = deriveShippedStateFromRelease(
+        releaseResult.data,
+        releaseResult.data.deployments,
+        unitLabel
+      )
+    }
+  } else if (
+    prList.some((pr) => pr.state === 'merged') ||
+    links.some((link) => link.kind === 'pull-request' && link.state === 'merged')
+  ) {
+    shippedState = { kind: 'waiting' }
+  }
+
   return (
     <IssueDevelopmentLinksPanel
       issueRef={issueRef}
-      branchName={issue.data?.branchName}
+      branchName={issueData?.branchName}
       canEdit={canEdit}
-      links={result.data?.data ?? []}
-      pullRequests={pullRequests.data?.data ?? []}
+      links={links}
+      pullRequests={prList}
+      shippedState={shippedState}
     />
   )
 }

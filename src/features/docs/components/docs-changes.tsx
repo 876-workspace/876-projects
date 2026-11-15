@@ -2,6 +2,8 @@ import Link from 'next/link'
 import type { DocsChanges } from '@876/projects/contracts'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { formatDate } from '@/features/projects/format-date'
+import type { ShippedState } from '@/features/projects/releases/release-helpers'
+import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped-pill'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -10,9 +12,11 @@ const linkClass =
 export function DocsChangesView({
   data,
   projectId,
+  releaseStateByRunId = {},
 }: {
   data: DocsChanges
   projectId: string
+  releaseStateByRunId?: Record<string, ShippedState>
 }) {
   const projectBase = `/projects/${encodeURIComponent(projectId)}`
   return (
@@ -31,6 +35,15 @@ export function DocsChangesView({
               {entry.runTitle}
             </Link>
             {entry.issueIdentifier ? <> · {entry.issueIdentifier}</> : null}
+            {releaseStateByRunId[entry.runId] ? (
+              <>
+                {' '}
+                <ReleaseShippedPill
+                  state={releaseStateByRunId[entry.runId]}
+                  surface="docs"
+                />
+              </>
+            ) : null}
           </p>
           {entry.outcome ? (
             <p className="text-fg text-small">{entry.outcome}</p>

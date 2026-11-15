@@ -27,16 +27,21 @@ export async function generateMetadata({
 async function ReleasesTabData({
   orgId,
   projectId,
-  canEdit,
+  requestedUnitId,
+  canManageReleases,
 }: {
   orgId: string
   projectId: string
-  canEdit: boolean
+  requestedUnitId?: string
+  canManageReleases: boolean
 }) {
-  const [projectResult, releasesResult] = await Promise.all([
-    projects.projects.retrieve(orgId, projectId),
-    projects.releases.list(orgId, projectId, { limit: 100 }),
-  ])
+  const [projectResult, unitsResult, releasesResult, softwareResult] =
+    await Promise.all([
+      projects.projects.retrieve(orgId, projectId),
+      projects.releaseUnits.list(orgId, projectId),
+      projects.releases.list(orgId, projectId, { limit: 100 }),
+      projects.software.list(orgId, projectId, { limit: 100 }),
+    ])
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (releasesResult.error)
     return (
@@ -45,26 +50,70 @@ async function ReleasesTabData({
         description={releasesResult.error.message}
       />
     )
+  if (unitsResult.error)
+    return (
+      <ProjectsNotice
+        title="Release units could not be loaded"
+        description={unitsResult.error.message}
+      />
+    )
+
+  const units = unitsResult.data?.items ?? []
+  const selectedUnit =
+    (requestedUnitId
+      ? units.find((u) => u.id === requestedUnitId)
+      : undefined) ??
+    units[0] ??
+    null
+
+  const unitNamesBySoftwareEntityId: Record<string, string> = {}
+  for (const entity of softwareResult.data?.data ?? []) {
+    unitNamesBySoftwareEntityId[entity.id] = entity.name
+  }
+
+  let unitStatus = null
+  const changeCountsByReleaseId: Record<string, number> = {}
+  if (selectedUnit) {
+    const [statusResult, entriesResult] = await Promise.all([
+      projects.releaseUnits.status(orgId, projectId, selectedUnit.id),
+      projects.changeEntries.list(orgId, projectId, selectedUnit.id),
+    ])
+    unitStatus = statusResult.data ?? null
+    for (const entry of entriesResult.data ?? []) {
+      if (entry.releaseId) {
+        changeCountsByReleaseId[entry.releaseId] =
+          (changeCountsByReleaseId[entry.releaseId] ?? 0) + 1
+      }
+    }
+  }
+
   return (
     <ReleasesView
       projectId={projectId}
+      units={units}
+      selectedUnitId={selectedUnit?.id ?? null}
+      unitStatus={unitStatus}
       initialReleases={releasesResult.data?.data ?? []}
-      canEdit={canEdit}
+      changeCountsByReleaseId={changeCountsByReleaseId}
+      canManageReleases={canManageReleases}
+      unitNamesBySoftwareEntityId={unitNamesBySoftwareEntityId}
     />
   )
 }
 
 export default async function ProjectReleasesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string }>
+  searchParams: Promise<{ unit?: string }>
 }) {
   const access = await requireAppAccess({
     module: 'projects',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const { projectId } = await params
+  const [{ projectId }, query] = await Promise.all([params, searchParams])
 
   return (
     <div className="projects-page">
@@ -75,7 +124,8 @@ export default async function ProjectReleasesPage({
         <ReleasesTabData
           orgId={orgId}
           projectId={projectId}
-          canEdit={canAccess(access, 'projects.edit')}
+          requestedUnitId={query.unit}
+          canManageReleases={canAccess(access, 'releases.manage')}
         />
       </Suspense>
     </div>

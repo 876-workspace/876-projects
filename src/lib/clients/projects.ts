@@ -201,6 +201,15 @@ export const projects = {
   get releases() {
     return getServiceClient().releases
   },
+  get releaseUnits() {
+    return getServiceClient().releaseUnits
+  },
+  get changeEntries() {
+    return getServiceClient().changeEntries
+  },
+  get deployments() {
+    return getServiceClient().deployments
+  },
   get events() {
     return getServiceClient().events
   },

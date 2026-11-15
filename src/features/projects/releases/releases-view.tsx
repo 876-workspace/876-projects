@@ -1,218 +1,560 @@
 'use client'
 
+import { useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
-import { useState } from 'react'
-import type { Release, ReleaseStatus } from '@876/projects'
+import { useRouter } from 'next/navigation'
+import type {
+  ChangeEntry,
+  Release,
+  ReleaseDetail,
+  ReleaseUnit,
+  ReleaseUnitStatus,
+} from '@876/projects/contracts'
+import { EntityChip } from '@/design-system/primitives/entity-chip'
+import { ProjectsTable } from '@/design-system/data/projects-table'
+import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { StatusChip } from '@/design-system/data/status-dot'
+import {
+  ProjectsDialog,
+  ProjectsDialogClose,
+  ProjectsDialogContent,
+  ProjectsDialogDescription,
+  ProjectsDialogFooter,
+  ProjectsDialogHeader,
+  ProjectsDialogTitle,
+  ProjectsDialogTrigger,
+} from '@/design-system/overlays/projects-dialog'
+import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
+import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
+import { ReleaseCompareDrawer } from './release-compare-drawer.js'
+import {
+  READINESS_CHECK_LABELS,
+  RELEASE_STATUS_LABELS,
+  buildReleaseCompareData,
+  deriveHotfixCommitsNotOnMain,
+  formatFreezeBanner,
+  formatReadinessSummary,
+  formatReleaseDate,
+  readApiJson,
+  readinessTone,
+  releaseStatusTone,
+  unitDisplayName,
+  type DeployFreezeInfo,
+  type ReleaseCompareData,
+  type ReleaseReadiness,
+} from './release-helpers.js'
 
-function formatDate(unixSeconds: number | null): string {
-  if (!unixSeconds) return '—'
-  return new Date(unixSeconds * 1000).toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+export interface ReleasesViewProps {
+  projectId: string
+  units: ReleaseUnit[]
+  selectedUnitId: string | null
+  unitStatus: ReleaseUnitStatus | null
+  initialReleases: Release[]
+  changeCountsByReleaseId?: Record<string, number>
+  readinessByReleaseId?: Record<string, ReleaseReadiness>
+  preloadedDetailsById?: Record<string, ReleaseDetail>
+  freeze?: DeployFreezeInfo | null
+  canManageReleases: boolean
+  unitNamesBySoftwareEntityId?: Record<string, string>
 }
 
 export function ReleasesView({
   projectId,
+  units,
+  selectedUnitId,
+  unitStatus,
   initialReleases,
-  canEdit,
-}: {
-  projectId: string
-  initialReleases: readonly Release[]
-  canEdit: boolean
-}) {
-  const [releases, setReleases] = useState<Release[]>([...initialReleases])
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [releaseDateInput, setReleaseDateInput] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  changeCountsByReleaseId = {},
+  readinessByReleaseId = {},
+  preloadedDetailsById = {},
+  freeze = null,
+  canManageReleases,
+  unitNamesBySoftwareEntityId = {},
+}: ReleasesViewProps) {
+  const router = useRouter()
+  const [releases, setReleases] = useState(initialReleases)
+  const [activeUnitId, setActiveUnitId] = useState<string | null>(
+    selectedUnitId ?? units[0]?.id ?? null
+  )
+  const [activeStatus, setActiveStatus] = useState<ReleaseUnitStatus | null>(
+    unitStatus
+  )
+  const [loadingUnit, setLoadingUnit] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault()
-    if (!name.trim() || submitting) return
-    setSubmitting(true)
-    setError(null)
+  const [prepareOpen, setPrepareOpen] = useState(false)
+  const [prepareVersion, setPrepareVersion] = useState(
+    unitStatus?.proposedVersion ?? ''
+  )
+  const [preparePre, setPreparePre] = useState<'none' | 'alpha' | 'beta'>('none')
+  const [preparing, setPreparing] = useState(false)
+  const [prepareError, setPrepareError] = useState<string | null>(null)
+
+  const [expandedReadinessId, setExpandedReadinessId] = useState<string | null>(
+    null
+  )
+  const [selectedForCompare, setSelectedForCompare] = useState<string[]>([])
+  const [compareOpen, setCompareOpen] = useState(false)
+  const [compareLoading, setCompareLoading] = useState(false)
+  const [compareError, setCompareError] = useState<string | null>(null)
+  const [compareData, setCompareData] = useState<ReleaseCompareData | null>(null)
+
+  const unitById = useMemo(
+    () => new Map(units.map((unit) => [unit.id, unit])),
+    [units]
+  )
+
+  function resolveUnitLabel(unit: ReleaseUnit): string {
+    return (
+      unitNamesBySoftwareEntityId[unit.softwareEntityId] ?? unitDisplayName(unit)
+    )
+  }
+
+  const activeUnit = activeUnitId ? unitById.get(activeUnitId) ?? null : null
+  const activeUnitLabel = activeUnit ? resolveUnitLabel(activeUnit) : 'unit'
+
+  const filteredReleases = useMemo(() => {
+    if (!activeUnitId) return releases
+    return releases.filter((release) => release.releaseUnitId === activeUnitId)
+  }, [releases, activeUnitId])
+
+  const latestReleasedVersion = useMemo(() => {
+    const released = filteredReleases.find((r) => r.status === 'released')
+    return released?.version ?? 'unreleased'
+  }, [filteredReleases])
+
+  const activeStatusCurrent = activeStatus?.current
+  const productionReleaseIds = useMemo(() => {
+    const map = new Map<string, string[]>()
+    for (const current of activeStatusCurrent ?? []) {
+      if (current.environment !== 'production') continue
+      const existing = map.get(current.releaseId) ?? []
+      existing.push(current.edition === 'none' ? 'Production' : current.edition)
+      map.set(current.releaseId, existing)
+    }
+    return map
+  }, [activeStatusCurrent])
+
+  async function handleSelectUnit(nextUnitId: string) {
+    setActiveUnitId(nextUnitId)
+    setSelectedForCompare([])
+    setLoadError(null)
+    setLoadingUnit(true)
     try {
-      const releaseDate = releaseDateInput
-        ? Math.floor(Date.parse(releaseDateInput) / 1000)
-        : null
-      const res = await fetch(
-        `/api/projects/${encodeURIComponent(projectId)}/releases`,
+      const [statusRes, listRes] = await Promise.all([
+        fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/release-units/${encodeURIComponent(nextUnitId)}/status`
+        ),
+        fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/releases?unit=${encodeURIComponent(nextUnitId)}&limit=100`
+        ),
+      ])
+      const statusPayload = await readApiJson<{
+        data?: ReleaseUnitStatus
+        error?: string
+      }>(statusRes)
+      const listPayload = await readApiJson<{
+        data?: { data: Release[] }
+        error?: string
+      }>(listRes)
+      if (!statusRes.ok) {
+        setLoadError(statusPayload?.error ?? 'Could not load unit status.')
+      } else if (statusPayload?.data) {
+        setActiveStatus(statusPayload.data)
+        setPrepareVersion(statusPayload.data.proposedVersion ?? '')
+      }
+      if (listRes.ok && listPayload?.data?.data) {
+        setReleases(listPayload.data.data)
+      }
+    } catch {
+      setLoadError('Could not load release unit status.')
+    } finally {
+      setLoadingUnit(false)
+    }
+  }
+
+  async function handlePrepare(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!activeUnit) return
+    setPreparing(true)
+    setPrepareError(null)
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/release-units/${encodeURIComponent(activeUnit.id)}/releases/prepare`,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            name: name.trim(),
-            description: description.trim() || null,
-            releaseDate:
-              releaseDate !== null && !Number.isNaN(releaseDate)
-                ? releaseDate
-                : null,
+            ...(preparePre !== 'none' ? { pre: preparePre } : {}),
+            ...(prepareVersion.trim()
+              ? { version: prepareVersion.trim() }
+              : {}),
           }),
         }
       )
-      const json = (await res.json().catch(() => ({}))) as {
-        data?: Release
-        error?: string | { message?: string }
-      }
-      if (!res.ok || !json.data) {
-        const msg =
-          typeof json.error === 'string'
-            ? json.error
-            : json.error?.message ?? 'Could not create release.'
-        setError(msg)
+      const payload = await readApiJson<{ data?: Release; error?: string }>(
+        response
+      )
+      if (!response.ok || !payload?.data) {
+        setPrepareError(payload?.error ?? 'Could not prepare release.')
         return
       }
-      setReleases((prev) => [json.data!, ...prev])
-      setName('')
-      setDescription('')
-      setReleaseDateInput('')
+      setReleases((previous) => [payload.data!, ...previous])
+      setPrepareOpen(false)
+      router.refresh()
+    } catch {
+      setPrepareError('Could not prepare release.')
     } finally {
-      setSubmitting(false)
+      setPreparing(false)
     }
   }
 
-  async function handleStatusChange(releaseId: string, status: ReleaseStatus) {
-    setError(null)
-    const res = await fetch(
-      `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(releaseId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ status }),
+  function toggleCompareId(releaseId: string) {
+    setSelectedForCompare((prev) => {
+      if (prev.includes(releaseId)) {
+        return prev.filter((id) => id !== releaseId)
       }
-    )
-    const json = (await res.json().catch(() => ({}))) as {
-      data?: Release
-      error?: string | { message?: string }
-    }
-    if (!res.ok || !json.data) {
-      setError(
-        typeof json.error === 'string'
-          ? json.error
-          : json.error?.message ?? 'Could not update release.'
-      )
-      return
-    }
-    setReleases((prev) =>
-      prev.map((item) => (item.id === releaseId ? json.data! : item))
-    )
+      if (prev.length >= 2) {
+        return [prev[1]!, releaseId]
+      }
+      return [...prev, releaseId]
+    })
   }
+
+  async function openCompareDrawer() {
+    if (selectedForCompare.length !== 2) return
+    const [firstId, secondId] = selectedForCompare as [string, string]
+    setCompareOpen(true)
+    setCompareLoading(true)
+    setCompareError(null)
+    try {
+      const loadDetail = async (id: string): Promise<ReleaseDetail | null> => {
+        if (preloadedDetailsById[id]) return preloadedDetailsById[id]!
+        const res = await fetch(
+          `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(id)}?detail=1`
+        )
+        const payload = await readApiJson<{ data?: ReleaseDetail }>(res)
+        return res.ok && payload?.data ? payload.data : null
+      }
+      const [first, second] = await Promise.all([
+        loadDetail(firstId),
+        loadDetail(secondId),
+      ])
+      if (!first || !second) {
+        setCompareError('Could not load details for the selected releases.')
+        setCompareData(null)
+        return
+      }
+      const ordered =
+        first.createdAt <= second.createdAt ? [first, second] : [second, first]
+      setCompareData(
+        buildReleaseCompareData(activeUnitLabel, ordered[0]!, ordered[1]!)
+      )
+    } catch {
+      setCompareError('Could not compare selected releases.')
+      setCompareData(null)
+    } finally {
+      setCompareLoading(false)
+    }
+  }
+
+  const pendingEntries: ChangeEntry[] = activeStatus?.pending ?? []
+  const proposedVersion = activeStatus?.proposedVersion ?? '0.1.0'
 
   return (
-    <div className="space-y-6">
-      {canEdit ? (
-        <form
-          onSubmit={handleCreate}
-          className="border-border-subtle bg-surface-raised space-y-3 rounded-lg border p-4"
-        >
-          <div className="grid gap-3 sm:grid-cols-3">
-            <label className="block text-xs">
-              <span className="text-fg-muted mb-1 block font-medium">
-                Release name
-              </span>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="0.1.0"
-                required
-                className="border-border-subtle bg-surface text-fg w-full rounded-md border px-2.5 py-1.5 text-sm"
-              />
-            </label>
-            <label className="block text-xs">
-              <span className="text-fg-muted mb-1 block font-medium">
-                Target release date
-              </span>
-              <input
-                type="date"
-                value={releaseDateInput}
-                onChange={(e) => setReleaseDateInput(e.target.value)}
-                className="border-border-subtle bg-surface text-fg w-full rounded-md border px-2.5 py-1.5 text-sm"
-              />
-            </label>
-            <label className="block text-xs">
-              <span className="text-fg-muted mb-1 block font-medium">
-                Description
-              </span>
-              <input
-                type="text"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Release notes or summary"
-                className="border-border-subtle bg-surface text-fg w-full rounded-md border px-2.5 py-1.5 text-sm"
-              />
-            </label>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            {error ? (
-              <p role="alert" className="text-danger text-xs">
-                {error}
-              </p>
-            ) : (
-              <span />
-            )}
-            <button
-              type="submit"
-              disabled={submitting || !name.trim()}
-              className="bg-fg text-bg rounded-md px-3 py-1.5 text-xs font-medium disabled:opacity-50"
-            >
-              {submitting ? 'Creating…' : 'New release'}
-            </button>
-          </div>
-        </form>
+    <div className="space-y-5">
+      {freeze ? (
+        <ProjectsNotice tone="warning" title={formatFreezeBanner(freeze)} />
       ) : null}
 
-      {releases.length === 0 ? (
-        <div className="border-border-subtle text-fg-muted rounded-lg border p-6 text-sm">
-          No releases yet for this project.
-        </div>
-      ) : (
-        <div className="border-border-subtle divide-border-subtle divide-y rounded-lg border">
-          {releases.map((release) => (
-            <div
-              key={release.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
-                    className="text-fg font-medium hover:underline"
-                  >
-                    {release.name}
-                  </Link>
-                  <span className="border-border-subtle text-fg-muted rounded-full border px-2 py-0.5 text-xs capitalize">
-                    {release.status}
-                  </span>
-                </div>
-                {release.description ? (
-                  <p className="text-fg-muted mt-0.5 truncate text-xs">
-                    {release.description}
-                  </p>
-                ) : null}
-              </div>
-              <div className="text-fg-muted flex items-center gap-4 text-xs">
-                <span>Target: {formatDate(release.releaseDate)}</span>
-                {release.releasedAt ? (
-                  <span>Released: {formatDate(release.releasedAt)}</span>
-                ) : null}
-                {canEdit && release.status === 'planned' ? (
-                  <button
-                    type="button"
-                    onClick={() => handleStatusChange(release.id, 'released')}
-                    className="border-border-subtle text-fg hover:bg-surface-raised rounded-md border px-2 py-1 text-xs"
-                  >
-                    Mark released
-                  </button>
-                ) : null}
-              </div>
+      {loadError ? <ProjectsNotice tone="error" title={loadError} /> : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {units.length > 1 ? (
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="release-unit-switcher"
+                className="text-fg-muted text-caption font-medium"
+              >
+                Unit
+              </label>
+              <ProjectsNativeSelect
+                id="release-unit-switcher"
+                value={activeUnitId ?? ''}
+                onChange={(event) => handleSelectUnit(event.target.value)}
+                disabled={loadingUnit}
+              >
+                {units.map((unit) => (
+                  <option key={unit.id} value={unit.id}>
+                    {resolveUnitLabel(unit)}
+                  </option>
+                ))}
+              </ProjectsNativeSelect>
             </div>
-          ))}
+          ) : activeUnit ? (
+            <span className="text-fg-muted text-small">{activeUnitLabel}</span>
+          ) : null}
+
+          {activeUnit ? (
+            <Link
+              href={`/projects/${encodeURIComponent(projectId)}/releases/units/${encodeURIComponent(activeUnit.id)}`}
+              className="text-small text-fg-body hover:text-fg underline underline-offset-4"
+            >
+              Unit overview
+            </Link>
+          ) : null}
         </div>
-      )}
+
+        <div className="flex flex-wrap items-center gap-2">
+          {selectedForCompare.length === 2 ? (
+            <ProjectsButton
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={openCompareDrawer}
+            >
+              Compare selected
+            </ProjectsButton>
+          ) : null}
+
+          {canManageReleases && activeUnit ? (
+            <ProjectsDialog
+              open={prepareOpen}
+              onOpenChange={(open) => {
+                setPrepareOpen(open)
+                if (open) {
+                  setPrepareError(null)
+                  setPrepareVersion(activeStatus?.proposedVersion ?? '')
+                }
+              }}
+            >
+              <ProjectsDialogTrigger
+                render={<ProjectsButton size="sm" />}
+              >
+                Prepare release
+              </ProjectsDialogTrigger>
+              <ProjectsDialogContent>
+                <form onSubmit={handlePrepare} className="space-y-4">
+                  <ProjectsDialogHeader>
+                    <ProjectsDialogTitle>
+                      {`Prepare ${activeUnitLabel} ${proposedVersion}`}
+                    </ProjectsDialogTitle>
+                    <ProjectsDialogDescription>
+                      {`${pendingEntries.length} changes since ${latestReleasedVersion}`}
+                    </ProjectsDialogDescription>
+                  </ProjectsDialogHeader>
+
+                  {prepareError ? (
+                    <ProjectsNotice tone="error" title={prepareError} />
+                  ) : null}
+
+                  <div className="space-y-2">
+                    <ProjectsFieldLabel htmlFor="prepare-release-version">
+                      Version
+                    </ProjectsFieldLabel>
+                    <ProjectsInput
+                      id="prepare-release-version"
+                      value={prepareVersion}
+                      onChange={(event) => setPrepareVersion(event.target.value)}
+                      placeholder="0.1.0"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <ProjectsFieldLabel htmlFor="prepare-release-channel">
+                      Channel
+                    </ProjectsFieldLabel>
+                    <ProjectsNativeSelect
+                      id="prepare-release-channel"
+                      value={preparePre}
+                      onChange={(event) =>
+                        setPreparePre(
+                          event.target.value as 'none' | 'alpha' | 'beta'
+                        )
+                      }
+                    >
+                      <option value="none">stable</option>
+                      <option value="alpha">alpha</option>
+                      <option value="beta">beta</option>
+                    </ProjectsNativeSelect>
+                  </div>
+
+                  <ProjectsDialogFooter>
+                    <ProjectsDialogClose
+                      render={
+                        <ProjectsButton type="button" variant="secondary" />
+                      }
+                    >
+                      Cancel
+                    </ProjectsDialogClose>
+                    <ProjectsButton type="submit" disabled={preparing}>
+                      {preparing ? 'Preparing…' : 'Prepare release'}
+                    </ProjectsButton>
+                  </ProjectsDialogFooter>
+                </form>
+              </ProjectsDialogContent>
+            </ProjectsDialog>
+          ) : null}
+        </div>
+      </div>
+
+      {activeUnit && pendingEntries.length > 0 ? (
+        <ProjectsTableCard
+          title="Not released yet"
+          description={`${pendingEntries.length} changes merged since ${latestReleasedVersion}.`}
+        >
+          <ul className="divide-line divide-y">
+            {pendingEntries.map((entry) => (
+              <li
+                key={entry.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm"
+              >
+                <span className="text-fg min-w-0">{entry.summary}</span>
+                <div className="flex items-center gap-2">
+                  {entry.breaking ? (
+                    <StatusChip tone="negative">breaking</StatusChip>
+                  ) : null}
+                  <EntityChip>{entry.category}</EntityChip>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </ProjectsTableCard>
+      ) : null}
+
+      <ProjectsTableCard ariaLabel="Releases">
+        {filteredReleases.length === 0 ? (
+          <ProjectsEmptyState
+            title="Nothing released yet"
+            description={
+              <>
+                Nothing released yet. Releases appear here when a unit is
+                prepared with <code>eight76 release prepare</code> or from this
+                page.
+              </>
+            }
+          />
+        ) : (
+          <ProjectsTable
+            columns={[
+              { key: 'version', header: 'Version' },
+              { key: 'status', header: 'Status' },
+              { key: 'channel', header: 'Channel' },
+              { key: 'released', header: 'Released' },
+              { key: 'production', header: 'In production' },
+              {
+                key: 'changes',
+                header: 'Changes',
+                className: 'text-right tabular-nums',
+              },
+            ]}
+          >
+            {filteredReleases.map((release) => {
+              const hotfixCount = deriveHotfixCommitsNotOnMain(release)
+              const readiness = readinessByReleaseId[release.id]
+              const readinessExpanded = expandedReadinessId === release.id
+              const inProd = productionReleaseIds.get(release.id)
+              const changeCount = changeCountsByReleaseId[release.id]
+              const selected = selectedForCompare.includes(release.id)
+              return (
+                <tr key={release.id}>
+                  <td>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleCompareId(release.id)}
+                        aria-label={`Select ${release.version} to compare`}
+                        className="border-line-strong size-3.5 rounded"
+                      />
+                      <Link
+                        href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
+                        className="text-fg font-mono text-sm font-medium hover:underline"
+                      >
+                        {release.version}
+                      </Link>
+                      {hotfixCount !== null ? (
+                        <StatusChip tone="warning">
+                          {`Hotfix: ${hotfixCount} commits not on main`}
+                        </StatusChip>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td>
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusChip tone={releaseStatusTone(release.status)}>
+                          {RELEASE_STATUS_LABELS[release.status]}
+                        </StatusChip>
+                        {release.status === 'candidate' && readiness ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedReadinessId(
+                                readinessExpanded ? null : release.id
+                              )
+                            }
+                            aria-expanded={readinessExpanded}
+                            className="cursor-pointer rounded-full"
+                          >
+                            <StatusChip tone={readinessTone(readiness)}>
+                              {formatReadinessSummary(readiness)}
+                            </StatusChip>
+                          </button>
+                        ) : null}
+                      </div>
+                      {readinessExpanded && readiness ? (
+                        <ul className="border-line bg-surface-2 space-y-1 rounded-md border p-2 text-xs">
+                          {readiness.items.map((item) => (
+                            <li
+                              key={item.key}
+                              className="flex items-center justify-between gap-2"
+                            >
+                              <span>
+                                {READINESS_CHECK_LABELS[item.key] ?? item.key}
+                              </span>
+                              <span className="text-fg-muted">
+                                {item.detail ?? item.status}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="text-fg-body">{release.channel}</td>
+                  <td className="text-fg-muted">
+                    {formatReleaseDate(release.releasedAt)}
+                  </td>
+                  <td>
+                    {inProd && inProd.length > 0 ? (
+                      <StatusChip tone="positive">{inProd.join(', ')}</StatusChip>
+                    ) : (
+                      <span className="text-fg-muted">—</span>
+                    )}
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {typeof changeCount === 'number' ? changeCount : '—'}
+                  </td>
+                </tr>
+              )
+            })}
+          </ProjectsTable>
+        )}
+      </ProjectsTableCard>
+
+      <ReleaseCompareDrawer
+        open={compareOpen}
+        onOpenChange={setCompareOpen}
+        loading={compareLoading}
+        error={compareError}
+        data={compareData}
+      />
     </div>
   )
 }

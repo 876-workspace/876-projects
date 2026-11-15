@@ -4,6 +4,8 @@ import { isShortcutSuppressed } from '@/features/projects/shortcuts/registry'
 import { useShortcutHandler } from '@/features/projects/shortcuts/shortcuts-host'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TriageItem } from '@876/projects/teams'
+import type { ShippedState } from '@/features/projects/releases/release-helpers'
+import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped-pill'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsInput } from '@/design-system/primitives/projects-input'
@@ -50,7 +52,8 @@ export function TriageInbox({
   initialItems,
   canEdit,
   loadError = null,
-  now = Math.floor(Date.now() / 1000),
+  now: nowProp,
+  shippedStateByIssueId = {},
 }: {
   teamId: string
   teamName: string
@@ -58,7 +61,10 @@ export function TriageInbox({
   canEdit: boolean
   loadError?: string | null
   now?: number
+  shippedStateByIssueId?: Record<string, ShippedState>
 }) {
+  const [fallbackNow] = useState(() => Math.floor(Date.now() / 1000))
+  const now = nowProp ?? fallbackNow
   const [items, setItems] = useState(initialItems)
   const [selected, setSelected] = useState(0)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -241,6 +247,12 @@ export function TriageInbox({
                   <span className="text-fg text-small min-w-0 flex-1 truncate">
                     {item.title}
                   </span>
+                  {shippedStateByIssueId[item.issueId] ? (
+                    <ReleaseShippedPill
+                      state={shippedStateByIssueId[item.issueId]}
+                      surface="issue"
+                    />
+                  ) : null}
                   <span className="text-fg-muted text-caption shrink-0">
                     {item.source} · {ageLabel(item.enteredAt, now)}
                   </span>

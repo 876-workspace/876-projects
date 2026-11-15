@@ -58,6 +58,7 @@ export const REPORT_LINKS = [
   },
   { key: 'workload', label: 'Workload', href: '/reports/workload' },
   { key: 'ai-delivery', label: 'AI Delivery', href: '/reports/ai-delivery' },
+  { key: 'deployed', label: "What's deployed", href: '/reports/deployed' },
 ] as const
 
 export type ReportKey = (typeof REPORT_LINKS)[number]['key']

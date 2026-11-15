@@ -14,6 +14,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 import type { PullRequestSummary } from '@876/projects/code'
+import type { ShippedState } from '@/features/projects/releases/release-helpers'
+import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped-pill'
 import { PullRequestCard } from './issue-pull-request-card'
 import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
 import { client } from '@/lib/client'
@@ -82,12 +84,14 @@ export function IssueDevelopmentLinksPanel({
   issueRef,
   branchName,
   canEdit = true,
+  shippedState = null,
 }: {
   links: readonly DevelopmentLink[]
   pullRequests?: readonly PullRequestSummary[]
   issueRef?: string
   branchName?: string
   canEdit?: boolean
+  shippedState?: ShippedState | null
 }) {
   const router = useRouter()
   const [showAll, setShowAll] = useState(false)
@@ -373,7 +377,12 @@ export function IssueDevelopmentLinksPanel({
 
         {/* PR cards (stay as is) */}
         {pullRequests.map((pr) => (
-          <PullRequestCard key={pr.id} pullRequest={pr} />
+          <div key={pr.id} className="space-y-1.5">
+            {shippedState ? (
+              <ReleaseShippedPill state={shippedState} surface="issue" />
+            ) : null}
+            <PullRequestCard pullRequest={pr} />
+          </div>
         ))}
 
         {/* Grouped links (Branches, PRs, Commits, Deployments) */}
@@ -431,6 +440,12 @@ export function IssueDevelopmentLinksPanel({
                           <span className="capitalize">
                             {linkState(link)}
                           </span>
+                        ) : null}
+                        {link.kind === 'pull-request' && shippedState ? (
+                          <ReleaseShippedPill
+                            state={shippedState}
+                            surface="issue"
+                          />
                         ) : null}
                       </div>
                     </div>
