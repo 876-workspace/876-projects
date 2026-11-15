@@ -17,8 +17,17 @@ export function DocsShell({
   /** Replaces the table of contents in the right column (for example a code panel). */
   aside?: ReactNode
 }) {
+  const rightColumn = aside ?? toc
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-8 pb-[calc(env(safe-area-inset-bottom)+4rem)] lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_208px]">
+    <div
+      className={`grid min-w-0 grid-cols-1 gap-8 pb-[calc(env(safe-area-inset-bottom)+4rem)] lg:grid-cols-[248px_minmax(0,1fr)] ${
+        rightColumn
+          ? aside
+            ? 'xl:grid-cols-[248px_minmax(0,1fr)_minmax(280px,360px)]'
+            : 'xl:grid-cols-[248px_minmax(0,1fr)_208px]'
+          : ''
+      }`}
+    >
       <div className="min-w-0 lg:sticky lg:top-4 lg:max-h-[calc(100svh-2rem)] lg:self-start lg:overflow-y-auto">
         <details className="group lg:hidden" open={false}>
           <summary className="text-fg-muted text-small cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
@@ -34,11 +43,13 @@ export function DocsShell({
         </details>
         <div className="hidden lg:block">{nav}</div>
       </div>
-      <div className="max-w-[76ch] min-w-0">{children}</div>
-      {(aside ?? toc) ? (
-        <div className="hidden min-w-0 xl:block">
+      <div className={rightColumn ? 'max-w-[76ch] min-w-0' : 'w-full min-w-0'}>
+        {children}
+      </div>
+      {rightColumn ? (
+        <div className="hidden min-w-0 xl:block" data-column="right">
           <div className="sticky top-4 max-h-[calc(100svh-2rem)] overflow-y-auto">
-            {aside ?? toc}
+            {rightColumn}
           </div>
         </div>
       ) : null}

@@ -17,7 +17,7 @@ Size: M. Worker: Gemini Flash High. Parent: `08-reader.md`. Depends on: Phase 2.
 
 ## Goal
 
-A reader who opens a feature page sees, in order: what it does in plain words, how to use it, the rules it follows with a link to each, and what it is built on with a link to each; and each Application has one Reference entry. Proven by the web tests below.
+A reader who opens a feature page sees, in order: what it does in plain words, how to use it, the rules it follows with a link to each, and what it is built on with a link to each. Proven by the web tests below.
 
 ## Confirm first (orchestrator, before launch)
 
@@ -35,19 +35,20 @@ A reader who opens a feature page sees, in order: what it does in plain words, h
 
 ## Steps
 
+The product tabs and reference sets of Phases 16b and 16c replace the per-Application "Reference" entry this brief used to add (D27, D33). Steps 1–4 render inside the Knowledge base layout of 16b; Phase 15's block rendering (D32) still decides which fields and sections appear.
+
+
 1. **Plain words first.** For every page whose template has a `purpose` field (`feature`, `overview`, `workflow`, `business-rule`, `ui-surface`): render `purpose` directly under the title, as body text under the label `In plain words`, before any other field or section. Do not show it again in the field table.
 2. **Feature page order.** After the purpose: entry points (grouped by `type`, each with its `label`), then behaviour, then options, then a block **The rules it follows**, then a block **What it is built on**, then effects, failures, limits, check it works, related. Fields that are absent or empty are not shown.
 3. **The rules it follows.** One row per unit key in `businessRules`: the rule page's title, its `rule` sentence, a status badge (`specified`, `observed`, `undefined`), and a link to the page. A key with no page shows the key and "Not documented yet".
 4. **What it is built on.** One row per key in `dependsOn`: the entity or page name, its kind label from `softwareKindLabel`, its one-line summary and a link.
-5. **Reference entry.** In the navigation of each Application, one entry `Reference` that lists that Application's reference pages (kinds `endpoint`, `sdk-resource`, `sdk-method`, `symbol`, `data-model`, `event`, `cli-command`, `config`, `error`, `component`, `permissions`, `metric`, `analytics-report`), grouped by their owning entity. It is navigation only: no page kind and no stored grouping. Reference pages stay reachable from the entity they belong to.
-6. No label, heading, class name or identifier contains the word "layer".
+5. No label, heading, class name or identifier contains the word "layer".
 
 ## Tests
 
 - A feature page with a purpose and two rules renders `In plain words` before `How to use it`, and the rules block with both rule sentences and their status badges.
 - A feature page written with the old template (string `entryPoints`, no `options`) renders without error and shows no empty blocks.
 - A rule key with no page renders "Not documented yet".
-- The navigation of an Application with one endpoint page has a `Reference` entry containing it.
 
 ## Verification
 

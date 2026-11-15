@@ -2633,10 +2633,6 @@ export const developmentPolicyUpdateSchema = z
       .enum(['advisory', 'required-for-health'])
       .optional()
       .describe('Whether failing Docs health blocks completion.'),
-    docsTier1Gate: z
-      .boolean()
-      .optional()
-      .describe('Opt in to hard-gating completion on Tier 1 Docs obligations.'),
     docsRigor: z
       .enum(['lightweight', 'standard', 'regulated'])
       .optional()

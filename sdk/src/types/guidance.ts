@@ -388,9 +388,14 @@ export const guidanceResolveResultSchema = z
       .object({
         tasks: z.enum(['present', 'missing', 'unknown']),
         evidence: z.enum(['ready', 'pending', 'unknown']),
+        docs: z.enum(['not-required', 'open', 'ready']),
       })
       .loose()
-      .default({ tasks: 'unknown', evidence: 'unknown' }),
+      .default({
+        tasks: 'unknown',
+        evidence: 'unknown',
+        docs: 'not-required',
+      }),
     required: z.array(resolvedGuidanceSchema),
     recommended: z.array(resolvedGuidanceSchema),
     optional: z.array(resolvedGuidanceSchema),

@@ -14,7 +14,8 @@ import {
   DocsShell,
   DocsSearchForm,
 } from '@/features/docs/components/docs-shell'
-import { DocsNavData } from '@/features/docs/components/docs-data'
+import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
+import { loadDocsSetMenu } from '@/features/docs/docs-unit-data'
 import {
   DocsDraftReview,
   DocsRevisionsData,
@@ -49,6 +50,15 @@ export default async function DocsRevisionsPage({
       </div>
     )
   const page = detail.data.page
+  const placement = detail.data.placement
+  const menu = placement
+    ? await loadDocsSetMenu(
+        orgId,
+        projectId,
+        placement.set.key,
+        placement.product?.key ?? null
+      )
+    : null
   return (
     <div className="projects-page">
       <ProjectBreadcrumb projectId={projectId} />
@@ -74,14 +84,15 @@ export default async function DocsRevisionsPage({
       </div>
       <DocsShell
         nav={
-          <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-            <DocsNavData
-              orgId={orgId}
-              projectId={projectId}
+          menu?.data ? (
+            <DocsSetMenuNav
+              menu={menu.data}
               base={base}
-              activeId={page.id}
+              activePageId={page.id}
             />
-          </Suspense>
+          ) : (
+            <span />
+          )
         }
       >
         <h1 className="text-fg text-[22px] font-semibold tracking-tight">

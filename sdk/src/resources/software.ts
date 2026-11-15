@@ -24,6 +24,7 @@ import {
   softwareBindingReviewInputSchema,
   softwareSeedInputSchema,
   softwareSeedResultSchema,
+  systemMapSchema,
   type SoftwareEntityInput,
   type SoftwareRelationInput,
   type SoftwareBindingInput,
@@ -225,6 +226,17 @@ export function createSoftwareResource(runtime: Runtime) {
           signal: options.signal,
         },
         softwareSeedResultSchema
+      )
+    },
+    systemMap(organizationId: string, options: RequestOptions = {}) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/docs/system-map`,
+          signal: options.signal,
+        },
+        systemMapSchema
       )
     },
     relate(

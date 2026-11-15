@@ -1,11 +1,45 @@
 import {
+  DOCS_DEPTHS,
   DOCS_MESSAGES,
   docsProjectProfileSchema,
   resolveDocsRequirements,
+  type DocsDepth,
   type DocsRequirement,
 } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { resolveForProject } from '../preferences/index.js'
+import * as tenants from '../tenants/index.js'
 import { ownersForPaths, runIsFeature } from './docs.requirements.repository.js'
+
+function parseDocsDepth(value: unknown): DocsDepth | null {
+  return typeof value === 'string' &&
+    (DOCS_DEPTHS as readonly string[]).includes(value)
+    ? (value as DocsDepth)
+    : null
+}
+
+async function resolveProjectDocsDepth(
+  tenantId: string,
+  projectId: string
+): Promise<DocsDepth> {
+  let organizationId: string | null = null
+  try {
+    organizationId = await tenants.resolveOrganizationId(tenantId)
+  } catch {
+    organizationId = null
+  }
+  const preferences = await resolveForProject(
+    organizationId ?? tenantId,
+    projectId,
+    ['docs.depth']
+  )
+  return (
+    parseDocsDepth(
+      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+        ?.value
+    ) ?? 'standard'
+  )
+}
 
 export const BRIEF_DOCS_MAX_LINES = 20
 
@@ -49,12 +83,17 @@ export async function briefDocsRequirements(
   const parsed = config?.profile
     ? docsProjectProfileSchema.safeParse(config.profile)
     : null
-  const owners = await ownersForPaths(tenantId, projectId, paths)
+  const [owners, depth, featureIssue] = await Promise.all([
+    ownersForPaths(tenantId, projectId, paths),
+    resolveProjectDocsDepth(tenantId, projectId),
+    runIsFeature(tenantId, runId),
+  ])
   const requirements = resolveDocsRequirements({
     paths,
+    depth,
     profile: parsed?.success ? parsed.data : null,
     owners: Object.fromEntries(owners.map((o) => [o.path, o.entityKey])),
-    featureIssue: (await runIsFeature(tenantId, runId)) ?? false,
+    featureIssue: featureIssue ?? false,
   })
   const shown = requirements.slice(0, BRIEF_DOCS_MAX_LINES)
   return {

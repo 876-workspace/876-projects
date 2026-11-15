@@ -1,5 +1,8 @@
 import type { DocsPageDetail } from '@876/projects/contracts'
 
+import { docsPageTocEntries } from '../docs-page-view.js'
+import type { DocsUnitMeta } from '../docs-units.js'
+
 /**
  * Narrow-viewport section selector: the `DocsToc` counterpart below the
  * xl breakpoint, where the desktop table of contents is hidden. Consumes
@@ -7,8 +10,15 @@ import type { DocsPageDetail } from '@876/projects/contracts'
  * bodies — inside a collapsed disclosure so long articles keep a usable
  * return path to every section without pushing content down.
  */
-export function DocsMobileSections({ detail }: { detail: DocsPageDetail }) {
-  if (detail.sections.length === 0) return null
+export function DocsMobileSections({
+  detail,
+  unit,
+}: {
+  detail: DocsPageDetail
+  unit: DocsUnitMeta | null
+}) {
+  const entries = docsPageTocEntries(detail, unit)
+  if (entries.length === 0) return null
   return (
     <details className="group mb-6 xl:hidden">
       <summary className="text-fg-muted text-small cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
@@ -22,13 +32,13 @@ export function DocsMobileSections({ detail }: { detail: DocsPageDetail }) {
       </summary>
       <nav aria-label="On this page" className="mt-2 min-w-0">
         <ul className="flex flex-col gap-0.5">
-          {detail.sections.map((section) => (
-            <li key={section.id}>
+          {entries.map((entry) => (
+            <li key={entry.id}>
               <a
-                href={`#${section.key}`}
+                href={`#${entry.id}`}
                 className="text-fg-muted hover:text-fg text-small block rounded-md px-2 py-1"
               >
-                {section.title}
+                {entry.title}
               </a>
             </li>
           ))}

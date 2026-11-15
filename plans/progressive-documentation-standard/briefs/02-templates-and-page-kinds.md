@@ -29,6 +29,7 @@ Every template field says the lowest depth at which it is required; the `feature
 - Every place that reads `DocsTemplateField.required`: `grep -rn "\.required" sdk/src/docs-templates.ts apps/api/src/modules/docs mcp/src src/features/docs`. List them in this brief's Context.
 - `guidance/documentation-standard.md` has §6.9 (levels and descriptions for the remaining templates), written in Phase 0.
 - How `docs-fields.tsx` renders a field whose value is an array of objects.
+- Wave 0 is merged (D33). Phase 15 added `section` to `DocsTemplateField` and a `FIELD_SECTIONS` map beside `template()`, and `template()` throws when a field has no home: give every field of the rewritten `feature`, `overview` and `architecture` templates and of the four new kinds a `section` that is one of its template's `sections`, and update `FIELD_SECTIONS` for fields whose names do not match a section. Phase 16a added `DOCS_SETS` with a test that every kind maps to one set: add `quickstart` to `get-started`, `runbook` to `guides`, and `permissions` and `ui-surface` to `knowledge-base`. Phase 15 added `DOCS_KIND_LABELS` (`sdk/src/docs-vocabulary.ts`): add the four labels from `guidance/agent-text.md` §6.3. Write these three additions into this brief's Steps before launch.
 
 ## Context
 

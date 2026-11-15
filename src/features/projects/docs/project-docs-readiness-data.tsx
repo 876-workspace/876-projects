@@ -1,5 +1,7 @@
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { placementLabelsByPageKey } from '@/features/docs/docs-catalog'
+import { loadAllDocsMenus } from '@/features/docs/docs-unit-data'
 import { ProjectDocsReadiness } from './project-docs-readiness.js'
 import {
   TracesToSection,
@@ -21,7 +23,10 @@ export async function ProjectDocsReadinessData({
   orgId: string
   projectId: string
 }) {
-  const result = await projects.projects.docsReadiness(orgId, projectId)
+  const [result, all] = await Promise.all([
+    projects.projects.docsReadiness(orgId, projectId),
+    loadAllDocsMenus(orgId, projectId),
+  ])
   if (isScopeMissing(result.error?.code)) return null
   if (result.error || !result.data) {
     return (
@@ -36,6 +41,11 @@ export async function ProjectDocsReadinessData({
     <ProjectDocsReadiness
       projectId={result.data.projectId}
       data={result.data}
+      placements={
+        all
+          ? Object.fromEntries(placementLabelsByPageKey(all.catalog, all.menus))
+          : {}
+      }
     />
   )
 }

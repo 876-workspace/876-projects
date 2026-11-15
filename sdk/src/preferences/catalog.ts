@@ -51,6 +51,48 @@ const repoFolder = z
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
+    key: 'docs.depth',
+    group: 'docs',
+    label: 'Documentation depth',
+    description:
+      'How much documentation agents must write when they change code. Basic: what each feature does. Standard: how it works and every interface. Extensive: enough to understand the software without reading its code.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['basic', 'standard', 'extensive']),
+    default: 'standard',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'docs depth',
+    display: words,
+  }),
+  definePreference({
+    key: 'docs.gate',
+    group: 'docs',
+    label: 'Finish work without documentation',
+    description:
+      'Whether a Run can complete successfully while required documentation is missing. Off: never blocked; what is missing is still shown. Contracts: blocked while a public interface is undocumented. All: blocked while any required page is missing.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['off', 'contracts', 'all']),
+    default: 'off',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'docs gate',
+    display: words,
+  }),
+  definePreference({
+    key: 'docs.approval',
+    group: 'docs',
+    label: 'Approve documentation before readers see it',
+    description:
+      'Whether documentation written by agents waits for a person before readers see it. Off: a page is published and current as soon as it is written. On: new content waits in Maintain until someone who maintains Docs approves it; readers keep seeing the previous version.',
+    scopes: ['organization', 'team', 'project'],
+    schema: z.enum(['off', 'on']),
+    default: 'off',
+    enforced: true,
+    agentVisible: true,
+    agentLabel: 'docs approval',
+    display: words,
+  }),
+  definePreference({
     key: 'planning.completenessCheck',
     group: 'planning',
     label: 'Check plans and briefs for missing sections',

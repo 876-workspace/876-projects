@@ -4,6 +4,7 @@ import {
   docsSourceEvidenceSchema,
 } from './docs-publication.js'
 import {
+  docsGapTotalsSchema,
   docsProvenanceSchema,
   docsPublicationBoundarySchema,
 } from './docs-progressive.js'
@@ -11,6 +12,7 @@ import {
 import { DOC_GENERATOR_NAMES } from '../doc-generator-contracts.js'
 import { DOCS_ARCHETYPES, composeCategoryGroups } from '../docs-archetypes.js'
 import { createListSchema } from '../list-schema.js'
+import { docsPagePlacementSchema } from './docs-catalog.js'
 
 export const DOCS_PAGE_MODES = [
   'overview',
@@ -330,6 +332,7 @@ export const docsCoverageEntrySchema = z.strictObject({
   state: docsCoverageStateSchema,
   pageId: z.string().nullable(),
   hasPublishedRevision: z.boolean(),
+  totals: docsGapTotalsSchema.optional(),
 })
 export type DocsCoverageEntry = z.infer<typeof docsCoverageEntrySchema>
 
@@ -410,6 +413,18 @@ export const docsPageKeySchema = z
   .min(1)
   .max(160)
   .regex(/^[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/)
+/** First path segments Docs uses for its own pages (D27, Maintain, revisions). */
+export const DOCS_RESERVED_KEY_WORDS = [
+  'maintain',
+  'new',
+  'revisions',
+  'products',
+  'sets',
+] as const
+export function isReservedDocsPageKey(key: string): boolean {
+  const first = key.split('/')[0] ?? ''
+  return (DOCS_RESERVED_KEY_WORDS as readonly string[]).includes(first)
+}
 export const docsSectionKeySchema = z
   .string()
   .trim()
@@ -527,6 +542,12 @@ export const docsNavPageSchema = z.strictObject({
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
 export const docsPageDetailSchema = z.strictObject({
+  approval: z.strictObject({
+    awaiting: z.boolean(),
+    since: z.number().nullable(),
+    approvedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+    approvedAt: z.number().nullable(),
+  }),
   publication: z
     .strictObject({
       boundary: docsPublicationBoundarySchema.nullable(),
@@ -536,11 +557,18 @@ export const docsPageDetailSchema = z.strictObject({
     .optional(),
   incomplete: z.boolean().optional(),
   object: z.literal('projects.docs-page-detail'),
+  /** Product and doc set the page belongs to (D27). */
+  placement: docsPagePlacementSchema,
   page: docsPageSchema,
   sections: z.array(docsSectionSchema),
   parents: z.array(docsNavPageSchema),
 })
 export type DocsPageDetail = z.infer<typeof docsPageDetailSchema>
+
+export const docsPageReadOptionsSchema = z.strictObject({
+  includePending: z.boolean().optional(),
+})
+export type DocsPageReadOptions = z.infer<typeof docsPageReadOptionsSchema>
 
 export const docsSearchMatchSchema = z.enum([
   'title',

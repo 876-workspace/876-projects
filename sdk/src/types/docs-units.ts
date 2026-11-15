@@ -1,6 +1,10 @@
 import { z } from 'zod'
-import { DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
-import { DOCS_PROJECT_TYPES, DOCS_UNIT_KINDS } from '../docs-templates.js'
+import { DOCS_GATES, DOCS_REQUIREMENT_TIERS } from '../docs-rules.js'
+import {
+  DOCS_DEPTHS,
+  DOCS_PROJECT_TYPES,
+  DOCS_UNIT_KINDS,
+} from '../docs-templates.js'
 export const docsProjectProfileSchema = z.strictObject({
   containers: z
     .array(
@@ -46,7 +50,11 @@ export const docsUnitInputSchema = z
   )
 export const docsCheckUnitsInputSchema = z.strictObject({
   paths: z
-    .array(docsUnitSourceSchema.pick({ path: true, hash: true }))
+    .array(
+      docsUnitSourceSchema
+        .pick({ path: true, hash: true })
+        .extend({ status: z.enum(['deleted']).optional() })
+    )
     .max(200),
   profile: docsProjectProfileSchema.optional(),
   runId: z.string().min(1).max(200).optional(),
@@ -64,6 +72,8 @@ export const docsCheckUnitsInputSchema = z.strictObject({
 export const docsWriteUnitsInputSchema = z
   .strictObject({
     batchId: z.string().min(1).max(200),
+    // The Execution that publishes these pages; recorded on each revision.
+    executionId: z.string().min(1).max(200).optional(),
     units: z.array(docsUnitInputSchema).min(1).max(8),
   })
   .refine(
@@ -76,7 +86,15 @@ export const docsUnitStatusSchema = z.enum([
   'verified',
   'stale',
 ])
+export const docsUnitWarningSchema = z.object({
+  section: z.string(),
+  kind: z.enum(['placeholder', 'change-note', 'thin-quickstart']),
+  phrase: z.string().optional(),
+})
+export type DocsUnitWarning = z.infer<typeof docsUnitWarningSchema>
 export const docsCheckUnitsResultSchema = z.object({
+  depth: z.enum(DOCS_DEPTHS).default('standard'),
+  gate: z.enum(DOCS_GATES).default('off'),
   profile: docsProjectProfileSchema.nullable(),
   repoWrites: z.boolean(),
   covered: z.array(
@@ -87,7 +105,7 @@ export const docsCheckUnitsResultSchema = z.object({
           unitKey: z.string(),
           kind: z.enum(DOCS_UNIT_KINDS),
           title: z.string(),
-          status: docsUnitStatusSchema,
+          status: z.union([docsUnitStatusSchema, z.literal('incomplete')]),
           stale: z.boolean(),
         })
       ),
@@ -124,6 +142,10 @@ export const docsCheckUnitsResultSchema = z.object({
         suggestedUnitKey: z.string(),
         entityKey: z.string().nullable(),
         status: z.enum(['open', 'satisfied', 'no-impact']),
+        state: z
+          .enum(['missing', 'stub', 'stale', 'incomplete', 'ok'])
+          .optional(),
+        missingFields: z.array(z.string()).optional(),
         reason: z.string().optional(),
       })
     )
@@ -159,6 +181,8 @@ export const docsCheckUnitsResultSchema = z.object({
     .default([]),
 })
 export const docsWriteUnitsResultSchema = z.object({
+  approvalEnabled: z.boolean().optional(),
+  depth: z.enum(DOCS_DEPTHS).optional(),
   errors: z
     .array(
       z.object({
@@ -173,7 +197,13 @@ export const docsWriteUnitsResultSchema = z.object({
     z.object({
       unitKey: z.string(),
       pageId: z.string(),
-      status: docsUnitStatusSchema,
+      status: z.union([
+        docsUnitStatusSchema,
+        z.literal('awaiting-approval'),
+        z.literal('incomplete'),
+      ]),
+      missingFields: z.array(z.string()).default([]),
+      warnings: z.array(docsUnitWarningSchema).default([]),
     })
   ),
   replayed: z.boolean(),

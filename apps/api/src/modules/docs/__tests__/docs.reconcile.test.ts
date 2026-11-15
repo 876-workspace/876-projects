@@ -2,30 +2,51 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   changes: vi.fn(),
   pages: vi.fn(),
+  entities: vi.fn(),
+  owners: vi.fn(),
+  pathsForEntities: vi.fn(),
+  updateEntityDocDepth: vi.fn(),
   resolutions: vi.fn(),
   feature: vi.fn(),
+  runFindFirst: vi.fn(),
+  resolveForProject: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
     repositoryChange: { findMany: mocks.changes },
     docsPage: { findMany: mocks.pages },
     docsProjectConfig: { findFirst: vi.fn(async () => null) },
+    run: { findFirst: mocks.runFindFirst },
+    softwareEntity: { findMany: mocks.entities },
   },
 }))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: mocks.resolveForProject,
+}))
+vi.mock('../../tenants/index.js', () => ({
+  resolveOrganizationId: vi.fn(async () => 'org_1'),
+}))
 vi.mock('../docs.requirements.repository.js', () => ({
-  ownersForPaths: vi.fn(async () => []),
+  ownersForPaths: mocks.owners,
+  pathsForEntities: mocks.pathsForEntities,
+  updateEntityDocDepth: mocks.updateEntityDocDepth,
   resolutionsForRun: mocks.resolutions,
   runIsFeature: mocks.feature,
 }))
-import { evaluateRunDocs } from '../docs.reconcile.js'
+import { docsDebtForRun, evaluateRunDocs } from '../docs.reconcile.js'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.changes.mockResolvedValue([
     { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
   ])
   mocks.pages.mockResolvedValue([])
+  mocks.entities.mockResolvedValue([])
+  mocks.owners.mockResolvedValue([])
+  mocks.pathsForEntities.mockResolvedValue(new Map())
   mocks.resolutions.mockResolvedValue(new Map())
   mocks.feature.mockResolvedValue(false)
+  mocks.runFindFirst.mockResolvedValue(null)
+  mocks.resolveForProject.mockResolvedValue([])
 })
 it('reports changed paths without a documentation unit', async () => {
   expect(await evaluateRunDocs('tenant', 'project', 'run')).toMatchObject({
@@ -55,6 +76,7 @@ it('treats informational-only gaps as clean and open behaviour/contract gaps as 
   expect(open.debt).toEqual({
     contract: ['http-route:endpoint:./users'],
     behaviour: ['business-rule:business-rule:./late-fees'],
+    behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
     oldestObservedAt: 200,
   })
   mocks.resolutions.mockResolvedValue(
@@ -71,7 +93,47 @@ it('treats informational-only gaps as clean and open behaviour/contract gaps as 
   ).toMatchObject({
     contract: ['http-route:endpoint:./users'],
     behaviour: [],
+    behaviourUnresolved: [],
   })
+})
+it('resolves docsDebtForRun with behaviourUnresolved and the Run snapshotted docs.gate or effective fallback', async () => {
+  mocks.changes.mockResolvedValue([
+    {
+      observedAt: 200n,
+      changedPaths: [
+        { path: 'src/users.routes.ts' },
+        { path: 'src/late-fees.ts' },
+      ],
+    },
+  ])
+  mocks.runFindFirst.mockImplementation(async () => ({
+    trackingPolicySnapshot: null,
+    briefs: [
+      {
+        snapshot: {
+          preferences: [{ key: 'docs.gate', value: 'all' }],
+        },
+      },
+    ],
+    executions: [],
+  }))
+  expect(await docsDebtForRun('tenant', 'project', 'run')).toEqual({
+    blocked: 2,
+    oldestBlockedAt: 200,
+    contract: 1,
+    behaviour: 1,
+    tier1Unresolved: ['http-route:endpoint:./users'],
+    behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+    gate: 'all',
+    required: {
+      total: 2,
+      missing: 2,
+      incomplete: 0,
+      incompleteUnitKeys: [],
+      depth: 'standard',
+    },
+  })
+  mocks.runFindFirst.mockImplementation(async () => null)
 })
 it.each([
   [100n, 'needs-attention', ['endpoint:api/users']],
@@ -89,6 +151,18 @@ it.each([
         sourceAnchors: [{ path: 'src/users.routes.ts' }],
         publishedRevisionId: 'revision',
         updatedAt,
+        fields: {
+          method: 'GET',
+          path: '/users',
+          auth: 'Bearer token',
+          permissions: [],
+          dataScope: 'organization',
+          params: [],
+          requestBody: 'none',
+          responses: { 200: 'User[]' },
+          errors: [],
+          sideEffects: [],
+        },
       },
     ])
     expect(await evaluateRunDocs('tenant', 'project', 'run')).toMatchObject({
@@ -98,3 +172,96 @@ it.each([
     })
   }
 )
+
+it('uses the Run preference snapshot depth first, and falls back to the effective preference when the snapshot has none', async () => {
+  mocks.changes.mockResolvedValue([
+    { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
+  ])
+  // Snapshot says basic, live preference says extensive -> snapshot wins (clean, no route requirement)
+  mocks.runFindFirst.mockResolvedValueOnce({
+    trackingPolicySnapshot: null,
+    briefs: [
+      {
+        snapshot: {
+          preferences: [{ key: 'docs.depth', value: 'basic' }],
+        },
+      },
+    ],
+    executions: [],
+  })
+  mocks.resolveForProject.mockResolvedValue([
+    { key: 'docs.depth', value: 'extensive' },
+  ])
+  const fromSnapshot = await evaluateRunDocs('tenant', 'project', 'run')
+  expect(fromSnapshot.requirements).toEqual([])
+  expect(fromSnapshot.health).toBe('clean')
+
+  // No snapshot -> falls back to effective preference (basic -> no route requirement)
+  mocks.runFindFirst.mockResolvedValueOnce({
+    trackingPolicySnapshot: null,
+    briefs: [],
+    executions: [],
+  })
+  mocks.resolveForProject.mockResolvedValueOnce([
+    { key: 'docs.depth', value: 'basic' },
+  ])
+  const fromFallback = await evaluateRunDocs('tenant', 'project', 'run')
+  expect(fromFallback.requirements).toEqual([])
+  expect(fromFallback.health).toBe('clean')
+})
+
+it('derives and writes entity docDepth from gaps when a Run touches bound paths', async () => {
+  mocks.changes.mockResolvedValue([
+    { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
+  ])
+  mocks.entities.mockResolvedValue([
+    {
+      id: 'swent_app',
+      key: 'users-app',
+      kind: 'application',
+      parentEntityId: null,
+    },
+  ])
+  mocks.owners.mockResolvedValue([
+    {
+      entityId: 'swent_app',
+      path: 'src/users.routes.ts',
+      entityKey: 'users-app',
+      entityKind: 'application',
+      entityName: 'Users App',
+    },
+  ])
+  mocks.pathsForEntities.mockResolvedValue(
+    new Map([['swent_app', ['src/users.routes.ts']]])
+  )
+  mocks.pages.mockResolvedValue([
+    {
+      id: 'page_overview',
+      entityId: 'swent_app',
+      key: 'overview:./users-app',
+      unitKey: 'overview:./users-app',
+      unitKind: 'overview',
+      unitStatus: 'verified',
+      sourceAnchors: [{ path: 'src/users.routes.ts' }],
+      publishedRevisionId: 'rev_1',
+      updatedAt: 300n,
+      fields: {
+        purpose: 'Users application',
+        type: 'service-api',
+        owners: ['platform'],
+        entryPoints: ['src/users.routes.ts'],
+        capabilities: ['users'],
+        dependsOn: ['postgres'],
+        runLocally: ['pnpm dev'],
+      },
+    },
+  ])
+
+  await evaluateRunDocs('tenant', 'project', 'run')
+  expect(mocks.updateEntityDocDepth).toHaveBeenCalledWith(
+    'tenant',
+    'project',
+    'swent_app',
+    'outline'
+  )
+})

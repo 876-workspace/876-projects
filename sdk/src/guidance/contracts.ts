@@ -78,6 +78,14 @@ export const DOCUMENT_TEMPLATES = [
           'Each phase with its brief, what it does, size, worker, dependencies and what may run in parallel.',
       },
       {
+        key: 'documentation',
+        heading: 'Documentation',
+        synonyms: ['Docs', 'Documentation impact'],
+        use: 'recommended',
+        purpose:
+          'The Software Entities this delivery changes, the pages each phase creates or updates, and each undecided question it settles, by Decision.',
+      },
+      {
         key: 'failure',
         heading: 'Failure handling',
         synonyms: ['Failure modes', 'Error handling'],
@@ -343,6 +351,14 @@ export const DOCUMENT_TEMPLATES = [
         purpose: 'Checkable conditions that prove the Brief complete.',
       },
       {
+        key: 'docs',
+        heading: 'Docs you must publish',
+        synonyms: ['Docs to publish', 'Documentation'],
+        use: 'recommended',
+        purpose:
+          'The pages this worker must publish or update, by kind and unit key, and the Decisions that govern its code.',
+      },
+      {
         key: 'verification',
         heading: 'Verification',
         synonyms: ['Tests to run', 'Checks', 'Verify'],
@@ -436,6 +452,14 @@ export const DOCUMENT_TEMPLATES = [
         purpose: 'Checkable conditions, each with its command.',
       },
       {
+        key: 'docs',
+        heading: 'Docs you must publish',
+        synonyms: ['Docs to publish', 'Documentation'],
+        use: 'recommended',
+        purpose:
+          'The pages this worker must publish or update, by kind and unit key, and the Decisions that govern its code.',
+      },
+      {
         key: 'not-in-this-brief',
         heading: 'Not in this Brief',
         synonyms: ['Out of scope'],
@@ -449,6 +473,68 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Report path'],
         use: 'required',
         purpose: 'Where and how the worker reports.',
+      },
+    ],
+  },
+  {
+    key: 'brief-documentation',
+    name: 'Documentation Brief',
+    summary:
+      'A documentation Brief asks one worker to document one Software Entity and what is under it, without changing code.',
+    sections: [
+      {
+        key: 'goal',
+        heading: 'Goal',
+        synonyms: [],
+        use: 'required',
+        purpose: 'One sentence: the entity to document and the depth to reach.',
+      },
+      {
+        key: 'entity',
+        heading: 'Entity',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'The Software Entity by key, and the keys of the entities under it that are in scope.',
+      },
+      {
+        key: 'scope',
+        heading: 'Scope',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'The source paths the worker may read, and a statement that no code is changed.',
+      },
+      {
+        key: 'pages',
+        heading: 'Pages to publish',
+        synonyms: [],
+        use: 'required',
+        purpose: 'The page list from docs_gaps: kind, unit key and state.',
+      },
+      {
+        key: 'known',
+        heading: 'What is already known',
+        synonyms: [],
+        use: 'conditional',
+        when: 'any exist',
+        purpose:
+          'Decisions that govern this entity and facts the worker must not rediscover.',
+      },
+      {
+        key: 'verification',
+        heading: 'Verification',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'docs_gaps for the entity lists nothing, or only questions for a person.',
+      },
+      {
+        key: 'report',
+        heading: 'Report',
+        synonyms: [],
+        use: 'required',
+        purpose: 'Where the report goes and its template.',
       },
     ],
   },
@@ -556,6 +642,14 @@ export const DOCUMENT_TEMPLATES = [
           'Explain the code you wrote to someone who will not read it: where it starts, each step in order with its path and function, the rules it applies and where each is enforced, and the first file to read.',
       },
       {
+        key: 'docs',
+        heading: 'Documentation',
+        synonyms: ['Docs', 'Docs published', 'Docs impact'],
+        use: 'recommended',
+        purpose:
+          'Each page published or updated by unit key, each no-impact reason, and each question for a person.',
+      },
+      {
         key: 'contracts',
         heading: 'Contracts added or changed',
         synonyms: ['Contracts', 'API changes'],
@@ -657,6 +751,52 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Next steps'],
         use: 'recommended',
         purpose: 'What to do with the findings.',
+      },
+    ],
+  },
+  {
+    key: 'report-documentation',
+    name: 'Documentation report',
+    summary:
+      'What one documentation Brief published, what it could not confirm and what a person has to decide.',
+    sections: [
+      {
+        key: 'outcome',
+        heading: 'Outcome',
+        synonyms: [],
+        use: 'required',
+        purpose: 'What is now documented, in three to eight plain sentences.',
+      },
+      {
+        key: 'pages',
+        heading: 'Pages published',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'Each unit key, its kind and whether it is complete at the depth.',
+      },
+      {
+        key: 'unconfirmed',
+        heading: 'Could not confirm',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'Each statement published as inferred, and what would confirm it.',
+      },
+      {
+        key: 'questions',
+        heading: 'Questions for a person',
+        synonyms: [],
+        use: 'required',
+        purpose:
+          'Each choice the code makes that nobody decided, as a question with the options the code allows.',
+      },
+      {
+        key: 'not-done',
+        heading: 'Not done',
+        synonyms: [],
+        use: 'required',
+        purpose: 'Pages still missing, with the reason.',
       },
     ],
   },
@@ -871,6 +1011,7 @@ export const REPORT_TEMPLATE_BY_BRIEF_KIND = {
   implementation: 'report-implementation',
   review: 'report-review',
   verification: 'report-verification',
+  documentation: 'report-documentation',
   other: 'report-implementation',
 } as const
 // END TEMPLATE DATA

@@ -2,11 +2,21 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
-import { docsTeamAuthorization } from './docs-team-authorization.js'
+import {
+  docsTeamAuthorization,
+  organizationDocsTeamAuthorization,
+} from './docs-team-authorization.js'
 import * as controller from './docs.controller.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 
 export function createDocsRouter(): Router {
   const router = Router({ mergeParams: true })
+  router.post(
+    '/pages/:pageRef/approve',
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+    controller.approve
+  )
   const docsAccess = [
     requireInternalKey,
     requireModules('documentation'),
@@ -21,17 +31,46 @@ export function createDocsRouter(): Router {
   router.post('/units', docsAccess, controller.writeUnits)
   router.post('/init', docsAccess, controller.initDocs)
   const readDocs = docsAccess
+  router.get('/gaps', readDocs, controller.gaps)
   router.get('/project-config', readDocs, controller.getProjectConfig)
   router.put('/project-config', readDocs, controller.updateProjectConfig)
   router.get('/coverage', readDocs, controller.coverage)
   router.get('/why', readDocs, controller.why)
+  router.get('/changes', readDocs, controller.changes)
+  router.get('/undecided', readDocs, controller.undecided)
+  router.post(
+    '/undecided/:itemId/propose',
+    [...docsAccess, requireModules('delivery')],
+    controller.proposeDecision
+  )
   router.get('/pages', readDocs, controller.listNav)
-  router.get('/pages/by-key', readDocs, controller.retrieveByKey)
-  router.get('/pages/:pageRef', readDocs, controller.retrieve)
+  router.get('/catalog', readDocs, controller.catalog)
+  router.get('/catalog/sets/:setKey', readDocs, controller.catalogSet)
+  const pageDetailAccess = [
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+  ]
+  router.get('/pages/by-key', pageDetailAccess, controller.retrieveByKey)
+  router.get('/pages/:pageRef', pageDetailAccess, controller.retrieve)
   router.get('/pages/:pageRef/revisions', readDocs, controller.listRevisions)
   router.get('/pages/:pageRef/review', readDocs, controller.reviewDraft)
   router.get('/search', readDocs, controller.search)
   router.post('/merge-reconcile', docsAccess, controller.merge)
 
+  return router
+}
+
+/** Organization-level Docs reads, mounted under `/organizations/:organizationId/docs`. */
+export function createOrganizationDocsRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.get(
+    '/system-map',
+    [
+      requireInternalKey,
+      requireModules('documentation'),
+      organizationDocsTeamAuthorization(),
+    ],
+    controller.systemMap
+  )
   return router
 }

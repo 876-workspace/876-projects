@@ -9,6 +9,12 @@ export const projectParamsSchema = z.strictObject({
 
 export const mergeBodySchema = docsMergeInputSchema
 
+export const gapsQuerySchema = z.strictObject({
+  entity: z.string().trim().min(1).max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(50).optional(),
+  startingAfter: z.string().trim().min(1).optional(),
+})
+
 export const pageRefParamsSchema = projectParamsSchema.extend({
   pageRef: z.string().trim().min(1).max(320),
 })
@@ -25,7 +31,13 @@ export type SummariesQuery = z.infer<typeof summariesQuerySchema>
 
 export const pageKeyQuerySchema = z.strictObject({
   key: z.string().trim().min(1).max(320),
+  includePending: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
 })
+
+export const pageDetailQuerySchema = pageKeyQuerySchema.omit({ key: true })
 
 export const revisionsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
@@ -37,4 +49,12 @@ export const reviewQuerySchema = z.strictObject({
 
 export const searchQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(300),
+})
+
+export const setMenuParamsSchema = projectParamsSchema.extend({
+  setKey: z.string().trim().min(1).max(60),
+})
+
+export const setMenuQuerySchema = z.strictObject({
+  product: z.string().trim().min(1).max(200).optional(),
 })

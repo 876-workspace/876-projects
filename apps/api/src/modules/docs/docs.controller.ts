@@ -11,24 +11,41 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { requestModules } from '../../http/module-access.js'
 import { why as readWhy } from './docs.why.js'
+import { changes as readChanges } from './docs.changes.js'
+import {
+  undecided as readUndecided,
+  proposeDecision as propose,
+} from './docs.undecided.js'
+import { isAgentCaller } from '../delivery/delivery.decision-approval.js'
 import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
 import { sendProjectsResult } from '../../http/result.js'
+import { systemMap as readSystemMap } from '../software/software.system-map.js'
+import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
 import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
 import * as revisions from './docs.revisions.js'
 import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
+import { approvePage } from './docs.approval.js'
+import {
   mergeBodySchema,
+  gapsQuerySchema,
   pageKeyQuerySchema,
+  pageDetailQuerySchema,
   pageRefParamsSchema,
   projectParamsSchema,
   reviewQuerySchema,
   revisionsQuerySchema,
   searchQuerySchema,
+  setMenuParamsSchema,
+  setMenuQuerySchema,
 } from './docs.schemas.js'
 import {
   docsProjectConfigInputSchema,
@@ -54,6 +71,19 @@ export async function publish(req: Request, res: Response) {
         source: input.source,
         sourceId: input.sourceId,
       }
+    )
+  )
+}
+
+export async function approve(req: Request, res: Response) {
+  const params = pageRefParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await approvePage(
+      params.organizationId,
+      params.projectId,
+      params.pageRef,
+      getSessionPrincipal(res)?.userId ?? null
     )
   )
 }
@@ -107,6 +137,64 @@ export async function why(req: Request, res: Response) {
   )
 }
 
+export async function changes(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = z
+    .strictObject({
+      entity: z.string().trim().min(1).max(200).optional(),
+      limit: z.coerce.number().int().min(1).max(10).optional(),
+      startingAfter: z.string().trim().min(1).optional(),
+    })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await readChanges(params.organizationId, params.projectId, query)
+  )
+}
+
+export async function undecided(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const query = z
+    .strictObject({
+      limit: z.coerce.number().int().min(1).max(50).optional(),
+      startingAfter: z.string().trim().min(1).optional(),
+    })
+    .parse(req.query)
+  return sendProjectsResult(
+    res,
+    await readUndecided(params.organizationId, params.projectId, query)
+  )
+}
+
+export async function proposeDecision(req: Request, res: Response) {
+  const params = projectParamsSchema
+    .extend({ itemId: z.string().trim().min(1) })
+    .parse(req.params)
+  const result = await propose(
+    params.organizationId,
+    params.projectId,
+    params.itemId,
+    {
+      agentCaller: isAgentCaller((name) => req.header(name), res.locals),
+      actorUserId:
+        getSessionUserId(res) ?? req.header('x-actor-user-id')?.trim() ?? null,
+    }
+  )
+  if (result.error) return sendProjectsResult(res, result)
+  return sendProjectsResult(
+    res,
+    {
+      data: {
+        object: 'projects.docs-proposed-decision' as const,
+        decisionId: result.data.id,
+        created: result.created,
+      },
+      error: null,
+    },
+    result.created ? 201 : 200
+  )
+}
+
 export async function getProjectConfig(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -139,6 +227,28 @@ export async function listNav(req: Request, res: Response) {
   )
 }
 
+export async function catalog(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await reads.readCatalog(params.organizationId, params.projectId)
+  )
+}
+
+export async function catalogSet(req: Request, res: Response) {
+  const params = setMenuParamsSchema.parse(req.params)
+  const query = setMenuQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await reads.readSetMenu(
+      params.organizationId,
+      params.projectId,
+      params.setKey,
+      query.product ?? null
+    )
+  )
+}
+
 export async function retrieveByKey(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = pageKeyQuerySchema.parse(req.query)
@@ -147,19 +257,28 @@ export async function retrieveByKey(req: Request, res: Response) {
     await reads.retrieveDetail(
       params.organizationId,
       params.projectId,
-      query.key
+      query.key,
+      {
+        includePending: query.includePending,
+        verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+      }
     )
   )
 }
 
 export async function retrieve(req: Request, res: Response) {
   const params = pageRefParamsSchema.parse(req.params)
+  const query = pageDetailQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
     await reads.retrieveDetail(
       params.organizationId,
       params.projectId,
-      params.pageRef
+      params.pageRef,
+      {
+        includePending: query.includePending,
+        verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+      }
     )
   )
 }
@@ -214,6 +333,18 @@ export async function search(req: Request, res: Response) {
   )
 }
 
+export async function gaps(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitsService.gaps(
+      params.organizationId,
+      params.projectId,
+      gapsQuerySchema.parse(req.query)
+    )
+  )
+}
+
 export async function checkUnits(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -258,6 +389,22 @@ export async function initDocs(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       docsInitInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function systemMap(req: Request, res: Response) {
+  const params = z
+    .object({ organizationId: z.string().min(1) })
+    .parse(req.params)
+  const readable = (res.locals as Record<string, unknown>)[
+    READABLE_DOCS_PROJECT_IDS
+  ]
+  return sendProjectsResult(
+    res,
+    await readSystemMap(
+      params.organizationId,
+      readable instanceof Set ? (readable as Set<string>) : null
     )
   )
 }

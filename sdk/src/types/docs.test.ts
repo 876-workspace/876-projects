@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { DOC_GENERATOR_NAMES } from '../doc-generators.js'
+import { docsGapsResultSchema } from './docs-progressive.js'
 import {
   DOCS_LINK_RELATION_TRACES_TO,
   docsAliasSchema,
@@ -8,6 +9,7 @@ import {
   docsApplyPatchResultSchema,
   docsBaselineEntrySchema,
   docsBaselineSchema,
+  docsCoverageEntrySchema,
   docsRigorSchema,
   docsGeneratedSourceSchema,
   docsLifecycleSchema,
@@ -27,6 +29,7 @@ import {
   docsSectionOwnerSchema,
   docsSectionSchema,
   docsVisibilitySchema,
+  isReservedDocsPageKey,
 } from './docs.js'
 
 const page = {
@@ -260,4 +263,60 @@ describe('docs contracts', () => {
     })
     expect(sections.data).toHaveLength(1)
   })
+
+  it('parses docs gaps results and coverage entry totals', () => {
+    const result = docsGapsResultSchema.parse({
+      depth: 'standard',
+      totals: {
+        missing: 1,
+        stub: 0,
+        stale: 0,
+        incomplete: 1,
+        ok: 2,
+      },
+      unbound: [{ entityId: 'swent_unbound', entityKey: 'orphan' }],
+      gaps: [
+        {
+          entityId: 'swent_1',
+          entityKey: 'api',
+          kind: 'endpoint',
+          unitKey: null,
+          suggestedUnitKey: 'endpoint:apps/api/routes',
+          state: 'missing',
+          missingFields: [],
+          paths: ['apps/api/src/routes.ts'],
+          rule: 'http-route',
+        },
+      ],
+      hasMore: false,
+      nextCursor: null,
+    })
+    expect(result.gaps).toHaveLength(1)
+    expect(
+      docsCoverageEntrySchema.parse({
+        entityId: 'swent_1',
+        entityKey: 'api',
+        entityName: 'API',
+        kind: 'service',
+        state: 'outline',
+        pageId: 'docpage_test_1',
+        hasPublishedRevision: true,
+        totals: result.totals,
+      }).totals?.ok
+    ).toBe(2)
+  })
+})
+
+describe('reserved page keys', () => {
+  it.each(['maintain', 'new', 'revisions/1', 'products/x', 'sets/guides'])(
+    'reserves %s',
+    (key) => expect(isReservedDocsPageKey(key)).toBe(true)
+  )
+  it.each([
+    'api/errors',
+    'newsletter',
+    'unit-abc',
+    'guides/maintain',
+    'docs-home',
+  ])('allows %s', (key) => expect(isReservedDocsPageKey(key)).toBe(false))
 })

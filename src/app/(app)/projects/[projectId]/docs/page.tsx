@@ -10,16 +10,11 @@ import {
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { DocsSearchForm } from '@/features/docs/components/docs-shell'
 import {
-  DocsShell,
-  DocsSearchForm,
-} from '@/features/docs/components/docs-shell'
-import {
-  DocsNavData,
   DocsHomeData,
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
-import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
 
 export async function generateMetadata({
   params,
@@ -62,25 +57,14 @@ export default async function DocsIndexPage({
           </h1>
           <DocsSearchForm base={base} query="" />
         </div>
-        <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
-          <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+          <DocsHomeData
+            orgId={orgId}
+            projectId={projectId}
+            base={base}
+            canMaintain={canAccess(access, 'docs.maintain')}
+          />
         </Suspense>
-        <DocsShell
-          nav={
-            <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-              <DocsNavData orgId={orgId} projectId={projectId} base={base} />
-            </Suspense>
-          }
-        >
-          <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
-            <DocsHomeData
-              orgId={orgId}
-              projectId={projectId}
-              base={base}
-              canMaintain={canAccess(access, 'docs.maintain')}
-            />
-          </Suspense>
-        </DocsShell>
       </div>
     )
   }
@@ -95,13 +79,7 @@ export default async function DocsIndexPage({
         </h1>
         <DocsSearchForm base={base} query={query} />
       </div>
-      <DocsShell
-        nav={
-          <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-            <DocsNavData orgId={orgId} projectId={projectId} base={base} />
-          </Suspense>
-        }
-      >
+      <div className="max-w-[76ch] min-w-0">
         <h2 className="text-fg text-heading font-semibold tracking-tight">
           Results for “{query}”
         </h2>
@@ -115,7 +93,7 @@ export default async function DocsIndexPage({
             />
           </Suspense>
         </div>
-      </DocsShell>
+      </div>
     </div>
   )
 }

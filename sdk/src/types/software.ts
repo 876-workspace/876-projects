@@ -547,3 +547,47 @@ export type SoftwareReconcileInput = z.infer<
 export type SoftwareReconcileResult = z.infer<
   typeof softwareReconcileResultSchema
 >
+
+export const systemMapSchema = z.object({
+  object: z.literal('projects.system-map'),
+  applications: z.array(
+    z.object({
+      entityId: z.string(),
+      projectId: z.string(),
+      projectKey: z.string(),
+      projectName: z.string(),
+      key: z.string(),
+      name: z.string(),
+      purpose: z.string().nullable(),
+      docDepth: softwareDocDepthSchema,
+      parts: z.array(
+        z.object({
+          entityId: z.string(),
+          kind: z.enum(['service', 'package', 'worker']),
+          key: z.string(),
+          name: z.string(),
+          summary: z.string().nullable(),
+        })
+      ),
+    })
+  ),
+  relations: z.array(
+    z.object({
+      fromEntityId: z.string(),
+      // null when the reader cannot see the target
+      toEntityId: z.string().nullable(),
+      type: softwareRelationTypeSchema,
+      crossProject: z.boolean(),
+    })
+  ),
+  endToEndWorkflows: z.array(
+    z.object({
+      entityId: z.string(),
+      projectKey: z.string(),
+      name: z.string(),
+      applications: z.array(z.string()),
+    })
+  ),
+  truncated: z.boolean(),
+})
+export type SystemMap = z.infer<typeof systemMapSchema>

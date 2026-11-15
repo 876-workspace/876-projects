@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DOCS_READINESS_STATES } from './docs-readiness.js'
 
 import { projectViewFilterSchema } from './coordination.js'
 import { projectProgressSchema } from './project-progress.js'
@@ -110,23 +111,7 @@ export const docProvenanceSchema = z.object({
 })
 export type DocProvenance = z.infer<typeof docProvenanceSchema>
 
-export const docReadinessStateSchema = z.enum([
-  'current',
-  'needs-update',
-  'missing',
-  'under-review',
-])
-export type DocReadinessState = z.infer<typeof docReadinessStateSchema>
-
-export const docReadinessFriendlyLabelSchema = z.enum([
-  'Current',
-  'Needs update',
-  'Missing',
-  'Under review',
-])
-export type DocReadinessFriendlyLabel = z.infer<
-  typeof docReadinessFriendlyLabelSchema
->
+export const docsReadinessStateSchema = z.enum(DOCS_READINESS_STATES)
 
 export const projectDocReadinessRowSchema = z.object({
   id: z.string(),
@@ -135,8 +120,9 @@ export const projectDocReadinessRowSchema = z.object({
   pageKey: z.string().nullable(),
   unitKind: z.string().nullable(),
   rawStatus: z.string(),
-  readiness: docReadinessStateSchema,
-  friendlyReadiness: docReadinessFriendlyLabelSchema,
+  readiness: docsReadinessStateSchema,
+  readinessLabel: z.string(),
+  needsRewriting: z.boolean().optional(),
   provenance: docProvenanceSchema,
   updatedAt: z.number(),
 })
@@ -147,20 +133,21 @@ export type ProjectDocReadinessRow = z.infer<
 export const projectDocsReadinessSchema = z.object({
   object: z.literal('projects.project-docs-readiness'),
   projectId: z.string(),
+  approvalEnabled: z.boolean(),
   counts: z.object({
     current: z.number().int(),
-    needsUpdate: z.number().int(),
+    'needs-update': z.number().int(),
     missing: z.number().int(),
-    underReview: z.number().int(),
+    'awaiting-approval': z.number().int(),
     pendingTotal: z.number().int(),
   }),
   truncated: z.boolean(),
   rows: z.array(projectDocReadinessRowSchema),
   byReadiness: z.object({
     current: z.array(projectDocReadinessRowSchema),
-    needsUpdate: z.array(projectDocReadinessRowSchema),
+    'needs-update': z.array(projectDocReadinessRowSchema),
     missing: z.array(projectDocReadinessRowSchema),
-    underReview: z.array(projectDocReadinessRowSchema),
+    'awaiting-approval': z.array(projectDocReadinessRowSchema),
   }),
 })
 export type ProjectDocsReadinessData = z.infer<

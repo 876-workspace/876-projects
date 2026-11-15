@@ -346,9 +346,22 @@ export const PROJECTS_ERRORS = {
       'This reconciliation source reference already records a different change set.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/docs-page-key-reserved': {
+    message:
+      'This page key starts with a word Docs uses for its own pages (maintain, new, revisions, products, sets). Choose another key.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/docs-page-not-found': {
     message: 'The Docs page could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/docs-approval-forbidden': {
+    message: 'Only a person who maintains Docs can approve documentation.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/docs-approval-not-pending': {
+    message: 'Nothing on this page is waiting for approval.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/docs-revision-not-found': {
     message: 'The Docs revision could not be found.',

@@ -1,6 +1,7 @@
 #!/usr/bin/env tsx
 /** Repeatable generator for docs/projects/software-vocabulary.md. Prints to stdout. */
 import { generateSoftwareVocabularyDocument } from '../sdk/src/software-vocabulary.js'
+import { generateDocsVocabularyDocument } from '../sdk/src/docs-vocabulary.js'
 
 process.stdout.write(`# Software vocabulary
 
@@ -16,4 +17,6 @@ Work terms (Project, Goal, Issue, Plan, Run and the rest) are in
 kind on the Software map.
 
 ${generateSoftwareVocabularyDocument()}
+
+${generateDocsVocabularyDocument()}
 `)

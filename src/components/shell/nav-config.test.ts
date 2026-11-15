@@ -120,6 +120,7 @@ describe('Projects navigation access binding', () => {
       '/my-work',
       '/time',
       '/projects',
+      '/docs',
       '/initiatives',
       '/goals',
       '/cycles',
@@ -207,6 +208,7 @@ describe('Projects navigation access binding', () => {
     expect(group('work')).toEqual(['/', '/my-work', '/time'])
     expect(group('plan')).toEqual([
       '/projects',
+      '/docs',
       '/initiatives',
       '/goals',
       '/cycles',
@@ -219,6 +221,26 @@ describe('Projects navigation access binding', () => {
       '/board',
       '/inbox',
     ])
+  })
+
+  it('shows Docs after Projects only with the documentation module', () => {
+    const hrefs = (modules: string[]) =>
+      resolveNavigation(
+        navConfig,
+        context(['projects.view'], [], modules)
+      ).flatMap((group) => group.entries.map(({ href }) => href))
+
+    const withDocs = hrefs(['projects', 'documentation'])
+    expect(withDocs.indexOf('/docs')).toBe(withDocs.indexOf('/projects') + 1)
+    expect(hrefs(['projects'])).not.toContain('/docs')
+    expect(hrefs(['documentation'])).toContain('/docs')
+    const entry = navConfig
+      .flatMap((group) => group.entries)
+      .find(({ href }) => href === '/docs')
+    expect(entry?.requires).toEqual({
+      module: 'documentation',
+      permission: 'projects.view',
+    })
   })
 
   it('gates Calendar on its module and composes My Work from source permissions', () => {

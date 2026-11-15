@@ -2,8 +2,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import {
+  DOCS_READINESS_LABELS,
+  DOCS_READINESS_STATES,
+  type DocsReadinessState,
+} from '@876/projects/docs-readiness'
 import type {
-  DocReadinessFriendlyLabel,
   ProjectDocReadinessRow,
   ProjectDocsReadinessData,
 } from '@876/projects/project-reads'
@@ -15,33 +19,53 @@ import {
 } from '@/design-system/data/projects-table'
 import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
 import { docsPageHref } from '@/features/docs/docs-tree'
-import {
-  TracesToSection,
-  type TraceLinkItem,
-} from '@/features/projects/traces/traces-to-section'
+import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
+import type { TraceLinkItem } from '@/features/projects/traces/traces-to-section'
 import { runLabel } from '@/features/delivery/lib/run-label'
+
+/** Where a page sits, by page key: its product (or the Project's name) and doc set. */
+export type ProjectDocsPlacements = Record<
+  string,
+  { product: string; set: string }
+>
 
 export type ProjectDocsReadinessProps = {
   projectId: string
   data: ProjectDocsReadinessData
+  /** From the Docs catalog; pages with no entry show a dash. */
+  placements?: ProjectDocsPlacements
 }
 
-type ReadinessTabKey =
-  'all' | 'current' | 'needs-update' | 'missing' | 'under-review'
+type ReadinessTabKey = 'all' | DocsReadinessState
 
-function readinessTone(
-  label: DocReadinessFriendlyLabel
+export function readinessTone(
+  readiness: DocsReadinessState
 ): 'positive' | 'warning' | 'negative' | 'info' {
-  switch (label) {
-    case 'Current':
+  switch (readiness) {
+    case 'current':
       return 'positive'
-    case 'Needs update':
+    case 'needs-update':
       return 'warning'
-    case 'Missing':
+    case 'missing':
       return 'negative'
-    case 'Under review':
+    case 'awaiting-approval':
       return 'info'
   }
+}
+
+export function readinessTabs(
+  data: ProjectDocsReadinessData
+): Array<{ key: ReadinessTabKey; label: string; count: number }> {
+  return [
+    { key: 'all', label: 'All', count: data.rows.length },
+    ...DOCS_READINESS_STATES.filter(
+      (state) => state !== 'awaiting-approval' || data.approvalEnabled
+    ).map((state) => ({
+      key: state,
+      label: DOCS_READINESS_LABELS[state],
+      count: data.counts[state],
+    })),
+  ]
 }
 
 export function buildDocTraceItems(
@@ -50,14 +74,6 @@ export function buildDocTraceItems(
 ): TraceLinkItem[] {
   const items: TraceLinkItem[] = []
   const { provenance } = row
-  if (provenance.entity) {
-    items.push({
-      id: provenance.entity.id,
-      kind: 'context',
-      label: provenance.entity.name,
-      href: `/projects/${encodeURIComponent(projectId)}/context`,
-    })
-  }
   if (provenance.plan) {
     items.push({
       id: provenance.plan.id,
@@ -102,42 +118,18 @@ export function buildDocTraceItems(
 export function ProjectDocsReadiness({
   projectId,
   data,
+  placements = {},
 }: ProjectDocsReadinessProps) {
   const [activeTab, setActiveTab] = useState<ReadinessTabKey>('all')
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
 
-  const tabs: Array<{ key: ReadinessTabKey; label: string; count: number }> = [
-    { key: 'all', label: 'All units & obligations', count: data.rows.length },
-    { key: 'current', label: 'Current', count: data.counts.current },
-    {
-      key: 'needs-update',
-      label: 'Needs update',
-      count: data.counts.needsUpdate,
-    },
-    { key: 'missing', label: 'Missing', count: data.counts.missing },
-    {
-      key: 'under-review',
-      label: 'Under review',
-      count: data.counts.underReview,
-    },
-  ]
+  const tabs = readinessTabs(data)
 
   const displayedRows =
-    activeTab === 'all'
-      ? data.rows
-      : activeTab === 'current'
-        ? data.byReadiness.current
-        : activeTab === 'needs-update'
-          ? data.byReadiness.needsUpdate
-          : activeTab === 'missing'
-            ? data.byReadiness.missing
-            : data.byReadiness.underReview
+    activeTab === 'all' ? data.rows : data.byReadiness[activeTab]
 
   return (
-    <section
-      aria-label="Documentation readiness"
-      className="flex flex-col gap-4"
-    >
+    <section aria-label="Coverage" className="flex flex-col gap-4">
       <div className="border-line border-b pb-1">
         <nav
           aria-label="Documentation readiness filter"
@@ -167,73 +159,85 @@ export function ProjectDocsReadiness({
         </nav>
       </div>
 
-      <ProjectsTableCard
-        ariaLabel="Documentation readiness and provenance"
-        description="Readiness across documentation units and reconciliation obligations with Plan, Issue, Run, and report provenance."
-      >
+      <ProjectsTableCard ariaLabel="Coverage">
         <ProjectsTable
-          caption="Documentation Readiness"
           columns={[
-            { key: 'unit', header: 'Doc unit / Obligation' },
-            { key: 'readiness', header: 'Readiness' },
-            {
-              key: 'provenance',
-              header: 'Provenance (Plan · Issue · Run · Report)',
-            },
+            { key: 'page', header: 'Page' },
+            { key: 'product', header: 'Product' },
+            { key: 'doc-set', header: 'Doc set' },
+            { key: 'state', header: 'State' },
+            { key: 'changed-by', header: 'Changed by' },
             { key: 'updated', header: 'Updated' },
           ]}
         >
           {displayedRows.length === 0 ? (
-            <ProjectsTableEmpty
-              colSpan={4}
-              title="No documentation items in this readiness state"
-              description="Documentation units and reconciliation obligations appear here as project work progresses."
-            />
+            <ProjectsTableEmpty colSpan={6} title="Nothing is in this state." />
           ) : (
             displayedRows.map((row) => {
               const traceItems = buildDocTraceItems(projectId, row)
-              const rowHref = row.pageKey
-                ? docsPageHref(base, row.pageKey)
-                : `${base}/docs`
+              const placement = row.pageKey
+                ? placements[row.pageKey]
+                : undefined
+              const pageHref = row.pageKey
+                ? row.readiness === 'awaiting-approval'
+                  ? maintainPageHref(base, row.pageKey)
+                  : docsPageHref(base, row.pageKey)
+                : null
               return (
-                <ProjectsTableRow key={`${row.kind}:${row.id}`} href={rowHref}>
+                <ProjectsTableRow
+                  key={`${row.kind}:${row.id}`}
+                  href={pageHref ?? base}
+                >
                   <td className="max-w-xs">
-                    <div className="flex flex-col gap-0.5">
-                      {row.pageKey ? (
-                        <Link
-                          href={docsPageHref(base, row.pageKey)}
-                          className="focus-visible:outline-info text-fg hover:text-info text-sm font-medium hover:underline focus-visible:outline-2"
-                        >
-                          {row.title}
-                        </Link>
-                      ) : (
-                        <span className="text-fg text-sm font-medium">
-                          {row.title}
-                        </span>
-                      )}
-                      <span className="text-fg-subtle font-mono text-[11px]">
-                        {row.kind === 'obligation'
-                          ? `Obligation · ${row.rawStatus}`
-                          : `${row.unitKind ?? 'page'} · ${row.pageKey}`}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <StatusChip tone={readinessTone(row.friendlyReadiness)}>
-                      {row.friendlyReadiness}
-                    </StatusChip>
-                  </td>
-                  <td>
-                    {traceItems.length > 0 ? (
-                      <TracesToSection
-                        items={traceItems}
-                        title="Traces to"
-                        compact
-                      />
+                    {pageHref ? (
+                      <Link
+                        href={pageHref}
+                        className="focus-visible:outline-info text-fg hover:text-info text-sm font-medium hover:underline focus-visible:outline-2"
+                      >
+                        {row.title}
+                      </Link>
                     ) : (
-                      <span className="text-fg-subtle text-xs">
-                        No linked provenance
+                      <span className="text-fg text-sm font-medium">
+                        {row.title}
                       </span>
+                    )}
+                  </td>
+                  <td className="text-fg-muted text-xs">
+                    {placement?.product ?? '—'}
+                  </td>
+                  <td className="text-fg-muted text-xs">
+                    {placement?.set ?? '—'}
+                  </td>
+                  <td>
+                    <StatusChip tone={readinessTone(row.readiness)}>
+                      {row.readinessLabel}
+                    </StatusChip>
+                    {row.needsRewriting ? (
+                      <span className="text-fg-muted ml-2 text-xs">
+                        Needs rewriting
+                      </span>
+                    ) : null}
+                  </td>
+                  <td className="text-xs">
+                    {traceItems.length > 0 ? (
+                      <ul className="flex flex-wrap gap-x-2 gap-y-1">
+                        {traceItems.map((item) => (
+                          <li key={`${item.kind}:${item.id}`}>
+                            {item.href ? (
+                              <Link
+                                href={item.href}
+                                className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
+                              >
+                                {item.label}
+                              </Link>
+                            ) : (
+                              item.label
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span className="text-fg-subtle">—</span>
                     )}
                   </td>
                   <td className="projects-numeric text-fg-muted text-xs">

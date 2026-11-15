@@ -15,21 +15,36 @@ The Software map has fifteen entity kinds in five families (product, architectur
 - **Statistics.** `docs_collect_reference` with generator `statistics` takes a registry export (`{ metrics, reports }`) and publishes one `metric` or `analytics-report` page for each entry, attached to the Software Entity that owns its source. Unchanged pages are skipped and authored prose is kept. The `statistics` rule in `sdk/src/docs-rules.ts` asks for a refresh when files under `metrics`, `reports` or `statistics` paths change.
 - **Completeness check.** The `planning.completenessCheck` preference (off by default; warn or block) checks `plan.md` and Briefs for missing required sections on create, update and import.
 
+## Reading, depth and approval
+
+- **Docs hub.** The Docs entry lists each Project's products (Applications, Services and Packages under its anchor) and their doc sets: Overview, Get started, Guides, Knowledge base, reference sets, Changelog. The catalog is computed by `docs.catalog.ts` from the page list and the Software map; a page is placed by walking up its entity's parents. A reference set reads in two columns, resources on the left, each operation with its description and types in the centre and code on the right.
+- **Preferences.** `docs.depth` (`basic`, `standard`, `extensive`; default `standard`) decides which rules apply (`minDepth`) and which template fields are required (`level`). `docs.gate` (`off`, `contracts`, `all`; default `off`) decides whether open requirements block successful Run completion. `docs.approval` (`off`, `on`; default `off`) decides whether a written page waits for a person with `docs.maintain` before readers see it. A Run keeps the depth and gate it started with.
+- **Required fields.** A page whose template fields required at the depth are missing keeps its requirement open (`incomplete`); `docs_write` lists the missing fields and flags placeholders and change notes without refusing the write.
+- **Readiness.** One function gives four states: current, needs update, missing, awaiting approval. Merge reconciliation verifies written pages against the merged code and marks pages whose sources were removed out of date.
+
+## Gaps, generators and views
+
+- **Gaps.** `docs.gaps.ts` computes, for an entity subtree or a Project, which pages the depth requires and their state. `docs_gaps` reads it, Maintain's Coverage shows it, and an entity's depth is derived from it at merge. A Brief of kind `documentation` documents one area.
+- **Known and next.** `brief_context` and `execution_context` list the pages and Decisions that already cover the scope paths. `docs_check`, `docs_write`, `execution_report_submit` and `session_end` end with the open documentation requirement, and `guidance_resolve` returns `compliance.docs`.
+- **Generated reference.** `docs_collect_reference` collectors: `openapi`, `876-error-registry`, `statistics`, `typedoc`, `schema` and `mcp-tools`. Each stores a bounded snapshot and refreshes only generator-owned fields; authored prose survives.
+- **Views.** The System map (organization-wide, hiding Projects a reader cannot open), What changed (completed Runs with their "How it works now"), Undecided (rules and questions nobody decided, one action to propose a Decision) and Coverage are computed from existing records. None is written by hand.
+
 ## Documentation contract
 
 `sdk/src/docs-rules.ts` maps changed paths to requirements in three tiers:
 
-| Tier          | Examples                                                                                                      | Resolution                                                                                          |
-| ------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| contract      | SDK exports, HTTP routes, data models, events, CLI commands, shared UI components, new application or package | A fresh page. No-impact is rejected. Blocks successful Run completion (Tier 1 gate, on by default). |
-| behaviour     | Business rules, jobs, integrations, configuration, error codes, delivered Feature Issues                      | A fresh page or a specific no-impact reason (`DocsRequirementResolution`).                          |
-| informational | Other source                                                                                                  | Never blocks.                                                                                       |
+| Tier          | Examples                                                                                                      | Resolution                                                                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| contract      | SDK exports, HTTP routes, data models, events, CLI commands, shared UI components, new application or package | A fresh page. No-impact is rejected. Blocks successful Run completion when the organization sets `docs.gate` to `contracts` or `all`. Off by default. |
+| behaviour     | Business rules, jobs, integrations, configuration, error codes, delivered Feature Issues                      | A fresh page or a specific no-impact reason (`DocsRequirementResolution`).                                                                            |
+| informational | Other source                                                                                                  | Never blocks.                                                                                                                                         |
 
 `resolveDocsRequirements` (`sdk/src/docs-requirements.ts`) applies the rules; the API (`docs.units.ts`, `docs.reconcile.ts`) evaluates them against pages, source hashes and recorded no-impact reasons. Requirements derive from the Run's server-recorded changed paths, so a successor agent sees the same open work. Failed, cancelled and interrupted Runs still terminate.
 
 ## Tools
 
-- `docs_check`: requirements, owning entities, coverage and templates for changed paths; records no-impact reasons.
+- `docs_check`: requirements, owning entities, coverage and templates for changed paths at the resolved depth; records no-impact reasons.
+- `docs_gaps`: what an entity or Project still owes.
 - `docs_write`: publishes up to eight units as drafts; post-merge reconciliation verifies and promotes them.
 - `docs_init`: registers applications and packages from manifests and creates stub pages, without reading source bodies.
 - `phase_docs_draft`, `docs_collect_reference`: phase summaries and generated reference.

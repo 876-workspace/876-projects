@@ -29,6 +29,12 @@ import { produceChildReportNotice } from './delivery.notice-service.js'
 import { getLogger } from '../../platform/logger.js'
 import { runMachineScan } from '../reviews/index.js'
 import { getAttribution } from './delivery.attribution.js'
+import { DOCS_MESSAGES } from '@876/projects/contracts'
+import {
+  docsPublishedByExecution,
+  type ExecutionDocsPublished,
+} from '../docs/docs.reconcile.js'
+import { softwareModuleEnabled } from '../software/index.js'
 
 const log = getLogger('delivery-report-service')
 
@@ -151,6 +157,73 @@ export async function preserveLegacyExecutionReport(
   })
 }
 
+// Headings under which a worker's own Documentation section is recognised:
+// the report-implementation template's `docs` section and its synonyms.
+const DOCS_SECTION_HEADINGS = new Set([
+  'documentation',
+  'docs',
+  'docs published',
+  'docs impact',
+])
+
+export function hasDocumentationSection(bodyMarkdown: string): boolean {
+  return bodyMarkdown.split('\n').some((line) => {
+    const match = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)
+    return !!match && DOCS_SECTION_HEADINGS.has(match[1]!.trim().toLowerCase())
+  })
+}
+
+export function documentationSection(published: ExecutionDocsPublished) {
+  const lines = [
+    `## ${DOCS_MESSAGES.reportSectionHeading}`,
+    '',
+    DOCS_MESSAGES.reportSectionAdded,
+    '',
+  ]
+  if (published.pages.length) {
+    lines.push('| Page | Kind | State |', '| ---- | ---- | ----- |')
+    for (const page of published.pages)
+      lines.push(
+        `| ${page.unitKey} | ${page.kind} | ${
+          page.missingFields.length
+            ? `missing fields: ${page.missingFields.join(', ')}`
+            : 'complete'
+        } |`
+      )
+    lines.push('')
+  }
+  if (published.noImpact.length) {
+    lines.push('No-impact reasons:')
+    for (const item of published.noImpact)
+      lines.push(`- ${item.path}: ${item.reason}`)
+    lines.push('')
+  }
+  if (!published.pages.length && !published.noImpact.length)
+    lines.push(DOCS_MESSAGES.reportSectionEmpty, '')
+  return lines.join('\n').trimEnd()
+}
+
+/** The stored body of an implementation report: the worker's body, plus the Documentation section 876 adds when the worker wrote none. */
+export function withDocumentationSection(
+  bodyMarkdown: string,
+  published: ExecutionDocsPublished
+) {
+  return hasDocumentationSection(bodyMarkdown)
+    ? bodyMarkdown
+    : `${bodyMarkdown.trimEnd()}\n\n${documentationSection(published)}\n`
+}
+
+// A retried submission carries the worker's body; the stored one may have the
+// appended section.
+function sameBody(stored: string, submitted: string) {
+  return (
+    stored === submitted ||
+    stored.startsWith(
+      `${submitted.trimEnd()}\n\n## ${DOCS_MESSAGES.reportSectionHeading}\n\n${DOCS_MESSAGES.reportSectionAdded}`
+    )
+  )
+}
+
 function sameSubmission(
   row: repository.ExecutionReportRow,
   body: CreateExecutionReportBody,
@@ -160,7 +233,7 @@ function sameSubmission(
     row.kind === kind &&
     row.title === (body.title ?? reportTitle(kind)) &&
     row.summary === (body.summary ?? '') &&
-    row.bodyMarkdown === body.bodyMarkdown &&
+    sameBody(row.bodyMarkdown, body.bodyMarkdown) &&
     (row.status === body.status ||
       (row.status === 'superseded' && body.status === 'final')) &&
     row.result === (body.result ?? null) &&
@@ -256,12 +329,26 @@ export async function createExecutionReport(
             }
       }
       const timestamp = toDbUnixSeconds(nowUnixSeconds())
+      const bodyMarkdown =
+        kind === 'implementation' &&
+        !hasDocumentationSection(body.bodyMarkdown) &&
+        (await softwareModuleEnabled(tenant.data.id))
+          ? withDocumentationSection(
+              body.bodyMarkdown,
+              await docsPublishedByExecution(
+                tenant.data.id,
+                store.run.projectId,
+                store.execution.runId,
+                executionId
+              )
+            )
+          : body.bodyMarkdown
       const row = await store.create({
         id: generateId('executionReport'),
         kind,
         title: body.title ?? reportTitle(kind),
         summary: body.summary ?? '',
-        bodyMarkdown: body.bodyMarkdown,
+        bodyMarkdown,
         status: body.status,
         result: body.result ?? null,
         sourceRef: body.sourceRef ?? null,
@@ -333,7 +420,7 @@ export async function createExecutionReport(
       return {
         data: {
           ...serializeExecutionReport(row),
-          findings: evaluateReportFindings(body.bodyMarkdown, kind!),
+          findings: evaluateReportFindings(bodyMarkdown, kind!),
         },
         error: null,
       }

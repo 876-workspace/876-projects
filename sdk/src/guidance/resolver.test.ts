@@ -40,6 +40,16 @@ const resolve = (
   input: Parameters<typeof guidanceResolveInputSchema.parse>[0]
 ) => resolveGuidance(entries, guidanceResolveInputSchema.parse(input))
 describe('published guidance resolution', () => {
+  it('teaches feature boundaries, statement kinds and interfaces', () => {
+    const body = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/progressive-docs'
+    )?.revision.bodyMarkdown
+    expect(body).toContain('## What counts as a feature')
+    expect(body).toContain(
+      '## What it does, the rules it follows, how it is built'
+    )
+    expect(body).toContain('## Interfaces by kind of software')
+  })
   it('offers current session and unit guidance without presence requirements', () => {
     const result = resolve({ harnessKey: 'codex', repoContract: 'current' })
     expect(result.required).toEqual([])
@@ -47,6 +57,7 @@ describe('published guidance resolution', () => {
       'projects-core',
       'projects/agent-defaults',
       'projects/cards/delegation',
+      'projects/cards/docs-loop',
       'projects/cards/finish',
       'projects/cards/planning',
       'projects/cards/where-work-goes',
@@ -54,6 +65,7 @@ describe('published guidance resolution', () => {
       'projects/orchestrator-defaults',
       'projects/planning-exhibits',
       'projects/planning-folder',
+      'projects/process',
       'projects/progressive-docs',
       'projects/worker-defaults',
       'projects/workflows',
@@ -65,10 +77,12 @@ describe('published guidance resolution', () => {
       'preferences/titles',
       'preferences/writing-style',
       'templates/brief',
+      'templates/brief-documentation',
       'templates/brief-small',
       'templates/decision',
       'templates/plan',
       'templates/report-design',
+      'templates/report-documentation',
       'templates/report-implementation',
       'templates/report-orchestration',
       'templates/report-plan',

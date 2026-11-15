@@ -33,6 +33,7 @@ export const EXECUTION_REPORT_KINDS = [
   'plan',
   'other',
   'verification',
+  'documentation',
   'investigation',
   'handoff',
   'recovery',
@@ -312,7 +313,8 @@ export const completionBlockerSchema = z.object({
     'tasks',
     'plan',
     'documentation',
-    'docs-tier1-gate',
+    'docs-gate-contracts',
+    'docs-gate-all',
   ]),
   ids: z.array(z.string()),
 })

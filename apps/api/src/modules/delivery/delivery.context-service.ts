@@ -17,6 +17,7 @@ import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
 import { getError } from '../../http/errors.js'
 import * as developmentLinks from '../development-links/index.js'
 import * as docs from '../docs/index.js'
+import * as software from '../software/index.js'
 import * as issues from '../issues/index.js'
 import * as comments from '../comments/index.js'
 import { agentPreferences } from '../preferences/index.js'
@@ -117,6 +118,19 @@ export type RunContextPayload = {
     hardBlockers: CompletionBlocker[]
   }
   trackingHealth: TrackingHealthResult
+  known?: docs.KnownContext
+  markdown: string
+}
+
+export type ExecutionContextPayload = {
+  object: 'projects.execution-context'
+  execution: SerializedExecution
+  run: SerializedRun
+  issue: SerializedIssue
+  brief: SerializedBrief | null
+  step: SerializedRunStep | null
+  parentExecution: SerializedExecution | null
+  known?: docs.KnownContext
   markdown: string
 }
 
@@ -152,6 +166,8 @@ export type BriefContextPayload = {
   phase?: BriefPhaseContext
   /** Docs requirements predicted from the Brief's scope paths. */
   docs: docs.BriefDocs
+  /** Known documentation, decisions, and undecided questions for the scope paths. */
+  known?: docs.KnownContext
   /** Model guides for the caller's model; present only with Model guidance on. */
   modelGuidance?: Awaited<
     ReturnType<typeof modelGuidanceForExecution>
@@ -301,8 +317,12 @@ export async function getCompactRunContext(
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
-  const docsDebt = await docs.docsDebtForRun(tenant.id, run.projectId, run.id)
+  const [docsDebt, docsEnabled] = await Promise.all([
+    docs.docsDebtForRun(tenant.id, run.projectId, run.id),
+    software.softwareModuleEnabled(tenant.id),
+  ])
   const completionState = {
+    docsEnabled,
     run: { ...run, docsDebt },
     steps,
     taskAttempts: requirements.taskAttempts,
@@ -318,10 +338,11 @@ export async function getCompactRunContext(
   }
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
-  // The Tier 1 docs gate only blocks successful completion (finalization
+  // The docs gate only blocks successful completion (finalization
   // readiness). A failed, canceled or interrupted Run can always terminate.
   const canTerminate = blockers.every(
-    (blocker) => blocker.kind === 'docs-tier1-gate'
+    (blocker) =>
+      blocker.kind === 'docs-gate-contracts' || blocker.kind === 'docs-gate-all'
   )
   const pendingChecks = gateChecks(checks)
     .filter((check) => check.status === 'pending')
@@ -504,13 +525,26 @@ export async function getRunContext(
   ])
 
   const serializedSteps = steps.map(serializeRunStep)
-  const docsDebt = await docs.docsDebtForRun(tenant.id, run.projectId, run.id)
+  const [docsDebt, docsEnabled] = await Promise.all([
+    docs.docsDebtForRun(tenant.id, run.projectId, run.id),
+    software.softwareModuleEnabled(tenant.id),
+  ])
+  const known = docsEnabled
+    ? await docs.knownForPaths(
+        tenant.id,
+        run.projectId,
+        (await software.listRunChanges(tenant.id, run.id)).flatMap((change) =>
+          change.changedPaths.map((entry) => entry.path)
+        )
+      )
+    : undefined
   const runWithDocsDebt = { ...run, docsDebt }
   // Tracking v2: completion gating uses hard blockers only.
   // Tracking v2: implementation lifecycle and tracking completeness are
   // separate. Hard blockers decide whether the Run may terminate;
   // trackingHealth reports record completeness without gating termination.
   const completionState = {
+    docsEnabled,
     run: runWithDocsDebt,
     steps,
     taskAttempts: requirements.taskAttempts,
@@ -526,10 +560,11 @@ export async function getRunContext(
   }
   const blockers = resolveHardCompletionBlockers(completionState)
   const trackingHealth = resolveTrackingHealth(completionState)
-  // The Tier 1 docs gate only blocks successful completion (finalization
+  // The docs gate only blocks successful completion (finalization
   // readiness). A failed, canceled or interrupted Run can always terminate.
   const canTerminate = blockers.every(
-    (blocker) => blocker.kind === 'docs-tier1-gate'
+    (blocker) =>
+      blocker.kind === 'docs-gate-contracts' || blocker.kind === 'docs-gate-all'
   )
   const serializedBriefs = briefs.map(serializeBrief)
   const serializedDecisions = decisions.map(serializeDecision)
@@ -639,8 +674,10 @@ export async function getRunContext(
       },
       trackingHealth,
       externalWorkItems: tracking,
+      ...(known ? { known } : {}),
       markdown: [
         markdown,
+        known ? docs.formatKnown(known) : '',
         `Tracking health: ${trackingHealth.status}`,
         formatExternalTracking(tracking),
       ]
@@ -931,12 +968,22 @@ export async function getBriefContext(
         briefId: briefRow.id,
       })
     : null
-  const briefDocs = await docs.briefDocsRequirements(
-    tenant.id,
-    run.data.projectId,
-    run.data.id,
-    briefRow.scopePaths
-  )
+  const [briefDocs, docsEnabled] = await Promise.all([
+    docs.briefDocsRequirements(
+      tenant.id,
+      run.data.projectId,
+      run.data.id,
+      briefRow.scopePaths
+    ),
+    software.softwareModuleEnabled(tenant.id),
+  ])
+  const known = docsEnabled
+    ? await docs.knownForPaths(
+        tenant.id,
+        run.data.projectId,
+        briefRow.scopePaths.map(docs.scopeLiteralPrefix)
+      )
+    : undefined
   const attempts = await repository.listBriefAttemptSummaries(
     tenant.id,
     briefRow.id
@@ -1225,6 +1272,7 @@ export async function getBriefContext(
       checks: briefChecks,
       ...(phase ? { phase } : {}),
       docs: briefDocs,
+      ...(known ? { known } : {}),
       ...(modelGuides?.guidance.length
         ? { modelGuidance: modelGuides.guidance }
         : {}),
@@ -1255,6 +1303,7 @@ export async function getBriefContext(
                 .join('\n\n')
                 .slice(0, 3000)}`
             : '',
+          known ? docs.formatKnown(known) : '',
           docs.formatBriefDocs(briefDocs),
           markdown,
         ]
@@ -1264,6 +1313,97 @@ export async function getBriefContext(
         ...contextBlocks,
         modelGuidanceText,
       ]
+        .filter(Boolean)
+        .join('\n\n'),
+    },
+    error: null,
+  }
+}
+
+export async function getExecutionContext(
+  organizationId: string,
+  executionId: string
+): Promise<ServiceResult<ExecutionContextPayload>> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  const disabled = await requireDeliveryEnabled(tenant.id)
+  if (disabled !== null) return { data: null, error: disabled }
+  const executionRow = await repository.retrieveExecution(
+    tenant.id,
+    executionId
+  )
+  if (!executionRow)
+    return {
+      data: null,
+      error: getError('projects/execution-not-found'),
+    }
+  const run = await resolveRun(tenant.id, executionRow.runId)
+  if (run.error !== null) return run
+  const issueResult = await issues.retrieve(organizationId, run.data.issueId)
+  if (issueResult.error !== null)
+    return { data: null, error: getError('projects/issue-not-found') }
+  const issue = issueResult.data
+
+  const [briefRow, steps, parentExecutionRow, docsEnabled] = await Promise.all([
+    executionRow.briefId
+      ? repository.retrieveBrief(tenant.id, executionRow.briefId)
+      : Promise.resolve(null),
+    executionRow.stepId
+      ? repository.listStepsByRun(tenant.id, run.data.id)
+      : Promise.resolve([]),
+    executionRow.parentExecutionId
+      ? repository.retrieveExecution(tenant.id, executionRow.parentExecutionId)
+      : Promise.resolve(null),
+    software.softwareModuleEnabled(tenant.id),
+  ])
+
+  const serializedExecution = serializeExecution(executionRow)
+  const serializedRun = serializeRun(run.data)
+  const serializedBrief = briefRow ? serializeBrief(briefRow) : null
+  const serializedStep =
+    executionRow.stepId === null
+      ? null
+      : (steps
+          .map(serializeRunStep)
+          .find((candidate) => candidate.id === executionRow.stepId) ?? null)
+  const serializedParent = parentExecutionRow
+    ? serializeExecution(parentExecutionRow)
+    : null
+
+  let known: docs.KnownContext | undefined
+  if (docsEnabled) {
+    const paths = briefRow
+      ? briefRow.scopePaths.map(docs.scopeLiteralPrefix)
+      : (await software.listRunChanges(tenant.id, run.data.id)).flatMap(
+          (change) => change.changedPaths.map((entry) => entry.path)
+        )
+    known = await docs.knownForPaths(tenant.id, run.data.projectId, paths)
+  }
+
+  const summaryLines = [
+    `# Execution ${serializedExecution.id} (${serializedExecution.role})`,
+    `Issue: ${issue.identifier} — ${issue.title}`,
+    `Run #${serializedRun.number}: ${serializedRun.title} [${serializedRun.status}]`,
+    serializedBrief
+      ? `Brief: ${serializedBrief.key} — ${serializedBrief.title}`
+      : '',
+    serializedStep
+      ? `Step: ${serializedStep.key} — ${serializedStep.title}`
+      : '',
+  ].filter(Boolean)
+
+  return {
+    data: {
+      object: 'projects.execution-context',
+      execution: serializedExecution,
+      run: serializedRun,
+      issue,
+      brief: serializedBrief,
+      step: serializedStep,
+      parentExecution: serializedParent,
+      ...(known ? { known } : {}),
+      markdown: [summaryLines.join('\n'), known ? docs.formatKnown(known) : '']
         .filter(Boolean)
         .join('\n\n'),
     },

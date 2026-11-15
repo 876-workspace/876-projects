@@ -3,7 +3,6 @@ import {
   DOCS_UNIT_KINDS,
   type DocsUnitKind,
 } from '@876/projects/contracts'
-import type { DocsNavPage } from '@876/projects/contracts'
 
 /**
  * Reader-side view of a documentation unit. The page contract does not carry
@@ -42,202 +41,6 @@ export function unitMetaFromPage(page: object): DocsUnitMeta | null {
   const status = isDocsUnitStatus(raw.unitStatus) ? raw.unitStatus : null
   if (!kind && !unitKey && !status) return null
   return { kind, unitKey, status }
-}
-
-/** Container segment of a `kind:container/name` unit key. */
-export function containerFromUnitKey(unitKey: string | null): string | null {
-  if (!unitKey) return null
-  const rest = unitKey.slice(unitKey.indexOf(':') + 1)
-  const slash = rest.lastIndexOf('/')
-  return slash > 0 ? rest.slice(0, slash) : null
-}
-
-export const DOCS_UNIT_SECTION_LABELS = [
-  'Overview',
-  'Features',
-  'Workflows',
-  'Business rules',
-  'Integrations',
-  'SDK',
-  'Endpoints',
-  'Data models',
-  'Events',
-  'Metric or analytics report',
-  'Jobs',
-  'Configuration',
-  'Errors',
-  'Components',
-  'Modules',
-  'Decisions',
-  'Guides',
-] as const
-export type DocsUnitSectionLabel = (typeof DOCS_UNIT_SECTION_LABELS)[number]
-
-const KIND_SECTION: Record<DocsUnitKind, DocsUnitSectionLabel> = {
-  overview: 'Overview',
-  architecture: 'Overview',
-  feature: 'Features',
-  workflow: 'Workflows',
-  'business-rule': 'Business rules',
-  integration: 'Integrations',
-  'sdk-resource': 'SDK',
-  'sdk-method': 'SDK',
-  metric: 'Metric or analytics report',
-  'analytics-report': 'Metric or analytics report',
-  'cli-command': 'SDK',
-  endpoint: 'Endpoints',
-  'data-model': 'Data models',
-  event: 'Events',
-  job: 'Jobs',
-  config: 'Configuration',
-  error: 'Errors',
-  component: 'Components',
-  module: 'Modules',
-  symbol: 'Modules',
-  decision: 'Decisions',
-  concept: 'Guides',
-  'how-to': 'Guides',
-}
-
-export function docsUnitSectionLabel(kind: DocsUnitKind): DocsUnitSectionLabel {
-  return KIND_SECTION[kind]
-}
-
-// ---------------------------------------------------------------------------
-// Nav grouping
-
-export type DocsNavEntity = {
-  id: string
-  name: string
-  kind: string
-  parentEntityId: string | null
-}
-
-export type DocsUnitNavPage = DocsNavPage & { unit: DocsUnitMeta }
-
-export type DocsNavSection = {
-  label: DocsUnitSectionLabel
-  pages: DocsUnitNavPage[]
-}
-
-export type DocsNavGroup = {
-  id: string
-  name: string
-  sections: DocsNavSection[]
-  children: DocsNavGroup[]
-}
-
-const UNMAPPED_ID = '__unmapped__'
-
-function compareNavPages(a: DocsNavPage, b: DocsNavPage) {
-  const orderA = a.navigationOrder ?? Number.MAX_SAFE_INTEGER
-  const orderB = b.navigationOrder ?? Number.MAX_SAFE_INTEGER
-  return orderA - orderB || a.title.localeCompare(b.title)
-}
-
-function sectionsFor(pages: DocsUnitNavPage[]): DocsNavSection[] {
-  const byLabel = new Map<DocsUnitSectionLabel, DocsUnitNavPage[]>()
-  for (const page of pages) {
-    const label = docsUnitSectionLabel(page.unit.kind ?? 'concept')
-    byLabel.set(label, [...(byLabel.get(label) ?? []), page])
-  }
-  return DOCS_UNIT_SECTION_LABELS.flatMap((label) => {
-    const list = byLabel.get(label)
-    return list ? [{ label, pages: [...list].sort(compareNavPages) }] : []
-  })
-}
-
-/**
- * Group unit pages for the left nav: entity tree (parent chain from the
- * Software map), then kind sections. Pages whose entity is unknown fall back
- * to their unit-key container, then to `Unmapped`.
- */
-export function groupUnitPagesForNav(
-  pages: readonly DocsUnitNavPage[],
-  entities: readonly DocsNavEntity[]
-): DocsNavGroup[] {
-  const entityById = new Map(entities.map((entity) => [entity.id, entity]))
-  const direct = new Map<string, DocsUnitNavPage[]>()
-  const containers = new Map<string, DocsUnitNavPage[]>()
-  const unmapped: DocsUnitNavPage[] = []
-  for (const page of pages) {
-    if (page.entityId && entityById.has(page.entityId)) {
-      direct.set(page.entityId, [...(direct.get(page.entityId) ?? []), page])
-      continue
-    }
-    const container = containerFromUnitKey(page.unit.unitKey)
-    if (container) {
-      containers.set(container, [...(containers.get(container) ?? []), page])
-    } else unmapped.push(page)
-  }
-
-  // Entities that carry pages, plus every ancestor so the tree stays connected.
-  const included = new Set<string>()
-  for (const id of direct.keys()) {
-    const seen = new Set<string>()
-    let current: string | null = id
-    while (current && !seen.has(current) && entityById.has(current)) {
-      seen.add(current)
-      included.add(current)
-      current = entityById.get(current)?.parentEntityId ?? null
-    }
-  }
-  const childrenOf = new Map<string, string[]>()
-  const roots: string[] = []
-  for (const id of included) {
-    const parentId = entityById.get(id)?.parentEntityId ?? null
-    if (parentId && included.has(parentId) && parentId !== id) {
-      childrenOf.set(parentId, [...(childrenOf.get(parentId) ?? []), id])
-    } else roots.push(id)
-  }
-  const build = (id: string, trail: Set<string>): DocsNavGroup => {
-    const next = new Set(trail).add(id)
-    return {
-      id,
-      name: entityById.get(id)?.name ?? id,
-      sections: sectionsFor(direct.get(id) ?? []),
-      children: (childrenOf.get(id) ?? [])
-        .filter((child) => !next.has(child))
-        .map((child) => build(child, next))
-        .sort((a, b) => a.name.localeCompare(b.name)),
-    }
-  }
-  // A cycle among parents leaves no root; surface its members as roots.
-  const rootIds =
-    roots.length > 0 || included.size === 0 ? roots : [...included]
-  const groups = rootIds
-    .map((id) => build(id, new Set()))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  for (const [container, list] of [...containers].sort(([a], [b]) =>
-    a.localeCompare(b)
-  )) {
-    groups.push({
-      id: `container:${container}`,
-      name: container,
-      sections: sectionsFor(list),
-      children: [],
-    })
-  }
-  if (unmapped.length > 0) {
-    groups.push({
-      id: UNMAPPED_ID,
-      name: 'Unmapped',
-      sections: sectionsFor(unmapped),
-      children: [],
-    })
-  }
-  return groups
-}
-
-export function groupContainsPage(
-  group: DocsNavGroup,
-  pageId: string
-): boolean {
-  return (
-    group.sections.some((section) =>
-      section.pages.some((page) => page.id === pageId)
-    ) || group.children.some((child) => groupContainsPage(child, pageId))
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -319,12 +122,128 @@ export const BUSINESS_RULE_STATUS = {
 } as const
 
 // ---------------------------------------------------------------------------
-// Code panel
+// Reference unit classifications & code panel
+
+export const CALLABLE_UNIT_KINDS = [
+  'endpoint',
+  'sdk-method',
+  'symbol',
+  'cli-command',
+] as const
+
+export const OBJECT_UNIT_KINDS = ['sdk-resource', 'data-model'] as const
+
+export const REFERENCE_UNIT_KINDS = [
+  ...CALLABLE_UNIT_KINDS,
+  ...OBJECT_UNIT_KINDS,
+] as const
+
+export function isCallableUnitKind(kind: DocsUnitKind | null): boolean {
+  return (
+    kind !== null &&
+    (CALLABLE_UNIT_KINDS as readonly string[]).includes(kind)
+  )
+}
+
+export function isObjectUnitKind(kind: DocsUnitKind | null): boolean {
+  return (
+    kind !== null && (OBJECT_UNIT_KINDS as readonly string[]).includes(kind)
+  )
+}
+
+export function isReferenceUnitKind(kind: DocsUnitKind | null): boolean {
+  return (
+    kind !== null && (REFERENCE_UNIT_KINDS as readonly string[]).includes(kind)
+  )
+}
 
 export type DocsCodeExample = {
   language: string
   title: string
   code: string
+  method?: string
+  path?: string
+  call?: string
+  response?: string
+}
+
+function formatExampleValue(value: unknown): string | undefined {
+  if (value === null || value === undefined) return undefined
+  if (typeof value === 'string') {
+    return value.trim() ? value : undefined
+  }
+  if (typeof value === 'object') {
+    if (Array.isArray(value) && value.length === 0) return undefined
+    if (!Array.isArray(value) && Object.keys(value).length === 0)
+      return undefined
+    return JSON.stringify(value, null, 2)
+  }
+  return String(value)
+}
+
+function extractFieldResponse(fields: Record<string, unknown>): string | undefined {
+  const direct =
+    formatExampleValue(fields.response) ??
+    formatExampleValue(fields.responseExample)
+  if (direct) return direct
+  const responses = fields.responses
+  if (responses && typeof responses === 'object' && !Array.isArray(responses)) {
+    for (const entry of Object.values(responses as Record<string, unknown>)) {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const rec = entry as Record<string, unknown>
+        const ex = formatExampleValue(rec.example ?? rec.body)
+        if (ex) return ex
+      }
+    }
+  }
+  const returns = fields.returns
+  if (returns && typeof returns === 'object' && !Array.isArray(returns)) {
+    const rec = returns as Record<string, unknown>
+    const ex = formatExampleValue(rec.example)
+    if (ex) return ex
+  }
+  return undefined
+}
+
+function parseExamplesList(
+  raw: unknown,
+  defaults: {
+    defaultLanguage: string
+    method?: string
+    path?: string
+    call?: string
+    fallbackResponse?: string
+  }
+): DocsCodeExample[] {
+  if (!Array.isArray(raw)) return []
+  return raw.flatMap((entry, index): DocsCodeExample[] => {
+    if (!entry || typeof entry !== 'object') return []
+    const rec = entry as Record<string, unknown>
+    const code = typeof rec.code === 'string' ? rec.code : ''
+    if (!code.trim()) return []
+    const language =
+      typeof rec.language === 'string' && rec.language.trim()
+        ? rec.language
+        : defaults.defaultLanguage
+    const title =
+      typeof rec.title === 'string' && rec.title.trim()
+        ? rec.title
+        : `Example ${index + 1}`
+    const response =
+      formatExampleValue(rec.response ?? rec.returns ?? rec.output) ??
+      defaults.fallbackResponse
+    return [
+      {
+        language,
+        title,
+        code,
+        ...(defaults.method ? { method: defaults.method } : {}),
+        ...(defaults.path ? { path: defaults.path } : {}),
+        ...(defaults.call ? { call: defaults.call } : {}),
+        ...(response ? { response } : {}),
+      },
+    ]
+  })
 }
 
 /** Examples to show in the right-hand code panel; empty for other kinds. */
@@ -333,28 +252,110 @@ export function codeExamplesFromFields(
   fields: Record<string, unknown>
 ): DocsCodeExample[] {
   if (kind === 'endpoint') {
-    const example = fields.example
-    return typeof example === 'string' && example.trim()
-      ? [{ language: 'text', title: 'Example', code: example }]
-      : []
+    const method =
+      typeof fields.method === 'string' && fields.method.trim()
+        ? fields.method.trim().toUpperCase()
+        : undefined
+    const path =
+      typeof fields.path === 'string' && fields.path.trim()
+        ? fields.path.trim()
+        : undefined
+    const fallbackResponse = extractFieldResponse(fields)
+    const fromList = parseExamplesList(fields.examples, {
+      defaultLanguage: 'text',
+      method,
+      path,
+      fallbackResponse,
+    })
+    const example =
+      typeof fields.example === 'string' && fields.example.trim()
+        ? fields.example
+        : undefined
+    if (example) {
+      const first: DocsCodeExample = {
+        language: /^curl\b/i.test(example.trim()) ? 'curl' : 'text',
+        title: 'Example',
+        code: example,
+        ...(method ? { method } : {}),
+        ...(path ? { path } : {}),
+        ...(fallbackResponse ? { response: fallbackResponse } : {}),
+      }
+      return [first, ...fromList]
+    }
+    if (fromList.length > 0) return fromList
+    if (method || path) {
+      return [
+        {
+          language: 'text',
+          title: 'Request',
+          code: '',
+          ...(method ? { method } : {}),
+          ...(path ? { path } : {}),
+          ...(fallbackResponse ? { response: fallbackResponse } : {}),
+        },
+      ]
+    }
+    return []
   }
-  if (kind !== 'sdk-method' || !Array.isArray(fields.examples)) return []
-  return fields.examples.flatMap((entry, index): DocsCodeExample[] => {
-    if (!entry || typeof entry !== 'object') return []
-    const { language, title, code } = entry as Record<string, unknown>
-    if (typeof code !== 'string' || !code.trim()) return []
-    return [
-      {
-        language:
-          typeof language === 'string' && language.trim() ? language : 'text',
-        title:
-          typeof title === 'string' && title.trim()
-            ? title
-            : `Example ${index + 1}`,
-        code,
-      },
-    ]
-  })
+
+  if (kind === 'sdk-method' || kind === 'symbol' || kind === 'cli-command') {
+    const rawCall =
+      kind === 'cli-command' ? fields.usage : fields.signature
+    const call =
+      typeof rawCall === 'string' && rawCall.trim() ? rawCall.trim() : undefined
+    const fallbackResponse = extractFieldResponse(fields)
+    const defaultLanguage = kind === 'cli-command' ? 'sh' : 'text'
+    const fromList = parseExamplesList(fields.examples, {
+      defaultLanguage,
+      call,
+      fallbackResponse,
+    })
+    if (fromList.length > 0) return fromList
+    const singleExample = formatExampleValue(fields.example)
+    if (singleExample) {
+      return [
+        {
+          language: defaultLanguage,
+          title: 'Example',
+          code: singleExample,
+          ...(call ? { call } : {}),
+          ...(fallbackResponse ? { response: fallbackResponse } : {}),
+        },
+      ]
+    }
+    if (call) {
+      return [
+        {
+          language: defaultLanguage,
+          title: 'Usage',
+          code: '',
+          call,
+          ...(fallbackResponse ? { response: fallbackResponse } : {}),
+        },
+      ]
+    }
+    return []
+  }
+
+  if (kind === 'sdk-resource' || kind === 'data-model') {
+    const direct = formatExampleValue(fields.example ?? fields.objectExample)
+    if (direct) {
+      return [{ language: 'json', title: 'Example', code: direct }]
+    }
+    if (Array.isArray(fields.examples) && fields.examples.length > 0) {
+      const fromList = parseExamplesList(fields.examples, {
+        defaultLanguage: 'json',
+      })
+      if (fromList.length > 0) return [fromList[0]!]
+      const firstFormatted = formatExampleValue(fields.examples[0])
+      if (firstFormatted) {
+        return [{ language: 'json', title: 'Example', code: firstFormatted }]
+      }
+    }
+    return []
+  }
+
+  return []
 }
 
 // ---------------------------------------------------------------------------

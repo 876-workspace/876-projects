@@ -104,6 +104,31 @@ describe('listReaderPages', () => {
 })
 
 describe('getPageWithSections', () => {
+  it('scopes pending detail to live internal pages with an awaiting-approval revision', async () => {
+    expect(
+      await repository.getPendingPageWithSections('ten_1', 'prj_1', 'dpg_1')
+    ).toBeNull()
+    expect(prisma.docsPage.findFirst).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        id: 'dpg_1',
+        tenantId: 'ten_1',
+        projectId: 'prj_1',
+        visibility: 'internal',
+        lifecycle: { not: 'archived' },
+        revisions: { some: { state: 'draft', awaitingApproval: true } },
+      },
+      include: {
+        entity: { select: { docDepth: true } },
+        sections: { include: { generatedSource: true } },
+        revisions: {
+          where: { state: 'draft', awaitingApproval: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          include: { sections: { orderBy: { order: 'asc' } } },
+        },
+      },
+    })
+  })
   it('requires a published page', async () => {
     prisma.docsPage.findFirst.mockResolvedValue({ ...PAGE_HIT, sections: [] })
     await repository.getPageWithSections('ten_1', 'prj_1', 'dpg_1')

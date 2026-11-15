@@ -1133,3 +1133,137 @@ export function listBindingLinkStateFor(bindingIds: string[]) {
     },
   })
 }
+
+export const SYSTEM_MAP_ENTITY_LIMIT = 5000
+
+/** Non-archived Projects, optionally restricted to the ids the caller may read. */
+export function listSystemMapProjects(
+  tenantId: string,
+  restrictTo: ReadonlySet<string> | null
+) {
+  return prisma.project.findMany({
+    where: {
+      tenantId,
+      archivedAt: null,
+      ...(restrictTo ? { id: { in: [...restrictTo] } } : {}),
+    },
+    select: { id: true, key: true, name: true },
+    orderBy: [{ key: 'asc' }, { id: 'asc' }],
+  })
+}
+
+const systemMapEntitySelect = {
+  id: true,
+  projectId: true,
+  parentEntityId: true,
+  kind: true,
+  key: true,
+  name: true,
+  summary: true,
+  docDepth: true,
+} as const
+
+/** Applications of the given Projects. Never reads an unlisted Project. */
+export function listSystemMapApplications(
+  tenantId: string,
+  projectIds: string[],
+  limit: number
+) {
+  return prisma.softwareEntity.findMany({
+    where: {
+      tenantId,
+      projectId: { in: projectIds },
+      kind: 'application',
+      archivedAt: null,
+    },
+    select: systemMapEntitySelect,
+    orderBy: [{ projectId: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+    take: limit + 1,
+  })
+}
+
+/** One level of children below the given parents, in the given Projects. */
+export function listSystemMapChildren(
+  tenantId: string,
+  projectIds: string[],
+  parentIds: string[]
+) {
+  return prisma.softwareEntity.findMany({
+    where: {
+      tenantId,
+      projectId: { in: projectIds },
+      parentEntityId: { in: parentIds },
+      archivedAt: null,
+    },
+    select: systemMapEntitySelect,
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: SYSTEM_MAP_ENTITY_LIMIT,
+  })
+}
+
+/** Relations leaving the given entities, with only the target's id and Project. */
+export function listSystemMapRelations(
+  tenantId: string,
+  fromEntityIds: string[],
+  limit: number
+) {
+  return prisma.softwareEntityRelation.findMany({
+    where: { tenantId, fromEntityId: { in: fromEntityIds } },
+    select: {
+      fromEntityId: true,
+      type: true,
+      toEntity: {
+        select: { id: true, projectId: true, archivedAt: true },
+      },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: limit + 1,
+  })
+}
+
+/** Workflow entities of the given Projects. */
+export function listSystemMapWorkflowEntities(
+  tenantId: string,
+  projectIds: string[]
+) {
+  return prisma.softwareEntity.findMany({
+    where: {
+      tenantId,
+      projectId: { in: projectIds },
+      kind: 'workflow',
+      archivedAt: null,
+    },
+    select: systemMapEntitySelect,
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: SYSTEM_MAP_ENTITY_LIMIT,
+  })
+}
+
+/** Overview and workflow unit pages of the given entities, with their fields section. */
+export async function listSystemMapUnitPages(
+  tenantId: string,
+  unitKind: 'overview' | 'workflow',
+  entityIds: string[]
+) {
+  const rows = await prisma.docsPage.findMany({
+    where: {
+      tenantId,
+      unitKind,
+      entityId: { in: entityIds },
+    },
+    select: {
+      entityId: true,
+      projectId: true,
+      unitStatus: true,
+      sections: { where: { key: 'fields' }, select: { bodyMarkdown: true } },
+    },
+    orderBy: { id: 'asc' },
+    take: SYSTEM_MAP_ENTITY_LIMIT,
+  })
+  return rows.map((row) => ({
+    entityId: row.entityId,
+    projectId: row.projectId,
+    unitStatus: row.unitStatus,
+    fields: docs.parseFieldsMarkdown(row.sections[0]?.bodyMarkdown ?? null),
+  }))
+}

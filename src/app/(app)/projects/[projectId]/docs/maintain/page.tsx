@@ -20,6 +20,8 @@ import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
 import { DocsCategorySettings } from '@/features/docs/components/docs-category-settings'
 import { DocsSources } from '@/features/docs/components/docs-sources'
+import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
+import { EntityCoverageData } from './_components/entity-coverage-data'
 
 export async function generateMetadata({
   params,
@@ -147,10 +149,18 @@ async function DocsCoverage({
   const result = await projects.docs.coverage(orgId, projectId)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Docs coverage could not be loaded"
-        description={result.error.message}
-      />
+      <section aria-labelledby="maintain-coverage">
+        <ProjectsCard>
+          <ProjectsSectionHeading id="maintain-coverage" title="Coverage" />
+          <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
+            <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+          </Suspense>
+          <ProjectsNotice
+            title="Docs coverage could not be loaded"
+            description={result.error.message}
+          />
+        </ProjectsCard>
+      </section>
     )
   const coverage = result.data
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
@@ -168,61 +178,81 @@ async function DocsCoverage({
         <ProjectsSectionHeading
           id="maintain-coverage"
           title="Coverage"
-          detail={`${coverage.counts.total} concepts tracked`}
+          detail={
+            coverage.counts.total
+              ? `${coverage.counts.total} concepts tracked`
+              : undefined
+          }
         />
-        <ul className="text-fg text-small flex flex-wrap gap-x-5 gap-y-1">
-          {counts.map(([label, count]) => (
-            <li key={label}>
-              {label}: <strong>{count}</strong>
-            </li>
-          ))}
-        </ul>
-        {coverage.backfillQueue.length ? (
+        {coverage.counts.total === 0 ? (
+          <p className="text-fg-muted text-small">Not documented yet</p>
+        ) : (
           <>
-            <h3 className="text-fg text-small mt-4 font-medium">
-              Backfill queue
-            </h3>
-            <ul className="text-small mt-1 flex flex-col gap-1">
-              {coverage.backfillQueue.slice(0, 8).map((entry) => (
-                <li
-                  key={entry.entityId}
-                  className="flex flex-wrap items-center gap-2"
-                >
-                  <Link
-                    href={`${base}/${encodeURIComponent(entry.entityKey)}`}
-                    className={linkClass}
-                  >
-                    {entry.entityName}
-                  </Link>
-                  <StatusDot tone="neutral">{entry.state}</StatusDot>
+            <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
+              <EntityCoverageData
+                orgId={orgId}
+                projectId={projectId}
+                coverage={coverage}
+              />
+            </Suspense>
+            <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
+              <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+            </Suspense>
+            <ul className="text-fg text-small mt-4 flex flex-wrap gap-x-5 gap-y-1">
+              {counts.map(([label, count]) => (
+                <li key={label}>
+                  {label}: <strong>{count}</strong>
                 </li>
               ))}
             </ul>
+            {coverage.backfillQueue.length ? (
+              <>
+                <h3 className="text-fg text-small mt-4 font-medium">
+                  Backfill queue
+                </h3>
+                <ul className="text-small mt-1 flex flex-col gap-1">
+                  {coverage.backfillQueue.slice(0, 8).map((entry) => (
+                    <li
+                      key={entry.entityId}
+                      className="flex flex-wrap items-center gap-2"
+                    >
+                      <Link
+                        href={`${base}/${encodeURIComponent(entry.entityKey)}`}
+                        className={linkClass}
+                      >
+                        {entry.entityName}
+                      </Link>
+                      <StatusDot tone="neutral">{entry.state}</StatusDot>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {coverage.conceptualAdvisories.length ? (
+              <>
+                <h3 className="text-fg text-small mt-4 font-medium">
+                  Conceptual pages to review
+                </h3>
+                <p className="text-fg-muted text-small mt-1">
+                  Covered software changed. These advisories do not block
+                  completion.
+                </p>
+                <ul className="text-small mt-1">
+                  {coverage.conceptualAdvisories.map((page) => (
+                    <li key={page.id}>
+                      <Link
+                        className={linkClass}
+                        href={`/projects/${encodeURIComponent(projectId)}/docs/pages/${page.key.split('/').map(encodeURIComponent).join('/')}`}
+                      >
+                        {page.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </>
-        ) : null}
-        {coverage.conceptualAdvisories.length ? (
-          <>
-            <h3 className="text-fg text-small mt-4 font-medium">
-              Conceptual pages to review
-            </h3>
-            <p className="text-fg-muted text-small mt-1">
-              Covered software changed. These advisories do not block
-              completion.
-            </p>
-            <ul className="text-small mt-1">
-              {coverage.conceptualAdvisories.map((page) => (
-                <li key={page.id}>
-                  <Link
-                    className={linkClass}
-                    href={`/projects/${encodeURIComponent(projectId)}/docs/pages/${page.key.split('/').map(encodeURIComponent).join('/')}`}
-                  >
-                    {page.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
+        )}
       </ProjectsCard>
     </section>
   )

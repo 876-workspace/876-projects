@@ -1,7 +1,9 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { DocsUnitKind } from '@876/projects/contracts'
 import { DOCS_TEMPLATES } from '@876/projects/contracts'
 
+import { docsPageHref } from '../docs-tree.js'
 import {
   BUSINESS_RULE_STATUS,
   humanizeFieldName,
@@ -88,6 +90,118 @@ function FieldTable({
   )
 }
 
+const PARAMETER_LIKE_FIELDS = new Set([
+  'parameters',
+  'params',
+  'args',
+  'flags',
+  'object',
+  'fields',
+])
+
+const ENTRY_POINT_COLUMNS = ['type', 'label', 'source']
+
+function ParameterTable({ rows }: { rows: Record<string, unknown>[] }) {
+  return (
+    <div className="border-line my-2 overflow-x-auto rounded-md border">
+      <table className="text-small w-full text-left">
+        <thead className="bg-fg/[0.04]">
+          <tr>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Name
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Type
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Requirement
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Description
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, index) => {
+            const rawName = String(row.name ?? row.long ?? row.flags ?? '')
+            const depth = rawName.includes('.')
+              ? rawName.split('.').length - 1
+              : 0
+            const typeText =
+              row.type !== undefined && row.type !== null && row.type !== ''
+                ? String(row.type)
+                : null
+            const requirement =
+              row.required === true || row.required === 'required'
+                ? 'required'
+                : 'optional'
+            const hasDefault =
+              row.default !== undefined &&
+              row.default !== null &&
+              row.default !== ''
+            const meaning = String(row.description ?? row.meaning ?? '')
+            const extras: string[] = []
+            if (typeof row.in === 'string' && row.in)
+              extras.push(`in ${row.in}`)
+            if (typeof row.short === 'string' && row.short)
+              extras.push(`-${row.short.replace(/^-/, '')}`)
+            if (typeof row.env === 'string' && row.env)
+              extras.push(`env: ${row.env}`)
+            if (row.nullable === true) extras.push('nullable')
+            return (
+              <tr
+                key={index}
+                data-depth={depth}
+                className="border-line border-t align-top"
+              >
+                <td
+                  data-depth={depth}
+                  style={
+                    depth > 0
+                      ? { paddingLeft: `${0.75 + depth * 1.25}rem` }
+                      : undefined
+                  }
+                  className={`px-3 py-2 break-words ${depth > 0 ? 'pl-6' : ''}`}
+                >
+                  <Code>{rawName}</Code>
+                </td>
+                <td className="px-3 py-2 break-words">
+                  {typeText ? (
+                    <Code>{typeText}</Code>
+                  ) : (
+                    <span className="text-fg-muted">—</span>
+                  )}
+                </td>
+                <td className="px-3 py-2 break-words">
+                  <span>{requirement}</span>
+                  {extras.length > 0 ? (
+                    <span className="text-fg-muted text-caption ml-1.5">
+                      ({extras.join(', ')})
+                    </span>
+                  ) : null}
+                </td>
+                <td className="px-3 py-2 break-words">
+                  {meaning || <span className="text-fg-muted">—</span>}
+                  {hasDefault ? (
+                    <span className="text-fg-muted ml-1">
+                      Default: <Code>{String(row.default)}</Code>
+                    </span>
+                  ) : null}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function methodHref(base: string, raw: string): string {
+  const cleaned = raw.replace(/^sdk-method:/, '').replace(/:/g, '/')
+  return docsPageHref(base, cleaned)
+}
+
 function ScalarText({ value }: { value: unknown }) {
   if (typeof value === 'boolean') return <>{value ? 'Yes' : 'No'}</>
   return <>{String(value)}</>
@@ -97,13 +211,95 @@ function FieldValue({
   name,
   value,
   type,
+  base = '/docs',
 }: {
   name: string
   value: unknown
   type: string | undefined
+  base?: string
 }) {
+  if (name === 'methods' && Array.isArray(value)) {
+    return (
+      <ul className="my-2 list-disc pl-5">
+        {value.map((item, index) => {
+          if (typeof item === 'string') {
+            return (
+              <li key={index} className="my-0.5">
+                <Link
+                  href={methodHref(base, item)}
+                  className="underline underline-offset-4"
+                >
+                  {item}
+                </Link>
+              </li>
+            )
+          }
+          if (isRecord(item)) {
+            const label = String(
+              item.name ?? item.title ?? item.key ?? item.pageKey ?? index
+            )
+            const target = String(
+              item.pageKey ?? item.key ?? item.unitKey ?? label
+            )
+            const href =
+              typeof item.href === 'string'
+                ? item.href
+                : methodHref(base, target)
+            return (
+              <li key={index} className="my-0.5">
+                <Link href={href} className="underline underline-offset-4">
+                  {label}
+                </Link>
+              </li>
+            )
+          }
+          return (
+            <li key={index} className="my-0.5">
+              <Code>{JSON.stringify(item)}</Code>
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
+  if (name === 'entryPoints' && Array.isArray(value)) {
+    if (value.some(isRecord)) {
+      const rows = value.map((item): Record<string, unknown> =>
+        isRecord(item) ? item : { label: String(item ?? '') }
+      )
+      const declared = templateColumns(type) ?? ENTRY_POINT_COLUMNS
+      const extra: string[] = []
+      for (const row of rows)
+        for (const key of Object.keys(row))
+          if (!declared.includes(key) && !extra.includes(key)) extra.push(key)
+      const groups = new Map<unknown, Record<string, unknown>[]>()
+      for (const row of rows) {
+        const group = groups.get(row.type) ?? []
+        group.push(row)
+        groups.set(row.type, group)
+      }
+      return (
+        <FieldTable
+          rows={[...groups.values()].flat()}
+          columns={[...declared, ...extra]}
+        />
+      )
+    }
+    return (
+      <ul className="my-2 list-disc pl-5">
+        {value.map((item, index) => (
+          <li key={index} className="my-0.5">
+            {String(item)}
+          </li>
+        ))}
+      </ul>
+    )
+  }
   if (Array.isArray(value)) {
     if (value.every(isRecord)) {
+      if (PARAMETER_LIKE_FIELDS.has(name)) {
+        return <ParameterTable rows={value as Record<string, unknown>[]} />
+      }
       const declared = templateColumns(type) ?? []
       const extra: string[] = []
       for (const row of value as Record<string, unknown>[])
@@ -131,13 +327,41 @@ function FieldValue({
     )
   }
   if (isRecord(value)) {
+    if (
+      name === 'returns' &&
+      ('type' in value || 'description' in value || 'meaning' in value)
+    ) {
+      const returnType =
+        value.type !== undefined && value.type !== null && value.type !== ''
+          ? String(value.type)
+          : null
+      const meaning = String(value.description ?? value.meaning ?? '')
+      return (
+        <p className="my-2" data-field={name}>
+          {returnType ? <Code>{returnType}</Code> : null}
+          {returnType && meaning ? ' — ' : null}
+          {meaning}
+        </p>
+      )
+    }
     return (
       <dl className="my-2 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
         {Object.entries(value).map(([key, entry]) => (
           <div key={key} className="contents">
             <dt className="text-fg-muted">{humanizeFieldName(key)}</dt>
             <dd className="min-w-0 break-words">
-              {isRecord(entry) || Array.isArray(entry) ? (
+              {isRecord(entry) &&
+              ('type' in entry ||
+                'description' in entry ||
+                'meaning' in entry) ? (
+                <span>
+                  {entry.type ? <Code>{String(entry.type)}</Code> : null}
+                  {entry.type && (entry.description ?? entry.meaning)
+                    ? ' — '
+                    : null}
+                  {String(entry.description ?? entry.meaning ?? '')}
+                </span>
+              ) : isRecord(entry) || Array.isArray(entry) ? (
                 <pre className="bg-fg/[0.04] overflow-x-auto rounded-md p-2 text-[0.8125rem]">
                   {JSON.stringify(entry, null, 2)}
                 </pre>
@@ -166,11 +390,20 @@ export function DocsFields({
   fields: storedFields,
   kind: declaredKind,
   omit = [],
+  only,
+  base = '/docs',
+  sectionTitle,
 }: {
   fields: Record<string, unknown>
   kind: DocsUnitKind | null
   /** Field names rendered elsewhere (for example the code panel). */
   omit?: readonly string[]
+  /** When given, only these field names are rendered (a page block's fields). */
+  only?: readonly string[]
+  /** Base docs route for method links on sdk-resource pages. */
+  base?: string
+  /** Surrounding block heading title, to avoid repeating an identical h3. */
+  sectionTitle?: string
 }) {
   const kind = declaredKind ?? inferUnitKind(storedFields)
   const fields = { ...storedFields }
@@ -179,10 +412,17 @@ export function DocsFields({
     delete fields.scopes
   }
   const order = kind ? DOCS_TEMPLATES[kind].fields.map((f) => f.name) : []
+  if (kind === 'feature') {
+    order.splice(order.indexOf('entryPoints'), 1)
+    order.unshift('entryPoints')
+  }
   const names = [
     ...order.filter((name) => name in fields),
     ...Object.keys(fields).filter((name) => !order.includes(name)),
-  ].filter((name) => !omit.includes(name))
+  ].filter(
+    (name) =>
+      !omit.includes(name) && (only === undefined || only.includes(name))
+  )
 
   const ruleStatus =
     kind === 'business-rule' && typeof fields.status === 'string'
@@ -207,6 +447,7 @@ export function DocsFields({
 
   const scalars = names.filter(
     (name) =>
+      kind !== 'feature' &&
       !handled.has(name) &&
       !isEmpty(fields[name]) &&
       !Array.isArray(fields[name]) &&
@@ -214,7 +455,8 @@ export function DocsFields({
       (String(fields[name]).length < 80 || name === 'path' || name === 'method')
   )
   const blocks = names.filter(
-    (name) => !handled.has(name) && !scalars.includes(name)
+    (name) =>
+      !handled.has(name) && !scalars.includes(name) && !isEmpty(fields[name])
   )
 
   return (
@@ -249,22 +491,25 @@ export function DocsFields({
           ))}
         </dl>
       ) : null}
-      {blocks.map((name) => (
-        <div key={name}>
-          <h3 className="text-fg text-body font-semibold">
-            {humanizeFieldName(name)}
-          </h3>
-          {isEmpty(fields[name]) ? (
-            <p className="text-fg-muted text-small my-1">None</p>
-          ) : (
+      {blocks.map((name) => {
+        const heading = humanizeFieldName(name)
+        const showHeading =
+          !sectionTitle ||
+          heading.toLowerCase() !== sectionTitle.trim().toLowerCase()
+        return (
+          <div key={name}>
+            {showHeading ? (
+              <h3 className="text-fg text-body font-semibold">{heading}</h3>
+            ) : null}
             <FieldValue
               name={name}
               value={fields[name]}
               type={templateFieldType(kind, name)}
+              base={base}
             />
-          )}
-        </div>
-      ))}
+          </div>
+        )
+      })}
       {questions.length > 0 ? (
         <div
           role="note"

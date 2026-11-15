@@ -1360,6 +1360,45 @@ describe('delivery handlers', () => {
     expect(textOf(result)).not.toContain('Report check (does not block):')
   })
 
+  it('execution_report_submit ends with the Documentation requirement line from the Run', async () => {
+    vi.spyOn(
+      client.delivery.executions.reports,
+      'create'
+    ).mockResolvedValueOnce({ data: mockReport, error: null })
+    vi.spyOn(client.agentSessions, 'retrieve').mockResolvedValueOnce({
+      data: { runId: 'run_1' },
+      error: null,
+    } as never)
+    const context = vi.spyOn(client.delivery.runs, 'context')
+    context.mockResolvedValueOnce({
+      data: {
+        trackingHealth: {
+          requirements: [
+            {
+              kind: 'documentation',
+              state: 'pending',
+              reason:
+                'Docs: 1 pages are missing required fields. Next: docs_write for module:api/x.',
+            },
+          ],
+        },
+      },
+      error: null,
+    } as never)
+    const result = await handleExecutionReportSubmit(client, config, {
+      execution: 'agex_1',
+      bodyMarkdown: '## Completed\n- API contracts',
+      status: 'final',
+      result: 'completed',
+    })
+    expect(context).toHaveBeenCalledWith('org_test_123', 'run_1')
+    expect(
+      textOf(result).endsWith(
+        '\nDocs: 1 pages are missing required fields. Next: docs_write for module:api/x.'
+      )
+    ).toBe(true)
+  })
+
   it('execution_report_submit appends findings paragraph when findings are returned', async () => {
     const reportWithFindings: ExecutionReport = {
       ...mockReport,

@@ -4,12 +4,16 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
+import { type DocsGapsResponse } from '@876/projects/contracts'
+import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
+import { MCP_TOOL_POLICY } from './tool-policy.js'
 import {
   docsContentHash,
   docsPathHash,
   docsManifestFiles,
   docsUnitsBatchId,
   formatDocsCheck,
+  formatDocsWrite,
   registerDocsUnitTools,
 } from './docs-unit-tools.js'
 import { config, createClient } from './handlers.test-fixtures.js'
@@ -27,26 +31,206 @@ async function directory() {
 }
 function registry() {
   type Handler = (args: {
-    project: string
+    project?: string
+    projectId?: string
+    entity?: string
+    limit?: number
+    startingAfter?: string
     paths?: string[]
     units?: unknown[]
   }) => Promise<{ isError?: boolean; content: { text: string }[] }>
   const tools = new Map<
     string,
     {
-      definition: { inputSchema: z.ZodType }
+      definition: {
+        inputSchema: z.ZodType
+        description: string
+        annotations?: { readOnlyHint?: boolean }
+      }
       handler: Handler
     }
   >()
   const server = {
     registerTool: (
       name: string,
-      definition: { inputSchema: z.ZodType },
+      definition: {
+        inputSchema: z.ZodType
+        description: string
+        annotations?: { readOnlyHint?: boolean }
+      },
       handler: Handler
     ) => tools.set(name, { definition, handler }),
   } as unknown as McpServer
   return { server, tools }
 }
+
+const gapsData: DocsGapsResponse = {
+  depth: 'standard',
+  totals: { missing: 1, stub: 0, stale: 0, incomplete: 1, ok: 4 },
+  gaps: [
+    {
+      entityId: 'entity',
+      entityKey: 'api',
+      kind: 'module',
+      unitKey: null,
+      suggestedUnitKey: 'module:api/server',
+      state: 'missing',
+      missingFields: [],
+      paths: ['api/server.ts', 'api/index.ts'],
+      rule: 'module',
+    },
+    {
+      entityId: 'entity',
+      entityKey: 'api',
+      kind: 'endpoint',
+      unitKey: 'endpoint:api/users',
+      suggestedUnitKey: 'endpoint:api/users',
+      state: 'incomplete',
+      missingFields: ['auth', 'permissions'],
+      paths: ['api/users.routes.ts'],
+      rule: 'endpoint',
+    },
+  ],
+  unbound: [{ entityId: 'unbound', entityKey: 'unbound-api' }],
+  templates: { module: 'MODULE TEMPLATE', endpoint: 'ENDPOINT TEMPLATE' },
+  hasMore: true,
+  nextCursor: 'cursor',
+}
+
+it('registers docs_gaps with the exact guidance, read policy and bounded input', () => {
+  const { client } = createClient()
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const definition = tools.get('docs_gaps')!.definition
+  expect(definition.description).toBe(DOCS_TOOL_TEXT.docsGaps.description)
+  expect(definition.description).toBe(
+    "List the documentation that is missing for one Software Entity and what is under it, or for a whole Project, at the organization's depth. For each page: its kind, its state (missing, stub, stale or incomplete), the fields still required, the compact template and the source paths it is bound to. Also returns totals by state. Read-only. Use it to plan a documentation Run and to report coverage."
+  )
+  const input = definition.inputSchema as z.ZodObject
+  expect(
+    Object.fromEntries(
+      Object.entries(input.shape).map(([key, value]) => [
+        key,
+        (value as z.ZodType).description,
+      ])
+    )
+  ).toEqual({
+    projectId: 'Project ID or key.',
+    entity: 'Entity ID or key. Omit for the whole Project.',
+    limit: 'Page size, up to 50.',
+    startingAfter: 'Pagination cursor from a previous page.',
+  })
+  expect(definition.annotations?.readOnlyHint).toBe(true)
+  expect(MCP_TOOL_POLICY.docs_gaps).toEqual({
+    access: 'read',
+    capability: 'documentation.read',
+    profiles: ['agent', 'worker', 'orchestrator'],
+  })
+  expect(input.safeParse({ projectId: 'project', limit: 50 }).success).toBe(
+    true
+  )
+  for (const args of [
+    { projectId: 'project', limit: 51 },
+    { projectId: 'project', limit: 0 },
+    { projectId: 'project', limit: 1.5 },
+    {},
+  ])
+    expect(input.safeParse(args).success).toBe(false)
+})
+
+it('reads gaps without write scope and formats gaps, missing fields, unbound entities and pagination exactly', async () => {
+  const { client } = createClient()
+  const gaps = vi
+    .spyOn(client.docs, 'gaps')
+    .mockResolvedValue({ data: gapsData, error: null })
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, {
+    ...config,
+    scopes: ['projects:read'],
+  })
+  const response = await tools.get('docs_gaps')!.handler({
+    projectId: 'project',
+    entity: 'api',
+    limit: 2,
+    startingAfter: 'before',
+  })
+  expect(gaps).toHaveBeenCalledExactlyOnceWith(
+    config.organizationId,
+    'project',
+    { entity: 'api', limit: 2, startingAfter: 'before' }
+  )
+  expect(response.isError).not.toBe(true)
+  expect(response.content[0].text).toBe(
+    [
+      'Depth: standard. 1 missing, 0 stubs, 0 stale, 1 incomplete, 4 complete.',
+      'missing module module:api/server — api — api/server.ts, api/index.ts',
+      'incomplete endpoint endpoint:api/users — api — api/users.routes.ts',
+      '  missing fields: auth, permissions',
+      'Not bound to source: unbound-api',
+      'Templates:',
+      'module: MODULE TEMPLATE',
+      'endpoint: ENDPOINT TEMPLATE',
+      'More: call again with startingAfter "cursor".',
+    ].join('\n')
+  )
+  expect(response).toMatchObject({ structuredContent: gapsData })
+})
+
+it('returns just the totals for a complete project without templates or pagination', async () => {
+  const { client } = createClient()
+  vi.spyOn(client.docs, 'gaps').mockResolvedValue({
+    data: {
+      ...gapsData,
+      totals: { missing: 0, stub: 0, stale: 0, incomplete: 0, ok: 7 },
+      gaps: [],
+      unbound: [],
+      templates: {},
+      hasMore: false,
+      nextCursor: null,
+    },
+    error: null,
+  })
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({ projectId: 'project' })
+  expect(response.content[0].text).toBe(
+    'Depth: standard. 0 missing, 0 stubs, 0 stale, 0 incomplete, 7 complete.'
+  )
+})
+
+it('returns API errors without formatting them as gaps', async () => {
+  const { client } = createClient()
+  vi.spyOn(client.docs, 'gaps').mockResolvedValue({
+    data: null,
+    error: { code: 'projects/project-not-found', message: 'fixture failure' },
+  })
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({ projectId: 'missing' })
+  expect(response.isError).toBe(true)
+  expect(response.content[0].text).toContain('projects/project-not-found')
+})
+
+it('prevents a worker from reading gaps outside its project grant', async () => {
+  vi.stubEnv('PROJECTS_WORKER_PROJECT_ID', 'assigned-project')
+  const { client } = createClient()
+  const gaps = vi.spyOn(client.docs, 'gaps')
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, {
+    ...config,
+    profile: 'worker',
+    scopes: ['projects:read'],
+  })
+  const response = await tools
+    .get('docs_gaps')!
+    .handler({ projectId: 'other-project' })
+  expect(response.isError).toBe(true)
+  expect(gaps).not.toHaveBeenCalled()
+})
 it('hashes local content and canonicalizes batch payloads', () => {
   expect(docsContentHash('hello')).toBe('2cf24dba5fb0a30e')
   expect(docsUnitsBatchId({ a: 1, b: 2 })).toBe(
@@ -104,6 +288,8 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     detectorVersion: '2',
   }
   const state = {
+    depth: 'standard' as const,
+    gate: 'off' as const,
     profile: null,
     repoWrites: false,
     covered: [],
@@ -126,6 +312,9 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     paths: [{ path: 'file.ts', hash: '2cf24dba5fb0a30e' }],
   })
   expect(check.mock.calls[1]?.[2].profile?.containers[0]?.type).toBe('web-app')
+  expect(result.content[0].text.split('\n')[0]).toBe(
+    'Depth: standard. Gate: off.'
+  )
   expect(result.content[0].text).toContain('repoWrites=false')
   expect(result.content[0].text).toContain('contract 0 open')
   await handler({ project: 'prj_1', paths: ['file.ts'] })
@@ -137,12 +326,10 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   vi.stubEnv('INIT_CWD', dir)
   const { client } = createClient()
   const { server, tools } = registry()
-  const write = vi
-    .spyOn(client.docs, 'writeUnits')
-    .mockResolvedValue({
-      data: { published: [], errors: [], replayed: true },
-      error: null,
-    })
+  const write = vi.spyOn(client.docs, 'writeUnits').mockResolvedValue({
+    data: { published: [], errors: [], replayed: true },
+    error: null,
+  })
   registerDocsUnitTools(server, client, config)
   const unit = {
     unitKey: 'module:./thing',
@@ -161,7 +348,8 @@ it('publishes stable batches and rejects more than eight units at the tool bound
       units: Array(9).fill(unit),
     }).success
   ).toBe(false)
-  await tool.handler({ project: 'prj_1', units: [unit] })
+  const published = await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(published.content[0].text).toContain('Published 0 pages.')
   await tool.handler({ project: 'prj_1', units: [unit] })
   expect(write.mock.calls[0]?.[2].units[0]?.sources[0]?.hash).toBe(
     docsContentHash('worker checkout')
@@ -169,6 +357,32 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   expect(write.mock.calls[0]?.[2].batchId).toBe(
     write.mock.calls[1]?.[2].batchId
   )
+  write.mockResolvedValueOnce({
+    data: {
+      published: [
+        {
+          unitKey: unit.unitKey,
+          pageId: 'page',
+          status: 'awaiting-approval',
+          missingFields: [],
+          warnings: [],
+        },
+      ],
+      errors: [],
+      replayed: false,
+    },
+    error: null,
+  })
+  const pending = await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(pending.content[0].text).toContain(
+    'Saved 1 pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.'
+  )
+  write.mockResolvedValueOnce({
+    data: { published: [], errors: [], replayed: false, approvalEnabled: true },
+    error: null,
+  })
+  const empty = await tool.handler({ project: 'prj_1', units: [unit] })
+  expect(empty.content[0].text).toContain('Saved 0 pages for approval.')
 })
 it('hashes env examples locally and rejects workspace escapes', async () => {
   const dir = await directory()
@@ -292,11 +506,188 @@ it('formats governing decisions and stale pages according to §13', () => {
       },
     ],
   }
-  const text = formatDocsCheck(data)
+  const text = formatDocsCheck({
+    ...data,
+    depth: 'extensive',
+    gate: 'contracts',
+  })
+  expect(text.split('\n')[0]).toBe('Depth: extensive. Gate: contracts.')
   expect(text).toContain(
     'Decisions for src/server.ts: P01/D03 Use TypeScript strict mode [accepted]'
   )
   expect(text).toContain(
     'Possibly stale because a Decision changed: Coding Guidelines (page_456). Review it against P01/D03 Use TypeScript strict mode [superseded].'
   )
+})
+
+it('formats missing fields and D34 warnings in docs_write and incomplete requirements in docs_check', () => {
+  const writeText = formatDocsWrite({
+    depth: 'standard',
+    replayed: false,
+    errors: [],
+    published: [
+      {
+        unitKey: 'endpoint:apps/api/users',
+        pageId: 'page_1',
+        status: 'draft',
+        missingFields: ['auth', 'permissions'],
+        warnings: [
+          { section: 'Parameters', kind: 'placeholder' },
+          { section: 'Request', kind: 'change-note', phrase: 'as before' },
+        ],
+      },
+      {
+        unitKey: 'quickstart:apps/api/getting-started',
+        pageId: 'page_2',
+        status: 'draft',
+        missingFields: [],
+        warnings: [{ section: 'Quickstart', kind: 'thin-quickstart' }],
+      },
+    ],
+  })
+  expect(writeText).toContain('Published 2 pages.')
+  expect(writeText).toContain(
+    'endpoint:apps/api/users: missing fields required at depth standard: auth, permissions. The requirement stays open until they are filled.'
+  )
+  expect(writeText).toContain(
+    'endpoint:apps/api/users Parameters: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.'
+  )
+  expect(writeText).toContain(
+    'endpoint:apps/api/users Request: this reads like a note about a change ("as before"). Describe what the software does now; the change belongs in the Report.'
+  )
+  expect(writeText).toContain(
+    'quickstart:apps/api/getting-started: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.'
+  )
+
+  const checkText = formatDocsCheck({
+    depth: 'standard',
+    gate: 'off',
+    profile: null,
+    repoWrites: false,
+    covered: [],
+    missing: [],
+    templates: {},
+    owners: [],
+    requirements: [
+      {
+        id: 'feature-issue:feature:apps/api/checkout',
+        rule: 'feature-issue',
+        tier: 'behaviour',
+        kind: 'feature',
+        label: 'Feature delivered',
+        requires: 'Publish or update the feature page.',
+        paths: ['apps/api/src/checkout.ts'],
+        suggestedUnitKey: 'feature:apps/api/checkout',
+        entityKey: 'checkout',
+        status: 'open',
+        state: 'incomplete',
+        missingFields: ['behaviour', 'limits'],
+      },
+    ],
+    rejected: [],
+    decisions: [],
+    staleFromDecisions: [],
+  })
+  expect(checkText).toContain(
+    '[behaviour] Feature delivered (incomplete: missing behaviour, limits) → feature:apps/api/checkout (apps/api/src/checkout.ts)'
+  )
+})
+
+const requirementLine =
+  'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+function runContext(reason: string | undefined) {
+  return {
+    data: {
+      trackingHealth: {
+        requirements: [
+          {
+            kind: 'documentation',
+            state: reason ? 'missing' : 'not-required',
+            ...(reason ? { reason } : {}),
+          },
+        ],
+      },
+    },
+    error: null,
+  } as never
+}
+const checkState = {
+  depth: 'standard',
+  gate: 'off',
+  profile: null,
+  repoWrites: false,
+  covered: [],
+  missing: [],
+  templates: {},
+  owners: [],
+  requirements: [],
+  rejected: [],
+  decisions: [],
+  staleFromDecisions: [],
+}
+it('ends docs_check with the Documentation requirement line when the Run has one, and with nothing when the module is off', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'file.ts'), 'hello')
+  vi.stubEnv('INIT_CWD', dir)
+  const { client } = createClient()
+  const { server, tools } = registry()
+  vi.spyOn(client.docs, 'checkUnits').mockResolvedValue({
+    data: { ...checkState, profile: { containers: [] } } as never,
+    error: null,
+  })
+  const context = vi
+    .spyOn(client.delivery.runs, 'context')
+    .mockResolvedValueOnce(runContext(requirementLine))
+    .mockResolvedValueOnce(runContext(undefined))
+  registerDocsUnitTools(server, client, config)
+  const handler = tools.get('docs_check')!.handler as (
+    args: unknown
+  ) => Promise<{ content: { text: string }[] }>
+  const open = await handler({
+    project: 'prj_1',
+    paths: ['file.ts'],
+    run: 'run_1',
+  })
+  expect(context).toHaveBeenCalledWith(config.organizationId, 'run_1')
+  expect(open.content[0].text.endsWith(`\n${requirementLine}`)).toBe(true)
+  const off = await handler({
+    project: 'prj_1',
+    paths: ['file.ts'],
+    run: 'run_1',
+  })
+  expect(off.content[0].text).not.toContain('Docs:')
+})
+it('records the Execution on docs_write and ends with the requirement line', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'thing.ts'), 'worker checkout')
+  vi.stubEnv('INIT_CWD', dir)
+  vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_1')
+  vi.stubEnv('PROJECTS_RUN_ID', 'run_1')
+  const { client } = createClient()
+  const { server, tools } = registry()
+  const write = vi.spyOn(client.docs, 'writeUnits').mockResolvedValue({
+    data: { published: [], errors: [], replayed: false },
+    error: null,
+  })
+  vi.spyOn(client.delivery.runs, 'context').mockResolvedValue(
+    runContext(requirementLine)
+  )
+  registerDocsUnitTools(server, client, config)
+  const result = await tools.get('docs_write')!.handler({
+    project: 'prj_1',
+    units: [
+      {
+        unitKey: 'module:./thing',
+        kind: 'module',
+        title: 'Thing',
+        summary: 'A thing',
+        fields: {},
+        sections: [{ heading: 'Purpose', markdown: 'Does a thing.' }],
+        sources: [{ path: 'thing.ts' }],
+        confidence: 'observed',
+      },
+    ],
+  })
+  expect(write.mock.calls[0]?.[2].executionId).toBe('agex_1')
+  expect(result.content[0].text.endsWith(`\n${requirementLine}`)).toBe(true)
 })

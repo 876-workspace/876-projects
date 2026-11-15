@@ -45,6 +45,14 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         requires: { module: 'projects', permission: 'projects.view' },
       },
       {
+        key: 'docs',
+        title: 'Docs',
+        href: '/docs',
+        icon: 'forms',
+        colorClassName: 'text-teal-500 dark:text-teal-400',
+        requires: { module: 'documentation', permission: 'projects.view' },
+      },
+      {
         key: 'initiatives',
         title: 'Initiatives',
         href: '/initiatives',

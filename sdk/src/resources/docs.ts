@@ -22,8 +22,15 @@ import {
 import {
   docsPublishInputSchema,
   docsWhySchema,
+  docsChangesSchema,
+  docsUndecidedSchema,
+  docsProposedDecisionSchema,
+  docsGapsResponseSchema,
   type DocsPublishInput,
 } from '../types/docs-progressive.js'
+
+import type { DocsSetKey } from '../docs-templates.js'
+import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -43,6 +50,7 @@ import {
   docsSearchResultListSchema,
   type DocsMergeInput,
   type DocsProjectConfigInput,
+  type DocsPageReadOptions,
 } from '../types/docs.js'
 
 function root(organizationId: string, projectId: string) {
@@ -51,6 +59,103 @@ function root(organizationId: string, projectId: string) {
 
 export function createDocsResource(runtime: Runtime) {
   return {
+    gaps(
+      organizationId: string,
+      projectRef: string,
+      query: { entity?: string; limit?: number; startingAfter?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.entity !== undefined) params.set('entity', query.entity)
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      if (query.startingAfter !== undefined)
+        params.set('startingAfter', query.startingAfter)
+      const suffix = params.size ? `?${params}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectRef)}/gaps${suffix}`,
+          signal: options.signal,
+        },
+        docsGapsResponseSchema
+      )
+    },
+    approve(
+      organizationId: string,
+      projectId: string,
+      pageRef: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}/approve`,
+          signal: options.signal,
+        },
+        docsPageDetailSchema
+      )
+    },
+    changes(
+      organizationId: string,
+      projectRef: string,
+      query: { entity?: string; limit?: number; startingAfter?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.entity !== undefined) params.set('entity', query.entity)
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      if (query.startingAfter !== undefined)
+        params.set('startingAfter', query.startingAfter)
+      const suffix = params.size ? `?${params}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectRef)}/changes${suffix}`,
+          signal: options.signal,
+        },
+        docsChangesSchema
+      )
+    },
+    undecided(
+      organizationId: string,
+      projectRef: string,
+      query: { limit?: number; startingAfter?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const params = new URLSearchParams()
+      if (query.limit !== undefined) params.set('limit', String(query.limit))
+      if (query.startingAfter !== undefined)
+        params.set('startingAfter', query.startingAfter)
+      const suffix = params.size ? `?${params}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectRef)}/undecided${suffix}`,
+          signal: options.signal,
+        },
+        docsUndecidedSchema
+      )
+    },
+    proposeDecision(
+      organizationId: string,
+      projectRef: string,
+      itemId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectRef)}/undecided/${encodeURIComponent(itemId)}/propose`,
+          signal: options.signal,
+        },
+        docsProposedDecisionSchema
+      )
+    },
     why(
       organizationId: string,
       projectRef: string,
@@ -235,6 +340,41 @@ export function createDocsResource(runtime: Runtime) {
         docsCoverageSchema
       )
     },
+    catalog(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/catalog`,
+          signal: options.signal,
+        },
+        docsCatalogSchema
+      )
+    },
+    setMenu(
+      organizationId: string,
+      projectId: string,
+      setKey: DocsSetKey,
+      query: { product?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      const suffix = query.product
+        ? `?${new URLSearchParams({ product: query.product })}`
+        : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId, projectId)}/catalog/sets/${encodeURIComponent(setKey)}${suffix}`,
+          signal: options.signal,
+        },
+        docsSetMenuSchema
+      )
+    },
     pages(
       organizationId: string,
       projectId: string,
@@ -254,9 +394,11 @@ export function createDocsResource(runtime: Runtime) {
       organizationId: string,
       projectId: string,
       key: string,
-      options: RequestOptions = {}
+      options: RequestOptions & DocsPageReadOptions = {}
     ) {
       const params = new URLSearchParams({ key })
+      if (options.includePending !== undefined)
+        params.set('includePending', String(options.includePending))
       return request(
         runtime,
         {
@@ -271,13 +413,17 @@ export function createDocsResource(runtime: Runtime) {
       organizationId: string,
       projectId: string,
       pageRef: string,
-      options: RequestOptions = {}
+      options: RequestOptions & DocsPageReadOptions = {}
     ) {
+      const query =
+        options.includePending === undefined
+          ? ''
+          : `?includePending=${options.includePending}`
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}`,
+          path: `${root(organizationId, projectId)}/pages/${encodeURIComponent(pageRef)}${query}`,
           signal: options.signal,
         },
         docsPageDetailSchema

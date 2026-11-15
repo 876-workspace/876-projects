@@ -9,8 +9,10 @@ import {
   type DocsRule,
 } from './docs-rules.js'
 import {
+  docsDepthRank,
   docsUnitKey,
   type DocsContainerProfile,
+  type DocsDepth,
   type DocsProjectProfile,
   type DocsUnitKind,
 } from './docs-templates.js'
@@ -30,13 +32,29 @@ export interface DocsRequirement {
   entityKey: string | null
 }
 
+export interface DocsExistingPage {
+  unitKey?: string | null
+  unitKind?: string | null
+  kind?: string | null
+  unitStatus?: string | null
+  status?: string | null
+  container?: string | null
+}
+
 export interface ResolveDocsRequirementsInput {
   paths: readonly string[]
+  depth?: DocsDepth
   profile?: Pick<DocsProjectProfile, 'containers'> | null
   /** Software-map owner entity key per path. */
   owners?: Readonly<Record<string, string | null | undefined>>
   /** Container paths that already have an overview page. When omitted, no overview requirement is raised. */
   documentedContainers?: readonly string[]
+  /** Container paths that have at least one sdk-resource page. */
+  sdkResourceContainers?: readonly string[]
+  /** Container paths that already have a quickstart page. */
+  quickstartContainers?: readonly string[]
+  /** Existing pages used to check container state rules such as packageQuickstart. */
+  pages?: readonly DocsExistingPage[]
   /** The Run delivers a feature Issue. */
   featureIssue?: boolean
 }
@@ -96,13 +114,41 @@ function defaultName(rule: DocsRule, path: string, container: string): string {
     if (migration) return migration[1].replace(/^\d+_/, '') || migration[1]
     return stem(file)
   }
+  if (rule.id === 'ui-surface') {
+    const name = stem(file)
+    return /^(?:page|index)$/.test(name) && parent ? parent : name || 'root'
+  }
   return stem(file)
+}
+
+function pageMatchesContainerKind(
+  page: DocsExistingPage,
+  containerPath: string,
+  kind: DocsUnitKind
+): boolean {
+  const status = page.unitStatus ?? page.status
+  if (status === 'stub') return false
+  const pageKind = page.unitKind ?? page.kind
+  if (pageKind && pageKind !== kind) return false
+  if (page.container) {
+    return (
+      (page.container.replace(/\/$/, '') || '.') === containerPath &&
+      (pageKind === kind || Boolean(page.unitKey?.startsWith(`${kind}:`)))
+    )
+  }
+  if (page.unitKey) {
+    return page.unitKey.startsWith(`${kind}:${containerPath}/`)
+  }
+  return pageKind === kind && containerPath === '.'
 }
 
 function ruleFor(
   path: string,
-  containerType: string | undefined
+  containerType: string | undefined,
+  depth: DocsDepth
 ): DocsRule | null {
+  const rank = docsDepthRank(depth)
+  let skippedHigherDepth = false
   for (const rule of DOCS_RULES) {
     if (
       rule.containerTypes &&
@@ -110,7 +156,13 @@ function ruleFor(
         !(rule.containerTypes as readonly string[]).includes(containerType))
     )
       continue
-    if (!rule.paths || rule.paths.some((p) => p.test(path))) return rule
+    if (rule.paths && !rule.paths.some((p) => p.test(path))) continue
+    if (docsDepthRank(rule.minDepth) > rank) {
+      skippedHigherDepth = true
+      continue
+    }
+    if (!rule.paths && skippedHigherDepth) continue
+    return rule
   }
   return null
 }
@@ -118,6 +170,8 @@ function ruleFor(
 export function resolveDocsRequirements(
   input: ResolveDocsRequirementsInput
 ): DocsRequirement[] {
+  const depth: DocsDepth = input.depth ?? 'standard'
+  const rank = docsDepthRank(depth)
   const out = new Map<string, DocsRequirement>()
   const touched = new Map<string, Set<string>>()
   const add = (req: Omit<DocsRequirement, 'id' | 'paths'>, path?: string) => {
@@ -145,7 +199,7 @@ export function resolveDocsRequirements(
       entry.paths.push(path)
       owned.set(entityKey, entry)
     }
-    const rule = ruleFor(path, container?.type)
+    const rule = ruleFor(path, container?.type, depth)
     if (!rule) continue
     const name = entityKey ?? defaultName(rule, path, containerPath)
     add(
@@ -162,7 +216,10 @@ export function resolveDocsRequirements(
       path
     )
   }
-  if (input.documentedContainers) {
+  if (
+    input.documentedContainers &&
+    docsDepthRank(DOCS_STATE_RULES.containerOverview.minDepth) <= rank
+  ) {
     const documented = new Set(input.documentedContainers)
     const rule = DOCS_STATE_RULES.containerOverview
     for (const [containerPath, paths] of touched) {
@@ -185,7 +242,10 @@ export function resolveDocsRequirements(
       )
     }
   }
-  if (input.featureIssue) {
+  if (
+    input.featureIssue &&
+    docsDepthRank(DOCS_STATE_RULES.featureIssue.minDepth) <= rank
+  ) {
     const rule = DOCS_STATE_RULES.featureIssue
     const groups: {
       container: string
@@ -221,6 +281,59 @@ export function resolveDocsRequirements(
         entityKey: g.entity,
       }
       for (const p of g.paths) add(base, p)
+    }
+  }
+  if (docsDepthRank(DOCS_STATE_RULES.packageQuickstart.minDepth) <= rank) {
+    const rule = DOCS_STATE_RULES.packageQuickstart
+    const candidateContainers =
+      touched.size > 0
+        ? [...touched.entries()].flatMap(([containerPath, paths]) => {
+            const container = input.profile?.containers.find(
+              (c) => (c.path.replace(/\/$/, '') || '.') === containerPath
+            )
+            return container?.type === 'library-sdk'
+              ? [{ container, containerPath, firstPath: [...paths][0] }]
+              : []
+          })
+        : (input.profile?.containers ?? [])
+            .filter((c) => c.type === 'library-sdk')
+            .map((container) => ({
+              container,
+              containerPath: container.path.replace(/\/$/, '') || '.',
+              firstPath: undefined,
+            }))
+    for (const { container, containerPath, firstPath } of candidateContainers) {
+      const hasSdkResource =
+        Boolean(input.sdkResourceContainers?.includes(containerPath)) ||
+        Boolean(
+          input.pages?.some((p) =>
+            pageMatchesContainerKind(p, containerPath, 'sdk-resource')
+          )
+        )
+      const hasQuickstart =
+        Boolean(input.quickstartContainers?.includes(containerPath)) ||
+        Boolean(
+          input.pages?.some((p) =>
+            pageMatchesContainerKind(p, containerPath, 'quickstart')
+          )
+        )
+      if (!hasSdkResource || hasQuickstart) continue
+      const name =
+        container.name ||
+        (containerPath === '.' ? 'root' : baseName(containerPath))
+      add(
+        {
+          rule: rule.id,
+          tier: rule.tier,
+          kind: rule.kind,
+          label: rule.label,
+          requires: rule.requires,
+          container: containerPath,
+          suggestedUnitKey: docsUnitKey(rule.kind, containerPath, name),
+          entityKey: null,
+        },
+        firstPath
+      )
     }
   }
   return [...out.values()]

@@ -5,6 +5,10 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../../projects/index.js', () => ({
   resolveProject: vi.fn(async () => ({ id: 'p' })),
 }))
+vi.mock('../../preferences/index.js', () => ({
+  resolveForProject: vi.fn(async () => []),
+}))
+import * as preferences from '../../preferences/index.js'
 vi.mock('../docs.requirements.repository.js', () => ({
   ownersForPaths: vi.fn(async () => []),
   resolutionsForRun: vi.fn(async () => new Map()),
@@ -42,6 +46,33 @@ import {
 } from '../docs.units.js'
 
 beforeEach(() => vi.clearAllMocks())
+it('requires action on a page whose source was removed', async () => {
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: null,
+    repoWrites: false,
+    pages: [
+      {
+        unitKey: 'module:./thing',
+        unitKind: 'module',
+        title: 'Thing',
+        unitStatus: 'verified',
+        sourceAnchors: [{ path: 'src/thing.ts' }],
+      },
+    ],
+  })
+  const result = await checkUnits('o', 'p', {
+    paths: [{ path: 'src/thing.ts', status: 'deleted' }],
+  })
+  expect(result.data?.requirements).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        suggestedUnitKey: 'module:./thing',
+        status: 'open',
+        reason: 'source-removed',
+      }),
+    ])
+  )
+})
 it('returns anchor coverage without bodies, detects stale hashes and templates only open kinds (a stale anchor reopens the module requirement)', async () => {
   vi.mocked(repository.checkState).mockResolvedValue({
     profile: null,
@@ -129,6 +160,19 @@ it('marks a requirement satisfied by a page with its unit key', async () => {
         title: 'Late fees',
         unitStatus: 'draft',
         sourceAnchors: [],
+        fields: {
+          purpose: 'Calculates late fees on overdue invoices.',
+          rule: 'Charge 2% after 30 days overdue.',
+          status: 'specified',
+          triggers: ['invoice overdue'],
+          inputs: [{ name: 'amount', type: 'number', source: 'invoice' }],
+          outcome: 'Appends a late fee line item.',
+          formula: 'amount * 0.02',
+          examples: [{ inputs: '100', outcome: '2', why: '2% of 100' }],
+          edgeCases: [{ case: 'zero balance', outcome: '0' }],
+          enforcedAt: ['apps/billing-api/src/services/late-fees.ts#apply'],
+          openQuestions: ['None'],
+        },
       },
     ],
   })
@@ -356,3 +400,173 @@ it('recovers gracefully with empty arrays when decision lookup fails', async () 
   expect(result.data?.decisions).toEqual([])
   expect(result.data?.staleFromDecisions).toEqual([])
 })
+
+it('returns depth basic and no path requirement when project docs.depth is basic, and templates by depth', async () => {
+  vi.mocked(preferences.resolveForProject).mockResolvedValueOnce([
+    {
+      key: 'docs.depth',
+      value: 'basic',
+      default: 'standard',
+      effectiveScopeType: 'project',
+      effectiveScopeId: 'p',
+      locked: false,
+      lockedBy: null,
+      revision: 1,
+      agentLabel: 'docs depth',
+      display: 'basic',
+    },
+  ] as never)
+  vi.mocked(repository.checkState).mockResolvedValue({
+    profile: {
+      ...profile,
+      containers: [
+        {
+          path: '.',
+          name: 'web',
+          type: 'web-app',
+          prototype: false,
+          signals: [],
+        },
+      ],
+    },
+    repoWrites: false,
+    pages: [
+      {
+        unitKey: 'overview:./web',
+        unitKind: 'overview',
+        title: 'Web',
+        unitStatus: 'draft',
+        sourceAnchors: [],
+      },
+    ],
+  })
+
+  const result = await checkUnits('o', 'p', {
+    paths: [
+      { path: 'src/app/invoices/page.tsx' },
+      { path: 'src/server/routes/invoices.ts' },
+      { path: 'src/lib/late-fees.ts' },
+    ],
+  })
+
+  expect(result.error).toBeNull()
+  expect(result.data?.depth).toBe('basic')
+  expect(result.data?.requirements).toEqual([])
+
+  // When a feature-issue requirement is open at basic depth, its compact template uses basic depth
+  vi.mocked(preferences.resolveForProject).mockResolvedValueOnce([
+    {
+      key: 'docs.depth',
+      value: 'basic',
+      default: 'standard',
+      effectiveScopeType: 'project',
+      effectiveScopeId: 'p',
+      locked: false,
+      lockedBy: null,
+      revision: 1,
+      agentLabel: 'docs depth',
+      display: 'basic',
+    },
+  ] as never)
+  vi.mocked(requirementsRepository.runIsFeature).mockResolvedValueOnce(true)
+  const featureRes = await checkUnits('o', 'p', {
+    runId: 'run_feat',
+    paths: [{ path: 'src/lib/late-fees.ts' }],
+  })
+  expect(featureRes.data?.depth).toBe('basic')
+  expect(featureRes.data?.requirements.map((r) => r.rule)).toEqual([
+    'feature-issue',
+  ])
+  expect(featureRes.data?.templates.feature).not.toContain('preconditions')
+  expect(featureRes.data?.templates.feature).toContain('purpose')
+})
+
+it('evaluates feature required fields across basic, standard, and extensive depths', async () => {
+  const { evaluateRequirements } = await import('../docs.requirements.js')
+  const featureReq = {
+    id: 'feature-issue:feature:apps/billing-api/late-fees',
+    rule: 'feature-issue',
+    tier: 'behaviour' as const,
+    kind: 'feature' as const,
+    label: 'Feature delivered',
+    requires: 'Publish or update the feature page.',
+    paths: ['apps/billing-api/src/services/late-fees.ts'],
+    suggestedUnitKey: 'feature:apps/billing-api/late-fees',
+    entityKey: 'late-fees',
+    container: 'apps/billing-api',
+  }
+
+  // Without behaviour: open with state incomplete at every depth
+  const withoutBehaviour = {
+    unitKey: 'feature:apps/billing-api/late-fees',
+    unitKind: 'feature',
+    unitStatus: 'draft',
+    anchoredPaths: new Set(['apps/billing-api/src/services/late-fees.ts']),
+    fields: {
+      purpose: 'Late fee calculation',
+      actors: ['billing'],
+      entryPoints: ['POST /invoices/late-fees'],
+    },
+  }
+  for (const depth of ['basic', 'standard', 'extensive'] as const) {
+    const [evaluated] = evaluateRequirements(
+      [featureReq],
+      [withoutBehaviour],
+      () => true,
+      depth
+    )
+    expect(evaluated).toMatchObject({
+      status: 'open',
+      state: 'incomplete',
+    })
+    expect(evaluated.missingFields).toContain('behaviour')
+  }
+
+  // With basic + standard fields, without checkItWorks: satisfied at standard, incomplete at extensive
+  const withStandardFields = {
+    ...withoutBehaviour,
+    fields: {
+      purpose: 'Late fee calculation',
+      actors: ['billing'],
+      entryPoints: ['POST /invoices/late-fees'],
+      preconditions: ['Invoice is past due'],
+      behaviour: ['Computes 2% fee', 'Adds line item'],
+      options: [
+        {
+          name: 'gracePeriod',
+          values: 'days',
+          default: '30',
+          effect: 'Delays fee',
+        },
+      ],
+      businessRules: ['business-rule:apps/billing-api/late-fees'],
+      permissions: ['billing.manage'],
+      effects: ['Creates invoice line item'],
+      failures: [{ when: 'Invoice locked', whatHappens: '409' }],
+      dependsOn: ['database'],
+      limits: ['Applies once per billing cycle'],
+    },
+  }
+  const [atStandard] = evaluateRequirements(
+    [featureReq],
+    [withStandardFields],
+    () => true,
+    'standard'
+  )
+  expect(atStandard).toMatchObject({
+    status: 'satisfied',
+  })
+
+  const [atExtensive] = evaluateRequirements(
+    [featureReq],
+    [withStandardFields],
+    () => true,
+    'extensive'
+  )
+  expect(atExtensive).toMatchObject({
+    status: 'open',
+    state: 'incomplete',
+    missingFields: ['variants', 'related', 'checkItWorks', 'examples'],
+  })
+})
+

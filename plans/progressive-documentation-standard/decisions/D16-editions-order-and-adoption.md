@@ -28,3 +28,7 @@ The enhancements are a product capability for every organization. 876 is the fir
 ## Rejected
 
 - Merging this plan into the definitions plan: that plan has its own outcome (terms and planning records) and is already tracked; this one is a larger, later delivery with its own acceptance.
+
+## Amendments
+
+- 2026-11-14: order and first areas changed by [D33](D33-visible-fixes-first-proj-first.md). Wave 0 (Phases 14–17) runs first; adoption is split into 11a (PROJ, after Phases 1–4) and 11b (CLOUD, INV, CONS, with the old preconditions). The first areas the owner reads are PROJ's. Everything added on 2026-11-14 (D27–D33) is also shared between editions. Where each page is written is decided by [D30](D30-a-page-lives-where-its-code-lives.md): Cloud pages from the 876 monorepo into `CLOUD`, Community pages from this repository into `PROJ`.

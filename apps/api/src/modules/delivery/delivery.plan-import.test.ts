@@ -138,6 +138,15 @@ const failure = (code: string) => ({
 })
 
 describe('delivery.plan-import', () => {
+  it('reports tenant-not-found when the organization has no tenant', async () => {
+    mocks.resolveTenant.mockResolvedValue(null)
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: minimalFiles,
+    })
+    expect(result.error?.code).toBe('projects/tenant-not-found')
+  })
+
   const orgId = 'org_test'
   const projectId = 'prj_test'
   const tenantId = 'ten_test'
@@ -158,10 +167,8 @@ describe('delivery.plan-import', () => {
       Object.assign(existing!, data)
       return existing
     })
-    mocks.resolveTenant.mockResolvedValue({
-      tenant: { id: tenantId },
-      error: null,
-    })
+    // The real tenants.resolveTenant returns the tenant row, or null.
+    mocks.resolveTenant.mockResolvedValue({ id: tenantId })
     mocks.repositoryRetrieveProjectInTenant.mockResolvedValue({ id: projectId })
     mocks.issuesCreate.mockResolvedValue(ok({ id: 'iss_1' }))
     mocks.deliveryCreateRun.mockResolvedValue(ok({ run: { id: 'run_1' } }))

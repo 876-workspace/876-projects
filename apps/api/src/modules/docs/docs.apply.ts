@@ -3,6 +3,7 @@ import type {
   DocsApplyPatchInput,
   DocsApplyPatchResult,
 } from '@876/projects/contracts'
+import { isReservedDocsPageKey } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -171,6 +172,11 @@ export async function applyPatch(
         ),
       }
     }
+    if (isReservedDocsPageKey(spec.key))
+      return {
+        data: null,
+        error: getError('projects/docs-page-key-reserved'),
+      }
     const duplicate = await applyRepository.findPageByKey(
       tenant.id,
       project.id,
@@ -259,6 +265,7 @@ export async function applyPatch(
     structureVersion = resolved.page.structureVersion
   }
 
+  const isUnitPatch = input.sections.some((section) => section.key === 'fields')
   const lint = lintPatchSections(
     input.sections
       .filter((section) => !section.remove)
@@ -268,12 +275,15 @@ export async function applyPatch(
         bodyMarkdown: section.bodyMarkdown,
       }))
   )
-  if (lint.errors.length > 0)
+  const blockingLintErrors = isUnitPatch
+    ? lint.errors.filter((finding) => finding.code !== 'empty-section')
+    : lint.errors
+  if (blockingLintErrors.length > 0)
     return {
       data: null,
       error: invalidRequest(
         'sections',
-        lint.errors
+        blockingLintErrors
           .map((finding) => `Section '${finding.key}': ${finding.message}`)
           .join(' ')
       ),
@@ -313,17 +323,6 @@ export async function applyPatch(
       }
     pageId = created.id
     pageKey = created.key
-    // A fresh page moves its entity from stub to outline; first
-    // publication advances it to documented (docs.merge).
-    if (spec.entityId)
-      await software.setEntityDocDepth(
-        tenant.id,
-        project.id,
-        spec.entityId,
-        'outline',
-        created.id,
-        transaction
-      )
   }
 
   const current = await revisions.getPageSections(

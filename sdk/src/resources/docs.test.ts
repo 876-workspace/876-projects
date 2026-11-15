@@ -12,10 +12,98 @@ import {
   docsReviewDraftSchema,
   docsSearchResultListSchema,
 } from '../types/docs.js'
+import { docsCatalogSchema, docsSetMenuSchema } from '../types/docs-catalog.js'
 import { createDocsResource } from './docs.js'
-import { docsWhySchema } from '../types/docs-progressive.js'
+import {
+  docsGapsResponseSchema,
+  docsWhySchema,
+} from '../types/docs-progressive.js'
 
 describe('docs resource', () => {
+  it('reads gaps with encoded references, pagination and the request signal', async () => {
+    const signal = new AbortController().signal
+    await resource.gaps(
+      'org/1',
+      'project/key',
+      {
+        entity: 'entity?name',
+        limit: 3,
+        startingAfter: 'cursor+/=',
+      },
+      { signal }
+    )
+    expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/gaps?entity=entity%3Fname&limit=3&startingAfter=cursor%2B%2F%3D',
+        signal,
+      },
+      docsGapsResponseSchema
+    )
+  })
+  it('reads gaps for a whole project without a query string', async () => {
+    await resource.gaps('org', 'project')
+    expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org/projects/project/docs/gaps',
+        signal: undefined,
+      },
+      docsGapsResponseSchema
+    )
+  })
+  it.each([true, false, undefined])(
+    'passes the pending option %s on page reads',
+    async (includePending) => {
+      const signal = new AbortController().signal
+      await resource.page('org/1', 'project/key', 'page/key', {
+        includePending,
+        signal,
+      })
+      const query =
+        includePending === undefined ? '' : `?includePending=${includePending}`
+      expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        {
+          method: 'GET',
+          path: `/v1/organizations/org%2F1/projects/project%2Fkey/docs/pages/page%2Fkey${query}`,
+          signal,
+        },
+        docsPageDetailSchema
+      )
+    }
+  )
+  it('opts in to pending content on reads by key', async () => {
+    const signal = new AbortController().signal
+    await resource.pageByKey('org', 'project', 'page/key', {
+      includePending: true,
+      signal,
+    })
+    expect(requestMock).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org/projects/project/docs/pages/by-key?key=page%2Fkey&includePending=true',
+        signal,
+      },
+      docsPageDetailSchema
+    )
+  })
+  it('approves an encoded page reference and forwards the request signal', async () => {
+    const signal = new AbortController().signal
+    await resource.approve('org/1', 'project/key', 'page/key', { signal })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/pages/page%2Fkey/approve',
+        signal,
+      },
+      docsPageDetailSchema
+    )
+  })
   it('reads why with encoded project and entity references', async () => {
     await resource.why('org/1', 'project/name', 'entity?name')
     expect(requestMock).toHaveBeenCalledWith(
@@ -201,6 +289,53 @@ describe('documentation unit resource', () => {
         body,
       }),
       expect.anything()
+    )
+  })
+})
+
+describe('docs catalog resource', () => {
+  const resource = createDocsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+  it('reads the catalog of a Project', async () => {
+    const signal = new AbortController().signal
+    await resource.catalog('org/1', 'prj_1', { signal })
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org%2F1/projects/prj_1/docs/catalog',
+        signal,
+      },
+      docsCatalogSchema
+    )
+  })
+  it('reads the menu of a doc set with and without a product', async () => {
+    await resource.setMenu('org_1', 'prj_1', 'api-reference', {
+      product: 'projects-api',
+    })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/catalog/sets/api-reference?product=projects-api',
+        signal: undefined,
+      },
+      docsSetMenuSchema
+    )
+    await resource.setMenu('org_1', 'prj_1', 'guides')
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: '/v1/organizations/org_1/projects/prj_1/docs/catalog/sets/guides',
+        signal: undefined,
+      },
+      docsSetMenuSchema
     )
   })
 })

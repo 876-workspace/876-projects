@@ -1,9 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import { checkUnits, writeUnits } from '../docs.units.js'
 import type { DocsWriteUnitsInput } from '@876/projects/contracts'
+import * as preferences from '../../preferences/index.js'
+import { retrieveDetail, search } from '../docs.reads.js'
+import { approvePending } from '../docs.approval.repository.js'
+import { getProjectDocsReadiness } from '../../projects/project-docs.service.js'
+import { getProjectProgress } from '../../projects/project-progress.service.js'
+import { listDraftsForRun } from '../docs.merge.repository.js'
 
 describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
   'documentation units persistence',
@@ -11,6 +25,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
     let tenantId: string, projectId: string, organizationId: string
     const now = BigInt(Math.floor(Date.now() / 1000))
     beforeEach(async () => {
+      vi.spyOn(preferences, 'resolveForProject').mockResolvedValue([])
       tenantId = generateId('tenant')
       projectId = generateId('project')
       organizationId = `units-${randomUUID()}`
@@ -30,6 +45,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
     })
     afterEach(async () => {
+      vi.restoreAllMocks()
       await prisma.tenant.delete({ where: { id: tenantId } })
     })
     afterAll(disconnectDb)
@@ -48,6 +64,165 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       sources: [{ path: 'apps/api/routes/users.ts', hash: '1234567890abcdef' }],
       confidence: 'observed' as const,
     }
+    it('publishes two draft units immediately and counts both current by default', async () => {
+      const result = await writeUnits(organizationId, projectId, {
+        batchId: 'default-approval',
+        units: [unit, { ...unit, unitKey: 'endpoint:apps/api/teams' }],
+      })
+      expect(result.error).toBeNull()
+      const ids = result.data!.published.map((entry) => entry.pageId)
+      const pages = await prisma.docsPage.findMany({
+        where: { id: { in: ids } },
+      })
+      expect(pages).toHaveLength(2)
+      expect(
+        pages.every(
+          (page) =>
+            page.unitStatus === 'draft' && page.publishedRevisionId !== null
+        )
+      ).toBe(true)
+      const readiness = (await getProjectDocsReadiness(tenantId, projectId))
+        .data!
+      expect(readiness.approvalEnabled).toBe(false)
+      expect(readiness.counts.current).toBe(2)
+      expect(
+        readiness.rows
+          .filter((row) => ids.includes(row.id))
+          .every(
+            (row) =>
+              row.readiness === 'current' && row.readinessLabel === 'Up to date'
+          )
+      ).toBe(true)
+      expect(
+        (await getProjectProgress(tenantId, projectId))?.documentation.current
+      ).toBe(2)
+    })
+    it('keeps readers and search on published content until approval, replacing pending revisions', async () => {
+      const first = await writeUnits(organizationId, projectId, {
+        batchId: 'published-first',
+        units: [unit],
+      })
+      const pageId = first.data!.published[0]!.pageId
+      const old = await prisma.docsPage.findUniqueOrThrow({
+        where: { id: pageId },
+      })
+      vi.mocked(preferences.resolveForProject).mockResolvedValue([
+        {
+          key: 'docs.approval',
+          value: 'on',
+          source: 'project',
+          sourceScopeId: projectId,
+          lockedBy: null,
+          revision: 1,
+          enforced: true,
+        },
+      ])
+      const update = {
+        ...unit,
+        sections: [
+          {
+            heading: 'Request',
+            markdown: 'ApprovalSecretBody describes the updated interface.',
+          },
+        ],
+      }
+      const pending = await writeUnits(organizationId, projectId, {
+        batchId: 'pending',
+        units: [update, { ...unit, unitKey: 'endpoint:apps/api/teams' }],
+      })
+      expect(
+        pending.data?.published.every(
+          (entry) => entry.status === 'awaiting-approval'
+        )
+      ).toBe(true)
+      const newPageId = pending.data!.published[1]!.pageId
+      expect(
+        (await prisma.docsPage.findUniqueOrThrow({ where: { id: newPageId } }))
+          .publishedRevisionId
+      ).toBeNull()
+      expect(
+        (await retrieveDetail(organizationId, projectId, newPageId)).error?.code
+      ).toBe('projects/docs-page-not-found')
+      const detail = (await retrieveDetail(organizationId, projectId, pageId))
+        .data!
+      expect(detail.page.publishedRevisionId).toBe(old.publishedRevisionId)
+      expect(detail.approval).toMatchObject({
+        awaiting: true,
+        approvedBy: null,
+      })
+      expect(
+        detail.sections.some((section) =>
+          section.bodyMarkdown?.includes('ApprovalSecretBody')
+        )
+      ).toBe(false)
+      expect(
+        (await search(organizationId, projectId, 'ApprovalSecretBody')).data
+          ?.items
+      ).toEqual([])
+      expect(
+        (await getProjectDocsReadiness(tenantId, projectId)).data
+      ).toMatchObject({
+        approvalEnabled: true,
+        counts: { 'awaiting-approval': 2 },
+      })
+      const check = await checkUnits(organizationId, projectId, {
+        paths: [{ path: unit.sources[0]!.path, hash: unit.sources[0]!.hash }],
+      })
+      expect(check.error).toBeNull()
+      const requirements = check.data!.requirements.filter(
+        (requirement) => requirement.kind === 'endpoint'
+      )
+      expect(requirements.length).toBeGreaterThan(0)
+      expect(
+        requirements.every((requirement) => requirement.status === 'satisfied')
+      ).toBe(true)
+      await writeUnits(organizationId, projectId, {
+        batchId: 'replace-pending',
+        units: [update],
+      })
+      const drafts = await prisma.docsRevision.findMany({
+        where: { pageId, awaitingApproval: true },
+      })
+      expect(drafts).toHaveLength(1)
+      expect(drafts[0]).toMatchObject({ state: 'draft', runId: null })
+      // Even an incorrectly Run-associated approval revision is excluded.
+      const runId = generateId('run')
+      await prisma.docsRevision.update({
+        where: { id: drafts[0]!.id },
+        data: { runId },
+      })
+      expect(await listDraftsForRun(tenantId, projectId, runId)).toEqual([])
+      expect(
+        await approvePending(
+          tenantId,
+          projectId,
+          pageId,
+          { membershipId: 'membership-person', userId: 'person' },
+          now
+        )
+      ).toBe('approved')
+      expect(
+        await prisma.docsRevision.findUnique({ where: { id: drafts[0]!.id } })
+      ).toMatchObject({
+        state: 'published',
+        awaitingApproval: false,
+        publishedByMembershipId: 'membership-person',
+      })
+      expect(
+        (
+          await search(organizationId, projectId, 'ApprovalSecretBody')
+        ).data?.items.some((item) => item.pageId === pageId)
+      ).toBe(true)
+      expect(
+        await approvePending(
+          tenantId,
+          projectId,
+          pageId,
+          { membershipId: 'membership-person', userId: 'person' },
+          now
+        )
+      ).toBe('not-pending')
+    })
     it('reports an unowned config and publishes another unit in the same batch', async () => {
       const result = await writeUnits(organizationId, projectId, {
         batchId: 'partial-ownership',
