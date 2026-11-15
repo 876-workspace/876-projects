@@ -158,7 +158,7 @@ describe('fleet status', () => {
   it('formats T3 environment, linked environments, and T3 thread refs when present', () => {
     const text = formatFleet(
       {
-        object: 'fleet.status',
+        object: 'fleet',
         machines: [
           {
             object: 'machine',
@@ -216,7 +216,7 @@ describe('fleet status', () => {
 
     const detailed = formatFleet(
       {
-        object: 'fleet.status',
+        object: 'fleet',
         machines: [
           {
             object: 'machine',

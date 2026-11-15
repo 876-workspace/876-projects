@@ -131,6 +131,9 @@ describe('createDaemonApi deliver', () => {
       get: vi.fn(),
       post: postMock,
     })
+    if (!api.machineHeartbeat) {
+      throw new Error('Expected createDaemonApi to define machineHeartbeat')
+    }
     const res = await api.machineHeartbeat('mach_1', 'cred_1', {
       sampledAt: 1000,
     })

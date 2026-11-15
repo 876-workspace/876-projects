@@ -4,9 +4,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DaemonApi } from './api.js'
 import { Engine } from './engine.js'
+import type { T3ProbeResult } from './runtimes/t3-probe.js'
 import { emptyState } from './state.js'
 
-const { facts, sample, collect } = vi.hoisted(() => ({
+const { facts, sample, collect, mockProbeT3 } = vi.hoisted(() => ({
   facts: {
     os: 'linux',
     arch: 'x64',
@@ -35,6 +36,7 @@ const { facts, sample, collect } = vi.hoisted(() => ({
     queuedCount: 0,
   },
   collect: vi.fn(),
+  mockProbeT3: vi.fn(),
 }))
 vi.mock('./machine.js', () => ({
   machineConfig: async () => ({
@@ -52,6 +54,13 @@ vi.mock('./machine.js', () => ({
     collect = collect
   },
 }))
+vi.mock('./runtimes/t3-probe.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./runtimes/t3-probe.js')>()
+  return {
+    ...actual,
+    probeT3: mockProbeT3,
+  }
+})
 import { MachineMonitor } from './machine-monitor.js'
 
 const dirs: string[] = []
@@ -63,6 +72,11 @@ beforeEach(() => {
     tools: [],
     credentials: [],
     checkouts: [],
+  })
+  mockProbeT3.mockResolvedValue({
+    t3EnvironmentId: null,
+    t3Version: null,
+    t3LinkedEnvironments: [],
   })
 })
 afterEach(async () => {
@@ -189,7 +203,7 @@ describe('machine monitor heartbeat integration', () => {
     const onAccepted = vi.fn(async () => {
       throw new Error('t3 offline')
     })
-    let currentProbe = {
+    let currentProbe: T3ProbeResult = {
       t3EnvironmentId: 'env_1',
       t3Version: '0.2.0',
       t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
