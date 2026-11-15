@@ -84,6 +84,7 @@ describe('settings navigation registry', () => {
       '/settings/automation',
       '/settings/modules',
       '/settings/agents',
+      '/settings/shared-rules',
       '/settings/users',
       '/settings/capacity',
       '/settings/integrations',

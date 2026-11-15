@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { ProjectRulesData } from '@/features/guidance/components/project-rules-data'
 import { ProjectSettingsData } from '@/features/projects/overview/settings-data'
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -63,6 +64,16 @@ export default async function ProjectSettingsPage({
         ) : null}
         <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
           <ProjectPreferencesSection
+            orgId={orgId}
+            projectId={projectId}
+            canEdit={canAccess(access, 'settings.edit')}
+          />
+        </Suspense>
+      </section>
+      <section className="mt-8 flex flex-col gap-4">
+        <ProjectsSectionHeading title="Rules and skills" />
+        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+          <ProjectRulesData
             orgId={orgId}
             projectId={projectId}
             canEdit={canAccess(access, 'settings.edit')}

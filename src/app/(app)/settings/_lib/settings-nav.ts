@@ -193,6 +193,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'projects', permission: 'settings.view' },
       },
       {
+        label: 'Shared rules',
+        icon: 'categories',
+        availability: 'available',
+        href: '/settings/shared-rules',
+        keywords: ['guidance', 'rules', 'skills', 'standards'],
+        requires: { module: 'projects', permission: 'settings.view' },
+      },
+      {
         label: 'Users',
         icon: 'members',
         availability: 'available',

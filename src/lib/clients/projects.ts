@@ -10,14 +10,17 @@ import {
   createProjectsServiceClient,
   type ProjectsServiceClient,
 } from '@876/projects/service'
+import {
+  createProjectsOperatorClient,
+  type ProjectsOperatorClient,
+} from '@876/projects/operator'
 
 let serviceClient: ProjectsServiceClient | undefined
+let operatorClient: ProjectsOperatorClient | undefined
 
-function getServiceClient() {
-  if (serviceClient) return serviceClient
-
+function getClientOptions() {
   const baseUrl = projectsApiUrl()
-  serviceClient = createProjectsServiceClient({
+  return {
     baseUrl,
     credential: getServiceCredential(),
     fetch: createActorAttestedFetch(async () => {
@@ -29,9 +32,19 @@ function getServiceClient() {
       )
       return membershipId
     }),
-  })
+  }
+}
 
+function getServiceClient() {
+  if (serviceClient) return serviceClient
+  serviceClient = createProjectsServiceClient(getClientOptions())
   return serviceClient
+}
+
+function getOperatorClient() {
+  if (operatorClient) return operatorClient
+  operatorClient = createProjectsOperatorClient(getClientOptions())
+  return operatorClient
 }
 
 /**
@@ -247,5 +260,11 @@ export const projects = {
   },
   get capacity() {
     return getServiceClient().capacity
+  },
+  get guidance() {
+    return getServiceClient().guidance
+  },
+  get guidanceAdmin() {
+    return getOperatorClient().guidanceAdmin
   },
 }

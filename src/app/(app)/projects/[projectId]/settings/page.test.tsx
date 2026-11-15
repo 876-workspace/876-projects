@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   requireAppAccess: vi.fn(),
   requireProjectsContext: vi.fn(),
   projectSettingsData: vi.fn(),
+  projectRulesData: vi.fn(),
   definitions: vi.fn(),
   list: vi.fn(),
 }))
@@ -16,6 +17,10 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 
 vi.mock('@/features/projects/overview/settings-data', () => ({
   ProjectSettingsData: mocks.projectSettingsData,
+}))
+
+vi.mock('@/features/guidance/components/project-rules-data', () => ({
+  ProjectRulesData: mocks.projectRulesData,
 }))
 
 vi.mock('../_components/project-breadcrumb.js', () => ({
@@ -50,6 +55,7 @@ describe('ProjectSettingsPage', () => {
     mocks.projectSettingsData.mockReturnValue(
       <div>ProjectSettingsDataContent</div>
     )
+    mocks.projectRulesData.mockReturnValue(<div>ProjectRulesDataContent</div>)
     mocks.definitions.mockResolvedValue({
       data: [
         {
@@ -85,6 +91,9 @@ describe('ProjectSettingsPage', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Agents & planning', level: 2 })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Rules and skills', level: 2 })
     ).toBeInTheDocument()
   })
 
