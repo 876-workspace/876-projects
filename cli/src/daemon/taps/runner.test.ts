@@ -488,4 +488,33 @@ describe('TapRunner', () => {
     expect(ctx.handleHook).toHaveBeenCalledTimes(1)
     expect(ctx.batches[0]!.map((event) => event.kind)).toEqual(['turn.started'])
   })
+
+  it('starts reading at initialOffset so prior history is not replayed', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tap-runner-offset-'))
+    dirs.push(dir)
+    const file = join(dir, 'transcript.jsonl')
+    const prior =
+      `${JSON.stringify({ taps: [{ kind: 'session.started' }] })}\n` +
+      `${JSON.stringify({ taps: [{ kind: 'tool.started', attrs: { toolName: 'PriorTool' } }] })}\n`
+    await writeFile(file, prior)
+    const ctx = await setup({
+      file,
+      provenance: 'transcript',
+      initialOffset: Buffer.byteLength(prior, 'utf8'),
+    })
+
+    ctx.runner.start()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await new Promise<void>((resolve) => realSetTimeout(resolve, 15))
+    expect(ctx.getParsedCount()).toBe(0)
+
+    const appended = `${JSON.stringify({ taps: [{ kind: 'turn.started' }] })}\n`
+    await writeFile(file, `${prior}${appended}`)
+    await vi.advanceTimersByTimeAsync(1_000)
+    await waitFor(() => ctx.getParsedCount() === 1 && vi.getTimerCount() === 2)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => ctx.batches.length === 1)
+
+    expect(ctx.batches[0]!.map((event) => event.kind)).toEqual(['turn.started'])
+  })
 })

@@ -2,47 +2,129 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
 import type { DelegationApi } from './delegations.js'
-import { commandRun, parseRunArgs, type RunDeps } from './run-command.js'
+import type { LaunchProfileEntry } from './profiles.js'
+import {
+  buildInteractiveHarnessCommand,
+  buildTmuxSessionArgs,
+  commandRun,
+  parseRunArgs,
+  type RunDeps,
+  type TmuxLaunchInput,
+} from './run-command.js'
 
 const env = { homeDir: '/home/dev' } as unknown as HostEnvironment
 const cwd = '/work'
+
+const DEFAULT_PROFILES: Record<string, LaunchProfileEntry> = {
+  claude2: {
+    harness: 'claude',
+    model: 'sonnet',
+    env: { CLAUDE_CONFIG_DIR: '/home/dev/.claude-2' },
+  },
+  codex1: {
+    harness: 'codex',
+    model: 'gpt-5',
+    effort: 'high',
+    env: { CODEX_HOME: '/home/dev/.codex-1' },
+  },
+  opencode1: {
+    harness: 'opencode',
+    model: 'claude-sonnet',
+  },
+  agy1: {
+    harness: 'agy',
+    model: 'gemini-3',
+  },
+}
 
 function setup(
   options: {
     started?: unknown
     created?: unknown
     parent?: string | undefined
+    profiles?: Record<string, LaunchProfileEntry>
+    client?: RunDeps['client']
+    startTmux?: RunDeps['startTmux']
+    killTmux?: RunDeps['killTmux']
+    token?: string | null
+    brief?: Record<string, unknown> | null
   } = {}
 ) {
   const lines: string[] = []
-  const create = vi
-    .fn()
-    .mockResolvedValue(
-      options.created ?? { data: { executionId: 'exe_child' }, error: null }
-    )
-  const call = vi.fn().mockResolvedValue(
-    options.started ?? {
-      ok: true,
-      executionId: 'exe_child',
-      profile: 'claude2',
-      state: 'running',
-      warnings: [],
+  const create = vi.fn().mockResolvedValue(
+    options.created ?? {
+      data: { executionId: 'exe_child', runId: 'run_1' },
+      error: null,
     }
   )
+  const runtimeUpdate = vi.fn().mockResolvedValue({ data: { updated: true }, error: null })
+  const briefRetrieve = vi.fn().mockResolvedValue({
+    data: options.brief ?? null,
+    error: null,
+  })
+  const issueDelegationToken = vi.fn().mockResolvedValue({
+    data:
+      options.token === null
+        ? null
+        : {
+            id: 'dtok_1',
+            token: options.token ?? 'pjdt_secret_token',
+            expiresAt: 9999999999,
+          },
+    error: options.token === null ? 'token denied' : null,
+  })
+  const call = vi.fn().mockImplementation(async (method: string) => {
+    if (method === 'watch.register') return { watching: true }
+    return (
+      options.started ?? {
+        ok: true,
+        executionId: 'exe_child',
+        profile: 'claude2',
+        state: 'running',
+        warnings: [],
+      }
+    )
+  })
+  const tmuxCalls: TmuxLaunchInput[] = []
+  const startTmux =
+    options.startTmux ??
+    vi.fn(async (input: TmuxLaunchInput) => {
+      tmuxCalls.push(input)
+      return { pid: 4321, startTime: '987654' }
+    })
+  const killTmux = options.killTmux ?? vi.fn(async () => {})
   const deps: RunDeps = {
     cwd,
+    profiles: options.profiles ?? DEFAULT_PROFILES,
     api: {
       organizationId: 'org_1',
-      projects: { delivery: { delegations: { create } } },
+      projects: {
+        delivery: {
+          delegations: { create },
+          delegation: { runtimeUpdate },
+          briefs: { retrieve: briefRetrieve },
+        },
+      },
+      launch: { issueDelegationToken },
     } as unknown as DelegationApi,
     parentExecutionId: async () =>
       'parent' in options ? options.parent : 'exe_parent',
-    client: async () => ({ call }),
+    client: options.client ?? (async () => ({ call })),
+    startTmux,
+    killTmux,
+    machineId: async () => 'machine_test',
+    sessionId: () => '11111111-1111-4111-8111-111111111111',
   }
   return {
     lines,
     create,
+    runtimeUpdate,
+    briefRetrieve,
+    issueDelegationToken,
     call,
+    tmuxCalls,
+    startTmux,
+    killTmux,
     run: (...argv: string[]) =>
       commandRun(env, { log: (line) => lines.push(line) }, argv, deps),
   }
@@ -75,8 +157,30 @@ describe('parseRunArgs', () => {
       cwd: '/work/repo',
       report: 'out/report.md',
       maxRuntimeMs: 600000,
+      attach: false,
       json: false,
       prompt: 'Do the work',
+    })
+  })
+
+  it('takes --attach without requiring a prompt or brief, and keeps post--- flags in prompt', () => {
+    expect(parseRunArgs(['--attach', 'claude2', '--name', 'pair'], cwd)).toEqual({
+      profile: 'claude2',
+      name: 'pair',
+      cwd: '/work',
+      attach: true,
+      json: false,
+      prompt: '',
+    })
+    expect(
+      parseRunArgs(
+        ['claude2', '--name', 'p3', '--', '--attach', '--json'],
+        cwd
+      )
+    ).toMatchObject({
+      attach: false,
+      json: false,
+      prompt: '--attach --json',
     })
   })
 
@@ -152,7 +256,36 @@ describe('commandRun', () => {
     })
     expect(lines).toEqual([
       'p3: started as exe_child on profile claude2. You will get a notice when it ends and when its report is ready.',
+      'tap: stream',
     ])
+  })
+
+  it('prints tap: process for non-stream harnesses and includes tap in --json output', async () => {
+    const { run, lines } = setup({
+      started: {
+        ok: true,
+        executionId: 'exe_child',
+        profile: 'opencode1',
+        state: 'running',
+        warnings: [],
+      },
+    })
+    expect(await run('opencode1', '--name', 'oc', '--', 'Check files')).toBe(0)
+    expect(lines).toEqual([
+      'oc: started as exe_child on profile opencode1. You will get a notice when it ends.',
+      'tap: process',
+    ])
+
+    const jsonRun = setup()
+    expect(
+      await jsonRun.run('claude2', '--name', 'p3', '--json', '--', 'Do it')
+    ).toBe(0)
+    expect(JSON.parse(jsonRun.lines[0]!)).toEqual({
+      ok: true,
+      executionId: 'exe_child',
+      state: 'running',
+      tap: 'stream',
+    })
   })
 
   it('binds an existing Brief instead of creating a task', async () => {
@@ -211,5 +344,319 @@ describe('commandRun', () => {
     expect(await run('--name', 'n')).toBe(2)
     expect(create).not.toHaveBeenCalled()
     expect(lines[1]).toMatch(/^Usage: eight76 run/)
+  })
+})
+
+describe('commandRun --attach', () => {
+  it('launches interactive claude inside a named tmux session, records binding and watch, and prints tap: transcript', async () => {
+    const { run, create, runtimeUpdate, call, tmuxCalls, lines } = setup()
+    expect(
+      await run('--attach', 'claude2', '--name', 'pair-claude', '--', 'investigate bug')
+    ).toBe(0)
+
+    expect(create).toHaveBeenCalledWith('org_1', {
+      parentExecutionId: 'exe_parent',
+      title: 'pair-claude',
+      task: 'investigate bug',
+      target: { profile: 'claude2' },
+    })
+    expect(tmuxCalls).toHaveLength(1)
+    const tmux = tmuxCalls[0]!
+    expect(tmux.name).toBe('pair-claude')
+    expect(tmux.cwd).toBe('/work')
+    expect(tmux.command).toEqual([
+      'claude',
+      '--model',
+      'sonnet',
+      '--session-id',
+      '11111111-1111-4111-8111-111111111111',
+      'investigate bug',
+    ])
+    for (const forbidden of ['-p', '--output-format', 'stream-json', '--verbose', '--json']) {
+      expect(tmux.command).not.toContain(forbidden)
+    }
+    expect(tmux.setEnv).toMatchObject({
+      PROJECTS_EXECUTION_ID: 'exe_child',
+      PROJECTS_PARENT_SESSION: 'exe_parent',
+      PROJECTS_RUN_ID: 'run_1',
+      PROJECTS_DELEGATION_TOKEN: 'pjdt_secret_token',
+      CLAUDE_CONFIG_DIR: '/home/dev/.claude-2',
+    })
+    expect(tmux.unsetEnv).toContain('API_876_SECRET_KEY')
+    expect(tmux.unsetEnv).toContain('CLAUDECODE')
+    expect(tmux.unsetEnv).toContain('PROJECTS_BRIEF_ID')
+
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
+      parentExecutionId: 'exe_parent',
+      status: 'running',
+      runtimeStatus: 'running',
+      pid: 4321,
+      pidStartTime: '987654',
+      account: '/home/dev/.claude-2',
+      model: 'sonnet',
+      machineId: 'machine_test',
+      metadata: {
+        tmuxSession: 'pair-claude',
+        attach: true,
+        tap: 'transcript',
+      },
+    })
+    expect(call).toHaveBeenCalledTimes(1)
+    expect(call).toHaveBeenCalledWith('watch.register', {
+      pid: 4321,
+      startTime: '987654',
+      executionId: 'exe_child',
+      parentExecutionId: 'exe_parent',
+      nativeRef: 'claude-code:11111111-1111-4111-8111-111111111111',
+      cwd: '/work',
+    })
+    expect(lines).toEqual([
+      'pair-claude: started in tmux session pair-claude as exe_child on profile claude2. Attach with: tmux attach -t pair-claude',
+      'tap: transcript',
+    ])
+  })
+
+  it('launches interactive codex without exec or --json when no prompt is passed', async () => {
+    const { run, create, call, tmuxCalls, lines } = setup()
+    expect(await run('--attach', 'codex1', '--name', 'pair-codex')).toBe(0)
+
+    expect(create).toHaveBeenCalledWith('org_1', {
+      parentExecutionId: 'exe_parent',
+      title: 'pair-codex',
+      task: 'Interactive session: pair-codex',
+      target: { profile: 'codex1' },
+    })
+    const tmux = tmuxCalls[0]!
+    expect(tmux.command[0]).toBe('codex')
+    expect(tmux.command).toContain('--model')
+    expect(tmux.command).toContain('gpt-5')
+    expect(tmux.command).toContain('model_reasoning_effort="high"')
+    expect(tmux.command).not.toContain('exec')
+    expect(tmux.command).not.toContain('--json')
+    expect(tmux.command.some((arg) => arg.includes('PROJECTS_DELEGATION_TOKEN'))).toBe(true)
+    expect(call).toHaveBeenCalledWith('watch.register', {
+      pid: 4321,
+      startTime: '987654',
+      executionId: 'exe_child',
+      parentExecutionId: 'exe_parent',
+      nativeRef: '',
+      cwd: '/work',
+    })
+    expect(lines[1]).toBe('tap: transcript')
+  })
+
+  it('prints tap: process for attached harnesses without a transcript tailer', async () => {
+    const oc = setup()
+    expect(
+      await oc.run('--attach', 'opencode1', '--name', 'pair-oc', '--', 'check tests')
+    ).toBe(0)
+    expect(oc.tmuxCalls[0]!.command).toEqual([
+      'opencode',
+      '--model',
+      'claude-sonnet',
+      'check tests',
+    ])
+    expect(oc.lines[1]).toBe('tap: process')
+
+    const cline = setup()
+    expect(
+      await cline.run(
+        '--attach',
+        '--harness',
+        'cline',
+        '--model',
+        'default',
+        '--name',
+        'pair-cline',
+        '--json'
+      )
+    ).toBe(0)
+    expect(JSON.parse(cline.lines[0]!)).toEqual({
+      ok: true,
+      executionId: 'exe_child',
+      state: 'running',
+      session: 'pair-cline',
+      pid: 4321,
+      tap: 'process',
+    })
+  })
+
+  it('passes brief context and preamble when --attach uses --brief', async () => {
+    const { run, call, tmuxCalls } = setup({
+      created: {
+        data: { executionId: 'exe_child', runId: 'run_1', briefId: 'brf_1' },
+        error: null,
+      },
+      brief: {
+        id: 'brf_1',
+        key: 'BRF-1',
+        title: 'Inspect logs',
+        objective: 'Check parser',
+        scopePaths: ['cli/src'],
+        forbiddenPaths: [],
+      },
+    })
+    expect(
+      await run('--attach', 'claude2', '--name', 'pair-brief', '--brief', 'brf_1', '--report', 'rep.md')
+    ).toBe(0)
+    const tmux = tmuxCalls[0]!
+    expect(tmux.setEnv.PROJECTS_BRIEF_ID).toBe('brf_1')
+    expect(tmux.command.at(-1)).toContain('BRF-1')
+    expect(tmux.command.at(-1)).toContain('rep.md')
+    expect(call).toHaveBeenCalledWith(
+      'watch.register',
+      expect.objectContaining({ briefId: 'brf_1' })
+    )
+  })
+
+  it('fails before creating an execution if the attach profile does not exist', async () => {
+    const { run, create, startTmux, lines } = setup()
+    expect(await run('--attach', 'missing-prof', '--name', 'pair')).toBe(1)
+    expect(create).not.toHaveBeenCalled()
+    expect(startTmux).not.toHaveBeenCalled()
+    expect(lines[0]).toContain('No launch profile named "missing-prof"')
+  })
+
+  it('does not launch tmux when no daemon is running', async () => {
+    const { run, startTmux, lines } = setup({ client: async () => null })
+    expect(await run('--attach', 'claude2', '--name', 'pair')).toBe(1)
+    expect(startTmux).not.toHaveBeenCalled()
+    expect(lines[0]).toContain('No local daemon is running')
+  })
+
+  it('records startup_failed if tmux session creation fails', async () => {
+    const { run, runtimeUpdate, call, lines } = setup({
+      startTmux: async () => {
+        throw new Error('duplicate session: pair-dup')
+      },
+    })
+    expect(await run('--attach', 'claude2', '--name', 'pair-dup')).toBe(1)
+    expect(call).not.toHaveBeenCalled()
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
+      parentExecutionId: 'exe_parent',
+      status: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
+      endDetail: 'duplicate session: pair-dup',
+    })
+    expect(lines).toEqual(['duplicate session: pair-dup'])
+  })
+
+  it('surfaces LaunchResult string errors and marks startup_failed when token issuance fails', async () => {
+    const { run, runtimeUpdate, startTmux, lines } = setup({ token: null })
+    expect(await run('--attach', 'claude2', '--name', 'pair-tok')).toBe(1)
+    expect(startTmux).not.toHaveBeenCalled()
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
+      parentExecutionId: 'exe_parent',
+      status: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
+      endDetail: 'Could not issue delegation token for pair-tok: token denied',
+    })
+    expect(lines).toEqual([
+      'Could not issue delegation token for pair-tok: token denied',
+    ])
+  })
+
+  it('cleans up tmux session and marks startup_failed when startTime is unavailable', async () => {
+    const { run, runtimeUpdate, killTmux, call, lines } = setup({
+      startTmux: async () => ({ pid: 4321, startTime: null }),
+    })
+    expect(await run('--attach', 'claude2', '--name', 'pair-gone')).toBe(1)
+    expect(killTmux).toHaveBeenCalledWith('pair-gone')
+    expect(call).not.toHaveBeenCalled()
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
+      parentExecutionId: 'exe_parent',
+      status: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
+      endDetail: 'Attached process 4321 for pair-gone exited before registration.',
+    })
+    expect(lines).toEqual([
+      'Attached process 4321 for pair-gone exited before registration.',
+    ])
+  })
+
+  it('cleans up tmux session and marks startup_failed when watch.register rejects', async () => {
+    const failingClient = async () => ({
+      call: vi.fn().mockRejectedValue(new Error('socket closed')),
+    })
+    const { run, runtimeUpdate, killTmux, lines } = setup({
+      client: failingClient,
+    })
+    expect(await run('--attach', 'claude2', '--name', 'pair-reg')).toBe(1)
+    expect(killTmux).toHaveBeenCalledWith('pair-reg')
+    expect(runtimeUpdate).toHaveBeenLastCalledWith('org_1', 'exe_child', {
+      parentExecutionId: 'exe_parent',
+      status: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'startup-failed',
+      endDetail:
+        'Could not register pair-reg with local daemon: socket closed',
+    })
+    expect(lines).toEqual([
+      'Could not register pair-reg with local daemon: socket closed',
+    ])
+  })
+})
+
+describe('interactive command and tmux arg builders', () => {
+  it('strips stream and headless flags from extra profile args and supports trusted access and agy -i prompt', () => {
+    expect(
+      buildInteractiveHarnessCommand({
+        harness: 'claude',
+        model: 'opus',
+        access: 'trusted',
+        extraArgs: ['-p', '--output-format', 'stream-json', '--verbose', '--add-dir', '/extra'],
+        prompt: 'hello',
+      })
+    ).toEqual([
+      'claude',
+      '--model',
+      'opus',
+      '--dangerously-skip-permissions',
+      '--add-dir',
+      '/extra',
+      'hello',
+    ])
+
+    expect(
+      buildInteractiveHarnessCommand({
+        harness: 'agy',
+        model: 'gemini-3',
+        prompt: 'open session',
+      })
+    ).toEqual(['agy', '--model', 'gemini-3', '-i', 'open session'])
+  })
+
+  it('builds tmux args with -e for injected vars and -u on env for stripped vars', () => {
+    const argv = buildTmuxSessionArgs({
+      name: 'pair-1',
+      cwd: '/work/repo',
+      command: ['claude', '--model', 'sonnet', 'hello world'],
+      setEnv: { PROJECTS_DELEGATION_TOKEN: 'secret_tok' },
+      unsetEnv: ['CLAUDECODE'],
+    })
+    expect(argv).toEqual([
+      'new-session',
+      '-d',
+      '-P',
+      '-F',
+      '#{pane_pid}',
+      '-s',
+      'pair-1',
+      '-c',
+      '/work/repo',
+      '-e',
+      'PROJECTS_DELEGATION_TOKEN=secret_tok',
+      '--',
+      'env',
+      '-u',
+      'CLAUDECODE',
+      'claude',
+      '--model',
+      'sonnet',
+      'hello world',
+    ])
   })
 })

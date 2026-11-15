@@ -77,6 +77,7 @@ import {
   type ExitRecord,
   type JournalEvent,
 } from './state.js'
+import { createAgyStreamParser } from './taps/agy-stream.js'
 import { createClaudeStreamParser } from './taps/claude-stream.js'
 import { createCodexStreamParser } from './taps/codex-stream.js'
 import { endClassOf } from './taps/end-class.js'
@@ -91,6 +92,14 @@ type StreamParserSpec = {
 }
 
 const STREAM_PARSERS: Record<string, StreamParserSpec> = {
+  agy: {
+    hookHarness: 'agy',
+    createParser: createAgyStreamParser,
+  },
+  antigravity: {
+    hookHarness: 'agy',
+    createParser: createAgyStreamParser,
+  },
   claude: {
     hookHarness: 'claude-code',
     createParser: createClaudeStreamParser,

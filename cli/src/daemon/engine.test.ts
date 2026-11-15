@@ -626,4 +626,74 @@ describe('Engine stream tap', () => {
     const endedEvent = runtimeEvents.find((ev) => ev.kind === 'session.ended')
     expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'quota' })
   })
+
+  it('taps agy fixture lines without pre-supplied nativeSessionId, learns conversation_id, and delivers runtime-events', async () => {
+    const fixturePath = join(
+      import.meta.dirname,
+      'taps/__fixtures__/agy-stream.jsonl'
+    )
+    const lines = (await readFile(fixturePath, 'utf8'))
+      .trimEnd()
+      .split('\n')
+      .slice(0, 11)
+    const tokens = new ObserverTokens()
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_agy' }))
+    const revokeObserverCredential = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        revokeObserverCredential,
+        observerTokens: tokens,
+        pollMs: 10,
+      },
+    })
+
+    const script = `process.stdout.write(${JSON.stringify(lines.join('\n') + '\n')}); setTimeout(() => process.exit(0), 50)`
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'agy',
+      tap: {
+        harness: 'agy',
+        harnessVersion: '1.5.9',
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'tool-metadata',
+      },
+    })
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    expect(registerObserver).toHaveBeenCalledTimes(1)
+    expect(registerObserver).toHaveBeenCalledWith({
+      executionId: 'exe_1',
+      adapterInstanceId: 'exe_1',
+      externalSessionId: '6442bc07-7845-4f48-9f03-6e56f943962a',
+      harnessKey: 'agy',
+      harnessVersion: '1.5.9',
+      projectId: 'prj_1',
+    })
+
+    const runtimeEvents = delivered
+      .filter((op) => op.kind === 'runtime-events')
+      .flatMap(
+        (op) => (op.body as { events: Array<Record<string, unknown>> }).events
+      )
+    expect(runtimeEvents.map((ev) => ev.kind)).toEqual(
+      expect.arrayContaining([
+        'session.started',
+        'turn.started',
+        'model.completed',
+        'tool.started',
+        'tool.completed',
+        'turn.completed',
+        'session.ended',
+      ])
+    )
+    for (const ev of runtimeEvents) {
+      expect(ev.credentialId).toBe('')
+    }
+    const endedEvent = runtimeEvents.find((ev) => ev.kind === 'session.ended')
+    expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'ok' })
+  })
 })

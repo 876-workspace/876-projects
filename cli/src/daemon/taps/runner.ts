@@ -58,6 +58,8 @@ export interface TapRunnerOptions {
   homeDir?: string
   now?: () => number
   pollMs?: number
+  /** Byte offset to begin tailing from (e.g. current size to skip existing history). */
+  initialOffset?: number
 }
 
 interface ChunkLine {
@@ -100,7 +102,7 @@ export class TapRunner {
   private observerId: string | null = null
   private observerAttemptedInPass = false
   private markedTapped = false
-  private offset = 0
+  private offset: number
   private lastTerminal: string | null = null
   private consecutiveUnknown = 0
   private unknownWarned = false
@@ -123,6 +125,7 @@ export class TapRunner {
     this.pollMs = options.pollMs ?? DEFAULT_POLL_MS
     this.effectiveLevel = options.level
     this.nativeSessionId = options.nativeSessionId
+    this.offset = Math.max(0, options.initialOffset ?? 0)
   }
 
   start(): void {

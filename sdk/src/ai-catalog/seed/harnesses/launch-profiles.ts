@@ -240,6 +240,7 @@ export const HARNESS_LAUNCH_PROFILES = {
     flag('--print', '-p', '--prompt', '--prompt-interactive', '-i'),
     {
       ...verified,
+      tap: { mode: 'stream', flags: ['--output-format', 'stream-json'] },
       probes: {
         help: ['--help'],
         version: ['--version'],

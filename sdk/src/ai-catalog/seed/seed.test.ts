@@ -57,12 +57,18 @@ describe('ai catalog seed validity', () => {
       mode: 'stream',
       flags: ['--json'],
     })
+    expect(HARNESS_LAUNCH_PROFILES.agy.tap).toEqual({
+      mode: 'stream',
+      flags: ['--output-format', 'stream-json'],
+    })
     expect(HARNESS_LAUNCH_PROFILES.opencode.tap).toEqual({
       mode: 'hooks',
       flags: [],
     })
     for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
-      if (id === 'claude' || id === 'codex' || id === 'opencode') continue
+      if (id === 'claude' || id === 'codex' || id === 'agy' || id === 'opencode') {
+        continue
+      }
       expect(profile.tap, id).toEqual({ mode: 'process', flags: [] })
     }
   })

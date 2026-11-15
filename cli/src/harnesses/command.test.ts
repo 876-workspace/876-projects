@@ -364,6 +364,20 @@ describe('structured delegation commands', () => {
     ).toEqual(['codex', 'exec', '--json', 'work'])
   })
 
+  it('adds --output-format stream-json for agy, ignores nativeSessionId, and preserves caller --output-format', () => {
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'agy' }), 'work', {
+        nativeSessionId: 'unused-id',
+      })
+    ).toEqual(['agy', '--output-format', 'stream-json', '--print', 'work'])
+
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'agy' }), 'work', {
+        args: ['--output-format', 'text'],
+      })
+    ).toEqual(['agy', '--output-format', 'text', '--print', 'work'])
+  })
+
   it('rejects trusted access where it cannot be represented', () => {
     expect(() =>
       buildDelegatedHarnessCommand(

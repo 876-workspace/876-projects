@@ -14,6 +14,7 @@ import {
   type DaemonApi,
 } from './api.js'
 import { createLaunchProjectsClient } from '../projects.js'
+import { createTranscriptAttacher } from './taps/attach.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
@@ -120,11 +121,34 @@ export async function runDaemon(
       : null
   }
   const api = options.api ?? (() => stored)
+  let outbox!: Outbox
+  let running!: Engine
+  const delegationApi = async () =>
+    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const attacher = createTranscriptAttacher({
+    homeDir: options.homeDir,
+    outbox: () => outbox,
+    api: delegationApi,
+    observerTokens,
+    isManaged: (pid) =>
+      running
+        ?.processes()
+        .some(
+          (proc) =>
+            proc.pid === pid &&
+            proc.managed &&
+            (proc.phase === 'running' || proc.phase === 'queued')
+        ) ?? false,
+    warn: (message) => void log(`warning: ${message}`),
+  })
   const observer: ProcessObserver = new ProcessObserver({
     homeDir: options.homeDir,
     links: {
-      executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+      executionOf: (pid, startTime) =>
+        running?.executionOf(pid, startTime) ?? null,
     },
+    onScan: (scan) => attacher.reconcile(scan),
+    onStop: () => attacher.stop(),
   })
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
@@ -139,7 +163,7 @@ export async function runDaemon(
     warn: (message) => void log(message),
   })
   const journal = new Journal(paths)
-  const outbox = new Outbox(
+  outbox = new Outbox(
     paths.outbox,
     async (op) =>
       (await api())?.deliver(op) ?? {
@@ -163,8 +187,6 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
-  const delegationApi = async () =>
-    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
   const noticesCache = createDaemonNoticesCache(delegationApi)
   const delegationContext = (api: DelegationApi) => ({
     api,
@@ -175,7 +197,7 @@ export async function runDaemon(
     observerTokens,
     log: (message: string) => void log(message),
   })
-  const running: Engine = new Engine({
+  running = new Engine({
     homeDir: options.homeDir,
     paths,
     machineId: id,
@@ -221,6 +243,7 @@ export async function runDaemon(
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   const stop = async () => {
     commandChannel.stop()
+    await observer.stop()
     running.stop()
     await machine.settle()
     await heavy.stop()
