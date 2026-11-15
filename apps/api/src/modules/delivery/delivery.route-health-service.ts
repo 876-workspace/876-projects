@@ -31,6 +31,7 @@ export function serializeRouteHealth(
     harnessKey: row.harnessKey,
     account: row.account,
     model: row.model,
+    bucket: row.bucket,
     status: row.status,
     reason: row.reason,
     resetAt: nullableFromDbUnixSeconds(row.resetAt),
@@ -49,13 +50,17 @@ function resolveScope(body: UpsertRouteHealthBody) {
       : null
   const model =
     body.model?.trim() && body.model.trim() !== '*' ? body.model.trim() : null
-  if (account?.includes('|') || model?.includes('|')) return null
+  const bucket =
+    body.bucket?.trim() && body.bucket.trim() !== '*' ? body.bucket.trim() : null
+  if (account?.includes('|') || model?.includes('|') || bucket?.includes('|'))
+    return null
   const harnessKey = body.harnessKey
   return {
-    scopeKey: buildRouteHealthScopeKey({ harnessKey, account, model }),
+    scopeKey: buildRouteHealthScopeKey({ harnessKey, account, model, bucket }),
     harnessKey,
     account,
     model,
+    bucket,
   }
 }
 
@@ -109,7 +114,7 @@ export async function upsertRouteHealth(
   const observedAt =
     body.observedAt !== undefined ? toDbUnixSeconds(body.observedAt) : timestamp
   const resetAt =
-    body.status === 'healthy'
+    body.status === 'healthy' || body.reason === 'auth'
       ? null
       : body.resetAt !== undefined && body.resetAt !== null
         ? toDbUnixSeconds(body.resetAt)
@@ -129,6 +134,7 @@ export async function upsertRouteHealth(
     harnessKey: scope.harnessKey,
     account: scope.account,
     model: scope.model,
+    bucket: scope.bucket,
     status: body.status,
     reason: body.reason ?? null,
     resetAt,
@@ -141,7 +147,8 @@ export async function upsertRouteHealth(
     preserveDetail: body.status === 'healthy' && body.detail === undefined,
   })
 
-  if (!existing || existing.status !== body.status) {
+  if ((!existing || existing.status !== body.status) &&
+    !(observedByExecutionId && body.status === 'suspended' && (body.reason === 'quota' || body.reason === 'auth'))) {
     await produceRouteHealthNotices({
       tenantId,
       scopeKey: scope.scopeKey,

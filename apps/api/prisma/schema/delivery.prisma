@@ -816,23 +816,32 @@ model UsageObservation {
   @@map("projects_usage_observations")
 }
 
-/// A subscription limit reading for one harness account on one machine.
+/// A subscription limit reading shared by every machine using an account.
 model AgentLimitSnapshot {
   id          String  @id
-  tenantId    String  @map("tenant_id")
-  machineId   String  @map("machine_id")
-  harnessKey  String  @map("harness_key")
-  accountRef  String  @map("account_ref")
-  windowKind  String  @map("window_kind")
-  scopeModel  String? @map("scope_model")
-  usedPercent Float   @map("used_percent")
-  resetsAt    BigInt? @map("resets_at")
-  observedAt  BigInt  @map("observed_at")
+  tenantId            String  @map("tenant_id")
+  observedOnMachineId String  @map("observed_on_machine_id")
+  harnessKey          String  @map("harness_key")
+  /// Until accounts are modelled, the instance label (`agy2`), never a hash of a credential.
+  accountRef          String  @map("account_ref")
+  /// The quota a set of models shares on this harness (`claude`, `argon`); an open string.
+  bucket              String
+  /// An open string: `five_hour`, `weekly`, otherwise `<n>m`.
+  windowKind          String  @map("window_kind")
+  windowMinutes       Int?    @map("window_minutes")
+  scopeModel          String? @map("scope_model")
+  /// `available` or `exhausted`; `presumed-available` is derived when a reset time passes.
+  state               String  @default("available")
+  /// `reported`, `probed`, `error`, `inferred` or `manual`.
+  provenance          String  @default("reported")
+  usedPercent         Float?  @map("used_percent")
+  resetsAt            BigInt? @map("resets_at")
+  observedAt          BigInt  @map("observed_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)
+  machine Machine @relation(fields: [tenantId, observedOnMachineId], references: [tenantId, id], onDelete: Restrict)
 
-  @@unique([tenantId, machineId, harnessKey, accountRef, windowKind, scopeModel], map: "projects_agent_limit_snapshots_machine_account_window_key")
+  @@unique([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel], map: "projects_agent_limit_snapshots_account_bucket_window_key")
   @@index([tenantId, harnessKey, observedAt])
   @@map("projects_agent_limit_snapshots")
 }
@@ -1176,6 +1185,8 @@ model AgentRouteHealth {
   harnessKey            String  @map("harness_key")
   account               String?
   model                 String?
+  /// The quota bucket a suspension covers: every model in it is suspended together.
+  bucket                String?
   status                String
   reason                String?
   resetAt               BigInt? @map("reset_at")

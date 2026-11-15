@@ -205,7 +205,7 @@ describe('supervised launches', () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, sh('echo boom; exit 3'))
     expect(await until(ended)).toMatchObject({
-      endClass: 'error',
+      endClass: 'crash',
       exitCode: 3,
     })
   })
@@ -403,7 +403,7 @@ describe('reboot recovery', () => {
     await outbox.flush()
     expect(await until(ended)).toMatchObject({
       runtimeStatus: 'lost',
-      endClass: 'lost',
+      endClass: 'crash',
       endReason: 'lost',
       endDetail: 'machine restarted',
     })

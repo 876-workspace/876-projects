@@ -25,7 +25,7 @@ export const executionNoticeSchema = z.object({
   recipientExecutionId: z.string(),
   subjectExecutionId: z.string().nullable().optional(),
   kind: z.string(),
-  summary: z.string().max(300),
+  summary: z.string().max(2000),
   payload: z.record(z.string(), z.unknown()).default({}),
   dedupeKey: z.string(),
   createdAt: z.number().int(),

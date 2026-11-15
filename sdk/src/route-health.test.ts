@@ -112,6 +112,7 @@ describe('client.delivery.routeHealth', () => {
       harnessKey: 'agy',
       account: null,
       model: 'claude-sonnet-4-6',
+      bucket: null,
       status: 'suspended',
       reason: 'quota',
       resetAt: 1762641300,
@@ -133,6 +134,7 @@ describe('client.delivery.routeHealth', () => {
           data: {
             object: 'fleet',
             machines: [],
+            accounts: [],
             suspendedRoutes: [record],
           },
           error: null,

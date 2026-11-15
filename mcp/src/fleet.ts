@@ -23,6 +23,31 @@ export function formatFleet(
       : line
   })
   if (!lines.length) lines.push('No machines enrolled.')
+  lines.push('Accounts and buckets:')
+  for (const account of fleet.accounts ?? []) {
+    const resetPassed = account.state === 'exhausted' && account.resetsAt !== null && account.resetsAt <= nowSeconds
+    const age = Math.max(0, nowSeconds - account.observedAt)
+    const state = resetPassed ? 'presumed-available' : age > 1800 && !(account.state === 'exhausted' && account.resetsAt && account.resetsAt > nowSeconds) ? 'unknown' : account.state
+    lines.push(`  ${account.account} (${account.harness}/${account.bucket}, ${account.windowKind}${account.windowMinutes === null ? '~' : ''}): ${state}, reset=${account.resetsAt ? new Date(account.resetsAt * 1000).toISOString() : 'unknown'}, provenance=${resetPassed ? 'inferred' : account.provenance}, age=${Math.floor(age / 60)}m`)
+  }
+  const families = new Map<string, typeof fleet.accounts>()
+  for (const account of fleet.accounts ?? []) {
+    const family = account.bucket
+    families.set(family, [...(families.get(family) ?? []), account])
+  }
+  for (const [family, readings] of families) {
+    const accounts = [...new Set(readings.map((row) => row.account))]
+    const next = accounts.map((account) => {
+      const windows = readings.filter((row) => row.account === account)
+      const auth = fleet.suspendedRoutes.some((route) => route.status === 'suspended' && route.reason === 'auth' &&
+        (!route.account || route.account === '*' || route.account === account) && windows.some((row) => row.harness === route.harnessKey))
+      if (auth) return `${account} signed out`
+      const blocked = windows.filter((row) => row.state === 'exhausted' && (row.resetsAt === null ? nowSeconds - row.observedAt <= 1800 : row.resetsAt > nowSeconds))
+      const until = blocked.some((row) => row.resetsAt === null) ? null : Math.max(...blocked.map((row) => row.resetsAt!))
+      return blocked.length ? `${account} ${until ? `at ${new Date(until * 1000).toISOString().slice(11, 16)}Z` : 'reset unknown'}` : `${account} ${windows.some((row) => nowSeconds - row.observedAt > 1800 && !(row.state === 'exhausted' && row.resetsAt !== null && row.resetsAt <= nowSeconds)) ? 'unverified' : 'now'}`
+    })
+    lines.push(`next available ${family}: ${next.join('; ')}`)
+  }
   lines.push(
     fleet.suspendedRoutes.length
       ? `Suspended routes: ${fleet.suspendedRoutes.map((route) => `${route.harnessKey}${route.account ? `/${route.account}` : ''}${route.model ? `/${route.model}` : ''} (${route.reason ?? 'unknown'}${route.resetAt ? `, resets ${new Date(route.resetAt * 1000).toISOString()}` : ''})`).join('; ')}`

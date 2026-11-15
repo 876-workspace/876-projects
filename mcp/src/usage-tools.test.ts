@@ -64,6 +64,7 @@ describe('usage_summary tool', () => {
         {
           harnessKey: 'claude-code',
           windowKind: 'weekly',
+          bucket: 'claude', state: 'available', provenance: 'reported',
           scopeModel: 'claude-sonnet-4-5',
           usedPercent: 64,
           resetsAt,
@@ -78,7 +79,7 @@ describe('usage_summary tool', () => {
         '- claude-sonnet-4-5: 120000 in / 15000 out tokens (30000 cached), about 0.50 USD',
         '- custom-unpriced: 5000 in / 1000 out tokens (0 cached), cost unknown',
         'Limits:',
-        '- claude-code weekly (claude-sonnet-4-5): 64% used, resets 2026-04-20 14:30 UTC',
+        '- claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported)',
       ].join('\n')
     )
   })

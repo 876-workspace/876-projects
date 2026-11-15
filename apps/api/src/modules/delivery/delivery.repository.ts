@@ -3465,6 +3465,7 @@ export async function upsertRouteHealth(params: {
   harnessKey: string
   account: string | null
   model: string | null
+  bucket: string | null
   status: string
   reason: string | null
   resetAt: bigint | null
@@ -3490,6 +3491,7 @@ export async function upsertRouteHealth(params: {
       harnessKey: params.harnessKey,
       account: params.account,
       model: params.model,
+      bucket: params.bucket,
       status: params.status,
       reason: params.reason,
       resetAt: params.resetAt,
@@ -3503,6 +3505,7 @@ export async function upsertRouteHealth(params: {
       harnessKey: params.harnessKey,
       account: params.account,
       model: params.model,
+      bucket: params.bucket,
       status: params.status,
       ...(params.preserveReason ? {} : { reason: params.reason }),
       resetAt: params.resetAt,

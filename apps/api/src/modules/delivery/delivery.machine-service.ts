@@ -5,6 +5,7 @@ import {
   machineSnapshotSchema,
   observedProcessSchema,
   type EnrollMachine,
+  type FleetAccount,
   type FleetAgent,
   type FleetStatus,
   type Machine,
@@ -13,7 +14,11 @@ import {
 } from '@876/projects/contracts'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
+import {
+  fromDbUnixSeconds,
+  nowUnixSeconds,
+  nullableFromDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
@@ -209,10 +214,11 @@ export async function fleetStatus(
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const [rows, routes, bindings] = await Promise.all([
+  const [rows, routes, bindings, limits] = await Promise.all([
     repository.listMachines(tenant.data.id),
     listRouteHealth(organizationId, { active: true }, now),
     repository.listActiveBindings(tenant.data.id),
+    repository.listLimitSnapshots(tenant.data.id),
   ])
   if (routes.error) return routes
   const exact = rows.find((row) => row.id === machine)
@@ -257,6 +263,19 @@ export async function fleetStatus(
       suspendedRoutes: routes.data.filter(
         (route) => route.status === 'suspended'
       ),
+      accounts: limits.map((limit) => ({
+        harness: limit.harnessKey,
+        account: limit.accountRef,
+        bucket: limit.bucket,
+        windowKind: limit.windowKind,
+        windowMinutes: limit.windowMinutes,
+        scopeModel: limit.scopeModel,
+        state: limit.state as FleetAccount['state'],
+        provenance: limit.provenance as FleetAccount['provenance'],
+        usedPercent: limit.usedPercent,
+        resetsAt: nullableFromDbUnixSeconds(limit.resetsAt),
+        observedAt: fromDbUnixSeconds(limit.observedAt),
+      })),
     },
     error: null,
   }

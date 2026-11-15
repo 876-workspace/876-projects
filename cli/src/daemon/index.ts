@@ -4,7 +4,7 @@ import { dirname } from 'node:path'
 import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
-import { machineId } from './machine.js'
+import { machineId, machineConfig } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
 import { ProcessObserver } from './observer.js'
 import {
@@ -62,6 +62,7 @@ export type RunDaemonOptions = {
   delegationApi?: DelegationApi
   /** Preflight probes for managed delegations; tests inject fakes. */
   probes?: DelegationContext['probes']
+  usage?: DelegationContext['usage']
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
 }
@@ -132,12 +133,14 @@ export async function runDaemon(
     homeDir: options.homeDir,
     env: options.env,
     probes: options.probes,
+    usage: options.usage,
     log: (message: string) => void log(message),
   })
   const running: Engine = new Engine({
     homeDir: options.homeDir,
     paths,
     machineId: id,
+    machineLabel: (await machineConfig(options.homeDir)).label,
     machine,
     state: await journal.load(),
     journal,
@@ -160,6 +163,20 @@ export async function runDaemon(
           classification,
           outputTail,
         })
+    },
+    onStartupFailure: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return false
+      const api = await delegationApi()
+      return api ? handleDelegationExit({
+        ...delegationContext(api), executionId: entry.executionId,
+        classification, outputTail, startup: true,
+      }) : false
+    },
+    onStartupEvidence: async (entry, classification, outputTail) => {
+      if (!entry.executionId) return
+      const api = await delegationApi()
+      if (api) await handleDelegationExit({ ...delegationContext(api), executionId: entry.executionId,
+        classification, outputTail, evidenceOnly: true })
     },
   })
   let finish!: () => void

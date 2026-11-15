@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
+import { limitStateSchema, limitProvenanceSchema } from '@876/projects'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { resolveProjectId } from './handlers.js'
@@ -41,9 +42,12 @@ export const usageSummaryGroupOutputSchema = z.object({
 
 export const usageLimitReadingOutputSchema = z.object({
   harnessKey: z.string(),
-  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
+  bucket: z.string(),
+  windowKind: z.string(),
+  state: limitStateSchema,
+  provenance: limitProvenanceSchema,
   scopeModel: z.string().nullable(),
-  usedPercent: z.number(),
+  usedPercent: z.number().nullable(),
   resetsAt: z.number().nullable(),
   observedAt: z.number(),
 })
@@ -89,7 +93,7 @@ export function formatUsageSummary(summary: UsageSummaryOutput): string {
           ? `, resets ${formatUtcTimestamp(limit.resetsAt)} UTC`
           : ''
       lines.push(
-        `- ${limit.harnessKey} ${limit.windowKind}${modelPart}: ${limit.usedPercent}% used${resetPart}`
+        `- ${limit.harnessKey} ${limit.bucket}/${limit.windowKind}${modelPart}: ${limit.state}${limit.usedPercent === null ? '' : `, ${limit.usedPercent}% used`}${resetPart} (${limit.provenance})`
       )
     }
   }

@@ -30,6 +30,7 @@ const annotations = {
 /** Daemon preflight codes, each an agent-visible code of `guidance/errors.md`. */
 export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'route-suspended': 'projects/route-suspended',
+  'no-quota': 'projects/no-quota',
   'invalid-model': 'projects/invalid-model',
   'harness-unavailable': 'projects/harness-unavailable',
   'auth-required': 'projects/auth-required',
@@ -527,7 +528,7 @@ export function registerDelegateTools(
       }
 
       return toolSuccess(
-        `${currentStatus.summary ?? summary}\n${await fleetSummary(client, config.organizationId)}`,
+        `${currentStatus.summary ?? summary}${startResult.chose ? `\n${startResult.chose}` : ''}\n${await fleetSummary(client, config.organizationId)}`,
         currentStatus
       )
     })

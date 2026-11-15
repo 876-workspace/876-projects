@@ -402,16 +402,21 @@ export async function recordLimitSnapshots(
   const tenantId = tenant.data.id
   for (const snapshot of body.snapshots as LimitSnapshotInput[]) {
     const values = {
+      observedOnMachineId: snapshot.observedOnMachineId,
+      windowMinutes: snapshot.windowMinutes,
+      state: snapshot.state,
+      provenance: snapshot.provenance,
       usedPercent: snapshot.usedPercent,
       resetsAt:
         snapshot.resetsAt === null ? null : toDbUnixSeconds(snapshot.resetsAt),
       observedAt: toDbUnixSeconds(snapshot.observedAt),
     }
+    // No machine in the key: a reading taken on one machine answers the others.
     const key = {
       tenantId,
-      machineId: snapshot.machineId,
       harnessKey: snapshot.harnessKey,
       accountRef: snapshot.accountRef,
+      bucket: snapshot.bucket,
       windowKind: snapshot.windowKind,
       scopeModel: snapshot.scopeModel,
     }
@@ -422,8 +427,8 @@ export async function recordLimitSnapshots(
     // An older reading (another session on the same account) never replaces a newer one.
     if (existing && existing.observedAt > values.observedAt) continue
     if (existing) {
-      await prisma.agentLimitSnapshot.update({
-        where: { id: existing.id },
+      await prisma.agentLimitSnapshot.updateMany({
+        where: { id: existing.id, observedAt: { lte: values.observedAt } },
         data: values,
       })
       continue
@@ -456,9 +461,12 @@ export type UsageSummary = {
   groups: UsageSummaryGroup[]
   limits: Array<{
     harnessKey: string
-    windowKind: LimitSnapshotInput['windowKind']
+    bucket: string
+    windowKind: string
     scopeModel: string | null
-    usedPercent: number
+    state: LimitSnapshotInput['state']
+    provenance: LimitSnapshotInput['provenance']
+    usedPercent: number | null
     resetsAt: number | null
     observedAt: number
   }>
@@ -614,14 +622,17 @@ export async function usageSummary(
 
   const latestLimits = new Map<string, UsageSummary['limits'][number]>()
   for (const snap of snapshots) {
-    const key = `${snap.harnessKey}\0${snap.windowKind}\0${snap.scopeModel ?? ''}`
+    const key = `${snap.harnessKey}\0${snap.bucket}\0${snap.windowKind}\0${snap.scopeModel ?? ''}`
     const observedAt = Number(snap.observedAt)
     const prev = latestLimits.get(key)
     if (!prev || observedAt > prev.observedAt) {
       latestLimits.set(key, {
         harnessKey: snap.harnessKey,
-        windowKind: snap.windowKind as LimitSnapshotInput['windowKind'],
+        bucket: snap.bucket,
+        windowKind: snap.windowKind,
         scopeModel: snap.scopeModel ?? null,
+        state: snap.state as LimitSnapshotInput['state'],
+        provenance: snap.provenance as LimitSnapshotInput['provenance'],
         usedPercent: snap.usedPercent,
         resetsAt:
           snap.resetsAt === null || snap.resetsAt === undefined

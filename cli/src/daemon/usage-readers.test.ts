@@ -13,10 +13,8 @@ import type { Journal } from './journal.js'
 import type { Outbox, QueuedOp } from './outbox.js'
 import { emptyState, type Entry } from './state.js'
 import {
-  accountRef,
   buildFingerprint,
   readClaudeSession,
-  readCodexAccountId,
   readCodexRollout,
 } from './usage-readers.js'
 import * as sessionArtifacts from './session-artifacts.js'
@@ -29,7 +27,7 @@ describe('usage-readers', () => {
       join(FIXTURES_DIR, 'codex-rollout.jsonl'),
       'utf8'
     )
-    const testAccount = accountRef('host_codex_test', 'codex-account-1')
+    const testAccount = 'codex-account-1'
 
     const result = readCodexRollout(text, {
       sessionId: 'sess_codex_123',
@@ -88,10 +86,11 @@ describe('usage-readers', () => {
     expect(result.limits).toHaveLength(2)
 
     expect(result.limits[0]).toEqual({
-      machineId: 'host_codex_test',
+      observedOnMachineId: 'host_codex_test',
       harnessKey: 'codex',
       accountRef: testAccount,
-      windowKind: 'session',
+      windowKind: 'five_hour',
+      windowMinutes: 300, bucket: 'codex', state: 'available', provenance: 'reported',
       scopeModel: null,
       usedPercent: 55.0,
       resetsAt: 1762689600,
@@ -99,10 +98,11 @@ describe('usage-readers', () => {
     })
 
     expect(result.limits[1]).toEqual({
-      machineId: 'host_codex_test',
+      observedOnMachineId: 'host_codex_test',
       harnessKey: 'codex',
       accountRef: testAccount,
       windowKind: 'weekly',
+      windowMinutes: 10080, bucket: 'codex', state: 'available', provenance: 'reported',
       scopeModel: null,
       usedPercent: 25.0,
       resetsAt: 1763290800,
@@ -198,25 +198,6 @@ describe('usage-readers', () => {
       })
     }).not.toThrow()
     expect(claudeResult?.observations).toHaveLength(0)
-  })
-
-  it('accountRef is a per-host salted sha256 of the account id', () => {
-    const hash = accountRef('host_1', 'acct_a')
-    expect(hash).toMatch(/^[0-9a-f]{64}$/)
-    expect(hash).toBe(accountRef('host_1', 'acct_a'))
-    expect(accountRef('host_1', 'acct_b')).not.toBe(hash)
-    expect(accountRef('host_2', 'acct_a')).not.toBe(hash)
-  })
-
-  it('readCodexAccountId reads the account id from the Codex auth file and returns null without one', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'usage-home-'))
-    expect(await readCodexAccountId(home)).toBeNull()
-    await mkdir(join(home, '.codex'))
-    await writeFile(
-      join(home, '.codex', 'auth.json'),
-      JSON.stringify({ tokens: { account_id: 'acct_real' } })
-    )
-    expect(await readCodexAccountId(home)).toBe('acct_real')
   })
 
   it('skips readings with a malformed number instead of poisoning the batch', () => {
@@ -375,6 +356,7 @@ describe('Engine finalize usage capture', () => {
         after: [],
         minMemoryMb: 50,
         profile: 'standard',
+        usageAccount: 'codex-personal',
         harness: null,
         model: null,
         account: null,
@@ -426,11 +408,6 @@ describe('Engine finalize usage capture', () => {
     } as unknown as AgentSession
 
     const homeDir = await mkdtemp(join(tmpdir(), 'usage-engine-'))
-    await mkdir(join(homeDir, '.codex'))
-    await writeFile(
-      join(homeDir, '.codex', 'auth.json'),
-      JSON.stringify({ tokens: { account_id: 'acct_real' } })
-    )
 
     // --- Scenario A: tracking is 'on' ---
     {
@@ -461,13 +438,7 @@ describe('Engine finalize usage capture', () => {
       expect(limitsCalls[0][0]).toMatch(/^limits:host_test_1:\d+$/)
       expect(limitsCalls[0][2].body.snapshots).toHaveLength(2)
       expect(usageTrackingEnabled).toHaveBeenCalledWith('proj_test_1')
-      // The ref comes from the account id, not from the launch profile name.
-      expect(limitsCalls[0][2].body.snapshots[0].accountRef).toBe(
-        accountRef('host_test_1', 'acct_real')
-      )
-      expect(limitsCalls[0][2].body.snapshots[0].accountRef).not.toBe(
-        accountRef('host_test_1', 'standard')
-      )
+      expect(limitsCalls[0][2].body.snapshots[0].accountRef).toBe('codex-personal')
     }
 
     // --- Scenario B: tracking is 'off' ---
@@ -493,7 +464,7 @@ describe('Engine finalize usage capture', () => {
       expect(limitsCalls).toHaveLength(0)
     }
 
-    // --- Scenario B2: no real account id -> observations but no limits ---
+    // Account labels suffice; no auth file is needed for a limit reading.
     {
       const fakeApi: Partial<DaemonApi> = {
         session: vi.fn().mockResolvedValue(fakeSession),
@@ -508,7 +479,7 @@ describe('Engine finalize usage capture', () => {
       ).toBeGreaterThan(0)
       expect(
         enqueue.mock.calls.filter((c) => c[2]?.kind === 'limits')
-      ).toHaveLength(0)
+      ).toHaveLength(1)
     }
 
     // --- Scenario B3: the session has no project -> nothing is read or sent ---

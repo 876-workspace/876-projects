@@ -89,6 +89,29 @@ describe('delivery.route-health-service and HTTP routes', () => {
   })
 
   describe('upsertRouteHealth service', () => {
+    it('persists a bucket suspension with a shared scope and no per-attempt parent notice', async () => {
+      repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
+      const result = await upsertRouteHealth('org_1', {
+        harnessKey: 'agy', account: 'agy2', model: null, bucket: 'claude',
+        status: 'suspended', reason: 'quota', resetAt: 1700086400,
+        observedByExecutionId: 'exec_1',
+      }, null, 1700000000)
+      expect(result.error).toBeNull()
+      expect(result.data).toMatchObject({ scopeKey: 'agy|agy2|*|claude', bucket: 'claude', model: null })
+      expect(repository.findOpenParentExecutionIds).not.toHaveBeenCalled()
+      expect(repository.createExecutionNotice).not.toHaveBeenCalled()
+    })
+
+    it('stores account-wide auth without a reset even if the caller supplies one', async () => {
+      repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
+      const result = await upsertRouteHealth('org_1', {
+        harnessKey: 'agy', account: 'agy2', model: null, bucket: null,
+        status: 'suspended', reason: 'auth', resetAt: 1700086400,
+      }, null, 1700000000)
+      expect(result.error).toBeNull()
+      expect(result.data).toMatchObject({ scopeKey: 'agy|agy2|*', model: null, bucket: null, resetAt: null })
+    })
+
     it('upserts by canonical scopeKey, redacts secrets, and caps detail to 300 chars', async () => {
       repository.upsertRouteHealth.mockImplementationOnce(async (params) => ({
         ...params,
@@ -185,6 +208,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
           harnessKey: 'claude-code',
           account: null,
           model: null,
+          bucket: null,
           status: 'suspended',
           reason: 'quota',
           resetAt: 1700086400n,
@@ -210,6 +234,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
         harnessKey: 'claude-code',
         account: null,
         model: null,
+        bucket: null,
         status: 'suspended',
         reason: 'quota',
         resetAt: 1700086400,

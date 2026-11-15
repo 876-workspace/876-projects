@@ -36,6 +36,7 @@ export type Entry = {
   baseline: Baseline | null
   /** Launch request without its environment, which can hold credentials. */
   launch: {
+    runId?: string | null
     command: string[]
     maxRuntimeMs: number | null
     after: string[]
@@ -44,6 +45,8 @@ export type Entry = {
     harness: string | null
     model: string | null
     account: string | null
+    /** The account label the usage ledger keys this launch's quota under. */
+    usageAccount?: string | null
     /** Absolute path of the report file the worker writes, if the launch named one. */
     reportPath: string | null
     /** The worker prompt asked the harness to create a goal. */

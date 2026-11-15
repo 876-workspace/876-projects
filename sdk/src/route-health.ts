@@ -21,6 +21,8 @@ export interface RouteHealthScope {
   harnessKey: string
   account?: string | null
   model?: string | null
+  /** The quota bucket a suspension covers; every model in it is suspended together. */
+  bucket?: string | null
 }
 
 function normalizeScopePart(value: string | null | undefined): string {
@@ -35,10 +37,13 @@ export function buildRouteHealthScopeKey(scope: RouteHealthScope): string {
   }
   const account = normalizeScopePart(scope.account)
   const model = normalizeScopePart(scope.model)
-  if (account.includes('|') || model.includes('|')) {
+  const bucket = normalizeScopePart(scope.bucket)
+  if (account.includes('|') || model.includes('|') || bucket.includes('|')) {
     throw new Error('Route health scope parts must not contain "|".')
   }
-  return `${harness}|${account}|${model}`
+  return bucket === '*'
+    ? `${harness}|${account}|${model}`
+    : `${harness}|${account}|${model}|${bucket}`
 }
 
 export function sanitizeRouteHealthDetail(
@@ -55,6 +60,7 @@ export const agentRouteHealthSchema = z.object({
   harnessKey: z.string(),
   account: z.string().nullable(),
   model: z.string().nullable(),
+  bucket: z.string().nullable(),
   status: routeHealthStatusSchema,
   reason: routeHealthReasonSchema.nullable(),
   resetAt: z.number().int().nullable(),
@@ -81,6 +87,7 @@ export const upsertRouteHealthInputSchema = z
       .refine((v) => !v.includes('|'), 'harnessKey must not contain "|".'),
     account: z.string().trim().min(1).max(100).nullable().optional(),
     model: z.string().trim().min(1).max(200).nullable().optional(),
+    bucket: z.string().trim().min(1).max(100).nullable().optional(),
     status: routeHealthStatusSchema,
     reason: routeHealthReasonSchema.nullable().optional(),
     resetAt: z.number().int().nonnegative().nullable().optional(),

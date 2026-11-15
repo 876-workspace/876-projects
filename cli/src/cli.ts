@@ -334,7 +334,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|wait|children|cancel|profiles|delegate|run|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|wait|children|cancel|profiles|delegate|run|usage|resume|t3|guidance|commits|plans>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -785,6 +785,7 @@ export async function commandDelegate(
   }
 
   const pName = startResult.profile
+  if (startResult.chose && !json) out.log(startResult.chose)
   const hName = created.harness ?? target?.harness ?? pName
   const mName = created.model ?? target?.model ?? 'default'
   const summary =
@@ -943,6 +944,10 @@ export async function runCli(
       )
     }
     return usage(out)
+  }
+  if (group === 'usage') {
+    const { commandUsage } = await import('./daemon/usage-command.js')
+    return commandUsage(env, out, [command, ...rest].filter((v): v is string => typeof v === 'string'))
   }
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')

@@ -47,11 +47,25 @@ const fixture: FleetStatus = {
     machine('agents', 'hz-agents', 2.9, 3.7, true),
   ],
   suspendedRoutes: [],
+  accounts: [],
 }
 const expected =
-  'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nhz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown\nSuspended routes: none.'
+  'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nhz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown\nAccounts and buckets:\nSuspended routes: none.'
 
 describe('fleet status', () => {
+  it('shows inferred availability after a reset and never recommends a signed-out account', () => {
+    const accounts: FleetStatus['accounts'] = [
+      { harness: 'agy', account: 'agy2', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null,
+        state: 'exhausted', provenance: 'error', usedPercent: null, resetsAt: 1000, observedAt: 500 },
+      { harness: 'claude', account: 'claude2', bucket: 'claude', windowKind: 'five_hour', windowMinutes: 300, scopeModel: null,
+        state: 'available', provenance: 'reported', usedPercent: 41, resetsAt: 6000, observedAt: 3000 },
+    ]
+    const text = formatFleet({ ...fixture, accounts, suspendedRoutes: [{ harnessKey: 'claude', account: 'claude2', bucket: null, model: null, reason: 'auth', status: 'suspended', resetAt: null } as FleetStatus['suspendedRoutes'][number]] }, false, 3000)
+    expect(text).toContain('presumed-available, reset=')
+    expect(text).toContain('provenance=inferred')
+    expect(text).toContain('next available claude: agy2 now; claude2 signed out')
+  })
+
   it('formats a two-machine fixture compactly and supplies the shared summary', () => {
     expect(formatFleet(fixture)).toBe(expected)
     expect(machinesSummary(fixture)).toBe(
@@ -102,6 +116,7 @@ describe('fleet status', () => {
         'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
         '  claude · ~/.claude-account2 · claude-sonnet-5-5 · run run_1 · running · managed · 2h · pid 4242',
         '  opencode · unknown account · unknown model · no run · unlinked · observed · age unknown · protected · pid 99',
+        'Accounts and buckets:',
         'Suspended routes: none.',
       ].join('\n')
     )

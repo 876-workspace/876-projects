@@ -47,6 +47,7 @@ export type WatchRegisterParams = {
   briefId?: string
 }
 export type LaunchParams = {
+  runId?: string
   executionId: string
   parentExecutionId?: string
   briefId?: string
@@ -62,6 +63,8 @@ export type LaunchParams = {
   model?: string
   /** The account instance (config directory) the process runs under. */
   account?: string
+  /** The account label the usage ledger keys this launch's quota under. */
+  usageAccount?: string
   /** A file the worker writes its report to; the daemon says when it is ready. */
   reportPath?: string
   /** The worker prompt asked the harness to create a goal. */
@@ -75,6 +78,7 @@ export type DelegationStartResult =
       profile: string
       state: DaemonEntryPhase
       warnings: string[]
+      chose?: string
     }
   | {
       ok: false

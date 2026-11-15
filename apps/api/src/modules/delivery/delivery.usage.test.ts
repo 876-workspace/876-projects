@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { usageSummaryQuerySchema } from '@876/projects'
+import { usageSummaryQuerySchema, limitSnapshotInputSchema } from '@876/projects'
 
 const m = vi.hoisted(() => ({
   createMany: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock('../../db/index.js', () => ({
       findFirst: m.snapshotFind,
       findMany: m.snapshotFindMany,
       create: m.snapshotCreate,
-      update: m.snapshotUpdate,
+      updateMany: m.snapshotUpdate,
     },
   },
 }))
@@ -321,10 +321,14 @@ describe('recordClientUsage with a malformed report', () => {
 
 describe('recordLimitSnapshots', () => {
   const snapshot = {
-    machineId: 'h',
+    observedOnMachineId: 'h',
     harnessKey: 'claude-code',
     accountRef: 'a'.repeat(64),
     windowKind: 'weekly' as const,
+    bucket: 'claude',
+    windowMinutes: 10080,
+    state: 'available' as const,
+    provenance: 'reported' as const,
     scopeModel: null,
     usedPercent: 10,
     resetsAt: null,
@@ -340,7 +344,7 @@ describe('recordLimitSnapshots', () => {
       snapshots: [{ ...snapshot, usedPercent: 40 }],
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
-      where: { id: 'lmtsnap_1' },
+      where: { id: 'lmtsnap_1', observedAt: { lte: 5n } },
       data: expect.objectContaining({ usedPercent: 40 }),
     })
   })
@@ -349,6 +353,20 @@ describe('recordLimitSnapshots', () => {
     m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 99n })
     await recordLimitSnapshots('org', { snapshots: [snapshot] })
     expect(m.snapshotUpdate).not.toHaveBeenCalled()
+    expect(m.snapshotCreate).not.toHaveBeenCalled()
+  })
+
+  it('uses an account/bucket/window key across machines and accepts open windows without percentages', async () => {
+    const row = { ...snapshot, observedOnMachineId: 'other-machine', bucket: 'pool-x', windowKind: '90m', windowMinutes: 90, state: 'exhausted' as const, provenance: 'error' as const, usedPercent: null }
+    expect(limitSnapshotInputSchema.safeParse(row).success).toBe(true)
+    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 4n })
+    await recordLimitSnapshots('org', { snapshots: [row] })
+    expect(m.snapshotFind).toHaveBeenCalledWith({ where: {
+      tenantId: 't1', harnessKey: 'claude-code', accountRef: row.accountRef,
+      bucket: 'pool-x', windowKind: '90m', scopeModel: null,
+    }, select: { id: true, observedAt: true } })
+    expect(m.snapshotUpdate).toHaveBeenCalledWith({ where: { id: 'lmtsnap_1', observedAt: { lte: 5n } },
+      data: expect.objectContaining({ observedOnMachineId: 'other-machine', usedPercent: null, state: 'exhausted', provenance: 'error' }) })
     expect(m.snapshotCreate).not.toHaveBeenCalled()
   })
 })
@@ -456,6 +474,7 @@ describe('usageSummary', () => {
         windowKind: 'weekly',
         scopeModel: null,
         usedPercent: 72,
+        bucket: 'claude', state: 'available', provenance: 'reported',
         resetsAt: 1776456000n,
         observedAt: 200n,
       },
@@ -468,6 +487,7 @@ describe('usageSummary', () => {
         windowKind: 'weekly',
         scopeModel: null,
         usedPercent: 30,
+        bucket: 'claude', state: 'available', provenance: 'reported',
         resetsAt: 1776456000n,
         observedAt: 100n,
       },
@@ -484,6 +504,7 @@ describe('usageSummary', () => {
         windowKind: 'weekly',
         scopeModel: null,
         usedPercent: 72,
+        bucket: 'claude', state: 'available', provenance: 'reported',
         resetsAt: 1776456000,
         observedAt: 200,
       },

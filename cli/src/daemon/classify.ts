@@ -8,6 +8,8 @@ import type { RuntimeStatus } from '@876/projects'
 
 import { classifyWorkerEnd } from '../end-reason.js'
 import { parseQuotaReset } from './quota.js'
+import { parseHarnessEnd, type QuotaLaunch } from './quota-parsers.js'
+import type { BucketMap } from './buckets.js'
 
 const exec = promisify(execFile)
 
@@ -31,6 +33,8 @@ export type ExitFacts = {
   oomKilled?: boolean
   /** Unix seconds; quota reset times are relative to it. */
   now?: number
+  launch?: QuotaLaunch
+  buckets?: BucketMap
 }
 
 /** The limit wording a harness prints, as the worker scripts matched it. */
@@ -46,8 +50,9 @@ export type ExitClassification = {
   endReason: AgentEndReason | null
   endDetail: string | null
   endClass: EndClass
+  refusal?: string
   /** The limit text and reset time when the end was a quota stop. */
-  quota: { limitText: string | null; resetAt: number | null } | null
+  quota: { limitText: string | null; resetAt: number | null; bucket?: string; windowKind?: string; windowInferred?: boolean } | null
 }
 
 /**
@@ -94,7 +99,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       runtimeStatus: 'lost',
       endReason: 'lost',
       endDetail: facts.detail,
-      endClass: 'lost',
+      endClass: 'crash',
       quota: null,
     }
   if (facts.cause === 'cancelled')
@@ -135,11 +140,21 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     reportResult: facts.reportResult,
     outputTail: facts.outputTail,
   })
+  const parsed = facts.launch && facts.reportResult !== 'completed' && facts.cause === 'exit'
+    ? parseHarnessEnd({ exitCode: facts.exitCode, signal: facts.signal, tail: facts.outputTail, launch: facts.launch, now: facts.now, buckets: facts.buckets })
+    : null
+  if (parsed && parsed.class !== 'none') {
+    end.reason = parsed.class === 'quota' ? 'usage-limit' : 'auth'
+    end.outcome = 'failed'
+    end.detail = parsed.evidence
+  }
   const quota =
     end.reason === 'usage-limit'
       ? {
           limitText: limitText(facts.outputTail) ?? end.detail,
-          resetAt: parseQuotaReset(facts.outputTail, facts.now),
+          resetAt: parsed?.resetsAt ?? parseQuotaReset(facts.outputTail, facts.now),
+          ...(parsed?.bucket ? { bucket: parsed.bucket } : {}),
+          ...(parsed?.windowKind ? { windowKind: parsed.windowKind, windowInferred: parsed.windowInferred ?? false } : {}),
         }
       : null
   return {
@@ -162,10 +177,11 @@ function endClassOf(
   end: { outcome: AgentSessionOutcome; reason: AgentEndReason | null }
 ): EndClass {
   if (end.reason === 'usage-limit') return 'quota'
+  if (end.reason === 'auth') return 'auth'
   // A filed completed report is the worker's word; teardown signals do not overrule it.
   if (end.reason === 'completed') return 'ok'
   if (facts.exitKnown && facts.signal) return 'killed'
   return end.outcome === 'completed' || end.outcome === 'handed_off'
     ? 'ok'
-    : 'error'
+    : 'crash'
 }

@@ -1,0 +1,468 @@
+import type { AgentRouteHealth } from '@876/projects/route-health'
+import { buildRouteHealthScopeKey } from '@876/projects/route-health'
+import type { ProjectsClient } from '@876/projects'
+import { join } from 'node:path'
+
+import type { HostEnvironment } from '../env.js'
+import { OperationLease, resolveLockHttp } from './operation-lock.js'
+import {
+  createBucketMap,
+  readBucketOverrides,
+  suspectBucketPairs,
+  type BucketMap,
+} from './buckets.js'
+import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
+import {
+  bucketStatus,
+  mergeRows,
+  type BucketStatus,
+  type LedgerRow,
+  UsageLedger,
+} from './usage-ledger.js'
+import {
+  probeBucket,
+  readHarnessUsage,
+  ProbeBudget,
+  type ProbeLock,
+  type ProbeTokens,
+  type RunCommand,
+  type UsageSubject,
+  spawnRunner,
+  localProbeLock,
+} from './usage-probe.js'
+
+export type UsageCandidate = { name: string; profile: LaunchProfileEntry }
+
+/** The ledger's label for a profile's account: its `account`, else the harness itself. */
+export const usageAccountLabel = (profile: LaunchProfileEntry): string =>
+  profile.account ?? profile.harness
+
+export type UsageStepDeps = {
+  ledger: UsageLedger
+  buckets?: BucketMap
+  host: HostEnvironment
+  run: RunCommand
+  budget: ProbeBudget
+  lock: ProbeLock
+  suspendedRoutes?: AgentRouteHealth[]
+  /** Unix seconds. */
+  now: number
+  log?: (message: string) => void
+  onTokens?: (tokens: ProbeTokens) => void | Promise<void>
+  recoverAuth?: (candidate: UsageCandidate, route: AgentRouteHealth) => Promise<boolean>
+  /** Tests replace the reader and the probe. */
+  reader?: typeof readHarnessUsage
+  probe?: typeof probeBucket
+}
+
+type Verdict = {
+  candidate: UsageCandidate
+  account: string
+  bucket: string
+  outcome: 'go' | 'unverified' | 'exhausted' | 'auth'
+  status: BucketStatus | null
+  /** Where an exhausted candidate reopens, when known. */
+  resetsAt: number | null
+  windowKind: string | null
+  windowInferred: boolean
+}
+
+export type UsageStepResult =
+  | {
+      ok: true
+      chosen: UsageCandidate
+      /** `chose claude2 (agy* claude exhausted)` when an earlier candidate was refused. */
+      chose: string | null
+      /** No reading answered; the launch goes ahead on trust. */
+      unverified: boolean
+    }
+  | { ok: false; reason: 'auth' | 'quota'; message: string; details: Record<string, unknown> }
+
+export function formatDuration(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  if (hours >= 48) return `${Math.floor(hours / 24)}d${hours % 24}h`
+  return `${hours}h${minutes % 60}m`
+}
+
+/** `18:42Z` within six hours, else the full UTC time. */
+export function formatReset(epoch: number, now: number): string {
+  const iso = new Date(epoch * 1000).toISOString()
+  return epoch - now < 6 * 3600
+    ? `${iso.slice(11, 16)}Z`
+    : `${iso.slice(0, 16)}Z`
+}
+
+const windowText = (verdict: Verdict) =>
+  verdict.windowKind
+    ? `${verdict.bucket}, ${verdict.windowKind}${verdict.windowInferred ? '~' : ''}`
+    : verdict.bucket
+
+function verdictLine(verdict: Verdict, width: number, now: number): string {
+  const head = `  ${verdict.account.padEnd(width)} (${windowText(verdict)})`
+  if (verdict.outcome === 'auth') return `${head}  signed out, no reset`
+  return verdict.resetsAt === null
+    ? `${head}  exhausted, reset unknown`
+    : `${head}  exhausted, resets ${formatReset(verdict.resetsAt, now)} (in ${formatDuration(verdict.resetsAt - now)})`
+}
+
+/** One line per candidate the preflight refused, the accounts free now, and what to do. */
+export function formatNoQuota(
+  model: string,
+  refused: readonly Verdict[],
+  available: readonly { account: string; model: string; info: string }[],
+  alternatives: readonly string[],
+  now: number
+): string {
+  const width = Math.max(...refused.map((verdict) => verdict.account.length))
+  const grouped = new Map<string, { accounts: string[]; model: string; info: string }>()
+  for (const entry of available) {
+    const key = `${entry.model}|${entry.info}`
+    const group = grouped.get(key) ?? { accounts: [], model: entry.model, info: entry.info }
+    if (!group.accounts.includes(entry.account)) group.accounts.push(entry.account)
+    grouped.set(key, group)
+  }
+  const free = [...grouped.values()].map(
+    (group) =>
+      `${group.accounts.join('/')} ${group.model}${group.info ? ` (${group.info})` : ''}`
+  )
+  const soonest = refused
+    .filter((verdict) => verdict.resetsAt !== null)
+    .sort((a, b) => a.resetsAt! - b.resetsAt!)[0]
+  const wait = soonest
+    ? `wait ${formatDuration(soonest.resetsAt! - now)} for ${soonest.account}`
+    : 'no reset time is known'
+  const next = alternatives.length
+    ? `${wait}, or delegate with target ${alternatives.slice(0, 3).join(' / ')}.`
+    : `${wait}, or add another account.`
+  return [
+    `876-no-quota: ${model}`,
+    ...refused.map((verdict) => verdictLine(verdict, width, now)),
+    `available now: ${free.length ? free.join(', ') : 'none'}`,
+    `next: ${next}`,
+  ].join('\n')
+}
+
+function chooseLine(chosen: UsageCandidate, refused: readonly Verdict[]): string {
+  const groups = new Map<string, { harness: string; accounts: Set<string>; bucket: string }>()
+  for (const verdict of refused) {
+    const key = `${verdict.candidate.profile.harness}|${verdict.bucket}`
+    const group = groups.get(key) ?? {
+      harness: verdict.candidate.profile.harness,
+      accounts: new Set<string>(),
+      bucket: verdict.bucket,
+    }
+    group.accounts.add(verdict.account)
+    groups.set(key, group)
+  }
+  const refusedText = [...groups.values()]
+    .map(
+      (group) =>
+        `${group.accounts.size > 1 ? `${group.harness}*` : [...group.accounts][0]} ${group.bucket}`
+    )
+    .join(', ')
+  return `chose ${usageAccountLabel(chosen.profile)} (${refusedText} exhausted)`
+}
+
+async function evaluate(
+  candidate: UsageCandidate,
+  deps: UsageStepDeps,
+  buckets: BucketMap,
+  rows: LedgerRow[]
+): Promise<Verdict> {
+  const { profile } = candidate
+  const account = usageAccountLabel(profile)
+  const bucket = buckets.bucketOf(profile.harness, profile.model)
+  const scope = {
+    harnessKey: profile.harness,
+    account,
+    bucket,
+    model: profile.model,
+  }
+  const verdict = (
+    outcome: Verdict['outcome'],
+    status: BucketStatus | null,
+    extra: Partial<Verdict> = {}
+  ): Verdict => ({
+    candidate,
+    account,
+    bucket,
+    outcome,
+    status,
+    resetsAt: status?.state === 'exhausted' ? status.resetsAt : null,
+    windowKind: status?.state === 'exhausted' ? status.windowKind : null,
+    windowInferred:
+      status?.state === 'exhausted' ? status.windowInferred : false,
+    ...extra,
+  })
+  const auth = async (evidence: string) => {
+    const scopeKey = buildRouteHealthScopeKey({ harnessKey: profile.harness, account, model: null, bucket: null })
+    await deps.ledger.recordRoute({ id: `local:${scopeKey}`, scopeKey, harnessKey: profile.harness,
+      account, model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null,
+      detail: evidence, observedAt: deps.now, observedByExecutionId: null,
+      createdAt: deps.now, updatedAt: deps.now })
+    return verdict('auth', null)
+  }
+
+  let status = bucketStatus(rows, scope, deps.now)
+  const suspension = isRouteSuspended(
+    profile.harness,
+    account,
+    profile.model,
+    deps.suspendedRoutes ?? [],
+    deps.now,
+    buckets
+  )
+  if (suspension.suspended && suspension.record)
+    if (!(suspension.record.reason === 'auth' &&
+      await deps.recoverAuth?.(candidate, suspension.record))) return verdict(
+      suspension.record.reason === 'auth' ? 'auth' : 'exhausted',
+      status.state === 'exhausted' ? status : null,
+      {
+        resetsAt: suspension.record.resetAt,
+        windowKind: status.windowKind,
+        windowInferred: status.windowInferred,
+      }
+    )
+
+  // An exhausted bucket is never read or probed again before its reset.
+  if (status.state === 'exhausted') return verdict('exhausted', status)
+  if (status.settled) return verdict('go', status)
+  // The runtime of a T3 profile owns its own readings; nothing local can ask.
+  if (profile.runtime === 't3') return verdict('unverified', status)
+
+  const subject: UsageSubject = {
+    harness: profile.harness,
+    account,
+    model: profile.model,
+    env: profile.env ?? {},
+  }
+  const read = deps.reader ?? readHarnessUsage
+  const reading = await read(subject, {
+    host: deps.host,
+    run: deps.run,
+    buckets,
+    now: deps.now,
+  }).catch(() => null)
+  if (reading && !Array.isArray(reading)) return auth(reading.auth)
+  if (reading) {
+    await deps.ledger.record(reading)
+    status = bucketStatus(mergeRows(rows, reading), scope, deps.now)
+    if (status.state === 'exhausted') return verdict('exhausted', status)
+    if (status.settled) return verdict('go', status)
+  }
+  const probeStartedAt = Date.now()
+  const outcome = await (deps.probe ?? probeBucket)(subject, bucket, {
+    host: deps.host,
+    run: deps.run,
+    ledger: deps.ledger,
+    budget: deps.budget,
+    lock: deps.lock,
+    buckets,
+    now: () => deps.now + Math.floor((Date.now() - probeStartedAt) / 1000),
+    onTokens: deps.onTokens,
+  }).catch(() => ({ kind: 'failed' as const, evidence: 'probe failed' }))
+  if (outcome.kind === 'auth') {
+    return auth(outcome.evidence)
+  }
+  if (outcome.kind === 'available') return verdict('go', status)
+  if (outcome.kind === 'exhausted' || outcome.kind === 'shared') {
+    status = bucketStatus(
+      mergeRows(rows, outcome.rows),
+      scope,
+      deps.now
+    )
+    return status.state === 'exhausted'
+      ? verdict('exhausted', status)
+      : verdict('go', status)
+  }
+  return verdict('unverified', status)
+}
+
+/**
+ * The usage step of the preflight: for each candidate in order, ask whether its
+ * account has quota in its bucket now. A reader answers first, then a reset time
+ * already known, then a budgeted probe. The first candidate that passes wins;
+ * with an explicit target, or when none passes, the launch is refused.
+ */
+export async function runUsageStep(
+  input: {
+    candidates: readonly UsageCandidate[]
+    /** Every profile on the machine, for naming the accounts free now. */
+    profiles?: Readonly<Record<string, LaunchProfileEntry>>
+  },
+  deps: UsageStepDeps
+): Promise<UsageStepResult> {
+  const startedAt = Date.now()
+  const initialNow = deps.now
+  const buckets = deps.buckets ?? createBucketMap()
+  let rows = await deps.ledger.read()
+  const routes = new Map<string, AgentRouteHealth>()
+  for (const route of [...deps.suspendedRoutes ?? [], ...await deps.ledger.routes()]) {
+    const previous = routes.get(route.scopeKey)
+    if (!previous || route.observedAt >= previous.observedAt) routes.set(route.scopeKey, route)
+  }
+  deps = { ...deps, suspendedRoutes: [...routes.values()] }
+  for (const scope of new Set(rows.map((row) => JSON.stringify([row.harnessKey, row.accountRef])))) {
+    const resets = rows.filter((row) => JSON.stringify([row.harnessKey, row.accountRef]) === scope && row.state === 'exhausted' && row.resetsAt !== null && row.resetsAt > deps.now)
+      .map((row) => ({ bucket: row.bucket, resetsAt: row.resetsAt! }))
+    for (const [a, b] of suspectBucketPairs(resets))
+      deps.log?.(`bucket-map-suspect: ${scope} ${a} and ${b} reset within 2 s of each other`)
+  }
+
+  const refused: Verdict[] = []
+  const known = input.candidates.find((candidate) => {
+    const profile = candidate.profile
+    const status = bucketStatus(rows, { harnessKey: profile.harness, account: usageAccountLabel(profile),
+      bucket: buckets.bucketOf(profile.harness, profile.model), model: profile.model }, deps.now)
+    return status.settled && status.state !== 'exhausted' && !isRouteSuspended(profile.harness,
+      usageAccountLabel(profile), profile.model, deps.suspendedRoutes, deps.now, buckets).suspended
+  })
+  for (const candidate of input.candidates) {
+    deps = { ...deps, now: initialNow + Math.floor((Date.now() - startedAt) / 1000) }
+    if (known && candidate !== known) {
+      const profile = candidate.profile
+      const status = bucketStatus(rows, { harnessKey: profile.harness, account: usageAccountLabel(profile),
+        bucket: buckets.bucketOf(profile.harness, profile.model), model: profile.model }, deps.now)
+      if (status.state !== 'exhausted' && !isRouteSuspended(profile.harness, usageAccountLabel(profile), profile.model, deps.suspendedRoutes, deps.now, buckets).suspended) continue
+    }
+    const verdict = await evaluate(candidate, deps, buckets, rows)
+    if (verdict.outcome === 'go' || verdict.outcome === 'unverified')
+      return {
+        ok: true,
+        chosen: candidate,
+        chose: refused.length ? chooseLine(candidate, refused) : candidate !== input.candidates[0] ? `chose ${usageAccountLabel(candidate.profile)} (recent quota reading)` : null,
+        unverified: verdict.outcome === 'unverified',
+      }
+    refused.push(verdict)
+    rows = await deps.ledger.read()
+    for (const route of await deps.ledger.routes()) routes.set(route.scopeKey, route)
+    deps = { ...deps, suspendedRoutes: [...routes.values()] }
+  }
+
+  // Accounts free now come from what the ledger already knows; nothing is probed for them.
+  const refusedAccounts = new Set(refused.map((verdict) => `${verdict.account}|${verdict.bucket}`))
+  const available: { account: string; model: string; info: string }[] = []
+  const alternatives: string[] = []
+  for (const [name, profile] of Object.entries(input.profiles ?? {})) {
+    const account = usageAccountLabel(profile)
+    const bucket = buckets.bucketOf(profile.harness, profile.model)
+    if (refusedAccounts.has(`${account}|${bucket}`)) continue
+    const suspended = isRouteSuspended(
+      profile.harness,
+      account,
+      profile.model,
+      deps.suspendedRoutes ?? [],
+      deps.now,
+      buckets
+    ).suspended
+    const status = bucketStatus(
+      rows,
+      { harnessKey: profile.harness, account, bucket, model: profile.model },
+      deps.now
+    )
+    if (suspended || !status.settled || status.state === 'exhausted') continue
+    available.push({
+      account,
+      model: profile.model,
+      info:
+        status.usedPercent !== null && status.windowKind
+          ? `${status.windowKind} ${Math.round(status.usedPercent)}% used`
+          : '',
+    })
+    alternatives.push(name)
+  }
+  const first = input.candidates[0]!
+  return {
+    ok: false,
+    reason: refused.every((verdict) => verdict.outcome === 'auth') ? 'auth' : 'quota',
+    message: formatNoQuota(first.profile.model, refused, available, alternatives, deps.now),
+    details: {
+      model: first.profile.model,
+      refused: refused.map((verdict) => ({
+        account: verdict.account,
+        bucket: verdict.bucket,
+        window: verdict.windowKind,
+        windowInferred: verdict.windowInferred,
+        outcome: verdict.outcome,
+        resetsAt: verdict.resetsAt,
+      })),
+      alternatives,
+    },
+  }
+}
+
+/** One cache and outbox per home; shared API reads have a 30-second TTL. */
+export function createUsageDependencies(input: {
+  host: HostEnvironment
+  machineId: string
+  projects?: ProjectsClient
+  organizationId?: string
+  executionId?: string
+  lock?: ProbeLock
+  run?: RunCommand
+  log?: (message: string) => void
+}): Omit<UsageStepDeps, 'now' | 'suspendedRoutes'> {
+  const { projects, organizationId, host } = input
+  const run = input.run ?? spawnRunner(host)
+  const ledger = new UsageLedger({
+    homeDir: host.homeDir,
+    readRemote: projects && organizationId ? async () => {
+      const result = await projects.delivery.fleet.retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
+      return result.data?.accounts?.map(({ harness, account, ...row }) => ({ ...row, harnessKey: harness, accountRef: account })) ?? null
+    } : undefined,
+    writeRemote: projects && organizationId ? async (rows) => {
+      for (let i = 0; i < rows.length; i += 50) {
+        const result = await projects.delivery.usage.recordLimits(organizationId, {
+          snapshots: rows.slice(i, i + 50).map((row) => ({ ...row, observedOnMachineId: input.machineId })),
+        }, { signal: AbortSignal.timeout(5000) })
+        if (result.error) return false
+      }
+      return true
+    } : undefined,
+    writeRouteRemote: projects && organizationId ? async (route) => {
+      const result = await projects.delivery.routeHealth.upsert(organizationId, {
+        harnessKey: route.harnessKey, account: route.account, model: route.model,
+        bucket: route.bucket, status: route.status, reason: route.reason,
+        resetAt: route.resetAt, detail: route.detail, observedAt: route.observedAt,
+        observedByExecutionId: route.observedByExecutionId ?? undefined,
+      }, { signal: AbortSignal.timeout(5000) })
+      return !result.error
+    } : undefined,
+  })
+  const local = localProbeLock(host.homeDir)
+  return {
+    host, run, ledger,
+    buckets: createBucketMap(readBucketOverrides(host.homeDir)),
+    budget: new ProbeBudget(join(host.homeDir, '.876', 'daemon', 'probe-budget.json')),
+    // Never substitute a local lock for an unavailable shared lock while online.
+    lock: input.lock ?? { acquire: async (scope, ttl) => {
+      if (!ledger.remoteAvailable) return local.acquire(scope, ttl)
+      const holderExecutionId = input.executionId ?? process.env.PROJECTS_EXECUTION_ID
+      if (!holderExecutionId) return null
+      const http = await resolveLockHttp(host.homeDir)
+      if (!http) return null
+      const result = await OperationLease.acquire(http, {
+        scope, holderExecutionId, machineId: input.machineId, ttlSeconds: Math.ceil(ttl / 1000),
+      })
+      if (result.error) return result.error.code.startsWith('network/') ? local.acquire(scope, ttl) : null
+      return { fencingToken: result.data.fencingToken, release: async () => { await result.data.release() } }
+    } },
+    log: input.log,
+    recoverAuth: async ({ profile }, route) => {
+      if (!profile.authCheck?.length) return false
+      const checked = await run(profile.authCheck, { env: profile.env ?? {}, timeoutMs: 10_000 })
+      if (checked.exitCode !== 0 || checked.timedOut) return false
+      await ledger.recordRoute({ ...route, status: 'healthy', reason: null, resetAt: null,
+        observedAt: Math.floor(Date.now() / 1000), updatedAt: Math.floor(Date.now() / 1000) })
+      return true
+    },
+    onTokens: input.executionId && projects && organizationId ? async (tokens) => {
+      await projects.delivery.usage.record(organizationId, input.executionId!, { observations: [{
+        ...tokens, source: 'probe', sourceEventId: `probe:${crypto.randomUUID()}`,
+        quality: 'reported', observedAt: Math.floor(Date.now() / 1000),
+      }] })
+    } : undefined,
+  }
+}

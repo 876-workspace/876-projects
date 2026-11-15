@@ -3,6 +3,7 @@ export * from './delegations.js'
 export * from './route-health.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
+import { limitProvenanceSchema, limitStateSchema } from './usage-ledger.js'
 import {
   briefPhaseContextSchema,
   briefScopeOverlapSchema,
@@ -5092,6 +5093,7 @@ export type DelegationRuntimeUpdateInput = {
   endDetail?: string | null
   /** How the daemon classified the end; the parent's notice is worded by it. */
   endClass?: import('./agent-end-reason.js').EndClass
+  endNotice?: string
   /** Epoch seconds at which a quota-limited account is expected to reset. */
   quotaResetAt?: number | null
   /** The worker's report file is final: the process exited, or the file settled with no live children. */
@@ -6050,7 +6052,7 @@ export const planImportInputSchema = z.strictObject({
 export type PlanImportInput = z.infer<typeof planImportInputSchema>
 
 export const usageObservationInputSchema = z.strictObject({
-  source: z.enum(['history-scan', 'live-event', 'client-report']),
+  source: z.enum(['history-scan', 'live-event', 'client-report', 'probe']),
   sourceEventId: z.string().min(1).max(300),
   sourceFingerprint: z.string().max(300).optional(),
   harnessKey: z.string().max(100).optional(),
@@ -6091,13 +6093,22 @@ export const recordUsageResultSchema = z.object({
 })
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
 
+/**
+ * One account, bucket and window. `windowKind` and `bucket` are open strings,
+ * so a provider's new window is stored, not rejected; `accountRef` is the
+ * instance label until accounts are modelled.
+ */
 export const limitSnapshotInputSchema = z.strictObject({
-  machineId: z.string().min(1).max(200),
+  observedOnMachineId: z.string().min(1).max(200),
   harnessKey: z.string().min(1).max(100),
-  accountRef: z.string().regex(/^[0-9a-f]{64}$/),
-  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
+  accountRef: z.string().min(1).max(200),
+  bucket: z.string().min(1).max(100),
+  windowKind: z.string().min(1).max(60),
+  windowMinutes: z.number().int().positive().nullable(),
   scopeModel: z.string().max(200).nullable(),
-  usedPercent: z.number().min(0).max(100),
+  state: limitStateSchema,
+  provenance: limitProvenanceSchema,
+  usedPercent: z.number().min(0).max(100).nullable(),
   resetsAt: z.number().int().nullable(),
   observedAt: z.number().int(),
 })
@@ -6181,9 +6192,12 @@ export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
 export const usageLimitReadingSchema = z.object({
   harnessKey: z.string(),
-  windowKind: z.enum(['session', 'weekly', 'weekly-model', 'monthly']),
+  bucket: z.string(),
+  windowKind: z.string(),
   scopeModel: z.string().nullable(),
-  usedPercent: z.number(),
+  state: limitStateSchema,
+  provenance: limitProvenanceSchema,
+  usedPercent: z.number().nullable(),
   resetsAt: z.number().int().nullable(),
   observedAt: z.number().int(),
 })

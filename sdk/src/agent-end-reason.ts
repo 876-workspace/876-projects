@@ -24,11 +24,11 @@ export type AgentEndReason = (typeof AGENT_END_REASONS)[number]
 /** How the daemon classifies the end of a process it supervised. */
 export const END_CLASSES = [
   'ok',
-  'error',
+  'crash',
+  'auth',
   'killed',
   'quota',
   'oom',
-  'lost',
 ] as const
 export type EndClass = (typeof END_CLASSES)[number]
 

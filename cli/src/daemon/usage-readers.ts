@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+
+import { createBucketMap, windowKindFromMinutes, type BucketMap } from './buckets.js'
+import { parseQuotaReset } from './quota.js'
+import type { LedgerRow } from './usage-ledger.js'
 
 export type HistoryUsageObservation = {
   source: 'history-scan'
@@ -17,16 +19,8 @@ export type HistoryUsageObservation = {
   observedAt: number
 }
 
-export type LimitInput = {
-  machineId: string
-  harnessKey: string
-  accountRef: string
-  windowKind: 'session' | 'weekly' | 'weekly-model' | 'monthly'
-  scopeModel: string | null
-  usedPercent: number
-  resetsAt: number | null
-  observedAt: number
-}
+/** A reading as sent to the shared ledger. */
+export type LimitInput = LedgerRow & { observedOnMachineId: string }
 
 function parseTimestamp(raw: unknown): number {
   if (typeof raw === 'string') {
@@ -38,29 +32,6 @@ function parseTimestamp(raw: unknown): number {
     return raw > 1e11 ? Math.floor(raw / 1000) : Math.floor(raw)
   }
   return Math.floor(Date.now() / 1000)
-}
-
-/**
- * The limit ref of one account on one host: a salted hash of the account's own
- * identifier, so two accounts never share a ref and the id is not recoverable.
- */
-export function accountRef(machineId: string, accountId: string): string {
-  return createHash('sha256').update(`${machineId}\0${accountId}`).digest('hex')
-}
-
-/** The Codex account id from its auth file, or null when it cannot be read. */
-export async function readCodexAccountId(
-  homeDir: string
-): Promise<string | null> {
-  try {
-    const auth = JSON.parse(
-      await readFile(join(homeDir, '.codex', 'auth.json'), 'utf8')
-    ) as { tokens?: { account_id?: unknown } }
-    const id = auth.tokens?.account_id
-    return typeof id === 'string' && id ? id : null
-  } catch {
-    return null
-  }
 }
 
 /** A token count: absent is zero; a present value must be a non-negative integer. */
@@ -101,9 +72,11 @@ export function readCodexRollout(
     sessionId: string
     fallbackModel?: string
     machineId: string
+    /** The account's instance label; limits belong to an account. */
     accountRef: string
     fingerprint: string
     harnessKey?: string
+    buckets?: BucketMap
   }
 ): { observations: HistoryUsageObservation[]; limits: LimitInput[] } {
   const observations: HistoryUsageObservation[] = []
@@ -191,10 +164,11 @@ export function readCodexRollout(
   }
 
   if (lastRateLimits) {
-    const taken = new Set<LimitInput['windowKind']>()
+    const buckets = ctx.buckets ?? createBucketMap()
+    const taken = new Set<string>()
     const windows = [
-      { window: lastRateLimits.primary, fallback: 'session' as const },
-      { window: lastRateLimits.secondary, fallback: 'weekly' as const },
+      { window: lastRateLimits.primary, fallback: 'five_hour' },
+      { window: lastRateLimits.secondary, fallback: 'weekly' },
     ]
     for (const { window, fallback } of windows) {
       if (!window || typeof window !== 'object') continue
@@ -206,28 +180,34 @@ export function readCodexRollout(
         usedPercent > 100
       )
         continue
-      const minutes = window.window_minutes
-      const windowKind: LimitInput['windowKind'] =
-        typeof minutes === 'number' && minutes > 0
-          ? minutes <= 360
-            ? 'session'
-            : 'weekly'
-          : fallback
+      const minutes =
+        typeof window.window_minutes === 'number' && window.window_minutes > 0
+          ? Math.round(window.window_minutes)
+          : null
+      const windowKind =
+        minutes !== null ? windowKindFromMinutes(minutes) : fallback
       // Two windows of the same kind would share one key and overwrite each other.
       if (taken.has(windowKind)) continue
       taken.add(windowKind)
+      const resetsAt =
+        typeof window.resets_at === 'number' && Number.isInteger(window.resets_at)
+          ? window.resets_at
+          : null
       limits.push({
-        machineId: ctx.machineId,
+        observedOnMachineId: ctx.machineId,
         harnessKey,
         accountRef: ctx.accountRef,
+        bucket: buckets.bucketOf(harnessKey, null),
         windowKind,
+        windowMinutes: minutes,
         scopeModel: null,
+        state:
+          usedPercent >= 100 && (resetsAt === null || resetsAt > lastRateLimitsObservedAt)
+            ? 'exhausted'
+            : 'available',
+        provenance: 'reported',
         usedPercent,
-        resetsAt:
-          typeof window.resets_at === 'number' &&
-          Number.isInteger(window.resets_at)
-            ? window.resets_at
-            : null,
+        resetsAt,
         observedAt: lastRateLimitsObservedAt,
       })
     }
@@ -312,4 +292,125 @@ export function readClaudeSession(
   }
 
   return { observations }
+}
+
+const slug = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+/** `5h` or `weekly` to minutes; an unrecognised window has none. */
+function agyWindowMinutes(window: string): number | null {
+  if (window === 'weekly') return 10080
+  const hours = /^(\d+)h$/.exec(window)
+  return hours ? Number(hours[1]) * 60 : null
+}
+
+/**
+ * The quota table `agy -p "/usage" --output-format json` prints: groups of
+ * models that share a weekly and a five-hour window, with the fraction left
+ * and the reset time. It costs no tokens. A window marked `disabled` does not
+ * apply while the weekly one is spent, so it is not recorded. Verified against
+ * the installed CLI on 2026-11-15: `/usage` returned zero token counts.
+ */
+export function readAgyUsage(
+  output: string,
+  ctx: { account: string; buckets?: BucketMap; observedAt: number }
+): LedgerRow[] {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(output)
+  } catch {
+    return []
+  }
+  const groups = (
+    parsed as { command?: { data?: { groups?: unknown } } } | null
+  )?.command?.data?.groups
+  if (!Array.isArray(groups)) return []
+  const buckets = ctx.buckets ?? createBucketMap()
+  const rows: LedgerRow[] = []
+  for (const group of groups as Array<Record<string, unknown>>) {
+    const name = typeof group.name === 'string' ? group.name : ''
+    // A group names the models it shares; a model's bucket comes from the map.
+    const bucket = /claude|gpt/i.test(name)
+      ? buckets.bucketOf('agy', 'claude-model')
+      : /argon/i.test(name)
+        ? buckets.bucketOf('agy', 'gemini-4-argon-model')
+        : /gemini/i.test(name)
+          ? buckets.bucketOf('agy', 'gemini-model')
+          : slug(name)
+    if (!bucket || !Array.isArray(group.buckets)) continue
+    for (const entry of group.buckets as Array<Record<string, unknown>>) {
+      const fraction = entry.remaining_fraction
+      if (
+        entry.disabled === true ||
+        typeof entry.window !== 'string' ||
+        typeof fraction !== 'number' ||
+        !Number.isFinite(fraction)
+      )
+        continue
+      const minutes = agyWindowMinutes(entry.window)
+      const resetsAt =
+        typeof entry.reset_time === 'string'
+          ? Math.floor(Date.parse(entry.reset_time) / 1000)
+          : null
+      const description =
+        typeof entry.description === 'string' ? entry.description : ''
+      rows.push({
+        harnessKey: 'agy',
+        accountRef: ctx.account,
+        bucket,
+        windowKind:
+          minutes !== null ? windowKindFromMinutes(minutes) : entry.window,
+        windowMinutes: minutes,
+        scopeModel: null,
+        state: fraction <= 0 || /hit your/i.test(description) ? 'exhausted' : 'available',
+        provenance: 'reported',
+        usedPercent: Math.round(Math.min(1, Math.max(0, 1 - fraction)) * 1000) / 10,
+        resetsAt: resetsAt !== null && Number.isFinite(resetsAt) ? resetsAt : null,
+        observedAt: ctx.observedAt,
+      })
+    }
+  }
+  return rows
+}
+
+/**
+ * Claude Code's `/usage` text: "Current session: 75% used · resets Nov 15,
+ * 1:59am (UTC)" and one line per weekly window ("Current week (all models)",
+ * "Current week (Fable)"). Verified on 2026-11-15: `claude -p /usage`
+ * returned `local_command: usage`, `num_turns: 0` and zero tokens.
+ */
+export function readClaudeUsage(
+  text: string,
+  ctx: { account: string; buckets?: BucketMap; observedAt: number }
+): LedgerRow[] {
+  const bucket = (ctx.buckets ?? createBucketMap()).bucketOf('claude', null)
+  const rows: LedgerRow[] = []
+  for (const line of text.split(/\r?\n/)) {
+    const match =
+      /^\s*Current (session|week(?: \(([^)]+)\))?):\s*(\d+(?:\.\d+)?)%\s+used(.*)$/i.exec(
+        line
+      )
+    if (!match) continue
+    const used = Number(match[3])
+    const resetsAt = parseQuotaReset(match[4] ?? '', ctx.observedAt)
+    const session = match[1]!.toLowerCase() === 'session'
+    const scope = match[2]?.trim()
+    rows.push({
+      harnessKey: 'claude',
+      accountRef: ctx.account,
+      bucket,
+      windowKind: session ? 'five_hour' : 'weekly',
+      windowMinutes: session ? 300 : 10080,
+      scopeModel: !session && scope && !/^all models$/i.test(scope) ? scope.toLowerCase() : null,
+      state: used >= 100 ? 'exhausted' : 'available',
+      provenance: 'reported',
+      usedPercent: used,
+      resetsAt,
+      observedAt: ctx.observedAt,
+    })
+  }
+  return rows
 }

@@ -17,6 +17,8 @@ import {
 } from './index.js'
 import { writeProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
+import { UsageLedger } from './usage-ledger.js'
+import { ProbeBudget, localProbeLock } from './usage-probe.js'
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -294,6 +296,8 @@ describe('managed delegations through the daemon', () => {
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
+    vi.clearAllMocks()
+    delivered.length = 0
     home = await mkdtemp(join(tmpdir(), '876-delegation-home-'))
     work = await mkdtemp(join(tmpdir(), '876-delegation-work-'))
     const bin = join(work, 'bin')
@@ -327,8 +331,8 @@ console.log('ran ' + args.join(' '))
     }
     await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
       profiles: {
-        fast: { harness: 'codex', model: 'gpt-5.4' },
-        slow: { harness: 'codex', model: 'gpt-5.1' },
+        fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
+        slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
       },
     })
   })
@@ -354,6 +358,15 @@ console.log('ran ' + args.join(' '))
       api: () => daemonApi,
       delegationApi: fake.api,
       probes,
+      usage: {
+        host: { homeDir: home, pathDirs: [], platform: 'linux', pathSeparator: ':' },
+        ledger: new UsageLedger({ homeDir: home, writeRouteRemote: async (route) => {
+          await fake.api.projects.delivery.routeHealth.upsert(fake.api.organizationId, route)
+          return true
+        } }),
+        budget: new ProbeBudget(join(home, 'budget.json')), lock: localProbeLock(home),
+        run: vi.fn(), reader: async () => null, probe: async () => ({ kind: 'no-probe' }),
+      },
     })
     if (!daemon) throw new Error('daemon did not start')
     daemons.push(daemon)
@@ -364,10 +377,10 @@ console.log('ran ' + args.join(' '))
     const deadline = Date.now() + 10_000
     while (!done() && Date.now() < deadline)
       await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(done()).toBe(true)
+    if (!done()) throw new Error(await readFile(daemonPaths(home, env).log, 'utf8'))
   }
 
-  it('suspends the route on quota output and launches exactly one fallback', async () => {
+  it('retries startup on the same execution without a terminal notice or consuming the fallback', async () => {
     const fake = fakeApi([initial])
     const client = await startDaemon(fake)
 
@@ -377,11 +390,12 @@ console.log('ran ' + args.join(' '))
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
 
-    await waitFor(() => fake.created.length > 0)
+    await waitFor(() => delivered.some((op) => op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'))
     expect(fake.upserts).toHaveLength(1)
     expect(fake.upserts[0]).toMatchObject({
       harnessKey: 'codex',
-      model: 'gpt-5.4',
+      model: null,
+      bucket: 'codex', account: 'codex-a',
       status: 'suspended',
       reason: 'quota',
       observedByExecutionId: 'exec_initial',
@@ -390,7 +404,6 @@ console.log('ran ' + args.join(' '))
       Math.floor(Date.now() / 1000) + 160 * 3600
     )
     // The binding records what was launched, and the end is classified as quota.
-    await waitFor(() => delivered.some((op) => op.body.endClass === 'quota'))
     expect(
       delivered.find((op) => op.body.runtimeStatus === 'starting')?.body
     ).toMatchObject({
@@ -398,29 +411,17 @@ console.log('ran ' + args.join(' '))
       pidStartTime: expect.any(String),
       account: expect.any(String),
     })
-    expect(
-      delivered.find((op) => op.body.endClass === 'quota')?.body
-    ).toMatchObject({
-      endReason: 'usage-limit',
-      quotaResetAt: expect.any(Number),
-    })
-    expect(fake.created).toEqual([
-      {
-        parentExecutionId: 'exec_parent',
-        briefId: 'brf_42',
-        role: 'implementer',
-        continuationNote: 'fallback after quota on fast',
-      },
-    ])
+    expect(delivered.filter((op) => op.body.endClass === 'quota')).toEqual([])
+    expect(fake.created).toEqual([])
 
     const { event } = await client.call('events.next', {
-      executionId: 'exec_fallback_1',
+      executionId: 'exec_initial',
       timeoutMs: 5000,
     })
-    expect(event).toMatchObject({ executionId: 'exec_fallback_1' })
-    expect(fake.created).toHaveLength(1)
+    expect(event).toMatchObject({ executionId: 'exec_initial' })
+    expect(fake.created).toHaveLength(0)
     expect(fake.upserts).toHaveLength(1)
-    expect(fake.launch.revokeDelegationToken).toHaveBeenCalledTimes(2)
+    await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
   }, 20_000)
 
   it('skips a denied candidate profile and starts the next allowed one', async () => {
@@ -438,6 +439,29 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       timeoutMs: 5000,
     })
+  }, 20_000)
+
+  it.each(['quota', 'auth'] as const)('watches a live %s line, suspends its scope once and retries before notifying the parent', async (reason) => {
+    const message = reason === 'quota' ? "You've hit your usage limit. Resets in 20h48m" : 'Not logged in. Please run codex login.'
+    await writeFile(join(work, 'fake-harness.js'), `
+const args = process.argv.slice(2)
+if (args.includes('gpt-5.4')) {
+  process.on('SIGTERM', () => {})
+  console.error(${JSON.stringify(message)})
+  setInterval(() => {}, 1000)
+} else console.log('finished')
+`)
+    const fake = fakeApi([initial])
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', { executionId: 'exec_initial', cwd: work })
+    await client.call('events.next', { executionId: 'exec_initial', timeoutMs: 5000 })
+    await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
+    expect(fake.upserts).toHaveLength(1)
+    expect(fake.upserts[0]).toMatchObject({ reason, account: 'codex-a', model: null,
+      bucket: reason === 'quota' ? 'codex' : null,
+      resetAt: reason === 'quota' ? expect.any(Number) : null })
+    expect(fake.created).toEqual([])
+    expect(delivered.filter((op) => op.body.endClass === reason)).toEqual([])
   }, 20_000)
 
   it('fails with route-unavailable when no candidate is allowed', async () => {
@@ -493,9 +517,9 @@ console.log('ran ' + args.join(' '))
       cwd: work,
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
-    await waitFor(() => fake.created.length > 0)
+    await waitFor(() => delivered.some((op) => op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'))
     await client.call('events.next', {
-      executionId: 'exec_fallback_1',
+      executionId: 'exec_initial',
       timeoutMs: 5000,
     })
   }, 20_000)

@@ -276,6 +276,7 @@ export async function updateDelegationRuntime(
         status: input.runtimeStatus as
           'exited' | 'startup_failed' | 'cancelled' | 'lost',
         ...(input.endClass ? { endClass: input.endClass } : {}),
+        endNotice: input.endNotice,
         quotaResetAt: input.quotaResetAt ?? null,
         causeText:
           terminationReason ?? input.endReason ?? input.terminationReason,

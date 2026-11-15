@@ -13,6 +13,7 @@ const { repository, shared, delivery, routeHealth } = vi.hoisted(() => ({
   repository: {
     enrollMachine: vi.fn(),
     listMachines: vi.fn(),
+    listLimitSnapshots: vi.fn(),
     findMachineCredential: vi.fn(),
     recordMachineHeartbeat: vi.fn(),
     listActiveBindings: vi.fn(),
@@ -89,6 +90,7 @@ beforeEach(() => {
   })
   repository.enrollMachine.mockResolvedValue('enrolled')
   repository.listMachines.mockResolvedValue([row])
+  repository.listLimitSnapshots.mockResolvedValue([])
   repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listActiveBindings.mockResolvedValue([])

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, stat, writeFile } from 'node:fs/promises'
 import { uptime } from 'node:os'
 import { dirname } from 'node:path'
 
@@ -15,6 +15,7 @@ import { formatEndReason } from '@876/projects/agent-end-reason'
 import { parseNativeRef, removePidEntry } from '@876/projects/agent-lineage'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { ProbeTokens } from './usage-probe.js'
 
 import {
   ADMISSION_RECHECK_MS,
@@ -40,10 +41,8 @@ import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import { identifySession } from './resume.js'
 import { findTranscript } from './session-artifacts.js'
 import {
-  accountRef,
   buildFingerprint,
   readClaudeSession,
-  readCodexAccountId,
   readCodexRollout,
   type HistoryUsageObservation,
   type LimitInput,
@@ -60,6 +59,9 @@ import {
 } from './processes.js'
 import { descendants, readProcfs, type ProcessTable } from './observer.js'
 import { buildRecoveryReport } from './recovery-report.js'
+import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
+import { formatEndNotice } from './notices.js'
+import { createBucketMap, readBucketOverrides } from './buckets.js'
 import {
   applyEvent,
   type DaemonState,
@@ -106,6 +108,7 @@ export type EngineOptions = {
   homeDir: string
   paths: DaemonPaths
   machineId: string
+  machineLabel?: string
   state: DaemonState
   journal: Journal
   outbox: Outbox
@@ -138,6 +141,8 @@ export type EngineOptions = {
     classification: ExitClassification,
     outputTail: string
   ) => Promise<void>
+  onStartupFailure?: (entry: Entry, classification: ExitClassification, outputTail: string) => Promise<boolean>
+  onStartupEvidence?: (entry: Entry, classification: ExitClassification, outputTail: string) => Promise<void>
 }
 
 type Waiter = {
@@ -168,6 +173,8 @@ export class Engine {
   private readonly pollingStartup = new Map<string, number>()
   private readonly consumed = new Map<string, number>()
   private readonly finalizing = new Set<string>()
+  private readonly retrying = new Set<string>()
+  private readonly startupEvidence = new Map<string, QuotaParse>()
   private heartbeatTicks = 0
   /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
   private readonly usageCaptures = new Map<
@@ -411,7 +418,7 @@ export class Engine {
         'Machine is draining; new managed launches are refused. Use eight76 fleet drain <machine> --off to resume admission.'
       )
     const existing = this.byExecution(params.executionId)
-    if (existing) return { accepted: true, state: existing.phase, warnings: [] }
+    if (existing && !this.retrying.delete(params.executionId)) return { accepted: true, state: existing.phase, warnings: [] }
     const id = `exec:${params.executionId}`
     const entry: Entry = {
       id,
@@ -428,6 +435,7 @@ export class Engine {
       spawnedAt: null,
       baseline: null,
       launch: {
+        runId: params.runId ?? null,
         command: params.command,
         maxRuntimeMs: params.maxRuntimeMs ?? null,
         after: params.after ?? [],
@@ -436,6 +444,7 @@ export class Engine {
         harness: params.harness ?? null,
         model: params.model ?? null,
         account: params.account ?? null,
+        usageAccount: params.usageAccount ?? null,
         reportPath: params.reportPath ?? null,
         goalRequested: params.goalRequested ?? false,
       },
@@ -460,6 +469,30 @@ export class Engine {
       state: current.phase,
       warnings: current.sharedTree ? [SHARED_TREE_WARNING(current.cwd)] : [],
     }
+  }
+
+  async recordProbeUsage(executionId: string, tokens: ProbeTokens) {
+    const id = `probe:${crypto.randomUUID()}`
+    await this.options.outbox.enqueue(id, executionId, {
+      kind: 'usage', body: { observations: [{ ...tokens, source: 'probe', sourceEventId: id,
+        quality: 'reported', observedAt: Math.floor(this.now() / 1000) }] },
+    })
+    await this.options.outbox.flush()
+  }
+
+  /** Called only after an owned startup attempt has exited. */
+  async prepareRetry(executionId: string) {
+    const entry = this.byExecution(executionId)
+    if (!entry?.managed || entry.phase !== 'exited') throw new Error('Startup attempt is still running.')
+    if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
+    this.children.delete(entry.id)
+    this.intents.delete(entry.id)
+    this.connected.delete(entry.id)
+    this.pollingStartup.delete(entry.id)
+    this.startupEvidence.delete(entry.id)
+    this.finalizing.delete(entry.id)
+    this.retrying.add(executionId)
+    await writeFile(runLogPath(this.options.paths.runs, executionId), '', { mode: 0o600 })
   }
 
   async admitQueued() {
@@ -524,7 +557,7 @@ export class Engine {
       })
       await this.markSharedTree(entry)
       await this.options.outbox.enqueue(
-        `ru:${entry.executionId}:starting`,
+        `ru:${entry.executionId}:starting:${child.pid}:${child.startTime}`,
         entry.executionId!,
         {
           kind: 'runtime-update',
@@ -603,6 +636,27 @@ export class Engine {
     const now = this.now()
     for (const entry of this.entries()) {
       if (entry.phase !== 'running' || !entry.pid) continue
+      if (entry.managed && entry.launch?.harness && !this.startupEvidence.has(entry.id) && !this.intents.has(entry.id) &&
+        now - (entry.spawnedAt ?? entry.registeredAt) <= 90_000) {
+        const tail = await readLogTail(runLogPath(this.options.paths.runs, entry.executionId!))
+        const parsed = parseHarnessEnd({
+          exitCode: null, signal: null, alive: true, tail,
+          launch: { harness: entry.launch.harness, account: entry.launch.usageAccount, model: entry.launch.model ?? '' },
+          now: Math.floor(now / 1000),
+          buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
+        })
+        if (parsed.class !== 'none') {
+          this.startupEvidence.set(entry.id, parsed)
+          const classification = classifyExit({ exitCode: 1, signal: null, exitKnown: true,
+            connected: this.connected.has(entry.id), managed: true, outputTail: tail,
+            reportResult: null, maxRuntimeMs: entry.launch.maxRuntimeMs, cause: 'exit', detail: null,
+            now: Math.floor(now / 1000), launch: { harness: entry.launch.harness, model: entry.launch.model ?? '' } })
+          await this.options.onStartupEvidence?.(entry, classification, tail).catch((error) =>
+            this.options.log(`startup quota recording failed for ${entry.id}: ${String(error)}`))
+          terminateGroup(entry.pid, this.timing.killGraceMs)
+          continue
+        }
+      }
       // A process this daemon did not start (or started before a restart)
       // has no exit event; its status stays unknown.
       if (
@@ -761,12 +815,19 @@ export class Engine {
     const executionId = entry.executionId
     const api = this.options.api()
     const { outbox } = this.options
+    const log = entry.managed ? runLogPath(this.options.paths.runs, executionId ?? entry.id) : null
+    const outputTail = log ? await readLogTail(log) : null
+    const earlyFailure = entry.launch?.harness && exit.cause === 'exit' &&
+      exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+      ? parseHarnessEnd({ exitCode: exit.code, signal: exit.signal, tail: outputTail ?? '',
+          launch: { harness: entry.launch.harness, model: entry.launch.model ?? '' }, now: Math.floor(exit.at / 1000) }).class !== 'none'
+      : false
     // Only workers owe a report; a root session ending needs none.
     const owesReport =
       entry.managed || !!entry.parentExecutionId || !!entry.briefId
     const workerReport =
       executionId && owesReport
-        ? await this.awaitWorkerReport(executionId)
+        ? earlyFailure ? this.workerReport(await api?.reports(executionId) ?? null) : await this.awaitWorkerReport(executionId)
         : null
     const session = executionId
       ? ((await api?.session(executionId)) ?? null)
@@ -782,10 +843,6 @@ export class Engine {
       brief?.scopePaths ?? [],
       brief?.forbiddenPaths ?? []
     )
-    const log = entry.managed
-      ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
-      : null
-    const outputTail = log ? await readLogTail(log) : null
     const oomKilled =
       entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
         ? await (this.options.oomKilled ?? kernelOomKilled)(
@@ -818,7 +875,26 @@ export class Engine {
       detail: exit.detail,
       oomKilled,
       now: Math.floor(this.now() / 1000),
+      ...(entry.launch?.harness ? { launch: { harness: entry.launch.harness, account: entry.launch.usageAccount, model: entry.launch.model ?? '' } } : {}),
+      buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
     })
+    const startupEvidence = this.startupEvidence.get(entry.id)
+    if (startupEvidence && !workerReport && exit.cause === 'exit') {
+      classification.endReason = startupEvidence.class === 'auth' ? 'auth' : 'usage-limit'
+      classification.endClass = startupEvidence.class === 'auth' ? 'auth' : 'quota'
+      classification.outcome = 'failed'
+      classification.endDetail = startupEvidence.evidence
+      if (startupEvidence.class === 'quota') classification.quota = {
+        limitText: startupEvidence.evidence, resetAt: startupEvidence.resetsAt ?? null,
+        bucket: startupEvidence.bucket, windowKind: startupEvidence.windowKind,
+        windowInferred: startupEvidence.windowInferred,
+      }
+    }
+    if (entry.managed && !workerReport && exit.cause === 'exit' &&
+      exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
+      (classification.endReason === 'usage-limit' || classification.endReason === 'auth') &&
+      this.options.onStartupFailure &&
+      await this.options.onStartupFailure(entry, classification, outputTail ?? '')) return
     let reportId = workerReport?.id ?? null
     if (executionId) {
       if (changes && entry.baseline) {
@@ -877,6 +953,13 @@ export class Engine {
             endReason: classification.endReason,
             endDetail: classification.endDetail,
             endClass: classification.endClass,
+            endNotice: formatEndNotice({
+              classification, account: entry.launch?.usageAccount ?? entry.launch?.harness ?? 'unknown',
+              bucket: classification.quota?.bucket ?? createBucketMap().bucketOf(entry.launch?.harness ?? '', entry.launch?.model),
+              run: entry.launch?.runId ?? executionId, machine: this.options.machineLabel ?? this.options.machineId, cwd: entry.cwd,
+              changedFiles: changes?.paths.length ?? 0, reportWritten: !!workerReport || !!reportReady,
+              outputTail: outputTail ?? '',
+            }),
             ...(classification.quota
               ? {
                   quotaResetAt: classification.quota.resetAt,
@@ -940,6 +1023,7 @@ export class Engine {
     )
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
+    this.startupEvidence.delete(entry.id)
     this.intents.delete(entry.id)
     this.finalizing.delete(entry.id)
     this.notify(this.state.entries[entry.id]!)
@@ -1198,20 +1282,17 @@ export class Engine {
       let limits: LimitInput[] = []
 
       if (isCodex) {
-        // Limits belong to an account; without a real account id they are not recorded.
-        const accountId = await readCodexAccountId(this.options.homeDir)
+        // Limits belong to an account: the label the launch's profile names.
         const parsed = readCodexRollout(content, {
           sessionId: identity.nativeSessionId,
           fallbackModel: session.identity.model.value ?? undefined,
           machineId: this.options.machineId,
-          accountRef: accountId
-            ? accountRef(this.options.machineId, accountId)
-            : '',
+          accountRef: entry.launch?.usageAccount ?? 'codex',
           fingerprint,
           harnessKey: 'codex',
         })
         observations = parsed.observations
-        limits = accountId ? parsed.limits : []
+        limits = parsed.limits
       } else if (isClaude) {
         const parsed = readClaudeSession(content, {
           sessionId: identity.nativeSessionId,

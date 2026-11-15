@@ -116,7 +116,7 @@ describe('classifyExit', () => {
     it('error: a non-zero exit with no other evidence', () => {
       expect(
         classifyExit(facts({ exitCode: 2, outputTail: 'boom' }))
-      ).toMatchObject({ endClass: 'error', endReason: 'crashed' })
+      ).toMatchObject({ endClass: 'crash', endReason: 'crashed' })
     })
 
     it('killed: the process died of a signal', () => {
@@ -179,7 +179,7 @@ describe('classifyExit', () => {
       expect(
         classifyExit(facts({ exitCode: 1, signal: null, oomKilled: true }))
           .endClass
-      ).toBe('error')
+      ).toBe('crash')
       expect(
         classifyExit(facts({ exitCode: null, signal: 'SIGKILL' })).endClass
       ).toBe('killed')
@@ -189,7 +189,7 @@ describe('classifyExit', () => {
       expect(
         classifyExit(facts({ cause: 'lost', detail: 'machine restarted' }))
       ).toMatchObject({
-        endClass: 'lost',
+        endClass: 'crash',
         runtimeStatus: 'lost',
         endDetail: 'machine restarted',
       })

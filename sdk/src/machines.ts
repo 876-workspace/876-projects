@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentRouteHealthSchema } from './route-health.js'
+import { limitProvenanceSchema, limitStateSchema } from './usage-ledger.js'
 
 const bytes = z.number().finite().nonnegative()
 export const machineFactsSchema = z
@@ -162,10 +163,26 @@ export const machineSchema = z.object({
   learnedLimits: z.array(z.string()),
   agents: z.array(fleetAgentSchema),
 })
+/** One account, bucket and window of the usage ledger, shared by every machine. */
+export const fleetAccountSchema = z.object({
+  harness: z.string(),
+  account: z.string(),
+  bucket: z.string(),
+  windowKind: z.string(),
+  windowMinutes: z.number().int().nullable(),
+  /** A model inside the bucket this window covers, when it is per model. */
+  scopeModel: z.string().nullable(),
+  state: limitStateSchema,
+  provenance: limitProvenanceSchema,
+  usedPercent: z.number().nullable(),
+  resetsAt: z.number().int().nullable(),
+  observedAt: z.number().int(),
+})
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
   machines: z.array(machineSchema),
   suspendedRoutes: z.array(agentRouteHealthSchema),
+  accounts: z.array(fleetAccountSchema),
 })
 export const machineEnrollmentSchema = z.object({
   machineId: z.string(),
@@ -174,6 +191,7 @@ export const machineEnrollmentSchema = z.object({
 export type MachineFacts = z.infer<typeof machineFactsSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
 export type ObservedProcess = z.infer<typeof observedProcessSchema>
+export type FleetAccount = z.infer<typeof fleetAccountSchema>
 export type FleetAgent = z.infer<typeof fleetAgentSchema>
 export type MachineInventories = z.infer<typeof machineInventoriesSchema>
 export type EnrollMachine = z.input<typeof enrollMachineSchema>

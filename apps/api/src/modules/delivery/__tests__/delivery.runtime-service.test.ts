@@ -240,10 +240,23 @@ describe('supervised launch updates', () => {
     ])
   })
 
+  it('preserves the daemon end format and sanitizes its evidence', async () => {
+    const token = 'sk-1234567890abcdef1234567890abcdef'
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited', endReason: 'usage-limit', endClass: 'quota',
+      endNotice: `876-ended: quota account=agy2 bucket=claude window=weekly~ resets=2026-11-15T17:30Z run=run_1 machine=hz-agents\nevidence: quota reached Authorization: Bearer ${token}\nwork: worktree /work/feature (3 files changed), report not written. Resume: delegate again.`,
+    })
+    const notice = notices().find((notice) => notice.kind === 'child.exited')
+    expect(notice.summary).toContain('876-ended: quota account=agy2 bucket=claude window=weekly~')
+    expect(notice.summary).toContain('\nevidence: quota reached')
+    expect(notice.summary).not.toContain(token)
+    expect(notice.summary).toContain('\nwork: worktree /work/feature (3 files changed)')
+  })
+
   it('tells the parent a process was lost when the daemon reports lost', async () => {
     await updateDelegationRuntime('org', 'child', {
       runtimeStatus: 'lost',
-      endClass: 'lost',
+      endClass: 'crash',
       endReason: 'lost',
       endDetail: 'machine restarted',
     })

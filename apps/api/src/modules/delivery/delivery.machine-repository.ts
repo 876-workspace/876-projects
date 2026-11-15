@@ -78,6 +78,19 @@ export function listMachines(tenantId: string) {
   })
 }
 
+/** The usage ledger: one row per account, bucket and window, whichever machine read it. */
+export function listLimitSnapshots(tenantId: string) {
+  return prisma.agentLimitSnapshot.findMany({
+    where: { tenantId },
+    orderBy: [
+      { harnessKey: 'asc' },
+      { accountRef: 'asc' },
+      { bucket: 'asc' },
+      { windowKind: 'asc' },
+    ],
+  })
+}
+
 export async function recordMachineHeartbeat(
   tenantId: string,
   machineId: string,
