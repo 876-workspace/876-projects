@@ -1,5 +1,5 @@
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { hostname } from 'node:os'
+import { hostname, totalmem } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import {
@@ -49,7 +49,7 @@ import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
 import { ProcScanner } from './proc-scan.js'
-import { HeavyQueue, type Capacity } from './queue.js'
+import { HeavyQueue, memoryReserveMb, type Capacity } from './queue.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
@@ -256,6 +256,8 @@ export async function runDaemon(
     observer,
     {
       heavy: () => heavy.liveSnapshot(),
+      heavyStats: () =>
+        costs.machineStats(7, memoryReserveMb(totalmem() / 1024 / 1024)),
       fleet: {
         candidates: () => cleanup.candidates,
         onCommands: (commands) => void runMachineCommands(commands),

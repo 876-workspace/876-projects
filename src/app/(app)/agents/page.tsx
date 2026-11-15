@@ -24,7 +24,7 @@ export default async function Page({
     feature: AGENTS_FLAG,
   })
   const { orgId, userId } = await requireProjectsContext()
-  const [result, preferencesResult] = await Promise.all([
+  const [result, preferencesResult, fleetResult] = await Promise.all([
     projects.agentSessions.list(orgId, {
       state: 'live',
       limit: 50,
@@ -33,6 +33,7 @@ export default async function Page({
       userId,
       keys: ['liveView.include'],
     }),
+    projects.delivery.fleet.retrieve(orgId),
   ])
   const liveViewPref = preferencesResult.data?.find(
     (item) => item.key === 'liveView.include'
@@ -52,6 +53,7 @@ export default async function Page({
         initialError={Boolean(result.error)}
         generatedAt={serverTime()}
         liveViewInclude={liveViewInclude}
+        initialFleet={fleetResult.data ?? null}
       />
     </div>
   )

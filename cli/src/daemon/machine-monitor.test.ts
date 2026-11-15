@@ -217,6 +217,65 @@ describe('machine monitor heartbeat integration', () => {
     expect(sampleSpy).toHaveBeenLastCalledWith([], 0, null)
   })
 
+  it('sends heavy statistics when they change, at most every ten minutes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const dir = await home()
+      const stats = (waitMinutes: number, computedAt: number) => ({
+        sinceDays: 7,
+        computedAt,
+        keys: [],
+        cannotFit: [],
+        daily: [],
+        totals: { waitMinutes, exit75Count: 0 },
+      })
+      const heavyStats = vi
+        .fn()
+        .mockReturnValueOnce(stats(1, 100))
+        .mockReturnValueOnce(stats(1, 200))
+        .mockReturnValueOnce(stats(2, 300))
+      const machineHeartbeat = vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] })
+      const api = {
+        enrollMachine: vi.fn(async (_input, credential) => ({
+          machineId: 'machine',
+          credential,
+        })),
+        machineHeartbeat,
+      } as unknown as DaemonApi
+      const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+        ...noT3Options,
+        heavyStats,
+      })
+      await monitor.tick([], 0, true)
+      expect(machineHeartbeat.mock.calls[0]![2]).toMatchObject({
+        heavyStats: stats(1, 100),
+      })
+      // Inside the interval the provider is not read and nothing is sent.
+      await monitor.tick([], 0, true)
+      expect(heavyStats).toHaveBeenCalledTimes(1)
+      expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty(
+        'heavyStats'
+      )
+      // After the interval an unchanged result (only the clock differs) is not resent.
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(heavyStats).toHaveBeenCalledTimes(2)
+      expect(machineHeartbeat.mock.calls[2]![2]).not.toHaveProperty(
+        'heavyStats'
+      )
+      // A real change is sent.
+      vi.setSystemTime(Date.now() + 11 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(machineHeartbeat.mock.calls[3]![2]).toMatchObject({
+        heavyStats: stats(2, 300),
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('probes T3 metadata on enrollment and heartbeat changes, warns once on untested versions, and forwards accepted T3 executions', async () => {
     const dir = await home()
     const enrollMachine = vi.fn(async (_input, credential) => ({

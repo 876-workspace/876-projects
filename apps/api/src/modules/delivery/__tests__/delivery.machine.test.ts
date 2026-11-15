@@ -350,10 +350,11 @@ describe('delivery.machine enrollment and fleet routes', () => {
     ])
   })
 
-  it('marks stale machines offline, keeps quiet machines online and returns details only on request', async () => {
+  it('marks stale machines offline, keeps quiet machines online and returns inventories only on request', async () => {
     const fresh = await fleetStatus('org_1', undefined, 1180)
     expect(fresh.data?.machines[0]?.online).toBe(true)
-    expect(fresh.data?.machines[0]).not.toHaveProperty('facts')
+    expect(fresh.data?.machines[0]?.facts).toEqual(facts)
+    expect(fresh.data?.machines[0]).not.toHaveProperty('inventories')
     const stale = await fleetStatus('org_1', 'hz-main', 1181)
     expect(stale.data?.machines[0]?.online).toBe(false)
     expect(stale.data?.machines[0]?.facts).toEqual(facts)

@@ -101,6 +101,41 @@ describe('Costs', () => {
     expect(loaded.stats(365).totals.waitMs).toBe(30_000)
   })
 
+  it('summarises keys, cannot-fit keys and daily counters for the fleet without candidate signatures', async () => {
+    const now = Date.UTC(2026, 10, 14, 12, 0, 0)
+    const costs = new Costs(join(await directory(), 'costs.json'), () => now)
+    await costs.load()
+    await costs.record('vitest:cli', 1536, 3814, 90_000)
+    await costs.record('vitest:cli', 1024, 3814, 60_000)
+    await costs.record('next-build', 3072, 3814, 300_000)
+    await costs.record('observed:custom:run', 1800, 3814, 45_000, {
+      candidateSignature: true,
+    })
+    await costs.recordWaitMs(90_000)
+    await costs.recordExit75(2)
+
+    const stats = costs.machineStats(7, 1024)
+    expect(stats).toMatchObject({
+      sinceDays: 7,
+      computedAt: Math.floor(now / 1000),
+      totals: { waitMinutes: 1.5, exit75Count: 2 },
+      daily: [{ date: '2026-11-14', waitMinutes: 1.5, exit75Count: 2 }],
+    })
+    expect(stats.keys.map((entry) => entry.key)).toEqual([
+      'next-build',
+      'vitest:cli',
+    ])
+    expect(stats.keys[1]).toEqual({
+      key: 'vitest:cli',
+      p90PeakMb: 1536,
+      p90DurationMs: 90_000,
+      samples: 2,
+      machineMb: 3814,
+    })
+    expect(stats.cannotFit.map((entry) => entry.key)).toEqual(['next-build'])
+    expect(JSON.stringify(stats)).not.toContain('observed:')
+  })
+
   it('does not silently replace an unreadable or corrupt history', async () => {
     const file = join(await directory(), 'costs.json')
     await writeFile(file, '{')

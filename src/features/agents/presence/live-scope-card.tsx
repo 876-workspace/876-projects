@@ -8,6 +8,7 @@ import {
   formatCompactRelativeTime,
   formatRelativeTime,
 } from '@/features/agents/polling/relative-time'
+import { SessionFleetLine } from '@/features/agents/fleet/session-fleet-line'
 import { AgentAvatar, AgentIdentity, CurrentTaskLine } from './agent-row'
 import {
   Collapse,
@@ -206,6 +207,7 @@ export function LiveScopeCard({
             <DetailsLink execution={lead} onSelect={onSelect} />
           </div>
         ) : null}
+        {lead ? <SessionFleetLine execution={lead} now={now} /> : null}
 
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">

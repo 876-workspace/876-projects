@@ -16,6 +16,7 @@ model Machine {
   observedProcesses    Json?   @map("observed_processes")
   stopCandidates       Json?   @map("stop_candidates")
   cleanupReport        Json?   @map("cleanup_report")
+  heavyStats           Json?   @map("heavy_stats")
   t3EnvironmentId      String? @map("t3_environment_id")
   t3Version            String? @map("t3_version")
   t3LinkedEnvironments Json?   @map("t3_linked_environments")

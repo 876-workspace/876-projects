@@ -189,6 +189,9 @@ export async function recordMachineHeartbeat(
         ...(body.stopCandidates
           ? { stopCandidates: body.stopCandidates as Prisma.InputJsonValue }
           : {}),
+        ...(body.heavyStats
+          ? { heavyStats: body.heavyStats as Prisma.InputJsonValue }
+          : {}),
         ...(newerInventory
           ? { inventories: body.inventories as Prisma.InputJsonValue }
           : {}),

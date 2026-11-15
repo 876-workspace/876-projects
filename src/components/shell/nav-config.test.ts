@@ -214,6 +214,7 @@ describe('Projects navigation access binding', () => {
     ])
     expect(group('track')).toEqual([
       '/agents',
+      '/fleet',
       '/runs',
       '/issues',
       '/board',

@@ -6,6 +6,7 @@ import type {
   MachineCommand,
   MachineEnrollment,
   MachineFacts,
+  MachineHeavyStats,
   MachineInventories,
   StopCandidate,
   T3LinkedEnvironment,
@@ -59,6 +60,8 @@ import {
   type T3ProbeResult,
 } from './runtimes/t3-probe.js'
 
+const HEAVY_STATS_INTERVAL_MS = 10 * 60_000
+
 /** What the cleanup service gives the monitor: stop candidates to publish and commands to run. */
 export type MachineFleetHooks = {
   candidates: () => readonly StopCandidate[]
@@ -70,6 +73,8 @@ export type MachineMonitorOptions = {
   /** Runs once the server has enrolled this machine, with the credential it issued. */
   onEnrolled?: (enrolled: MachineEnrollment) => Promise<void> | void
   heavy?: MachineHeavyProvider
+  /** Heavy-work statistics for the fleet page; sent when they change, at most every ten minutes. */
+  heavyStats?: () => MachineHeavyStats | null
   fleet?: MachineFleetHooks
   probeT3?: () => Promise<T3ProbeResult>
   onAcceptedT3Executions?: (
@@ -100,6 +105,7 @@ export class MachineMonitor {
   private lastTick = 0
   private lastInventoryPublished = 0
   private sentCandidates: string | null = null
+  private sentHeavyStats: { key: string; at: number } | null = null
   private publishedT3Signature: string | null = null
   private readonly log: (message: string) => void
   private readonly probeT3Fn: () => Promise<T3ProbeResult>
@@ -108,6 +114,7 @@ export class MachineMonitor {
   ) => Promise<void> | void
   private readonly onEnrolled?: MachineMonitorOptions['onEnrolled']
   private readonly heavyState?: MachineHeavyProvider
+  private readonly heavyStatsProvider?: () => MachineHeavyStats | null
   private readonly fleet?: MachineFleetHooks
   private readonly t3VersionGuard: ReturnType<typeof createT3VersionGuard>
   readonly sampler: MachineSampler
@@ -125,6 +132,7 @@ export class MachineMonitor {
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
     this.onEnrolled = options?.onEnrolled
     this.heavyState = options?.heavy
+    this.heavyStatsProvider = options?.heavyStats
     this.fleet = options?.fleet
     this.t3VersionGuard = createT3VersionGuard((message) => this.log(message))
   }
@@ -251,12 +259,23 @@ export class MachineMonitor {
     const scan = await this.observer?.scan().catch(() => null)
     const candidates = this.fleet ? [...this.fleet.candidates()] : null
     const candidatesKey = candidates && JSON.stringify(candidates)
+    const heavyStats =
+      !this.sentHeavyStats ||
+      Date.now() - this.sentHeavyStats.at >= HEAVY_STATS_INTERVAL_MS
+        ? (this.heavyStatsProvider?.() ?? null)
+        : null
+    // The computation time alone never counts as a change.
+    const heavyStatsKey =
+      heavyStats && JSON.stringify({ ...heavyStats, computedAt: 0 })
+    const sendHeavyStats =
+      heavyStats !== null && heavyStatsKey !== this.sentHeavyStats?.key
     const result = await api.machineHeartbeat(this.id, this.credential!, {
       sampledAt: sample.sampledAt,
       ...(scan?.changed ? { processes: scan.processes } : {}),
       ...(candidates && candidatesKey !== this.sentCandidates
         ? { stopCandidates: candidates }
         : {}),
+      ...(sendHeavyStats ? { heavyStats } : {}),
       ...(publishSnapshot ? { snapshot: sample } : {}),
       ...(changedFacts ? { facts } : {}),
       ...(t3Changed ? t3Fields : {}),
@@ -265,6 +284,8 @@ export class MachineMonitor {
     if (t3Changed) this.publishedT3Signature = t3Signature
     if (scan?.changed) this.observer?.sentSet(scan.processes)
     if (candidatesKey) this.sentCandidates = candidatesKey
+    if (heavyStatsKey)
+      this.sentHeavyStats = { key: heavyStatsKey, at: Date.now() }
     if (result.commands?.length) this.fleet?.onCommands(result.commands)
     this.draining = result.draining
     this.repositories = result.repositories

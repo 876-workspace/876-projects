@@ -1,5 +1,10 @@
 import type { StoredEndReason } from '@876/projects/agent-end-reason'
-import type { Run, RunMilestone, RunStep } from '@876/projects/contracts'
+import type {
+  AgentSessionRuntime,
+  Run,
+  RunMilestone,
+  RunStep,
+} from '@876/projects/contracts'
 
 /** Presentational view models for the restored Live card. */
 export type PresenceState = 'live' | 'quiet' | 'lost' | 'inactive' | 'ended'
@@ -57,7 +62,12 @@ export type PresenceExecution = {
     provider: string
     authority: string
     accessMode: string | null
+    threadRef?: string | null
+    machineId?: string | null
+    metadata?: Record<string, unknown> | null
   } | null
+  /** Live telemetry folded by the server: tool, files, tokens, waiting reason, end class. */
+  runtimeSummary?: AgentSessionRuntime
   /** Display label, e.g. "High". */
   reasoning: string | null
   currentTask: string | null
