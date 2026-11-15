@@ -1,15 +1,15 @@
 # Versions, releases, shared rules and the monorepo split
 
-|              |                                                                                                                                                                                                            |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status       | Approved in principle (user, 2026-11-15: "Yes" to `/v0/`, Changesets, the SDK Project rule and tag-only production deploys). Briefs written; nothing launched.                                             |
-| Base         | Community `main` at `2d782b98`. Monorepo `main` at `7fe06f2e3` (another agent is on `fix/portal-author-config`).                                                                                           |
-| Branches     | Community: `feature/releases-and-shared-rules`. Monorepo: `feat/releases-and-shared-rules`. This plan was written on `plan/release-management` in the worktree `/root/projects/876-projects-release-plan`. |
-| Editions     | Projects Community (this repository) and Projects Cloud (876 monorepo: `apps/projects`, `packages/projects-*`, Console).                                                                                   |
-| Pilot        | Invoice and Console, and the 16–17 `@876/*` packages they import.                                                                                                                                          |
-| Rule         | Everything is v0. No v1, no v2, no compatibility shims, no version ladders (D01).                                                                                                                          |
-| Orchestrator | The Claude Code session that wrote this plan (Opus 5.5, high). Writes all agent-facing text (`guidance/`), reviews every report, commits each accepted phase.                                              |
-| Comparison   | The Codex plan for the same prompt is compared item by item in [research/codex-comparison.md](research/codex-comparison.md). §2 has the summary.                                                           |
+| | |
+| --- | --- |
+| Status | Approved in principle (user, 2026-11-15: "Yes" to `/v0/`, Changesets, the SDK Project rule and tag-only production deploys). Briefs written; nothing launched. |
+| Base | Community `main` at `2d782b98`. Monorepo `main` at `7fe06f2e3` (another agent is on `fix/portal-author-config`). |
+| Branches | Community: `feature/releases-and-shared-rules`. Monorepo: `feat/releases-and-shared-rules`. This plan was written on `plan/release-management` in the worktree `/root/projects/876-projects-release-plan`. |
+| Editions | Projects Community (this repository) and Projects Cloud (876 monorepo: `apps/projects`, `packages/projects-*`, Console). |
+| Pilot | Invoice and Console, and the 16–17 `@876/*` packages they import. |
+| Rule | Everything is v0. No v1, no v2, no compatibility shims, no version ladders (D01). |
+| Orchestrator | The Claude Code session that wrote this plan (Opus 5.5, high). Writes all agent-facing text (`guidance/`), reviews every report, commits each accepted phase. |
+| Comparison | The Codex plan for the same prompt is compared item by item in [research/codex-comparison.md](research/codex-comparison.md). §2 has the summary. |
 
 ```
 plans/releases-and-shared-rules/
@@ -45,21 +45,21 @@ plans/releases-and-shared-rules/
 
 Full evidence with paths: [research/evidence.md](research/evidence.md).
 
-| Finding                                                                                                                                                                                                                                                                                                                                                                                             | Consequence                                                                                                                                                              |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Netlify production has no repository connected.** Deploys run from a developer machine with the Netlify CLI (`docs/deployment/netlify.md` in both repositories). A production deploy costs 15 of the plan's 300 monthly credits.                                                                                                                                                                  | My first answer said Netlify builds every site on every push. That was wrong. Nothing auto-deploys today.                                                                |
-| **Vercel is git-connected and returns around 2026-11-29.** Every app has `ignoreCommand: node ../../scripts/vercel-ignore-build.mjs <app>`. The script deploys an app whenever it **or any workspace it depends on** changes, on purpose ("a change there must redeploy every dependent or production silently serves stale code").                                                                 | This is the cause of "an SDK change redeployed apps nobody touched". It comes back when Vercel resumes unless production promotion is separated from merging (D04, D15). |
-| `workspace:*` links every app to the current source of every package.                                                                                                                                                                                                                                                                                                                               | Inside the monorepo, "Console stays on Billing SDK 0.3.0" is only true if Console is not rebuilt. The release record must store what each build contained (D09).         |
-| No tags exist in either repository. No `@876/*` package is on npm. All monorepo packages are `0.0.0`; Community packages say `0.1.0` (MCP `0.2.0`) without ever having been released.                                                                                                                                                                                                               | Nothing has been released. The first real release of every unit is `0.1.0` (D05).                                                                                        |
-| Cloud already adopts Community by pin: `projects/pin.json` and `vendor/projects-sdk/provenance.json` record the source commit and the SDK tarball's sha256.                                                                                                                                                                                                                                         | The adoption model in §5 already works for one pair. It generalises.                                                                                                     |
-| `Release` exists in Community: per Project, `name`, `status` planned/released/archived, dates, Issues. The detail page shows pull requests and deployments **from the Issues' development links**. The create form suggests `v1.0.0`.                                                                                                                                                               | Extend it (D07). The placeholder breaks the v0 rule.                                                                                                                     |
-| Software map: kinds `application`, `service`, `package`; profile `sdk-library`; binding kinds `package` and `deployment-unit`; relations may target another Project (`toProject`).                                                                                                                                                                                                                  | Units and cross-Project dependencies need no new catalog (D07, D10).                                                                                                     |
-| 876 Projects has five Projects: Projects Cloud, 876 Console, 876 Invoice, Projects Community, Triage. **No repositories are registered.** There is no Core, Billing, Work or SDK Project.                                                                                                                                                                                                           | Phase 02 creates them (D10).                                                                                                                                             |
-| **Rules have already drifted.** Of 61 rule and skill files that exist in both repositories' `.agents/`, 37 differ. 33 exist only in the monorepo.                                                                                                                                                                                                                                                   | Shared rules are not a future risk; they are broken now. They are a first-wave phase, in parallel with the release work (D13).                                           |
-| Shared rules in Projects: preferences (organization → team → project → user, locks), guidance kinds `rule` and `skill` at system/organization/team/**one**-project scope, `eight76 guidance import-repo` archives repository files as `mirrored`, which are never delivered.                                                                                                                        | Partly implemented. Missing: several chosen Projects, delivery into repositories, drift detection (§7).                                                                  |
-| The monorepo already decided **two kinds of SDK** (`plans/product-sdks-and-operator-scope/decisions/D01`): a capability SDK is the client of one service (`@876/billing`, `@876/work`); a product SDK is the client of one product's API (`@876/invoice`, `@876/console`).                                                                                                                          | The SDK-to-Project rule follows that decision (D10).                                                                                                                     |
-| Not v0 today (§9): `/v1/` everywhere, `manifest_version: 1` (Core, mirrored here), `PROJECTS_CLIENT_CONTRACT = 1`, `development_policy_adopt_v2`, delivery `policyVersion 1 \| 2` and `scopeVersion ≥ 2`, `RunFinalizationSnapshotV1`, `AttachmentCursorV1`, two `-v2` docs, flags `crm_v2` and `console_search_bar_v2`, the `unversioned-defaults` rule ("pinned at 1"), the `v1.0.0` placeholder. | Phases 03–05.                                                                                                                                                            |
-| GitHub Actions are unreliable in these repositories (merge-as-you-go memory).                                                                                                                                                                                                                                                                                                                       | Release and deploy commands run on our machines through the CLI and the daemon, not as Actions (D14). npm provenance (which needs a CI OIDC token) comes later.          |
+| Finding | Consequence |
+| --- | --- |
+| **Netlify production has no repository connected.** Deploys run from a developer machine with the Netlify CLI (`docs/deployment/netlify.md` in both repositories). A production deploy costs 15 of the plan's 300 monthly credits. | My first answer said Netlify builds every site on every push. That was wrong. Nothing auto-deploys today. |
+| **Vercel is git-connected and returns around 2026-11-29.** Every app has `ignoreCommand: node ../../scripts/vercel-ignore-build.mjs <app>`. The script deploys an app whenever it **or any workspace it depends on** changes, on purpose ("a change there must redeploy every dependent or production silently serves stale code"). | This is the cause of "an SDK change redeployed apps nobody touched". It comes back when Vercel resumes unless production promotion is separated from merging (D04, D15). |
+| `workspace:*` links every app to the current source of every package. | Inside the monorepo, "Console stays on Billing SDK 0.3.0" is only true if Console is not rebuilt. The release record must store what each build contained (D09). |
+| No tags exist in either repository. No `@876/*` package is on npm. All monorepo packages are `0.0.0`; Community packages say `0.1.0` (MCP `0.2.0`) without ever having been released. | Nothing has been released. The first real release of every unit is `0.1.0` (D05). |
+| Cloud already adopts Community by pin: `projects/pin.json` and `vendor/projects-sdk/provenance.json` record the source commit and the SDK tarball's sha256. | The adoption model in §5 already works for one pair. It generalises. |
+| `Release` exists in Community: per Project, `name`, `status` planned/released/archived, dates, Issues. The detail page shows pull requests and deployments **from the Issues' development links**. The create form suggests `v1.0.0`. | Extend it (D07). The placeholder breaks the v0 rule. |
+| Software map: kinds `application`, `service`, `package`; profile `sdk-library`; binding kinds `package` and `deployment-unit`; relations may target another Project (`toProject`). | Units and cross-Project dependencies need no new catalog (D07, D10). |
+| 876 Projects has five Projects: Projects Cloud, 876 Console, 876 Invoice, Projects Community, Triage. **No repositories are registered.** There is no Core, Billing, Work or SDK Project. | Phase 02 creates them (D10). |
+| **Rules have already drifted.** Of 61 rule and skill files that exist in both repositories' `.agents/`, 37 differ. 33 exist only in the monorepo. | Shared rules are not a future risk; they are broken now. They are a first-wave phase, in parallel with the release work (D13). |
+| Shared rules in Projects: preferences (organization → team → project → user, locks), guidance kinds `rule` and `skill` at system/organization/team/**one**-project scope, `eight76 guidance import-repo` archives repository files as `mirrored`, which are never delivered. | Partly implemented. Missing: several chosen Projects, delivery into repositories, drift detection (§7). |
+| The monorepo already decided **two kinds of SDK** (`plans/product-sdks-and-operator-scope/decisions/D01`): a capability SDK is the client of one service (`@876/billing`, `@876/work`); a product SDK is the client of one product's API (`@876/invoice`, `@876/console`). | The SDK-to-Project rule follows that decision (D10). |
+| Not v0 today (§9): `/v1/` everywhere, `manifest_version: 1` (Core, mirrored here), `PROJECTS_CLIENT_CONTRACT = 1`, `development_policy_adopt_v2`, delivery `policyVersion 1 \| 2` and `scopeVersion ≥ 2`, `RunFinalizationSnapshotV1`, `AttachmentCursorV1`, two `-v2` docs, flags `crm_v2` and `console_search_bar_v2`, the `unversioned-defaults` rule ("pinned at 1"), the `v1.0.0` placeholder. | Phases 03–05. |
+| GitHub Actions are unreliable in these repositories (merge-as-you-go memory). | Release and deploy commands run on our machines through the CLI and the daemon, not as Actions (D14). npm provenance (which needs a CI OIDC token) comes later. |
 
 ### Codex plan versus this plan, in short
 
@@ -111,20 +111,20 @@ Where this plan differs, and why (detail in the comparison file):
 A release turns a commit into a **named, immutable, documented thing that people can install or use**. Every step and
 who does it:
 
-| #   | Step               | What happens                                                                                                                                    | Recorded in Projects as                                           |
-| --- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1   | Change             | Work on an Issue in the Project that owns the code. The PR carries a **changeset**: which units, how big (patch/minor), one user-readable line. | Issue, Execution, Report, development link, `ChangeEntry` (draft) |
-| 2   | Merge              | PR merges to `main`. `main` deploys to preview/staging only.                                                                                    | `ChangeEntry` becomes _unreleased_ for its unit                   |
-| 3   | Decide             | Someone (or a scheduled train) says "release Invoice now". Projects proposes the version from pending changesets.                               | `Release` status `draft`                                          |
-| 4   | Candidate          | `changeset version` for the chosen units only; contents frozen to a commit; notes drafted.                                                      | `Release` `candidate`, `commitSha`, notes                         |
-| 5   | Build once         | The candidate is built once. The bill of materials (every package version and commit inside it) is computed from the lockfile.                  | `Release.billOfMaterials`, artifact digest                        |
-| 6   | Verify             | Tests on the candidate, smoke checks on staging. Evidence, not claims.                                                                          | Verification records                                              |
-| 7   | Approve            | When the unit's policy asks for it.                                                                                                             | `Release.approvedBy/At`, event                                    |
-| 8   | Tag and publish    | Tag `<unit>@<version>`; GitHub Release with public notes; npm publish for public packages; tarball + sha256 for private ones.                   | `Release` `released`, `tag`, `publishedAt`                        |
-| 9   | Deploy             | The **same artifact** goes to production: Netlify CLI `--prod` from the tag, or the Vercel production branch moved to the tag.                  | `Deployment` per environment and edition                          |
-| 10  | Announce           | Changelog, internal release log, public notes, in-app "What's new", store text.                                                                 | Notes on the `Release`                                            |
-| 11  | Watch, roll back   | Health after deploy. Rollback redeploys the previous release's artifact; it never rebuilds.                                                     | `Deployment` with `replacesDeploymentId`                          |
-| 12  | Support and retire | Supported versions, deprecation notices, security advisories, end of life.                                                                      | `Release` `withdrawn`, advisory link                              |
+| # | Step | What happens | Recorded in Projects as |
+| --- | --- | --- | --- |
+| 1 | Change | Work on an Issue in the Project that owns the code. The PR carries a **changeset**: which units, how big (patch/minor), one user-readable line. | Issue, Execution, Report, development link, `ChangeEntry` (draft) |
+| 2 | Merge | PR merges to `main`. `main` deploys to preview/staging only. | `ChangeEntry` becomes _unreleased_ for its unit |
+| 3 | Decide | Someone (or a scheduled train) says "release Invoice now". Projects proposes the version from pending changesets. | `Release` status `draft` |
+| 4 | Candidate | `changeset version` for the chosen units only; contents frozen to a commit; notes drafted. | `Release` `candidate`, `commitSha`, notes |
+| 5 | Build once | The candidate is built once. The bill of materials (every package version and commit inside it) is computed from the lockfile. | `Release.billOfMaterials`, artifact digest |
+| 6 | Verify | Tests on the candidate, smoke checks on staging. Evidence, not claims. | Verification records |
+| 7 | Approve | When the unit's policy asks for it. | `Release.approvedBy/At`, event |
+| 8 | Tag and publish | Tag `<unit>@<version>`; GitHub Release with public notes; npm publish for public packages; tarball + sha256 for private ones. | `Release` `released`, `tag`, `publishedAt` |
+| 9 | Deploy | The **same artifact** goes to production: Netlify CLI `--prod` from the tag, or the Vercel production branch moved to the tag. | `Deployment` per environment and edition |
+| 10 | Announce | Changelog, internal release log, public notes, in-app "What's new", store text. | Notes on the `Release` |
+| 11 | Watch, roll back | Health after deploy. Rollback redeploys the previous release's artifact; it never rebuilds. | `Deployment` with `replacesDeploymentId` |
+| 12 | Support and retire | Supported versions, deprecation notices, security advisories, end of life. | `Release` `withdrawn`, advisory link |
 
 Publishing and deploying are separate: an SDK release publishes and never deploys; an app release deploys and may
 publish nothing; a service release does both (deploy the API, publish its SDK).
@@ -148,13 +148,13 @@ feature branch ──PR──▶ main ──automatic──▶ preview / staging
 
 ### Why apps redeployed, and the fix (D04, D15)
 
-| Event                       | Today (Vercel, from 11-29)           | After this plan                                                      |
-| --------------------------- | ------------------------------------ | -------------------------------------------------------------------- |
-| Only Console source changes | Console deploys to production        | Console preview deploys; production waits for a Console release      |
-| `@876/core` changes         | Every app deploys to production      | Every dependent app is **tested**; nothing deploys to production     |
-| Billing SDK change merged   | Invoice, Console, Billing API deploy | Billing staging deploys; Invoice and Console show "update available" |
-| Invoice release approved    | (no such event)                      | Only Invoice's tagged artifact deploys                               |
-| Docs or rules change        | Skipped (script filters prose)       | Skipped; rule changes may trigger a standards check, never a deploy  |
+| Event | Today (Vercel, from 11-29) | After this plan |
+| --- | --- | --- |
+| Only Console source changes | Console deploys to production | Console preview deploys; production waits for a Console release |
+| `@876/core` changes | Every app deploys to production | Every dependent app is **tested**; nothing deploys to production |
+| Billing SDK change merged | Invoice, Console, Billing API deploy | Billing staging deploys; Invoice and Console show "update available" |
+| Invoice release approved | (no such event) | Only Invoice's tagged artifact deploys |
+| Docs or rules change | Skipped (script filters prose) | Skipped; rule changes may trigger a standards check, never a deploy |
 
 The mechanism: each Vercel project's **production branch** becomes `release/<app>`, which only the release command
 moves (fast-forward to the tag commit). Pushes to `main` produce preview deployments. The ignore script keeps its
@@ -165,12 +165,12 @@ of the tag. Both paths call `eight76 deploy record` so Projects stores the deplo
 
 Four different things are called "version". Only the first two are versions.
 
-| Thing            | Example                                                    | Rule                                                                                                    |
-| ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Software version | `@876/billing@0.3.1`, Invoice `0.4.0`                      | SemVer `0.MINOR.PATCH`. Minor = breaking. Patch = everything else. `1.0.0` only by a recorded Decision. |
-| Contract version | `manifest_version`, HTTP prefix `/v0/`                     | `0`. One shape. A change is a clean cut with a data migration; no dual readers.                         |
-| Revision counter | Decision revision 3, guidance counter, layout `version: 1` | Counts edits to one record. Not a version. Unchanged.                                                   |
-| Migration order  | Prisma migration folder names                              | History. Never rewritten.                                                                               |
+| Thing | Example | Rule |
+| --- | --- | --- |
+| Software version | `@876/billing@0.3.1`, Invoice `0.4.0` | SemVer `0.MINOR.PATCH`. Minor = breaking. Patch = everything else. `1.0.0` only by a recorded Decision. |
+| Contract version | `manifest_version`, HTTP prefix `/v0/` | `0`. One shape. A change is a clean cut with a data migration; no dual readers. |
+| Revision counter | Decision revision 3, guidance counter, layout `version: 1` | Counts edits to one record. Not a version. Unchanged. |
+| Migration order | Prisma migration folder names | History. Never rewritten. |
 
 **Before the first production release.** Every unit stays at `0.0.0` (Community packages are reset from `0.1.0`/`0.2.0`;
 nothing was ever tagged or published). Changesets accumulate from now on. Staging builds are prereleases
@@ -201,25 +201,25 @@ the thing it is a client of**, as its own release unit with its own version line
 change that widens a table touches the migration, the API and the SDK in one Issue in one Project and produces two
 releases (the service deploys, the SDK publishes). Consumers adopt the SDK in their own Projects.
 
-| Project (key)                | Release units                                                                                                                         | Status |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| 876 Core (`CORE`)            | Core API (`apps/api`); packages `@876/core`, `@876/account`, `@876/platform`, `@876/server`, `@876/telemetry`, `@876/data-protection` | New    |
-| 876 Billing (`BILL`)         | Billing API, Billing worker; `@876/billing`                                                                                           | New    |
-| 876 Documents (`DOC`)        | Documents API; `@876/documents`                                                                                                       | New    |
-| 876 Work (`WORK`)            | Work API; `@876/work`; `@876/work-widget`                                                                                             | New    |
-| 876 Time (`TIME`)            | Time API; `@876/time`                                                                                                                 | New    |
-| 876 CRM (`CRM`)              | CRM API; `@876/crm`                                                                                                                   | New    |
-| 876 Communications (`COMM`)  | Communications API; `@876/communications`                                                                                             | New    |
-| 876 Storage (`STOR`)         | Storage API (FastAPI); `@876/storage`                                                                                                 | New    |
-| 876 Widgets (`WID`)          | Widgets API; `@876/widgets`                                                                                                           | New    |
-| 876 Personalization (`PERS`) | Personalization API; `@876/personalization`                                                                                           | New    |
-| 876 UI (`UI`)                | `@876/ui` (design system)                                                                                                             | New    |
-| 876 Invoice (`INV`)          | Invoice app; `@876/invoice` (product SDK)                                                                                             | Exists |
-| 876 Console (`CONS`)         | Console app; `@876/console` (product SDK)                                                                                             | Exists |
-| 876 Enterprise (`ENT`)       | Enterprise app                                                                                                                        | New    |
-| 876 Account (`ACCT`)         | The `apps/876` site (name confirmed in Phase 02 from its metadata)                                                                    | New    |
-| Projects Community (`PROJ`)  | Projects web, Projects API, `@876/projects` SDK, `@876/projects-mcp`, `@876/agent-runtime` CLI                                        | Exists |
-| Projects Cloud (`CLOUD`)     | Projects Cloud host (`apps/projects`); `@876/projects-hosted` and the `projects-*` packages                                           | Exists |
+| Project (key) | Release units | Status |
+| --- | --- | --- |
+| 876 Core (`CORE`) | Core API (`apps/api`); packages `@876/core`, `@876/account`, `@876/platform`, `@876/server`, `@876/telemetry`, `@876/data-protection` | New |
+| 876 Billing (`BILL`) | Billing API, Billing worker; `@876/billing` | New |
+| 876 Documents (`DOC`) | Documents API; `@876/documents` | New |
+| 876 Work (`WORK`) | Work API; `@876/work`; `@876/work-widget` | New |
+| 876 Time (`TIME`) | Time API; `@876/time` | New |
+| 876 CRM (`CRM`) | CRM API; `@876/crm` | New |
+| 876 Communications (`COMM`) | Communications API; `@876/communications` | New |
+| 876 Storage (`STOR`) | Storage API (FastAPI); `@876/storage` | New |
+| 876 Widgets (`WID`) | Widgets API; `@876/widgets` | New |
+| 876 Personalization (`PERS`) | Personalization API; `@876/personalization` | New |
+| 876 UI (`UI`) | `@876/ui` (design system) | New |
+| 876 Invoice (`INV`) | Invoice app; `@876/invoice` (product SDK) | Exists |
+| 876 Console (`CONS`) | Console app; `@876/console` (product SDK) | Exists |
+| 876 Enterprise (`ENT`) | Enterprise app | New |
+| 876 Account (`ACCT`) | The `apps/876` site (name confirmed in Phase 02 from its metadata) | New |
+| Projects Community (`PROJ`) | Projects web, Projects API, `@876/projects` SDK, `@876/projects-mcp`, `@876/agent-runtime` CLI | Exists |
+| Projects Cloud (`CLOUD`) | Projects Cloud host (`apps/projects`); `@876/projects-hosted` and the `projects-*` packages | Exists |
 
 Every unit gets Software entities (`application`/`service`/`package`, profile `sdk-library` for SDKs) with `package` and
 `deployment-unit` bindings, and `uses`/`consumes` relations across Projects (`toProject`). Both repositories are
@@ -257,14 +257,14 @@ deployed in one window, producer first.
 One source, several views. A **change entry** (`ChangeEntry`) is written once, from the changeset and the PR, with
 links to its Issue, Execution, Report and Decisions. Every document below is generated from entries and then edited.
 
-| View                     | Reader                    | Form                                                                                                                                                                                                  | Default approval                    |
-| ------------------------ | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| **Changelog**            | Developers, integrators   | `CHANGELOG.md` per unit, Keep a Changelog: Unreleased, then each version with date; Added, Changed, Deprecated, Removed, Fixed, Security. Entries link the PR. Breaking changes have migration steps. | None (generated)                    |
-| **Internal release log** | Team, support, agents     | What shipped and why, linked Issues/Plans/Decisions, verification observed, risks, rollout and rollback notes, known issues, bill of materials diff.                                                  | None                                |
-| **Public release notes** | Users, customers          | Headline, highlights with the user benefit, New, Improved, Fixed, Known issues, Action required. Plain language. No internal names, Issue keys or paths.                                              | Organization setting                |
-| **Upgrade notes**        | Integrators, self-hosters | Breaking changes, migrations to run, configuration changes, in order.                                                                                                                                 | With public notes                   |
-| **Store text**           | App store users           | Apple "What's New in This Version": up to 4,000 characters, per locale, required for each update. Google Play: up to 500 characters per language. 2–4 bullets a user would notice.                    | Organization setting                |
-| **Security advisory**    | Affected integrators      | GitHub Security Advisory: affected and fixed versions, severity, workaround.                                                                                                                          | Always a person; never AI-published |
+| View | Reader | Form | Default approval |
+| --- | --- | --- | --- |
+| **Changelog** | Developers, integrators | `CHANGELOG.md` per unit, Keep a Changelog: Unreleased, then each version with date; Added, Changed, Deprecated, Removed, Fixed, Security. Entries link the PR. Breaking changes have migration steps. | None (generated) |
+| **Internal release log** | Team, support, agents | What shipped and why, linked Issues/Plans/Decisions, verification observed, risks, rollout and rollback notes, known issues, bill of materials diff. | None |
+| **Public release notes** | Users, customers | Headline, highlights with the user benefit, New, Improved, Fixed, Known issues, Action required. Plain language. No internal names, Issue keys or paths. | Organization setting |
+| **Upgrade notes** | Integrators, self-hosters | Breaking changes, migrations to run, configuration changes, in order. | With public notes |
+| **Store text** | App store users | Apple "What's New in This Version": up to 4,000 characters, per locale, required for each update. Google Play: up to 500 characters per language. 2–4 bullets a user would notice. | Organization setting |
+| **Security advisory** | Affected integrators | GitHub Security Advisory: affected and fixed versions, severity, workaround. | Always a person; never AI-published |
 
 **Patch notes** (the games word) are the long form of public notes: every fix listed. Most software publishes
 highlights plus a link to the full changelog; Projects produces both from the same entries.
@@ -284,13 +284,13 @@ never says "shipped" before a production `Deployment` exists. Guidance text: [gu
 
 ### What is implemented (confirmed against the code)
 
-| Implemented                                                                                                                                         | Where                                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Typed preferences, organization → team → project → user, locks, profiles applied at organization creation, advisory vs enforced keys, audit.        | `sdk/src/preferences`, `docs/architecture/projects-preferences.md`    |
+| Implemented | Where |
+| --- | --- |
+| Typed preferences, organization → team → project → user, locks, profiles applied at organization creation, advisory vs enforced keys, audit. | `sdk/src/preferences`, `docs/architecture/projects-preferences.md` |
 | Guidance artifacts of kind `rule`, `skill`, `preference`, `template`, `harness-guide`, `model-guide`, at system, organization, team or one project. | `apps/api/prisma/schema/guidance.prisma`, `sdk/src/types/guidance.ts` |
-| Canary/stable publication, revisions, audit, live pickup by MCP within seconds.                                                                     | `docs/architecture/projects-guidance.md`                              |
-| Applicability by work intent, role, harness, model, path, tool and error code.                                                                      | `guidanceApplicabilitySchema`                                         |
-| `eight76 guidance import-repo`: archives AGENTS.md, CLAUDE.md, GEMINI.md, `.agents/rules`, `.agents/skills` per Project as `mirrored`.              | `cli/src/guidance-archive.ts`, `guidance.instruction-archive.ts`      |
+| Canary/stable publication, revisions, audit, live pickup by MCP within seconds. | `docs/architecture/projects-guidance.md` |
+| Applicability by work intent, role, harness, model, path, tool and error code. | `guidanceApplicabilitySchema` |
+| `eight76 guidance import-repo`: archives AGENTS.md, CLAUDE.md, GEMINI.md, `.agents/rules`, `.agents/skills` per Project as `mirrored`. | `cli/src/guidance-archive.ts`, `guidance.instruction-archive.ts` |
 
 ### What is not implemented
 
@@ -332,37 +332,37 @@ Rules that must hold are enforced by the server, tests or the release check, nev
 
 ## 8. Open-source tools (D06, D14, D16)
 
-| Tool                           | Role                                                                                                                                                                                                                                                                   |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Changesets**                 | Change capture, versions, `CHANGELOG.md`. Independent versions; no `fixed` groups; `privatePackages: { version: true, tag: true }` so private apps are versioned and tagged; prerelease mode for staging (`alpha`). Used by the Vercel AI SDK and most pnpm monorepos. |
-| **Turborepo**                  | Already present. Decides what to **test**, never what to release.                                                                                                                                                                                                      |
-| **Vercel production branches** | `release/<app>` per project, moved only by the release command.                                                                                                                                                                                                        |
-| **Netlify CLI**                | Already the production path. The release command wraps it.                                                                                                                                                                                                             |
-| **GitHub Releases**            | Tag pages with public notes and the tarball attached.                                                                                                                                                                                                                  |
-| **Renovate**                   | After a package leaves the monorepo: adoption PRs in consumers, grouped per policy.                                                                                                                                                                                    |
-| **git filter-repo**            | Extracting a directory with its history.                                                                                                                                                                                                                               |
-| **splitsh-lite**               | Read-only mirrors of subdirectories (the Symfony and Laravel pattern) for the AI-tool size problem before any real split.                                                                                                                                              |
-| **npm provenance / Sigstore**  | When a working CI exists. Until then, sha256 recorded in the Release (as `vendor/projects-sdk/provenance.json` does).                                                                                                                                                  |
-| Not chosen                     | semantic-release (no release decision), release-please (commit-message driven; the Anthropic SDKs use it with generated code, which we do not have), Nx release (a second build system).                                                                               |
+| Tool | Role |
+| --- | --- |
+| **Changesets** | Change capture, versions, `CHANGELOG.md`. Independent versions; no `fixed` groups; `privatePackages: { version: true, tag: true }` so private apps are versioned and tagged; prerelease mode for staging (`alpha`). Used by the Vercel AI SDK and most pnpm monorepos. |
+| **Turborepo** | Already present. Decides what to **test**, never what to release. |
+| **Vercel production branches** | `release/<app>` per project, moved only by the release command. |
+| **Netlify CLI** | Already the production path. The release command wraps it. |
+| **GitHub Releases** | Tag pages with public notes and the tarball attached. |
+| **Renovate** | After a package leaves the monorepo: adoption PRs in consumers, grouped per policy. |
+| **git filter-repo** | Extracting a directory with its history. |
+| **splitsh-lite** | Read-only mirrors of subdirectories (the Symfony and Laravel pattern) for the AI-tool size problem before any real split. |
+| **npm provenance / Sigstore** | When a working CI exists. Until then, sha256 recorded in the Release (as `vendor/projects-sdk/provenance.json` does). |
+| Not chosen | semantic-release (no release decision), release-please (commit-message driven; the Anthropic SDKs use it with generated code, which we do not have), Nx release (a second build system). |
 
 ## 9. The v0 sweep (D01, D02, D03)
 
-| #   | Where         | Finding                                                                                                                                                                                                                   | Phase                         |
-| --- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| 1   | Both          | `/v1/` on every route: ≈1,350 references in Community, ≈2,900 in the monorepo. Also external registrations: webhooks (GitHub, Stripe, Twilio, WorkOS), OAuth callbacks, cron paths, docs.                                 | 05                            |
-| 2   | Monorepo Core | `manifest_version: 1` (69 references), "permanent provisioning manifest v1 protocol" in `packages/core/src/types/provisioning.ts`, `manifest-v1` in `provisioning-policy.ts`; stored records; Console provisioning utils. | 04                            |
-| 3   | Community     | `sdk/src/shared/core/types/provisioning.ts` mirrors #2.                                                                                                                                                                   | 04 (follows Core)             |
-| 4   | Community     | `PROJECTS_CLIENT_CONTRACT = 1`, `MIN_SUPPORTED_CLIENT_CONTRACT = 1`.                                                                                                                                                      | 03a                           |
-| 5   | Community     | MCP `development_policy_adopt_v2`, SDK `adoptV2`, `handleDevelopmentPolicyAdoptV2`: a migration action between two policy versions. Deleted with the policy-1 path (one policy, nothing to adopt).                        | 03b                           |
-| 6   | Community     | Delivery `policyVersion` 1 \| 2, `scopeVersion ≥ 2` checks in worker authorization, snapshot `version: 1 \| 2`, "tracking-v2" error text, legacy policy-1 paths.                                                          | 03b                           |
-| 7   | Community     | `RunFinalizationSnapshotV1`, `AttachmentCursorV1`.                                                                                                                                                                        | 03a                           |
-| 8   | Community     | `docs/architecture/agents-docs-v2-contract.md`, `projects-live-view-v2.md`.                                                                                                                                               | 03a                           |
-| 9   | Community     | Release form placeholder `v1.0.0`.                                                                                                                                                                                        | 03a                           |
-| 10  | Both          | `.agents/rules/unversioned-defaults.md`: "version 1 … Pinned at 1 or absent".                                                                                                                                             | 03a, 04 (text in `guidance/`) |
-| 11  | Monorepo      | Flag keys `crm_v2`, `console_search_bar_v2`.                                                                                                                                                                              | 04                            |
-| 12  | Monorepo Core | Report definition `version` (positive integer). Classified in Phase 01: revision counter (keep) or format version (→ 0).                                                                                                  | 01, 04                        |
-| 13  | Both          | Package versions: monorepo `0.0.0`; Community `0.1.0`/`0.2.0` → reset to `0.0.0` (never released).                                                                                                                        | 09                            |
-| —   | Not changed   | Revision counters, Prisma migration names, third-party ids (`mimo-v2`, TypeDoc `2.0`), the archive tag `backup/live-view-v2-combined`.                                                                                    | —                             |
+| # | Where | Finding | Phase |
+| --- | --- | --- | --- |
+| 1 | Both | `/v1/` on every route: ≈1,350 references in Community, ≈2,900 in the monorepo. Also external registrations: webhooks (GitHub, Stripe, Twilio, WorkOS), OAuth callbacks, cron paths, docs. | 05 |
+| 2 | Monorepo Core | `manifest_version: 1` (69 references), "permanent provisioning manifest v1 protocol" in `packages/core/src/types/provisioning.ts`, `manifest-v1` in `provisioning-policy.ts`; stored records; Console provisioning utils. | 04 |
+| 3 | Community | `sdk/src/shared/core/types/provisioning.ts` mirrors #2. | 04 (follows Core) |
+| 4 | Community | `PROJECTS_CLIENT_CONTRACT = 1`, `MIN_SUPPORTED_CLIENT_CONTRACT = 1`. | 03a |
+| 5 | Community | MCP `development_policy_adopt_v2`, SDK `adoptV2`, `handleDevelopmentPolicyAdoptV2`: a migration action between two policy versions. Deleted with the policy-1 path (one policy, nothing to adopt). | 03b |
+| 6 | Community | Delivery `policyVersion` 1 \| 2, `scopeVersion ≥ 2` checks in worker authorization, snapshot `version: 1 \| 2`, "tracking-v2" error text, legacy policy-1 paths. | 03b |
+| 7 | Community | `RunFinalizationSnapshotV1`, `AttachmentCursorV1`. | 03a |
+| 8 | Community | `docs/architecture/agents-docs-v2-contract.md`, `projects-live-view-v2.md`. | 03a |
+| 9 | Community | Release form placeholder `v1.0.0`. | 03a |
+| 10 | Both | `.agents/rules/unversioned-defaults.md`: "version 1 … Pinned at 1 or absent". | 03a, 04 (text in `guidance/`) |
+| 11 | Monorepo | Flag keys `crm_v2`, `console_search_bar_v2`. | 04 |
+| 12 | Monorepo Core | Report definition `version` (positive integer). Classified in Phase 01: revision counter (keep) or format version (→ 0). | 01, 04 |
+| 13 | Both | Package versions: monorepo `0.0.0`; Community `0.1.0`/`0.2.0` → reset to `0.0.0` (never released). | 09 |
+| — | Not changed | Revision counters, Prisma migration names, third-party ids (`mimo-v2`, TypeDoc `2.0`), the archive tag `backup/live-view-v2-combined`. | — |
 
 Phase 05 is the expensive one: it breaks every running client at once and needs a deploy of every site. At 15 Netlify
 credits per production deploy, about 14 sites cost about 210 of 300 monthly credits, so the window is planned for the
@@ -420,45 +420,45 @@ Phases 01–02 and 13 can start now; nothing in them touches deploy configuratio
 Phases that change deploy wiring (11) or need a deploy window (05, 12) wait for the other agent's deploys and the
 window in §9.
 
-| Phase | Outcome                                                                                                                                       | Brief                                  | Repo                 | Depends on           | Worker (runbook §2)                          |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | -------------------- | -------------------- | -------------------------------------------- |
-| 00    | Agent text and rule text written                                                                                                              | (orchestrator, `guidance/`)            | —                    | —                    | Orchestrator — done                          |
-| 01    | Baseline audit: verified feature status, every `/v1` dependency incl. external registrations, version-field classification, UI→domain finding | [01](briefs/01-baseline-audit.md)      | both, read-only      | —                    | Argon high                                   |
-| 02    | SDK, service and product Projects, Software entities, relations, repositories registered                                                      | [02](briefs/02-projects-and-units.md)  | 876 data             | —                    | Sonnet low (user's choice)                   |
-| 03    | Community v0 contracts                                                                                                                        | [03 index](briefs/03-community-v0.md)  | Community            | 01                   | 03a Argon high, 03b Codex Sol high           |
-| 04    | Monorepo v0 contracts (manifest 0, flags, rule text, report version)                                                                          | [04](briefs/04-monorepo-v0.md)         | monorepo             | 01                   | Codex Sol high                               |
-| 05    | `/v0/` cut across both repositories and external registrations, one window                                                                    | [05 index](briefs/05-v0-http-cut.md)   | both                 | 01, 03, 04, window   | Hydrogen chunks + Sonnet high fix            |
-| 06    | Release model: `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`, API, SDK, MCP, permissions                                              | [06 index](briefs/06-release-model.md) | Community            | 03a                  | Codex Sol high                               |
-| 07    | CLI: changeset and lockfile readers, `release`, `deploy`, bill of materials, Netlify/Vercel wrappers                                          | [07](briefs/07-release-cli.md)         | Community            | 06                   | Codex Sol high                               |
-| 08    | Views: Releases page, unit page, compatibility, "What's deployed"                                                                             | [08](briefs/08-release-views.md)       | Community            | 06                   | agy Claude Sonnet (UI)                       |
-| 09    | Changesets in both repositories; Community packages reset to 0.0.0; prerelease `alpha`                                                        | [09](briefs/09-changesets.md)          | both                 | 06                   | Argon high                                   |
-| 10    | Release notes: context tool, notes views, store limits, preferences, guidance installed                                                       | [10](briefs/10-release-notes.md)       | Community            | 06                   | Codex Sol high                               |
-| 11    | Deploy control: Vercel production branches, ignore script for previews, Netlify release command                                               | [11](briefs/11-deploy-control.md)      | monorepo, Community  | 07, other agent done | Orchestrator + Argon high                    |
-| 12    | Pilot: Invoice, Console and their packages recorded end to end; Cloud pin bumped; first `0.1.0-alpha`                                         | [12](briefs/12-pilot.md)               | both                 | 02, 07–11            | Orchestrator                                 |
-| 13    | Rule drift table for the 37 + 33 files; canonical text decided                                                                                | [13](briefs/13-rule-drift.md)          | both, read-only      | —                    | Argon high (table), orchestrator (decisions) |
-| 14    | Shared rules: `projects`/`repositories` applicability, Shared rules page, promote-from-mirror                                                 | [14](briefs/14-shared-rules.md)        | Community            | —                    | Codex Sol high + Sonnet (UI)                 |
-| 15    | `guidance sync`, `check`, `diff`, lock file, Verification, release check; both repositories synced                                            | [15](briefs/15-guidance-sync.md)       | Community, then both | 13, 14               | Codex Sol high                               |
-| 16    | Cloud: pin bump, Console links to Projects release views, edition map rows                                                                    | [16](briefs/16-cloud.md)               | monorepo             | 08, 10, 15           | Argon high                                   |
-| 17    | Split readiness report and read-only mirrors (recommendation only; no extraction)                                                             | [17](briefs/17-split-readiness.md)     | monorepo, read-only  | 12                   | Argon high                                   |
+| Phase | Outcome | Brief | Repo | Depends on | Worker (runbook §2) |
+| --- | --- | --- | --- | --- | --- |
+| 00 | Agent text and rule text written | (orchestrator, `guidance/`) | — | — | Orchestrator — done |
+| 01 | Baseline audit: verified feature status, every `/v1` dependency incl. external registrations, version-field classification, UI→domain finding | [01](briefs/01-baseline-audit.md) | both, read-only | — | Argon high |
+| 02 | SDK, service and product Projects, Software entities, relations, repositories registered | [02](briefs/02-projects-and-units.md) | 876 data | — | Sonnet low (user's choice) |
+| 03 | Community v0 contracts | [03 index](briefs/03-community-v0.md) | Community | 01 | 03a Argon high, 03b Codex Sol high |
+| 04 | Monorepo v0 contracts (manifest 0, flags, rule text, report version) | [04](briefs/04-monorepo-v0.md) | monorepo | 01 | Codex Sol high |
+| 05 | `/v0/` cut across both repositories and external registrations, one window | [05 index](briefs/05-v0-http-cut.md) | both | 01, 03, 04, window | Hydrogen chunks + Sonnet high fix |
+| 06 | Release model: `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`, API, SDK, MCP, permissions | [06 index](briefs/06-release-model.md) | Community | 03a | Codex Sol high |
+| 07 | CLI: changeset and lockfile readers, `release`, `deploy`, bill of materials, Netlify/Vercel wrappers | [07](briefs/07-release-cli.md) | Community | 06 | Codex Sol high |
+| 08 | Views: Releases page, unit page, compatibility, "What's deployed" | [08](briefs/08-release-views.md) | Community | 06 | agy Claude Sonnet (UI) |
+| 09 | Changesets in both repositories; Community packages reset to 0.0.0; prerelease `alpha` | [09](briefs/09-changesets.md) | both | 06 | Argon high |
+| 10 | Release notes: context tool, notes views, store limits, preferences, guidance installed | [10](briefs/10-release-notes.md) | Community | 06 | Codex Sol high |
+| 11 | Deploy control: Vercel production branches, ignore script for previews, Netlify release command | [11](briefs/11-deploy-control.md) | monorepo, Community | 07, other agent done | Orchestrator + Argon high |
+| 12 | Pilot: Invoice, Console and their packages recorded end to end; Cloud pin bumped; first `0.1.0-alpha` | [12](briefs/12-pilot.md) | both | 02, 07–11 | Orchestrator |
+| 13 | Rule drift table for the 37 + 33 files; canonical text decided | [13](briefs/13-rule-drift.md) | both, read-only | — | Argon high (table), orchestrator (decisions) |
+| 14 | Shared rules: `projects`/`repositories` applicability, Shared rules page, promote-from-mirror | [14](briefs/14-shared-rules.md) | Community | — | Codex Sol high + Sonnet (UI) |
+| 15 | `guidance sync`, `check`, `diff`, lock file, Verification, release check; both repositories synced | [15](briefs/15-guidance-sync.md) | Community, then both | 13, 14 | Codex Sol high |
+| 16 | Cloud: pin bump, Console links to Projects release views, edition map rows | [16](briefs/16-cloud.md) | monorepo | 08, 10, 15 | Argon high |
+| 17 | Split readiness report and read-only mirrors (recommendation only; no extraction) | [17](briefs/17-split-readiness.md) | monorepo, read-only | 12 | Argon high |
 
 Two lanes run in parallel from the start: **release lane** (03 → 06 → 07/08/09/10) on the main host, **rules lane**
 (13 → 14 → 15) on claudebox. 02 and 01 run immediately on either.
 
 ## 12. Acceptance scenarios (from Codex, kept)
 
-| Id  | Scenario                                                                                                                         | Proven in |
-| --- | -------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| A   | One shared rule, assigned to four Projects, resolves in all four; running Briefs keep their snapshot.                            | 14        |
-| B   | A repository with an edited or old copy is reported by `guidance check`; nothing is overwritten silently.                        | 15        |
-| C   | A Billing SDK change tests Invoice and Console and deploys neither.                                                              | 11, 12    |
-| D   | Invoice adopts the new SDK and releases; Console keeps its earlier bill of materials.                                            | 12        |
-| E   | A breaking Billing change produces a coordinated group listing every consumer.                                                   | 12        |
-| F   | Several merges to `main`: unreleased entries accumulate; production unchanged.                                                   | 12        |
-| G   | An approved candidate produces one tag, one artifact sha256, one changelog section, one audit event; a retry does not duplicate. | 07        |
-| H   | A failed deploy is recorded as failed; the unit's production version does not change.                                            | 07        |
-| I   | A unit's `repositoryId` changes; its Project, releases and consumers are unchanged.                                              | 06        |
-| J   | Community runs the whole flow with no 876 provider; Cloud runs it through the pinned SDK.                                        | 12, 16    |
-| K   | No `v1`/`v2` contract, name or reader remains outside history; all first-party versions are `0.x.y`.                             | 05        |
+| Id | Scenario | Proven in |
+| --- | --- | --- |
+| A | One shared rule, assigned to four Projects, resolves in all four; running Briefs keep their snapshot. | 14 |
+| B | A repository with an edited or old copy is reported by `guidance check`; nothing is overwritten silently. | 15 |
+| C | A Billing SDK change tests Invoice and Console and deploys neither. | 11, 12 |
+| D | Invoice adopts the new SDK and releases; Console keeps its earlier bill of materials. | 12 |
+| E | A breaking Billing change produces a coordinated group listing every consumer. | 12 |
+| F | Several merges to `main`: unreleased entries accumulate; production unchanged. | 12 |
+| G | An approved candidate produces one tag, one artifact sha256, one changelog section, one audit event; a retry does not duplicate. | 07 |
+| H | A failed deploy is recorded as failed; the unit's production version does not change. | 07 |
+| I | A unit's `repositoryId` changes; its Project, releases and consumers are unchanged. | 06 |
+| J | Community runs the whole flow with no 876 provider; Cloud runs it through the pinned SDK. | 12, 16 |
+| K | No `v1`/`v2` contract, name or reader remains outside history; all first-party versions are `0.x.y`. | 05 |
 
 ## 13. Splitting the monorepo (recommendation, D16; not in this implementation)
 
@@ -497,37 +497,37 @@ services by need, foundations last or never.
 
 ## 14. Editions (D17)
 
-| Capability                                           | Community               | Cloud                                          |
-| ---------------------------------------------------- | ----------------------- | ---------------------------------------------- |
-| Release units, releases, change entries, deployments | Yes                     | Yes (same code, pinned SDK)                    |
-| Changeset, lockfile, changelog readers; CLI          | Yes                     | Yes                                            |
-| Release notes context and views; store limits        | Yes                     | Yes; plus an 876-provided drafting model later |
-| Netlify/Vercel deploy wrappers                       | Yes (user's own tokens) | Yes; 876-managed tokens                        |
-| Shared rules applicability, sync, check              | Yes                     | Yes; Efesto's library managed from Console     |
-| Cross-product release view                           | Projects org page       | Projects org page; linked from Console         |
+| Capability | Community | Cloud |
+| --- | --- | --- |
+| Release units, releases, change entries, deployments | Yes | Yes (same code, pinned SDK) |
+| Changeset, lockfile, changelog readers; CLI | Yes | Yes |
+| Release notes context and views; store limits | Yes | Yes; plus an 876-provided drafting model later |
+| Netlify/Vercel deploy wrappers | Yes (user's own tokens) | Yes; 876-managed tokens |
+| Shared rules applicability, sync, check | Yes | Yes; Efesto's library managed from Console |
+| Cross-product release view | Projects org page | Projects org page; linked from Console |
 
 Projects itself releases the same way: Community tags `0.x.y` with public notes (GitHub Release, later npm for the
 SDK, MCP and CLI); Cloud deploys the tags it pins.
 
 ## 15. Decisions
 
-| Id                                                      | Decision                                                                                    |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| [D01](decisions/D01-everything-is-v0.md)                | Software `0.x.y`; contracts `0`; revision counters and history untouched                    |
-| [D02](decisions/D02-http-prefix-v0.md)                  | `/v1/` → `/v0/` in one coordinated window, external registrations included                  |
-| [D03](decisions/D03-client-compatibility-by-version.md) | Client compatibility compares package versions; the integer contract goes                   |
-| [D04](decisions/D04-merge-is-not-release.md)            | `main` → previews and staging; production only from a release tag                           |
-| [D05](decisions/D05-semver-zero.md)                     | Minor = breaking; first production release is `0.1.0`; staging is `alpha`                   |
-| [D06](decisions/D06-changesets.md)                      | Changesets, independent, no fixed groups; Renovate after a split                            |
-| [D07](decisions/D07-release-unit.md)                    | Release unit = Software entity + `ReleaseUnit`; a Release is one version of one unit        |
-| [D08](decisions/D08-four-records.md)                    | `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`; everything else derived              |
-| [D09](decisions/D09-bill-of-materials.md)               | Build once; every release stores its bill of materials and artifact sha256                  |
-| [D10](decisions/D10-projects-per-service.md)            | A Project per service, product and shared library; an SDK lives with what it is a client of |
-| [D11](decisions/D11-breaking-service-changes.md)        | Breaking service changes ship as a coordinated Goal in one window                           |
-| [D12](decisions/D12-one-source-many-notes.md)           | Change entries → changelog, internal log, public notes, upgrade notes, store text           |
-| [D13](decisions/D13-shared-rules.md)                    | Shared rules: applicability lists, generated copies with a lock, drift check                |
-| [D14](decisions/D14-no-ci-dependency.md)                | Release commands run locally or in the daemon; sha256 provenance until CI works             |
-| [D15](decisions/D15-deploy-wiring.md)                   | Vercel production branch per app; Netlify `--prod` from the tag; every deploy recorded      |
-| [D16](decisions/D16-split-strategy.md)                  | Release in place, pin, then move products; the monorepo becomes the platform repository     |
-| [D17](decisions/D17-editions-and-defaults.md)           | Edition split; gates default off; Efesto's defaults                                         |
-| [D18](decisions/D18-ui-depends-on-domains.md)           | `@876/ui` must not import domain SDKs; fixed in UI before any split                         |
+| Id | Decision |
+| --- | --- |
+| [D01](decisions/D01-everything-is-v0.md) | Software `0.x.y`; contracts `0`; revision counters and history untouched |
+| [D02](decisions/D02-http-prefix-v0.md) | `/v1/` → `/v0/` in one coordinated window, external registrations included |
+| [D03](decisions/D03-client-compatibility-by-version.md) | Client compatibility compares package versions; the integer contract goes |
+| [D04](decisions/D04-merge-is-not-release.md) | `main` → previews and staging; production only from a release tag |
+| [D05](decisions/D05-semver-zero.md) | Minor = breaking; first production release is `0.1.0`; staging is `alpha` |
+| [D06](decisions/D06-changesets.md) | Changesets, independent, no fixed groups; Renovate after a split |
+| [D07](decisions/D07-release-unit.md) | Release unit = Software entity + `ReleaseUnit`; a Release is one version of one unit |
+| [D08](decisions/D08-four-records.md) | `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`; everything else derived |
+| [D09](decisions/D09-bill-of-materials.md) | Build once; every release stores its bill of materials and artifact sha256 |
+| [D10](decisions/D10-projects-per-service.md) | A Project per service, product and shared library; an SDK lives with what it is a client of |
+| [D11](decisions/D11-breaking-service-changes.md) | Breaking service changes ship as a coordinated Goal in one window |
+| [D12](decisions/D12-one-source-many-notes.md) | Change entries → changelog, internal log, public notes, upgrade notes, store text |
+| [D13](decisions/D13-shared-rules.md) | Shared rules: applicability lists, generated copies with a lock, drift check |
+| [D14](decisions/D14-no-ci-dependency.md) | Release commands run locally or in the daemon; sha256 provenance until CI works |
+| [D15](decisions/D15-deploy-wiring.md) | Vercel production branch per app; Netlify `--prod` from the tag; every deploy recorded |
+| [D16](decisions/D16-split-strategy.md) | Release in place, pin, then move products; the monorepo becomes the platform repository |
+| [D17](decisions/D17-editions-and-defaults.md) | Edition split; gates default off; Efesto's defaults |
+| [D18](decisions/D18-ui-depends-on-domains.md) | `@876/ui` must not import domain SDKs; fixed in UI before any split |

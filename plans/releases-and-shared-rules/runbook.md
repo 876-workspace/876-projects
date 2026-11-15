@@ -26,15 +26,15 @@ Design is in `plan.md`.
 Routing follows the standing order (memories of 2026-11-14). If accounts or limits changed, the current order wins and
 this table is updated first.
 
-| Who                 | Harness / account                                                                                   | Model / effort                                                                                         | Takes                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| Backend implementer | Codex                                                                                               | `gpt-6.1-sol`, high                                                                                    | 03b, 04, 06a, 06b, 06c, 07, 10, 14a, 15                                                         |
-| General implementer | `agy2`, `agy3` (alternate, exhaust first), then `agy`                                               | `gemini-4-argon-high`                                                                                  | 01, 03a, 09, 13, 16, 17                                                                         |
-| UI implementer      | `agy`                                                                                               | `claude-sonnet-5-5-medium` (Sonnet high if the user's 2026-11-14 UI rule is in force and quota allows) | 08, 14b                                                                                         |
-| Chunk implementer   | `agy`                                                                                               | Hydrogen, one chunk each                                                                               | 05 chunks                                                                                       |
-| Data setup          | Claude Code subagent (Agent tool)                                                                   | `sonnet`, effort low (user's choice)                                                                   | 02                                                                                              |
-| Fixer               | `agy` `claude-sonnet-5-5-low`, else Claude Code subagent `sonnet` low; Hydrogen chunks: Sonnet high |                                                                                                        | every fix pass                                                                                  |
-| Orchestrator        | this Claude Code session                                                                            | Opus 5.5 high                                                                                          | all `guidance/` text, every review, git, migrations, deploy steps of 11 and 12, decisions in 13 |
+| Who | Harness / account | Model / effort | Takes |
+| --- | --- | --- | --- |
+| Backend implementer | Codex | `gpt-6.1-sol`, high | 03b, 04, 06a, 06b, 06c, 07, 10, 14a, 15 |
+| General implementer | `agy2`, `agy3` (alternate, exhaust first), then `agy` | `gemini-4-argon-high` | 01, 03a, 09, 13, 16, 17 |
+| UI implementer | `agy` | `claude-sonnet-5-5-medium` (Sonnet high if the user's 2026-11-14 UI rule is in force and quota allows) | 08, 14b |
+| Chunk implementer | `agy` | Hydrogen, one chunk each | 05 chunks |
+| Data setup | Claude Code subagent (Agent tool) | `sonnet`, effort low (user's choice) | 02 |
+| Fixer | `agy` `claude-sonnet-5-5-low`, else Claude Code subagent `sonnet` low; Hydrogen chunks: Sonnet high | | every fix pass |
+| Orchestrator | this Claude Code session | Opus 5.5 high | all `guidance/` text, every review, git, migrations, deploy steps of 11 and 12, decisions in 13 |
 
 Launch every worker through `/root/bin/worker run NAME CWD --report PATH -- CMD…` as a `run_in_background` Bash call,
 remote as `ssh -n claudebox '/root/bin/worker run …'`. Keep the `worker-watch` Monitor armed. End every `codex exec`
@@ -51,14 +51,14 @@ After other agent + go:       11 ─▶ 12 ─▶ 16 ─▶ 17
 Window + go:                  05 (chunks across both hosts, then one deploy window)
 ```
 
-| Pair         | Parallel?                | Why                                                                                                                               |
-| ------------ | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| 01, 02, 13   | Yes                      | Read-only, data-only, read-only                                                                                                   |
-| 03a ∥ 04     | Yes                      | Different repositories                                                                                                            |
-| 03b ∥ 14a    | Yes                      | Delivery module vs guidance module                                                                                                |
-| 06a ∥ 14a    | Yes                      | Release module vs guidance module; both add a Prisma migration: **06a's migration is generated first**, 14a has none (JSON field) |
-| 07 ∥ 08 ∥ 10 | Two at most on this host | 07 is CLI, 08 is web, 10 is API+MCP; 08 and 10 both touch `sdk/src/types` — 10 waits for 08's SDK types if both change them       |
-| 15 ∥ 07      | No                       | Both edit `cli/src/cli.ts`; 15 waits                                                                                              |
+| Pair | Parallel? | Why |
+| --- | --- | --- |
+| 01, 02, 13 | Yes | Read-only, data-only, read-only |
+| 03a ∥ 04 | Yes | Different repositories |
+| 03b ∥ 14a | Yes | Delivery module vs guidance module |
+| 06a ∥ 14a | Yes | Release module vs guidance module; both add a Prisma migration: **06a's migration is generated first**, 14a has none (JSON field) |
+| 07 ∥ 08 ∥ 10 | Two at most on this host | 07 is CLI, 08 is web, 10 is API+MCP; 08 and 10 both touch `sdk/src/types` — 10 waits for 08's SDK types if both change them |
+| 15 ∥ 07 | No | Both edit `cli/src/cli.ts`; 15 waits |
 
 Host limits: at most two workers on the main host, one on claudebox; API integration tests run on the main host only;
 no `tsc` for web/API/SDK on this host (only MCP fits).
@@ -91,27 +91,27 @@ Subagent (02): Agent tool, `model: sonnet`, `effort: low`, prompt = the brief pa
 
 ## 6. Status
 
-| Phase | Brief                           | Worker                    | State                   | Report | Commit        |
-| ----- | ------------------------------- | ------------------------- | ----------------------- | ------ | ------------- |
-| 00    | guidance/                       | orchestrator              | done 2026-11-15         | —      | (plan commit) |
-| 01    | 01-baseline-audit               | Argon high                | not started             |        |               |
-| 02    | 02-projects-and-units           | Sonnet low subagent       | not started             |        |               |
-| 03a   | 03a-v0-names-and-client-version | Argon high                | not started             |        |               |
-| 03b   | 03b-one-tracking-policy         | Codex Sol high            | not started             |        |               |
-| 04    | 04-monorepo-v0                  | Codex Sol high            | not started             |        |               |
-| 05    | 05-v0-http-cut (index)          | Hydrogen chunks           | waiting for window      |        |               |
-| 06a   | 06a-release-schema-and-service  | Codex Sol high            | not started             |        |               |
-| 06b   | 06b-release-api-and-sdk         | Codex Sol high            | not started             |        |               |
-| 06c   | 06c-release-mcp                 | Codex Sol high            | not started             |        |               |
-| 07    | 07-release-cli                  | Codex Sol high            | not started             |        |               |
-| 08    | 08-release-views                | agy Sonnet                | not started             |        |               |
-| 09    | 09-changesets                   | Argon high                | not started             |        |               |
-| 10    | 10-release-notes                | Codex Sol high            | not started             |        |               |
-| 11    | 11-deploy-control               | orchestrator + Argon      | waiting for other agent |        |               |
-| 12    | 12-pilot                        | orchestrator              | waiting                 |        |               |
-| 13    | 13-rule-drift                   | Argon high + orchestrator | not started             |        |               |
-| 14a   | 14a-applicability               | Codex Sol high            | not started             |        |               |
-| 14b   | 14b-shared-rules-page           | agy Sonnet                | not started             |        |               |
-| 15    | 15-guidance-sync                | Codex Sol high            | not started             |        |               |
-| 16    | 16-cloud                        | Argon high                | waiting                 |        |               |
-| 17    | 17-split-readiness              | Argon high                | waiting                 |        |               |
+| Phase | Brief | Worker | State | Report | Commit |
+| --- | --- | --- | --- | --- | --- |
+| 00 | guidance/ | orchestrator | done 2026-11-15 | — | (plan commit) |
+| 01 | 01-baseline-audit | Argon high | not started | | |
+| 02 | 02-projects-and-units | Sonnet low subagent | not started | | |
+| 03a | 03a-v0-names-and-client-version | Argon high | not started | | |
+| 03b | 03b-one-tracking-policy | Codex Sol high | not started | | |
+| 04 | 04-monorepo-v0 | Codex Sol high | not started | | |
+| 05 | 05-v0-http-cut (index) | Hydrogen chunks | waiting for window | | |
+| 06a | 06a-release-schema-and-service | Codex Sol high | not started | | |
+| 06b | 06b-release-api-and-sdk | Codex Sol high | not started | | |
+| 06c | 06c-release-mcp | Codex Sol high | not started | | |
+| 07 | 07-release-cli | Codex Sol high | not started | | |
+| 08 | 08-release-views | agy Sonnet | not started | | |
+| 09 | 09-changesets | Argon high | not started | | |
+| 10 | 10-release-notes | Codex Sol high | not started | | |
+| 11 | 11-deploy-control | orchestrator + Argon | waiting for other agent | | |
+| 12 | 12-pilot | orchestrator | waiting | | |
+| 13 | 13-rule-drift | Argon high + orchestrator | not started | | |
+| 14a | 14a-applicability | Codex Sol high | not started | | |
+| 14b | 14b-shared-rules-page | agy Sonnet | not started | | |
+| 15 | 15-guidance-sync | Codex Sol high | not started | | |
+| 16 | 16-cloud | Argon high | waiting | | |
+| 17 | 17-split-readiness | Argon high | waiting | | |

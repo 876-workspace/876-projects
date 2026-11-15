@@ -75,16 +75,16 @@ Description: "Record a deployment of a Release to an environment, or its result.
 
 ## Errors (codes and messages)
 
-| Code                                        | Message                                                                                                                                          |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `projects/release-version-taken`            | "Version {version} of {unit} already exists. Released versions never change; prepare the next version instead."                                  |
-| `projects/release-version-invalid`          | "Version {version} is not a 0.x.y version. Every unit stays below 1.0.0 until a Decision says otherwise."                                        |
-| `projects/release-immutable`                | "Release {unit} {version} is released and cannot change. Withdraw it or release a new version."                                                  |
-| `projects/release-not-candidate`            | "Release {unit} {version} is {status}. Only a candidate can be published."                                                                       |
+| Code | Message |
+| --- | --- |
+| `projects/release-version-taken` | "Version {version} of {unit} already exists. Released versions never change; prepare the next version instead." |
+| `projects/release-version-invalid` | "Version {version} is not a 0.x.y version. Every unit stays below 1.0.0 until a Decision says otherwise." |
+| `projects/release-immutable` | "Release {unit} {version} is released and cannot change. Withdraw it or release a new version." |
+| `projects/release-not-candidate` | "Release {unit} {version} is {status}. Only a candidate can be published." |
 | `projects/release-standards-check-required` | "This organization requires a clean shared-rules check before publishing. Run `eight76 guidance check` in {repository} and fix what it reports." |
-| `projects/deployment-not-released`          | "Only a released Release can be deployed to production. {unit} {version} is {status}."                                                           |
-| `projects/store-text-too-long`              | "{store} text for {locale} is {length} characters; the limit is {limit}."                                                                        |
-| `projects/release-unit-not-found`           | "No release unit {unit} in this Project. List units with release_units_list."                                                                    |
+| `projects/deployment-not-released` | "Only a released Release can be deployed to production. {unit} {version} is {status}." |
+| `projects/store-text-too-long` | "{store} text for {locale} is {length} characters; the limit is {limit}." |
+| `projects/release-unit-not-found` | "No release unit {unit} in this Project. List units with release_units_list." |
 
 ## Guidance (Phase 14)
 

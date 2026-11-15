@@ -17,14 +17,14 @@ plan §9.
 - Mechanical edit is fine (a scripted replace limited to the chunk's paths, followed by a grep for the exclusions
   above and a manual check of every remaining `/v1/`).
 
-| Chunk | Paths                                                                                                                                                                                                                           | Worker      |
-| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| 05a   | Community: `apps/api`, `sdk`, `mcp`, `cli`, `src`, `deploy`, `vercel.ts`, docs                                                                                                                                                  | Hydrogen    |
-| 05b   | Monorepo: `apps/api`, `packages/core`, `packages/account`, `packages/platform`, `packages/server`                                                                                                                               | Hydrogen    |
-| 05c   | Monorepo: `apps/billing-api`, `apps/billing-worker`, `packages/billing`, `apps/documents-api`, `packages/documents`, `apps/storage-api` (FastAPI), `packages/storage`                                                           | Hydrogen    |
-| 05d   | Monorepo: work, time, crm, communications, widgets, personalization (apps and packages)                                                                                                                                         | Hydrogen    |
-| 05e   | Monorepo: `apps/invoice`, `apps/console`, `apps/enterprise`, `apps/876`, `apps/projects`, `packages/invoice`, `packages/console`, `packages/projects-*`, `packages/ui`, `scripts/`, every `netlify.toml`/`vercel.json`, `docs/` | Hydrogen    |
-| fix   | One Sonnet high pass over each chunk's diff with the chunk's report                                                                                                                                                             | Sonnet high |
+| Chunk | Paths | Worker |
+| --- | --- | --- |
+| 05a | Community: `apps/api`, `sdk`, `mcp`, `cli`, `src`, `deploy`, `vercel.ts`, docs | Hydrogen |
+| 05b | Monorepo: `apps/api`, `packages/core`, `packages/account`, `packages/platform`, `packages/server` | Hydrogen |
+| 05c | Monorepo: `apps/billing-api`, `apps/billing-worker`, `packages/billing`, `apps/documents-api`, `packages/documents`, `apps/storage-api` (FastAPI), `packages/storage` | Hydrogen |
+| 05d | Monorepo: work, time, crm, communications, widgets, personalization (apps and packages) | Hydrogen |
+| 05e | Monorepo: `apps/invoice`, `apps/console`, `apps/enterprise`, `apps/876`, `apps/projects`, `packages/invoice`, `packages/console`, `packages/projects-*`, `packages/ui`, `scripts/`, every `netlify.toml`/`vercel.json`, `docs/` | Hydrogen |
+| fix | One Sonnet high pass over each chunk's diff with the chunk's report | Sonnet high |
 
 Each chunk's brief is this file plus its row: the worker edits only its paths, runs that area's tests, and reports
 every `/v1/` it left and why.

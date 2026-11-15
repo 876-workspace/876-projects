@@ -4,18 +4,18 @@
 
 ## For every app and package in the monorepo
 
-| Column               | How                                                                                          |
-| -------------------- | -------------------------------------------------------------------------------------------- |
-| unit                 | package name                                                                                 |
-| consumers            | workspaces that import it (from `package.json` and import statements)                        |
-| imports into others  | non-public paths imported from it (`@876/x/src/...`, deep imports) — each is a split blocker |
-| env/secrets          | env var names it reads (names only)                                                          |
-| database             | Prisma schema it owns, if any                                                                |
-| deploy               | Netlify/Vercel config, cron, functions                                                       |
-| shared rules         | `.agents/rules` files that mention it                                                        |
-| tests needing others | test files importing other workspaces' internals                                             |
-| size                 | files, lines, `node_modules`-free size                                                       |
-| readiness            | ready / blocked (list blockers)                                                              |
+| Column | How |
+| --- | --- |
+| unit | package name |
+| consumers | workspaces that import it (from `package.json` and import statements) |
+| imports into others | non-public paths imported from it (`@876/x/src/...`, deep imports) — each is a split blocker |
+| env/secrets | env var names it reads (names only) |
+| database | Prisma schema it owns, if any |
+| deploy | Netlify/Vercel config, cron, functions |
+| shared rules | `.agents/rules` files that mention it |
+| tests needing others | test files importing other workspaces' internals |
+| size | files, lines, `node_modules`-free size |
+| readiness | ready / blocked (list blockers) |
 
 ## Then
 

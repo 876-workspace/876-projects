@@ -3,10 +3,10 @@
 Goal: every v0 finding in Community except the HTTP prefix is gone. Decisions: D01 (everything is v0), D03 (client
 compatibility by version).
 
-| Brief                                     | What                                                                            | Worker         | Order     |
-| ----------------------------------------- | ------------------------------------------------------------------------------- | -------------- | --------- |
-| [03a](03a-v0-names-and-client-version.md) | Client version check, `V1` names, `-v2` docs, release placeholder, rule rewrite | Argon high     | first     |
-| [03b](03b-one-tracking-policy.md)         | One tracking policy and one grant scope; `development_policy_adopt_v2` deleted  | Codex Sol high | after 03a |
+| Brief | What | Worker | Order |
+| --- | --- | --- | --- |
+| [03a](03a-v0-names-and-client-version.md) | Client version check, `V1` names, `-v2` docs, release placeholder, rule rewrite | Argon high | first |
+| [03b](03b-one-tracking-policy.md) | One tracking policy and one grant scope; `development_policy_adopt_v2` deleted | Codex Sol high | after 03a |
 
 Branch: `feature/releases-and-shared-rules` in `/root/projects/876-projects-release-plan`.
 

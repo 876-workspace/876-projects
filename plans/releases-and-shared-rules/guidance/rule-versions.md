@@ -10,12 +10,12 @@ Everything is version 0.
 
 ## Four things called "version"
 
-| Thing                | Example                                                                | Rule                                                                                                                                                    |
-| -------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Software version** | `@876/billing@0.3.1`, Invoice `0.4.0`                                  | SemVer `0.MINOR.PATCH`. Minor = breaking, patch = everything else. Changed only through a changeset and a release. No `1.0.0` without its own Decision. |
-| **Format version**   | `manifest_version`, `schemaVersion`, the `/v0/` path prefix            | `0`, or absent. One shape.                                                                                                                              |
-| **Content revision** | a profile's publish counter, a record's `revision`, `lifecycleVersion` | Allowed. It counts edits; code only compares "same or newer".                                                                                           |
-| **History**          | Prisma migration names, existing tags                                  | Never rewritten.                                                                                                                                        |
+| Thing | Example | Rule |
+| --- | --- | --- |
+| **Software version** | `@876/billing@0.3.1`, Invoice `0.4.0` | SemVer `0.MINOR.PATCH`. Minor = breaking, patch = everything else. Changed only through a changeset and a release. No `1.0.0` without its own Decision. |
+| **Format version** | `manifest_version`, `schemaVersion`, the `/v0/` path prefix | `0`, or absent. One shape. |
+| **Content revision** | a profile's publish counter, a record's `revision`, `lifecycleVersion` | Allowed. It counts edits; code only compares "same or newer". |
+| **History** | Prisma migration names, existing tags | Never rewritten. |
 
 The moment code selects behaviour by a number, that number is a format version and must be `0`.
 

@@ -12,15 +12,15 @@ orchestrator to decide one canonical text and where it applies.
 
 One table row per relative path (union of both repositories):
 
-| Column     | Content                                                                                                                                                     |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| path       | relative to `.agents/`                                                                                                                                      |
-| where      | both-identical, both-different, monorepo-only, community-only                                                                                               |
-| lines      | line counts (monorepo / community)                                                                                                                          |
-| topic      | one line: what the rule governs                                                                                                                             |
+| Column | Content |
+| --- | --- |
+| path | relative to `.agents/` |
+| where | both-identical, both-different, monorepo-only, community-only |
+| lines | line counts (monorepo / community) |
+| topic | one line: what the rule governs |
 | difference | for both-different: a summary of each hunk ("community adds §X about Y", "monorepo says Netlify, community says Vercel"). Quote at most two lines per hunk. |
-| applies to | which code it is about: `projects` (Projects Community/Cloud only), `platform` (monorepo services/apps only), `all`                                         |
-| references | other rule files or paths it links that do not exist in the other repository                                                                                |
+| applies to | which code it is about: `projects` (Projects Community/Cloud only), `platform` (monorepo services/apps only), `all` |
+| references | other rule files or paths it links that do not exist in the other repository |
 
 Then:
 
