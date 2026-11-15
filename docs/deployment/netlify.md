@@ -4,9 +4,9 @@ Production runs on Netlify while the Vercel team is paused (fair-use limits, unt
 about 2026-11-29). Deploys use the CLI from a developer machine; no repository is
 connected for automatic builds.
 
-| Target      | Site               | Deployed from      | Command                                                                                         |
-| ----------- | ------------------ | ------------------ | ------------------------------------------------------------------------------------------------ |
-| Web app     | `876-projects`     | repository root    | `netlify deploy --build --filter @876/projects-app --site <id>`                                  |
+| Target       | Site               | Deployed from        | Command                                                                                           |
+| ------------ | ------------------ | -------------------- | ------------------------------------------------------------------------------------------------- |
+| Web app      | `876-projects`     | repository root      | `netlify deploy --build --filter @876/projects-app --site <id>`                                   |
 | Projects API | `876-projects-api` | `deploy/netlify/api` | `pnpm build:api`, then `netlify deploy --no-build --dir public --functions functions --site <id>` |
 
 Add `--prod` only after checking the draft. Each production deploy costs 15 of the
@@ -21,8 +21,10 @@ plan's 300 monthly credits; draft deploys cost none.
   Lambda compatibility mode caps environment variables at 4 KB.
 - Scheduled jobs live in `deploy/netlify/api/functions/cron-*.mts` and call the same
   `/internal/*` routes with `CRON_SECRET`.
-- Migrations and seeds run with `pnpm build:api:deployment` against the production
-  database URLs; back up first.
+- Migrations and seeds are explicit release steps run before deploying the API,
+  never part of a web or API build. Back up first, then run
+  `pnpm db:migrate:deploy` and `pnpm db:seed:deployment` against the verified
+  production database URLs.
 - DNS for `*.87six.dev` is on Cloudflare, as DNS-only CNAMEs to `<site>.netlify.app`.
 
 ## Provider selectors

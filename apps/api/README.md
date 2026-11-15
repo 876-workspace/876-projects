@@ -141,13 +141,15 @@ usage fields and preserve independent reported and calculated costs.
 ## Production deployment
 
 The Vercel project `876-projects-api` builds from the repository root with
-`pnpm build:api:deployment`. Its independent Express artifact is
+`pnpm build:api`. Its independent Express artifact is
 `dist/server/index.js`, exported by root `server.js`. Set
 `PROJECTS_DEPLOY_TARGET=api` on that Vercel project; root `vercel.ts` preserves
 the API-only cron jobs. See [deployment settings](../../docs/development/deploy.md).
 
-The deployment command retains migrations and AI/guidance seeding. Both database
-URLs must identify the verified deployment database. Deployment and production
+Vercel and Netlify builds do not run database migrations or seeds. Run
+`pnpm db:migrate:deploy` (and `pnpm db:seed:deployment` when AI catalog or
+guidance seeds changed) as explicit release steps against the verified
+deployment database before deploying the API. Deployment and production
 migrations require separate orchestrator authorization.
 
 ## Verification

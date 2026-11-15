@@ -5,7 +5,7 @@ const api = process.env.PROJECTS_DEPLOY_TARGET === 'api'
 export const config = api
   ? {
       framework: 'express',
-      buildCommand: 'pnpm build:api:deployment',
+      buildCommand: 'pnpm build:api',
       crons: [
         {
           path: '/internal/cycles/schedule',

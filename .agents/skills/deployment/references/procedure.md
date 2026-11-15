@@ -60,9 +60,12 @@ not deployment evidence.
 
 For schema changes, inspect `prisma/` and the package's
 migration commands. Verify production migration status against the intended
-database before shipping code that needs new columns. Apply migrations only
-within authorized scope, with verified backup/recovery arrangements. Never
-assume development and production share a database.
+database before shipping code that needs new columns. Run `pnpm db:migrate:deploy`
+(and `pnpm db:seed:deployment` when catalog or guidance seeds changed) as an
+explicit release step before deploying the API; Vercel builds run `pnpm build:api`
+and do not run migrations or seeds. Apply migrations only within authorized scope,
+with verified backup/recovery arrangements. Never assume development and
+production share a database.
 
 ## Verification
 
