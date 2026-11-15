@@ -85,7 +85,7 @@ export function registerDelegationTools(
     'fleet_status',
     {
       description:
-        'Read machines, capacity, pressure, roles, drain state, learned limits and suspended routes. Pass a machine ID or label for facts and inventories.',
+        'Read machines, capacity, pressure, active and queued heavy jobs, roles, drain state, learned limits and suspended routes. Pass a machine ID or label for facts and inventories.',
       inputSchema: z.object({
         machine: z
           .string()

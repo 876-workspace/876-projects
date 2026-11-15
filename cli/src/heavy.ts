@@ -1,18 +1,91 @@
 import { spawn } from 'node:child_process'
 import { basename } from 'node:path'
 import { constants, hostname } from 'node:os'
-import { createDaemonClient, daemonPaths, type DaemonClient, type HeavyClass } from '@876/projects/agent-daemon'
+import {
+  createDaemonClient,
+  daemonPaths,
+  type DaemonClient,
+  type HeavyCheckResult,
+  type HeavyClass,
+  type HeavyHolder,
+} from '@876/projects/agent-daemon'
 import { processStartTime, resolveAncestorEntry } from '@876/projects/agent-lineage'
 import type { HostEnvironment } from './env.js'
 import type { CliOutput } from './cli.js'
+import { machineConfig } from './daemon/machine.js'
 import { managedCommand, terminateGroup, settleManagedGroup } from './daemon/processes.js'
+import { isHolderAlive, readLocalHeavyCheck } from './daemon/proc-scan.js'
 import { OperationLease, resolveLockHttp } from './daemon/operation-lock.js'
+import { formatElapsedAge, formatHostBusyBlock } from './guard/busy.js'
+import { commandHeavyStats } from './heavy-stats.js'
 
-const CLASSES: HeavyClass[] = ['check', 'test', 'build', 'deploy', 'migrate']
+const CLASSES: HeavyClass[] = ['check', 'test', 'build', 'install', 'deploy', 'migrate']
+const KEY_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/
 const WAIT_UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3600_000 }
+const HOLDER_POLL_MS = 100
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-export function parseHeavyArgs(args: string[]) {
+export type ParsedHeavyArgs =
+  | {
+      mode: 'run'
+      jobClass: HeavyClass
+      key: string
+      maxWaitMs: number
+      lock?: string
+      command: string[]
+    }
+  | {
+      mode: 'check'
+      json: boolean
+      jobClass?: HeavyClass
+      key?: string
+    }
+  | {
+      mode: 'stats'
+      args: string[]
+    }
+
+function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check' }> {
+  if (args.includes('--')) throw new Error('heavy --check does not accept a command')
+  let json = false
+  let jobClass: HeavyClass | undefined
+  let key: string | undefined
+  let seenCheck = false
+  for (let index = 0; index < args.length; index++) {
+    const flag = args[index]!
+    if (flag === '--check') {
+      if (seenCheck) throw new Error('Duplicate --check option')
+      seenCheck = true
+      continue
+    }
+    if (flag === '--json') {
+      json = true
+      continue
+    }
+    if (flag === '--class' || flag === '--key') {
+      const value = args[index + 1]
+      if (!value || value.startsWith('--')) throw new Error(`Invalid heavy option: ${flag}`)
+      if (flag === '--class') {
+        if (jobClass !== undefined) throw new Error('Duplicate --class option')
+        if (!CLASSES.includes(value as HeavyClass))
+          throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
+        jobClass = value as HeavyClass
+      } else {
+        if (key !== undefined) throw new Error('Duplicate --key option')
+        if (!KEY_PATTERN.test(value)) throw new Error('Invalid heavy key')
+        key = value
+      }
+      index += 1
+      continue
+    }
+    throw new Error(`Invalid heavy option: ${flag}`)
+  }
+  return { mode: 'check', json, ...(jobClass ? { jobClass } : {}), ...(key ? { key } : {}) }
+}
+
+export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
+  if (args[0] === 'stats') return { mode: 'stats', args: args.slice(1) }
+  if (args.includes('--check')) return parseCheckArgs(args)
   const separator = args.indexOf('--')
   if (separator < 0 || separator === args.length - 1) throw new Error('heavy requires -- command…')
   const values = new Map<string, string>()
@@ -24,16 +97,16 @@ export function parseHeavyArgs(args: string[]) {
     values.set(flag, value)
   }
   const jobClass = values.get('--class') as HeavyClass
-  if (!CLASSES.includes(jobClass)) throw new Error('heavy --class must be check, test, build, deploy or migrate')
+  if (!CLASSES.includes(jobClass)) throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
   const duration = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(values.get('--max-wait') ?? '20m')
   const maxWaitMs = duration ? Number(duration[1]) * (WAIT_UNITS[duration[2]!] ?? 0) : 0
   if (!Number.isFinite(maxWaitMs) || maxWaitMs <= 0 || maxWaitMs > 86400000) throw new Error('Invalid --max-wait (maximum 24h)')
   const key = values.get('--key') ?? `${basename(process.cwd())}:${jobClass}`
-  if (!/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(key)) throw new Error('Invalid heavy key')
+  if (!KEY_PATTERN.test(key)) throw new Error('Invalid heavy key')
   const lock = values.get('--lock')
   if (lock !== undefined && (!lock.trim() || lock.length > 200)) throw new Error('Invalid lock scope')
   if ((jobClass === 'deploy' || jobClass === 'migrate') && !lock) throw new Error('deploy and migrate require --lock <scope>')
-  return { jobClass, key, maxWaitMs, lock, command: args.slice(separator + 1) }
+  return { mode: 'run', jobClass, key, maxWaitMs, lock, command: args.slice(separator + 1) }
 }
 
 /** Execute with inherited terminal streams, argument boundaries and exit status. */
@@ -81,14 +154,108 @@ export async function runHeavyCommand(command: string[], options: {
   return lost ? 75 : interrupted ?? exitCode
 }
 
-export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: string[], dependencies: {
+export function formatHeavyCheck(result: HeavyCheckResult, now = Date.now()): string {
+  const activeCount = result.admitted.length + result.observed.length
+  const headroomMb = Math.max(0, Math.floor(result.memAvailableMb - result.reserveMb))
+  const lines = [
+    result.busy
+      ? `busy (${result.machine}): ${result.busyReason ?? 'host capacity limit'}`
+      : `free (${result.machine}): ${Math.max(0, result.concurrencyCap - activeCount)} slot(s) available`,
+    `capacity: ${activeCount}/${result.concurrencyCap} heavy, ${headroomMb} MB headroom (${Math.round(result.memAvailableMb)} MB available, ${result.reserveMb} MB reserve), PSI ${result.memoryPressure}%`,
+  ]
+  for (const holder of result.holders) {
+    const gb = (Math.max(0, holder.rssMb) / 1024).toFixed(1)
+    const age = formatElapsedAge(Math.max(0, now - holder.startedAt))
+    const pidPart = holder.pid > 0 ? `pid ${holder.pid}` : 'pid unknown'
+    lines.push(
+      `holder: ${holder.key} (${holder.provenance}, ${pidPart}, ${gb} GB, ${age}, ${holder.who})`
+    )
+  }
+  for (const waiter of result.queued) {
+    const age = formatElapsedAge(waiter.waitedMs)
+    lines.push(
+      `queued #${waiter.position}: ${waiter.key} (${waiter.jobClass}, ${age}, ${waiter.who}${waiter.behindKey ? `, behind ${waiter.behindKey}` : ''})`
+    )
+  }
+  if (result.retryAfterSec !== undefined) {
+    lines.push(`retry-after: ${result.retryAfterSec}s`)
+  }
+  return lines.join('\n')
+}
+
+export type HeavyDependencies = {
   client?: DaemonClient
   run?: typeof runHeavyCommand
-} = {}): Promise<number> {
-  let parsed: ReturnType<typeof parseHeavyArgs>
+  stderr?: (line: string) => void
+  localCheck?: typeof readLocalHeavyCheck
+  stats?: typeof commandHeavyStats
+  holderAlive?: (pid: number, startTime: string) => Promise<boolean>
+}
+
+async function commandHeavyCheck(
+  env: HostEnvironment,
+  out: CliOutput,
+  parsed: Extract<ParsedHeavyArgs, { mode: 'check' }>,
+  dependencies: HeavyDependencies
+): Promise<number> {
+  const client =
+    dependencies.client ??
+    createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
+  let result: HeavyCheckResult
+  try {
+    if (process.env.PROJECTS_DAEMON === 'off' && !dependencies.client) {
+      throw new Error('disabled')
+    }
+    await client.call('ping', {})
+    result = await client.call('heavy.check', {
+      ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
+      ...(parsed.key ? { key: parsed.key } : {}),
+    })
+  } catch {
+    const localCheck = dependencies.localCheck ?? readLocalHeavyCheck
+    result = await localCheck({
+      homeDir: env.homeDir,
+      ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
+      ...(parsed.key ? { key: parsed.key } : {}),
+    })
+  }
+  out.log(parsed.json ? JSON.stringify(result, null, 2) : formatHeavyCheck(result))
+  return result.busy ? 75 : 0
+}
+
+async function waitForHeavyStep(
+  stepMs: number,
+  holder: HeavyHolder | undefined,
+  holderAlive: (pid: number, startTime: string) => Promise<boolean>
+) {
+  if (!holder || holder.pid <= 0 || !holder.startTime || process.platform !== 'linux') {
+    await sleep(stepMs)
+    return
+  }
+  let remaining = stepMs
+  while (remaining > 0) {
+    const slice = Math.min(HOLDER_POLL_MS, remaining)
+    await sleep(slice)
+    remaining -= slice
+    if (!(await holderAlive(holder.pid, holder.startTime).catch(() => true))) {
+      return
+    }
+  }
+}
+
+export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: string[], dependencies: HeavyDependencies = {}): Promise<number> {
+  let parsed: ParsedHeavyArgs
   try { parsed = parseHeavyArgs(args) }
   catch (error) { out.log((error as Error).message); return 1 }
+  if (parsed.mode === 'stats') {
+    return (dependencies.stats ?? commandHeavyStats)(env, out, parsed.args)
+  }
+  if (parsed.mode === 'check') {
+    return commandHeavyCheck(env, out, parsed, dependencies)
+  }
   const run = dependencies.run ?? runHeavyCommand
+  const stderr = dependencies.stderr ?? console.error
+  const holderAlive = dependencies.holderAlive ?? ((pid, startTime) => isHolderAlive(pid, startTime))
   const client = dependencies.client ?? createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
   const exclusive = !!parsed.lock
   try {
@@ -103,19 +270,49 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
   if (!ownerStartTime) { out.log('Cannot identify the heavy client process.'); return 75 }
   const executionId = process.env.PROJECTS_EXECUTION_ID ?? (await resolveAncestorEntry(env.homeDir))?.executionId ?? undefined
   let id: string | undefined
+  let admitted = false
   let lease: OperationLease | undefined
+  const waitStartedAt = Date.now()
   try {
     let status = await client.call('heavy.enqueue', { jobClass: parsed.jobClass, key: parsed.key,
       maxWaitMs: parsed.maxWaitMs, ownerPid: process.pid, ownerStartTime,
-      executionId }, 15_000)
+      executionId, provenance: 'queued', command: parsed.command.join(' ') }, 15_000)
     id = status.id
     if (status.state === 'queued') out.log(`Queued ${parsed.key}: ${status.reason}`)
-    const deadline = Date.now() + parsed.maxWaitMs
+    const deadline = waitStartedAt + parsed.maxWaitMs
     while (status.state === 'queued' && Date.now() < deadline) {
-      await sleep(Math.min(1000, Math.max(1, deadline - Date.now())))
+      await waitForHeavyStep(Math.min(1000, Math.max(1, deadline - Date.now())), status.holder, holderAlive)
       status = await client.call('heavy.status', { id })
     }
-    if (status.state !== 'admitted') { out.log(`host busy: ${status.reason ?? 'maximum wait exceeded'}`); return 75 }
+    if (status.state !== 'admitted') {
+      const machine =
+        status.machine ??
+        (await machineConfig(env.homeDir)
+          .then((cfg) => cfg.label)
+          .catch(() => hostname()))
+      const holder = status.holder
+        ? {
+            command: status.holder.command || status.holder.key,
+            pid: status.holder.pid > 0 ? status.holder.pid : null,
+            rssMb: status.holder.rssMb,
+            elapsedMs: Math.max(0, Date.now() - status.holder.startedAt),
+            who: status.holder.who,
+          }
+        : null
+      stderr(
+        formatHostBusyBlock({
+          machine,
+          jobClass: parsed.jobClass,
+          key: parsed.key,
+          waitedMs: Math.max(0, Date.now() - waitStartedAt),
+          retryAfterSec: status.retryAfterSec,
+          holder,
+          reason: status.reason,
+        })
+      )
+      return 75
+    }
+    admitted = true
     out.log(`Admitted ${parsed.key}`)
     if (parsed.lock) {
       if (!executionId) { out.log('An operation lock requires a current Execution.'); return 75 }
@@ -138,6 +335,6 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       const released = await lease.release().then((result) => !result.error, () => false)
       if (!released) out.log('Operation lock release failed; it will expire.')
     }
-    if (id) await client.call('heavy.finish', { id }).catch(() => undefined)
+    if (id) await client.call('heavy.finish', admitted ? { id } : { id, expired: true }).catch(() => undefined)
   }
 }

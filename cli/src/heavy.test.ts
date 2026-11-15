@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { DaemonClient, DaemonHttpApi, HeavyStatus } from '@876/projects/agent-daemon'
-import { commandHeavy, parseHeavyArgs, runHeavyCommand } from './heavy.js'
+import type { DaemonClient, DaemonHttpApi, HeavyCheckResult, HeavyStatus } from '@876/projects/agent-daemon'
+import { commandHeavy, formatHeavyCheck, parseHeavyArgs, runHeavyCommand } from './heavy.js'
 import { managedCommand } from './daemon/processes.js'
 import { OperationLease } from './daemon/operation-lock.js'
 import * as operationLock from './daemon/operation-lock.js'
@@ -16,8 +16,11 @@ beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs() })
 
 describe('heavy CLI', () => {
-  it('parses durations and preserves command arguments', () => {
-    expect(parseHeavyArgs(['--class', 'check', '--max-wait', '2m', '--', 'node', '-e', 'a b'])).toMatchObject({ maxWaitMs: 120000, command: ['node', '-e', 'a b'] })
+  it('parses durations, install class, check mode, stats mode, and preserves command arguments', () => {
+    expect(parseHeavyArgs(['--class', 'check', '--max-wait', '2m', '--', 'node', '-e', 'a b'])).toMatchObject({ mode: 'run', maxWaitMs: 120000, command: ['node', '-e', 'a b'] })
+    expect(parseHeavyArgs(['--class', 'install', '--', 'pnpm', 'install'])).toMatchObject({ mode: 'run', jobClass: 'install', command: ['pnpm', 'install'] })
+    expect(parseHeavyArgs(['--check', '--json'])).toEqual({ mode: 'check', json: true })
+    expect(parseHeavyArgs(['stats', '--since', '7d', '--json'])).toEqual({ mode: 'stats', args: ['--since', '7d', '--json'] })
   })
   it.each([
     ['--class', 'test', '--on', 'main', '--', 'node'],
@@ -25,6 +28,7 @@ describe('heavy CLI', () => {
     ['--class', 'test', '--max-wait', 'NaNm', '--', 'node'],
     ['--class', 'test', '--max-wait', '0m', '--', 'node'],
     ['--class', 'test', '--key', 'token=secret', '--', 'node'],
+    ['--check', '--', 'node'],
   ])('rejects invalid input %j', (...input) => { expect(() => parseHeavyArgs(input)).toThrow() })
   it.each(['check', 'test', 'build'])('fails open for %s with one warning', async (jobClass) => {
     const out = { log: vi.fn() }
@@ -86,13 +90,143 @@ describe('heavy CLI', () => {
     expect(out.log.mock.calls.map(([line]) => line)).toEqual(['Queued projects:test: memory pressure', 'Admitted projects:test'])
     expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job' })
   })
-  it('returns 75 with the busy reason after maximum wait', async () => {
-    const call = vi.fn(async (method: string) => method === 'heavy.enqueue' ? { id: 'job', state: 'expired', reason: 'memory pressure' } : {})
+  it('writes the 5-line host-busy block to stderr and returns 75 after maximum wait', async () => {
+    const expiredStatus: HeavyStatus = {
+      id: 'job',
+      state: 'expired',
+      machine: 'agents-1',
+      reason: '1 heavy jobs running (limit 1)',
+      retryAfterSec: 90,
+      holder: {
+        pid: 4242,
+        startTime: '111',
+        key: 'repo:build',
+        provenance: 'observed',
+        command: 'cargo build',
+        rssMb: 2048,
+        peakMb: 2048,
+        startedAt: Date.now() - 30_000,
+        who: 'codex-2',
+      },
+    }
+    const call = vi.fn(async (method: string) => method === 'heavy.enqueue' ? expiredStatus : {})
     const out = { log: vi.fn() }
+    const stderr = vi.fn()
     const run = vi.fn(async () => 0)
-    expect(await commandHeavy(env, out, args, { client: { call } as DaemonClient, run })).toBe(75)
-    expect(out.log).toHaveBeenCalledWith('host busy: memory pressure')
+    expect(await commandHeavy(env, out, args, { client: { call } as DaemonClient, run, stderr })).toBe(75)
+    expect(stderr).toHaveBeenCalledOnce()
+    const block = String(stderr.mock.calls[0]?.[0])
+    expect(block).toContain('876-host-busy: machine=agents-1 class=test key=projects:test waited=0s retry-after=90s')
+    expect(block).toContain('holder: cargo build (pid 4242, 2.0 GB, running 30s, codex-2)')
+    expect(block).toContain('This command did NOT run.')
+    expect(block).toContain('could-not-run-here: host busy.')
+    expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job', expired: true })
     expect(run).not.toHaveBeenCalled()
+  })
+
+  it('supports heavy --check over socket and identical offline fallback formatting (exit 0 free / 75 busy)', async () => {
+    const freeSnapshot: HeavyCheckResult = {
+      machine: 'box-1',
+      busy: false,
+      concurrencyCap: 2,
+      memAvailableMb: 4500,
+      totalMemoryMb: 8192,
+      reserveMb: 1536,
+      memoryPressure: 2,
+      admitted: [],
+      queued: [],
+      observed: [],
+      holders: [],
+    }
+    const busySnapshot: HeavyCheckResult = {
+      ...freeSnapshot,
+      busy: true,
+      busyReason: '1 heavy jobs running (limit 1)',
+      retryAfterSec: 60,
+      queued: [
+        {
+          id: 'queued-check',
+          key: 'projects:check',
+          jobClass: 'check',
+          provenance: 'guarded',
+          position: 1,
+          costMb: 1536,
+          who: 'exec_waiter',
+          waitedMs: 5000,
+          behindKey: 'observed:cargo:test',
+        },
+      ],
+      observed: [
+        {
+          pid: 555,
+          startTime: '999',
+          key: 'observed:cargo:test',
+          command: 'cargo test',
+          argv: ['cargo', 'test'],
+          rssMb: 2048,
+          cpuCores: 1.2,
+          startedAt: Date.now() - 10_000,
+          who: 'exec_x',
+        },
+      ],
+      holders: [
+        {
+          pid: 555,
+          startTime: '999',
+          key: 'observed:cargo:test',
+          provenance: 'observed',
+          command: 'cargo test',
+          rssMb: 2048,
+          peakMb: 2048,
+          startedAt: Date.now() - 10_000,
+          who: 'exec_x',
+        },
+      ],
+    }
+
+    const socketOut = { log: vi.fn() }
+    const onlineClient = {
+      call: vi.fn(async (method: string) =>
+        method === 'heavy.check' ? busySnapshot : {}
+      ),
+    } as DaemonClient
+    expect(await commandHeavy(env, socketOut, ['--check'], { client: onlineClient })).toBe(75)
+
+    const offlineOut = { log: vi.fn() }
+    const offlineClient = {
+      call: vi.fn().mockRejectedValue(new Error('offline')),
+    } as DaemonClient
+    const localCheck = vi.fn(async () => busySnapshot)
+    expect(await commandHeavy(env, offlineOut, ['--check'], { client: offlineClient, localCheck })).toBe(75)
+    expect(offlineOut.log.mock.calls[0]?.[0]).toBe(socketOut.log.mock.calls[0]?.[0])
+    expect(socketOut.log.mock.calls[0]?.[0]).toContain('busy (box-1): 1 heavy jobs running (limit 1)')
+    expect(socketOut.log.mock.calls[0]?.[0]).toContain('retry-after: 60s')
+    expect(socketOut.log.mock.calls[0]?.[0]).toContain('queued #1: projects:check (check, 5s, exec_waiter, behind observed:cargo:test)')
+
+    const freeOut = { log: vi.fn() }
+    localCheck.mockResolvedValueOnce(freeSnapshot)
+    expect(await commandHeavy(env, freeOut, ['--check'], { client: offlineClient, localCheck })).toBe(0)
+    expect(freeOut.log.mock.calls[0]?.[0]).toBe(formatHeavyCheck(freeSnapshot))
+
+    localCheck.mockResolvedValueOnce(freeSnapshot)
+    expect(
+      await commandHeavy(env, { log: vi.fn() }, ['--check', '--class', 'build', '--key', 'projects:build'], {
+        client: offlineClient,
+        localCheck,
+      })
+    ).toBe(0)
+    expect(localCheck).toHaveBeenLastCalledWith({
+      homeDir: env.homeDir,
+      jobClass: 'build',
+      key: 'projects:build',
+    })
+  })
+
+  it('dispatches heavy stats to stats command handler', async () => {
+    const out = { log: vi.fn() }
+    const stats = vi.fn(async () => 0)
+    expect(await commandHeavy(env, out, ['stats', '--since', '7d'], { stats })).toBe(0)
+    expect(stats).toHaveBeenCalledWith(env, out, ['--since', '7d'])
   })
   it('preserves real exit codes and OOM inheritance', async () => {
     const out = { log: vi.fn() }

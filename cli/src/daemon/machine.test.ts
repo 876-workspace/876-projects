@@ -93,9 +93,108 @@ describe('daemon machine identity and sampling', () => {
       { memoryPressure: 10 },
       { queuedCount: 1 },
       { processIds: ['exec:a'] },
+      {
+        heavy: {
+          entries: [
+            {
+              key: 'tsc:apps-api',
+              class: 'check' as const,
+              provenance: 'guarded' as const,
+              who: 'orchestrator (exe_1 / run_1)',
+              startedAt: 950,
+              rssMb: 2048,
+              peakMb: 2048,
+              pidStart: '41822:98765',
+            },
+          ],
+          waiters: [],
+          memAvailableMb: 2048,
+          availableMemoryBytes: 2048 * 1024 * 1024,
+          memoryPressure: 0,
+        },
+      },
     ])
       expect(meaningfulChange(sample(), sample(patch))).toBe(true)
     expect(sampler.shouldPublish(sample({ sampledAt: 1600 }))).toBe(true)
+  })
+  it('samples heavy entries/waiters with procfs fallbacks and triggers publish only when heavy entries or waiters change', async () => {
+    const heavyA = {
+      entries: [
+        {
+          key: 'tsc:apps-api',
+          class: 'check' as const,
+          provenance: 'guarded' as const,
+          who: 'orchestrator (exe_1 / run_1)',
+          startedAt: 950,
+          rssMb: 2048,
+          peakMb: 2200,
+          pidStart: '41822:98765',
+        },
+      ],
+      waiters: [
+        {
+          key: 'vitest:cli',
+          class: 'test' as const,
+          position: 1,
+          who: 'worker (exe_2 / run_1)',
+          waitedMs: 5000,
+          behindKey: 'tsc:apps-api',
+        },
+      ],
+    }
+    const sampler = new MachineSampler('/synthetic', () => 1_000_000)
+    const sampledWithHeavy = await sampler.sample(['exec:1'], 1, heavyA)
+    expect(sampledWithHeavy.heavy).toEqual({
+      entries: heavyA.entries,
+      waiters: heavyA.waiters,
+      memAvailableMb: Math.floor(
+        sampledWithHeavy.availableMemoryBytes / 1024 / 1024
+      ),
+      availableMemoryBytes: sampledWithHeavy.availableMemoryBytes,
+      memoryPressure: sampledWithHeavy.memoryPressure,
+    })
+
+    const baseHeavySnapshot = {
+      ...heavyA,
+      memAvailableMb: 2048,
+      availableMemoryBytes: 2048 * 1024 * 1024,
+      memoryPressure: 0,
+    }
+    const baseSample = sample({ heavy: baseHeavySnapshot })
+    sampler.publishedSnapshot(baseSample)
+    const sameIdentityDifferentWaitedMs = sample({
+      sampledAt: 1030,
+      heavy: {
+        ...baseHeavySnapshot,
+        waiters: [{ ...heavyA.waiters[0]!, waitedMs: 25_000 }],
+      },
+    })
+    expect(meaningfulChange(baseSample, sameIdentityDifferentWaitedMs)).toBe(
+      false
+    )
+    expect(sampler.shouldPublish(sameIdentityDifferentWaitedMs)).toBe(false)
+
+    const waiterClearedSample = sample({
+      sampledAt: 1031,
+      queuedCount: 0,
+      heavy: {
+        ...baseHeavySnapshot,
+        waiters: [],
+      },
+    })
+    expect(meaningfulChange(baseSample, waiterClearedSample)).toBe(true)
+    expect(sampler.shouldPublish(waiterClearedSample)).toBe(true)
+
+    const sampledDefaultHeavy = await sampler.sample()
+    expect(sampledDefaultHeavy.heavy).toEqual({
+      entries: [],
+      waiters: [],
+      memAvailableMb: Math.floor(
+        sampledDefaultHeavy.availableMemoryBytes / 1024 / 1024
+      ),
+      availableMemoryBytes: sampledDefaultHeavy.availableMemoryBytes,
+      memoryPressure: sampledDefaultHeavy.memoryPressure,
+    })
   })
   it('inventories only file presence and modification time', async () => {
     const home = await mkdtemp(join(tmpdir(), '876-machine-'))

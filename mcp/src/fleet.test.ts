@@ -1,10 +1,14 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { machinesSummary, type FleetStatus, type Machine } from '@876/projects'
 import { config, createClient } from './handlers.test-fixtures.js'
 import { buildProjectsMcpServer } from './server.js'
 import { fleetSummary, formatFleet } from './fleet.js'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 const machine = (
   id: string,
@@ -154,4 +158,111 @@ describe('fleet status', () => {
       'Machines: unavailable'
     )
   })
+  it('renders and returns the heavy block in formatFleet, machinesSummary, and fleet_status', async () => {
+    const baseMachine = machine('main', 'hz-main', 2.4, 7.6)
+    const heavySnapshot = {
+      ...baseMachine.snapshot!,
+      heavy: {
+        entries: [
+          {
+            key: 'tsc:apps-api',
+            class: 'check' as const,
+            provenance: 'guarded' as const,
+            who: 'orchestrator (exe_1 / run_1)',
+            startedAt: 820,
+            rssMb: 2969.6,
+            peakMb: 3174.4,
+            pidStart: '41822:987654',
+          },
+          {
+            key: 'observed:cargo:build',
+            class: 'observed' as const,
+            provenance: 'observed' as const,
+            who: 'unattributed',
+            startedAt: 970,
+            rssMb: 1536,
+            peakMb: 1536,
+            pidStart: '50100:112233',
+          },
+        ],
+        waiters: [
+          {
+            key: 'vitest:cli',
+            class: 'test' as const,
+            position: 1,
+            who: 'worker (exe_2 / run_1)',
+            waitedMs: 15000,
+            behindKey: 'tsc:apps-api',
+          },
+        ],
+        memAvailableMb: 2457.6,
+        availableMemoryBytes: 2.4 * 1024 ** 3,
+        memoryPressure: 4.5,
+      },
+    }
+    const idleMachine = machine('agents', 'foxy-boxy', 2.9, 3.7)
+    const idleWithHeavy: Machine = {
+      ...idleMachine,
+      snapshot: {
+        ...idleMachine.snapshot!,
+        heavy: {
+          entries: [],
+          waiters: [],
+          memAvailableMb: 2969.6,
+          availableMemoryBytes: 2.9 * 1024 ** 3,
+          memoryPressure: 0,
+        },
+      },
+    }
+    const heavyFleet: FleetStatus = {
+      object: 'fleet',
+      machines: [
+        { ...baseMachine, snapshot: heavySnapshot },
+        idleWithHeavy,
+      ],
+      suspendedRoutes: [],
+    }
+    expect(machinesSummary(heavyFleet)).toBe(
+      'Machines: hz-main 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; foxy-boxy 2.9/3.7 GB free, pressure low'
+    )
+    const expectedHeavyText = [
+      'hz-main (interactive, online): 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; limits unknown',
+      '  heavy: 2 running, 1 waiting (2.4 GB avail, PSI 4.5%)',
+      '  heavy running tsc:apps-api · check · guarded · orchestrator (exe_1 / run_1) · 2.9 GB (peak 3.1 GB) · 3m · pid 41822:987654',
+      '  heavy running observed:cargo:build · observed · observed · unattributed · 1.5 GB (peak 1.5 GB) · 30s · pid 50100:112233',
+      '  heavy waiting #1 vitest:cli · test · worker (exe_2 / run_1) · behind tsc:apps-api · waited 15s',
+      'foxy-boxy (interactive, online): 2.9/3.7 GB free, pressure low; limits unknown',
+      '  heavy: idle (2.9 GB avail, PSI 0%)',
+      'Suspended routes: none.',
+    ].join('\n')
+    expect(formatFleet(heavyFleet, false, 1000)).toBe(expectedHeavyText)
+
+    vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    const { client: operator } = createClient()
+    vi.spyOn(operator.delivery.fleet, 'retrieve').mockResolvedValue({
+      data: heavyFleet,
+      error: null,
+    })
+    const server = buildProjectsMcpServer(config, operator)
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await server.connect(b)
+    const client = new Client({ name: 'fleet-heavy-test', version: '1.0.0' })
+    await client.connect(a)
+    try {
+      const result = await client.callTool({
+        name: 'fleet_status',
+        arguments: {},
+      })
+      expect(result.structuredContent).toEqual(heavyFleet)
+      expect(result.content[0]).toEqual(
+        expect.objectContaining({
+          type: 'text',
+          text: expectedHeavyText,
+        })
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  }, 20_000)
 })

@@ -9,8 +9,17 @@ import {
   machineConfig,
   machineFacts,
   type MachineConfig,
+  type MachineHeavyState,
 } from './machine.js'
 import type { ProcessObserver } from './observer.js'
+
+export type { MachineHeavyState } from './machine.js'
+
+export type MachineHeavyProvider = () =>
+  | MachineHeavyState
+  | null
+  | undefined
+  | Promise<MachineHeavyState | null | undefined>
 
 /** One machine sample per heartbeat, including when no executions are running. */
 export class MachineMonitor {
@@ -31,7 +40,8 @@ export class MachineMonitor {
     private readonly homeDir: string,
     readonly id: string,
     private readonly api: () => DaemonApi | null,
-    private readonly observer?: ProcessObserver
+    private readonly observer?: ProcessObserver,
+    private readonly heavyState?: MachineHeavyProvider
   ) {
     this.sampler = new MachineSampler(homeDir)
   }
@@ -97,7 +107,10 @@ export class MachineMonitor {
       await writeFile(file, JSON.stringify(enrolled), { mode: 0o600 })
       this.enrolled = true
     }
-    const sample = await this.sampler.sample(processIds, queuedCount)
+    const heavy = await Promise.resolve()
+      .then(() => this.heavyState?.() ?? null)
+      .catch(() => null)
+    const sample = await this.sampler.sample(processIds, queuedCount, heavy)
     const publishSnapshot = this.sampler.shouldPublish(sample)
     this.inventory ??= new MachineInventory(this.homeDir, this.config.roots)
     // Tool probes are cached for six hours; names/mtimes and checkouts refresh here.

@@ -1,6 +1,8 @@
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   agentLine,
+  heavyEntryLine,
+  heavyWaiterLine,
   machineSummary,
   machinesSummary,
   type FleetStatus,
@@ -14,9 +16,20 @@ export function formatFleet(
   const lines = fleet.machines.map((machine) => {
     const summary = machineSummary(machine).slice(machine.label.length + 1)
     const head = `${machine.label} (${machine.role}, ${machine.online ? 'online' : 'offline'}): ${summary}; limits ${machine.learnedLimits.join(', ') || 'unknown'}`
+    const heavy = machine.snapshot?.heavy
+    const heavyLines = heavy
+      ? [
+          heavy.entries.length || heavy.waiters.length
+            ? `  heavy: ${heavy.entries.length} running, ${heavy.waiters.length} waiting (${(heavy.memAvailableMb / 1024).toFixed(1)} GB avail, PSI ${heavy.memoryPressure === null ? 'unknown' : `${heavy.memoryPressure}%`})`
+            : `  heavy: idle (${(heavy.memAvailableMb / 1024).toFixed(1)} GB avail, PSI ${heavy.memoryPressure === null ? 'unknown' : `${heavy.memoryPressure}%`})`,
+          ...heavy.entries.map((entry) => heavyEntryLine(entry, nowSeconds)),
+          ...heavy.waiters.map((waiter) => heavyWaiterLine(waiter)),
+        ]
+      : []
     const line = [
       head,
       ...machine.agents.map((agent) => agentLine(agent, nowSeconds)),
+      ...heavyLines,
     ].join('\n')
     return detail
       ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories })}`

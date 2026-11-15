@@ -106,7 +106,7 @@ export async function recordMachineHeartbeat(
         updatedAt: now,
         ...(newer
           ? {
-              snapshot: body.snapshot,
+              snapshot: body.snapshot as Prisma.InputJsonValue,
               sampledAt: BigInt(body.snapshot!.sampledAt),
             }
           : {}),

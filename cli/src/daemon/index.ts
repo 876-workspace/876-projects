@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
-import { machineId } from './machine.js'
+import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
 import { ProcessObserver } from './observer.js'
 import {
@@ -25,7 +25,9 @@ import { Outbox } from './outbox.js'
 import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
+import { ProcScanner } from './proc-scan.js'
 import { HeavyQueue, type Capacity } from './queue.js'
+import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
@@ -68,6 +70,21 @@ export type RunDaemonOptions = {
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
   heavyCapacity?: () => Promise<Capacity>
+  heavyScan?: ProcScanner
+}
+
+function resolveHeavyWho(
+  executionId?: string,
+  role?: string,
+  runId?: string
+): string | undefined {
+  if (role && executionId && runId)
+    return `${role} (${executionId}, run ${runId})`
+  if (role && executionId) return `${role} (${executionId})`
+  if (executionId && runId) return `${executionId} (run ${runId})`
+  if (executionId) return executionId
+  if (role) return role
+  return undefined
 }
 export type RunningDaemon = {
   /** Resolves once the daemon has stopped (shutdown request or `stop()`). */
@@ -96,18 +113,47 @@ export async function runDaemon(
       executionOf: (pid, startTime) => running.executionOf(pid, startTime),
     },
   })
+  const machineLabel = await machineConfig(options.homeDir)
+    .then((cfg) => cfg.label)
+    .catch(() => hostname())
+  const { signatures, warning: signatureWarning } = await tryLoadSignatures(
+    options.homeDir
+  )
+  if (signatureWarning) void log(`warning: ${signatureWarning}`)
+  const costs = new Costs(join(paths.dir, 'costs.json'))
+  await costs.load()
+  const heavyScanner =
+    options.heavyScan ??
+    (options.heavyCapacity
+      ? undefined
+      : new ProcScanner({
+          homeDir: options.homeDir,
+          selfPid: process.pid,
+          links: {
+            executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+          },
+        }))
+  const heavy = new HeavyQueue({
+    costs,
+    machine: () => machineLabel,
+    capacity: options.heavyCapacity,
+    scanner: heavyScanner,
+    matchSignature: (argv) => {
+      const match = matchCommandArgv(argv, { signatures })
+      return match ? { jobClass: match.jobClass, key: match.key } : null
+    },
+    activity: async (id, text, isRunning) => {
+      await api()?.activity?.(id, text, isRunning)
+    },
+    warn: (message) => void log(message),
+  })
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
     id,
     api,
-    observer
+    observer,
+    () => heavy.liveSnapshot()
   )
-  const costs = new Costs(join(paths.dir, 'costs.json'))
-  await costs.load()
-  const heavy = new HeavyQueue({ costs, capacity: options.heavyCapacity,
-    activity: async (id, text, isRunning) => { await api()?.activity?.(id, text, isRunning) },
-    warn: (message) => void log(message),
-  })
   const journal = new Journal(paths)
   const outbox = new Outbox(
     paths.outbox,
@@ -199,19 +245,70 @@ export async function runDaemon(
   }
   const server = await startServer(paths.socket, {
     'heavy.enqueue': async (params) => {
-      if (!['check', 'test', 'build', 'deploy', 'migrate'].includes(params.jobClass)
-        || typeof params.key !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key)
-        || !Number.isSafeInteger(params.ownerPid) || params.ownerPid <= 0
-        || typeof params.ownerStartTime !== 'string' || !params.ownerStartTime
-        || !Number.isFinite(params.maxWaitMs) || params.maxWaitMs <= 0 || params.maxWaitMs > 86400000)
+      if (
+        !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
+          params.jobClass
+        ) ||
+        typeof params.key !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key) ||
+        !Number.isSafeInteger(params.ownerPid) ||
+        params.ownerPid <= 0 ||
+        typeof params.ownerStartTime !== 'string' ||
+        !params.ownerStartTime ||
+        !Number.isFinite(params.maxWaitMs) ||
+        params.maxWaitMs <= 0 ||
+        params.maxWaitMs > 86400000 ||
+        (params.provenance !== undefined &&
+          params.provenance !== 'queued' &&
+          params.provenance !== 'guarded') ||
+        (params.command !== undefined &&
+          (typeof params.command !== 'string' || params.command.length > 2000))
+      )
         throw new RequestError('bad-request', 'Invalid heavy job request.')
-      // Priority comes from the Execution, never an asserted client role.
-      const session = params.executionId ? await api()?.session(params.executionId) : null
-      return heavy.enqueue({ ...params, role: session?.identity.role ?? undefined })
+      // Priority and attribution come from the Execution, never client claims.
+      const session = params.executionId
+        ? await api()?.session(params.executionId)
+        : null
+      const role = session?.identity.role ?? undefined
+      const who = resolveHeavyWho(params.executionId, role, session?.runId)
+      return heavy.enqueue({
+        ...params,
+        role,
+        who,
+      })
     },
-    'heavy.status': async (params) => { await heavy.tick(); return heavy.status(params.id) },
-    'heavy.started': async (params) => ({ accepted: await heavy.started(params.id, params.pid, params.startTime) }),
-    'heavy.finish': async (params) => { await heavy.finish(params.id); return { released: true } },
+    'heavy.status': async (params) => {
+      await heavy.tick()
+      return heavy.status(params.id)
+    },
+    'heavy.started': async (params) => ({
+      accepted: await heavy.started(params.id, params.pid, params.startTime),
+    }),
+    'heavy.finish': async (params) => {
+      await heavy.finish(params.id, Boolean(params.expired))
+      return { released: true }
+    },
+    'heavy.check': async (params) => {
+      if (
+        params.jobClass !== undefined &&
+        !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
+          params.jobClass
+        )
+      )
+        throw new RequestError('bad-request', 'Invalid heavy class.')
+      if (
+        params.key !== undefined &&
+        (typeof params.key !== 'string' ||
+          !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key))
+      )
+        throw new RequestError('bad-request', 'Invalid heavy key.')
+      if (
+        params.costMb !== undefined &&
+        (!Number.isFinite(params.costMb) || params.costMb <= 0)
+      )
+        throw new RequestError('bad-request', 'Invalid heavy cost.')
+      return heavy.check(params)
+    },
     ping: async () => ({
       version: options.version,
       protocol: DAEMON_PROTOCOL,

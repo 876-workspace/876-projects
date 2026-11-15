@@ -1,6 +1,6 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
@@ -8,6 +8,7 @@ import { processStartTime } from '@876/projects/agent-lineage'
 import { commandHeavy } from './heavy.js'
 import { runDaemon, type RunningDaemon } from './daemon/index.js'
 import type { DaemonApi } from './daemon/api.js'
+import { ProcScanner } from './daemon/proc-scan.js'
 
 let daemon: RunningDaemon | null = null
 let home: string | undefined
@@ -68,14 +69,80 @@ describe('heavy command over the daemon socket', () => {
     availableMb = 4000
     const admitted = overtakes ? candidate : worker
     const queued = overtakes ? worker : candidate
-    expect(await client.call('heavy.status', { id: admitted.id })).toEqual({
+    expect(await client.call('heavy.status', { id: admitted.id })).toMatchObject({
       id: admitted.id, state: 'admitted',
     })
-    expect(await client.call('heavy.status', { id: queued.id })).toEqual({
-      id: queued.id, state: 'queued', position: 2,
+    expect(await client.call('heavy.status', { id: queued.id })).toMatchObject({
+      id: queued.id, state: 'queued', position: 1,
       reason: `1 heavy jobs running (limit 1), behind ${overtakes ? 'candidate' : 'worker'}:check`,
+      holder: expect.objectContaining({ key: `${overtakes ? 'candidate' : 'worker'}:check` }),
     })
     expect(session.mock.calls).toEqual([['worker-execution'], ['candidate-execution']])
+  })
+
+  it('exposes observed busy-heavy holders over heavy.check and blocks until exited', async () => {
+    home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
+    const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
+    let busyTrees = [
+      {
+        pid: 9001,
+        startTime: '555',
+        key: 'observed:cargo:test',
+        command: 'cargo test --workspace',
+        argv: ['cargo', 'test', '--workspace'],
+        rssMb: 2048,
+        cpuCores: 1.5,
+        startedAt: Date.now() - 5000,
+        who: 'codex-2',
+      },
+    ]
+    const scanner = new ProcScanner()
+    vi.spyOn(scanner, 'scan').mockImplementation(async () => ({
+      sampledAt: Date.now(),
+      memAvailableMb: 5000,
+      totalMemoryMb: 8192,
+      cores: 2,
+      memoryPressure: 2,
+      busyTrees,
+      treeRssMb: () => 0,
+    }))
+    daemon = await runDaemon({
+      homeDir: home,
+      env,
+      version: 'test',
+      api: () => null,
+      heavyScan: scanner,
+    })
+    const expectedKey = `cargo-test:${basename(process.cwd())}`
+    const client = createDaemonClient(daemonPaths(home, env).socket)
+    const busyCheck = await client.call('heavy.check', {})
+    expect(busyCheck).toMatchObject({
+      busy: true,
+      concurrencyCap: 1,
+      observed: [expect.objectContaining({ pid: 9001, key: expectedKey, jobClass: 'test' })],
+      holders: [expect.objectContaining({ pid: 9001, provenance: 'observed' })],
+    })
+
+    const ownerStartTime = await processStartTime(process.pid)
+    if (!ownerStartTime) throw new Error('test process start time unavailable')
+    const queued = await client.call('heavy.enqueue', {
+      jobClass: 'check',
+      key: 'projects:check',
+      maxWaitMs: 30_000,
+      ownerPid: process.pid,
+      ownerStartTime,
+    })
+    expect(queued).toMatchObject({
+      state: 'queued',
+      holder: expect.objectContaining({ pid: 9001, key: expectedKey }),
+    })
+
+    busyTrees = []
+    expect(await client.call('heavy.status', { id: queued.id })).toMatchObject({
+      state: 'admitted',
+    })
+    await client.call('heavy.finish', { id: queued.id })
+    expect((await client.call('heavy.check', {})).busy).toBe(false)
   })
 
   it('queues a second command, admits after release and records both status lines', async () => {
