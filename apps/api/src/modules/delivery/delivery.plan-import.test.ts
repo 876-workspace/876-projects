@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { planCreateSchema } from '@876/projects/contracts'
+import { ZodError } from 'zod'
 import { importPlanningFolder } from './delivery.plan-import.js'
 import type { PlanDocument } from '../../db/generated/prisma/client.js'
 
@@ -188,6 +191,139 @@ describe('delivery.plan-import', () => {
     mocks.planServiceCreateDependency.mockResolvedValue(ok({ id: 'dep_1' }))
   }
   beforeEach(setDefaults)
+
+  const longPlan = readFileSync(
+    new URL('./__fixtures__/long-plan/plan.md', import.meta.url),
+    'utf8'
+  )
+
+  it('imports a plan over 50,000 characters with a 520-row Markdown table intact', async () => {
+    mockFresh()
+    mocks.plansCreate.mockImplementation(async (_org, _project, input) => {
+      const parsed = planCreateSchema.parse(input)
+      expect(parsed.body).toBe(longPlan.trim())
+      return ok({ id: 'plan_1' })
+    })
+    expect(longPlan.length).toBeGreaterThan(50_000)
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'long-plan',
+      files: [{ path: 'plan.md', content: longPlan }],
+    })
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      planId: 'plan_1',
+      runId: 'run_1',
+      issueId: 'iss_1',
+    })
+    expect(mocks.plansCreate).toHaveBeenCalledOnce()
+    expect(mocks.deliveryCreateRun).toHaveBeenCalledOnce()
+  })
+
+  it('names the file, body field and actual limit when a long plan is rejected', async () => {
+    mockFresh()
+    mocks.plansCreate.mockImplementation(async (_org, _project, input) => {
+      planCreateSchema.parse(input)
+      return ok({ id: 'plan_1' })
+    })
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'long-plan',
+      files: [{ path: 'plan.md', content: longPlan + 'x'.repeat(100_001) }],
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/plan-import-invalid',
+      details: {
+        file: 'plan.md',
+        operation: 'plan-create',
+        issues: [{ field: 'body', code: 'too_big', maximum: 100000 }],
+      },
+    })
+    expect(result.error?.message).toContain('plan.md')
+    expect(result.error?.message).toContain('body')
+    expect(result.error?.message).toContain('100000')
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+    expect(mocks.deliveryCreateRun).not.toHaveBeenCalled()
+    expect(mocks.documentCreate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['plansCreate', 'plan.md', 'plan-create'],
+    ['issuesCreate', 'plan.md', 'issue-create'],
+    ['deliveryCreateRun', 'plan.md', 'run-create'],
+    ['planPhasesCreatePhase', 'briefs/01-phase-one.md', 'phase-create'],
+    ['planServiceCreateBrief', 'briefs/01-phase-one.md', 'brief-create'],
+    [
+      'phaseServiceCreateScopedDecision',
+      'decisions/D01-storage.md',
+      'decision-create',
+    ],
+  ] as const)(
+    'identifies a returned invalid-request from %s',
+    async (name, file, operation) => {
+      mockFresh()
+      mocks[name].mockResolvedValueOnce({
+        data: null,
+        error: {
+          code: 'projects/invalid-request',
+          message: 'invalid',
+          httpStatus: 400,
+          param: 'title',
+        },
+      })
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files: minimalFiles,
+      })
+      expect(result.data).toBeNull()
+      expect(result.error).toMatchObject({
+        code: 'projects/plan-import-invalid',
+        details: {
+          file,
+          operation,
+          field: 'title',
+          code: 'projects/invalid-request',
+        },
+      })
+    }
+  )
+
+  it('identifies document validation without masking unexpected storage failures', async () => {
+    mockFresh()
+    const files = [
+      { path: 'plan.md', content: '# Plan' },
+      { path: 'research/table.md', content: longPlan },
+    ]
+    mocks.documentCreate.mockRejectedValueOnce(
+      new ZodError([
+        {
+          code: 'too_big',
+          maximum: 50000,
+          origin: 'string',
+          path: ['body'],
+          message: 'limit',
+        },
+      ])
+    )
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files,
+    })
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/plan-import-invalid',
+      details: {
+        file: 'research/table.md',
+        operation: 'document-upsert',
+        issues: [{ field: 'body', code: 'too_big', maximum: 50000 }],
+      },
+    })
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+    const failure = new Error('storage unavailable')
+    mocks.documentCreate.mockRejectedValueOnce(failure)
+    await expect(
+      importPlanningFolder(orgId, projectId, { folder: 'test-folder', files })
+    ).rejects.toBe(failure)
+  })
 
   it('saves an incomplete folder under warn and returns its missing sections', async () => {
     mockFresh()

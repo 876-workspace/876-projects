@@ -225,8 +225,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
         organizationId: 'org_1',
         projects: {
           projects: {
-            retrieve: vi.fn().mockResolvedValue({
-              data: { id: 'prj_1', key: 'TEST' },
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
               error: null,
             }),
           },
@@ -349,15 +349,118 @@ describe('Planning folder CLI (eight76 plans)', () => {
       printed.length = 0
       mockCreate.mockResolvedValueOnce({
         data: null,
-        error: { code: 'projects/invalid', message: 'Something went wrong' },
+        error: {
+          code: 'projects/plan-import-invalid',
+          message: 'Something went wrong',
+          details: { file: 'plan.md', field: 'body', maximum: 100000 },
+        },
       })
       const errorCode = await plansImportCommand(
         [tempDir, '--project', 'TEST'],
         deps
       )
       expect(errorCode).toBe(1)
-      expect(printed[0]).toContain('Could not import')
+      expect(printed).toEqual([
+        `Could not import ${path.basename(tempDir)}: Something went wrong`,
+        'projects/plan-import-invalid',
+        JSON.stringify({ file: 'plan.md', field: 'body', maximum: 100000 }),
+      ])
+      expect(fs.existsSync(manifestPath)).toBe(false)
     })
+
+    it.each(['PROJ', 'proj', 'prj_resolved'])(
+      'resolves --project %s before importing',
+      async (project) => {
+        fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Plan\n')
+        const list = vi
+          .fn()
+          .mockResolvedValueOnce({
+            data: { data: [{ id: 'prj_other', key: 'OTHER' }], has_more: true },
+            error: null,
+          })
+          .mockResolvedValueOnce({
+            data: {
+              data: [{ id: 'prj_resolved', key: 'PROJ' }],
+              has_more: false,
+            },
+            error: null,
+          })
+        const create = vi.fn().mockResolvedValue({
+          data: {
+            planId: 'pln_test',
+            runId: 'run_test',
+            issueId: 'iss_test',
+            items: [],
+            problems: [],
+            documents: emptyDocuments,
+            skippedTools: 0,
+          },
+          error: null,
+        })
+        const api = {
+          organizationId: 'org_1',
+          projects: {
+            projects: { list },
+            delivery: { planImports: { create } },
+          },
+        } as unknown as DelegationApi
+        expect(
+          await plansImportCommand(
+            [tempDir, '--project', project, '--dry-run'],
+            { cwd: tempDir, api, print: vi.fn() }
+          )
+        ).toBe(0)
+        expect(create).toHaveBeenCalledWith(
+          'org_1',
+          'prj_resolved',
+          expect.any(Object)
+        )
+        if (project.startsWith('prj_')) {
+          expect(list).not.toHaveBeenCalled()
+        } else {
+          expect(list.mock.calls).toEqual([
+            ['org_1', { limit: 100, includeArchived: true }],
+            [
+              'org_1',
+              { limit: 100, includeArchived: true, startingAfter: 'prj_other' },
+            ],
+          ])
+        }
+        expect(fs.existsSync(path.join(tempDir, 'manifest.json'))).toBe(false)
+      }
+    )
+
+    it.each(['missing', 'error'])(
+      'does not import when project-key lookup returns %s',
+      async (outcome) => {
+        fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Plan\n')
+        const list = vi.fn().mockResolvedValue(
+          outcome === 'missing'
+            ? { data: { data: [], has_more: false }, error: null }
+            : {
+                data: null,
+                error: { code: 'projects/forbidden', message: 'Forbidden' },
+              }
+        )
+        const create = vi.fn()
+        const api = {
+          organizationId: 'org_1',
+          projects: {
+            projects: { list },
+            delivery: { planImports: { create } },
+          },
+        } as unknown as DelegationApi
+        expect(
+          await plansImportCommand([tempDir, '--project', 'PROJ'], {
+            cwd: tempDir,
+            api,
+            print: vi.fn(),
+          })
+        ).toBe(1)
+        expect(create).not.toHaveBeenCalled()
+        expect(fs.existsSync(path.join(tempDir, 'manifest.json'))).toBe(false)
+      }
+    )
   })
 
   describe('3. eight76 plans export', () => {
@@ -383,8 +486,8 @@ describe('Planning folder CLI (eight76 plans)', () => {
         organizationId: 'org_1',
         projects: {
           projects: {
-            retrieve: vi.fn().mockResolvedValue({
-              data: { id: 'prj_1', key: 'TEST' },
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
               error: null,
             }),
           },
@@ -645,9 +748,10 @@ describe('Planning folder CLI (eight76 plans)', () => {
         organizationId: 'org_1',
         projects: {
           projects: {
-            retrieve: vi
-              .fn()
-              .mockResolvedValue({ data: { id: 'prj_1' }, error: null }),
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
           },
           plans: {
             documents: reads,
@@ -1038,9 +1142,13 @@ describe('Planning folder CLI (eight76 plans)', () => {
           organizationId: 'org_1',
           projects: {
             projects: {
-              retrieve: vi
-                .fn()
-                .mockResolvedValue({ data: { id: 'prj_1' }, error: null }),
+              list: vi.fn().mockResolvedValue({
+                data: {
+                  data: [{ id: 'prj_1', key: 'TEST' }],
+                  has_more: false,
+                },
+                error: null,
+              }),
             },
             delivery: { planImports: { create } },
           },
@@ -1153,9 +1261,10 @@ describe('Planning folder CLI (eight76 plans)', () => {
         organizationId: 'org_1',
         projects: {
           projects: {
-            retrieve: vi
-              .fn()
-              .mockResolvedValue({ data: { id: 'prj_1' }, error: null }),
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
           },
           plans: {
             documents: mockDocumentReads(),
@@ -1251,9 +1360,10 @@ describe('Planning folder CLI (eight76 plans)', () => {
         organizationId: 'org_1',
         projects: {
           projects: {
-            retrieve: vi
-              .fn()
-              .mockResolvedValue({ data: { id: 'prj_1' }, error: null }),
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
           },
           plans: {
             retrieve: vi.fn().mockResolvedValue({

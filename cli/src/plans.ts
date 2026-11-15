@@ -215,15 +215,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 async function resolveProjectIdHelper(
-  projectsClient: {
-    retrieve: (
-      org: string,
-      keyOrId: string
-    ) => Promise<{
-      data?: { id: string } | null
-      error: { code: string; message: string } | null
-    }>
-  },
+  projectsClient: DelegationApi['projects']['projects'],
   organizationId: string,
   projectOrKey: string
 ): Promise<
@@ -233,20 +225,30 @@ async function resolveProjectIdHelper(
   if (projectOrKey.startsWith('prj_')) {
     return { id: projectOrKey, error: null }
   }
-  const retrieveRes = await projectsClient.retrieve(
-    organizationId,
-    projectOrKey
-  )
-  if (retrieveRes.error !== null) {
-    return { id: null, error: retrieveRes.error }
+  let startingAfter: string | undefined
+  do {
+    const listed = await projectsClient.list(organizationId, {
+      limit: 100,
+      includeArchived: true,
+      ...(startingAfter ? { startingAfter } : {}),
+    })
+    if (listed.error) return { id: null, error: listed.error }
+    const found = listed.data.data.find(
+      (project) => project.key.toUpperCase() === projectOrKey.toUpperCase()
+    )
+    if (found) return { id: found.id, error: null }
+    if (!listed.data.has_more) break
+    startingAfter = listed.data.data.at(-1)?.id
+  } while (startingAfter)
+
+  return {
+    id: null,
+    error: {
+      code: 'projects/project-not-found',
+      // TODO(guidance): Project-key lookup failure text for planning-folder commands.
+      message: 'TODO(guidance): Project-key lookup failure text.',
+    },
   }
-  if (!retrieveRes.data) {
-    return {
-      id: null,
-      error: { code: 'projects/not-found', message: 'Project not found' },
-    }
-  }
-  return { id: retrieveRes.data.id, error: null }
 }
 
 export async function plansImportCommand(
@@ -347,6 +349,11 @@ export async function plansImportCommand(
 
   if (res.error) {
     deps.print(`Could not import ${folderName}: ${res.error.message}`)
+    // TODO(guidance): Planning-folder API error code and details output format.
+    deps.print(res.error.code)
+    if (res.error.details !== undefined) {
+      deps.print(JSON.stringify(res.error.details))
+    }
     return 1
   }
 

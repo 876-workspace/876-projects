@@ -31,6 +31,7 @@ import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as repository from './delivery.repository.js'
 import type { SerializedBrief } from './delivery.serializers.js'
+import { writePlanningFile } from './delivery.plan-import-write.js'
 
 type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -321,16 +322,21 @@ export async function importPlanningFolder(
         id: null,
       })
     } else {
-      const createResult = await plansService.create(
-        organizationId,
-        projectId,
-        {
-          title: parsed.plan.title,
-          body: parsed.plan.body,
-          kind: 'project',
-        },
-        undefined,
-        planSourceRef
+      const createResult = await writePlanningFile(
+        'plan.md',
+        'plan-create',
+        () =>
+          plansService.create(
+            organizationId,
+            projectId,
+            {
+              title: parsed.plan.title,
+              body: parsed.plan.body,
+              kind: 'project',
+            },
+            undefined,
+            planSourceRef
+          )
       )
       if (createResult.error) return { data: null, error: createResult.error }
       planId = createResult.data.id
@@ -371,16 +377,16 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        const updateResult = await plansService.update(
-          organizationId,
-          projectId,
-          existingPlan.id,
-          {
-            expectedRevisionId:
-              retrieved.data.page.currentRevisionId ?? undefined,
-            body: parsed.plan.body,
-            title: parsed.plan.title,
-          }
+        const updateResult = await writePlanningFile(
+          'plan.md',
+          'plan-update',
+          () =>
+            plansService.update(organizationId, projectId, existingPlan.id, {
+              expectedRevisionId:
+                retrieved.data.page.currentRevisionId ?? undefined,
+              body: parsed.plan.body,
+              title: parsed.plan.title,
+            })
         )
         if (updateResult.error) return { data: null, error: updateResult.error }
         items.push({
@@ -430,18 +436,26 @@ export async function importPlanningFolder(
           : 'updated'
       documents[action]++
     } else if (planId) {
-      const action = await prisma.$transaction((tx) =>
-        upsertPlanDocument(tx, {
-          tenantId,
-          planId,
-          path: document.path,
-          kind: document.kind,
-          title: document.title,
-          body: document.content,
-          now: Math.floor(Date.now() / 1000),
+      const documentResult = await writePlanningFile(
+        document.path,
+        'document-upsert',
+        async () => ({
+          data: await prisma.$transaction((tx) =>
+            upsertPlanDocument(tx, {
+              tenantId,
+              planId,
+              path: document.path,
+              kind: document.kind,
+              title: document.title,
+              body: document.content,
+              now: Math.floor(Date.now() / 1000),
+            })
+          ),
+          error: null,
         })
       )
-      documents[action]++
+      if (documentResult.error) return documentResult
+      documents[documentResult.data]++
     }
   }
 
@@ -470,10 +484,15 @@ export async function importPlanningFolder(
   } else if (existingRun) {
     issueId = existingRun.issueId
   } else if (!input.dryRun) {
-    const createIssueResult = await issuesService.create(organizationId, {
-      projectId,
-      title: parsed.plan.title,
-    })
+    const createIssueResult = await writePlanningFile(
+      'plan.md',
+      'issue-create',
+      () =>
+        issuesService.create(organizationId, {
+          projectId,
+          title: parsed.plan.title,
+        })
+    )
     if (createIssueResult.error) {
       return { data: null, error: createIssueResult.error }
     }
@@ -484,15 +503,16 @@ export async function importPlanningFolder(
   if (existingRun) {
     runId = existingRun.id
   } else if (!input.dryRun && issueId) {
-    const createRunResult = await deliveryService.createRun(
-      organizationId,
-      issueId,
-      {
-        title: parsed.plan.title,
-        sourceRef: runSourceRef,
-        planId: planId ?? undefined,
-        executionPattern: 'orchestrated',
-      }
+    const createRunResult = await writePlanningFile(
+      'plan.md',
+      'run-create',
+      () =>
+        deliveryService.createRun(organizationId, issueId, {
+          title: parsed.plan.title,
+          sourceRef: runSourceRef,
+          planId: planId ?? undefined,
+          executionPattern: 'orchestrated',
+        })
     )
     if (createRunResult.error) {
       return { data: null, error: createRunResult.error }
@@ -539,11 +559,14 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        const createPhaseRes = await planPhasesService.createPhase(
-          organizationId,
-          projectId,
-          planId,
-          { number: pb.number, title: phaseTitle }
+        const createPhaseRes = await writePlanningFile(
+          pb.path,
+          'phase-create',
+          () =>
+            planPhasesService.createPhase(organizationId, projectId, planId, {
+              number: pb.number,
+              title: phaseTitle,
+            })
         )
         if (createPhaseRes.error) {
           return { data: null, error: createPhaseRes.error }
@@ -610,23 +633,28 @@ export async function importPlanningFolder(
           : null
         if (brief.parentKey && !parentBriefId) unknownParent(brief)
         const kind = brief.isSharedRules ? 'other' : 'implementation'
-        const createBriefRes = await planService.createBrief(
-          organizationId,
-          runId,
-          {
-            key: brief.key,
-            title: brief.title,
-            bodyMarkdown: brief.body,
-            phaseId,
-            size: brief.size,
-            parentBriefId,
-            parentSections: brief.parentSections,
-            scopePaths: brief.scopePaths,
-            forbiddenPaths: brief.forbiddenPaths,
-            kind,
-            status: 'ready',
-          },
-          { isIndex: indexKeys.has(brief.key) }
+        const createBriefRes = await writePlanningFile(
+          brief.path,
+          'brief-create',
+          () =>
+            planService.createBrief(
+              organizationId,
+              runId,
+              {
+                key: brief.key,
+                title: brief.title,
+                bodyMarkdown: brief.body,
+                phaseId,
+                size: brief.size,
+                parentBriefId,
+                parentSections: brief.parentSections,
+                scopePaths: brief.scopePaths,
+                forbiddenPaths: brief.forbiddenPaths,
+                kind,
+                status: 'ready',
+              },
+              { isIndex: indexKeys.has(brief.key) }
+            )
         )
         if (createBriefRes.error) {
           return { data: null, error: createBriefRes.error }
@@ -677,19 +705,24 @@ export async function importPlanningFolder(
             id: null,
           })
         } else {
-          const updateBriefRes = await planService.updateBrief(
-            organizationId,
-            existingBrief.id,
-            {
-              title: brief.title,
-              bodyMarkdown: brief.body,
-              size: brief.size,
-              ...(parentKnown ? { parentBriefId: wantedParentId } : {}),
-              parentSections: brief.parentSections,
-              scopePaths: brief.scopePaths,
-              forbiddenPaths: brief.forbiddenPaths,
-            },
-            { isIndex: indexKeys.has(brief.key) }
+          const updateBriefRes = await writePlanningFile(
+            brief.path,
+            'brief-update',
+            () =>
+              planService.updateBrief(
+                organizationId,
+                existingBrief.id,
+                {
+                  title: brief.title,
+                  bodyMarkdown: brief.body,
+                  size: brief.size,
+                  ...(parentKnown ? { parentBriefId: wantedParentId } : {}),
+                  parentSections: brief.parentSections,
+                  scopePaths: brief.scopePaths,
+                  forbiddenPaths: brief.forbiddenPaths,
+                },
+                { isIndex: indexKeys.has(brief.key) }
+              )
           )
           if (updateBriefRes.error) {
             return { data: null, error: updateBriefRes.error }
@@ -777,21 +810,26 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        const createDecRes = await phaseService.createScopedDecision(
-          organizationId,
-          { planId },
-          {
-            title: d.title,
-            decisionMarkdown: d.sections.decision || d.body,
-            rationaleMarkdown: d.sections.rationale || undefined,
-            contextMarkdown: d.sections.context || undefined,
-            consequencesMarkdown: d.sections.consequences || undefined,
-            verificationMarkdown: d.sections.verification || undefined,
-            status: d.status === 'superseded' ? 'accepted' : d.status,
-            provenance: 'imported',
-            sourceRef: decisionSourceRef,
-            number: d.number,
-          }
+        const createDecRes = await writePlanningFile(
+          d.path,
+          'decision-create',
+          () =>
+            phaseService.createScopedDecision(
+              organizationId,
+              { planId },
+              {
+                title: d.title,
+                decisionMarkdown: d.sections.decision || d.body,
+                rationaleMarkdown: d.sections.rationale || undefined,
+                contextMarkdown: d.sections.context || undefined,
+                consequencesMarkdown: d.sections.consequences || undefined,
+                verificationMarkdown: d.sections.verification || undefined,
+                status: d.status === 'superseded' ? 'accepted' : d.status,
+                provenance: 'imported',
+                sourceRef: decisionSourceRef,
+                number: d.number,
+              }
+            )
         )
         if (createDecRes.error) {
           return { data: null, error: createDecRes.error }
@@ -828,17 +866,18 @@ export async function importPlanningFolder(
             id: null,
           })
         } else {
-          const updateDecRes = await planService.updateDecision(
-            organizationId,
-            existingDecision.id,
-            {
-              title: d.title,
-              decisionMarkdown: incomingMarkdown,
-              rationaleMarkdown: d.sections.rationale || undefined,
-              contextMarkdown: d.sections.context || undefined,
-              consequencesMarkdown: d.sections.consequences || undefined,
-              verificationMarkdown: d.sections.verification || undefined,
-            }
+          const updateDecRes = await writePlanningFile(
+            d.path,
+            'decision-update',
+            () =>
+              planService.updateDecision(organizationId, existingDecision.id, {
+                title: d.title,
+                decisionMarkdown: incomingMarkdown,
+                rationaleMarkdown: d.sections.rationale || undefined,
+                contextMarkdown: d.sections.context || undefined,
+                consequencesMarkdown: d.sections.consequences || undefined,
+                verificationMarkdown: d.sections.verification || undefined,
+              })
           )
           if (updateDecRes.error) {
             return { data: null, error: updateDecRes.error }
