@@ -87,6 +87,8 @@ function buildMachine(overrides: Partial<Machine> = {}): Machine {
     snapshot: buildSnapshot(),
     learnedLimits: [],
     agents: [],
+    stopCandidates: [],
+    cleanup: null,
     ...overrides,
   }
 }
@@ -194,7 +196,9 @@ describe('machine heavy summaries and formatting lines', () => {
     const fleet: FleetStatus = {
       object: 'fleet',
       machines: [busy],
+      protectedRules: [],
       suspendedRoutes: [],
+      accounts: [],
     }
     expect(machinesSummary(fleet)).toBe(
       'Machines: hz-main 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
@@ -346,7 +350,8 @@ describe('machine T3 schemas and formatting', () => {
     const baseAgent: FleetAgent = {
       provenance: 'reported',
       harness: 'codex',
-      account: 'work',
+      accountRef: null,
+      accountLabel: 'work',
       model: 'gpt-5',
       runId: 'run_1',
       executionId: 'agex_1',
