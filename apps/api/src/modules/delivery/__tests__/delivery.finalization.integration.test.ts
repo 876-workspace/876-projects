@@ -800,7 +800,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { id: runId },
         data: {
           trackingPolicySnapshot: JSON.stringify({
-            version: 2,
             trackingMode: 'standard',
             planPolicy: 'off',
             reportPolicy: 'none',

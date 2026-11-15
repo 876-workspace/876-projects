@@ -612,15 +612,6 @@ export type UpdateDevelopmentPolicyBody = z.infer<
   typeof updateDevelopmentPolicyBodySchema
 >
 
-// Version transitions are explicit and server-managed; normal preference
-// edits cannot move v1->v2 or v2->v1.
-export const adoptTrackingPolicyVersionBodySchema = z.strictObject({
-  policyVersion: z.literal(2),
-})
-export type AdoptTrackingPolicyVersionBody = z.infer<
-  typeof adoptTrackingPolicyVersionBodySchema
->
-
 // The service requires a truthful result and summary for every finalization.
 export const completeRunBodySchema = z.strictObject({
   cancelChildren: z.boolean().optional(),

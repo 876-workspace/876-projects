@@ -17,7 +17,6 @@ describe('notice-appender', () => {
     organizationId: 'org_test',
     principal: {
       role: 'orchestrator',
-      scopeVersion: 2,
       grant: {
         executionId: 'agex_parent_1',
         runId: 'run_1',

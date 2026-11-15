@@ -2099,7 +2099,6 @@ export type DelegationTokenRow = {
   readIssueIds: unknown
   extraIssueGrants: unknown
   capabilities: unknown
-  scopeVersion: number
   scopeRole: string
   tokenHash: string
   createdByExecutionId: string | null
@@ -2253,7 +2252,6 @@ export async function createDelegationToken(params: {
   projectId: string
   issueIds: string[]
   capabilities: string[] | null
-  scopeVersion: number
   scopeRole: 'worker' | 'orchestrator'
   tokenHash: string
   createdByExecutionId: string | null

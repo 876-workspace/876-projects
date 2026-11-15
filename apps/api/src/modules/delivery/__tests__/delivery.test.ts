@@ -301,7 +301,6 @@ beforeEach(() => {
     docsImpactPolicy: 'required',
     reconciliationPolicy: 'required',
     developmentLinkPolicy: 'when-known',
-    policyVersion: 2,
   })
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   issuesMod.retrieve.mockResolvedValue({ data: issue, error: null })
@@ -462,7 +461,6 @@ describe('Runs', () => {
         issueId: issue.id,
         projectId: issue.projectId,
         trackingPolicySnapshot: JSON.stringify({
-          version: 2,
           trackingMode: 'standard',
           planPolicy: 'on-demand',
           reportPolicy: 'all-executions',
@@ -492,7 +490,6 @@ describe('Runs', () => {
       docsEnforcementPolicy: 'required-for-health',
       reconciliationPolicy: 'required',
       developmentLinkPolicy: 'when-known',
-      policyVersion: 2,
     })
     repository.createNumberedRun.mockResolvedValue(runRow())
     const result = await service.createRun('org_1', 'PROJ-1', {
@@ -502,7 +499,6 @@ describe('Runs', () => {
     expect(repository.createNumberedRun).toHaveBeenCalledWith(
       expect.objectContaining({
         trackingPolicySnapshot: JSON.stringify({
-          version: 2,
           trackingMode: 'standard',
           planPolicy: 'on-demand',
           reportPolicy: 'all-executions',
@@ -779,7 +775,6 @@ describe('Runs', () => {
               docsImpactPolicy: 'required',
               reconciliationPolicy: 'required',
               developmentLinkPolicy: 'when-known',
-              policyVersion: 2,
             },
             checks: (await repository.listChecksByRun()) ?? [],
             criteria: (await repository.listCriteriaByIssue()) ?? [],

@@ -424,24 +424,226 @@ export const cycleSchema = z.object({
 })
 export type Cycle = z.infer<typeof cycleSchema>
 
-export const releaseStatusSchema = z.enum(['planned', 'released', 'archived'])
+export const releaseStatusSchema = z.enum([
+  'draft',
+  'candidate',
+  'released',
+  'withdrawn',
+])
 export type ReleaseStatus = z.infer<typeof releaseStatusSchema>
+
+export const releaseChannelSchema = z.enum(['alpha', 'beta', 'stable'])
+export type ReleaseChannel = z.infer<typeof releaseChannelSchema>
+
+export const releaseArtifactSchema = z.object({
+  kind: z.enum(['tarball', 'commit', 'build']),
+  location: z.string(),
+  sha256: z.string(),
+  builtAt: z.number(),
+  builder: z.object({ machine: z.string(), actor: z.string() }),
+  migrations: z.array(z.string()).optional(),
+})
+export type ReleaseArtifact = z.infer<typeof releaseArtifactSchema>
+
+export const billOfMaterialsSchema = z.array(
+  z.object({
+    package: z.string(),
+    version: z.string(),
+    source: z.enum(['workspace', 'registry']),
+    commit: z.string().nullable().optional(),
+  })
+)
+export type BillOfMaterials = z.infer<typeof billOfMaterialsSchema>
 
 export const releaseSchema = z.object({
   object: z.literal('projects.release'),
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
+  releaseUnitId: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  version: z.string(),
+  channel: releaseChannelSchema,
   status: releaseStatusSchema,
+  commitSha: z.string().nullable(),
+  tag: z.string().nullable(),
+  buildNumber: z.number().nullable(),
+  artifact: releaseArtifactSchema.nullable(),
+  billOfMaterials: billOfMaterialsSchema.nullable(),
+  standardsSnapshot: z.record(z.string(), z.unknown()).nullable(),
+  notes: z.record(z.string(), z.unknown()).nullable(),
+  approvedByUserId: z.string().nullable(),
+  approvedAt: z.number().nullable(),
+  publishedAt: z.number().nullable(),
   startDate: z.number().nullable(),
   releaseDate: z.number().nullable(),
   releasedAt: z.number().nullable(),
+  revision: z.number(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
 export type Release = z.infer<typeof releaseSchema>
+
+export const releaseDistributionSchema = z.enum([
+  'npm',
+  'tarball',
+  'netlify',
+  'vercel',
+  'container',
+  'store',
+  'none',
+])
+export type ReleaseDistribution = z.infer<typeof releaseDistributionSchema>
+
+export const releaseUnitSchema = z.object({
+  object: z.literal('projects.release_unit'),
+  id: z.string(),
+  tenantId: z.string(),
+  projectId: z.string(),
+  softwareEntityId: z.string(),
+  packageName: z.string().nullable(),
+  repositoryId: z.string().nullable(),
+  sourcePath: z.string().nullable(),
+  distribution: releaseDistributionSchema,
+  tagPrefix: z.string(),
+  releasePolicy: z.enum(['manual', 'train']),
+  deployConfig: z.record(z.string(), z.unknown()).nullable(),
+  notesTemplate: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type ReleaseUnit = z.infer<typeof releaseUnitSchema>
+
+export const changeEntrySchema = z.object({
+  object: z.literal('projects.change_entry'),
+  id: z.string(),
+  releaseUnitId: z.string(),
+  releaseId: z.string().nullable(),
+  bump: z.enum(['patch', 'minor']),
+  category: z.enum([
+    'added',
+    'changed',
+    'deprecated',
+    'removed',
+    'fixed',
+    'security',
+  ]),
+  summary: z.string(),
+  userVisible: z.boolean(),
+  breaking: z.boolean(),
+  migration: z.string().nullable(),
+  source: z.string(),
+  commitSha: z.string().nullable(),
+  pullRequestUrl: z.string().nullable(),
+  issueId: z.string().nullable(),
+  executionId: z.string().nullable(),
+  createdByUserId: z.string().nullable(),
+  createdByExecutionId: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type ChangeEntry = z.infer<typeof changeEntrySchema>
+
+export const deploymentEnvironmentSchema = z.enum([
+  'preview',
+  'staging',
+  'production',
+])
+export type DeploymentEnvironment = z.infer<typeof deploymentEnvironmentSchema>
+export const deploymentEditionSchema = z.enum(['community', 'cloud', 'none'])
+export type DeploymentEdition = z.infer<typeof deploymentEditionSchema>
+export const deploymentProviderSchema = z.enum(['netlify', 'vercel', 'other'])
+export type DeploymentProvider = z.infer<typeof deploymentProviderSchema>
+export const deploymentStatusSchema = z.enum([
+  'started',
+  'succeeded',
+  'failed',
+  'rolled-back',
+])
+export type DeploymentStatus = z.infer<typeof deploymentStatusSchema>
+
+export const deploymentSchema = z.object({
+  object: z.literal('projects.deployment'),
+  id: z.string(),
+  releaseId: z.string(),
+  environment: deploymentEnvironmentSchema,
+  edition: deploymentEditionSchema,
+  provider: deploymentProviderSchema,
+  providerDeployId: z.string().nullable(),
+  url: z.string().nullable(),
+  status: deploymentStatusSchema,
+  actorUserId: z.string().nullable(),
+  actorExecutionId: z.string().nullable(),
+  replacesDeploymentId: z.string().nullable(),
+  startedAt: z.number(),
+  finishedAt: z.number().nullable(),
+  verificationId: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type Deployment = z.infer<typeof deploymentSchema>
+
+export const releaseDetailSchema = releaseSchema.extend({
+  changeEntries: z.array(changeEntrySchema),
+  deployments: z.array(deploymentSchema),
+})
+export type ReleaseDetail = z.infer<typeof releaseDetailSchema>
+
+export const releaseUnitConsumerSchema = z.object({
+  unit: releaseUnitSchema,
+  installedVersion: z.string().nullable(),
+  behind: z.number().nullable(),
+  breakingAvailable: z.boolean(),
+})
+export type ReleaseUnitConsumer = z.infer<typeof releaseUnitConsumerSchema>
+
+export const releaseUnitListSchema = z.object({
+  items: z.array(releaseUnitSchema),
+})
+export type ReleaseUnitList = z.infer<typeof releaseUnitListSchema>
+
+export const releaseUnitStatusSchema = z.object({
+  unit: releaseUnitSchema,
+  pending: z.array(changeEntrySchema),
+  proposedVersion: z.string().nullable(),
+  consumers: z.array(releaseUnitConsumerSchema),
+  current: z.array(
+    z.object({
+      environment: deploymentEnvironmentSchema,
+      edition: deploymentEditionSchema,
+      version: z.string(),
+      releaseId: z.string(),
+      deployment: deploymentSchema,
+    })
+  ),
+})
+export type ReleaseUnitStatus = z.infer<typeof releaseUnitStatusSchema>
+
+export const changeEntryListSchema = z.array(changeEntrySchema)
+
+export const rollbackResultSchema = z.object({
+  deployment: deploymentSchema,
+  fromVersion: z.string(),
+  toVersion: z.string(),
+  rolledBackDeploymentId: z.string(),
+  withdrawn: z.boolean(),
+})
+export type RollbackResult = z.infer<typeof rollbackResultSchema>
+
+export const currentDeploymentsSchema = z.object({
+  items: z.array(
+    z.object({
+      projectId: z.string(),
+      releaseUnitId: z.string(),
+      unit: z.string(),
+      packageName: z.string().nullable(),
+      version: z.string(),
+      releaseId: z.string(),
+      deployment: deploymentSchema,
+    })
+  ),
+})
+export type CurrentDeployments = z.infer<typeof currentDeploymentsSchema>
 
 export const workBreakdownIssueSchema = z.object({
   id: z.string(),
@@ -1943,28 +2145,98 @@ export interface AssignCycleIssuesInput {
   actorUserId?: string | null
 }
 
-export interface CreateReleaseInput {
-  name: string
-  description?: string | null
-  status?: ReleaseStatus
-  startDate?: number | null
-  releaseDate?: number | null
-  releasedAt?: number | null
+export interface PrepareReleaseInput {
+  pre?: 'alpha' | 'beta'
 }
 
 export interface UpdateReleaseInput {
+  expectedRevision: number
+  status?: ReleaseStatus
+  version?: string
   name?: string
   description?: string | null
-  status?: ReleaseStatus
   startDate?: number | null
   releaseDate?: number | null
-  releasedAt?: number | null
+  commitSha?: string | null
+  tag?: string | null
+  buildNumber?: number | null
+  artifact?: ReleaseArtifact | null
+  billOfMaterials?: BillOfMaterials | null
+  standardsSnapshot?: Record<string, unknown> | null
+  notes?: Record<string, unknown> | null
 }
 
 export interface ListReleasesQuery {
   status?: ReleaseStatus
+  /** Release unit id, tag prefix or package name. */
+  unit?: string
   limit?: number
   startingAfter?: string
+}
+
+export interface CreateReleaseUnitInput {
+  softwareEntityId?: string
+  name?: string
+  key?: string
+  packageName?: string | null
+  repositoryId?: string | null
+  sourcePath?: string | null
+  distribution?: ReleaseDistribution
+  tagPrefix: string
+  releasePolicy?: 'manual' | 'train'
+  deployConfig?: Record<string, unknown> | null
+  notesTemplate?: string | null
+}
+
+export type UpdateReleaseUnitInput = Partial<
+  Omit<CreateReleaseUnitInput, 'softwareEntityId' | 'name' | 'key'>
+>
+
+export interface CreateChangeEntryInput {
+  summary: string
+  bump?: 'patch' | 'minor'
+  category: ChangeEntry['category']
+  userVisible?: boolean
+  breaking?: boolean
+  migration?: string | null
+  source?: string
+  commitSha?: string | null
+  pullRequestUrl?: string | null
+  issueId?: string | null
+  executionId?: string | null
+}
+
+export interface RecordDeploymentInput {
+  environment: DeploymentEnvironment
+  edition?: DeploymentEdition
+  provider: DeploymentProvider
+  providerDeployId?: string | null
+  url?: string | null
+  status?: DeploymentStatus
+  replacesDeploymentId?: string | null
+  verificationId?: string | null
+  startedAt?: number
+  finishedAt?: number | null
+}
+
+export interface UpdateDeploymentInput {
+  status?: DeploymentStatus
+  providerDeployId?: string | null
+  url?: string | null
+  verificationId?: string | null
+  finishedAt?: number | null
+}
+
+export interface RollbackInput {
+  environment: DeploymentEnvironment
+  toVersion?: string
+  reason: string
+  withdraw?: boolean
+}
+
+export interface CurrentDeploymentsQuery {
+  environment?: DeploymentEnvironment
+  edition?: DeploymentEdition
 }
 
 export interface CustomFieldOption {
@@ -4221,7 +4493,6 @@ export const resolvedAiAttributionSchema = z.object({
 export type ResolvedAiAttribution = z.infer<typeof resolvedAiAttributionSchema>
 
 export const trackingPolicySnapshotSchema = z.object({
-  version: z.number().int().min(1).max(2),
   trackingMode: z.enum(['light', 'standard', 'strict']),
   planPolicy: z.enum(['off', 'on-demand', 'required']),
   reportPolicy: z.enum(['none', 'delegated-only', 'all-executions']),
@@ -5084,7 +5355,6 @@ export const delegationTokenClaimsSchema = z.object({
     .optional(),
   tokenId: z.string().optional(),
   capabilities: z.array(z.string()).nullable(),
-  scopeVersion: z.number().int().optional(),
   scopeRole: z.enum(['worker', 'orchestrator']).optional(),
   expiresAt: z.number(),
 })
@@ -5360,7 +5630,6 @@ export const developmentTrackingPolicySchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
-  policyVersion: z.number().int().min(1).max(2).default(1),
   trackingMode: z.enum(['light', 'standard', 'strict']),
   planPolicy: z.enum(['off', 'on-demand', 'required']),
   nativeTaskSync: z.boolean(),

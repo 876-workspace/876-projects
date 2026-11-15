@@ -40,7 +40,7 @@ describe('registered tool authority', () => {
   it('allows a scoped child to ask for access even when the requested capability is missing', async () => {
     const { operator, client, close } = await connected({
       profile: 'worker',
-      principal: { ...principal, scopeVersion: 2, capabilities: [] },
+      principal: { ...principal, capabilities: [] },
     })
     const requestAccess = vi
       .spyOn(operator.delivery.delegation, 'requestAccess')
@@ -70,7 +70,7 @@ describe('registered tool authority', () => {
   it('accepts a request for a Run capability while retaining the issue context', async () => {
     const { operator, client, close } = await connected({
       profile: 'worker',
-      principal: { ...principal, scopeVersion: 2, capabilities: [] },
+      principal: { ...principal, capabilities: [] },
     })
     const requestAccess = vi
       .spyOn(operator.delivery.delegation, 'requestAccess')
@@ -100,7 +100,7 @@ describe('registered tool authority', () => {
   it('rejects an expired credential when requesting access', async () => {
     const { operator, client, close } = await connected({
       profile: 'worker',
-      principal: { ...principal, scopeVersion: 2, capabilities: [] },
+      principal: { ...principal, capabilities: [] },
     })
     const requestAccess = vi.spyOn(
       operator.delivery.delegation,

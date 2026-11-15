@@ -1,9 +1,8 @@
 import { DEFAULT_TAP_LEVEL } from '@876/projects/runtime/tap'
 
 export const DEVELOPMENT_POLICY_DEFAULTS = {
-  // Tracking v2: policy defines healthy-tracking expectations, never
-  // permission to terminate implementation.
-  policyVersion: 2,
+  // Policy defines healthy-tracking expectations, never permission to
+  // terminate implementation.
   trackingMode: 'standard',
   planPolicy: 'on-demand',
   nativeTaskSync: false,

@@ -2381,7 +2381,6 @@ export const runTasksCreateSchema = z
 export const developmentPolicyGetSchema = z
   .object({ project: z.string().trim().min(1).describe('Project ID or key.') })
   .strict()
-export const developmentPolicyAdoptV2Schema = developmentPolicyGetSchema
 export const developmentPolicyUpdateSchema = z
   .object({
     project: z.string().trim().min(1).describe('Project ID or key.'),

@@ -30,7 +30,6 @@ import { isExternalProvenance } from '@876/projects/runtime/trust'
 export type { TrackingPolicyLike, TrackingPolicySnapshotLike }
 export {
   buildRunPolicySnapshot,
-  LEGACY_V1_TRACKING_POLICY,
   parseTrackingPolicySnapshot,
   resolveEffectiveRunTrackingPolicy,
 } from './delivery.policy-snapshot.js'

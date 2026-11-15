@@ -18,63 +18,62 @@ export type TrackingPolicyLike = {
   docsEnforcementPolicy?: string
   reconciliationPolicy?: string
   developmentLinkPolicy?: string
-  policyVersion?: number | null
 }
 
 export type TrackingPolicySnapshotLike = TrackingPolicySnapshot
 
-// Genuine v1 policy semantics, from the pre-v2 application defaults. Runs
-// without a snapshot that resolve to policyVersion 1 are evaluated here so
-// existing projects do not suddenly gain new tracking expectations. Note the
-// v1 migration backfills reconciliationPolicy 'recommended': a stored
-// 'required' on a version-1 row is ignored in favor of this legacy value.
-export const LEGACY_V1_TRACKING_POLICY: TrackingPolicySnapshotLike = {
-  version: 1,
-  trackingMode: 'light',
-  planPolicy: 'on-demand',
-  reportPolicy: 'delegated-only',
-  verificationPolicy: 'recommended',
-  docsImpactPolicy: 'ask-on-change',
-  docsEnforcementPolicy: 'advisory',
-  reconciliationPolicy: 'recommended',
-  developmentLinkPolicy: 'when-known',
-}
-
 function snapshotFromPolicy(
-  policy: Partial<TrackingPolicyLike> | null | undefined,
-  version: 1 | 2
+  policy?: Partial<TrackingPolicyLike> | null
 ): TrackingPolicySnapshotLike {
-  const defaults =
-    version === 1 ? LEGACY_V1_TRACKING_POLICY : DEVELOPMENT_POLICY_DEFAULTS
   return trackingPolicySnapshotSchema.parse({
-    version,
-    trackingMode: policy?.trackingMode ?? defaults.trackingMode,
-    planPolicy: policy?.planPolicy ?? defaults.planPolicy,
-    reportPolicy: policy?.reportPolicy ?? defaults.reportPolicy,
+    trackingMode:
+      policy?.trackingMode ?? DEVELOPMENT_POLICY_DEFAULTS.trackingMode,
+    planPolicy: policy?.planPolicy ?? DEVELOPMENT_POLICY_DEFAULTS.planPolicy,
+    reportPolicy:
+      policy?.reportPolicy ?? DEVELOPMENT_POLICY_DEFAULTS.reportPolicy,
     verificationPolicy:
-      policy?.verificationPolicy ?? defaults.verificationPolicy,
-    docsImpactPolicy: policy?.docsImpactPolicy ?? defaults.docsImpactPolicy,
+      policy?.verificationPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.verificationPolicy,
+    docsImpactPolicy:
+      policy?.docsImpactPolicy ?? DEVELOPMENT_POLICY_DEFAULTS.docsImpactPolicy,
     docsEnforcementPolicy:
-      version === 1
-        ? LEGACY_V1_TRACKING_POLICY.docsEnforcementPolicy
-        : (policy?.docsEnforcementPolicy ?? defaults.docsEnforcementPolicy),
-    // These fields did not exist in v1. Ignore migration backfills and keep
-    // their genuine legacy defaults while preserving all prior preferences.
+      policy?.docsEnforcementPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.docsEnforcementPolicy,
     reconciliationPolicy:
-      version === 1
-        ? LEGACY_V1_TRACKING_POLICY.reconciliationPolicy
-        : (policy?.reconciliationPolicy ?? defaults.reconciliationPolicy),
+      policy?.reconciliationPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.reconciliationPolicy,
     developmentLinkPolicy:
-      version === 1
-        ? LEGACY_V1_TRACKING_POLICY.developmentLinkPolicy
-        : (policy?.developmentLinkPolicy ?? defaults.developmentLinkPolicy),
+      policy?.developmentLinkPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.developmentLinkPolicy,
   })
 }
 
 function normalizeSnapshotValue(
   value: unknown
 ): TrackingPolicySnapshotLike | null {
-  const result = trackingPolicySnapshotSchema.safeParse(value)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const record = value as Record<string, unknown>
+  const result = trackingPolicySnapshotSchema.safeParse({
+    trackingMode:
+      record.trackingMode ?? DEVELOPMENT_POLICY_DEFAULTS.trackingMode,
+    planPolicy: record.planPolicy ?? DEVELOPMENT_POLICY_DEFAULTS.planPolicy,
+    reportPolicy:
+      record.reportPolicy ?? DEVELOPMENT_POLICY_DEFAULTS.reportPolicy,
+    verificationPolicy:
+      record.verificationPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.verificationPolicy,
+    docsImpactPolicy:
+      record.docsImpactPolicy ?? DEVELOPMENT_POLICY_DEFAULTS.docsImpactPolicy,
+    docsEnforcementPolicy:
+      record.docsEnforcementPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.docsEnforcementPolicy,
+    reconciliationPolicy:
+      record.reconciliationPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.reconciliationPolicy,
+    developmentLinkPolicy:
+      record.developmentLinkPolicy ??
+      DEVELOPMENT_POLICY_DEFAULTS.developmentLinkPolicy,
+  })
   return result.success ? result.data : null
 }
 
@@ -92,8 +91,8 @@ export function parseTrackingPolicySnapshot(
   return normalizeSnapshotValue(snapshot)
 }
 
-// Tracking expectations are stable per Run. A stored snapshot wins; legacy
-// runs without one resolve to v1 semantics. The result determines what
+// Tracking expectations are stable per Run. A stored snapshot wins; missing
+// snapshots or fields fall back to current defaults. The result determines what
 // Projects expects for healthy tracking, never whether the Run may end.
 export function resolveEffectiveRunTrackingPolicy(
   run: {
@@ -106,19 +105,13 @@ export function resolveEffectiveRunTrackingPolicy(
       string | Record<string, unknown> | null
   )
   if (snapshot) return snapshot
-  // Snapshot-less Runs predate v2 and must not inherit a later project
-  // adoption. While the project itself remains v1, retain its configurable
-  // legacy preferences; once adopted, use canonical v1 compatibility.
-  return policy?.policyVersion === 1
-    ? snapshotFromPolicy(policy, 1)
-    : LEGACY_V1_TRACKING_POLICY
+  return snapshotFromPolicy(policy)
 }
 
 // Builds the immutable snapshot stored at Run creation from the project's
-// current policy. A version-1 project freezes legacy expectations; anything
-// else snapshots v2 values.
+// current policy.
 export function buildRunPolicySnapshot(
-  policy: TrackingPolicyLike & { policyVersion?: number | null }
+  policy: TrackingPolicyLike
 ): TrackingPolicySnapshotLike {
-  return snapshotFromPolicy(policy, policy.policyVersion === 1 ? 1 : 2)
+  return snapshotFromPolicy(policy)
 }

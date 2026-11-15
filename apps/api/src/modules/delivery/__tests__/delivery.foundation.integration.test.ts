@@ -19,10 +19,7 @@ import { prisma, disconnectDb } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import * as plans from '../delivery.plan-doc-service.js'
 import * as runs from '../delivery.service.js'
-import {
-  updateDevelopmentPolicy,
-  adoptTrackingPolicyVersion,
-} from '../delivery.policy-service.js'
+import { updateDevelopmentPolicy } from '../delivery.policy-service.js'
 import * as executions from '../delivery.execution-service.js'
 import { hashDelegationToken } from '../delivery.delegation-service.js'
 import { authorizeWorkerRequest } from '../delivery.worker-authorization.js'
@@ -388,7 +385,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           createdByExecutionId: parent.id,
           expiresAt: now + 3600n,
           createdAt: now,
-          scopeVersion: 2,
         },
       })
       const operation = {
@@ -647,47 +643,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         await prisma.runTask.findUniqueOrThrow({ where: { id: task.id } })
       ).toMatchObject({ status: 'skipped' })
-    })
-
-    it('explicitly adopts v2 without changing legacy preferences or old Run snapshots', async () => {
-      await prisma.projectDevelopmentPolicy.update({
-        where: { projectId },
-        data: {
-          policyVersion: 1,
-          trackingMode: 'light',
-          reportPolicy: 'delegated-only',
-          docsImpactPolicy: 'ask-on-change',
-          reconciliationPolicy: 'recommended',
-        },
-      })
-      const legacy = data(
-        await runs.createRun(organizationId, issueId, {
-          title: 'Legacy policy attempt',
-        })
-      ).run
-      const adopted = data(
-        await adoptTrackingPolicyVersion(organizationId, projectId, 2)
-      )
-      expect(adopted).toMatchObject({
-        policyVersion: 2,
-        trackingMode: 'light',
-        reportPolicy: 'delegated-only',
-        docsImpactPolicy: 'ask-on-change',
-        reconciliationPolicy: 'required',
-      })
-      const fresh = data(
-        await runs.createRun(organizationId, issueId, {
-          title: 'Adopted policy attempt',
-        })
-      ).run
-      expect(fresh.trackingPolicySnapshot?.version).toBe(2)
-      expect(fresh.trackingPolicySnapshot?.reconciliationPolicy).toBe(
-        'required'
-      )
-      expect(
-        data(await runs.retrieveRun(organizationId, legacy.id))
-          .trackingPolicySnapshot?.version
-      ).toBe(1)
     })
 
     it('freezes each Run policy while project preferences change', async () => {

@@ -249,7 +249,6 @@ describe('delegation tokens', () => {
       tokenRow({
         executionId: 'agex_parent',
         issueIds: ['iss_1'],
-        scopeVersion: 2,
         scopeRole: 'orchestrator',
       }),
     ])
@@ -267,7 +266,6 @@ describe('delegation tokens', () => {
       expect.objectContaining({
         issueIds: ['iss_child'],
         scopeRole: 'worker',
-        scopeVersion: 2,
       })
     )
   })
@@ -281,7 +279,6 @@ describe('delegation tokens', () => {
     repository.listLiveDelegationTokensByExecution.mockResolvedValue([
       tokenRow({
         executionId: 'agex_parent',
-        scopeVersion: 2,
         scopeRole: 'worker',
         capabilities: null,
       }),

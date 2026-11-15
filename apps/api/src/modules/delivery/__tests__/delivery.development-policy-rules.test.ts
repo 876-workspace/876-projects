@@ -118,3 +118,43 @@ describe('development policy execution rules', () => {
     ).toBe(false)
   })
 })
+
+describe('development policy live capture', () => {
+  it('returns tool-metadata for a policy created with the defaults', async () => {
+    mocks.ensurePolicy.mockResolvedValue(policyRow())
+
+    const result = await policyService.getDevelopmentPolicy('org_1', 'PROJ')
+
+    expect(result.error).toBeNull()
+    expect(result.data?.liveCapture).toBe('tool-metadata')
+  })
+
+  it('round-trips an update to off through policy reads', async () => {
+    let stored = policyRow({ traceCapture: 'lifecycle' })
+    mocks.ensurePolicy.mockImplementation(async () => stored)
+    mocks.updatePolicy.mockImplementation(
+      async (_projectId: string, patch: Record<string, unknown>) => {
+        stored = { ...stored, ...patch }
+        return stored
+      }
+    )
+    const input = updateDevelopmentPolicyBodySchema.parse({ liveCapture: 'off' })
+
+    const updated = await policyService.updateDevelopmentPolicy(
+      'org_1',
+      'PROJ',
+      input
+    )
+    const retrieved = await policyService.getDevelopmentPolicy('org_1', 'PROJ')
+
+    expect(updated.error).toBeNull()
+    expect(updated.data?.liveCapture).toBe('off')
+    expect(retrieved).toEqual(updated)
+    expect(retrieved.data?.traceCapture).toBe('lifecycle')
+    expect(mocks.updatePolicy).toHaveBeenCalledTimes(1)
+    expect(mocks.updatePolicy).toHaveBeenCalledWith('prj_1', {
+      liveCapture: 'off',
+      updatedAt: expect.any(BigInt),
+    })
+  })
+})

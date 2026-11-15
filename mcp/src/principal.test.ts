@@ -67,7 +67,7 @@ describe('resolveDelegationPrincipal', () => {
     ).rejects.toBeInstanceOf(DelegationError)
   })
 
-  it('derives orchestrator authority only from versioned verified claims', async () => {
+  it('derives orchestrator authority from verified claims', async () => {
     const verify = vi.spyOn(client.delivery.delegation, 'verify')
     const claims = {
       object: 'projects.delegation-claims' as const,
@@ -78,10 +78,9 @@ describe('resolveDelegationPrincipal', () => {
       issueIds: ['iss_1'],
       capabilities: null,
       expiresAt: 9999999999,
-      scopeRole: 'orchestrator' as const,
     }
     verify.mockResolvedValue({
-      data: { ...claims, scopeVersion: 2 },
+      data: { ...claims, scopeRole: 'orchestrator' as const },
       error: null,
     })
     expect(
@@ -92,7 +91,7 @@ describe('resolveDelegationPrincipal', () => {
       )?.role
     ).toBe('orchestrator')
     verify.mockResolvedValue({
-      data: { ...claims, scopeVersion: 1 },
+      data: { ...claims, scopeRole: 'worker' as const },
       error: null,
     })
     expect(

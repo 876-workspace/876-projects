@@ -1647,22 +1647,6 @@ export function createDeliveryResource(
           developmentTrackingPolicySchema
         )
       },
-      adoptV2(
-        organizationId: string,
-        projectId: string,
-        options: RequestOptions = {}
-      ) {
-        return request(
-          runtime,
-          {
-            method: 'POST',
-            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/development-policy/adopt-version`,
-            body: { policyVersion: 2 },
-            signal: options.signal,
-          },
-          developmentTrackingPolicySchema
-        )
-      },
     },
     agentArtifacts: {
       initialize(

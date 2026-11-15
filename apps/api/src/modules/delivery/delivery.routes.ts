@@ -136,11 +136,6 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.updateDevelopmentPolicy
   )
-  router.post(
-    '/delivery/projects/:projectId/development-policy/adopt-version',
-    [requireInternalKey, requireModules('delivery')],
-    controller.adoptTrackingPolicyVersion
-  )
 
   router.get(
     '/delivery/runtime-capabilities',

@@ -18,7 +18,6 @@ export const DELEGATION_TOKEN_ENV = 'PROJECTS_DELEGATION_TOKEN'
 
 export interface DelegationPrincipal {
   role: 'worker' | 'orchestrator'
-  scopeVersion?: number
   readIssueIds?: string[]
   extraIssueGrants?: { issueId: string; capability: string }[]
   grant: AgentResourceScope
@@ -55,13 +54,7 @@ export async function resolveDelegationPrincipal(
     )
   const claims = result.data
   return {
-    role:
-      claims.scopeVersion === 2 && claims.scopeRole === 'orchestrator'
-        ? 'orchestrator'
-        : 'worker',
-    ...(claims.scopeVersion !== undefined
-      ? { scopeVersion: claims.scopeVersion }
-      : {}),
+    role: claims.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
     ...(claims.readIssueIds !== undefined
       ? { readIssueIds: claims.readIssueIds }
       : {}),

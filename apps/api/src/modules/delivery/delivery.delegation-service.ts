@@ -113,7 +113,7 @@ export async function issueDelegationToken(
     const ancestry = new Set([assignedIssueId])
     if (
       creatorGrants.some(
-        (grant) => grant.scopeVersion >= 2 && grant.scopeRole === 'orchestrator'
+        (grant) => grant.scopeRole === 'orchestrator'
       )
     ) {
       let next: string | null = assignedIssueId
@@ -133,9 +133,7 @@ export async function issueDelegationToken(
           (issueId: unknown) =>
             typeof issueId === 'string' &&
             (issueId === assignedIssueId ||
-              (grant.scopeVersion >= 2 &&
-                grant.scopeRole === 'orchestrator' &&
-                ancestry.has(issueId)))
+              (grant.scopeRole === 'orchestrator' && ancestry.has(issueId)))
         )
     )
     if (creatorGrants.length > 0 && applicableGrants.length === 0)
@@ -147,7 +145,7 @@ export async function issueDelegationToken(
       scopeRole === 'orchestrator' &&
       creatorGrants.length > 0 &&
       !applicableGrants.some(
-        (grant) => grant.scopeVersion >= 2 && grant.scopeRole === 'orchestrator'
+        (grant) => grant.scopeRole === 'orchestrator'
       )
     )
       return {
@@ -161,7 +159,7 @@ export async function issueDelegationToken(
             ? (grant.capabilities as string[])
             : [
                 ...ROLE_CAPABILITIES[
-                  grant.scopeRole === 'orchestrator' && grant.scopeVersion >= 2
+                  grant.scopeRole === 'orchestrator'
                     ? 'orchestrator'
                     : 'worker'
                 ],
@@ -217,7 +215,6 @@ export async function issueDelegationToken(
       projectId: run.data.projectId,
       issueIds: [execution.assignedIssueId ?? run.data.issueId],
       capabilities,
-      scopeVersion: 2,
       scopeRole,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
@@ -253,7 +250,6 @@ export async function issueDelegationToken(
       projectId: run.data.projectId,
       issueIds: [execution.assignedIssueId ?? run.data.issueId],
       capabilities,
-      scopeVersion: 2,
       scopeRole,
       tokenHash: hashDelegationToken(rawToken),
       createdByExecutionId: input.createdByExecutionId,
@@ -332,11 +328,8 @@ export async function verifyDelegationToken(
       }[],
       tokenId: row.id,
       capabilities: (row.capabilities ?? null) as string[] | null,
-      scopeVersion: row.scopeVersion ?? 1,
       scopeRole:
-        row.scopeRole === 'orchestrator' && row.scopeVersion >= 2
-          ? 'orchestrator'
-          : 'worker',
+        row.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
       expiresAt: fromDbUnixSeconds(row.expiresAt),
     },
     error: null,

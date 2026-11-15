@@ -143,7 +143,7 @@ export function withToolAuthorization(
                 if (
                   policy &&
                   !(
-                    config.principal?.scopeVersion === 2 &&
+                    Boolean(config.principal) &&
                     ['access_request', 'access_request_get'].includes(name)
                   )
                 ) {

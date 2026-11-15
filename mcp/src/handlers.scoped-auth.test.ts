@@ -141,7 +141,6 @@ describe('worker resource scoping', () => {
       ...workerConfig,
       principal: {
         role: 'worker',
-        scopeVersion: 2,
         grant: { executionId: 'exec_own', runId: 'run_own', issueIds: [] },
         capabilities: ['issue.read'],
         extraIssueGrants: [

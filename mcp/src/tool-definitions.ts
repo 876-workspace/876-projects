@@ -38,7 +38,6 @@ import {
   handleAcceptanceCriteriaUpdate,
   handleActivityList,
   handleDevelopmentPolicyGet,
-  handleDevelopmentPolicyAdoptV2,
   handleDevelopmentPolicyUpdate,
   handleExecutionContext,
   handleExecutionCreate,
@@ -224,7 +223,6 @@ import {
   runContextOutputSchema,
   runContextSchema,
   developmentPolicyGetSchema,
-  developmentPolicyAdoptV2Schema,
   developmentPolicyOutputSchema,
   developmentPolicyAgentUpdateSchema,
   runTasksCreateSchema,
@@ -1218,20 +1216,6 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleDevelopmentPolicyUpdate(client, config, args)
-    )
-  )
-
-  server.registerTool(
-    'development_policy_adopt_v2',
-    {
-      description:
-        'Explicitly adopt tracking policy v2 for a Project. This migration action sets the v2 contract and reconciliation requirement while preserving other policy choices; it affects future Runs because existing Runs retain their snapshots. Requires the projects:write scope.',
-      inputSchema: developmentPolicyAdoptV2Schema,
-      outputSchema: developmentPolicyOutputSchema,
-      annotations: UPDATE_ANNOTATIONS,
-    },
-    withToolErrorBoundary((args) =>
-      handleDevelopmentPolicyAdoptV2(client, config, args)
     )
   )
 

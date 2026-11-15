@@ -44,19 +44,17 @@ async function canReadIssue(
   if (target.error || target.data.projectId !== grant.projectId) return false
   if (grant.readIssueIds?.includes(target.data.id)) return true
   let issueIds = grant.issueIds
-  if ((grant.scopeVersion ?? 1) >= 2) {
-    const assigned = await listRunAssignedIssueIds(organizationId, grant.runId)
-    if (assigned.error) return false
-    issueIds = [...new Set([...issueIds, ...assigned.data])]
-    const seen = new Set<string>()
-    let current = target.data
-    while (current.parentIssueId && !seen.has(current.id)) {
-      seen.add(current.id)
-      if (issueIds.includes(current.parentIssueId)) return true
-      const parent = await retrieveIssue(organizationId, current.parentIssueId)
-      if (parent.error || parent.data.projectId !== grant.projectId) break
-      current = parent.data
-    }
+  const assigned = await listRunAssignedIssueIds(organizationId, grant.runId)
+  if (assigned.error) return false
+  issueIds = [...new Set([...issueIds, ...assigned.data])]
+  const seen = new Set<string>()
+  let current = target.data
+  while (current.parentIssueId && !seen.has(current.id)) {
+    seen.add(current.id)
+    if (issueIds.includes(current.parentIssueId)) return true
+    const parent = await retrieveIssue(organizationId, current.parentIssueId)
+    if (parent.error || parent.data.projectId !== grant.projectId) break
+    current = parent.data
   }
   for (const assignedId of issueIds) {
     const assigned = await retrieveIssue(organizationId, assignedId)
@@ -92,8 +90,7 @@ async function canWriteIssue(
     const issue = await retrieveIssue(organizationId, ref)
     if (issue.error || issue.data.projectId !== grant.projectId) return false
     if (grant.issueIds.includes(issue.data.id)) return true
-    if ((grant.scopeVersion ?? 1) < 2 || grant.scopeRole !== 'orchestrator')
-      return false
+    if (grant.scopeRole !== 'orchestrator') return false
     ref = issue.data.parentIssueId
   }
   return false
@@ -108,8 +105,7 @@ function resolveDelegatedScope(
       canReadIssue(organizationId, grant, issueRef),
     canWriteIssue: (issueRef: string) =>
       canWriteIssue(organizationId, grant, issueRef),
-    orchestrator:
-      (grant.scopeVersion ?? 1) >= 2 && grant.scopeRole === 'orchestrator',
+    orchestrator: grant.scopeRole === 'orchestrator',
   }
 }
 
@@ -198,16 +194,12 @@ async function authorizeGrantedWorkerRequest(
       !command.error && command.data.requestedByExecutionId === grant.executionId
     )
   }
-  if (
-    (grant.scopeVersion ?? 1) >= 2 &&
-    route === 'POST /delivery/executions/:executionId/access-requests'
-  )
+  if (route === 'POST /delivery/executions/:executionId/access-requests')
     return (
       typeof grant.tokenId === 'string' &&
       input.params.executionId === grant.executionId
     )
   if (
-    (grant.scopeVersion ?? 1) >= 2 &&
     [
       'GET /delivery/access-requests/:requestId',
       'POST /delivery/access-requests/:requestId/decision',
@@ -251,7 +243,6 @@ async function authorizeGrantedWorkerRequest(
     )
       return false
     if (input.params.sessionId === grant.executionId) return true
-    if ((grant.scopeVersion ?? 1) < 2) return false
     const target = await retrieveExecution(
       input.organizationId,
       input.params.sessionId
@@ -476,7 +467,6 @@ async function authorizeGrantedWorkerRequest(
   )
     return allowed('run.read') && input.params.runId === grant.runId
   if (
-    (grant.scopeVersion ?? 1) >= 2 &&
     [
       'GET /delivery/runs/:runId/plan/history',
       'GET /delivery/runs/:runId/briefs',
@@ -495,19 +485,15 @@ async function authorizeGrantedWorkerRequest(
     )
       return false
     if (input.params.executionId === grant.executionId) return true
-    if ((grant.scopeVersion ?? 1) < 2) return false
     const target = await retrieveExecution(
       input.organizationId,
       input.params.executionId
     )
     return !target.error && target.data.runId === grant.runId
   }
-  if ((grant.scopeVersion ?? 1) >= 2 && route === 'GET /delivery/reports')
+  if (route === 'GET /delivery/reports')
     return allowed('run.read') && input.query?.runId === grant.runId
-  if (
-    (grant.scopeVersion ?? 1) >= 2 &&
-    route === 'GET /delivery/reports/:reportId'
-  ) {
+  if (route === 'GET /delivery/reports/:reportId') {
     if (!allowed('run.read') || typeof input.params.reportId !== 'string')
       return false
     const report = await retrieveExecutionReport(
@@ -624,31 +610,19 @@ async function authorizeGrantedWorkerRequest(
         return false
       input.body.sessionId ??= grant.executionId
     }
-    if ((grant.scopeVersion ?? 1) < 2) {
-      const execution = await retrieveExecution(
-        input.organizationId,
-        grant.executionId
-      )
-      if (execution.error || execution.data.briefId !== input.params.briefId)
-        return false
-    }
     const brief = await retrieveBrief(
       input.organizationId,
       input.params.briefId
     )
     return !brief.error && brief.data.runId === grant.runId
   }
-  if (
-    (grant.scopeVersion ?? 1) >= 2 &&
-    route === 'GET /delivery/steps/:stepId'
-  ) {
+  if (route === 'GET /delivery/steps/:stepId') {
     if (!allowed('run.read') || typeof input.params.stepId !== 'string')
       return false
     const step = await retrieveStep(input.organizationId, input.params.stepId)
     return !step.error && step.data.runId === grant.runId
   }
   if (
-    (grant.scopeVersion ?? 1) >= 2 &&
     [
       'GET /delivery/tasks/:taskId',
       'GET /delivery/tasks/:taskId/attempts',
@@ -752,7 +726,7 @@ async function authorizeGrantedWorkerRequest(
         input.body.runId !== grant.runId)
     )
       return false
-    return input.method === 'GET' && (grant.scopeVersion ?? 1) >= 2
+    return input.method === 'GET'
       ? scope.canReadIssue(input.params.issueRef)
       : scope.canWriteIssue(input.params.issueRef)
   }

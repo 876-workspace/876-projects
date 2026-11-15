@@ -530,7 +530,6 @@ export async function createRun(
       docsEnforcementPolicy: policyRow.docsEnforcementPolicy ?? undefined,
       reconciliationPolicy: policyRow.reconciliationPolicy ?? undefined,
       developmentLinkPolicy: policyRow.developmentLinkPolicy ?? undefined,
-      policyVersion: policyRow.policyVersion ?? undefined,
     })
   )
   const successorInput = {

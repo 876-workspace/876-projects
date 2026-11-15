@@ -147,7 +147,6 @@ function makeCompletionState(
       id: 'imprun_1',
       strategy: 'solo',
       trackingPolicySnapshot: {
-        version: 2,
         trackingMode: 'standard',
         planPolicy: 'on-demand',
         reportPolicy: 'all-executions',

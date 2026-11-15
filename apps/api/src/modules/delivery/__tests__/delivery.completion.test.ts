@@ -478,7 +478,6 @@ describe('tracking v2 non-blocking completion', () => {
       planPolicy: 'on-demand',
       reportPolicy: 'delegated-only',
       docsImpactPolicy: 'required',
-      policyVersion: 2,
     }
     const snapshot = buildRunPolicySnapshot(base)
     expect(snapshot.docsEnforcementPolicy).toBe('advisory')
@@ -951,7 +950,6 @@ describe('tracking v2 requirement evaluation', () => {
 
   it('resolves tracking expectations from the run snapshot, not current policy', () => {
     const lightSnapshot = {
-      version: 2,
       trackingMode: 'light',
       planPolicy: 'on-demand',
       reportPolicy: 'delegated-only',
@@ -968,7 +966,6 @@ describe('tracking v2 requirement evaluation', () => {
       docsImpactPolicy: 'required',
       reconciliationPolicy: 'required',
       developmentLinkPolicy: 'when-known',
-      policyVersion: 2,
     }
     // Run started under light: still evaluated as light after the project
     // moves to strict.
@@ -995,36 +992,35 @@ describe('tracking v2 requirement evaluation', () => {
       executions: [worker],
     })
     expect(kinds(fresh).get('plan')).toBe('missing')
-    // A legacy Run without a snapshot remains under v1 compatibility even
-    // after its Project adopts v2.
-    const legacy = state({
+    // A Run snapshot with missing fields falls back to DEVELOPMENT_POLICY_DEFAULTS.
+    const partial = state({
       policy: strictProject,
       executions: [worker],
-      run: { id: 'run', strategy: 'direct', trackingPolicySnapshot: null },
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        trackingPolicySnapshot: JSON.stringify({ trackingMode: 'light' }),
+      },
     })
-    expect(kinds(legacy).get('plan')).toBe('not-required')
+    expect(kinds(partial).get('plan')).toBe('not-required')
   })
 
-  it('preserves v1 policy choices and legacy defaults in run snapshots', () => {
-    const legacyProject = {
+  it('snapshots unversioned policy choices in run snapshots', () => {
+    const project = {
       trackingMode: 'strict',
       planPolicy: 'required',
       reportPolicy: 'all-executions',
       verificationPolicy: 'required',
       docsImpactPolicy: 'required',
-      reconciliationPolicy: 'required',
+      reconciliationPolicy: 'recommended',
       developmentLinkPolicy: 'when-known',
-      policyVersion: 1,
     }
-    const s = state({ policy: legacyProject, executions: [worker] })
-    // Existing configurable preferences remain intact. New v2 fields use
-    // their genuine v1 defaults, independent of migration backfills.
+    const s = state({ policy: project, executions: [worker] })
     expect(kinds(s).get('plan')).toBe('missing')
     expect(kinds(s).get('reconciliation')).toBe('pending')
     expect(resolveHardCompletionBlockers(s)).toEqual([])
-    const snapshot = buildRunPolicySnapshot(legacyProject)
+    const snapshot = buildRunPolicySnapshot(project)
     expect(snapshot).toEqual({
-      version: 1,
       trackingMode: 'strict',
       planPolicy: 'required',
       reportPolicy: 'all-executions',
@@ -1034,8 +1030,9 @@ describe('tracking v2 requirement evaluation', () => {
       reconciliationPolicy: 'recommended',
       developmentLinkPolicy: 'when-known',
     })
+    expect('version' in snapshot).toBe(false)
     const pinned = state({
-      policy: { ...legacyProject, policyVersion: 2, trackingMode: 'light' },
+      policy: { ...project, trackingMode: 'light' },
       run: {
         id: 'run',
         strategy: 'direct',

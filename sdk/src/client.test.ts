@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { failingCredential, testCredential } from './test-credential.js'
-import { DEFAULT_TAP_LEVEL } from './runtime/tap.js'
 
 vi.mock('server-only', () => ({}))
 
@@ -118,57 +117,6 @@ describe('client / runtime', () => {
       completionSummary: 'Tracking gaps remain visible.',
     })
   })
-
-  it('adopts tracking policy v2 only through the explicit migration operation', async () => {
-    const mockFetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          data: {
-            object: 'projects.development-tracking-policy',
-            id: 'policy',
-            tenantId: 'tenant',
-            projectId: 'project',
-            policyVersion: 2,
-            trackingMode: 'strict',
-            planPolicy: 'required',
-            nativeTaskSync: false,
-            briefPolicy: 'delegated-only',
-            reportPolicy: 'all-executions',
-            verificationPolicy: 'required',
-            docsImpactPolicy: 'required',
-            reconciliationPolicy: 'required',
-            developmentLinkPolicy: 'when-known',
-            childResultVisibility: 'summary',
-            repositoryBootstrapPolicy: 'link-if-known',
-            transcriptCapture: 'off',
-            traceCapture: 'off',
-            liveCapture: DEFAULT_TAP_LEVEL,
-            captureMainAgent: true,
-            captureSubagents: true,
-            transcriptRetentionDays: 30,
-            traceRetentionDays: 30,
-            captureToolPayloads: false,
-            workItemRoles: {},
-            createdAt: 1,
-            updatedAt: 2,
-          },
-          error: null,
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      )
-    )
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.test',
-      credential: testCredential().credential,
-      fetch: mockFetch,
-    })
-    const result = await client.delivery.policy.adoptV2('org', 'project')
-    expect(result.error).toBeNull()
-    const [url, init] = mockFetch.mock.calls[0] ?? []
-    expect(String(url)).toContain('/development-policy/adopt-version')
-    expect(init?.method).toBe('POST')
-    expect(JSON.parse(String(init?.body))).toEqual({ policyVersion: 2 })
-  })
   const originalEnv = process.env
 
   beforeEach(() => {
@@ -199,6 +147,7 @@ describe('client / runtime', () => {
       'calendar',
       'capacity',
       'captures',
+      'changeEntries',
       'clientGrants',
       'code',
       'comments',
@@ -207,6 +156,7 @@ describe('client / runtime', () => {
       'customModules',
       'cycles',
       'delivery',
+      'deployments',
       'developmentLinks',
       'discussions',
       'docs',
@@ -244,6 +194,7 @@ describe('client / runtime', () => {
       'rates',
       'reactions',
       'recordAttachments',
+      'releaseUnits',
       'releases',
       'reminders',
       'reports',

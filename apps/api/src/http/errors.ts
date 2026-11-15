@@ -202,7 +202,7 @@ export const PROJECTS_ERRORS = {
   },
   'projects/historical-reconciliation-ineligible': {
     message:
-      'Only pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh or tracking-v2 Runs must use normal completion.',
+      'Only pre-policy legacy Runs with no active executions may receive audited partial historical reconciliation. Fresh Runs must use normal completion.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/reconciliation-pending': {
@@ -331,6 +331,16 @@ export const PROJECTS_ERRORS = {
     message:
       'Only a released Release can be deployed to production. {unit} {version} is {status}.',
     httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/rollback-target-missing': {
+    message:
+      'No earlier released version of {unit} was deployed to {environment}; nothing to roll back to.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/deployment-not-found': {
+    // TODO(guidance): wording for a missing deployment
+    message: 'The deployment could not be found.',
+    httpStatus: 404 as HttpStatusCode,
   },
   'projects/release-revision-conflict': {
     // TODO(guidance): wording for a stale release revision

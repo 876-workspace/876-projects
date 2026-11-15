@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import type { z } from 'zod'
 import { prisma } from '../../db/index.js'
 import type { historicalReconciliationSchema } from './delivery.historical.js'
-import { parseTrackingPolicySnapshot } from './delivery.policy-snapshot.js'
 
 export async function finalizeHistoricalRun(
   tenantId: string,
@@ -19,8 +18,6 @@ export async function finalizeHistoricalRun(
       run.createdAt >= BigInt(cutoff) ||
       ['completed', 'failed', 'canceled'].includes(run.status)
     )
-      return false
-    if (parseTrackingPolicySnapshot(run.trackingPolicySnapshot)?.version === 2)
       return false
     const active = await tx.execution.count({
       where: { tenantId, runId, status: { in: ['queued', 'running'] } },

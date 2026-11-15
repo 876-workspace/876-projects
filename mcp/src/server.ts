@@ -107,8 +107,7 @@ export function buildProjectsMcpServer(
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
   const initialProfile =
     (config.profile ?? 'agent') === 'agent' &&
-    config.principal?.scopeVersion === 2 &&
-    config.principal.role === 'orchestrator'
+    config.principal?.role === 'orchestrator'
       ? 'orchestrator'
       : (config.profile ?? 'agent')
 

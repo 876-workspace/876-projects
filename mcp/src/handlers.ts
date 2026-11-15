@@ -227,7 +227,6 @@ import {
   acceptanceCriteriaDeleteSchema,
   codeAttributionGetSchema,
   developmentPolicyGetSchema,
-  developmentPolicyAdoptV2Schema,
   developmentPolicyUpdateSchema,
   runTasksCreateSchema,
   runTasksListSchema,
@@ -2816,26 +2815,6 @@ export async function handleDevelopmentPolicyUpdate(
   )
 }
 
-export async function handleDevelopmentPolicyAdoptV2(
-  client: ProjectsOperatorClient,
-  config: Config,
-  args: unknown
-): Promise<ToolResult> {
-  const policyAuthz = requireWriteCapability(config, 'policy.manage')
-  if (policyAuthz) return policyAuthz
-  const parsed = developmentPolicyAdoptV2Schema.safeParse(args)
-  if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.policy.adoptV2(
-    config.organizationId,
-    parsed.data.project
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(
-    `${result.data.projectId} adopted tracking policy v2 [${result.data.trackingMode}].`,
-    { policy: result.data }
-  )
-}
-
 export async function handleRunHandoff(
   client: ProjectsOperatorClient,
   config: Config,
@@ -3783,10 +3762,7 @@ export async function handleExecutionReportsList(
 ): Promise<ToolResult> {
   const parsed = executionReportsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const runId =
-    config.principal?.scopeVersion === 2
-      ? config.principal.grant.runId
-      : undefined
+  const runId = config.principal ? config.principal.grant.runId : undefined
   if (runId && parsed.data.runId && parsed.data.runId !== runId)
     return toolError({
       code: 'auth/forbidden-capability',

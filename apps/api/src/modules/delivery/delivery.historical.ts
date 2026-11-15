@@ -38,7 +38,6 @@ export async function reconcileHistoricalRun(
   if (run.error) return run.error
   if (
     run.data.createdAt >= HISTORICAL_RUN_CUTOFF ||
-    run.data.trackingPolicySnapshot?.version === 2 ||
     ['completed', 'failed', 'canceled'].includes(run.data.status)
   )
     return getError('projects/historical-reconciliation-ineligible')

@@ -35,7 +35,6 @@ const runDocumentationEvidenceSchema = z.object({
   obligationId: z.string().optional(),
 })
 const trackingPolicySnapshotSchema = z.object({
-  version: z.number().int().min(1).max(2),
   trackingMode: z.enum(['light', 'standard', 'strict']),
   planPolicy: z.enum(['off', 'on-demand', 'required']),
   reportPolicy: z.enum(['none', 'delegated-only', 'all-executions']),

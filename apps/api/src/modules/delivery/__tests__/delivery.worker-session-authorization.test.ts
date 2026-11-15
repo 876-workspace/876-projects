@@ -47,7 +47,13 @@ const grant: DelegationTokenClaims = {
   capabilities: null,
   expiresAt: 9999999999,
 }
-beforeEach(() => verify.mockResolvedValue({ data: grant, error: null }))
+beforeEach(() => {
+  verify.mockResolvedValue({ data: grant, error: null })
+  vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
+    data: [],
+    error: null,
+  } as never)
+})
 
 describe('delegated hook session authority', () => {
   it.each(['acquire', 'renew', 'release'])('allows lock %s only for the delegated execution with write authority', async (action) => {
@@ -71,7 +77,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         scopeRole: 'orchestrator',
         capabilities: ['projects.read', 'execution.delegate'],
       },
@@ -81,7 +86,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         scopeRole: 'worker',
         capabilities: ['projects.read', 'execution.delegate'],
       },
@@ -122,7 +126,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         scopeRole: 'orchestrator',
         capabilities: ['execution.delegate', 'run.read'],
       },
@@ -132,7 +135,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         scopeRole: 'orchestrator',
         capabilities: ['projects.read'],
       },
@@ -142,7 +144,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         scopeRole: 'orchestrator',
         capabilities: ['execution.delegate', 'run.read'],
       },
@@ -156,7 +157,7 @@ describe('delegated hook session authority', () => {
   })
   it('requires a parent to have the requested scope before granting access', async () => {
     verify.mockResolvedValue({
-      data: { ...grant, scopeVersion: 2, scopeRole: 'orchestrator' },
+      data: { ...grant, scopeRole: 'orchestrator' },
       error: null,
     })
     vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
@@ -215,7 +216,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         readIssueIds: ['extra'],
         extraIssueGrants: [
           { issueId: 'extra', capability: 'issue.comment.write' },
@@ -264,7 +264,7 @@ describe('delegated hook session authority', () => {
   })
   it('only reads tasks listed in the delegated Run', async () => {
     verify.mockResolvedValue({
-      data: { ...grant, scopeVersion: 2 },
+      data: { ...grant },
       error: null,
     })
     vi.mocked(listRunTasks).mockResolvedValue({
@@ -288,7 +288,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         scopeRole: 'orchestrator',
         capabilities: ['execution.delegate', 'projects.read'],
       },
@@ -335,7 +334,7 @@ describe('delegated hook session authority', () => {
   })
   it('allows an orchestrator to write inside its subtree only', async () => {
     verify.mockResolvedValue({
-      data: { ...grant, scopeVersion: 2, scopeRole: 'orchestrator' },
+      data: { ...grant, scopeRole: 'orchestrator' },
       error: null,
     })
     const issues: Record<
@@ -380,7 +379,7 @@ describe('delegated hook session authority', () => {
   })
   it('requires a matching Run for versioned report reads', async () => {
     verify.mockResolvedValue({
-      data: { ...grant, scopeVersion: 2 },
+      data: { ...grant },
       error: null,
     })
     const input = {
@@ -427,7 +426,7 @@ describe('delegated hook session authority', () => {
   })
   it('limits versioned Run reads to issues and executions in that Run', async () => {
     verify.mockResolvedValue({
-      data: { ...grant, scopeVersion: 2 },
+      data: { ...grant },
       error: null,
     })
     vi.mocked(listRunAssignedIssueIds).mockResolvedValue({
@@ -692,7 +691,6 @@ describe('delegated hook session authority', () => {
     verify.mockResolvedValue({
       data: {
         ...grant,
-        scopeVersion: 2,
         extraIssueGrants: [
           { issueId: 'extra', capability: 'issue.transition' },
         ],

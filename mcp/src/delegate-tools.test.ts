@@ -79,7 +79,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_123',
@@ -170,7 +169,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_123',
@@ -272,7 +270,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_123',
@@ -411,7 +408,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_1',
@@ -518,7 +514,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_1',
@@ -584,7 +579,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_1',
@@ -659,7 +653,6 @@ describe('MCP delegate tools', () => {
         profile: 'agent',
         principal: {
           role: 'orchestrator',
-          scopeVersion: 2,
           grant: {
             executionId: 'agex_parent_123',
             runId: 'run_1',
@@ -706,7 +699,6 @@ describe('MCP delegate tools', () => {
     profile: 'agent' as const,
     principal: {
       role: 'orchestrator' as const,
-      scopeVersion: 2 as const,
       grant: { executionId, runId: 'run_1', issueIds: [] },
       capabilities: null,
       expiresAt: 9999999999,
@@ -892,7 +884,6 @@ describe('MCP delegate tools', () => {
       profile: 'agent' as const,
       principal: {
         role: 'orchestrator' as const,
-        scopeVersion: 2,
         grant: {
           executionId: 'agex_parent_123',
           runId: 'run_123',

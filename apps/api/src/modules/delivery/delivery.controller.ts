@@ -125,7 +125,6 @@ import {
   refreshDelegationTokenBodySchema,
   updateRunBodySchema,
   updateDevelopmentPolicyBodySchema,
-  adoptTrackingPolicyVersionBodySchema,
   completeRunBodySchema,
   humanRunFinalizationSchema,
   operatorActorBodySchema,
@@ -175,19 +174,6 @@ export async function updateDevelopmentPolicy(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       updateDevelopmentPolicyBodySchema.parse(req.body)
-    )
-  )
-}
-
-export async function adoptTrackingPolicyVersion(req: Request, res: Response) {
-  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
-  const body = adoptTrackingPolicyVersionBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await policyService.adoptTrackingPolicyVersion(
-      params.organizationId,
-      params.projectId,
-      body.policyVersion
     )
   )
 }

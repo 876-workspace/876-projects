@@ -652,7 +652,6 @@ model DelegationToken {
   readIssueIds         Json    @default("[]") @map("read_issue_ids")
   extraIssueGrants     Json    @default("[]") @map("extra_issue_grants")
   capabilities         Json?   @map("capabilities")
-  scopeVersion         Int     @default(1) @map("scope_version")
   scopeRole            String  @default("worker") @map("scope_role")
   tokenHash            String  @map("token_hash")
   createdByExecutionId String? @map("created_by_execution_id")
@@ -1188,7 +1187,6 @@ model ProjectDevelopmentPolicy {
   id                        String  @id
   tenantId                  String  @map("tenant_id")
   projectId                 String  @unique @map("project_id")
-  policyVersion             Int     @default(2) @map("policy_version")
   closePolicy               String  @default("on-run-complete") @map("close_policy")
   startedStateId            String? @map("started_state_id")
   completedStateId          String? @map("completed_state_id")

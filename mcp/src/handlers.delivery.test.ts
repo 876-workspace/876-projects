@@ -1341,7 +1341,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('Variant inventory implementation')
   })
 
-  it('limits versioned delegated report lists to their Run', async () => {
+  it('limits delegated report lists to their Run', async () => {
     const listSpy = vi
       .spyOn(client.delivery.reports, 'list')
       .mockResolvedValue({ data: mockReportList, error: null })
@@ -1349,7 +1349,6 @@ describe('delivery handlers', () => {
       ...config,
       principal: {
         role: 'worker' as const,
-        scopeVersion: 2,
         grant: { runId: 'run_own' },
         capabilities: null,
         expiresAt: 9999999999,
@@ -1601,7 +1600,6 @@ describe('delivery handlers', () => {
       id: 'dtp_1',
       tenantId: 'tnt_123',
       projectId: 'prj_console',
-      policyVersion: 2,
       closePolicy: 'on-run-complete',
       startedStateId: null,
       completedStateId: null,
