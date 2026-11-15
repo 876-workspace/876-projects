@@ -22,7 +22,6 @@ import {
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
 import {
   fromDbUnixSeconds,
   nowUnixSeconds,

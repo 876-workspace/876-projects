@@ -131,7 +131,6 @@ function makePolicyRow(overrides: Record<string, unknown> = {}) {
     id: 'pol_1',
     tenantId: 'ten_1',
     projectId: 'prj_1',
-    policyVersion: 2,
     ...DEVELOPMENT_POLICY_DEFAULTS,
     createdAt: 1000n,
     updatedAt: 1000n,
@@ -167,7 +166,7 @@ function makeCompletionState(
     executions: [],
     developmentLinks: [],
     touchedEntities: [],
-    staleBindings: [],
+    staleBindings: { possiblyStale: 0, needsReview: 0 },
     reports: [],
   }
 }

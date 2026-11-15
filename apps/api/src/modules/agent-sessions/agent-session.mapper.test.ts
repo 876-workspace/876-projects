@@ -295,7 +295,8 @@ describe('process fields, attempts, nativeRef, and cross-Run trees', () => {
           runtimeUpdatedAt: 50n,
           metadata: null,
         },
-      })
+      }),
+      'root'
     )
     expect(mapped.runtime).toMatchObject({
       provider: 't3',
