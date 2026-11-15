@@ -7,7 +7,7 @@
 `apps/api/src/modules/releases/releases.routes.ts`, `.controller.ts`, `.schemas.ts`, `.serializers.ts`; the services 06a
 added; `sdk/src/resources/releases.ts`, `sdk/src/types.ts` (release types), `apps/api/src/http/routes.ts:249`.
 
-## Routes (under the existing Project prefix; the `/v0` cut is Phase 05, keep today's prefix)
+## Routes (under the existing `/v1/` Project prefix)
 
 | Method and path (relative to `/organizations/:organizationId/projects/:projectId`) | Permission |
 | --- | --- |

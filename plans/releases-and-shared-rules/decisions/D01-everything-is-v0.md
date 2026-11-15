@@ -15,13 +15,14 @@ repositories use "version" for four different things (plan §4).
 
 - **Software versions** (packages, apps, services, CLI, MCP) are SemVer `0.MINOR.PATCH` with optional prerelease. No
   first-party unit reaches `1.0.0` without its own recorded Decision.
-- **Contract versions** (manifest formats, provisioning formats, schema versions, the HTTP path prefix, policy formats)
+- **Contract versions** (manifest formats, provisioning formats, schema versions, policy formats)
   are `0` or absent. Each contract has one shape. Changing it is a clean cut: migrate stored data forward, change the
   code, delete the old reader. No `if (version < n)`, no dual readers, no aliases.
 - **Revision counters** (a record's edit count, the guidance publication counter, a layout's `version: 1`, an event's
   `lifecycleVersion`) are not versions and stay.
 - **History** is never rewritten: Prisma migration folders, existing tags such as `portfolio-split-2026-10-20` and
   `backup/live-view-v2-combined`, and published artifacts.
+- The HTTP route prefix `/v1/` is the API route version and stays (D02).
 - Names follow the same rule: no `V1`/`V2` suffix in types, tools, files, flags or docs.
 
 ## Why
@@ -30,5 +31,5 @@ The platform is pre-release. Version ladders and dual readers are compatibility 
 
 ## Consequences
 
-Phases 03, 04 and 05 remove every finding in plan §9. `.agents/rules/unversioned-defaults.md` is rewritten from
+Phases 03 and 04 remove every finding in plan §9. `.agents/rules/unversioned-defaults.md` is rewritten from
 `guidance/rule-versions.md` in both repositories.

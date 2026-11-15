@@ -20,7 +20,7 @@ Release Management") on 2026-11-15. Each claim was checked against the repositor
 | "SDK architecture plan describes a pre-launch rule against version fields" | Partly | The rule is `unversioned-defaults.md` (format versions), which is compatible with software versions; it is rewritten, not superseded (guidance/rule-versions.md). |
 | Software model has `sdk-library`, `depends-on`, `consumes`, cross-project relations | Yes | `toProject` on relations. |
 | Mirrored instruction archive is not delivered | Yes | `guidance-mirrored-not-publishable`. |
-| `/v1/` should be recorded, not renamed | Superseded | User approved the cut (D02). |
+| `/v1/` routes are separate from package versions | Yes | User confirmed: routes stay `/v1/` (D02). |
 | GitHub Actions run builds and publication; Sigstore | Not usable now | Actions unreliable (D14). |
 | Proposed SDK Projects: Core, Billing, Invoice, Console, Projects, Work, Storage, Communications SDKs | Changed | D10: SDKs live in the Project of what they are a client of; every service gets a Project. |
 
@@ -41,7 +41,7 @@ Release Management") on 2026-11-15. Each claim was checked against the repositor
 | Initial version | Stay `0.0.0` until first publication; don't reset published versions | Same; Community's unreleased `0.1.0` reset to `0.0.0` | Nothing was published. |
 | Prerelease names | `0.3.0-rc.1` | `alpha` channel through Changesets pre mode | One prerelease channel is enough for staging. |
 | Permissions | 11 capabilities incl. governance.* | 5 release/deploy permissions; guidance keeps its existing `guidance.read/draft/publish` | Reuse. |
-| Phase 1 | Verify preferences work end to end | Baseline audit, read-only, including external registrations for `/v0` | Adopted and widened. |
+| Phase 1 | Verify preferences work end to end | Baseline audit, read-only | Adopted and widened. |
 | Split | "Prepare repository extraction" phase | Four stages; products leave first; monorepo becomes platform repo; mirrors for AI tools now | Answers the AI-tool size problem without waiting. |
 | Notes | Five views from one record; store limits; style preferences | Same; plus the "bug fixes and improvements" rule and no paid server call | Adopted. |
 | Acceptance scenarios A–K | Listed | Kept, each mapped to a phase | Adopted. |

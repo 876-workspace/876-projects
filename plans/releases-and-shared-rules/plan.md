@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Status | Approved in principle (user, 2026-11-15: "Yes" to `/v0/`, Changesets, the SDK Project rule and tag-only production deploys). Briefs written; nothing launched. |
+| Status | Approved in principle (user, 2026-11-15: "Yes" to Changesets, the SDK Project rule and tag-only production deploys). Corrected the same day: HTTP routes stay `/v1/` (D02). Briefs written; nothing launched. |
 | Base | Community `main` at `2d782b98`. Monorepo `main` at `7fe06f2e3` (another agent is on `fix/portal-author-config`). |
 | Branches | Community: `feature/releases-and-shared-rules`. Monorepo: `feat/releases-and-shared-rules`. This plan was written on `plan/release-management` in the worktree `/root/projects/876-projects-release-plan`. |
 | Editions | Projects Community (this repository) and Projects Cloud (876 monorepo: `apps/projects`, `packages/projects-*`, Console). |
@@ -58,7 +58,7 @@ Full evidence with paths: [research/evidence.md](research/evidence.md).
 | **Rules have already drifted.** Of 61 rule and skill files that exist in both repositories' `.agents/`, 37 differ. 33 exist only in the monorepo. | Shared rules are not a future risk; they are broken now. They are a first-wave phase, in parallel with the release work (D13). |
 | Shared rules in Projects: preferences (organization → team → project → user, locks), guidance kinds `rule` and `skill` at system/organization/team/**one**-project scope, `eight76 guidance import-repo` archives repository files as `mirrored`, which are never delivered. | Partly implemented. Missing: several chosen Projects, delivery into repositories, drift detection (§7). |
 | The monorepo already decided **two kinds of SDK** (`plans/product-sdks-and-operator-scope/decisions/D01`): a capability SDK is the client of one service (`@876/billing`, `@876/work`); a product SDK is the client of one product's API (`@876/invoice`, `@876/console`). | The SDK-to-Project rule follows that decision (D10). |
-| Not v0 today (§9): `/v1/` everywhere, `manifest_version: 1` (Core, mirrored here), `PROJECTS_CLIENT_CONTRACT = 1`, `development_policy_adopt_v2`, delivery `policyVersion 1 \| 2` and `scopeVersion ≥ 2`, `RunFinalizationSnapshotV1`, `AttachmentCursorV1`, two `-v2` docs, flags `crm_v2` and `console_search_bar_v2`, the `unversioned-defaults` rule ("pinned at 1"), the `v1.0.0` placeholder. | Phases 03–05. |
+| Not v0 today (§9): `manifest_version: 1` (Core, mirrored here), `PROJECTS_CLIENT_CONTRACT = 1`, `development_policy_adopt_v2`, delivery `policyVersion 1 \| 2` and `scopeVersion ≥ 2`, `RunFinalizationSnapshotV1`, `AttachmentCursorV1`, two `-v2` docs, flags `crm_v2` and `console_search_bar_v2`, the `unversioned-defaults` rule ("pinned at 1"), the `v1.0.0` placeholder. | Phases 03–04. HTTP routes stay `/v1/` (D02). |
 | GitHub Actions are unreliable in these repositories (merge-as-you-go memory). | Release and deploy commands run on our machines through the CLI and the daemon, not as Actions (D14). npm provenance (which needs a CI OIDC token) comes later. |
 
 ### Codex plan versus this plan, in short
@@ -87,8 +87,8 @@ Where this plan differs, and why (detail in the comparison file):
 4. **No CI dependency.** Codex runs builds and publishing in GitHub Actions and Sigstore. Actions are unreliable here;
    the release command runs locally or in the daemon, and provenance is the recorded sha256 (the existing
    `provenance.json` pattern) until CI works (D14).
-5. **`/v1/` is cut, not just recorded.** Codex records it as a later decision. The user approved the cut (D02),
-   including the external registrations (webhook and OAuth callback URLs) that Codex does not list.
+5. **Routes stay `/v1/`.** Codex said the same: the route prefix is separate from package and release versions. The
+   user confirmed it (D02).
 6. **Client compatibility uses the package version.** Codex says "reconcile" `PROJECTS_CLIENT_CONTRACT`. Pinning it to
    0 forever would disable the outdated-client check, so the integer goes and the check compares the client's
    `0.x.y` against the API's minimum (D03).
@@ -163,12 +163,13 @@ of the tag. Both paths call `eight76 deploy record` so Projects stores the deplo
 
 ## 4. Versions (D01, D05)
 
-Four different things are called "version". Only the first two are versions.
+Five different things are called "version". The route prefix stays `/v1/`; software versions move; format versions are `0`.
 
 | Thing | Example | Rule |
 | --- | --- | --- |
+| API route version | `/v1/` path prefix | Stays `/v1/` (D02). Not a software version. |
 | Software version | `@876/billing@0.3.1`, Invoice `0.4.0` | SemVer `0.MINOR.PATCH`. Minor = breaking. Patch = everything else. `1.0.0` only by a recorded Decision. |
-| Contract version | `manifest_version`, HTTP prefix `/v0/` | `0`. One shape. A change is a clean cut with a data migration; no dual readers. |
+| Contract version | `manifest_version`, `schemaVersion` | `0`. One shape. A change is a clean cut with a data migration; no dual readers. |
 | Revision counter | Decision revision 3, guidance counter, layout `version: 1` | Counts edits to one record. Not a version. Unchanged. |
 | Migration order | Prisma migration folder names | History. Never rewritten. |
 
@@ -349,7 +350,6 @@ Rules that must hold are enforced by the server, tests or the release check, nev
 
 | # | Where | Finding | Phase |
 | --- | --- | --- | --- |
-| 1 | Both | `/v1/` on every route: ≈1,350 references in Community, ≈2,900 in the monorepo. Also external registrations: webhooks (GitHub, Stripe, Twilio, WorkOS), OAuth callbacks, cron paths, docs. | 05 |
 | 2 | Monorepo Core | `manifest_version: 1` (69 references), "permanent provisioning manifest v1 protocol" in `packages/core/src/types/provisioning.ts`, `manifest-v1` in `provisioning-policy.ts`; stored records; Console provisioning utils. | 04 |
 | 3 | Community | `sdk/src/shared/core/types/provisioning.ts` mirrors #2. | 04 (follows Core) |
 | 4 | Community | `PROJECTS_CLIENT_CONTRACT = 1`, `MIN_SUPPORTED_CLIENT_CONTRACT = 1`. | 03a |
@@ -364,10 +364,7 @@ Rules that must hold are enforced by the server, tests or the release check, nev
 | 13 | Both | Package versions: monorepo `0.0.0`; Community `0.1.0`/`0.2.0` → reset to `0.0.0` (never released). | 09 |
 | — | Not changed | Revision counters, Prisma migration names, third-party ids (`mimo-v2`, TypeDoc `2.0`), the archive tag `backup/live-view-v2-combined`. | — |
 
-Phase 05 is the expensive one: it breaks every running client at once and needs a deploy of every site. At 15 Netlify
-credits per production deploy, about 14 sites cost about 210 of 300 monthly credits, so the window is planned for the
-Vercel return (about 2026-11-29) or the start of a credit month, and only after the other agent's current deploys are
-finished.
+HTTP routes keep `/v1/` (D02); they are not part of the sweep.
 
 ## 10. Data model (D07, D08, D09)
 
@@ -417,17 +414,16 @@ never implies publishing. Every transition is an event with the verified actor.
 ## 11. Phases
 
 Phases 01–02 and 13 can start now; nothing in them touches deploy configuration or the other agent's branches.
-Phases that change deploy wiring (11) or need a deploy window (05, 12) wait for the other agent's deploys and the
+Phases that change deploy wiring (11) or deploy (12) wait for the other agent's deploys and the
 window in §9.
 
 | Phase | Outcome | Brief | Repo | Depends on | Worker (runbook §2) |
 | --- | --- | --- | --- | --- | --- |
 | 00 | Agent text and rule text written | (orchestrator, `guidance/`) | — | — | Orchestrator — done |
-| 01 | Baseline audit: verified feature status, every `/v1` dependency incl. external registrations, version-field classification, UI→domain finding | [01](briefs/01-baseline-audit.md) | both, read-only | — | Argon high |
+| 01 | Baseline audit: verified feature status, version-field classification, deploy triggers, UI→domain finding | [01](briefs/01-baseline-audit.md) | both, read-only | — | Argon high |
 | 02 | SDK, service and product Projects, Software entities, relations, repositories registered | [02](briefs/02-projects-and-units.md) | 876 data | — | Sonnet low (user's choice) |
 | 03 | Community v0 contracts | [03 index](briefs/03-community-v0.md) | Community | 01 | 03a Argon high, 03b Codex Sol high |
 | 04 | Monorepo v0 contracts (manifest 0, flags, rule text, report version) | [04](briefs/04-monorepo-v0.md) | monorepo | 01 | Codex Sol high |
-| 05 | `/v0/` cut across both repositories and external registrations, one window | [05 index](briefs/05-v0-http-cut.md) | both | 01, 03, 04, window | Hydrogen chunks + Sonnet high fix |
 | 06 | Release model: `ReleaseUnit`, `Release`, `ChangeEntry`, `Deployment`, API, SDK, MCP, permissions | [06 index](briefs/06-release-model.md) | Community | 03a | Codex Sol high |
 | 07 | CLI: changeset and lockfile readers, `release`, `deploy`, bill of materials, Netlify/Vercel wrappers | [07](briefs/07-release-cli.md) | Community | 06 | Codex Sol high |
 | 08 | Views: Releases page, unit page, compatibility, "What's deployed" | [08](briefs/08-release-views.md) | Community | 06 | agy Claude Sonnet (UI) |
@@ -458,7 +454,7 @@ Two lanes run in parallel from the start: **release lane** (03 → 06 → 07/08/
 | H | A failed deploy is recorded as failed; the unit's production version does not change. | 07 |
 | I | A unit's `repositoryId` changes; its Project, releases and consumers are unchanged. | 06 |
 | J | Community runs the whole flow with no 876 provider; Cloud runs it through the pinned SDK. | 12, 16 |
-| K | No `v1`/`v2` contract, name or reader remains outside history; all first-party versions are `0.x.y`. | 05 |
+| K | No `V1`/`V2` format version, name or reader remains outside history and the `/v1/` route prefix; all first-party versions are `0.x.y`. | 03, 04 |
 
 ## 13. Splitting the monorepo (recommendation, D16; not in this implementation)
 
@@ -514,7 +510,7 @@ SDK, MCP and CLI); Cloud deploys the tags it pins.
 | Id | Decision |
 | --- | --- |
 | [D01](decisions/D01-everything-is-v0.md) | Software `0.x.y`; contracts `0`; revision counters and history untouched |
-| [D02](decisions/D02-http-prefix-v0.md) | `/v1/` → `/v0/` in one coordinated window, external registrations included |
+| [D02](decisions/D02-routes-stay-v1.md) | HTTP routes stay `/v1/`; software versions are `0.x.y` |
 | [D03](decisions/D03-client-compatibility-by-version.md) | Client compatibility compares package versions; the integer contract goes |
 | [D04](decisions/D04-merge-is-not-release.md) | `main` → previews and staging; production only from a release tag |
 | [D05](decisions/D05-semver-zero.md) | Minor = breaking; first production release is `0.1.0`; staging is `alpha` |

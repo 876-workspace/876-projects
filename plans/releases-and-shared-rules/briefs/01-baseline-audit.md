@@ -9,19 +9,6 @@ Facts the later phases depend on, collected once, with paths and line numbers.
 
 ## Collect
 
-### A. Every dependency on the `/v1/` path prefix
-
-1. Count and list, per package/app, files containing `/v1/` (TS, TSX, JS, MJS, JSON, TOML, YAML, MD, SQL). Separate:
-   route definitions, client calls, tests, docs, config (`netlify.toml`, `vercel.json`, `vercel.ts`, function redirects,
-   cron paths).
-2. **External registrations**: find every URL containing `/v1/` that a third party calls back or that is registered
-   outside the repositories. Search for webhook, callback, redirect, `notify_url`, `return_url`, OAuth configuration,
-   GitHub App configuration, Stripe, Twilio, WorkOS, Resend, cron. For each: provider, path, where it is configured
-   (code, env var name, provider dashboard), and whether changing it needs a dashboard change. List env var **names**
-   only, never values.
-3. Clients outside the repositories: MCP builds (`mcp/`), CLI (`cli/`), the Cloud SDK tarball, anything in
-   `~/.claude*/` or `~/.codex` configs that hard-codes a `/v1/` URL (names of files only).
-
 ### B. Every format-version field
 
 For each of these, say whether code **branches on its value** (format version) or only counts/compares newer
@@ -59,4 +46,4 @@ Netlify config, any workflow under `.github/workflows` that deploys or publishes
 
 ## Done when
 
-The report has sections A–F, each a table with paths and line numbers, and an "Open questions" list.
+The report has sections B–F (A was dropped: routes stay `/v1/`, D02), each a table with paths and line numbers, and an "Open questions" list.

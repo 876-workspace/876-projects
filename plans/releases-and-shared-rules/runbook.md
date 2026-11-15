@@ -18,8 +18,7 @@ Design is in `plan.md`.
 3. **Import.** Upload plan, decisions and briefs to 876 Projects (`eight76 plans import plans/releases-and-shared-rules`
    into PROJ), create one Issue per phase with acceptance criteria, Goal "Versions, releases and shared rules".
 4. **Waits.**
-   - Phases 05, 11 and the deploy steps of 12 wait until the other agent's deploys are finished **and** the user says go.
-   - Phase 05 also waits for the window in plan §9 (Vercel return about 2026-11-29, or a new Netlify credit month).
+   - Phase 11 and the deploy steps of 12 wait until the other agent's deploys are finished **and** the user says go.
 
 ## 2. Workers and models
 
@@ -31,7 +30,6 @@ this table is updated first.
 | Backend implementer | Codex | `gpt-6.1-sol`, high | 03b, 04, 06a, 06b, 06c, 07, 10, 14a, 15 |
 | General implementer | `agy2`, `agy3` (alternate, exhaust first), then `agy` | `gemini-4-argon-high` | 01, 03a, 09, 13, 16, 17 |
 | UI implementer | `agy` | `claude-sonnet-5-5-medium` (Sonnet high if the user's 2026-11-14 UI rule is in force and quota allows) | 08, 14b |
-| Chunk implementer | `agy` | Hydrogen, one chunk each | 05 chunks |
 | Data setup | Claude Code subagent (Agent tool) | `sonnet`, effort low (user's choice) | 02 |
 | Fixer | `agy` `claude-sonnet-5-5-low`, else Claude Code subagent `sonnet` low; Hydrogen chunks: Sonnet high | | every fix pass |
 | Orchestrator | this Claude Code session | Opus 5.5 high | all `guidance/` text, every review, git, migrations, deploy steps of 11 and 12, decisions in 13 |
@@ -48,7 +46,6 @@ Release lane (main host):     03a ─▶ 03b ─▶ 06a ─▶ 06b ─▶ 06c �
 Monorepo lane (main host):    04  (after 01)
 Rules lane (claudebox):       13 ─▶ 14a ─▶ 14b ─▶ 15
 After other agent + go:       11 ─▶ 12 ─▶ 16 ─▶ 17
-Window + go:                  05 (chunks across both hosts, then one deploy window)
 ```
 
 | Pair | Parallel? | Why |
@@ -99,7 +96,6 @@ Subagent (02): Agent tool, `model: sonnet`, `effort: low`, prompt = the brief pa
 | 03a | 03a-v0-names-and-client-version | Argon high | not started | | |
 | 03b | 03b-one-tracking-policy | Codex Sol high | not started | | |
 | 04 | 04-monorepo-v0 | Codex Sol high | not started | | |
-| 05 | 05-v0-http-cut (index) | Hydrogen chunks | waiting for window | | |
 | 06a | 06a-release-schema-and-service | Codex Sol high | not started | | |
 | 06b | 06b-release-api-and-sdk | Codex Sol high | not started | | |
 | 06c | 06c-release-mcp | Codex Sol high | not started | | |
