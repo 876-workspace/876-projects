@@ -208,6 +208,12 @@
       "import": "./dist/accounts.js",
       "default": "./dist/accounts.js"
     },
+    "./plan-catalog": {
+      "projects-source": "./src/plan-catalog.ts",
+      "types": "./dist/plan-catalog.d.ts",
+      "import": "./dist/plan-catalog.js",
+      "default": "./dist/plan-catalog.js"
+    },
     "./usage-ledger": {
       "projects-source": "./src/usage-ledger.ts",
       "types": "./dist/usage-ledger.d.ts",

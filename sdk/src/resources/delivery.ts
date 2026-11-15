@@ -11,6 +11,10 @@ import {
 } from '../notices.js'
 import { request } from '../request.js'
 import {
+  createAccountSubscriptionsResource,
+  createAiPlansResource,
+} from './plan-catalog.js'
+import {
   createDaemonCommandsResource,
   createFleetResource,
   createMachinesResource,
@@ -1858,6 +1862,8 @@ export function createDeliveryResource(
     fleet: createFleetResource(runtime, base),
     machines: createMachinesResource(runtime, base),
     daemonCommands: createDaemonCommandsResource(runtime, base),
+    aiPlans: createAiPlansResource(runtime, base),
+    subscriptions: createAccountSubscriptionsResource(runtime, base),
     accounts: {
       upsert(
         organizationId: string,

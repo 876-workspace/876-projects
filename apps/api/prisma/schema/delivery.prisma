@@ -839,7 +839,8 @@ model Account {
   updatedAt   BigInt  @map("updated_at")
 
   tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  instances AccountInstance[]
+  instances     AccountInstance[]
+  subscriptions Subscription[]
 
   @@unique([tenantId, accountRef])
   @@index([tenantId, providerKey])
@@ -868,6 +869,126 @@ model AccountInstance {
   @@index([tenantId, accountId])
   @@index([tenantId, machineId])
   @@map("projects_account_instances")
+}
+
+/// A provider plan as data with a lifecycle. Renames and new tiers are rows, never code.
+model AiPlan {
+  id                      String  @id
+  tenantId                String  @map("tenant_id")
+  /// Seller of access; the same opaque key an Account carries.
+  providerKey             String  @map("provider_key")
+  /// Maker of the models when it differs from the seller of access.
+  modelDeveloperKey       String? @map("model_developer_key")
+  /// Stable slug, unique per tenant and provider; imports upsert on it.
+  key                     String
+  name                    String
+  /// `consumer`, `coding`, `bundled`, `api`, `credits`, or `organization`.
+  kind                    String
+  /// `draft`, `active`, `renamed`, or `retired`.
+  status                  String  @default("active")
+  /// List prices: [{ amount, currency, period, billing, basis, label }].
+  prices                  Json    @default("[]")
+  /// Quota buckets as data: [{ key, kind, unit, windowMinutes, scope, poolKey, notes }].
+  buckets                 Json    @default("[]")
+  /// Null means unknown.
+  trainsOnInputsByDefault Boolean? @map("trains_on_inputs_by_default")
+  optOutAvailable         Boolean? @map("opt_out_available")
+  zeroRetentionAvailable  Boolean? @map("zero_retention_available")
+  supersedesPlanId        String?  @map("supersedes_plan_id")
+  effectiveFrom           BigInt?  @map("effective_from")
+  effectiveTo             BigInt?  @map("effective_to")
+  sourceUrl               String?  @map("source_url")
+  checkedAt               BigInt?  @map("checked_at")
+  notes                   String?
+  createdAt               BigInt   @map("created_at")
+  updatedAt               BigInt   @map("updated_at")
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  supersedes    AiPlan?        @relation("AiPlanSupersession", fields: [supersedesPlanId], references: [id], onDelete: SetNull)
+  supersededBy  AiPlan[]       @relation("AiPlanSupersession")
+  aliases       AiPlanAlias[]
+  subscriptions Subscription[]
+
+  @@unique([tenantId, providerKey, key])
+  @@index([tenantId, providerKey, status])
+  @@index([supersedesPlanId])
+  @@map("projects_ai_plans")
+}
+
+/// An old or alternative name that still resolves to a plan.
+model AiPlanAlias {
+  id        String @id
+  tenantId  String @map("tenant_id")
+  planId    String @map("plan_id")
+  alias     String
+  /// Lower-cased, whitespace-collapsed alias used for matching.
+  aliasKey  String @map("alias_key")
+  createdAt BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  plan   AiPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, aliasKey])
+  @@index([tenantId, aliasKey])
+  @@map("projects_ai_plan_aliases")
+}
+
+/// What an account actually pays for a plan. Every change appends a history row.
+model Subscription {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  accountId   String  @map("account_id")
+  planId      String  @map("plan_id")
+  priceAmount Decimal @map("price_amount") @db.Decimal(18, 4)
+  currency    String
+  /// `day`, `week`, `month`, or `year`.
+  period      String
+  startedAt   BigInt  @map("started_at")
+  renewsAt    BigInt? @map("renews_at")
+  renew       Boolean @default(true)
+  cancelledAt BigInt? @map("cancelled_at")
+  notes       String?
+  /// Counts changes; the matching history row carries the same number.
+  revision    Int     @default(1)
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  plan    AiPlan                @relation(fields: [planId], references: [id], onDelete: Restrict)
+  history SubscriptionHistory[]
+
+  @@index([tenantId, accountId])
+  @@index([tenantId, planId])
+  @@map("projects_subscriptions")
+}
+
+/// Immutable snapshot of a subscription after one change.
+model SubscriptionHistory {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  subscriptionId String  @map("subscription_id")
+  revision       Int
+  /// `created`, `updated`, or `cancelled`.
+  changeKind     String  @map("change_kind")
+  accountId      String  @map("account_id")
+  planId         String  @map("plan_id")
+  priceAmount    Decimal @map("price_amount") @db.Decimal(18, 4)
+  currency       String
+  period         String
+  startedAt      BigInt  @map("started_at")
+  renewsAt       BigInt? @map("renews_at")
+  renew          Boolean
+  cancelledAt    BigInt? @map("cancelled_at")
+  notes          String?
+  changedAt      BigInt  @map("changed_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, revision])
+  @@index([tenantId, subscriptionId])
+  @@map("projects_subscription_history")
 }
 
 /// A subscription limit reading shared by every machine using an account.

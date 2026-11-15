@@ -8,6 +8,7 @@ import {
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './delivery.controller.js'
 import * as accounts from './delivery.accounts-controller.js'
+import * as planCatalog from './delivery.plan-catalog-controller.js'
 import * as machines from './delivery.machine-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 import { createOperationLocksRouter } from './delivery.locks-routes.js'
@@ -60,6 +61,38 @@ export function createDeliveryRouter(): Router {
     '/delivery/account-instances',
     machineOperator,
     accounts.upsertAccountInstance
+  )
+  router.post('/delivery/ai-plans', machineOperator, planCatalog.upsertAiPlan)
+  router.post(
+    '/delivery/ai-plans/import',
+    machineOperator,
+    planCatalog.importAiPlans
+  )
+  router.get('/delivery/ai-plans', machineOperator, planCatalog.listAiPlans)
+  router.get(
+    '/delivery/ai-plans/:planId',
+    machineOperator,
+    planCatalog.retrieveAiPlan
+  )
+  router.post(
+    '/delivery/subscriptions',
+    machineOperator,
+    planCatalog.createSubscription
+  )
+  router.get(
+    '/delivery/subscriptions',
+    machineOperator,
+    planCatalog.listSubscriptions
+  )
+  router.get(
+    '/delivery/subscriptions/:subscriptionId',
+    machineOperator,
+    planCatalog.retrieveSubscription
+  )
+  router.patch(
+    '/delivery/subscriptions/:subscriptionId',
+    machineOperator,
+    planCatalog.updateSubscription
   )
   router.use(createOperationLocksRouter())
   router.post(

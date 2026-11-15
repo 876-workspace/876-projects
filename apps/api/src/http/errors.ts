@@ -1664,6 +1664,18 @@ export const PROJECTS_ERRORS = {
     message: 'Account not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/ai-plan-not-found': {
+    message: 'Plan not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/subscription-not-found': {
+    message: 'Subscription not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/subscription-conflict': {
+    message: 'This subscription changed while it was being edited. Retry.',
+    httpStatus: 409 as HttpStatusCode,
+  },
 } as const satisfies Record<
   string,
   { message: string; httpStatus: HttpStatusCode }

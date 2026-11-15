@@ -75,6 +75,7 @@
     "./notices",
     "./delegation-policy",
     "./accounts",
+    "./plan-catalog",
     "./route-health",
     "./usage-ledger"
   ],
