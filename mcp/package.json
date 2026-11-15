@@ -1,6 +1,6 @@
 {
   "name": "@876/projects-mcp",
-  "version": "0.2.0",
+  "version": "0.0.0",
   "description": "876 Projects MCP server for Claude Code, Codex, and Muse Code.",
   "private": false,
   "publishConfig": {

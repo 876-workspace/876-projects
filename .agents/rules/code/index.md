@@ -18,3 +18,4 @@ Paths below are relative to this index. A companion reference is not a preload l
 | deciding whether authorized work is complete                                   | [execution-autonomy.md](../execution-autonomy.md) |
 | adding or changing a version, manifest format, API prefix, or anything named *Version | [versions.md](../versions.md)                     |
 | changing timer, timesheet, approval, or time-to-invoice integrations           | [time-tracking.md](../time-tracking.md)           |
+| finishing a change to a package, app or service, or preparing, publishing or deploying a release | [releases.md](../releases.md)         |
