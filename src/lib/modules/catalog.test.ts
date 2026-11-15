@@ -67,6 +67,8 @@ describe('Projects surface catalog', () => {
       'members',
       'teams',
       'delivery',
+      'releases',
+      'deployments',
       'docs',
       'settings',
     ])

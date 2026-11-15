@@ -1160,6 +1160,16 @@
                       }
                     ]
                   },
+                  "introducedInReleaseId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "priority": {
                     "type": "string",
                     "enum": [
@@ -1512,6 +1522,16 @@
                     ]
                   },
                   "releaseId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "introducedInReleaseId": {
                     "anyOf": [
                       {
                         "type": "string"
@@ -2310,7 +2330,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 120,
-                      "pattern": "^[a-z0-9*][a-z0-9.*:-]*$"
+                      "pattern": "^[a-z0-9*][a-z0-9._*:-]*$"
                     }
                   },
                   "secret": {
@@ -2410,7 +2430,7 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 120,
-                      "pattern": "^[a-z0-9*][a-z0-9.*:-]*$"
+                      "pattern": "^[a-z0-9*][a-z0-9._*:-]*$"
                     }
                   },
                   "secret": {

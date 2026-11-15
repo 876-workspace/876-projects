@@ -58,6 +58,18 @@ export const PROJECTS_SURFACES: readonly ProjectsSurface[] = [
     available: true,
   },
   {
+    key: 'releases',
+    label: 'Releases',
+    description: 'Release units, versions, change entries and release notes.',
+    available: true,
+  },
+  {
+    key: 'deployments',
+    label: 'Deployments',
+    description: 'Where each release is deployed, per environment.',
+    available: true,
+  },
+  {
     key: 'docs',
     label: 'Docs',
     description:
