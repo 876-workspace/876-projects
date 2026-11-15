@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { operationLockSchema, type OperationLock } from './types/operation-locks.js'
+import {
+  operationLockSchema,
+  type OperationLock,
+} from './types/operation-locks.js'
 import { accountKindSchema, accountStatusSchema } from './accounts.js'
 import { agentRouteHealthSchema } from './route-health.js'
 import { usageLimitReadingSchema } from './usage-ledger.js'
@@ -51,6 +54,58 @@ export const machineHeavySnapshotSchema = z
     memAvailableMb: z.number().finite().nonnegative(),
     availableMemoryBytes: bytes,
     memoryPressure: z.number().min(0).max(100).nullable(),
+  })
+  .strict()
+
+/**
+ * What `eight76 heavy stats` knows about one machine, trimmed for the fleet:
+ * per-key p90 cost and duration, keys that cannot fit, and daily wait and
+ * exit-75 counts.
+ */
+export const machineHeavyStatsSchema = z
+  .object({
+    sinceDays: z.number().int().min(1).max(365),
+    computedAt: z.number().int().nonnegative(),
+    keys: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(200),
+            p90PeakMb: z.number().finite().nonnegative(),
+            p90DurationMs: z.number().finite().nonnegative(),
+            samples: z.number().int().nonnegative(),
+            machineMb: z.number().finite().nonnegative(),
+          })
+          .strict()
+      )
+      .max(100),
+    cannotFit: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(200),
+            reason: z.string().min(1).max(500),
+          })
+          .strict()
+      )
+      .max(100),
+    daily: z
+      .array(
+        z
+          .object({
+            date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+            waitMinutes: z.number().finite().nonnegative(),
+            exit75Count: z.number().int().nonnegative(),
+          })
+          .strict()
+      )
+      .max(90),
+    totals: z
+      .object({
+        waitMinutes: z.number().finite().nonnegative(),
+        exit75Count: z.number().int().nonnegative(),
+      })
+      .strict(),
   })
   .strict()
 
@@ -314,6 +369,8 @@ export const machineHeartbeatSchema = z
     processes: z.array(observedProcessSchema).max(500).optional(),
     /** Observed processes the safe-to-stop rule allows stopping, sent when the set changes. */
     stopCandidates: z.array(stopCandidateSchema).max(200).optional(),
+    /** Heavy-work statistics, sent when they change and at most every ten minutes. */
+    heavyStats: machineHeavyStatsSchema.optional(),
     t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
     t3Version: z.string().min(1).max(100).nullable().optional(),
     t3LinkedEnvironments: z
@@ -378,6 +435,7 @@ export const machineSchema = z.object({
   agents: z.array(fleetAgentSchema),
   locks: z.array(operationLockSchema).optional(),
   stopCandidates: z.array(stopCandidateSchema),
+  heavyStats: machineHeavyStatsSchema.nullable().optional(),
   /** The latest cleanup pass; the full report only with a machine selected. */
   cleanup: z
     .object({
@@ -430,6 +488,7 @@ export type MachineHeavyEntryClass = z.infer<
 >
 export type MachineHeavyEntry = z.infer<typeof machineHeavyEntrySchema>
 export type MachineHeavyWaiter = z.infer<typeof machineHeavyWaiterSchema>
+export type MachineHeavyStats = z.infer<typeof machineHeavyStatsSchema>
 export type MachineHeavySnapshot = z.infer<typeof machineHeavySnapshotSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
 export type ObservedProcess = z.infer<typeof observedProcessSchema>

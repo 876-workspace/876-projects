@@ -220,6 +220,7 @@ export function toPresenceExecution(
     issueId: mine?.issueId ?? null,
     assignment: session.assignment,
     runtime: session.runtime,
+    runtimeSummary: session.runtimeSummary,
     reasoning: effort ? formatReasoningEffortLabel(effort) : null,
     currentTask:
       session.currentTask ??

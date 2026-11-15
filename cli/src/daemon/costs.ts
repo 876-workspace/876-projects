@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { HeavyClass } from '@876/projects/agent-daemon'
+import type { MachineHeavyStats } from '@876/projects'
 
 export const DEFAULT_COST_MB: Record<HeavyClass, number> = {
   check: 2560,
@@ -343,6 +344,37 @@ export class Costs {
           totals.psiTotalSamples > 0
             ? totals.psiHighSamples / totals.psiTotalSamples
             : 0,
+      },
+    }
+  }
+
+  /** The statistics the fleet shows for this machine: the `heavy stats` data, bounded. */
+  machineStats(sinceDays: number, reserveMb: number): MachineHeavyStats {
+    const stats = this.stats(sinceDays)
+    return {
+      sinceDays: stats.sinceDays,
+      computedAt: Math.floor(this.now() / 1000),
+      keys: stats.keys
+        .filter((entry) => !entry.candidateSignature)
+        .slice(0, 100)
+        .map((entry) => ({
+          key: entry.key,
+          p90PeakMb: entry.requiredMb,
+          p90DurationMs: entry.requiredDurationMs,
+          samples: Math.max(entry.peaksMb.length, entry.durationsMs.length),
+          machineMb: entry.machineMb,
+        })),
+      cannotFit: this.limits(reserveMb)
+        .slice(0, 100)
+        .map((entry) => ({ key: entry.key, reason: entry.reason })),
+      daily: stats.daily.map((day) => ({
+        date: day.date,
+        waitMinutes: day.waitMinutes,
+        exit75Count: day.exit75Count,
+      })),
+      totals: {
+        waitMinutes: stats.totals.waitMinutes,
+        exit75Count: stats.totals.exit75Count,
       },
     }
   }

@@ -94,6 +94,18 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         },
       },
       {
+        key: 'fleet',
+        title: 'Fleet',
+        href: '/fleet',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: {
+          module: 'delivery',
+          permission: 'delivery.view',
+          feature: 'projects-agents',
+        },
+      },
+      {
         key: 'delivery',
         title: 'Runs',
         href: '/runs',

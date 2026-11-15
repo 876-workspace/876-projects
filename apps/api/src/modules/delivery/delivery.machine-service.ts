@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
   cleanupReportSchema,
   machineFactsSchema,
+  machineHeavyStatsSchema,
   machineInventoriesSchema,
   machineSnapshotSchema,
   t3LinkedEnvironmentSchema,
@@ -197,6 +198,7 @@ export function serializeMachine(
     stopCandidates:
       z.array(stopCandidateSchema).safeParse(row.stopCandidates ?? []).data ??
       [],
+    heavyStats: machineHeavyStatsSchema.safeParse(row.heavyStats).data ?? null,
     cleanup: report && {
       trigger: report.trigger,
       finishedAt: report.finishedAt,
@@ -205,10 +207,10 @@ export function serializeMachine(
       diskUsedPercent: report.disk?.usedPercent ?? null,
       diskAlert: report.disk?.alert ?? false,
     },
+    facts: machineFactsSchema.safeParse(row.facts).data ?? null,
     ...(detail
       ? {
           cleanupReport: report,
-          facts: machineFactsSchema.safeParse(row.facts).data ?? null,
           inventories:
             machineInventoriesSchema.safeParse(row.inventories).data ?? null,
         }

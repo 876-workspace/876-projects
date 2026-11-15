@@ -91,6 +91,22 @@ const report = {
     alert: false,
   },
 }
+const heavyStats = {
+  sinceDays: 7,
+  computedAt: 1000,
+  keys: [
+    {
+      key: 'vitest:cli',
+      p90PeakMb: 1536,
+      p90DurationMs: 90_000,
+      samples: 12,
+      machineMb: 3814,
+    },
+  ],
+  cannotFit: [{ key: 'next-build', reason: 'next-build needs 3.0 GB' }],
+  daily: [{ date: '2026-11-14', waitMinutes: 4.5, exit75Count: 2 }],
+  totals: { waitMinutes: 4.5, exit75Count: 2 },
+}
 const row = {
   id: 'machine',
   tenantId: 'tenant',
@@ -105,6 +121,7 @@ const row = {
   observedProcesses: null,
   stopCandidates: [candidate],
   cleanupReport: report,
+  heavyStats,
   draining: false,
   createdAt: 1n,
   updatedAt: 1n,
@@ -174,6 +191,7 @@ describe('delivery.fleet stop candidates and cleanup', () => {
     expect(fleet.body.data.protectedRules).toEqual([...PROTECTED_PROCESS_RULES])
     expect(fleet.body.data.machines[0]).toMatchObject({
       stopCandidates: [candidate],
+      heavyStats,
       cleanup: {
         trigger: 'run',
         finishedAt: 1010,
@@ -202,6 +220,32 @@ describe('delivery.fleet stop candidates and cleanup', () => {
       { stopCandidates: [candidate] },
       expect.any(BigInt)
     )
+  })
+
+  it('stores the heavy-work statistics the heartbeat sends and reads bad stored data as none', async () => {
+    const result = await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ heavyStats })
+    expect(result.status).toBe(200)
+    expect(repository.recordMachineHeartbeat).toHaveBeenCalledWith(
+      'tenant',
+      'machine',
+      { heavyStats },
+      expect.any(BigInt)
+    )
+    const rejected = await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ heavyStats: { ...heavyStats, sinceDays: 0 } })
+    expect(rejected.status).toBe(400)
+    repository.listMachines.mockResolvedValue([
+      { ...row, heavyStats: { bad: true } },
+    ])
+    const fleet = await request(app())
+      .get(`${base}/fleet`)
+      .set('x-876-service-token', 'platform')
+    expect(fleet.body.data.machines[0].heavyStats).toBeNull()
   })
 
   it('queues a stop with its requester and delivers it with the next heartbeat', async () => {

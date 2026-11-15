@@ -6,6 +6,7 @@ import {
   machineFactsSchema,
   machineHeartbeatResponseSchema,
   machineHeartbeatSchema,
+  machineHeavyStatsSchema,
   machineSchema,
   machineSnapshotSchema,
   machinesSummary,
@@ -266,7 +267,6 @@ describe('machine heavy summaries and formatting lines', () => {
   })
 })
 
-
 const baseFacts = {
   os: 'linux',
   arch: 'x64',
@@ -377,5 +377,60 @@ describe('machine T3 schemas and formatting', () => {
     ).toBe(
       '  codex · work · gpt-5 · run run_1 · running · reported · 1m · pid 9001 · t3-thread · thread:thr_123'
     )
+  })
+})
+
+describe('machine heavy stats', () => {
+  const stats = {
+    sinceDays: 7,
+    computedAt: 1700,
+    keys: [
+      {
+        key: 'vitest:cli',
+        p90PeakMb: 1536,
+        p90DurationMs: 90_000,
+        samples: 12,
+        machineMb: 3814,
+      },
+    ],
+    cannotFit: [
+      {
+        key: 'next-build',
+        reason: 'next-build needs 3.0 GB; this machine has 3.7 GB',
+      },
+    ],
+    daily: [{ date: '2026-11-14', waitMinutes: 4.5, exit75Count: 2 }],
+    totals: { waitMinutes: 4.5, exit75Count: 2 },
+  }
+
+  it('is accepted on heartbeats and machines and optional on both', () => {
+    expect(
+      machineHeartbeatSchema.parse({ heavyStats: stats }).heavyStats
+    ).toEqual(stats)
+    expect(machineHeartbeatSchema.parse({}).heavyStats).toBeUndefined()
+    expect(
+      machineSchema.parse(buildMachine({ heavyStats: stats })).heavyStats
+    ).toEqual(stats)
+    expect(
+      machineSchema.parse(buildMachine({ heavyStats: null })).heavyStats
+    ).toBeNull()
+  })
+
+  it('rejects unknown fields, bad dates and negative counts', () => {
+    expect(
+      machineHeavyStatsSchema.safeParse({ ...stats, extra: 1 }).success
+    ).toBe(false)
+    expect(
+      machineHeavyStatsSchema.safeParse({
+        ...stats,
+        daily: [{ date: 'yesterday', waitMinutes: 1, exit75Count: 0 }],
+      }).success
+    ).toBe(false)
+    expect(
+      machineHeavyStatsSchema.safeParse({
+        ...stats,
+        totals: { waitMinutes: 1, exit75Count: -1 },
+      }).success
+    ).toBe(false)
   })
 })
