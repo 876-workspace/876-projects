@@ -10,23 +10,30 @@ import {
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 
-const { repository, shared, delivery, routeHealth } = vi.hoisted(() => ({
-  repository: {
-    listMachines: vi.fn(),
-    findMachineCredential: vi.fn(),
-    recordMachineHeartbeat: vi.fn(),
-    listActiveBindings: vi.fn(),
-    listExecutionsByIds: vi.fn(),
-    takePendingCommands: vi.fn(),
-    createMachineCommand: vi.fn(),
-    recordCleanupReport: vi.fn(),
-    listRunMachineIds: vi.fn(),
-  },
-  shared: { resolveEnabledTenant: vi.fn() },
-  delivery: { listRepositories: vi.fn(), retrieveRun: vi.fn() },
-  routeHealth: { listRouteHealth: vi.fn() },
-}))
+const { repository, accountsRepo, locksRepo, shared, delivery, routeHealth } =
+  vi.hoisted(() => ({
+    repository: {
+      listMachines: vi.fn(),
+      listLimitSnapshots: vi.fn(),
+      listAcceptedT3Bindings: vi.fn(),
+      findMachineCredential: vi.fn(),
+      recordMachineHeartbeat: vi.fn(),
+      listActiveBindings: vi.fn(),
+      listExecutionsByIds: vi.fn(),
+      takePendingCommands: vi.fn(),
+      createMachineCommand: vi.fn(),
+      recordCleanupReport: vi.fn(),
+      listRunMachineIds: vi.fn(),
+    },
+    accountsRepo: { listAccounts: vi.fn() },
+    locksRepo: { list: vi.fn() },
+    shared: { resolveEnabledTenant: vi.fn() },
+    delivery: { listRepositories: vi.fn(), retrieveRun: vi.fn() },
+    routeHealth: { listRouteHealth: vi.fn() },
+  }))
 vi.mock('../delivery.machine-repository.js', () => repository)
+vi.mock('../delivery.accounts-repository.js', () => accountsRepo)
+vi.mock('../delivery.locks-repository.js', () => locksRepo)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.repository.js', () => delivery)
 vi.mock('../delivery.route-health-service.js', () => routeHealth)
@@ -140,7 +147,11 @@ beforeEach(() => {
   repository.listMachines.mockResolvedValue([row])
   repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
+  repository.listLimitSnapshots.mockResolvedValue([])
+  repository.listAcceptedT3Bindings.mockResolvedValue([])
   repository.listActiveBindings.mockResolvedValue([])
+  accountsRepo.listAccounts.mockResolvedValue([])
+  locksRepo.list.mockResolvedValue([])
   repository.listExecutionsByIds.mockResolvedValue([])
   repository.takePendingCommands.mockResolvedValue([])
   repository.createMachineCommand.mockImplementation(async (data) => ({

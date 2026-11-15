@@ -687,6 +687,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(hb.data).toEqual({
       draining: false,
       repositories: [],
+      commands: [],
       acceptedT3Executions: [
         {
           executionId: 'exe_accept',

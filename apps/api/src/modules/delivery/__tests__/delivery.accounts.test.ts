@@ -134,6 +134,8 @@ const instKey = (k: {
   configLocation: string
 }) => `${k.tenantId}\0${k.machineId}\0${k.harnessKey}\0${k.configLocation}`
 
+vi.mock('../delivery.locks-repository.js', () => ({ list: vi.fn(async () => []) }))
+
 vi.mock('../../../db/index.js', () => ({
   prisma: {
     tenant: {
