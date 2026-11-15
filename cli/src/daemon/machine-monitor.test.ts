@@ -6,7 +6,7 @@ import type { DaemonApi } from './api.js'
 import { Engine } from './engine.js'
 import { emptyState } from './state.js'
 
-const { facts, sample, collect } = vi.hoisted(() => ({
+const { facts, sample, collect, sampleSpy } = vi.hoisted(() => ({
   facts: {
     os: 'linux',
     arch: 'x64',
@@ -35,6 +35,7 @@ const { facts, sample, collect } = vi.hoisted(() => ({
     queuedCount: 0,
   },
   collect: vi.fn(),
+  sampleSpy: vi.fn(),
 }))
 vi.mock('./machine.js', () => ({
   machineConfig: async () => ({
@@ -44,7 +45,7 @@ vi.mock('./machine.js', () => ({
   }),
   machineFacts: async () => facts,
   MachineSampler: class {
-    sample = async () => sample
+    sample = (...args: unknown[]) => sampleSpy(...args)
     shouldPublish = vi.fn().mockReturnValue(true)
     publishedSnapshot = vi.fn()
   },
@@ -58,6 +59,7 @@ const dirs: string[] = []
 beforeEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
+  sampleSpy.mockResolvedValue(sample)
   collect.mockResolvedValue({
     refreshedAt: 1000,
     tools: [],
@@ -159,5 +161,50 @@ describe('machine monitor heartbeat integration', () => {
     expect(append).not.toHaveBeenCalled()
     await engine.admitQueued()
     expect(engine.processes()).toEqual([])
+  })
+  it('forwards optional heavy-state provider output to sampler and fails open on error', async () => {
+    const dir = await home()
+    const heavyState = {
+      entries: [
+        {
+          key: 'tsc:apps-api',
+          class: 'check' as const,
+          provenance: 'guarded' as const,
+          who: 'orchestrator (exe_1 / run_1)',
+          startedAt: 950,
+          rssMb: 2048,
+          peakMb: 2048,
+          pidStart: '41822:98765',
+        },
+      ],
+      waiters: [],
+      memAvailableMb: 2048,
+      availableMemoryBytes: 2048 * 1024 * 1024,
+      memoryPressure: 4,
+    }
+    const heavyProvider = vi
+      .fn()
+      .mockResolvedValueOnce(heavyState)
+      .mockRejectedValueOnce(new Error('proc scan error'))
+    const api = {
+      enrollMachine: vi.fn(async (_input, credential) => ({
+        machineId: 'machine',
+        credential,
+      })),
+      machineHeartbeat: vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] }),
+    } as unknown as DaemonApi
+    const monitor = new MachineMonitor(
+      dir,
+      'machine',
+      () => api,
+      undefined,
+      heavyProvider
+    )
+    await monitor.tick(['exec_1'], 1, true)
+    expect(sampleSpy).toHaveBeenCalledWith(['exec_1'], 1, heavyState)
+    await monitor.tick([], 0, true)
+    expect(sampleSpy).toHaveBeenLastCalledWith([], 0, null)
   })
 })

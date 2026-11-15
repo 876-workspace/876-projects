@@ -24,9 +24,18 @@ import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import type {
   MachineFacts,
+  MachineHeavySnapshot,
   MachineInventories,
   MachineSnapshot,
 } from '@876/projects'
+
+export type MachineHeavyState = {
+  entries: MachineHeavySnapshot['entries']
+  waiters: MachineHeavySnapshot['waiters']
+  memAvailableMb?: number
+  availableMemoryBytes?: number
+  memoryPressure?: number | null
+}
 
 const exec = promisify(execFile)
 const VERSION_REFRESH_MS = 6 * 3_600_000
@@ -179,6 +188,29 @@ export function cpuUtilization(before: Cpu[], after: Cpu[]): number | null {
   return total > 0 ? Math.max(0, Math.min(1, 1 - idle / total)) : null
 }
 
+function heavySignature(heavy: MachineSnapshot['heavy']): string | null {
+  if (!heavy) return null
+  return JSON.stringify({
+    entries: heavy.entries.map((entry) => [
+      entry.key,
+      entry.class,
+      entry.provenance,
+      entry.who,
+      entry.startedAt,
+      entry.pidStart,
+      Math.round(entry.rssMb),
+      Math.round(entry.peakMb),
+    ]),
+    waiters: heavy.waiters.map((waiter) => [
+      waiter.key,
+      waiter.class,
+      waiter.position,
+      waiter.who,
+      waiter.behindKey ?? null,
+    ]),
+  })
+}
+
 export function meaningfulChange(
   before: MachineSnapshot | null,
   after: MachineSnapshot
@@ -198,6 +230,7 @@ export function meaningfulChange(
     (before.memoryPressure ?? 0) >= 10 !== (after.memoryPressure ?? 0) >= 10 ||
     before.queuedCount !== after.queuedCount ||
     before.processIds.join('\n') !== after.processIds.join('\n') ||
+    heavySignature(before.heavy) !== heavySignature(after.heavy) ||
     (after.diskTotalBytes !== null &&
       Math.abs((after.diskFreeBytes ?? 0) - (before.diskFreeBytes ?? 0)) >=
         after.diskTotalBytes * 0.1)
@@ -217,7 +250,11 @@ export class MachineSampler {
     private readonly now = Date.now
   ) {}
 
-  async sample(processIds: string[] = [], queuedCount = 0) {
+  async sample(
+    processIds: string[] = [],
+    queuedCount = 0,
+    heavyState: MachineHeavyState | null = null
+  ) {
     const currentCpu = cpus().map((cpu) => cpu.times)
     const [memory, cpuPsi, memoryPsi, volume] = await Promise.all([
       readProc('/proc/meminfo'),
@@ -225,20 +262,40 @@ export class MachineSampler {
       readProc('/proc/pressure/memory'),
       disk(this.homeDir),
     ])
+    const availableMemoryBytes =
+      meminfoValue(memory, 'MemAvailable') ?? freemem()
+    const memoryPressure = pressure(memoryPsi)
+    const heavyAvailableBytes =
+      heavyState?.availableMemoryBytes ??
+      (heavyState?.memAvailableMb !== undefined
+        ? Math.round(heavyState.memAvailableMb * 1024 * 1024)
+        : availableMemoryBytes)
     const snapshot: MachineSnapshot = {
       sampledAt: Math.floor(this.now() / 1000),
       cpuUtilization: cpuUtilization(this.previousCpu, currentCpu),
       freeMemoryBytes: freemem(),
-      availableMemoryBytes: meminfoValue(memory, 'MemAvailable') ?? freemem(),
+      availableMemoryBytes,
       totalMemoryBytes: totalmem(),
       loadAverage: loadavg(),
       swapTotalBytes: meminfoValue(memory, 'SwapTotal'),
       swapFreeBytes: meminfoValue(memory, 'SwapFree'),
       cpuPressure: pressure(cpuPsi),
-      memoryPressure: pressure(memoryPsi),
+      memoryPressure,
       ...volume,
       processIds: [...processIds].sort(),
       queuedCount,
+      heavy: {
+        entries: heavyState?.entries ?? [],
+        waiters: heavyState?.waiters ?? [],
+        memAvailableMb:
+          heavyState?.memAvailableMb ??
+          Math.floor(heavyAvailableBytes / 1024 / 1024),
+        availableMemoryBytes: heavyAvailableBytes,
+        memoryPressure:
+          heavyState?.memoryPressure !== undefined
+            ? heavyState.memoryPressure
+            : memoryPressure,
+      },
     }
     this.previousCpu = currentCpu
     this.history.push(snapshot)

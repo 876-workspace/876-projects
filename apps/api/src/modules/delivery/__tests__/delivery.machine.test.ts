@@ -372,4 +372,95 @@ describe('delivery.machine enrollment and fleet routes', () => {
       executionId: null,
     })
   })
+
+  it('accepts heavy snapshot state on heartbeat, rejects malformed heavy fields, and returns heavy in GET /delivery/fleet', async () => {
+    const heavySnapshot = {
+      sampledAt: 1100,
+      cpuUtilization: 0.4,
+      freeMemoryBytes: 1_500_000_000,
+      availableMemoryBytes: 2_500_000_000,
+      totalMemoryBytes: 8_000_000_000,
+      loadAverage: [1.1, 0.8, 0.5],
+      swapTotalBytes: 0,
+      swapFreeBytes: 0,
+      cpuPressure: 2,
+      memoryPressure: 6.5,
+      diskTotalBytes: 100_000_000_000,
+      diskFreeBytes: 60_000_000_000,
+      processIds: ['exe_1'],
+      queuedCount: 1,
+      heavy: {
+        entries: [
+          {
+            key: 'tsc:apps-api',
+            class: 'check',
+            provenance: 'guarded',
+            who: 'orchestrator in 876-projects (exe_1 / run_1)',
+            startedAt: 920,
+            rssMb: 2969.6,
+            peakMb: 3174.4,
+            pidStart: '41822:987654',
+          },
+        ],
+        waiters: [
+          {
+            key: 'vitest:cli',
+            class: 'test',
+            position: 1,
+            who: 'worker (exe_2 / run_1)',
+            waitedMs: 12000,
+            behindKey: 'tsc:apps-api',
+          },
+        ],
+        memAvailableMb: 2384,
+        availableMemoryBytes: 2_500_000_000,
+        memoryPressure: 6.5,
+      },
+    }
+    const heartbeatResponse = await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ sampledAt: 1100, snapshot: heavySnapshot })
+    expect(heartbeatResponse.status).toBe(200)
+    expect(repository.recordMachineHeartbeat).toHaveBeenCalledWith(
+      'tenant',
+      'machine',
+      expect.objectContaining({ snapshot: heavySnapshot }),
+      expect.any(BigInt)
+    )
+
+    repository.recordMachineHeartbeat.mockClear()
+    const invalidHeartbeat = await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({
+        sampledAt: 1100,
+        snapshot: {
+          ...heavySnapshot,
+          heavy: { ...heavySnapshot.heavy, extraField: 'nope' },
+        },
+      })
+    expect(invalidHeartbeat.status).toBe(400)
+    expect(repository.recordMachineHeartbeat).not.toHaveBeenCalled()
+
+    const snapshotWithoutHeavy = {
+      ...heavySnapshot,
+      heavy: undefined,
+    }
+    delete snapshotWithoutHeavy.heavy
+    repository.listMachines.mockResolvedValue([
+      { ...row, snapshot: heavySnapshot },
+      { ...row, id: 'machine_2', label: 'foxy-boxy', snapshot: snapshotWithoutHeavy },
+    ])
+    const fleetResponse = await request(app())
+      .get(`${base}/fleet`)
+      .set('x-876-service-token', 'platform')
+    expect(fleetResponse.status).toBe(200)
+    expect(fleetResponse.body.data.machines[0].snapshot.heavy).toEqual(
+      heavySnapshot.heavy
+    )
+    expect(fleetResponse.body.data.machines[1].snapshot).toEqual(
+      snapshotWithoutHeavy
+    )
+  })
 })

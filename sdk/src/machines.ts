@@ -3,6 +3,54 @@ import { agentRouteHealthSchema } from './route-health.js'
 import { limitProvenanceSchema, limitStateSchema } from './usage-ledger.js'
 
 const bytes = z.number().finite().nonnegative()
+export const MACHINE_HEAVY_CLASSES = [
+  'check',
+  'test',
+  'build',
+  'install',
+  'deploy',
+  'migrate',
+] as const
+export const machineHeavyClassSchema = z.enum(MACHINE_HEAVY_CLASSES)
+export const machineHeavyEntryClassSchema = z.enum([
+  ...MACHINE_HEAVY_CLASSES,
+  'observed',
+])
+
+export const machineHeavyEntrySchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    class: machineHeavyEntryClassSchema,
+    provenance: z.enum(['queued', 'guarded', 'observed']),
+    who: z.string().min(1).max(300),
+    startedAt: z.number().int().nonnegative(),
+    rssMb: z.number().finite().nonnegative(),
+    peakMb: z.number().finite().nonnegative(),
+    pidStart: z.string().min(1).max(80),
+  })
+  .strict()
+
+export const machineHeavyWaiterSchema = z
+  .object({
+    key: z.string().min(1).max(200),
+    class: machineHeavyClassSchema,
+    position: z.number().int().positive(),
+    who: z.string().min(1).max(300),
+    waitedMs: z.number().finite().nonnegative().optional(),
+    behindKey: z.string().min(1).max(200).optional(),
+  })
+  .strict()
+
+export const machineHeavySnapshotSchema = z
+  .object({
+    entries: z.array(machineHeavyEntrySchema).max(200),
+    waiters: z.array(machineHeavyWaiterSchema).max(200),
+    memAvailableMb: z.number().finite().nonnegative(),
+    availableMemoryBytes: bytes,
+    memoryPressure: z.number().min(0).max(100).nullable(),
+  })
+  .strict()
+
 export const machineFactsSchema = z
   .object({
     os: z.string().min(1).max(100),
@@ -33,6 +81,7 @@ export const machineSnapshotSchema = z
     diskFreeBytes: bytes.nullable(),
     processIds: z.array(z.string().max(200)).max(1000),
     queuedCount: z.number().int().nonnegative(),
+    heavy: machineHeavySnapshotSchema.optional(),
   })
   .strict()
 
@@ -189,6 +238,13 @@ export const machineEnrollmentSchema = z.object({
   credential: z.string(),
 })
 export type MachineFacts = z.infer<typeof machineFactsSchema>
+export type MachineHeavyClass = z.infer<typeof machineHeavyClassSchema>
+export type MachineHeavyEntryClass = z.infer<
+  typeof machineHeavyEntryClassSchema
+>
+export type MachineHeavyEntry = z.infer<typeof machineHeavyEntrySchema>
+export type MachineHeavyWaiter = z.infer<typeof machineHeavyWaiterSchema>
+export type MachineHeavySnapshot = z.infer<typeof machineHeavySnapshotSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
 export type ObservedProcess = z.infer<typeof observedProcessSchema>
 export type FleetAccount = z.infer<typeof fleetAccountSchema>
@@ -212,7 +268,12 @@ export function machineSummary(machine: Machine): string {
           10
         ? 'high'
         : 'low'
-  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : `pressure ${pressure}`}${!machine.online && machine.draining ? ', draining' : ''}`
+  const heavy = snapshot?.heavy
+  const heavyText =
+    heavy && (heavy.entries.length > 0 || heavy.waiters.length > 0)
+      ? `, heavy ${heavy.entries.length} running${heavy.waiters.length ? `, ${heavy.waiters.length} waiting` : ''}`
+      : ''
+  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : `pressure ${pressure}`}${!machine.online && machine.draining ? ', draining' : ''}${heavyText}`
 }
 
 export function machinesSummary(fleet: FleetStatus): string {
@@ -225,6 +286,9 @@ const age = (seconds: number) =>
     : seconds < 86400
       ? `${Math.round(seconds / 3600)}h`
       : `${Math.round(seconds / 86400)}d`
+
+const heavyAge = (seconds: number) =>
+  seconds < 60 ? `${Math.max(0, Math.round(seconds))}s` : age(seconds)
 
 /** One line per agent: harness, account, model, Run, state, provenance and age. */
 export function agentLine(agent: FleetAgent, nowSeconds: number): string {
@@ -240,4 +304,22 @@ export function agentLine(agent: FleetAgent, nowSeconds: number): string {
       : age(nowSeconds - agent.startedAt),
   ]
   return `  ${parts.join(' · ')}${agent.protected ? ' · protected' : ''}${agent.pid === null ? '' : ` · pid ${agent.pid}`}`
+}
+
+/** One line per active heavy workload entry on a machine. */
+export function heavyEntryLine(
+  entry: MachineHeavyEntry,
+  nowSeconds: number
+): string {
+  return `  heavy running ${entry.key} · ${entry.class} · ${entry.provenance} · ${entry.who} · ${(entry.rssMb / 1024).toFixed(1)} GB (peak ${(entry.peakMb / 1024).toFixed(1)} GB) · ${heavyAge(nowSeconds - entry.startedAt)} · pid ${entry.pidStart}`
+}
+
+/** One line per heavy waiter queued on a machine. */
+export function heavyWaiterLine(waiter: MachineHeavyWaiter): string {
+  const behind = waiter.behindKey ? ` · behind ${waiter.behindKey}` : ''
+  const waited =
+    waiter.waitedMs !== undefined
+      ? ` · waited ${Math.round(waiter.waitedMs / 1000)}s`
+      : ''
+  return `  heavy waiting #${waiter.position} ${waiter.key} · ${waiter.class} · ${waiter.who}${behind}${waited}`
 }

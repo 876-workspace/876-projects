@@ -127,7 +127,26 @@ export type EventsNextParams = {
   any?: boolean
 }
 
-export type HeavyClass = 'check' | 'test' | 'build' | 'deploy' | 'migrate'
+export type HeavyClass =
+  | 'check'
+  | 'test'
+  | 'build'
+  | 'install'
+  | 'deploy'
+  | 'migrate'
+export type HeavyProvenance = 'queued' | 'guarded' | 'observed'
+export type HeavyHolder = {
+  pid: number
+  startTime: string
+  key: string
+  jobClass?: HeavyClass
+  provenance: HeavyProvenance
+  command: string
+  rssMb: number
+  peakMb: number
+  startedAt: number
+  who: string
+}
 export type HeavyRequest = {
   jobClass: HeavyClass
   key: string
@@ -136,19 +155,86 @@ export type HeavyRequest = {
   ownerStartTime: string
   executionId?: string
   role?: string
+  provenance?: 'queued' | 'guarded'
+  command?: string
+  who?: string
 }
 export type HeavyStatus = {
   id: string
   state: 'queued' | 'admitted' | 'expired' | 'failed'
   reason?: string
   position?: number
+  machine?: string
+  holder?: HeavyHolder
+  retryAfterSec?: number
+}
+export type HeavyCheckParams = {
+  jobClass?: HeavyClass
+  key?: string
+  costMb?: number
+}
+export type HeavyCheckAdmittedJob = {
+  id: string
+  key: string
+  jobClass: HeavyClass
+  provenance: 'queued' | 'guarded'
+  costMb: number
+  pid: number
+  startTime: string
+  command: string
+  rssMb: number
+  peakMb: number
+  startedAt: number
+  who: string
+  executionId?: string
+}
+export type HeavyCheckQueuedJob = {
+  id: string
+  key: string
+  jobClass: HeavyClass
+  provenance: 'queued' | 'guarded'
+  position: number
+  costMb: number
+  who: string
+  executionId?: string
+  waitedMs: number
+  behindKey?: string
+  reason?: string
+}
+export type HeavyCheckObservedTree = {
+  pid: number
+  startTime: string
+  key: string
+  command: string
+  argv: string[]
+  rssMb: number
+  cpuCores: number
+  startedAt: number
+  who: string
+  jobClass?: HeavyClass
+}
+export type HeavyCheckResult = {
+  machine: string
+  busy: boolean
+  busyReason?: string
+  concurrencyCap: number
+  memAvailableMb: number
+  totalMemoryMb: number
+  reserveMb: number
+  memoryPressure: number
+  admitted: HeavyCheckAdmittedJob[]
+  queued: HeavyCheckQueuedJob[]
+  observed: HeavyCheckObservedTree[]
+  holders: HeavyHolder[]
+  retryAfterSec?: number
 }
 
 export type DaemonMethods = {
   'heavy.enqueue': { params: HeavyRequest; result: HeavyStatus }
   'heavy.status': { params: { id: string }; result: HeavyStatus }
   'heavy.started': { params: { id: string; pid: number; startTime: string }; result: { accepted: boolean } }
-  'heavy.finish': { params: { id: string }; result: { released: true } }
+  'heavy.finish': { params: { id: string; expired?: boolean }; result: { released: true } }
+  'heavy.check': { params: HeavyCheckParams; result: HeavyCheckResult }
   ping: {
     params: Record<string, never>
     result: {

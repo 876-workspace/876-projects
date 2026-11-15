@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { chmod, copyFile, mkdir } from 'node:fs/promises'
 import { defineConfig, type Options } from 'tsup'
 
 const pkg = JSON.parse(
@@ -62,5 +63,19 @@ export default defineConfig([
     entry: { daemon: 'src/daemon/main.ts' },
     splitting: false,
     dts: false,
+  },
+  {
+    ...base,
+    entry: { guard: 'src/guard/main.ts' },
+    splitting: false,
+    dts: false,
+    async onSuccess() {
+      const source = new URL('./src/guard/entry.sh', import.meta.url)
+      const distDir = new URL('./dist/', import.meta.url)
+      const target = new URL('./dist/guard.sh', import.meta.url)
+      await mkdir(distDir, { recursive: true })
+      await copyFile(source, target)
+      await chmod(target, 0o755)
+    },
   },
 ])

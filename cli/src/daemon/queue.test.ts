@@ -1,26 +1,81 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HeavyRequest } from '@876/projects/agent-daemon'
+
 import { Costs } from './costs.js'
-import { HeavyQueue, decideHeavyAdmission, heavyPriority, memoryReserveMb, type Capacity } from './queue.js'
+import { ProcScanner, type ProcScanResult } from './proc-scan.js'
+import {
+  HeavyQueue,
+  computeRetryAfterSec,
+  decideHeavyAdmission,
+  heavyClassRank,
+  heavyPriority,
+  memoryReserveMb,
+  type Capacity,
+} from './queue.js'
+
+const tempDirs: string[] = []
 
 function request(overrides: Partial<HeavyRequest> = {}): HeavyRequest {
-  return { jobClass: 'test', key: 'projects:test', maxWaitMs: 60_000, ownerPid: 123,
-    ownerStartTime: '12345', executionId: 'exec_worker', ...overrides }
-}
-function setup() {
-  let capacity: Capacity = { availableMb: 4000, totalMb: 4096, cores: 2, pressure: 0 }
-  let now = 0
-  const activity = vi.fn(async (_id: string, _text: string, _running: boolean): Promise<void> => {})
-  const alive = vi.fn(async () => true)
-  const sample = vi.fn(async () => 1700)
-  const costs = new Costs('/unused/costs.json')
-  const record = vi.spyOn(costs, 'record').mockResolvedValue()
-  const queue = new HeavyQueue({ costs, capacity: async () => capacity, now: () => now, activity, alive, sample })
-  return { queue, activity, alive, sample, record, setCapacity: (value: Partial<Capacity>) => { capacity = { ...capacity, ...value } },
-    setTime: (value: number) => { now = value } }
+  return {
+    jobClass: 'test',
+    key: 'projects:test',
+    maxWaitMs: 60_000,
+    ownerPid: 123,
+    ownerStartTime: '12345',
+    executionId: 'exec_worker',
+    who: 'exec_worker',
+    ...overrides,
+  }
 }
 
-afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers() })
+function setup(extra: Partial<ConstructorParameters<typeof HeavyQueue>[0]> = {}) {
+  let capacity: Capacity = { availableMb: 4000, totalMb: 4096, cores: 2, pressure: 0 }
+  let now = 0
+  const activity = vi.fn(
+    async (_id: string, _text: string, _running: boolean): Promise<void> => {}
+  )
+  const alive = vi.fn(async () => true)
+  const sample = vi.fn(async () => 1700)
+  const costs = new Costs('/unused/costs.json', () => now)
+  const record = vi.spyOn(costs, 'record').mockResolvedValue()
+  vi.spyOn(costs, 'recordCandidate').mockResolvedValue()
+  vi.spyOn(costs, 'flush').mockResolvedValue()
+  const queue = new HeavyQueue({
+    costs,
+    machine: () => 'dev-host',
+    capacity: extra.scanner ? undefined : async () => capacity,
+    now: () => now,
+    activity,
+    alive,
+    sample,
+    ...extra,
+  })
+  return {
+    queue,
+    costs,
+    activity,
+    alive,
+    sample,
+    record,
+    setCapacity: (value: Partial<Capacity>) => {
+      capacity = { ...capacity, ...value }
+    },
+    setTime: (value: number) => {
+      now = value
+    },
+  }
+}
+
+afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+  await Promise.all(
+    tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true }))
+  )
+})
 
 describe('heavy admission decision table', () => {
   const base = { availableMb: 4000, totalMb: 4096, cores: 2, pressure: 0 }
@@ -33,21 +88,42 @@ describe('heavy admission decision table', () => {
     [{ cores: 5 }, 2, false, 'limit 2'],
     [{ cores: 4 }, 1, true, ''],
     [{ totalMb: 8192, availableMb: 3071 }, 0, false, 'MB required'],
-  ])('capacity %j and %i running -> admitted=%s', (override, running, admitted, reason) => {
-    const result = decideHeavyAdmission({ ...base, ...override }, 1536, running)
-    expect(result.admit).toBe(admitted)
-    if (!result.admit) expect(result.reason).toContain(reason)
-  })
+  ])(
+    'capacity %j and %i running -> admitted=%s',
+    (override, running, admitted, reason) => {
+      const result = decideHeavyAdmission({ ...base, ...override }, 1536, running)
+      expect(result.admit).toBe(admitted)
+      if (!result.admit) expect(result.reason).toContain(reason)
+    }
+  )
+
   it('accounts for memory reserved before children allocate', () => {
-    expect(decideHeavyAdmission({ ...base, cores: 8 }, 1536, 1, 2000).admit).toBe(false)
+    expect(decideHeavyAdmission({ ...base, cores: 8 }, 1536, 1, 2000).admit).toBe(
+      false
+    )
     expect(memoryReserveMb(4096)).toBe(768)
     expect(memoryReserveMb(4097)).toBe(1536)
   })
-  it('orders exclusive jobs, orchestrators, workers, then background', () => {
-    expect(['deploy', 'migrate'].map((jobClass) => heavyPriority(request({ jobClass: jobClass as 'deploy' | 'migrate' })))).toEqual([0, 0])
+
+  it('orders exclusive jobs, orchestrators, workers, background, and installs after ordinary classes', () => {
+    expect(
+      ['deploy', 'migrate'].map((jobClass) =>
+        heavyPriority(request({ jobClass: jobClass as 'deploy' | 'migrate' }))
+      )
+    ).toEqual([0, 0])
     expect(heavyPriority(request({ role: 'orchestrator' }))).toBe(1)
     expect(heavyPriority(request())).toBe(2)
     expect(heavyPriority(request({ executionId: undefined }))).toBe(3)
+    expect(heavyClassRank('check')).toBeLessThan(heavyClassRank('install'))
+    expect(heavyClassRank('test')).toBeLessThan(heavyClassRank('install'))
+    expect(heavyClassRank('build')).toBeLessThan(heavyClassRank('install'))
+  })
+
+  it('computes retry-after as holder p90 duration minus elapsed time rounded up with 60s minimum', () => {
+    expect(computeRetryAfterSec(0, 10_000)).toBe(60)
+    expect(computeRetryAfterSec(180_000, 30_000)).toBe(150)
+    expect(computeRetryAfterSec(90_000, 85_000)).toBe(60)
+    expect(computeRetryAfterSec(91_000, 0)).toBe(91)
   })
 })
 
@@ -55,60 +131,120 @@ describe('HeavyQueue', () => {
   it('admits ordinary work without waiting for an unreachable activity API', async () => {
     const { queue, activity } = setup()
     let release!: () => void
-    const pending = new Promise<void>((resolve) => { release = resolve })
+    const pending = new Promise<void>((resolve) => {
+      release = resolve
+    })
     activity.mockImplementationOnce(() => pending)
     try {
       expect((await queue.enqueue(request())).state).toBe('admitted')
-    } finally { release(); await queue.stop() }
+    } finally {
+      release()
+      await queue.stop()
+    }
   })
+
   it('serializes two jobs and updates activity when capacity is released', async () => {
     const { queue, activity } = setup()
     const first = await queue.enqueue(request())
     const second = await queue.enqueue(request({ key: 'console:typecheck' }))
     expect(first.state).toBe('admitted')
-    expect(second).toMatchObject({ state: 'queued', reason: expect.stringContaining('behind projects:test') })
+    expect(second).toMatchObject({
+      state: 'queued',
+      position: 1,
+      reason: expect.stringContaining('behind projects:test'),
+      holder: expect.objectContaining({ key: 'projects:test' }),
+    })
     await queue.finish(first.id)
     expect(queue.status(second.id).state).toBe('admitted')
-    expect(activity.mock.calls.map((call) => call[1])).toContain('running console:typecheck')
+    expect(activity.mock.calls.map((call) => call[1])).toContain(
+      'running console:typecheck (1.5 GB)'
+    )
     await queue.stop()
   })
-  it('lets higher priority work overtake pending work and keeps FIFO within a priority', async () => {
-    const { queue, setCapacity, activity } = setup()
+
+  it('lets higher priority work overtake pending work and sorts install after ordinary classes within a rank', async () => {
+    const { queue, setCapacity, setTime, activity } = setup()
     setCapacity({ availableMb: 0 })
-    const worker = await queue.enqueue(request())
-    const orchestrator = await queue.enqueue(request({ role: 'orchestrator', key: 'console:check' }))
-    const deploy = await queue.enqueue(request({ jobClass: 'deploy', key: 'console:deploy' }))
-    expect(queue.status(worker.id).position).toBe(3)
-    expect(activity.mock.calls.some((call) => String(call[1]).includes('2nd, behind console:deploy'))).toBe(true)
+    const workerInstall = await queue.enqueue(
+      request({ jobClass: 'install', key: 'worker:install' })
+    )
+    const workerCheck = await queue.enqueue(
+      request({ jobClass: 'check', key: 'worker:check' })
+    )
+    const orchestratorInstall = await queue.enqueue(
+      request({ role: 'orchestrator', jobClass: 'install', key: 'orch:install' })
+    )
+    const orchestratorCheck = await queue.enqueue(
+      request({ role: 'orchestrator', jobClass: 'check', key: 'orch:check' })
+    )
+    const deploy = await queue.enqueue(
+      request({ jobClass: 'deploy', key: 'console:deploy' })
+    )
+
+    // Waits under 2 s write nothing
+    expect(activity).not.toHaveBeenCalled()
+    expect(queue.status(orchestratorCheck.id).position).toBe(2)
+    expect(queue.status(orchestratorInstall.id).position).toBe(3)
+    expect(queue.status(workerCheck.id).position).toBe(4)
+    expect(queue.status(workerInstall.id).position).toBe(5)
+
+    // Advance >= 2 s so waiting activity is written
+    setTime(2000)
+    await queue.tick()
+    expect(activity.mock.calls.map((call) => call[1])).toContain(
+      'waiting for capacity on dev-host: behind console:deploy (exec_worker, 3.0 GB, 2s), 2nd in line'
+    )
+
     setCapacity({ availableMb: 4000 })
     await queue.tick()
     expect(queue.status(deploy.id).state).toBe('admitted')
     await queue.finish(deploy.id)
-    expect(queue.status(orchestrator.id).state).toBe('admitted')
-    expect(queue.status(worker.id).state).toBe('queued')
+    expect(queue.status(orchestratorCheck.id).state).toBe('admitted')
+    await queue.finish(orchestratorCheck.id)
+    expect(queue.status(orchestratorInstall.id).state).toBe('admitted')
+    await queue.finish(orchestratorInstall.id)
+    expect(queue.status(workerCheck.id).state).toBe('admitted')
+    await queue.finish(workerCheck.id)
+    expect(queue.status(workerInstall.id).state).toBe('admitted')
     await queue.stop()
   })
+
   it('admits multiple jobs only when both slots and reserved memory allow them', async () => {
     const { queue, setCapacity } = setup()
     setCapacity({ availableMb: 10_000, totalMb: 16_384, cores: 4 })
-    const jobs = await Promise.all([queue.enqueue(request()), queue.enqueue(request())])
+    const jobs = await Promise.all([
+      queue.enqueue(request()),
+      queue.enqueue(request()),
+    ])
     await queue.tick()
-    expect(jobs.map((job) => queue.status(job.id).state)).toEqual(['admitted', 'admitted'])
+    expect(jobs.map((job) => queue.status(job.id).state)).toEqual([
+      'admitted',
+      'admitted',
+    ])
     await queue.stop()
   })
-  it('expires a wait and never starts an expired job after capacity returns', async () => {
-    const { queue, setCapacity, setTime } = setup()
+
+  it('expires a wait, writes deferred activity, counts exit75, and never admits expired work', async () => {
+    const { queue, costs, activity, setCapacity, setTime } = setup()
     setCapacity({ pressure: 40 })
     const job = await queue.enqueue(request({ maxWaitMs: 100 }))
     setTime(100)
     await queue.tick()
-    expect(queue.status(job.id)).toMatchObject({ state: 'expired', reason: expect.stringContaining('pressure') })
+    expect(queue.status(job.id)).toMatchObject({
+      state: 'expired',
+      reason: expect.stringContaining('pressure'),
+    })
+    expect(activity.mock.calls.map((call) => call[1])).toContain(
+      'deferred projects:test: host busy'
+    )
+    expect(costs.stats(7).totals.exit75Count).toBe(1)
     setCapacity({ pressure: 0 })
     await queue.tick()
     expect(queue.status(job.id).state).toBe('expired')
     await queue.stop()
   })
-  it('reaps dead clients by pid/start identity and learns the process tree peak', async () => {
+
+  it('reaps dead clients by pid/start identity and learns the process tree peak and duration', async () => {
     const { queue, alive, sample, record, setTime } = setup()
     const job = await queue.enqueue(request())
     await queue.started(job.id, 200, '54321')
@@ -121,7 +257,144 @@ describe('HeavyQueue', () => {
     alive.mockResolvedValue(false)
     await queue.tick()
     expect(queue.status(job.id).state).toBe('failed')
-    expect(record).toHaveBeenCalledWith('projects:test', 1700, 4096)
+    expect(record).toHaveBeenCalledWith('projects:test', 1700, 4096, 2500)
+    await queue.stop()
+  })
+
+  it('counts busy-heavy observed trees toward concurrency cap, matches signatures, and clears gone holders by pid+startTime', async () => {
+    let scanResult: ProcScanResult = {
+      sampledAt: 0,
+      memAvailableMb: 6000,
+      totalMemoryMb: 8192,
+      cores: 2,
+      memoryPressure: 5,
+      busyTrees: [
+        {
+          pid: 901,
+          startTime: '7001',
+          key: 'observed:cargo:build',
+          command: 'cargo build --release',
+          argv: ['cargo', 'build', '--release'],
+          rssMb: 2048,
+          cpuCores: 1.4,
+          startedAt: 0,
+          who: 'codex-2',
+        },
+      ],
+      treeRssMb: () => 0,
+    }
+    const scanner = new ProcScanner()
+    vi.spyOn(scanner, 'scan').mockImplementation(async () => scanResult)
+    const { queue, costs, setTime } = setup({
+      scanner,
+      matchSignature: (argv) =>
+        argv[0] === 'tsc' ? { jobClass: 'check', key: 'repo:typecheck' } : null,
+    })
+
+    // Seed p90 duration = 180s for observed holder key
+    vi.spyOn(costs, 'durationMs').mockImplementation((key) =>
+      key === 'observed:cargo:build' ? 180_000 : 0
+    )
+
+    setTime(30_000)
+    const waiter = await queue.enqueue(request({ key: 'projects:test' }))
+    expect(waiter).toMatchObject({
+      state: 'queued',
+      position: 1,
+      machine: 'dev-host',
+      retryAfterSec: 150,
+      holder: {
+        pid: 901,
+        startTime: '7001',
+        key: 'observed:cargo:build',
+        provenance: 'observed',
+        rssMb: 2048,
+        who: 'codex-2',
+      },
+    })
+    expect(costs.recordCandidate).toHaveBeenCalledWith('observed:cargo:build', 8192)
+
+    const checkBusy = await queue.check()
+    expect(checkBusy).toMatchObject({
+      machine: 'dev-host',
+      busy: true,
+      concurrencyCap: 1,
+      retryAfterSec: 150,
+      observed: [expect.objectContaining({ pid: 901, key: 'observed:cargo:build' })],
+      queued: [expect.objectContaining({ key: 'projects:test', position: 1 })],
+    })
+    expect(queue.liveSnapshot().entries).toHaveLength(1)
+
+    // PID reuse with same PID 901 but new startTime 8888 running matched signature tsc
+    setTime(45_000)
+    scanResult = {
+      ...scanResult,
+      busyTrees: [
+        {
+          pid: 901,
+          startTime: '8888',
+          key: 'observed:tsc',
+          command: 'tsc --noEmit',
+          argv: ['tsc', '--noEmit'],
+          rssMb: 1500,
+          cpuCores: 1.0,
+          startedAt: 40_000,
+          who: 'exec_other',
+        },
+      ],
+    }
+    await queue.tick()
+    expect(queue.status(waiter.id).holder).toMatchObject({
+      pid: 901,
+      startTime: '8888',
+      key: 'repo:typecheck',
+      jobClass: 'check',
+    })
+    // Matched signature does NOT record an observed: candidate
+    expect(costs.recordCandidate).toHaveBeenCalledTimes(1)
+
+    // Observed process exits (or only an idle 1.5 GB process remains -> busyTrees = [])
+    setTime(50_000)
+    scanResult = { ...scanResult, busyTrees: [] }
+    await queue.tick()
+    expect(queue.status(waiter.id).state).toBe('admitted')
+    const checkFree = await queue.check()
+    expect(checkFree.busy).toBe(true) // because waiter is now occupying the 1 slot
+    await queue.finish(waiter.id)
+    const checkIdle = await queue.check()
+    expect(checkIdle.busy).toBe(false)
+    await queue.stop()
+  })
+
+  it('persists wait minutes and exit75 counts into Costs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'eight76-queue-costs-'))
+    tempDirs.push(dir)
+    const file = join(dir, 'costs.json')
+    let now = Date.UTC(2026, 4, 15, 10, 0, 0)
+    let pressure = 30
+    const costs = new Costs(file, () => now)
+    await costs.load()
+    const queue = new HeavyQueue({
+      costs,
+      machine: () => 'box',
+      capacity: async () => ({ availableMb: 4096, totalMb: 8192, cores: 4, pressure }),
+      alive: async () => true,
+      now: () => now,
+    })
+
+    const job = await queue.enqueue(request({ maxWaitMs: 60_000 }))
+    expect(job.state).toBe('queued')
+    now += 60_000
+    await queue.tick()
+    expect(queue.status(job.id).state).toBe('expired')
+    await queue.finish(job.id, true)
+    pressure = 0
+
+    const reloaded = new Costs(file, () => now)
+    await reloaded.load()
+    const stats = reloaded.stats(7)
+    expect(stats.totals.waitMs).toBe(60_000)
+    expect(stats.totals.exit75Count).toBe(1)
     await queue.stop()
   })
 })
