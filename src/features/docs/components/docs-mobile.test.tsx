@@ -58,6 +58,12 @@ function makeDetail(sections: DocsSection[]): DocsPageDetail {
   return {
     object: 'projects.docs-page-detail',
     placement: null,
+    approval: {
+      awaiting: false,
+      since: null,
+      approvedBy: null,
+      approvedAt: null,
+    },
     page,
     sections,
     parents: [],

@@ -39,7 +39,7 @@ export async function createDocumentationIssue(input: {
     orgId,
     {
       projectId: input.projectId,
-      title: `Document ${entity.data.entity.name}`,
+      title: `Document ${entity.data.name}`,
       workKind: 'documentation',
       creatorUserId: userId,
     },
@@ -49,7 +49,7 @@ export async function createDocumentationIssue(input: {
   const link = await projects.software.link(
     orgId,
     input.projectId,
-    entity.data.entity.id,
+    entity.data.id,
     { subjectType: 'issue', subjectId: issue.data.id, relation: 'documents' }
   )
   // Preserve the created Issue even if the separate link request fails.
