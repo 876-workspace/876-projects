@@ -409,15 +409,11 @@ export const issuesListSchema = z
     priority: z
       .union([issuePrioritySchema, z.array(issuePrioritySchema)])
       .optional()
-      .describe(
-        'Filter by issue priority (none, low, medium, high, urgent). Also accepts an array of priorities.'
-      ),
+      .describe('Filter by issue priority (single value or array).'),
     workKind: z
       .union([workKindSchema, z.array(workKindSchema)])
       .optional()
-      .describe(
-        'Filter by semantic work kind (cleanup, refactor, documentation, testing, performance, security, infrastructure, migration, design, investigation). Also accepts an array of kinds.'
-      ),
+      .describe('Filter by semantic work kind (single value or array).'),
     assignee: z
       .string()
       .trim()
@@ -449,9 +445,7 @@ export const issuesListSchema = z
     ),
     order: issueOrderSchema
       .optional()
-      .describe(
-        'Sort order for issues (manual, updated, created, priority; default: updated).'
-      ),
+      .describe('Sort order for issues (default: updated).'),
     limit: z
       .number()
       .int()
@@ -584,7 +578,7 @@ export const issueCreateSchema = z
       .min(1)
       .optional()
       .describe(
-        'Issue template ID. Applies its pinned current version defaults and creates its sub-issues atomically; explicit fields override template defaults. Omit to use the Team default template, if the Team enabled one.'
+        'Issue template ID. Applies pinned version defaults and sub-issues atomically; explicit fields override, omit for Team default.'
       ),
     project: z
       .string()
@@ -619,7 +613,7 @@ export const issueCreateSchema = z
     workKind: workKindSchema
       .optional()
       .describe(
-        'Optional semantic work kind for Task/Subtask engineering intent (cleanup, refactor, documentation, testing, performance, security, infrastructure, migration, design, investigation). Type describes the structural item, work kind describes the engineering intent, labels describe context. Omit when uncertain; never invent new kinds.'
+        'Optional Task/Subtask engineering intent (typeKey is structural, labels are context); omit when uncertain and never invent kinds.'
       ),
     goalId: z
       .string()
@@ -637,9 +631,7 @@ export const issueCreateSchema = z
       ),
     priority: issuePrioritySchema
       .optional()
-      .describe(
-        'Priority level (none, low, medium, high, urgent; default: none).'
-      ),
+      .describe('Priority level (default: none).'),
     assigneeUserId: z
       .string()
       .trim()
@@ -723,7 +715,7 @@ export const issueUpdateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Updated semantic work kind for Task/Subtask engineering intent. Pass null to clear. Omit when uncertain; never invent new kinds.'
+        'Updated Task/Subtask engineering intent (null to clear); omit when uncertain and never invent kinds.'
       ),
     goalId: z
       .string()
@@ -742,7 +734,7 @@ export const issueUpdateSchema = z
       ),
     priority: issuePrioritySchema
       .optional()
-      .describe('Updated priority level (none, low, medium, high, urgent).'),
+      .describe('Updated priority level.'),
     assigneeUserId: z
       .string()
       .trim()
@@ -2004,6 +1996,9 @@ export type TimeEntryCreateArgs = z.infer<typeof timeEntryCreateSchema>
 const deliveryRunRef = (description: string) =>
   z.string().trim().min(1).describe(description)
 
+const deliveryNullableRef = (description: string) =>
+  z.string().trim().min(1).nullable().optional().describe(description)
+
 const deliveryRunStatuses = z.enum([
   'proposed',
   'planning',
@@ -2286,7 +2281,7 @@ export const runsCreateSchema = z
       .optional()
       .describe('Harness session attached to this run.'),
     executionPattern: deliveryExecutionPatterns.describe(
-      'Required execution topology: direct, orchestrated, parallel, continued, or mixed.'
+      'Required execution topology for this Run.'
     ),
     baseRevision: z
       .string()
@@ -2354,20 +2349,11 @@ export const runsUpdateSchema = z
     targets: deliveryTargetsField,
     startedAt: timestampSchema.describe('Run start time.'),
     completedAt: timestampSchema.describe('Run completion time.'),
-    planId: deliveryRunRef('Pinned Plan ID.')
-      .nullable()
-      .optional()
-      .describe('Pinned Plan ID.'),
-    planRevisionId: deliveryRunRef('Plan revision to adopt for this Run.')
-      .nullable()
-      .optional()
-      .describe('Plan revision to adopt for this Run.'),
-    expectedCurrentRevisionId: deliveryRunRef(
+    planId: deliveryNullableRef('Pinned Plan ID.'),
+    planRevisionId: deliveryNullableRef('Plan revision to adopt for this Run.'),
+    expectedCurrentRevisionId: deliveryNullableRef(
       'Current revision required for optimistic adoption.'
-    )
-      .nullable()
-      .optional()
-      .describe('Current revision required for optimistic adoption.'),
+    ),
     planAdoptionReason: z
       .string()
       .trim()
@@ -3040,7 +3026,7 @@ export const briefsCreateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Plan phase this brief implements. The newest non-superseded brief of a phase is its current brief across Runs; revise by creating a new brief with predecessorBriefId and lineageKind replacement.'
+        'Plan phase implemented (newest non-superseded brief is current across Runs; revise via predecessorBriefId + lineageKind replacement).'
       ),
     status: deliveryStatusField(deliveryBriefStatuses, 'Initial brief status.'),
     scopePaths: deliveryPathsField('Paths the implementer may read and edit.'),

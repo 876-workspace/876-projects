@@ -22,6 +22,7 @@ vi.mock('../plans/plans.service.js', () => ({
   create: async () => ({ data: { id: 'plan_1' }, error: null }),
   retrieve: vi.fn(),
   update: vi.fn(),
+  checkPlanningCompleteness: async () => ({ data: [], error: null }),
 }))
 vi.mock('../plans/plan-phases.service.js', () => ({
   createPhase: vi.fn(),
