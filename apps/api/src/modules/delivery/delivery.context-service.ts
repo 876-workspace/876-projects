@@ -38,7 +38,7 @@ import { getLogger } from '../../platform/logger.js'
 import {
   findAdoptionUpgradeNotes,
   type AdoptionUpgradeNoteItem,
-} from '../releases/release-intelligence.repository.js'
+} from '../releases/index.js'
 import { gateChecks } from './delivery.completion.js'
 
 const log = getLogger('delivery-context')
