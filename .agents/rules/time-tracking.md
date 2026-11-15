@@ -13,7 +13,7 @@ time-to-invoice flow. Core/Billing/Time service implementations remain upstream 
 | Question                  | Owner         | Package / service                    |
 | ------------------------- | ------------- | ------------------------------------ |
 | Did work happen?          | 876 Time      | upstream Time API, `@876/time`       |
-| Project and Issue context | 876 Projects  | `src/server`, `@876/projects` |
+| Project and Issue context | 876 Projects  | `apps/api`, `@876/projects` |
 | What is it worth?         | Billing       | upstream Billing API, `@876/billing` |
 | How is it shown?          | Projects host | `@876/time-ui`, host adapters        |
 
@@ -31,7 +31,7 @@ time-to-invoice flow. Core/Billing/Time service implementations remain upstream 
   invoice column and no currency; its schemas reject those keys. Rates,
   rounding to money, write-offs, and invoice lines belong to Billing.
 - **Projects owns work context.** Resolve Projects and Issues through
-  `src/server` and `@876/projects`. Preserve persisted opaque context
+  `apps/api` and `@876/projects`. Preserve persisted opaque context
   values (`projects/work-item|<id>`, `projects/project|<id>`) where still used;
   do not rename durable IDs as part of a terminology edit. Goals group Issues;
   agent sessions and RunTasks are execution evidence, not billable time entries.

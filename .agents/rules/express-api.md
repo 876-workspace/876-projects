@@ -5,7 +5,7 @@
 **Skip when:** the task does not involve Express modules, middleware, service assembly, or backend tests.
 
 Read this before changing any Node/Express backend service. Companion rules:
-`api-backend.md`, `stripe-api-pattern.md`, `sdk-conventions.md`,
+`api-backend.md`, `sdk-conventions.md`,
 `platform-services.md`, `error-handling.md`, `testing.md`, and `naming.md`.
 
 The naming rule is binding here: **new 876-owned JSON properties are camelCase;
@@ -35,9 +35,10 @@ A service is a modular monolith. Organize by bounded domain, then layer inside
 the module:
 
 ```text
-prisma/schema/
-prisma/migrations/
-src/server/
+apps/<service>/
+  prisma/schema/
+  prisma/migrations/
+  src/
     server.ts
     app.ts
     config/

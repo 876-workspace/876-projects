@@ -10,11 +10,11 @@ methods such as `projects.issues.list()` and `projects.auth.login()`.
 
 - SDK requests go only to Projects API. Authentication and service-token
   exchange also use Projects; provider origins never belong in adapters.
-- `src/server/providers/` owns outbound Core, Billing, Storage, Work, and Time
+- `apps/api/src/providers/` owns outbound Core, Billing, Storage, Work, and Time
   clients. Upstream service ownership and authorization remain unchanged.
 - Shared contracts and transport primitives live in `sdk/src/`, including the
   folded contracts under `sdk/src/shared/`. SDK declarations must not reference
-  `src/server`, Next.js, or another workspace package.
+  `apps/api`, Next.js, or another workspace package.
 - Public exports point to compiled ESM and declarations in `sdk/dist/`.
   Repository tools use the `projects-source` condition. Preserve `.js` relative imports
   inside SDK source so emitted ESM works in ordinary Node.js.

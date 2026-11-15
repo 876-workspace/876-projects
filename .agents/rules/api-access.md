@@ -16,7 +16,7 @@ domain decisions; neither pages nor route handlers access databases/providers.
 - Client-driven reads and mutations use explicit app-owned `/api/<resource>`
   routes. Backend versions, service origins, and credentials stay server-only.
 - Route handlers validate session, organization, permissions, and transport;
-  domain rules remain in `src/server` or the external owning service.
+  domain rules remain in `apps/api` or the external owning service.
 - Core Account, Workspace, and Platform clients have different authority.
   Never substitute an operator credential for the user's session.
 - Server-resolved actor membership must override or remove caller-supplied

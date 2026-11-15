@@ -18,7 +18,6 @@ Read this before adding or changing any delete behavior.
 - Repositories own the delete policy. Route handlers should call repository delete methods and return normal tombstones such as `{ object: "user", id, deleted: true }`.
 - Soft-deletable tables should include `deleted_at`, `deleted_by`, and `deletion_reason`.
 - End-user reads must filter `deleted_at IS NULL`.
-- Admin/Console reads that include deleted rows must opt in with an explicit method or parameter such as `include_deleted`.
 
 ## Do Not
 

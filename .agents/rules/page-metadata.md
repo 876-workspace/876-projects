@@ -58,10 +58,9 @@ Do not add descriptions, keywords, canonicals, Open Graph, Twitter cards, or rou
 
 Use concise noun/action titles that match the screen:
 
-- list/section: `Customers`, `Issues`, `Settings`
-- create: `New Issue`, `New Customer`
+- list/section: `Issues`, `Settings`
+- create: `New Issue`
 - edit: `Edit Issue`, `Edit Customer`
-- nested settings: `Finance`, `Payment Modes`, `Currencies`, `Taxes`
 - record subview: `Activity`, `Transactions`, `Statement`, `Audit`, `Access`, `Permissions`
 - unavailable/access state: `Access Required`, `Unavailable`, `Onboarding`
 
@@ -79,7 +78,6 @@ The `•` separates the record from what you are looking at; the `-` names the s
 When contextual identity materially helps users distinguish tabs, prefer a safe business identifier:
 
 - `Issue INV-1042`
-- `Quote QUO-218`
 - `Payment PAY-91`
 
 Avoid putting sensitive personal data, email addresses, phone numbers, addresses, payment details, or secrets in browser titles. Internal pages are still visible in browser history, tab previews, screenshots, telemetry, and operating-system surfaces.

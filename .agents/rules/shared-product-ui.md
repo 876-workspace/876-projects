@@ -11,7 +11,7 @@ Projects presentation lives in `src/features/`, `src/components/`, and
 - Keep resource screens with their feature. Keep route composition beside the
   route. Follow [app structure](app-structure.md).
 - UI renders typed product data; authorization and business rules belong in
-  `src/server`. Browser visibility does not authorize an operation.
+  `apps/api`. Browser visibility does not authorize an operation.
 - Shared wire contracts belong in `sdk/`, not in a React module. Neither SDK,
   MCP, nor CLI may import web presentation.
 - AI brand assets and React presentation live in `src/ai/branding/`; pure

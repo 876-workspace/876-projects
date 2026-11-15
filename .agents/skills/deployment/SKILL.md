@@ -1,6 +1,6 @@
 ---
 name: deployment
-description: Deploy Projects apps to Vercel and verify releases, migrations, or CI readiness.
+description: Deploy Projects apps to Netlify (current target; Vercel is paused) and verify releases, migrations, or CI readiness.
 ---
 
 # deployment
