@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   findLatestBinding: vi.fn(),
   createBinding: vi.fn(),
   endBinding: vi.fn(),
+  updateBindingIdentity: vi.fn(),
   listUnboundEvents: vi.fn(),
   attachEventsToExecution: vi.fn(),
   attachTurnsToExecution: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('../runtime.repository.js', () => ({
   findLatestBinding: mocks.findLatestBinding,
   createBinding: mocks.createBinding,
   endBinding: mocks.endBinding,
+  updateBindingIdentity: mocks.updateBindingIdentity,
   listUnboundEvents: mocks.listUnboundEvents,
   attachEventsToExecution: mocks.attachEventsToExecution,
   attachTurnsToExecution: mocks.attachTurnsToExecution,
@@ -63,6 +65,8 @@ function bindingRow(overrides = {}) {
     executionId: null,
     bindingGeneration: 0,
     observerInstanceId: 'rtobs_1',
+    machineId: null,
+    harnessVersion: null,
     boundAt: 1000n,
     endedAt: null,
     ...overrides,
@@ -280,5 +284,85 @@ describe('endSupersededExecutionBinding', () => {
     )
     await service.endSupersededExecutionBinding(tenantId, 'agex_1', 'native_1')
     expect(mocks.endBinding).not.toHaveBeenCalled()
+  })
+})
+
+describe('machineId and harnessVersion binding persistence', () => {
+  it('persists machineId and harnessVersion on ingest binding creation and updates live identity', async () => {
+    mocks.retrieveObserver.mockResolvedValue({
+      id: 'rtobs_1',
+      stoppedAt: null,
+      harnessVersion: '0.12.0',
+      capabilitiesJson: [],
+      recognizedClassCounts: {},
+    })
+    mocks.findLatestBinding.mockResolvedValue(null)
+    mocks.createBinding.mockImplementation(async (data: unknown) => data)
+
+    const created = await service.resolveIngestBinding(
+      tenantId,
+      'rtobs_1',
+      'prj_1',
+      'native_t3',
+      { machineId: 'mach_1' }
+    )
+    expect(created).toMatchObject({
+      machineId: 'mach_1',
+      harnessVersion: '0.12.0',
+    })
+
+    const existing = bindingRow({ machineId: null, harnessVersion: null })
+    mocks.findLatestBinding.mockResolvedValue(existing)
+    const updated = await service.resolveIngestBinding(
+      tenantId,
+      'rtobs_1',
+      'prj_1',
+      'native_1',
+      { machineId: 'mach_2', harnessVersion: '0.12.1' }
+    )
+    expect(mocks.updateBindingIdentity).toHaveBeenCalledWith(
+      tenantId,
+      'rtbind_1',
+      'mach_2',
+      '0.12.1'
+    )
+    expect(updated).toMatchObject({
+      machineId: 'mach_2',
+      harnessVersion: '0.12.1',
+    })
+  })
+
+  it('persists machineId and harnessVersion when claiming a binding', async () => {
+    mocks.retrieveObserver.mockResolvedValue({
+      id: 'rtobs_1',
+      stoppedAt: null,
+      harnessVersion: '0.12.0',
+      capabilitiesJson: [],
+      recognizedClassCounts: {},
+    })
+    mocks.findLatestBinding.mockResolvedValue(
+      bindingRow({ machineId: 'mach_1' })
+    )
+    mocks.createBinding.mockImplementation(async (data: unknown) => data)
+    mocks.listUnboundEvents.mockResolvedValue([])
+
+    const claimed = await service.claimBindingForExecution(
+      'org_1',
+      'native_1',
+      {
+        executionId: 'agex_1',
+      }
+    )
+    expect(claimed.error).toBeNull()
+    expect(mocks.createBinding).toHaveBeenCalledWith(
+      expect.objectContaining({
+        machineId: 'mach_1',
+        harnessVersion: '0.12.0',
+      })
+    )
+    expect(claimed.data?.binding).toMatchObject({
+      machineId: 'mach_1',
+      harnessVersion: '0.12.0',
+    })
   })
 })

@@ -44,7 +44,7 @@ import {
 } from '../projects.js'
 import { buildOtlpEnv, describeHarnessTelemetry } from '../telemetry.js'
 import { resolveDaemonCredentials } from './api.js'
-import { machineConfig } from './machine.js'
+import { machineConfig, readMachineId } from './machine.js'
 import { accountInstance } from './observer.js'
 import { buildChildEnv } from './child-env.js'
 import type { ExitClassification } from './classify.js'
@@ -417,13 +417,17 @@ export async function startDelegation(
     )
     lines.splice(identity + 1, 0, `876 brief: ${brief.id}`)
     const prompt = guardPrompt(lines.join('\n'))
+    const machineId = await readMachineId(options.homeDir)
     const started = await startT3Delegation({
       executionId,
       organizationId,
       projects,
+      ...(launch ? { launch } : {}),
       homeDir: options.homeDir,
       environmentUrl: profile.environmentUrl!,
       prompt,
+      ...(machineId ? { machineId } : {}),
+      harness: profile.harness,
       providerInstanceId: profile.providerInstanceId,
       model: profile.model === 'default' ? undefined : profile.model,
       workspaceStrategy: profile.workspaceStrategy,

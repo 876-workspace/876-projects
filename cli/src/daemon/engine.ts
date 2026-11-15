@@ -138,6 +138,8 @@ export type EngineOptions = {
     classification: ExitClassification,
     outputTail: string
   ) => Promise<void>
+  /** Resolves an external T3 thread id by cwd for T3-hosted child processes. */
+  resolveT3Thread?: (cwd: string) => Promise<string | null>
 }
 
 type Waiter = {
@@ -187,6 +189,7 @@ export class Engine {
   private waiters: Waiter[] = []
   private routeEvents: DaemonEvent[] = []
   private busy = false
+  private stopped = false
 
   constructor(private readonly options: EngineOptions) {
     this.state = options.state
@@ -270,7 +273,20 @@ export class Engine {
     )
   }
 
+  /** The T3 thread id a registered process belongs to, if known. */
+  threadOf(pid: number, startTime: string): string | null {
+    return (
+      this.entries().find(
+        (entry) =>
+          entry.pid === pid &&
+          entry.startTime === startTime &&
+          Boolean(entry.threadRef)
+      )?.threadRef ?? null
+    )
+  }
+
   stop() {
+    this.stopped = true
     for (const timer of this.timers) clearInterval(timer)
     this.timers.length = 0
     for (const waiter of this.waiters) {
@@ -302,6 +318,15 @@ export class Engine {
   async register(params: WatchRegisterParams) {
     const id = `pid:${params.pid}:${params.startTime}`
     const known = this.state.entries[id]
+    const isT3 = Boolean(
+      params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
+    )
+    let resolvedThreadRef = params.threadRef ?? known?.threadRef ?? null
+    if (isT3 && !resolvedThreadRef && this.options.resolveT3Thread) {
+      resolvedThreadRef = await this.options
+        .resolveT3Thread(params.cwd)
+        .catch(() => null)
+    }
     if (known) {
       const patch: Partial<Entry> = {}
       if (params.executionId && !known.executionId)
@@ -309,9 +334,17 @@ export class Engine {
       if (params.parentExecutionId && !known.parentExecutionId)
         patch.parentExecutionId = params.parentExecutionId
       if (params.briefId && !known.briefId) patch.briefId = params.briefId
+      if (isT3 && !known.t3Thread) patch.t3Thread = true
+      if (resolvedThreadRef && !known.threadRef)
+        patch.threadRef = resolvedThreadRef
       if (Object.keys(patch).length > 0)
         await this.record({ type: 'watch.registered', id, patch })
-      if (known.executionId) await this.ensureBinding(known)
+      const latest = this.state.entries[id] ?? known
+      if (latest.executionId) {
+        if (!this.bound.has(latest.id)) await this.ensureBinding(latest)
+        else if (patch.t3Thread || patch.threadRef)
+          await this.attachT3Binding(latest)
+      }
       return
     }
     const baseline = await captureBaseline(params.cwd)
@@ -325,6 +358,8 @@ export class Engine {
       parentExecutionId: params.parentExecutionId ?? null,
       briefId: params.briefId ?? null,
       nativeRef: params.nativeRef,
+      ...(isT3 ? { t3Thread: true } : {}),
+      ...(resolvedThreadRef ? { threadRef: resolvedThreadRef } : {}),
       cwd: params.cwd,
       registeredAt: this.now(),
       spawnedAt: null,
@@ -347,6 +382,24 @@ export class Engine {
     await this.ensureBinding(entry)
   }
 
+  private async attachT3Binding(entry: Entry) {
+    if (!entry.executionId || !entry.t3Thread) return
+    const executionId = entry.executionId
+    await this.options.outbox.enqueue(
+      `ru:${executionId}:t3-attach`,
+      executionId,
+      {
+        kind: 'runtime-update',
+        body: {
+          provider: 't3',
+          machineId: this.options.machineId,
+          pid: entry.pid,
+          ...(entry.threadRef ? { threadRef: entry.threadRef } : {}),
+        },
+      }
+    )
+  }
+
   /** Creates the observed binding and marks the process running (once). */
   private async ensureBinding(entry: Entry) {
     if (!entry.executionId || this.bound.has(entry.id)) return
@@ -359,12 +412,21 @@ export class Engine {
       await outbox.enqueue(`bind:${executionId}`, executionId, {
         kind: 'bind',
         body: {
-          provider: '876-daemon',
+          provider: entry.t3Thread ? 't3' : '876-daemon',
           authority: 'observed',
           pid: entry.pid,
           machineId: this.options.machineId,
+          ...(entry.threadRef ? { threadRef: entry.threadRef } : {}),
         },
       })
+    else if (
+      entry.t3Thread &&
+      (session.runtime?.provider !== 't3' ||
+        (entry.threadRef &&
+          (session.runtime?.threadRef ?? null) !== entry.threadRef) ||
+        (entry.pid && (session.runtime?.pid ?? null) !== entry.pid))
+    )
+      await this.attachT3Binding(entry)
     // `connected` comes from the child itself and is never overwritten.
     if (
       !session ||
@@ -463,11 +525,12 @@ export class Engine {
   }
 
   async admitQueued() {
-    if (this.options.machine?.isDraining) return
+    if (this.stopped || this.options.machine?.isDraining) return
     if (this.busy) return
     this.busy = true
     try {
       for (const entry of this.entries()) {
+        if (this.stopped) return
         if (entry.phase !== 'queued' || !entry.launch) continue
         const admission = decideAdmission({
           minMemoryMb: entry.launch.minMemoryMb,
@@ -539,9 +602,12 @@ export class Engine {
         }
       )
       void child.exited.then((exit) =>
-        this.markExited(entry, { cause: 'exit', ...exit, known: true })
+        this.stopped
+          ? undefined
+          : this.markExited(entry, { cause: 'exit', ...exit, known: true })
       )
     } catch {
+      if (this.stopped) return
       await this.markExited(entry, {
         cause: 'exit',
         code: null,
@@ -570,7 +636,9 @@ export class Engine {
   // --- watching -----------------------------------------------------------
 
   private async scan() {
+    if (this.stopped) return
     for (const registered of await scanPidRegistry(this.options.homeDir)) {
+      if (this.stopped) return
       const id = `pid:${registered.pid}:${registered.startTime}`
       const known = this.state.entries[id]
       if (known?.phase === 'finalized') continue
@@ -581,6 +649,7 @@ export class Engine {
         await removePidEntry(this.options.homeDir, registered.pid)
         continue
       }
+      if (this.stopped) return
       await this.register({
         pid: registered.pid,
         startTime: registered.startTime,
@@ -591,7 +660,9 @@ export class Engine {
           : {}),
       })
     }
+    if (this.stopped) return
     await this.admitQueued()
+    if (this.stopped) return
     const cutoff = this.now() - this.timing.retainMs
     for (const entry of this.entries())
       if (entry.finalizedAt && entry.finalizedAt < cutoff)
@@ -600,8 +671,10 @@ export class Engine {
   }
 
   private async poll() {
+    if (this.stopped) return
     const now = this.now()
     for (const entry of this.entries()) {
+      if (this.stopped) return
       if (entry.phase !== 'running' || !entry.pid) continue
       // A process this daemon did not start (or started before a restart)
       // has no exit event; its status stays unknown.
@@ -609,6 +682,7 @@ export class Engine {
         !this.children.has(entry.id) &&
         !(await isProcessAlive(entry.pid, entry.startTime))
       ) {
+        if (this.stopped) return
         await this.markExited(entry, { cause: 'exit', known: false })
         continue
       }
@@ -712,7 +786,8 @@ export class Engine {
       detail?: string | null
     }
   ) {
-    if (entry.phase === 'exited' || entry.phase === 'finalized') return
+    if (this.stopped || entry.phase === 'exited' || entry.phase === 'finalized')
+      return
     const intent = this.intents.get(entry.id)
     const record: ExitRecord = {
       at: this.now(),
@@ -727,6 +802,7 @@ export class Engine {
       id: entry.id,
       patch: { phase: 'exited', exit: record },
     })
+    if (this.stopped) return
     void this.finalize(entry).catch((error) =>
       this.options.log(`finalize ${entry.id} failed: ${String(error)}`)
     )
@@ -746,17 +822,26 @@ export class Engine {
   private async awaitWorkerReport(executionId: string) {
     const deadline = this.now() + this.timing.reportWaitMs
     for (;;) {
+      if (this.stopped) return null
       const report = this.workerReport(
         (await this.options.api()?.reports(executionId)) ?? null
       )
-      if (report || this.now() >= deadline) return report
+      if (report || this.stopped || this.now() >= deadline) return report
       await sleep(this.timing.reportPollMs)
     }
   }
 
   private async finalize(entry: Entry) {
-    if (this.finalizing.has(entry.id)) return
+    if (this.stopped || this.finalizing.has(entry.id)) return
     this.finalizing.add(entry.id)
+    try {
+      await this.finalizeEntry(entry)
+    } finally {
+      this.finalizing.delete(entry.id)
+    }
+  }
+
+  private async finalizeEntry(entry: Entry) {
     const exit = entry.exit!
     const executionId = entry.executionId
     const api = this.options.api()
@@ -801,6 +886,7 @@ export class Engine {
           )
         : null
     this.reportWatch.delete(entry.id)
+    if (this.stopped) return
     const classification: ExitClassification = classifyExit({
       exitCode: exit.code,
       signal: exit.signal,
@@ -820,7 +906,11 @@ export class Engine {
       now: Math.floor(this.now() / 1000),
     })
     let reportId = workerReport?.id ?? null
-    if (executionId) {
+    const externalT3Owned =
+      !entry.managed &&
+      Boolean(entry.t3Thread) &&
+      session?.processAuthority === 'external'
+    if (executionId && !externalT3Owned) {
       if (changes && entry.baseline) {
         await outbox.enqueue(`changes:${executionId}`, executionId, {
           kind: 'changes',
@@ -922,6 +1012,7 @@ export class Engine {
       await this.captureUsage(entry, session)
       this.usageCaptures.delete(entry.id)
     }
+    if (this.stopped) return
     const seq = this.state.eventSeq + 1
     await this.record({
       type: 'process.finalized',
@@ -941,7 +1032,6 @@ export class Engine {
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
     this.intents.delete(entry.id)
-    this.finalizing.delete(entry.id)
     this.notify(this.state.entries[entry.id]!)
     void this.admitQueued()
     if (entry.managed && this.options.onManagedExit) {

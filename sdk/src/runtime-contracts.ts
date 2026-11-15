@@ -8,6 +8,7 @@ export const runtimeObserverRegistrationSchema = z.strictObject({
   harnessVersion: z.string().max(100).nullable().optional(),
   adapterInstanceId: z.string().min(1).max(300).optional(),
   capabilities: observerCapabilitiesSchema.optional(),
+  machineId: z.string().min(1).max(200).nullable().optional(),
   executionId: z.string().min(1).optional(),
   harnessSessionId: z.string().min(1).optional(),
   issueId: z.string().min(1).optional(),

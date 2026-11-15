@@ -305,4 +305,33 @@ describe('supervised launch updates', () => {
       'was killed (Ended by SIGKILL.). Recovery report pending. Inspect the working tree before re-delegating.',
     ])
   })
+
+  it('forwards provider, authority, harness, threadRef, and runRef and blocks self authority writes', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      provider: 't3',
+      authority: 'external',
+      harness: 'codex',
+      threadRef: 'thr_123',
+      runRef: 'turn_456',
+      machineId: 'mach_1',
+    })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: 't3',
+        authority: 'external',
+        harness: 'codex',
+        threadRef: 'thr_123',
+        runRef: 'turn_456',
+        machineId: 'mach_1',
+      })
+    )
+
+    const forbidden = await updateDelegationRuntime(
+      'org',
+      'child',
+      { authority: 'projects', runtimeStatus: 'running' },
+      { delegatedExecutionId: 'child' }
+    )
+    expect(forbidden.error?.code).toBe('projects/forbidden')
+  })
 })

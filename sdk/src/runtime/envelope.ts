@@ -39,6 +39,7 @@ export const runtimeEventSourceSchema = z.enum([
   'plugin',
   'process',
   'mcp',
+  't3',
   'derived',
 ])
 export type RuntimeEventSource = z.infer<typeof runtimeEventSourceSchema>

@@ -33,6 +33,8 @@ export const claimBindingBodySchema = z
   .object({
     executionId: z.string().min(1).max(200),
     harnessSessionId: z.string().min(1).max(200).nullable().optional(),
+    machineId: z.string().min(1).max(200).nullable().optional(),
+    harnessVersion: z.string().max(100).nullable().optional(),
   })
   .strict()
 export type ClaimBindingBody = z.infer<typeof claimBindingBodySchema>

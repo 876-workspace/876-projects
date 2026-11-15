@@ -14,6 +14,7 @@ describe('evidence trust tiers', () => {
       'log',
       'plugin',
       'process',
+      't3',
     ])
       expect(isRuntimeOnlyProvenance(provenance)).toBe(true)
     for (const provenance of ['manual', 'mcp', 'derived', 'import', null])

@@ -154,4 +154,92 @@ describe('fleet status', () => {
       'Machines: unavailable'
     )
   })
+
+  it('formats T3 environment, linked environments, and T3 thread refs when present', () => {
+    const text = formatFleet(
+      {
+        object: 'fleet.status',
+        machines: [
+          {
+            object: 'machine',
+            id: 'mach_t3',
+            label: 't3-host',
+            role: 'interactive',
+            online: true,
+            draining: false,
+            sampledAt: 1000,
+            lastHeartbeatAt: 1000,
+            snapshot: null,
+            t3EnvironmentId: 'env_main',
+            t3Version: '0.12.0',
+            t3LinkedEnvironments: [
+              {
+                id: 'env_peer',
+                label: 'Build Box',
+                url: 'https://peer.example',
+                status: 'online',
+              },
+            ],
+            learnedLimits: [],
+            agents: [
+              {
+                provenance: 'reported',
+                harness: 'codex',
+                account: 'work',
+                model: 'gpt-5',
+                runId: 'run_1',
+                executionId: 'exe_1',
+                pid: 777,
+                state: 'running',
+                linked: true,
+                protected: false,
+                startedAt: 970,
+                cwd: '/repo',
+                t3Thread: true,
+                threadRef: 'thr_abc',
+                runRef: 'turn_1',
+              },
+            ],
+          },
+        ],
+        suspendedRoutes: [],
+      },
+      false,
+      1000
+    )
+    expect(text).toContain(
+      't3-host (interactive, online): capacity unknown, pressure unknown; limits unknown; t3 env env_main · v0.12.0 · linked Build Box (env_peer) [online https://peer.example]'
+    )
+    expect(text).toContain(
+      '  codex · work · gpt-5 · run run_1 · running · reported · 1m · pid 777 · t3-thread · thread:thr_abc'
+    )
+
+    const detailed = formatFleet(
+      {
+        object: 'fleet.status',
+        machines: [
+          {
+            object: 'machine',
+            id: 'mach_t3',
+            label: 't3-host',
+            role: 'interactive',
+            online: true,
+            draining: false,
+            sampledAt: 1000,
+            lastHeartbeatAt: 1000,
+            snapshot: null,
+            t3EnvironmentId: 'env_main',
+            t3Version: '0.12.0',
+            learnedLimits: [],
+            agents: [],
+          },
+        ],
+        suspendedRoutes: [],
+      },
+      true,
+      1000
+    )
+    expect(detailed).toContain('"t3EnvironmentId":"env_main"')
+    expect(detailed).toContain('"t3Version":"0.12.0"')
+  })
 })

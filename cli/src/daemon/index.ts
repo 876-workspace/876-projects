@@ -18,7 +18,11 @@ import {
 import { startCommandChannel, resumeLauncher } from './command-channel.js'
 import { createSessionArtifacts } from './session-artifacts.js'
 import { Engine, type EngineOptions } from './engine.js'
-import { cancelT3Delegation } from './runtimes/t3.js'
+import {
+  cancelT3Delegation,
+  matchT3ThreadByCwd,
+  stopT3Thread,
+} from './runtimes/t3.js'
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
@@ -94,18 +98,57 @@ export async function runDaemon(
     homeDir: options.homeDir,
     links: {
       executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+      threadOf: (pid, startTime) => running.threadOf(pid, startTime),
     },
   })
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
     id,
     api,
-    observer
+    observer,
+    {
+      log: (message) => void log(message),
+      onAcceptedT3Executions: async (accepted) => {
+        let queued = false
+        for (const item of accepted) {
+          try {
+            const stopped = await stopT3Thread({
+              homeDir: options.homeDir,
+              executionId: item.executionId,
+              threadRef: item.threadRef,
+              runRef: item.runRef,
+              environmentUrl: item.environmentUrl,
+              log: (message) => void log(message),
+            })
+            if (stopped) {
+              await outbox.enqueue(
+                `ru:${item.executionId}:t3-stopped`,
+                item.executionId,
+                {
+                  kind: 'runtime-update',
+                  body: { metadata: { t3Stopped: true } },
+                }
+              )
+              queued = true
+            }
+          } catch (error) {
+            void log(
+              `warning: t3 thread stop failed for ${item.executionId}: ${error instanceof Error ? error.message : String(error)}`
+            )
+          }
+        }
+        if (queued) void outbox.flush()
+      },
+    }
   )
   const costs = new Costs(join(paths.dir, 'costs.json'))
   await costs.load()
-  const heavy = new HeavyQueue({ costs, capacity: options.heavyCapacity,
-    activity: async (id, text, isRunning) => { await api()?.activity?.(id, text, isRunning) },
+  const heavy = new HeavyQueue({
+    costs,
+    capacity: options.heavyCapacity,
+    activity: async (id, text, isRunning) => {
+      await api()?.activity?.(id, text, isRunning)
+    },
     warn: (message) => void log(message),
   })
   const journal = new Journal(paths)
@@ -160,6 +203,10 @@ export async function runDaemon(
     }),
     timing: options.timing,
     readMeminfo: options.readMeminfo,
+    resolveT3Thread: (cwd) =>
+      matchT3ThreadByCwd(options.homeDir, cwd, {
+        log: (message) => void log(message),
+      }),
     onManagedExit: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
       const api = await delegationApi()
@@ -199,19 +246,41 @@ export async function runDaemon(
   }
   const server = await startServer(paths.socket, {
     'heavy.enqueue': async (params) => {
-      if (!['check', 'test', 'build', 'deploy', 'migrate'].includes(params.jobClass)
-        || typeof params.key !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key)
-        || !Number.isSafeInteger(params.ownerPid) || params.ownerPid <= 0
-        || typeof params.ownerStartTime !== 'string' || !params.ownerStartTime
-        || !Number.isFinite(params.maxWaitMs) || params.maxWaitMs <= 0 || params.maxWaitMs > 86400000)
+      if (
+        !['check', 'test', 'build', 'deploy', 'migrate'].includes(
+          params.jobClass
+        ) ||
+        typeof params.key !== 'string' ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key) ||
+        !Number.isSafeInteger(params.ownerPid) ||
+        params.ownerPid <= 0 ||
+        typeof params.ownerStartTime !== 'string' ||
+        !params.ownerStartTime ||
+        !Number.isFinite(params.maxWaitMs) ||
+        params.maxWaitMs <= 0 ||
+        params.maxWaitMs > 86400000
+      )
         throw new RequestError('bad-request', 'Invalid heavy job request.')
       // Priority comes from the Execution, never an asserted client role.
-      const session = params.executionId ? await api()?.session(params.executionId) : null
-      return heavy.enqueue({ ...params, role: session?.identity.role ?? undefined })
+      const session = params.executionId
+        ? await api()?.session(params.executionId)
+        : null
+      return heavy.enqueue({
+        ...params,
+        role: session?.identity.role ?? undefined,
+      })
     },
-    'heavy.status': async (params) => { await heavy.tick(); return heavy.status(params.id) },
-    'heavy.started': async (params) => ({ accepted: await heavy.started(params.id, params.pid, params.startTime) }),
-    'heavy.finish': async (params) => { await heavy.finish(params.id); return { released: true } },
+    'heavy.status': async (params) => {
+      await heavy.tick()
+      return heavy.status(params.id)
+    },
+    'heavy.started': async (params) => ({
+      accepted: await heavy.started(params.id, params.pid, params.startTime),
+    }),
+    'heavy.finish': async (params) => {
+      await heavy.finish(params.id)
+      return { released: true }
+    },
     ping: async () => ({
       version: options.version,
       protocol: DAEMON_PROTOCOL,
@@ -263,7 +332,10 @@ export async function runDaemon(
     cancel: async (params) => ({
       cancelled:
         (await running.cancel(params.executionId, params.reason)) ||
-        (await cancelT3Delegation(params.executionId)),
+        (await cancelT3Delegation(params.executionId, {
+          homeDir: options.homeDir,
+          log: (message) => void log(message),
+        })),
     }),
     children: async (params) => ({
       children: await running.childrenOf(params),

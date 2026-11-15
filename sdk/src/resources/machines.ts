@@ -5,6 +5,7 @@ import type { Runtime } from '../runtime.js'
 import {
   fleetStatusSchema,
   machineEnrollmentSchema,
+  machineHeartbeatResponseSchema,
   machineSchema,
   type EnrollMachine,
   type MachineHeartbeat,
@@ -73,12 +74,7 @@ export function createMachinesResource(
           signal: options.signal,
           headers: { 'x-876-machine-token': credential },
         },
-        z.object({
-          draining: z.boolean(),
-          repositories: z.array(
-            z.object({ id: z.string(), url: z.string().nullable() })
-          ),
-        })
+        machineHeartbeatResponseSchema
       )
     },
     drain(

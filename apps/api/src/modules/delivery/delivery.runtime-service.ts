@@ -141,6 +141,7 @@ export async function updateDelegationRuntime(
         input.runtimeStatus !== 'connected' &&
         input.runtimeStatus !== 'running') ||
       input.status !== undefined ||
+      input.authority !== undefined ||
       input.exitCode !== undefined ||
       input.endReason !== undefined ||
       input.terminationReason !== undefined
@@ -209,6 +210,11 @@ export async function updateDelegationRuntime(
     ...(input.account !== undefined ? { account: input.account } : {}),
     ...(input.model !== undefined ? { model: input.model } : {}),
     ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
+    ...(input.provider !== undefined ? { provider: input.provider } : {}),
+    ...(input.authority !== undefined ? { authority: input.authority } : {}),
+    ...(input.harness !== undefined ? { harness: input.harness } : {}),
+    ...(input.threadRef !== undefined ? { threadRef: input.threadRef } : {}),
+    ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
     ...(input.heartbeat !== undefined ? { heartbeat: input.heartbeat } : {}),
     ...(input.metadata !== undefined
       ? {

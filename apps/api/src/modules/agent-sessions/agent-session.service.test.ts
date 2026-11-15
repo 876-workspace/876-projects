@@ -201,6 +201,11 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
   execution: { update: vi.fn() },
+  executionRuntimeBinding: {
+    findUnique: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
   runtimeSessionBinding: { findMany: vi.fn() },
   runTask: {
     createMany: vi.fn(),
@@ -1408,5 +1413,56 @@ describe('session activity', () => {
     const stored = rows.find((entry) => entry.id === 'root')!
     expect(stored.sessionActivityText ?? null).toBeNull()
     expect(mapSession(stored, 'root', Date.now()).activity).toBeUndefined()
+  })
+
+  it('attaches threadRef, runRef, and machineId to runtime binding on session start', async () => {
+    tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
+    const result = await service.start('org', {
+      title: 'T3 session',
+      projectKey: 'PRJ',
+      threadRef: 'thr_start',
+      runRef: 'turn_start',
+      machineId: 'mach_start',
+      identity: { harness: 'codex', model: 'gpt-5', source: 'reported' },
+    })
+    expect(result.error).toBeNull()
+    expect(tx.executionRuntimeBinding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        provider: 't3',
+        threadRef: 'thr_start',
+        runRef: 'turn_start',
+        machineId: 'mach_start',
+      }),
+    })
+  })
+
+  it('marks provider t3 from t3Thread ancestry and drops unknown machineId to avoid FK failure', async () => {
+    const txWithMachine = tx as typeof tx & {
+      machine: { findUnique: ReturnType<typeof vi.fn> }
+    }
+    txWithMachine.machine = { findUnique: vi.fn().mockResolvedValue(null) }
+    tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
+    const result = await service.start('org', {
+      title: 'Observed T3 ancestor session',
+      projectKey: 'PRJ',
+      t3Thread: true,
+      machineId: 'mach_unenrolled',
+      identity: { harness: 'claude-code', source: 'reported' },
+    })
+    expect(result.error).toBeNull()
+    expect(txWithMachine.machine.findUnique).toHaveBeenCalledWith({
+      where: {
+        tenantId_id: { tenantId: 'tenant', id: 'mach_unenrolled' },
+      },
+      select: { id: true },
+    })
+    expect(tx.executionRuntimeBinding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        provider: 't3',
+        machineId: null,
+        threadRef: null,
+      }),
+    })
+    delete (tx as { machine?: unknown }).machine
   })
 })

@@ -1,4 +1,5 @@
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import { createProjectsClient } from '@876/projects'
 
 /** Projects SDK adapter for the credential calls the agent daemon makes per delegation. */
@@ -35,12 +36,17 @@ export type LaunchProjectsClient = {
     externalSessionId: string
     harnessKey: string
     harnessVersion?: string | null
+    machineId?: string | null
   }): Promise<LaunchResult<{ id: string }>>
   mintObserverCredential(
     observerId: string,
     input: { ttlSeconds?: number }
   ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
   revokeObserverCredential(credentialId: string): Promise<LaunchResult<boolean>>
+  ingestRuntimeEvents?(
+    credentialToken: string,
+    events: RuntimeEventIngest[]
+  ): Promise<LaunchResult<boolean>>
   /** Full URL of the runtime OTLP receiver for this organization. */
   runtimeOtlpEndpoint(): string
 }
@@ -138,6 +144,40 @@ export function createLaunchProjectsClient(
         ),
         ({ revoked }) => revoked
       )
+    },
+    async ingestRuntimeEvents(credentialToken, events) {
+      if (events.length === 0) return { data: true, error: null }
+      try {
+        const response = await fetchImpl(
+          `${config.baseUrl.replace(/\/+$/, '')}/v1/organizations/${encodeURIComponent(org)}/runtime/events`,
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              authorization: `Bearer ${credentialToken}`,
+            },
+            body: JSON.stringify({ events }),
+            signal: requestOptions().signal,
+          }
+        )
+        const payload = (await response.json().catch(() => null)) as {
+          error?: { message?: string; code?: string } | null
+        } | null
+        if (!response.ok || payload?.error)
+          return {
+            data: null,
+            error:
+              payload?.error?.message ??
+              payload?.error?.code ??
+              `HTTP ${response.status}`,
+          }
+        return { data: true, error: null }
+      } catch (error) {
+        return {
+          data: null,
+          error: error instanceof Error ? error.message : String(error),
+        }
+      }
     },
     runtimeOtlpEndpoint() {
       return `${config.baseUrl}/v1/organizations/${encodeURIComponent(org)}/runtime/otlp`

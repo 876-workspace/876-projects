@@ -60,6 +60,8 @@ export type SerializedRuntimeBinding = {
   executionId: string | null
   bindingGeneration: number
   observerInstanceId: string
+  machineId: string | null
+  harnessVersion: string | null
   boundAt: number
   endedAt: number | null
 }
@@ -76,6 +78,8 @@ export function serializeRuntimeBinding(
     executionId: row.executionId,
     bindingGeneration: row.bindingGeneration,
     observerInstanceId: row.observerInstanceId,
+    machineId: row.machineId ?? null,
+    harnessVersion: row.harnessVersion ?? null,
     boundAt: Number(row.boundAt),
     endedAt: unix(row.endedAt),
   }

@@ -277,6 +277,11 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   account: z.string().trim().min(1).max(500).nullable().optional(),
   model: z.string().trim().min(1).max(200).nullable().optional(),
   machineId: z.string().trim().min(1).max(200).nullable().optional(),
+  provider: z.string().trim().min(1).max(100).optional(),
+  authority: z.enum(RUNTIME_AUTHORITIES).optional(),
+  harness: z.string().trim().min(1).max(100).optional(),
+  threadRef: z.string().trim().min(1).max(200).nullable().optional(),
+  runRef: z.string().trim().min(1).max(200).nullable().optional(),
   heartbeat: z.literal(true).optional(),
   metadata: z.record(z.string(), z.json()).nullable().optional(),
   scopeViolations: z

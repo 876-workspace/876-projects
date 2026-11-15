@@ -106,4 +106,46 @@ describe('createDaemonApi deliver', () => {
       expect.anything()
     )
   })
+
+  it('returns acceptedT3Executions from machineHeartbeat responses', async () => {
+    const postMock = vi.fn().mockResolvedValue({
+      data: {
+        draining: false,
+        repositories: [{ id: 'repo_1', url: null }],
+        acceptedT3Executions: [
+          {
+            executionId: 'agex_t3',
+            organizationId: 'org_1',
+            threadRef: 'thread_4',
+            runRef: null,
+            environmentUrl: 'http://127.0.0.1:3773',
+          },
+        ],
+      },
+      error: null,
+    })
+    const api = createDaemonApi({
+      session: vi.fn(),
+      reports: vi.fn(),
+      brief: vi.fn(),
+      get: vi.fn(),
+      post: postMock,
+    })
+    const res = await api.machineHeartbeat('mach_1', 'cred_1', {
+      sampledAt: 1000,
+    })
+    expect(res).toEqual({
+      draining: false,
+      repositories: [{ id: 'repo_1', url: null }],
+      acceptedT3Executions: [
+        {
+          executionId: 'agex_t3',
+          organizationId: 'org_1',
+          threadRef: 'thread_4',
+          runRef: null,
+          environmentUrl: 'http://127.0.0.1:3773',
+        },
+      ],
+    })
+  })
 })

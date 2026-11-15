@@ -33,6 +33,8 @@ export type Delivery =
 export class Outbox {
   private ops: QueuedOp[] = []
   private flushing: Promise<void> | null = null
+  private persisting: Promise<void> = Promise.resolve()
+  private tmpSeq = 0
 
   constructor(
     private readonly file: string,
@@ -60,16 +62,21 @@ export class Outbox {
     }
   }
 
-  private async persist() {
-    await mkdir(dirname(this.file), { recursive: true, mode: 0o700 })
-    const tmp = `${this.file}.tmp`
-    await writeFile(
-      tmp,
-      this.ops.map((op) => JSON.stringify(op)).join('\n') +
-        (this.ops.length ? '\n' : ''),
-      { mode: 0o600 }
-    )
-    await rename(tmp, this.file)
+  private persist(): Promise<void> {
+    const next = this.persisting.then(async () => {
+      await mkdir(dirname(this.file), { recursive: true, mode: 0o700 })
+      const tmp = `${this.file}.${process.pid}.${++this.tmpSeq}.tmp`
+      await writeFile(
+        tmp,
+        this.ops.map((op) => JSON.stringify(op)).join('\n') +
+          (this.ops.length ? '\n' : ''),
+        { mode: 0o600 }
+      )
+      await rename(tmp, this.file)
+    })
+    // Swallow failure on the tail so one error never poisons subsequent persists.
+    this.persisting = next.catch(() => undefined)
+    return next
   }
 
   /**

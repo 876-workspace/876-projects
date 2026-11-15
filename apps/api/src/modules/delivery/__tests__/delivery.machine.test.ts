@@ -16,6 +16,7 @@ const { repository, shared, delivery, routeHealth } = vi.hoisted(() => ({
     findMachineCredential: vi.fn(),
     recordMachineHeartbeat: vi.fn(),
     listActiveBindings: vi.fn(),
+    listAcceptedT3Bindings: vi.fn(),
     listExecutionsByIds: vi.fn(),
     setMachineDraining: vi.fn(),
     revokeMachine: vi.fn(),
@@ -92,6 +93,7 @@ beforeEach(() => {
   repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listActiveBindings.mockResolvedValue([])
+  repository.listAcceptedT3Bindings.mockResolvedValue([])
   repository.listExecutionsByIds.mockResolvedValue([])
   delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
@@ -368,6 +370,125 @@ describe('delivery.machine enrollment and fleet routes', () => {
       runId: null,
       linked: false,
       executionId: null,
+    })
+  })
+
+  it('serializes T3 machine metadata, T3 thread bindings, and acceptedT3Executions on heartbeat', async () => {
+    const linked = [
+      {
+        id: 'env_peer',
+        label: 'Workstation',
+        url: 'https://t3.example.test',
+        status: 'online',
+      },
+    ]
+    repository.listMachines.mockResolvedValue([
+      {
+        ...row,
+        t3EnvironmentId: 'env_local',
+        t3Version: '0.12.0',
+        t3LinkedEnvironments: linked,
+        observedProcesses: [
+          observed({
+            pid: 701,
+            t3Thread: true,
+            threadRef: 'thr_obs',
+            runRef: 'turn_obs',
+          }),
+        ],
+      },
+    ])
+    repository.listActiveBindings.mockResolvedValue([
+      {
+        executionId: 'exe_t3',
+        machineId: 'machine',
+        provider: 't3',
+        authority: 'external',
+        harness: 'codex',
+        model: 'gpt-5',
+        account: null,
+        pid: 702,
+        threadRef: 'thr_bind',
+        runRef: 'turn_bind',
+        runtimeStatus: 'running',
+        execution: { runId: 'run_t3', startedAt: 950n, createdAt: 900n },
+      },
+    ])
+
+    const fleet = await fleetStatus('org_1', undefined, 1100)
+    expect(fleet.data?.machines[0]).toMatchObject({
+      t3EnvironmentId: 'env_local',
+      t3Version: '0.12.0',
+      t3LinkedEnvironments: linked,
+    })
+    expect(fleet.data?.machines[0]?.agents).toEqual([
+      expect.objectContaining({
+        executionId: 'exe_t3',
+        t3Thread: true,
+        threadRef: 'thr_bind',
+        runRef: 'turn_bind',
+      }),
+      expect.objectContaining({
+        pid: 701,
+        t3Thread: true,
+        threadRef: 'thr_obs',
+        runRef: 'turn_obs',
+      }),
+    ])
+
+    repository.listAcceptedT3Bindings.mockResolvedValue([
+      {
+        executionId: 'exe_accept',
+        provider: 't3',
+        harness: 'codex',
+        threadRef: 'thr_accept',
+        runRef: 'turn_accept',
+        metadata: { environmentUrl: 'https://t3.example.test' },
+      },
+      {
+        executionId: 'exe_stopped',
+        provider: 't3',
+        harness: 'codex',
+        threadRef: 'thr_stopped',
+        runRef: null,
+        metadata: {
+          t3Stopped: true,
+          environmentUrl: 'https://t3.example.test',
+        },
+      },
+      {
+        executionId: 'exe_local_only',
+        provider: 'local',
+        harness: 'codex',
+        threadRef: 'thr_other',
+        runRef: null,
+        metadata: {},
+      },
+    ])
+
+    const hb = await machineHeartbeat(
+      'org_1',
+      'machine',
+      'synthetic-credential',
+      {
+        t3EnvironmentId: 'env_local',
+        t3Version: '0.12.1',
+        t3LinkedEnvironments: linked,
+      }
+    )
+    expect(hb.error).toBeNull()
+    expect(hb.data).toEqual({
+      draining: false,
+      repositories: [],
+      acceptedT3Executions: [
+        {
+          executionId: 'exe_accept',
+          organizationId: 'tenant',
+          threadRef: 'thr_accept',
+          runRef: 'turn_accept',
+          environmentUrl: 'https://t3.example.test',
+        },
+      ],
     })
   })
 })

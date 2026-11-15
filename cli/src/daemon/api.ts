@@ -39,6 +39,14 @@ export type BriefScope = {
   forbiddenPaths: readonly string[]
 }
 
+export type AcceptedT3Execution = {
+  executionId: string
+  organizationId?: string
+  threadRef: string
+  runRef: string | null
+  environmentUrl: string | null
+}
+
 /** What the daemon needs from Projects. Reads fail open to null. */
 export type DaemonApi = {
   enrollMachine?(
@@ -52,6 +60,7 @@ export type DaemonApi = {
   ): Promise<{
     draining: boolean
     repositories: { id: string; url: string | null }[]
+    acceptedT3Executions?: AcceptedT3Execution[]
   }>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
   activity?(executionId: string, text: string, running: boolean): Promise<void>
@@ -101,6 +110,7 @@ export function createDaemonApi(
       const result = await http.post<{
         draining: boolean
         repositories: { id: string; url: string | null }[]
+        acceptedT3Executions?: AcceptedT3Execution[]
       }>(
         `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
         body,
@@ -122,9 +132,18 @@ export function createDaemonApi(
       return true
     },
     async activity(executionId, text, running) {
-      await http.post(`/delivery/agent-sessions/${encodeURIComponent(executionId)}/update`, {
-        activity: { text, kind: running ? 'running' : 'waiting', source: 'harness', at: Math.floor(Date.now() / 1000) },
-      }, AbortSignal.timeout(WRITE_TIMEOUT_MS))
+      await http.post(
+        `/delivery/agent-sessions/${encodeURIComponent(executionId)}/update`,
+        {
+          activity: {
+            text,
+            kind: running ? 'running' : 'waiting',
+            source: 'harness',
+            at: Math.floor(Date.now() / 1000),
+          },
+        },
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
     },
     async session(executionId) {
       return (await http.session(executionId, read())).data

@@ -849,4 +849,51 @@ describe('delegated hook session authority', () => {
       })
     ).toBe(false)
   })
+
+  it('authorizes self threadRef/runRef attachment on runtime-update while rejecting authority escalation', async () => {
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        capabilities: ['execution.self.write'],
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/executions/:executionId/runtime-update',
+        params: { executionId: 'worker' },
+        body: {
+          provider: 't3',
+          harness: 'codex',
+          machineId: 'mach_1',
+          threadRef: 'thr_123',
+          runRef: 'turn_456',
+        },
+      })
+    ).toBe(true)
+
+    verify.mockResolvedValueOnce({
+      data: {
+        ...grant,
+        capabilities: ['execution.self.write'],
+      },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        organizationId: 'org',
+        token: 'pjdt_test',
+        method: 'POST',
+        route: '/delivery/executions/:executionId/runtime-update',
+        params: { executionId: 'worker' },
+        body: {
+          authority: 'projects',
+          threadRef: 'thr_123',
+        },
+      })
+    ).toBe(false)
+  })
 })

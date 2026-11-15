@@ -2,6 +2,15 @@ import { z } from 'zod'
 import { agentRouteHealthSchema } from './route-health.js'
 
 const bytes = z.number().finite().nonnegative()
+export const t3LinkedEnvironmentSchema = z
+  .object({
+    id: z.string().min(1).max(200),
+    label: z.string().max(200).nullable().optional(),
+    url: z.string().max(1000).nullable().optional(),
+    status: z.string().max(100).nullable().optional(),
+  })
+  .strict()
+
 export const machineFactsSchema = z
   .object({
     os: z.string().min(1).max(100),
@@ -13,6 +22,13 @@ export const machineFactsSchema = z
     diskTotalBytes: bytes.nullable(),
     diskFreeBytes: bytes.nullable(),
     osFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+    t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
+    t3Version: z.string().min(1).max(100).nullable().optional(),
+    t3LinkedEnvironments: z
+      .array(t3LinkedEnvironmentSchema)
+      .max(50)
+      .nullable()
+      .optional(),
   })
   .strict()
 
@@ -111,6 +127,9 @@ export const observedProcessSchema = z
     executionId: z.string().max(200).nullable(),
     protected: z.boolean(),
     protectedReason: z.string().max(200).nullable(),
+    t3Thread: z.boolean().optional(),
+    threadRef: z.string().max(200).nullable().optional(),
+    runRef: z.string().max(200).nullable().optional(),
   })
   .strict()
 
@@ -130,8 +149,29 @@ export const machineHeartbeatSchema = z
     inventories: machineInventoriesSchema.optional(),
     /** The full set of observed harness processes, sent when it changes. */
     processes: z.array(observedProcessSchema).max(500).optional(),
+    t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
+    t3Version: z.string().min(1).max(100).nullable().optional(),
+    t3LinkedEnvironments: z
+      .array(t3LinkedEnvironmentSchema)
+      .max(50)
+      .nullable()
+      .optional(),
   })
   .strict()
+export const acceptedT3ExecutionSchema = z.object({
+  executionId: z.string(),
+  organizationId: z.string(),
+  threadRef: z.string(),
+  runRef: z.string().nullable(),
+  environmentUrl: z.string().nullable(),
+})
+export const machineHeartbeatResponseSchema = z.object({
+  draining: z.boolean(),
+  repositories: z.array(
+    z.object({ id: z.string(), url: z.string().nullable() })
+  ),
+  acceptedT3Executions: z.array(acceptedT3ExecutionSchema).optional(),
+})
 export const fleetAgentSchema = z.object({
   provenance: z.enum(['managed', 'reported', 'observed']),
   harness: z.string().nullable(),
@@ -146,6 +186,9 @@ export const fleetAgentSchema = z.object({
   protected: z.boolean(),
   startedAt: z.number().nullable(),
   cwd: z.string().nullable(),
+  t3Thread: z.boolean().optional(),
+  threadRef: z.string().nullable().optional(),
+  runRef: z.string().nullable().optional(),
 })
 export const machineSchema = z.object({
   object: z.literal('machine'),
@@ -159,6 +202,12 @@ export const machineSchema = z.object({
   snapshot: machineSnapshotSchema.nullable(),
   facts: machineFactsSchema.nullable().optional(),
   inventories: machineInventoriesSchema.nullable().optional(),
+  t3EnvironmentId: z.string().nullable().optional(),
+  t3Version: z.string().nullable().optional(),
+  t3LinkedEnvironments: z
+    .array(t3LinkedEnvironmentSchema)
+    .nullable()
+    .optional(),
   learnedLimits: z.array(z.string()),
   agents: z.array(fleetAgentSchema),
 })
@@ -171,6 +220,11 @@ export const machineEnrollmentSchema = z.object({
   machineId: z.string(),
   credential: z.string(),
 })
+export type T3LinkedEnvironment = z.infer<typeof t3LinkedEnvironmentSchema>
+export type AcceptedT3Execution = z.infer<typeof acceptedT3ExecutionSchema>
+export type MachineHeartbeatResponse = z.infer<
+  typeof machineHeartbeatResponseSchema
+>
 export type MachineFacts = z.infer<typeof machineFactsSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
 export type ObservedProcess = z.infer<typeof observedProcessSchema>
@@ -221,5 +275,5 @@ export function agentLine(agent: FleetAgent, nowSeconds: number): string {
       ? 'age unknown'
       : age(nowSeconds - agent.startedAt),
   ]
-  return `  ${parts.join(' · ')}${agent.protected ? ' · protected' : ''}${agent.pid === null ? '' : ` · pid ${agent.pid}`}`
+  return `  ${parts.join(' · ')}${agent.protected ? ' · protected' : ''}${agent.pid === null ? '' : ` · pid ${agent.pid}`}${agent.t3Thread ? ' · t3-thread' : ''}${agent.threadRef ? ` · thread:${agent.threadRef}` : ''}`
 }

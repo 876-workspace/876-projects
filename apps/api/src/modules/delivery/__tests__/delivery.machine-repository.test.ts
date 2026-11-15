@@ -117,4 +117,68 @@ describe('delivery.machine repository', () => {
       2002n
     )
   })
+
+  it('persists and clears T3 environment metadata on enrollment and heartbeat', async () => {
+    const linked = [
+      { id: 'env_peer', label: 'Peer', url: 'https://peer.test', status: 'ok' },
+    ]
+    tx.machine.upsert.mockResolvedValue({ id: 'machine' })
+    tx.machineEnrollment.create.mockResolvedValue({ id: 'enr_2' })
+
+    await enrollMachine({
+      ...input,
+      enrollment: {
+        ...input.enrollment,
+        label: 'hz-t3',
+        facts: {
+          ...facts,
+          t3EnvironmentId: 'env_main',
+          t3Version: '0.12.0',
+          t3LinkedEnvironments: linked,
+        },
+      },
+    })
+    expect(tx.machine.upsert.mock.calls[0]![0].update).toMatchObject({
+      t3EnvironmentId: 'env_main',
+      t3Version: '0.12.0',
+      t3LinkedEnvironments: linked,
+    })
+
+    tx.machine.findUnique.mockResolvedValue({
+      sampledAt: 1000n,
+      inventories: null,
+    })
+    tx.machine.update.mockResolvedValue({ id: 'machine' })
+
+    await recordMachineHeartbeat(
+      'tenant',
+      'machine',
+      {
+        t3EnvironmentId: 'env_main',
+        t3Version: '0.12.1',
+        t3LinkedEnvironments: linked,
+      },
+      1010n
+    )
+    expect(tx.machine.update.mock.calls[0]![0].data).toMatchObject({
+      t3EnvironmentId: 'env_main',
+      t3Version: '0.12.1',
+      t3LinkedEnvironments: linked,
+    })
+
+    await recordMachineHeartbeat(
+      'tenant',
+      'machine',
+      {
+        t3LinkedEnvironments: null,
+      },
+      1020n
+    )
+    expect(tx.machine.update.mock.calls[1]![0].data).toHaveProperty(
+      't3LinkedEnvironments'
+    )
+    expect(
+      tx.machine.update.mock.calls[1]![0].data.t3LinkedEnvironments
+    ).not.toBeNull()
+  })
 })

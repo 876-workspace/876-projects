@@ -32,7 +32,10 @@ function jsonResponse(payload: unknown, status = 200): Response {
       createdAt: 1,
       ...envelope.data,
     }
-  } else if (envelope.data?.id === 'rtobs_1') {
+  } else if (
+    typeof envelope.data?.id === 'string' &&
+    envelope.data.id.startsWith('rtobs_')
+  ) {
     envelope.data = {
       object: 'projects.runtime-observer',
       projectId: null,
@@ -139,5 +142,64 @@ describe('createLaunchProjectsClient', () => {
     expect(client.runtimeOtlpEndpoint()).toBe(
       'https://projects.example/v1/organizations/org_123/runtime/otlp'
     )
+  })
+
+  it('forwards machineId on registerObserver and posts runtime events with bearer auth', async () => {
+    const calls: { url: string; auth: string | undefined; body: unknown }[] = []
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const headers = init?.headers as Record<string, string> | undefined
+      calls.push({
+        url,
+        auth: headers?.authorization,
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      })
+      if (url.endsWith('/runtime/events'))
+        return jsonResponse({ data: [] }, 201)
+      return jsonResponse({ data: { id: 'rtobs_2' } })
+    })
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+
+    const reg = await client.registerObserver({
+      externalSessionId: 'thread_7',
+      harnessKey: 'claude-code',
+      machineId: 'mach_77',
+    })
+    expect(reg).toEqual({ data: { id: 'rtobs_2' }, error: null })
+    expect(calls[0]?.body).toMatchObject({
+      externalSessionId: 'thread_7',
+      harnessKey: 'claude-code',
+      machineId: 'mach_77',
+    })
+
+    const ingested = await client.ingestRuntimeEvents?.('pjrt_mem_secret', [
+      {
+        sourceEventId: 't3:thread_7:session:started',
+        credentialId: 'rtcred_7',
+        occurredAt: 1700000000,
+        organizationId: 'org_123',
+        externalSessionId: 'thread_7',
+        harnessKey: 'claude-code',
+        source: 'mcp',
+        kind: 'session.started',
+        safeAttributes: { provenance: 't3', status: 'running' },
+      },
+    ])
+    expect(ingested).toEqual({ data: true, error: null })
+    expect(calls[1]).toEqual({
+      url: 'https://projects.example/v1/organizations/org_123/runtime/events',
+      auth: 'Bearer pjrt_mem_secret',
+      body: {
+        events: [
+          expect.objectContaining({
+            sourceEventId: 't3:thread_7:session:started',
+            kind: 'session.started',
+            source: 'mcp',
+          }),
+        ],
+      },
+    })
   })
 })

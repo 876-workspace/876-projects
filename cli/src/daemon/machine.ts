@@ -55,6 +55,18 @@ export const CREDENTIAL_PATHS = [
   '.cline/data/secrets.json',
 ] as const
 
+export {
+  createT3VersionGuard,
+  normalizeT3Version,
+  parseT3EnvironmentList,
+  parseT3Status,
+  probeT3,
+  TESTED_T3_VERSIONS,
+  type T3ProbeResult,
+} from './runtimes/t3-probe.js'
+
+export { readMachineId } from '@876/projects/agent-lineage'
+
 export async function machineId(homeDir: string): Promise<string> {
   const dir = join(homeDir, '.876')
   const file = join(dir, 'machine-id')

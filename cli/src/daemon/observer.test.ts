@@ -8,7 +8,10 @@ import {
   accountInstance,
   descendants,
   harnessOf,
+  hasT3Ancestor,
+  isT3ServeProcess,
   observe,
+  observedSignature,
   ProcessObserver,
   protectedReason,
   readProcfs,
@@ -377,5 +380,117 @@ describe('sending only changes', () => {
 
     await rm(join(root, '6'), { recursive: true })
     expect((await observer.scan()).changed).toBe(true)
+  })
+})
+
+describe('T3 thread attribution and wrapper aliases', () => {
+  it('recognizes account and ACP wrapper harness aliases', () => {
+    expect(harnessOf('claude2', ['claude2', '-p', 'hi'])).toBe('claude')
+    expect(harnessOf('agy2', ['agy2'])).toBe('agy')
+    expect(harnessOf('agy3', ['agy3'])).toBe('agy')
+    expect(harnessOf('agy2-acp', ['agy2-acp'])).toBe('agy')
+    expect(harnessOf('agy3-acp', ['agy3-acp'])).toBe('agy')
+    expect(harnessOf('node', ['node', '/opt/agy_acp_server.par'])).toBe('agy')
+    expect(harnessOf('agy_acp_server.par', ['/opt/agy_acp_server.par'])).toBe(
+      'agy'
+    )
+  })
+
+  it('attributes T3 threads via env, links, or T3 serve parent without protecting child provider processes', async () => {
+    await writeFile(join(root, 'uptime'), '100.0 1.0')
+    await fakeProcess({
+      pid: 10,
+      ppid: 1,
+      name: 't3',
+      args: ['t3', 'serve'],
+    })
+    await fakeProcess({
+      pid: 11,
+      ppid: 10,
+      name: 'claude',
+      args: ['claude', '-p', 'task'],
+      start: 200,
+      environ: { T3_THREAD_ID: 'thr_env' },
+    })
+    await fakeProcess({
+      pid: 12,
+      ppid: 10,
+      name: 'codex',
+      args: ['codex'],
+      start: 201,
+    })
+    await fakeProcess({
+      pid: 13,
+      ppid: 1,
+      name: 't3-resource-mon',
+      args: ['t3-resource-monitor'],
+    })
+    await fakeProcess({
+      pid: 14,
+      ppid: 13,
+      name: 'claude2',
+      args: ['claude2'],
+      start: 202,
+      environ: { T3CODE_THREAD_ID: 'thr_code_env' },
+    })
+    await fakeProcess({
+      pid: 15,
+      ppid: 1,
+      name: 'bash',
+      args: ['bash', '-c', 'cd /tmp/t3'],
+    })
+
+    expect(isT3ServeProcess({ name: 't3', args: ['t3', 'serve'] })).toBe(true)
+    expect(
+      isT3ServeProcess({ name: 'node', args: ['node', '/usr/lib/t3.mjs'] })
+    ).toBe(true)
+    expect(
+      isT3ServeProcess({
+        name: 't3-resource-mon',
+        args: ['t3-resource-monitor'],
+      })
+    ).toBe(false)
+    expect(
+      isT3ServeProcess({ name: 'bash', args: ['bash', '-c', 'cd /tmp/t3'] })
+    ).toBe(false)
+
+    const { processes } = observe(await readProcfs(root), {
+      homeDir: '/home/tester',
+      platform: 'linux',
+      links: {
+        executionOf: () => null,
+        threadOf: (pid, startTime) =>
+          pid === 12 && startTime === '201' ? 'thr_linked' : null,
+      },
+    })
+
+    const byPid = new Map(processes.map((proc) => [proc.pid, proc]))
+    expect(byPid.get(11)).toMatchObject({
+      harness: 'claude',
+      t3Thread: true,
+      threadRef: 'thr_env',
+      protected: false,
+      protectedReason: null,
+    })
+    expect(byPid.get(12)).toMatchObject({
+      harness: 'codex',
+      t3Thread: true,
+      threadRef: 'thr_linked',
+      protected: false,
+      protectedReason: null,
+    })
+    expect(byPid.get(14)).toMatchObject({
+      harness: 'claude',
+      t3Thread: true,
+      threadRef: 'thr_code_env',
+      protected: false,
+    })
+    expect(
+      observedSignature([{ ...byPid.get(12)!, threadRef: 'thr_linked' }])
+    ).not.toBe(
+      observedSignature([{ ...byPid.get(12)!, threadRef: 'thr_other' }])
+    )
+    expect(await hasT3Ancestor(12, { root, platform: 'linux' })).toBe(true)
+    expect(await hasT3Ancestor(14, { root, platform: 'linux' })).toBe(false)
   })
 })

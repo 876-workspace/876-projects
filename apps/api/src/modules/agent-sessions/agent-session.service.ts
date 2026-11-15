@@ -581,6 +581,80 @@ function sessionWebUrl(id: string): string {
  * (conflicts, closed Briefs, superseded roots, continuation chains) live only
  * in joinBriefAttempt, so this adapter maps its result to a session.
  */
+function hasRuntimeAttachment(input: StartAgentSessionInput): boolean {
+  return (
+    Boolean(input.t3Thread) ||
+    input.threadRef !== undefined ||
+    input.runRef !== undefined ||
+    input.machineId !== undefined
+  )
+}
+
+async function attachSessionRuntime(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  input: StartAgentSessionInput,
+  timestamp: bigint
+): Promise<void> {
+  if (!hasRuntimeAttachment(input)) return
+  const isT3 = Boolean(input.t3Thread) || input.threadRef !== undefined
+  let validMachineId = input.machineId
+  if (validMachineId !== undefined) {
+    const machineDelegate = (
+      tx as Prisma.TransactionClient & {
+        machine?: {
+          findUnique: (args: {
+            where: { tenantId_id: { tenantId: string; id: string } }
+            select: { id: true }
+          }) => Promise<{ id: string } | null>
+        }
+      }
+    ).machine
+    if (machineDelegate) {
+      const enrolled = await machineDelegate.findUnique({
+        where: { tenantId_id: { tenantId, id: validMachineId } },
+        select: { id: true },
+      })
+      if (!enrolled) validMachineId = undefined
+    }
+  }
+  if (!isT3 && input.runRef === undefined && validMachineId === undefined) return
+  const existing = await tx.executionRuntimeBinding.findUnique({
+    where: { executionId },
+  })
+  if (existing) {
+    await tx.executionRuntimeBinding.update({
+      where: { executionId },
+      data: {
+        ...(input.threadRef !== undefined
+          ? { threadRef: input.threadRef }
+          : {}),
+        ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
+        ...(validMachineId !== undefined ? { machineId: validMachineId } : {}),
+        ...(isT3 && existing.provider === 'local' ? { provider: 't3' } : {}),
+      },
+    })
+  } else {
+    await tx.executionRuntimeBinding.create({
+      data: {
+        executionId,
+        tenantId,
+        provider: isT3 ? 't3' : 'local',
+        authority: 'observed',
+        harness: input.identity?.harness ?? null,
+        model: input.identity?.model ?? null,
+        machineId: validMachineId ?? null,
+        threadRef: input.threadRef ?? null,
+        runRef: input.runRef ?? null,
+        runtimeStatus: 'running',
+        runtimeUpdatedAt: timestamp,
+        heartbeatAt: timestamp,
+      },
+    })
+  }
+}
+
 async function startOnBrief(
   organizationId: string,
   briefId: string,
@@ -596,6 +670,13 @@ async function startOnBrief(
   })
   if (joined.error) return { data: null, error: joined.error }
   const id = joined.data.execution.id
+  if (hasRuntimeAttachment(input)) {
+    const attached = await execute(organizationId, async (tx, tenantId) => {
+      await attachSessionRuntime(tx, tenantId, id, input, now())
+      return true
+    })
+    if (attached.error) return { data: null, error: attached.error }
+  }
   const session = await retrieve(organizationId, id)
   if (session.error) return { data: null, error: session.error }
   return {
@@ -808,6 +889,13 @@ export async function start(
       : null
 
     if (existingByRef) {
+      await attachSessionRuntime(
+        tx,
+        tenantId,
+        existingByRef.id,
+        input,
+        timestamp
+      )
       const session = await mapped(
         tx,
         tenantId,
@@ -1050,6 +1138,7 @@ export async function start(
         })),
       })
     }
+    await attachSessionRuntime(tx, tenantId, id, input, timestamp)
     const session = await mapped(tx, tenantId, id, runId)
     return {
       session,

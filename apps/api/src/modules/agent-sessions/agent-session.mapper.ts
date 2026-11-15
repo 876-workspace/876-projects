@@ -35,6 +35,10 @@ export const sessionInclude = {
       model: true,
       reasoningEffort: true,
       accessMode: true,
+      threadRef: true,
+      runRef: true,
+      machineId: true,
+      pid: true,
       runtimeStatus: true,
       heartbeatAt: true,
       runtimeUpdatedAt: true,
@@ -242,6 +246,10 @@ export function mapSession(
           provider: row.runtimeBinding.provider,
           authority: row.runtimeBinding.authority,
           accessMode: row.runtimeBinding.accessMode,
+          threadRef: row.runtimeBinding.threadRef ?? null,
+          runRef: row.runtimeBinding.runRef ?? null,
+          machineId: row.runtimeBinding.machineId ?? null,
+          pid: row.runtimeBinding.pid ?? null,
           metadata:
             row.runtimeBinding.metadata &&
             typeof row.runtimeBinding.metadata === 'object' &&

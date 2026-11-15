@@ -15,6 +15,7 @@ import {
   meaningfulChange,
   meminfoValue,
   pressure,
+  readMachineId,
   toolVersion,
   warmCheckouts,
 } from './machine.js'
@@ -186,5 +187,13 @@ describe('daemon machine identity and sampling', () => {
       expect.objectContaining({ branch: null, dirty: true, nodeModules: true }),
     ])
     expect(await warmCheckouts([root], [])).toEqual([])
+  })
+
+  it('reads machine-id only when present without creating it', async () => {
+    const home = await mkdtemp(join(tmpdir(), '876-machine-read-'))
+    directories.push(home)
+    expect(await readMachineId(home)).toBeNull()
+    const created = await machineId(home)
+    expect(await readMachineId(home)).toBe(created)
   })
 })

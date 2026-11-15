@@ -420,4 +420,147 @@ describe('reboot recovery', () => {
       endDetail: 'process ended while the daemon was not running',
     })
   })
+
+  it('binds T3-hosted observed processes with provider t3 and resolves missing threadRef by cwd', async () => {
+    const sessions: Record<string, unknown> = {}
+    const resolveT3Thread = async (dir: string) =>
+      dir === cwd ? 'thread_from_cwd' : null
+    const { engine, outbox } = await createEngine({
+      resolveT3Thread,
+      api: () =>
+        ({
+          async session(id: string) {
+            return sessions[id] ?? null
+          },
+          async reports() {
+            return []
+          },
+          async briefScope() {
+            return { scopePaths: [], forbiddenPaths: [] }
+          },
+        }) as unknown as DaemonApi,
+    })
+
+    const startTime = (await processStartTime(process.pid)) ?? '1'
+    await engine.register({
+      pid: process.pid,
+      startTime,
+      nativeRef: 'claude-code:t3_obs',
+      cwd,
+      executionId: 'agex_t3_obs',
+      t3Thread: true,
+    })
+    expect(engine.threadOf(process.pid, startTime)).toBe('thread_from_cwd')
+    await outbox.flush()
+    expect(delivered.find((op) => op.kind === 'bind')?.body).toMatchObject({
+      provider: 't3',
+      authority: 'observed',
+      pid: process.pid,
+      machineId: 'machine_test',
+      threadRef: 'thread_from_cwd',
+    })
+
+    // Upgrades an already-bound observed entry via runtime-update when threadRef arrives later.
+    sessions.agex_t3_upgrade = {
+      processStatus: 'running',
+      processAuthority: 'observed',
+      runtime: { provider: '876-daemon', authority: 'observed', pid: 4321 },
+      endedAt: null,
+      state: 'active',
+    }
+    await engine.register({
+      pid: process.pid + 1,
+      startTime: '999',
+      nativeRef: 'codex-cli:u',
+      cwd: '/other',
+      executionId: 'agex_t3_upgrade',
+    })
+    await engine.register({
+      pid: process.pid + 1,
+      startTime: '999',
+      nativeRef: 'codex-cli:u',
+      cwd: '/other',
+      t3Thread: true,
+      threadRef: 'thread_late',
+    })
+    await outbox.flush()
+    expect(
+      delivered.find((op) => op.key === 'ru:agex_t3_upgrade:t3-attach')?.body
+    ).toMatchObject({
+      provider: 't3',
+      machineId: 'machine_test',
+      pid: process.pid + 1,
+      threadRef: 'thread_late',
+    })
+  })
+
+  it('skips terminal exit delivery when an external T3 session owns the delegation', async () => {
+    const state = emptyState()
+    state.entries['pid:2000000001:1'] = {
+      id: 'pid:2000000001:1',
+      managed: false,
+      phase: 'running',
+      pid: 2_000_000_001,
+      startTime: '1',
+      executionId: 'agex_ext_t3',
+      parentExecutionId: null,
+      briefId: null,
+      nativeRef: 'claude-code:ext',
+      t3Thread: true,
+      threadRef: 'thread_ext',
+      cwd,
+      registeredAt: 1000,
+      spawnedAt: null,
+      baseline: null,
+      launch: null,
+      deadlineAt: null,
+      startupUnconfirmed: false,
+      sharedTree: false,
+      exit: null,
+      recoveryReportId: null,
+      reportReadyAt: null,
+      runtimeStatus: null,
+      endReason: null,
+      reportId: null,
+      seq: null,
+      finalizedAt: null,
+    }
+    const { engine, outbox } = await createEngine(
+      {
+        api: () =>
+          ({
+            async session() {
+              return {
+                children: [],
+                currentTask: null,
+                note: null,
+                lastActivityAt: null,
+                processStatus: 'running',
+                processAuthority: 'external',
+                runtime: {
+                  provider: 't3',
+                  authority: 'external',
+                  threadRef: 'thread_ext',
+                },
+                endedAt: null,
+                state: 'active',
+              } as unknown as AgentSession
+            },
+            async reports() {
+              return []
+            },
+            async briefScope() {
+              return { scopePaths: [], forbiddenPaths: [] }
+            },
+          }) as unknown as DaemonApi,
+      },
+      state
+    )
+    await engine.start()
+    await pause(200)
+    await outbox.flush()
+    expect(delivered.filter((op) => op.executionId === 'agex_ext_t3')).toEqual(
+      []
+    )
+  })
 })
