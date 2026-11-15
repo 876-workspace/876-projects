@@ -37,6 +37,7 @@ import {
   type ProjectIdentityObservation,
 } from './project-identity.js'
 import { runDocumentationEvidenceSchema } from './documentation-evidence.js'
+import { TAP_LEVELS } from './runtime/tap.js'
 export { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 export type { RunDocumentationEvidence } from './documentation-evidence.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
@@ -5331,6 +5332,7 @@ export const developmentTrackingPolicySchema = z.object({
     'raw-restricted',
   ]),
   traceCapture: z.enum(['off', 'lifecycle', 'tool-metadata', 'full-redacted']),
+  liveCapture: z.enum(TAP_LEVELS),
   captureMainAgent: z.boolean(),
   captureSubagents: z.boolean(),
   transcriptRetentionDays: z.number().int().nonnegative().nullable(),
@@ -5360,6 +5362,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'decisionApproval'
   | 'childResultVisibility'
   | 'repositoryBootstrapPolicy'
+  | 'liveCapture'
   | 'captureMainAgent'
   | 'captureSubagents'
   | 'transcriptRetentionDays'

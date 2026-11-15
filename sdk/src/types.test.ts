@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_TAP_LEVEL } from './runtime/tap.js'
 
 import {
   commentSchema,
@@ -374,6 +375,7 @@ describe('developmentTrackingPolicySchema Docs enforcement', () => {
     repositoryBootstrapPolicy: 'link-if-known' as const,
     transcriptCapture: 'off' as const,
     traceCapture: 'off' as const,
+    liveCapture: DEFAULT_TAP_LEVEL,
     captureMainAgent: true,
     captureSubagents: true,
     transcriptRetentionDays: 30,

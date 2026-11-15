@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { failingCredential, testCredential } from './test-credential.js'
+import { DEFAULT_TAP_LEVEL } from './runtime/tap.js'
 
 vi.mock('server-only', () => ({}))
 
@@ -134,6 +135,7 @@ describe('client / runtime', () => {
             repositoryBootstrapPolicy: 'link-if-known',
             transcriptCapture: 'off',
             traceCapture: 'off',
+            liveCapture: DEFAULT_TAP_LEVEL,
             captureMainAgent: true,
             captureSubagents: true,
             transcriptRetentionDays: 30,

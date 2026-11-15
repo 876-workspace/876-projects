@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'vitest'
+import { TAP_LEVELS } from '@876/projects/runtime/tap'
 
 import { updateDevelopmentPolicyBodySchema } from './delivery.schemas.js'
 
 describe('updateDevelopmentPolicyBodySchema capture options', () => {
+  it.each(TAP_LEVELS)('accepts the live capture level %s', (liveCapture) => {
+    expect(updateDevelopmentPolicyBodySchema.parse({ liveCapture })).toEqual({
+      liveCapture,
+    })
+  })
+
+  it('rejects an unknown live capture level with the trace capture error shape', () => {
+    const live = updateDevelopmentPolicyBodySchema.safeParse({
+      liveCapture: 'unsupported',
+    })
+    const trace = updateDevelopmentPolicyBodySchema.safeParse({
+      traceCapture: 'unsupported',
+    })
+
+    expect(live.success).toBe(false)
+    expect(trace.success).toBe(false)
+    if (!live.success && !trace.success) {
+      expect(live.error.issues).toEqual(
+        trace.error.issues.map((issue) => ({ ...issue, path: ['liveCapture'] }))
+      )
+    }
+  })
+
   it('accepts the supported human archive policies', () => {
     const result = updateDevelopmentPolicyBodySchema.safeParse({
       transcriptCapture: 'redacted',
