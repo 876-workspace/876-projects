@@ -3,6 +3,7 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
 export interface PathOwner {
+  entityId?: string
   path: string
   entityKey: string
   entityKind: string
@@ -29,11 +30,59 @@ export async function ownersForPaths(
 ): Promise<PathOwner[]> {
   const owners = await ownerEntitiesForPaths(prisma, tenantId, projectId, paths)
   return owners.map((owner) => ({
+    entityId: owner.entityId,
     path: owner.path,
     entityKey: owner.entityKey,
     entityKind: owner.entityKind,
     entityName: owner.entityName,
   }))
+}
+
+/** Bound path locators per Software Entity id. */
+export async function pathsForEntities(
+  tenantId: string,
+  projectId: string,
+  entityIds: readonly string[],
+  db: Pick<Prisma.TransactionClient, 'softwareBindingLink'> = prisma
+): Promise<Map<string, string[]>> {
+  const result = new Map<string, string[]>()
+  for (const id of entityIds) result.set(id, [])
+  if (!entityIds.length) return result
+  const links = await db.softwareBindingLink.findMany({
+    where: {
+      tenantId,
+      projectId,
+      ownerType: 'software-entity',
+      ownerId: { in: [...entityIds] },
+      binding: { kind: 'path' },
+    },
+    select: {
+      ownerId: true,
+      binding: { select: { locator: true } },
+    },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+  })
+  for (const link of links) {
+    const locator = link.binding.locator.replace(/^\.\//, '').replace(/\/$/, '')
+    if (!locator) continue
+    const list = result.get(link.ownerId) ?? []
+    if (!list.includes(locator)) list.push(locator)
+    result.set(link.ownerId, list)
+  }
+  return result
+}
+
+export async function updateEntityDocDepth(
+  tenantId: string,
+  projectId: string,
+  entityId: string,
+  docDepth: 'stub' | 'outline' | 'documented',
+  db: Pick<Prisma.TransactionClient, 'softwareEntity'> = prisma
+): Promise<void> {
+  await db.softwareEntity.updateMany({
+    where: { tenantId, projectId, id: entityId },
+    data: { docDepth, updatedAt: BigInt(Math.floor(Date.now() / 1000)) },
+  })
 }
 
 /** Same lookup with entity ids, usable inside a transaction. */

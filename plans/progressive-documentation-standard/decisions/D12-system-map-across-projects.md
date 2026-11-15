@@ -33,3 +33,7 @@ Understanding a system of applications starts with one page that says what exist
 
 - An `ecosystem` or `platform` entity kind above Application: the organization is already the container; a kind would need an owner Project and would duplicate it.
 - A hand-written "ecosystem overview" page: it would be stale after the next package is added.
+
+## Amendments
+
+- 2026-11-14: the organization's Docs entry is the Docs hub of [D27](D27-docs-is-a-catalog-like-stripe.md) (`/docs`). The System map is added to the top of that hub in Phase 9a, above the Project blocks; it is not a separate page.

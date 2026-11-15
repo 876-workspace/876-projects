@@ -85,16 +85,22 @@ describe('resources — Project read views', () => {
   })
 
   it('docsReadiness and docsPageProvenance hit the Project sub-routes', async () => {
-    const row = { current: [], needsUpdate: [], missing: [], underReview: [] }
+    const row = {
+      current: [],
+      'needs-update': [],
+      missing: [],
+      'awaiting-approval': [],
+    }
     fetch.mockResolvedValueOnce(
       jsonResponse({
         object: 'projects.project-docs-readiness',
         projectId: 'prj_1',
+        approvalEnabled: false,
         counts: {
           current: 0,
-          needsUpdate: 0,
+          'needs-update': 0,
           missing: 0,
-          underReview: 0,
+          'awaiting-approval': 0,
           pendingTotal: 0,
         },
         truncated: false,

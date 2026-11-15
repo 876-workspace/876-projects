@@ -338,7 +338,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
             checks: { verified: 1, pending: 1, failed: 1, skipped: 1 },
             criteria: { verified: 1, pending: 1, failed: 0 },
           },
-          documentation: { current: 3, pending: 2 },
+          // Neither page has published content, including the verified page.
+          documentation: { current: 2, pending: 3 },
         })
       })
 

@@ -31,10 +31,13 @@ const repository = vi.hoisted(() => ({
   issueTeamId: vi.fn(),
 }))
 vi.mock('./guidance.repository.js', () => repository)
+const delivery = vi.hoisted(() => ({
+  getCompactRunContext: vi.fn(),
+}))
 vi.mock('../delivery/index.js', () => ({
   resolveEnabledTenant: async () => ({ data: { id: 'ten_a' }, error: null }),
   retrieveExecution: vi.fn(),
-  getCompactRunContext: vi.fn(),
+  getCompactRunContext: delivery.getCompactRunContext,
   listReportsByExecution: vi.fn(),
 }))
 const agentPreferences = vi.hoisted(() => vi.fn())
@@ -173,6 +176,65 @@ describe('tenant-aware guidance reads', () => {
     )
     expect(agentPreferences).toHaveBeenCalledWith('org_a', 'prj_1')
     expect(result).toMatchObject({ preferences: [entry] })
+  })
+})
+
+describe('documentation compliance', () => {
+  const runContext = (state: string | null) => ({
+    error: null,
+    data: {
+      run: { executionPattern: 'direct' },
+      taskCounts: { total: 1 },
+      executions: [],
+      trackingHealth: {
+        requirements: state ? [{ kind: 'documentation', state }] : [],
+      },
+    },
+  })
+  const resolveAt = (boundary: 'startup' | 'completion') =>
+    service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({
+        projectId: 'prj_1',
+        runId: 'run_1',
+        boundary,
+      })
+    )
+  beforeEach(() => {
+    repository.published.mockResolvedValue([])
+    agentPreferences.mockResolvedValue([])
+  })
+  it.each([
+    ['missing', 'open'],
+    ['pending', 'open'],
+    ['satisfied', 'ready'],
+    ['not-required', 'not-required'],
+  ])('reports a %s requirement as %s', async (state, docs) => {
+    delivery.getCompactRunContext.mockResolvedValue(runContext(state))
+    expect(await resolveAt('startup')).toMatchObject({ compliance: { docs } })
+  })
+  it('is not required when the Run has no documentation requirement', async () => {
+    delivery.getCompactRunContext.mockResolvedValue(runContext(null))
+    expect(await resolveAt('completion')).toMatchObject({
+      compliance: { docs: 'not-required' },
+    })
+  })
+  it('warns DOCS_OPEN at the completion boundary and not at startup', async () => {
+    delivery.getCompactRunContext.mockResolvedValue(runContext('missing'))
+    expect((await resolveAt('completion')).warnings).toContainEqual({
+      code: 'DOCS_OPEN',
+      message:
+        'Documentation is still open. Run docs_check with your changed paths and resolve each requirement before you finish.',
+    })
+    expect(
+      (await resolveAt('startup')).warnings.map((warning) => warning.code)
+    ).not.toContain('DOCS_OPEN')
+  })
+  it('does not warn when documentation is satisfied', async () => {
+    delivery.getCompactRunContext.mockResolvedValue(runContext('satisfied'))
+    expect(
+      (await resolveAt('completion')).warnings.map((warning) => warning.code)
+    ).not.toContain('DOCS_OPEN')
   })
 })
 

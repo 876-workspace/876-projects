@@ -29,7 +29,7 @@ An organization, team or project chooses `basic`, `standard` or `extensive`, and
 ## Confirm first (orchestrator, before launch)
 
 - How an API module reads an effective preference for a project. `agentPreferences(organizationId, projectId)` is used in `apps/api/src/modules/guidance/guidance.service.ts`; name the function the docs module should call and its return shape here.
-- The group type of `definePreference` in `sdk/src/preferences/catalog.ts` and where group labels are defined, so the group `docs` can be added.
+- The group type of `definePreference` in `sdk/src/preferences/catalog.ts` and where group labels are defined. Phase 14 (Wave 0) already added the group `docs` with `docs.approval`; this brief adds `docs.depth` to it and does not create the group again. Correct step 1 before launch.
 - Which keys `apps/api/src/modules/delivery/delivery.brief-snapshot.ts` snapshots (line ~101 lists `briefs.detailLevel`) and where a Run's own preference snapshot is taken.
 
 ## Context

@@ -66,7 +66,6 @@ describe('Run title rule', () => {
       verificationPolicy: 'recommended',
       docsImpactPolicy: 'required',
       docsEnforcementPolicy: 'advisory',
-      docsTier1Gate: true,
       reconciliationPolicy: 'required',
       developmentLinkPolicy: 'when-known',
     })
@@ -120,7 +119,6 @@ describe('Run title rule', () => {
       verificationPolicy: 'recommended',
       docsImpactPolicy: 'required',
       docsEnforcementPolicy: 'advisory',
-      docsTier1Gate: true,
       reconciliationPolicy: 'required',
       developmentLinkPolicy: 'when-known',
       trackingPolicySnapshot: null,

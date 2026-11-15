@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOCS_MESSAGES, DOCS_RULES } from './docs-rules.js'
+import { DOCS_MESSAGES, DOCS_RULES, DOCS_STATE_RULES } from './docs-rules.js'
 import {
   resolveDocsRequirements,
   validateNoImpact,
@@ -146,6 +146,132 @@ describe('resolveDocsRequirements', () => {
         .map((r) => r.entityKey)
         .sort()
     ).toEqual(['x', 'y'])
+  })
+
+  it('filters path rules by depth in a web-app container', () => {
+    const webProfile = {
+      containers: [
+        {
+          path: '.',
+          name: 'web',
+          type: 'web-app',
+          prototype: false,
+          signals: [],
+        },
+      ],
+    } as const
+    const paths = [
+      'src/app/invoices/page.tsx',
+      'src/server/routes/invoices.ts',
+      'src/lib/late-fees.ts',
+    ]
+
+    expect(
+      resolveDocsRequirements({
+        paths,
+        profile: webProfile as never,
+        depth: 'basic',
+      })
+    ).toEqual([])
+
+    const standardReqs = resolveDocsRequirements({
+      paths,
+      profile: webProfile as never,
+      depth: 'standard',
+    })
+    expect(standardReqs.map((r) => [r.kind, r.paths])).toEqual([
+      ['endpoint', ['src/server/routes/invoices.ts']],
+      ['business-rule', ['src/lib/late-fees.ts']],
+    ])
+    expect(standardReqs.some((r) => r.kind === 'ui-surface')).toBe(false)
+
+    const extensiveReqs = resolveDocsRequirements({
+      paths,
+      profile: webProfile as never,
+      depth: 'extensive',
+    })
+    expect(extensiveReqs.map((r) => [r.kind, r.paths])).toEqual([
+      ['ui-surface', ['src/app/invoices/page.tsx']],
+      ['endpoint', ['src/server/routes/invoices.ts']],
+      ['business-rule', ['src/lib/late-fees.ts']],
+    ])
+  })
+
+  it('gives a permissions requirement at extensive and no requirement at standard for permissions.ts', () => {
+    expect(one('apps/api/src/permissions.ts', { depth: 'standard' })).toEqual(
+      []
+    )
+    const [extensiveReq] = one('apps/api/src/permissions.ts', {
+      depth: 'extensive',
+    })
+    expect(extensiveReq).toMatchObject({
+      rule: 'permissions',
+      kind: 'permissions',
+      tier: 'behaviour',
+      suggestedUnitKey: 'permissions:apps/api/permissions',
+    })
+  })
+
+  it('falls through to the next matching path rule when a higher-depth rule is skipped', () => {
+    expect(
+      one('apps/api/src/deploy/config.ts', { depth: 'extensive' })[0]?.kind
+    ).toBe('runbook')
+    expect(
+      one('apps/api/src/deploy/config.ts', { depth: 'standard' })[0]?.kind
+    ).toBe('config')
+  })
+
+  it('raises packageQuickstart at extensive for a library-sdk container with sdk-resource and no quickstart', () => {
+    const pagesWithResource = [
+      {
+        unitKey: 'sdk-resource:sdk/issues',
+        unitKind: 'sdk-resource',
+        unitStatus: 'verified',
+      },
+    ]
+    const extensiveReqs = resolveDocsRequirements({
+      paths: ['sdk/src/index.ts'],
+      profile: profile as never,
+      depth: 'extensive',
+      pages: pagesWithResource,
+    })
+    expect(
+      extensiveReqs.find((r) => r.rule === 'package-quickstart')
+    ).toMatchObject({
+      rule: 'package-quickstart',
+      kind: 'quickstart',
+      tier: 'behaviour',
+      container: 'sdk',
+      suggestedUnitKey: 'quickstart:sdk/sdk',
+      requires: DOCS_STATE_RULES.packageQuickstart.requires,
+    })
+
+    const standardReqs = resolveDocsRequirements({
+      paths: ['sdk/src/index.ts'],
+      profile: profile as never,
+      depth: 'standard',
+      pages: pagesWithResource,
+    })
+    expect(standardReqs.some((r) => r.rule === 'package-quickstart')).toBe(
+      false
+    )
+
+    const withQuickstart = resolveDocsRequirements({
+      paths: ['sdk/src/index.ts'],
+      profile: profile as never,
+      depth: 'extensive',
+      pages: [
+        ...pagesWithResource,
+        {
+          unitKey: 'quickstart:sdk/sdk',
+          unitKind: 'quickstart',
+          unitStatus: 'draft',
+        },
+      ],
+    })
+    expect(withQuickstart.some((r) => r.rule === 'package-quickstart')).toBe(
+      false
+    )
   })
 })
 

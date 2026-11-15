@@ -77,6 +77,15 @@ function setup() {
   )
 }
 
+const NEW_SECTION = {
+  key: 'overview',
+  title: 'Overview',
+  order: 1,
+  owner: 'authored' as const,
+  bodyMarkdown: 'New page.',
+  contentFormat: 'markdown' as const,
+}
+
 const PATCH_BASE: DocsApplyPatchInput = {
   operation: 'patch',
   pageRef: 'live-presence',
@@ -192,14 +201,56 @@ describe('applyDocsOperation patch', () => {
       }),
       undefined
     )
-    expect(mocks.software.setEntityDocDepth).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'swent_1',
-      'outline',
-      'dpg_2',
-      undefined
-    )
+    expect(mocks.software.setEntityDocDepth).not.toHaveBeenCalled()
+  })
+
+  it.each(['products/x', 'maintain', 'new', 'revisions/1', 'sets/guides'])(
+    'rejects the reserved page key %s',
+    async (key) => {
+      mocks.apply.findPageByKey.mockResolvedValue(null)
+      const { pageRef: _pageRef, ...rest } = PATCH_BASE
+      const result = await apply.applyPatch('org_1', 'demo', {
+        ...rest,
+        sections: [NEW_SECTION],
+        createPage: {
+          key,
+          title: 'Reserved',
+          summary: 'A page with a reserved key.',
+          mode: 'overview',
+          audience: 'developer',
+          visibility: 'internal',
+        },
+      })
+      expect(result.error?.code).toBe('projects/docs-page-key-reserved')
+      expect(mocks.apply.createPage).not.toHaveBeenCalled()
+    }
+  )
+
+  it('accepts a key that only contains a reserved word', async () => {
+    mocks.apply.findPageByKey.mockResolvedValue(null)
+    mocks.software.findEntityById.mockResolvedValue({ id: 'swent_1' })
+    mocks.apply.createPage.mockResolvedValue({
+      ...PAGE,
+      id: 'dpg_3',
+      key: 'api/errors',
+    })
+    mocks.revisions.getPageSections.mockResolvedValue([])
+    const { pageRef: _pageRef, ...rest } = PATCH_BASE
+    const result = await apply.applyPatch('org_1', 'demo', {
+      ...rest,
+      sections: [NEW_SECTION],
+      createPage: {
+        key: 'api/errors',
+        title: 'Errors',
+        summary: 'Error codes.',
+        entityId: 'swent_1',
+        mode: 'reference',
+        audience: 'developer',
+        visibility: 'internal',
+      },
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.apply.createPage).toHaveBeenCalled()
   })
 
   it('rejects a cyclic parent chain before creating a page', async () => {

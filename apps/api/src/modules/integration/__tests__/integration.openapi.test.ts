@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -73,5 +75,20 @@ describe('integration openapi registry', () => {
     ).get
     expect(entry.security).toEqual([{ integrationBearer: [] }])
     expect(entry['x-required-scopes']).toEqual(['time:read'])
+  })
+})
+
+describe('checked-in integration OpenAPI file', () => {
+  it('matches the document the API builds', () => {
+    const file = readFileSync(
+      fileURLToPath(
+        new URL('../../../../openapi/integration.json', import.meta.url)
+      ),
+      'utf8'
+    )
+    expect(
+      file,
+      'apps/api/openapi/integration.json is out of date. Run: pnpm --filter @876/projects-api run openapi:export'
+    ).toBe(`${JSON.stringify(buildIntegrationOpenApi(), null, 2)}\n`)
   })
 })

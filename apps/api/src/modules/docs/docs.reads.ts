@@ -1,17 +1,23 @@
 import type {
+  DocsCatalog,
   DocsNavPage,
   DocsPage,
   DocsPageDetail,
+  DocsPageReadOptions,
   DocsRevision,
   DocsSearchResult,
   DocsSection,
+  DocsSetMenu,
 } from '@876/projects/contracts'
 import {
   docsProvenanceSchema,
   docsPublicationBoundarySchema,
   docsPublicationEvidenceSchema,
 } from '@876/projects/contracts'
-import { referenceSnapshotSchema } from '@876/projects/contracts'
+import {
+  docsSetKeySchema,
+  referenceSnapshotSchema,
+} from '@876/projects/contracts'
 import type {
   DocsPage as DocsPageRow,
   DocsRevision as DocsRevisionRow,
@@ -23,6 +29,19 @@ import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as pages from './docs.repository.js'
 import * as repository from './docs.reads.repository.js'
+import * as catalogRepository from './docs.catalog.repository.js'
+import {
+  buildCatalog,
+  buildSetMenu,
+  createPlacer,
+  generatorForSections,
+  selectPlacedPages,
+  toPlacement,
+} from './docs.catalog.js'
+import { getProjectConfig } from './docs.project-config.js'
+import { approvalDetail } from './docs.approval-detail.js'
+import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { resolveApprovalActor } from './docs.approval-actor.js'
 
 export function listEntityDocs(
   ...args: Parameters<typeof repository.listEntityDocs>
@@ -66,8 +85,8 @@ export function listPageTitles(
 }
 
 /**
- * M16 Docs-native reads. Normal readers see published state only; drafts
- * stay behind the reviewer view.
+ * Normal readers see published state; pending approval reads require an
+ * explicit opt-in and verified maintainer authority.
  */
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -272,22 +291,116 @@ export async function listNav(
   }
 }
 
+/** Products, their doc sets and counts, and the Project's own pages (D27). */
+export async function readCatalog(
+  organizationId: string,
+  projectRef: string
+): Promise<ServiceResult<DocsCatalog>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const [entities, pages] = await Promise.all([
+    catalogRepository.listCatalogEntities(tenant.id, project.id),
+    catalogRepository.listCatalogPages(tenant.id, project.id),
+  ])
+  return {
+    data: buildCatalog({
+      project: {
+        id: project.id,
+        key: project.key,
+        name: project.name,
+        description: project.description ?? null,
+      },
+      entities,
+      pages,
+    }),
+    error: null,
+  }
+}
+
+/** The menu of one doc set of a product, or of the Project's own pages. */
+export async function readSetMenu(
+  organizationId: string,
+  projectRef: string,
+  setRef: string,
+  productKey: string | null
+): Promise<ServiceResult<DocsSetMenu>> {
+  const scope = await resolveScope(organizationId, projectRef)
+  if (!scope.data) return scope
+  const { tenant, project } = scope.data
+  const setKey = docsSetKeySchema.safeParse(setRef)
+  if (!setKey.success)
+    return { data: null, error: getError('projects/not-found') }
+  const [entities, pages] = await Promise.all([
+    catalogRepository.listCatalogEntities(tenant.id, project.id),
+    catalogRepository.listCatalogPages(tenant.id, project.id),
+  ])
+  const placer = createPlacer(entities)
+  const product = productKey
+    ? (placer.products.find((candidate) => candidate.entity.key === productKey)
+        ?.entity ?? null)
+    : null
+  if (productKey && !product)
+    return { data: null, error: getError('projects/not-found') }
+  const selected = selectPlacedPages(
+    placer,
+    pages,
+    product?.id ?? null,
+    setKey.data
+  )
+  const config =
+    !product && setKey.data === 'guides'
+      ? await getProjectConfig(organizationId, projectRef)
+      : null
+  return {
+    data: buildSetMenu({
+      entities,
+      product,
+      setKey: setKey.data,
+      pages: await catalogRepository.loadMenuPages(
+        tenant.id,
+        project.id,
+        selected
+      ),
+      categoryGroups: config?.data?.categoryGroups ?? [],
+    }),
+    error: null,
+  }
+}
+
 export async function retrieveDetail(
   organizationId: string,
   projectRef: string,
-  pageRef: string
+  pageRef: string,
+  options: DocsPageReadOptions & { verifiedUserId?: string | null } = {}
 ): Promise<ServiceResult<DocsPageDetail>> {
+  if (options.includePending) {
+    const actor = await resolveApprovalActor(
+      organizationId,
+      options.verifiedUserId ?? null
+    )
+    if (!actor.data) return actor
+  }
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const resolved = await pages.resolvePageRef(tenant.id, project.id, pageRef)
   if (!resolved)
     return { data: null, error: getError('projects/docs-page-not-found') }
-  const full = await repository.getPageWithSections(
-    tenant.id,
-    project.id,
-    resolved.page.id
-  )
+  const pendingPage = options.includePending
+    ? await repository.getPendingPageWithSections(
+        tenant.id,
+        project.id,
+        resolved.page.id
+      )
+    : null
+  const full =
+    pendingPage ??
+    (await repository.getPageWithSections(
+      tenant.id,
+      project.id,
+      resolved.page.id
+    ))
   if (!full)
     return { data: null, error: getError('projects/docs-page-not-found') }
   // Breadcrumb chain, root-first, guarded against parent cycles.
@@ -328,9 +441,70 @@ export async function retrieveDetail(
         full.publishedRevisionId
       )
     : null
+  let approval: DocsPageDetail['approval']
+  try {
+    approval = await approvalDetail(
+      organizationId,
+      tenant.id,
+      project.id,
+      full.id,
+      published
+    )
+  } catch (error) {
+    if (error instanceof SessionIdentityUnavailable)
+      return { data: null, error: getError('projects/identity-unavailable') }
+    throw error
+  }
+  const pending = pendingPage?.revisions[0]
+  const sections = pending
+    ? pending.sections
+        .filter((section) => !section.removed)
+        .flatMap((section) => {
+          const live = full.sections.find((row) => row.id === section.sectionId)
+          if (live && live.visibility !== 'internal') return []
+          const unchanged = live && section.version === section.baseVersion
+          return [
+            toSection({
+              ...section,
+              id: section.sectionId ?? section.id,
+              tenantId: tenant.id,
+              projectId: project.id,
+              pageId: full.id,
+              visibility: 'internal',
+              possiblyStale: unchanged ? live.possiblyStale : false,
+              sourceFingerprint: unchanged ? live.sourceFingerprint : null,
+              verifiedRevision: unchanged ? live.verifiedRevision : null,
+              verifiedAt: unchanged ? live.verifiedAt : null,
+              createdAt: live?.createdAt ?? pending.createdAt,
+              updatedAt: pending.createdAt,
+              generatedSource: unchanged ? live.generatedSource : null,
+            }),
+          ]
+        })
+    : full.sections.map(toSection)
+  const placer = createPlacer(
+    await catalogRepository.listCatalogEntities(tenant.id, project.id)
+  )
+  const placement = toPlacement(
+    placer.place({
+      id: full.id,
+      key: full.key,
+      title: full.title,
+      summary: full.summary,
+      entityId: full.entityId,
+      unitKind: full.unitKind,
+      generator: generatorForSections(full.sections),
+      parentPageId: full.parentPageId,
+      navigationOrder: full.navigationOrder,
+    })
+  )
   return {
     data: {
       object: 'projects.docs-page-detail',
+      placement,
+      approval: pending
+        ? { ...approval, awaiting: true, since: Number(pending.createdAt) }
+        : approval,
       publication: {
         boundary: published?.publicationBoundary
           ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
@@ -343,7 +517,7 @@ export async function retrieveDetail(
       },
       incomplete: full.entity?.docDepth === 'outline',
       page: toPage(full),
-      sections: full.sections.map(toSection),
+      sections,
       parents,
     },
     error: null,

@@ -12,12 +12,14 @@ const mocks = vi.hoisted(() => ({
     listOpenProjectObligations: vi.fn(),
   },
   resolver: { listEntityFreshness: vi.fn() },
+  gaps: { computeDocsGaps: vi.fn() },
 }))
 
 vi.mock('../../software/index.js', () => mocks.software)
 vi.mock('../docs.context.repository.js', () => mocks.context)
 vi.mock('../docs.reconcile.repository.js', () => mocks.reconcile)
 vi.mock('../docs.resolver.repository.js', () => mocks.resolver)
+vi.mock('../docs.gaps.js', () => mocks.gaps)
 
 const coverage = await import('../docs.coverage.js')
 
@@ -49,6 +51,14 @@ function setup() {
   mocks.reconcile.countOpenObligationsByEntity.mockResolvedValue(new Map())
   mocks.reconcile.listOpenProjectObligations.mockResolvedValue([])
   mocks.resolver.listEntityFreshness.mockResolvedValue(new Map())
+  mocks.gaps.computeDocsGaps.mockResolvedValue({
+    depth: 'standard',
+    totals: { missing: 0, stub: 0, stale: 0, incomplete: 0, ok: 0 },
+    unbound: [],
+    gaps: [],
+    hasMore: false,
+    nextCursor: null,
+  })
 }
 
 beforeEach(() => {
@@ -57,6 +67,17 @@ beforeEach(() => {
 })
 
 describe('getProjectDocsCoverage', () => {
+  it('counts an entity with a stale unit in the stale bucket', async () => {
+    mocks.software.listEntities.mockResolvedValue([
+      entity({ docDepth: 'documented' }),
+    ])
+    mocks.context.listPagesByEntityIds.mockResolvedValue([
+      page({ unitStatus: 'stale', publishedRevisionId: 'rev' }),
+    ])
+    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
+    expect(result.counts['possibly-stale']).toBe(1)
+    expect(result.counts.documented).toBe(0)
+  })
   it('resolves an empty catalog to zero coverage', async () => {
     const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
     expect(result).toEqual({
@@ -124,7 +145,7 @@ describe('getProjectDocsCoverage', () => {
     expect(byId.get('swent_4')).toMatchObject({ state: 'possibly-stale' })
   })
 
-  it('orders the backfill queue by severity and domain', async () => {
+  it('orders the backfill queue by severity and open-obligation pressure without domain bias', async () => {
     mocks.software.listEntities.mockResolvedValue([
       entity({
         id: 'swent_docs',
@@ -160,19 +181,30 @@ describe('getProjectDocsCoverage', () => {
     mocks.resolver.listEntityFreshness.mockResolvedValue(
       new Map([['swent_stale', 'needs-review']])
     )
-    mocks.reconcile.countOpenObligationsByEntity.mockResolvedValue(
-      new Map([
-        ['swent_live', 2],
-        ['swent_run', 5],
-      ])
+    mocks.gaps.computeDocsGaps.mockImplementation(
+      async ({ entityId }: { entityId?: string }) => ({
+        depth: 'standard',
+        totals: {
+          missing:
+            entityId === 'swent_run' ? 5 : entityId === 'swent_live' ? 2 : 0,
+          stub: 0,
+          stale: 0,
+          incomplete: 0,
+          ok: 0,
+        },
+        unbound: [],
+        gaps: [],
+        hasMore: false,
+        nextCursor: null,
+      })
     )
     const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
-    // needs-review first; Live outranks delivery despite lower pressure;
+    // needs-review first; higher open-obligation pressure outranks "live" naming;
     // documented entities never queue.
     expect(result.backfillQueue.map((entry) => entry.entityId)).toEqual([
       'swent_stale',
-      'swent_live',
       'swent_run',
+      'swent_live',
       'swent_docs',
     ])
   })

@@ -41,3 +41,7 @@ A fixed layout is why Stripe's reference can be scanned: the eye learns where th
 ## Rejected
 
 - A separate SDK documentation site: the reader already has the parts, and one reader keeps trust, decisions and features one link away.
+
+## Amendments
+
+- 2026-11-14: [D28](D28-reference-sets-read-like-stripes-api-reference.md) adds how a whole reference doc set is navigated (resources, then object and the five standard operations) and where its content comes from (generated first). The layout here is built in Phase 16c, which replaces Phase 8d. The resource order is computed by the API (Phase 16a), not by the web.

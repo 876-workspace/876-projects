@@ -55,7 +55,13 @@ function makeDetail(sections: DocsSection[]): DocsPageDetail {
     createdAt: 1,
     updatedAt: 1,
   }
-  return { object: 'projects.docs-page-detail', page, sections, parents: [] }
+  return {
+    object: 'projects.docs-page-detail',
+    placement: null,
+    page,
+    sections,
+    parents: [],
+  }
 }
 
 describe('DocsMobileSections', () => {
@@ -66,6 +72,7 @@ describe('DocsMobileSections', () => {
           makeSection({ id: 'setup', key: 'setup', title: 'Setup' }),
           makeSection({ id: 'deploy', key: 'deploy', title: 'Deploy' }),
         ])}
+        unit={null}
       />
     )
     const nav = screen.getByRole('navigation', { name: 'On this page' })
@@ -79,13 +86,18 @@ describe('DocsMobileSections', () => {
   })
 
   it('renders nothing when the page has no sections', () => {
-    const { container } = render(<DocsMobileSections detail={makeDetail([])} />)
+    const { container } = render(
+      <DocsMobileSections detail={makeDetail([])} unit={null} />
+    )
     expect(container).toBeEmptyDOMElement()
   })
 
   it('stays hidden on desktop where DocsToc renders', () => {
     const { container } = render(
-      <DocsMobileSections detail={makeDetail([makeSection({ id: 'setup' })])} />
+      <DocsMobileSections
+        detail={makeDetail([makeSection({ id: 'setup' })])}
+        unit={null}
+      />
     )
     expect(container.firstElementChild?.className).toContain('xl:hidden')
   })
@@ -93,7 +105,10 @@ describe('DocsMobileSections', () => {
   it('starts collapsed and expands to the section links on toggle', async () => {
     const user = userEvent.setup()
     render(
-      <DocsMobileSections detail={makeDetail([makeSection({ id: 'setup' })])} />
+      <DocsMobileSections
+        detail={makeDetail([makeSection({ id: 'setup' })])}
+        unit={null}
+      />
     )
     const disclosure = document.querySelector('details')
     expect(disclosure).not.toHaveAttribute('open')
@@ -117,6 +132,7 @@ describe('DocsMobileSections', () => {
             bodyMarkdown: 'unpublished draft sentence 7f3a9c',
           }),
         ])}
+        unit={null}
       />
     )
     expect(screen.getByText('Secret Body')).toBeInTheDocument()

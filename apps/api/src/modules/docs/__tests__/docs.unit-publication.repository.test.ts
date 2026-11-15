@@ -1,0 +1,166 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import type { DocsApplyPatchInput } from '@876/projects/contracts'
+
+const mocks = vi.hoisted(() => ({
+  apply: vi.fn(),
+  publish: vi.fn(),
+  tx: {
+    $executeRaw: vi.fn(),
+    projectSource: { findMany: vi.fn(async () => []) },
+    docsPage: {
+      findFirst: vi.fn(async ({ where }) => ({
+        id: where.OR?.[0]?.id ?? 'page',
+        key: where.OR?.[0]?.id ?? 'page',
+        structureVersion: 1,
+      })),
+      findUniqueOrThrow: vi.fn(async () => ({ entityId: null })),
+    },
+    docsSection: { findMany: vi.fn(async () => []) },
+    docsRevision: {
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    docsPublicationBatch: {
+      findUnique: vi.fn(async () => null),
+      create: vi.fn(),
+    },
+  },
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    $transaction: async (fn: (tx: unknown) => unknown) => fn(mocks.tx),
+  },
+}))
+vi.mock('../docs.apply.js', () => ({ applyPatch: mocks.apply }))
+vi.mock('../docs.revisions.repository.js', async () => ({
+  ...(await vi.importActual('../docs.revisions.repository.js')),
+  publishRevision: mocks.publish,
+}))
+vi.mock('../docs.hierarchy.repository.js', () => ({
+  lockDocsHierarchy: vi.fn(),
+  canReparentPage: vi.fn(async () => true),
+}))
+vi.mock('../docs.publication.repository.js', async () => ({
+  ...(await vi.importActual('../docs.publication.repository.js')),
+  resolvePublicationTx: vi.fn(async () => ({
+    boundary: 'workspace-observation',
+    revision: null,
+    evidence: { boundary: 'workspace-observation' },
+  })),
+}))
+import { publishBatch } from '../docs.unit-publication.repository.js'
+
+const source = {
+  key: 'docs-units',
+  rootPath: null,
+  vcs: null,
+  worktree: null,
+  trust: 'client-observed' as const,
+  observedAt: 1,
+}
+const patches: DocsApplyPatchInput[] = ['one', 'two'].map((pageRef) => ({
+  operation: 'patch',
+  pageRef,
+  sections: [
+    {
+      key: 'purpose',
+      title: 'Purpose',
+      order: 0,
+      owner: 'authored',
+      bodyMarkdown: 'Describes the current software.',
+      contentFormat: 'markdown',
+      expectedVersion: null,
+      provenance: {
+        origin: 'code-derived',
+        trust: 'client-observed',
+        sources: [{ path: 'src/file.ts' }],
+        verifiedAt: 1,
+        scope: 'area',
+        reviewState: 'unreviewed',
+      },
+    },
+  ],
+  expectedStructureVersion: 1,
+  runId: null,
+  draftedBy: { kind: 'execution', id: null },
+}))
+type Draft = {
+  id: string
+  pageId: string
+  state: string
+  awaitingApproval: boolean
+}
+let revisions: Draft[]
+beforeEach(() => {
+  vi.clearAllMocks()
+  revisions = []
+  mocks.tx.docsRevision.findMany.mockImplementation(async ({ where }) =>
+    revisions.filter(
+      (r) => r.pageId === where.page.OR[0].id && r.awaitingApproval
+    )
+  )
+  mocks.apply.mockImplementation(async (_org, _project, patch) => {
+    const revision = {
+      id: `revision-${revisions.length}`,
+      pageId: patch.pageRef,
+      state: 'draft',
+      awaitingApproval: false,
+    }
+    revisions.push(revision)
+    return {
+      data: {
+        operation: 'patch',
+        pageId: patch.pageRef,
+        revisionId: revision.id,
+      },
+      error: null,
+    }
+  })
+  mocks.tx.docsRevision.update.mockImplementation(async ({ where, data }) =>
+    Object.assign(
+      revisions.find((r) => r.id === where.id)!,
+      data
+    )
+  )
+  mocks.tx.docsRevision.updateMany.mockImplementation(
+    async ({ where, data }) => {
+      Object.assign(
+        revisions.find((r) => r.id === where.id)!,
+        data
+      )
+      return { count: 1 }
+    }
+  )
+  mocks.tx.docsRevision.findFirst.mockImplementation(async ({ where }) =>
+    revisions.find((r) => r.id === where.id)
+  )
+  mocks.publish.mockResolvedValue({})
+})
+function write(approvalEnabled: boolean) {
+  const input = { batchId: 'batch', source, patches }
+  return publishBatch('org', 'tenant', 'project', input, 'fingerprint', {
+    approvalEnabled,
+    prepare: async () => input,
+    finalize: async () => ({ published: [] }),
+  })
+}
+it('publishes both staged units when approval is off', async () => {
+  await write(false)
+  expect(mocks.publish).toHaveBeenCalledTimes(2)
+  expect(revisions.every((r) => !r.awaitingApproval)).toBe(true)
+})
+it('stages approval revisions without publishing and replaces pending content on a second write', async () => {
+  await write(true)
+  expect(mocks.publish).not.toHaveBeenCalled()
+  expect(revisions.filter((r) => r.awaitingApproval)).toHaveLength(2)
+  await write(true)
+  expect(revisions.filter((r) => r.awaitingApproval)).toHaveLength(2)
+  expect(revisions.filter((r) => r.state === 'discarded')).toHaveLength(2)
+  expect(mocks.publish).not.toHaveBeenCalled()
+  for (const pageId of ['one', 'two'])
+    expect(
+      revisions.filter((r) => r.pageId === pageId && r.awaitingApproval)
+    ).toHaveLength(1)
+})

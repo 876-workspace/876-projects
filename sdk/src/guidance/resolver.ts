@@ -162,7 +162,7 @@ export function resolveGuidance(
     )
   )
   const result: GuidanceResolveResult = {
-    compliance: { tasks: 'unknown', evidence: 'unknown' },
+    compliance: { tasks: 'unknown', evidence: 'unknown', docs: 'not-required' },
     required: [],
     recommended: [],
     optional: [],

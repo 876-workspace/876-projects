@@ -92,6 +92,10 @@ vi.mock('../delivery.takeover-repository.js', () => ({
       ? { id, run: { projectId: 'prj_1' } }
       : null,
 }))
+vi.mock('../../software/index.js', () => ({
+  softwareModuleEnabled: async () => false,
+  listRunChanges: async () => [],
+}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'ten_1' }),
 }))

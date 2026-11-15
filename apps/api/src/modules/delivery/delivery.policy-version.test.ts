@@ -134,7 +134,6 @@ describe('tracking policy versioning', () => {
     const result = await getDevelopmentPolicy('org_1', 'PROJ')
     expect(result.error).toBeNull()
     expect(result.data?.docsEnforcementPolicy).toBe('advisory')
-    expect(result.data?.docsTier1Gate).toBe(true)
   })
 
   it('preserves an explicit required-for-health opt-in on v2 rows', async () => {
@@ -142,13 +141,11 @@ describe('tracking policy versioning', () => {
       row({
         policyVersion: 2,
         docsEnforcementPolicy: 'required-for-health',
-        docsTier1Gate: true,
       })
     )
     const result = await getDevelopmentPolicy('org_1', 'PROJ')
     expect(result.error).toBeNull()
     expect(result.data?.docsEnforcementPolicy).toBe('required-for-health')
-    expect(result.data?.docsTier1Gate).toBe(true)
   })
 
   it('forces advisory Docs enforcement on v1 rows regardless of stored values', async () => {
@@ -156,13 +153,11 @@ describe('tracking policy versioning', () => {
       row({
         policyVersion: 1,
         docsEnforcementPolicy: 'required-for-health',
-        docsTier1Gate: true,
       })
     )
     const result = await getDevelopmentPolicy('org_1', 'PROJ')
     expect(result.error).toBeNull()
     expect(result.data?.docsEnforcementPolicy).toBe('advisory')
-    expect(result.data?.docsTier1Gate).toBe(false)
   })
 
   it('rejects policyVersion in ordinary policy updates', () => {

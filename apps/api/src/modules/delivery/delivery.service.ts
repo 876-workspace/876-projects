@@ -528,7 +528,6 @@ export async function createRun(
       verificationPolicy: policyRow.verificationPolicy,
       docsImpactPolicy: policyRow.docsImpactPolicy,
       docsEnforcementPolicy: policyRow.docsEnforcementPolicy ?? undefined,
-      docsTier1Gate: policyRow.docsTier1Gate ?? undefined,
       reconciliationPolicy: policyRow.reconciliationPolicy ?? undefined,
       developmentLinkPolicy: policyRow.developmentLinkPolicy ?? undefined,
       policyVersion: policyRow.policyVersion ?? undefined,

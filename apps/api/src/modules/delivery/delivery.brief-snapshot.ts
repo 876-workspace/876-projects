@@ -21,6 +21,7 @@ const workIntentByBriefKind = {
   implementation: 'implementation',
   review: 'review',
   verification: 'verification',
+  documentation: 'documentation',
   other: 'implementation',
 } as const
 
@@ -101,6 +102,8 @@ export async function takeBriefSnapshot(
       'briefs.detailLevel',
       'reports.style',
       'delegation.briefSizeLimits',
+      'docs.depth',
+      'docs.gate',
     ])
 
     const decisions = await gatherBriefDecisions(tenantId, brief)

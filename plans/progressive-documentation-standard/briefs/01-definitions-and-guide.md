@@ -109,3 +109,8 @@ The `diff` prints nothing.
 ## Report
 
 `plans/progressive-documentation-standard/reports/01-definitions-and-guide-report.md`, template in `briefs/00-shared-rules.md` §7.
+
+## Confirmed by the orchestrator (2026-11-14, after 16b at `45424fd6`)
+
+- `sdk/src/docs-vocabulary.ts` and `docs-vocabulary.test.ts` **already exist** (Phase 15 created them with `DOCS_KIND_LABELS` and its subpath export). Extend them; do not recreate the file, the export entries or `DOCS_KIND_LABELS`.
+- Check the two guide-section names in `sdk/src/guidance/seed.ts` and the vocabulary generator yourself and say in the report what you found.

@@ -37,7 +37,13 @@ export function sortBriefAttempts<
 }
 
 export type DerivedBriefKind =
-  'research' | 'review' | 'verification' | 'plan' | 'other' | 'implementation'
+  | 'research'
+  | 'review'
+  | 'verification'
+  | 'plan'
+  | 'documentation'
+  | 'other'
+  | 'implementation'
 
 export function roleForBriefKind(kind: string | null | undefined): string {
   switch (kind) {
@@ -49,6 +55,8 @@ export function roleForBriefKind(kind: string | null | undefined): string {
       return 'verifier'
     case 'plan':
       return 'planner'
+    case 'documentation':
+      return 'documenter'
     case 'implementation':
     default:
       return 'implementer'
@@ -68,7 +76,7 @@ export function briefKindForRole(
     case 'planner':
       return 'plan'
     case 'documenter':
-      return 'other'
+      return 'documentation'
     case 'implementer':
     default:
       return 'implementation'

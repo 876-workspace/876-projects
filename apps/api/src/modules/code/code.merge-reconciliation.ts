@@ -41,13 +41,23 @@ export async function reconcileDocsForSignedMerge(
   const files = await provider.listPullRequestFiles(
     merge.event.pull_request.number
   )
-  const observedPaths = [
-    ...new Set(
-      files.flatMap((file) =>
-        file.oldPath ? [file.path, file.oldPath] : [file.path]
-      )
-    ),
-  ]
+  const observedPaths = files.map((file) => {
+    const previousPath =
+      file.oldPath ?? (file as { previousPath?: string }).previousPath
+    const status: 'added' | 'modified' | 'removed' | 'renamed' =
+      file.status === 'deleted' || (file.status as string) === 'removed'
+        ? 'removed'
+        : file.status === 'renamed' || file.status === 'renamed-edited'
+          ? 'renamed'
+          : file.status === 'added'
+            ? 'added'
+            : 'modified'
+    return {
+      path: file.path,
+      status,
+      ...(previousPath ? { previousPath } : {}),
+    }
+  })
   const organizationId = await tenants.resolveOrganizationId(
     connection.tenantId
   )
@@ -94,6 +104,9 @@ export async function reconcileDocsForSignedMerge(
         defaultBranch:
           merge.event.pull_request.base?.ref ===
           provider.repository.defaultBranch,
+        ...(merge.event.pull_request.head?.sha
+          ? { headRevision: merge.event.pull_request.head.sha }
+          : {}),
       }
     )
     if (reconciled.error !== null) {

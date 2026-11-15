@@ -63,7 +63,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 215 tools', async () => {
+  it('builds server with instructions and registers all 216 tools', async () => {
     const server = buildProjectsMcpServer(config, operatorClient)
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
@@ -75,7 +75,7 @@ describe('server', () => {
     const toolsRes = await client.listTools()
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
-    expect(toolsRes.tools.length).toBe(215)
+    expect(toolsRes.tools.length).toBe(216)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'runtime_capabilities_get',
@@ -153,6 +153,7 @@ describe('server', () => {
         'development_policy_update',
         'discussion_get',
         'docs_check',
+        'docs_gaps',
         'docs_write',
         'docs_init',
         'docs_collect_reference',
@@ -320,6 +321,7 @@ describe('server', () => {
       'delegation_status',
       'delegation_wait',
       'docs_check',
+      'docs_gaps',
       'execution_report_get',
       'execution_report_submit',
       'execution_reports_list',
@@ -524,8 +526,8 @@ describe('server', () => {
 
     const toolsRes = await client.listTools()
 
-    expect(toolsRes.tools.length).toBe(215)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(215)
+    expect(toolsRes.tools.length).toBe(216)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(216)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

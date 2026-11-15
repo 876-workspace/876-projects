@@ -82,6 +82,32 @@ async function setup(
     .mockImplementation(
       async (_org, id) => ({ data: session(id), error: null }) as never
     )
+  const requirementReason = {
+    current:
+      'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.' as
+        string | undefined,
+  }
+  const runContext = vi
+    .spyOn(operator.delivery.runs, 'context')
+    .mockImplementation(
+      async () =>
+        ({
+          data: {
+            trackingHealth: {
+              requirements: [
+                {
+                  kind: 'documentation',
+                  state: requirementReason.current ? 'missing' : 'not-required',
+                  ...(requirementReason.current
+                    ? { reason: requirementReason.current }
+                    : {}),
+                },
+              ],
+            },
+          },
+          error: null,
+        }) as never
+    )
   const reportActivity = vi.fn()
   const report = vi
     .spyOn(operator.delivery.executions.reports, 'create')
@@ -130,6 +156,8 @@ async function setup(
     retrieve,
     report,
     reportActivity,
+    runContext,
+    requirementReason,
     operator,
     close: async () => {
       await client.close()
@@ -621,6 +649,27 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  it('ends session_end with the Documentation requirement line, and with nothing when the module is off', async () => {
+    const s = await setup()
+    try {
+      const open = await s.client.callTool({
+        name: 'session_end',
+        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      })
+      expect(s.runContext).toHaveBeenCalledWith(expect.any(String), 'imprun_1')
+      expect(textOf(open)).toContain(
+        '\nDocs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+      )
+      s.requirementReason.current = undefined
+      const off = await s.client.callTool({
+        name: 'session_end',
+        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      })
+      expect(textOf(off)).not.toContain('Docs:')
+    } finally {
+      await s.close()
+    }
+  })
   it('passes endReason and endDetail through session_end', async () => {
     const s = await setup()
     try {
@@ -864,12 +913,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 56 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 57 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(56)
+      expect(tools).toHaveLength(57)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -877,8 +926,8 @@ describe('agent surface budgets', () => {
           (t.description?.length ?? 0),
         0
       )
-      // Raised from 45000 for D16 organizing tools (Phase 07), then to 84000 for the decision reference tools (Phase 04e).
-      expect(chars).toBeLessThanOrEqual(84000)
+      // Raised from 45000 for D16 organizing tools (Phase 07), to 84000 for the decision reference tools (Phase 04e), then to 86000 for docs_gaps (Phase 07b of the documentation standard).
+      expect(chars).toBeLessThanOrEqual(86000)
       // The server ships the short charter followed by the bundled fallback for the profile.
       expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({
@@ -897,8 +946,9 @@ describe('agent surface budgets', () => {
       )
       for (const [instructions, budget] of [
         // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
-        // Brief join and report rules.
-        [AGENT_INSTRUCTIONS, 320],
+        // Brief join and report rules; raised to 340 for the read, write, check
+        // documentation paragraph of the core contract (documentation standard).
+        [AGENT_INSTRUCTIONS, 340],
         [WORKER_INSTRUCTIONS, 450],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)

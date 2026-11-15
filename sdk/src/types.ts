@@ -54,6 +54,8 @@ import { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 import { TAP_LEVELS } from './runtime/tap.js'
 export { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 export type { RunDocumentationEvidence } from './documentation-evidence.js'
+import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
+import { DOCS_UNIT_KINDS } from './docs-templates.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
 import {
@@ -4222,7 +4224,6 @@ export const trackingPolicySnapshotSchema = z.object({
   verificationPolicy: z.enum(['off', 'recommended', 'required']),
   docsImpactPolicy: z.enum(['off', 'ask-on-change', 'required']),
   docsEnforcementPolicy: z.enum(['advisory', 'required-for-health']).optional(),
-  docsTier1Gate: z.boolean().optional(),
   reconciliationPolicy: z.enum(['off', 'recommended', 'required']),
   developmentLinkPolicy: z.enum(['off', 'when-known', 'required-for-health']),
 })
@@ -5366,7 +5367,6 @@ export const developmentTrackingPolicySchema = z.object({
   docsEnforcementPolicy: z
     .enum(['advisory', 'required-for-health'])
     .default('advisory'),
-  docsTier1Gate: z.boolean().default(false),
   docsRigor: z
     .enum(['lightweight', 'standard', 'regulated'])
     .default('lightweight'),
@@ -5717,6 +5717,35 @@ export const agentArtifactReadUrlSchema = z.strictObject({
 })
 export type AgentArtifactReadUrl = z.infer<typeof agentArtifactReadUrlSchema>
 
+export const knownEntitySchema = z.object({
+  entityId: z.string(),
+  kind: z.enum(SOFTWARE_ENTITY_KINDS),
+  name: z.string(),
+  pages: z.array(
+    z.object({
+      unitKey: z.string(),
+      kind: z.enum(DOCS_UNIT_KINDS),
+      status: z.string(),
+    })
+  ),
+  pageCount: z.number().int().min(0),
+  decisions: z.array(
+    z.object({
+      id: z.string(),
+      displayId: z.string().nullable(),
+      title: z.string(),
+    })
+  ),
+  undecided: z.array(z.string().max(200)).max(5),
+})
+export type KnownEntity = z.infer<typeof knownEntitySchema>
+
+export const knownContextSchema = z.object({
+  entities: z.array(knownEntitySchema),
+  truncated: z.boolean(),
+})
+export type KnownContext = z.infer<typeof knownContextSchema>
+
 export const runContextSchema = z.object({
   object: z.literal('projects.run-context'),
   issue: issueSchema,
@@ -5741,6 +5770,7 @@ export const runContextSchema = z.object({
   }),
   trackingHealth: trackingHealthResultSchema,
   externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
+  known: knownContextSchema.optional(),
   markdown: z.string(),
 })
 export type RunContext = z.infer<typeof runContextSchema>
@@ -5889,9 +5919,23 @@ export const briefContextSchema = z.object({
       ),
     })
     .optional(),
+  known: knownContextSchema.optional(),
   markdown: z.string(),
 })
 export type BriefContext = z.infer<typeof briefContextSchema>
+
+export const executionContextSchema = z.object({
+  object: z.literal('projects.execution-context'),
+  execution: executionSchema,
+  run: runSchema,
+  issue: issueSchema,
+  brief: briefSchema.nullable(),
+  step: runStepSchema.nullable(),
+  parentExecution: executionSchema.nullable(),
+  known: knownContextSchema.optional(),
+  markdown: z.string(),
+})
+export type ExecutionContext = z.infer<typeof executionContextSchema>
 
 export const runHandoffSchema = z.object({
   object: z.literal('projects.run-handoff'),

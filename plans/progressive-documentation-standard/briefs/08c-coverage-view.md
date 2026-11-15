@@ -41,12 +41,13 @@ A person sees, for each Application and Product Area of a Project, how much is d
 
 ## Steps
 
-1. Add the page `Coverage` under the Project's Docs, linked from the Docs home of the Project.
-2. It lists each Application, and under it each Product Area, with: the entity's documentation depth (`stub`, `outline`, `documented`, with the definition from `docsEntityDepthVocabulary` as tooltip), the line `{n} of {total} pages verified`, and counts for missing, stale, stub and incomplete pages when they are not zero.
+1. Extend the `Coverage` section of Maintain (Phase 15 placed it there; Phase 16b added `Product` and `Doc set`). Readers never see it (D31). Do not add a second coverage page.
+2. Above the existing table, it lists each product, and under it each Product Area, with: the entity's documentation depth (`stub`, `outline`, `documented`, with the definition from `docsEntityDepthVocabulary` as tooltip), the line `{n} of {total} pages verified`, and counts for missing, stale, stub and incomplete pages when they are not zero.
 3. Selecting a row shows that entity's gaps from `docs.gaps`: the page kind, the page it should be, its state and, for `incomplete`, the missing fields. Paging uses `nextCursor`.
 4. A row whose totals are not all `ok` has the action `Document this area`. It creates an Issue in the Project titled `Document {entity name}`, with the work kind `documentation` and the entity linked, and shows the new Issue's identifier with a link. It launches no agent and creates no Brief.
 5. Entities in `unbound` are listed last under the text `No source is linked to these yet, so what they are missing cannot be worked out.`
 6. A Project with no Software map shows `Not documented yet` and nothing else.
+7. Rows whose readiness carries `needsRewriting` (Phase 4, D34) show the note `Needs rewriting` beside their state.
 
 ## Tests
 

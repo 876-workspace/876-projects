@@ -9,13 +9,15 @@ scopePaths:
   - sdk/src/guidance/contracts.test.ts
   - sdk/src/guidance/seed.ts
   - mcp/src
+  - apps/api/prisma/migrations/20261114210000_brief_kind_documentation
+  - apps/api/src/modules/delivery
 forbiddenPaths:
-  - apps/api/prisma
+  - apps/api/prisma/schema
 ---
 
 # Phase 7c: Documentation Briefs and the first map
 
-Size: S. Worker: Gemini Flash High. Parent: `07-gaps-and-documentation-runs.md`. Depends on: 07b accepted.
+Size: S. Worker: codex sol high. The Brief kind is stored with a CHECK constraint, so this brief includes one migration (orchestrator confirmed 2026-11-14): create `apps/api/prisma/migrations/20261114210000_brief_kind_documentation/migration.sql` that drops `projects_briefs_kind_check` and adds it again with `'documentation'` added to the list in `20261027130000_brief_kind`. Do not edit that migration and do not apply any migration. Update every API enum or schema that lists the Brief kinds (search `'verification'` under `apps/api/src/modules/delivery`). Parent: `07-gaps-and-documentation-runs.md`. Depends on: 07b accepted.
 
 ## Goal
 

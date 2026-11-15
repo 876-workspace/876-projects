@@ -11,20 +11,54 @@ import {
   docsUnitInputSchema,
   docsCheckUnitsResultSchema,
   docsWriteUnitsResultSchema,
+  docsGapsResponseSchema,
+  type DocsGapsResponse,
   normalizeRepositoryPath,
 } from '@876/projects/contracts'
 import { readCollectorEntry } from './docs-collectors.js'
-import { requireWriteCapability } from './authorization.js'
+import {
+  requireReadCapability,
+  requireWriteCapability,
+} from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { lenientSchema } from './lenient.js'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
+import { docsRequirementLine } from './docs-requirement-line.js'
 
 type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
+type WriteData = z.input<typeof docsWriteUnitsResultSchema>
+
+export function formatDocsGaps(data: DocsGapsResponse): string {
+  const { missing, stub, stale, incomplete, ok } = data.totals
+  const lines = [
+    `Depth: ${data.depth}. ${missing} missing, ${stub} stubs, ${stale} stale, ${incomplete} incomplete, ${ok} complete.`,
+  ]
+  for (const gap of data.gaps) {
+    lines.push(
+      `${gap.state} ${gap.kind} ${gap.suggestedUnitKey} — ${gap.entityKey} — ${gap.paths.join(', ')}`
+    )
+    if (gap.state === 'incomplete')
+      lines.push(`  missing fields: ${gap.missingFields.join(', ')}`)
+  }
+  if (data.unbound.length)
+    lines.push(
+      `Not bound to source: ${data.unbound.map((entity) => entity.entityKey).join(', ')}`
+    )
+  const kinds = [...new Set(data.gaps.map((gap) => gap.kind))]
+  if (kinds.length) {
+    lines.push('Templates:')
+    for (const kind of kinds) lines.push(`${kind}: ${data.templates[kind]}`)
+  }
+  if (data.hasMore)
+    lines.push(`More: call again with startingAfter "${data.nextCursor}".`)
+  return lines.join('\n')
+}
 
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
 export function formatDocsCheck(data: CheckData): string {
+  const depth = data.depth ?? 'standard'
   const tiers = ['contract', 'behaviour', 'informational'] as const
   const count = (tier: string, status: string) =>
     data.requirements.filter((r) => r.tier === tier && r.status === status)
@@ -60,16 +94,70 @@ export function formatDocsCheck(data: CheckData): string {
     )
   }
   return [
+    `Depth: ${depth}. Gate: ${data.gate ?? 'off'}.`,
     header,
-    ...open.map(
-      (r) =>
-        `[${r.tier}] ${r.label} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
-    ),
+    ...open.map((r) => {
+      const stateSuffix =
+        r.state === 'incomplete'
+          ? r.missingFields?.length
+            ? ` (incomplete: missing ${r.missingFields.join(', ')})`
+            : ' (incomplete)'
+          : ''
+      return `[${r.tier}] ${r.label}${stateSuffix} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
+    }),
     ...data.rejected.map((r) => `rejected ${r.path}: ${r.message}`),
     ...templates,
     ...decisionLines,
     ...staleLines,
   ].join('\n')
+}
+
+export function formatDocsWrite(data: WriteData): string {
+  const depth = data.depth ?? 'standard'
+  const approval =
+    data.approvalEnabled ??
+    data.published.some((unit) => unit.status === 'awaiting-approval')
+  const lines = [
+    approval
+      ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
+      : `Published ${data.published.length} pages.`,
+    ...data.published.map((u) => `${u.unitKey} ${u.status}`),
+  ]
+  for (const u of data.published) {
+    if (u.missingFields && u.missingFields.length > 0) {
+      lines.push(
+        `${u.unitKey}: missing fields required at depth ${depth}: ${u.missingFields.join(', ')}. The requirement stays open until they are filled.`
+      )
+    }
+    for (const warning of u.warnings ?? []) {
+      if (warning.kind === 'placeholder') {
+        lines.push(
+          `${u.unitKey} ${warning.section}: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.`
+        )
+      } else if (warning.kind === 'change-note') {
+        lines.push(
+          `${u.unitKey} ${warning.section}: this reads like a note about a change ("${warning.phrase ?? ''}"). Describe what the software does now; the change belongs in the Report.`
+        )
+      } else if (warning.kind === 'thin-quickstart') {
+        lines.push(
+          `${u.unitKey}: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.`
+        )
+      }
+    }
+  }
+  for (const error of data.errors ?? []) {
+    lines.push(`${error.unitKey}: ${error.code} — ${error.message}`)
+  }
+  return lines.join('\n')
+}
+
+function currentExecutionId(config: Config): string | undefined {
+  return (
+    config.principal?.grant.executionId ||
+    process.env.PROJECTS_EXECUTION_ID ||
+    getCurrentSession() ||
+    undefined
+  )
 }
 
 async function resolveRunId(
@@ -80,10 +168,7 @@ async function resolveRunId(
   if (explicit) return explicit
   const fromEnv = process.env.PROJECTS_RUN_ID?.trim()
   if (fromEnv) return fromEnv
-  const executionId =
-    config.principal?.grant.executionId ||
-    process.env.PROJECTS_EXECUTION_ID ||
-    getCurrentSession()
+  const executionId = currentExecutionId(config)
   if (!executionId) return undefined
   try {
     const session = await client.agentSessions.retrieve(
@@ -185,6 +270,67 @@ export function registerDocsUnitTools(
   config: Config
 ) {
   const knownProfiles = new Set<string>()
+  server.registerTool(
+    'docs_gaps',
+    {
+      outputSchema: docsGapsResponseSchema,
+      description: DOCS_TOOL_TEXT.docsGaps.description,
+      inputSchema: lenientSchema(
+        z.strictObject({
+          projectId: z
+            .string()
+            .trim()
+            .min(1)
+            .describe(DOCS_TOOL_TEXT.docsGaps.projectId),
+          entity: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsGaps.entity),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(50)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsGaps.limit),
+          startingAfter: z
+            .string()
+            .trim()
+            .min(1)
+            .optional()
+            .describe(DOCS_TOOL_TEXT.docsGaps.startingAfter),
+        })
+      ),
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(
+      async ({ projectId, entity, limit, startingAfter }) => {
+        const denial = requireReadCapability(config, 'documentation.read', {
+          projectId,
+        })
+        if (denial) return denial
+        const result = await client.docs.gaps(
+          config.organizationId,
+          projectId,
+          {
+            entity,
+            limit,
+            startingAfter,
+          }
+        )
+        if (result.error) return toolError(result.error)
+        return toolSuccess(formatDocsGaps(result.data), result.data)
+      }
+    )
+  )
   const project = z
     .string()
     .min(1)
@@ -198,7 +344,15 @@ export function registerDocsUnitTools(
       inputSchema: lenientSchema(
         z.strictObject({
           paths: z
-            .array(z.string().min(1).max(1024))
+            .array(
+              z.union([
+                z.string().min(1).max(1024),
+                z.strictObject({
+                  path: z.string().min(1).max(1024),
+                  status: z.literal('deleted'),
+                }),
+              ])
+            )
             .max(200)
             .describe(DOCS_TOOL_TEXT.docsCheck.paths),
           noImpact: z
@@ -239,13 +393,16 @@ export function registerDocsUnitTools(
       })
       if (denial) return denial
       const directory = process.env.INIT_CWD ?? process.cwd()
-      let paths: { path: string; hash: string }[]
+      let paths: { path: string; hash?: string; status?: 'deleted' }[]
       try {
         paths = await Promise.all(
-          args.paths.map(async (path) => ({
-            path,
-            hash: await docsPathHash(directory, path),
-          }))
+          args.paths.map(async (path) => {
+            if (typeof path !== 'string') {
+              normalizeRepositoryPath(path.path)
+              return path
+            }
+            return { path, hash: await docsPathHash(directory, path) }
+          })
         )
       } catch (error) {
         return toolError(
@@ -285,7 +442,10 @@ export function registerDocsUnitTools(
       }
       if (result.data.profile) knownProfiles.add(ref)
       const data = result.data
-      return toolSuccess(formatDocsCheck(data), data)
+      return toolSuccess(
+        `${formatDocsCheck(data)}${await docsRequirementLine(client, config, runId)}`,
+        data
+      )
     })
   )
   server.registerTool(
@@ -343,13 +503,16 @@ export function registerDocsUnitTools(
           `sources: cannot read workspace files in ${directory}: ${error instanceof Error ? error.message : 'unknown error'}`
         )
       }
+      const executionId = currentExecutionId(config)
       const result = await client.docs.writeUnits(config.organizationId, ref, {
         batchId: docsUnitsBatchId(units),
+        ...(executionId ? { executionId } : {}),
         units,
       })
       if (result.error) return toolError(result.error)
+      const runId = await resolveRunId(client, config, undefined)
       return toolSuccess(
-        `${result.data.replayed ? 'Replayed' : 'Published'} ${result.data.published.length} units.\n${result.data.published.map((u) => `${u.unitKey} ${u.status}`).join('\n')}${result.data.errors.map((error) => `\n${error.unitKey}: ${error.code} — ${error.message}`).join('')}`,
+        `${formatDocsWrite(result.data)}${await docsRequirementLine(client, config, runId)}`,
         result.data
       )
     })

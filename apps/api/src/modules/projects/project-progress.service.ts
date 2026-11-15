@@ -13,7 +13,9 @@ import { nowUnixSeconds } from '../../platform/timestamps.js'
 import {
   countActiveUnitsByStatus,
   listActiveUnits,
+  unitReadinessFilter,
 } from '../docs/docs.progress.js'
+import { docsReadiness } from '@876/projects/docs-readiness'
 
 /**
  * Derived Project progress. Nothing here is stored or editable: every number is
@@ -71,7 +73,6 @@ const OBLIGATION_BUCKET_STATUSES = {
   pending: ['pending', 'rejected'],
 } as const
 /** A docs unit is current only once verified; stub, draft, stale or unset all still need work. */
-const DOCS_CURRENT_STATUS = 'verified'
 
 const bucketOf = <T extends Record<string, readonly string[]>>(
   buckets: T,
@@ -214,7 +215,7 @@ async function progressChunk(
       byProject.get(row.projectId)!.documentation[bucket] += row._count._all
   }
   for (const row of pages) {
-    const pending = row.unitStatus !== DOCS_CURRENT_STATUS
+    const pending = docsReadiness(row) !== 'current'
     byProject.get(row.projectId)!.documentation[
       pending ? 'pending' : 'current'
     ] += row._count._all
@@ -472,12 +473,8 @@ export async function getProjectProgressDrilldown(
       ...(wantPending ? OBLIGATION_BUCKET_STATUSES.pending : []),
     ]
     const pageUnit: Prisma.DocsPageWhereInput[] = []
-    if (wantPending)
-      pageUnit.push(
-        { unitStatus: null },
-        { unitStatus: { not: DOCS_CURRENT_STATUS } }
-      )
-    if (wantCurrent) pageUnit.push({ unitStatus: DOCS_CURRENT_STATUS })
+    if (wantPending) pageUnit.push(...unitReadinessFilter(false))
+    if (wantCurrent) pageUnit.push(...unitReadinessFilter(true))
     const obligationWhere = {
       tenantId,
       projectId,

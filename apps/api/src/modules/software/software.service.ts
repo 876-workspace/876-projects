@@ -481,7 +481,6 @@ export async function upsert(
         profile: input.profile,
         summary: input.summary ?? null,
         lifecycle: input.lifecycle,
-        docDepth: input.docDepth,
         evidenceSource: input.evidenceSource,
         confidence: input.confidence,
         verificationState: input.verificationState,
@@ -515,7 +514,7 @@ export async function upsert(
       profile: input.profile,
       summary: input.summary ?? null,
       lifecycle: input.lifecycle,
-      docDepth: input.docDepth,
+      docDepth: 'stub',
       reviewState:
         input.confidence === 'low' && input.evidenceSource !== 'human'
           ? 'proposed'

@@ -15,7 +15,6 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
-import * as software from '../software/index.js'
 import * as repository from './docs.repository.js'
 import * as revisions from './docs.revisions.repository.js'
 import { syncDecisionMentions } from '../delivery/delivery.decision-references.js'
@@ -278,21 +277,6 @@ export async function publishDraft(
       data: null,
       error: getError('projects/docs-draft-conflict'),
     }
-  if (input.publicationBoundary) {
-    const page = await repository.resolvePageRef(
-      tenant.id,
-      project.id,
-      found.revision.pageId
-    )
-    if (page?.page.entityId)
-      await software.setEntityDocDepth(
-        tenant.id,
-        project.id,
-        page.page.entityId,
-        'documented',
-        page.page.id
-      )
-  }
 
   const markdown = published.sections
     .map((s) => s.bodyMarkdown ?? '')

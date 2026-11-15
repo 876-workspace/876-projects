@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   predecessor: vi.fn(),
   comments: vi.fn(),
   docs: vi.fn(),
+  softwareEnabled: vi.fn(),
+  known: vi.fn(),
   attempts: vi.fn(async () => []),
   modelGuidance: vi.fn(),
   retrieveBrief: vi.fn(),
@@ -65,8 +67,15 @@ vi.mock('../../issues/index.js', () => ({
     error: null,
   }),
 }))
+vi.mock('../../software/index.js', () => ({
+  softwareModuleEnabled: mocks.softwareEnabled,
+  listRunChanges: async () => [],
+}))
 vi.mock('../../docs/index.js', () => ({
   briefDocsRequirements: mocks.docs,
+  scopeLiteralPrefix: (path: string) => path,
+  knownForPaths: mocks.known,
+  formatKnown: () => 'KNOWN-SECTION',
   formatBriefDocs: (docs: { requirements: unknown[] }) =>
     docs.requirements.length ? 'DOCS-SECTION' : 'DOCS-NONE',
 }))
@@ -148,6 +157,8 @@ beforeEach(() => {
   mocks.listDecisionsByScope.mockImplementation(async () => [])
   mocks.retrieveDecision.mockImplementation(async () => null)
   mocks.agentPreferences.mockImplementation(async () => [])
+  mocks.softwareEnabled.mockResolvedValue(false)
+  mocks.known.mockResolvedValue({ entities: [], truncated: false })
 })
 
 describe('delegate pull context', () => {
@@ -177,6 +188,37 @@ describe('delegate pull context', () => {
     } finally {
       mocks.brief.scopePaths = previous
     }
+  })
+  it('adds the known block before the docs requirements when Documentation is on', async () => {
+    mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
+    mocks.predecessor.mockResolvedValue(null)
+    const previous = mocks.brief.scopePaths
+    mocks.brief.scopePaths = ['sdk/src/resources/**']
+    const known = { entities: [], truncated: false }
+    mocks.softwareEnabled.mockResolvedValue(true)
+    mocks.known.mockResolvedValue(known)
+    try {
+      const result = await getBriefContext('org', 'brief')
+      expect(mocks.known).toHaveBeenCalledWith('tenant', 'project', [
+        'sdk/src/resources/**',
+      ])
+      expect(result.data?.known).toEqual(known)
+      const markdown = result.data?.markdown ?? ''
+      expect(markdown.indexOf('KNOWN-SECTION')).toBeGreaterThanOrEqual(0)
+      expect(markdown.indexOf('KNOWN-SECTION')).toBeLessThan(
+        markdown.indexOf('DOCS-NONE')
+      )
+    } finally {
+      mocks.brief.scopePaths = previous
+    }
+  })
+  it('omits the known block when Documentation is off', async () => {
+    mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
+    mocks.predecessor.mockResolvedValue(null)
+    const result = await getBriefContext('org', 'brief')
+    expect(mocks.known).not.toHaveBeenCalled()
+    expect(result.data).not.toHaveProperty('known')
+    expect(result.data?.markdown).not.toContain('KNOWN-SECTION')
   })
   it('allows a previously completed brief to be read', async () => {
     const previous = mocks.brief.status

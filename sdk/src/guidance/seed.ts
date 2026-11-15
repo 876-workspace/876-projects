@@ -227,7 +227,7 @@ Source is Markdown with JSON in typed fences, for example:
     slug: 'projects/progressive-docs',
     name: 'Progressive Docs',
     changeSummary:
-      'Break software down with five questions; say where the reasons come from',
+      'Add depth levels, what counts as a feature, the first map and documentation Runs',
     summary:
       'How to document what you change: docs_check requirements, page kinds, tiers, who writes what, and docs_init.',
     body: `# Progressive Docs
@@ -242,6 +242,16 @@ Docs let a person understand the software without reading its code: what each ap
 4. Call \`docs_check\` again. Finish when it reports no open contract or behaviour requirements.
 
 A path with no page counts as impact. "Nothing was documented before" is never a no-impact reason.
+
+## How much to write
+
+The setting "docs depth" from guidance_resolve says how much is required. \`docs_check\` already applies it: it lists only the pages your organization's depth requires, and for each page the fields that depth requires.
+
+- **basic**: feature pages and overviews, in plain words.
+- **standard**: basic, plus rules, workflows your change touches and every interface.
+- **extensive**: standard, plus screens, permissions, quickstarts, runbooks, examples and diagrams, with every field filled.
+
+Writing more than the depth requires is always allowed. A page that leaves out a required field does not close its requirement; \`docs_write\` tells you which fields are missing.
 
 ## Requirement tiers
 
@@ -271,10 +281,58 @@ Module means a code boundary. A product module that the application declares in 
 
 Document capabilities and contracts, not files. One page per source file is wrong. A function gets its own page only when it is public API. A Project, Goal, Issue or Plan is work and never gets a page on the Software map.
 
+## What counts as a feature
+
+A Software Feature is something a person would name and can start. It passes three tests:
+
+1. **Name.** People who use the product have a word for it: Copy, Crop, Create an invoice.
+2. **Entry point.** There is at least one way to start it: a screen, a menu item, a shortcut, an endpoint, a command.
+3. **Result.** Something observable is different afterwards.
+
+Then place what you found:
+
+- A choice inside it (a crop ratio, "delete cropped pixels") is an **option** on the feature page.
+- A named variation (Copy formatting, Copy as picture) is a **variant** on the feature page. It becomes its own feature only when it has its own entry point and its own rules.
+- The machinery behind it (the clipboard, the canvas engine, the ranking algorithm) is a **Subsystem**. Several features rely on one subsystem; the feature page links to it and does not explain it.
+- The sequence it runs is a **Workflow** page when the steps cross more than one part.
+- A policy it applies (what is copied when nothing is selected, the smallest allowed crop) is a **Business Rule** page.
+- The screen it lives on is a **UI Surface** page.
+
+One page per feature. Never one page per function, per file or per button.
+
+## What it does, the rules it follows, how it is built
+
+Keep three kinds of statement apart. Each has one home.
+
+- **What it does** is functionality: what someone can do and what happens when they do. It goes on the feature page (and the screen's page). Test: a user can see it without knowing a rule exists.
+- **The rules it follows** is business logic: what decides the outcome, that a person could have decided differently. Each rule gets its own Business Rule page. Test: change the rule and the feature still exists, but its outcome differs. Product rules count: "what happens when part of the selection is already bold" is a rule just as "how a late fee is calculated" is.
+- **How it is built** is mechanism: the subsystem, the workflow, the data and the interfaces. Test: replace it and neither the feature nor the rule changes.
+
+A feature page states what it does, names each rule in one sentence with a link, and names the mechanism with a link. It never contains a rule's formula or a mechanism's steps. Features that share a mechanism each get their own short page and link to the same subsystem; the mechanism is written once.
+
+## Interfaces by kind of software
+
+Features, rules, workflows, subsystems and data models are documented the same way in every technology. Only the interface pages differ.
+
+| Kind of software | Interface pages |
+|---|---|
+| Web or mobile application | ui-surface for each screen; endpoint for its own routes |
+| Service or API | endpoint, event |
+| SDK with resources and methods | sdk-resource, sdk-method |
+| Library of plain functions, such as C headers | symbol, one per public function or type |
+| UI kit | component |
+| Command-line tool | cli-command |
+| Firmware, embedded or game engine | symbol for the public interface; integration for each hardware or engine boundary; config |
+| Data pipeline | job, data-model |
+
+A register map or a memory layout is a Data Model. A hardware peripheral is an External Integration. An interrupt handler is a Worker or Job.
+
 ## Writing a page
 
-- Fill every template field. Structured fields are what the reader turns into tables, badges and diagrams, so they matter more than prose.
-- Write what the code does today. Mark anything you could not confirm with \`confidence: "inferred"\` and say what is unknown.
+- Start every feature, workflow, business rule and overview with its purpose in plain words: two to five sentences that a person who does not read code can follow. No file names, function names or jargon. The technical detail comes after.
+- Fill every field your depth requires. Structured fields are what the reader turns into tables, badges and diagrams, so they matter more than prose.
+- Write what the code does today. Mark anything you could not confirm with \`confidence: "inferred"\` and say what is unknown. Never fill a field with a guess that reads like a fact.
+- When the code makes a choice nobody decided, say so: mark the rule \`undefined\` and list the question. Those questions go to a person as proposed Decisions.
 - Anchor every page to the source paths (and symbols) it describes.
 - Keep sections short. Use tables for lists of fields, parameters or cases.
 - Never include secrets, environment values, tokens or customer data.
@@ -298,11 +356,27 @@ A reader should be able to ask why the software is the way it is. Three records 
 - **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews), Decisions that change documented behaviour and their links to the entities they govern, a concept page for each term the delivery defines, and a how-to page for each manual check that will be repeated. It checks the phase's paths with \`docs_check\` before ending the phase.
 - Every \`docs_write\` publishes a draft. Merge reconciliation verifies drafts against the merged code.
 
-## Starting a project
+## Starting on a repository: the first map
 
-When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent runs \`docs_init\` once. It reads manifests and names only (packages, routes, schemas), creates the applications and packages on the Software map, and leaves stub pages to fill in progressively. Do not write prose during init.
+When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent makes the first map once. It is the same five steps for every repository:
 
-When the application declares product modules in a catalog, pass them to \`docs_init\` as \`modules\`; each becomes a Product Area.
+1. **Detect.** The profile lists the applications, services and packages from manifests.
+2. **Map.** Run \`docs_init\`. Pass the product modules the application declares in a catalog as \`modules\`. It creates the entities and stub pages.
+3. **Generate.** Run \`docs_collect_reference\` for every generator the repository can feed: openapi, schema, typedoc, error-catalog, statistics. Reference pages fill in without anyone writing them.
+4. **Outline.** Write the overview page of each application, service and package from its manifest, its README, its route list and its navigation. Read no other source. This is the only prose of the first map.
+5. **Report.** Call \`docs_gaps\` for the Project and put its totals in your report: what is mapped, what is outlined, what is still a stub.
+
+Do not document features, workflows or rules during the first map. They are written when their code changes, or in a documentation Run.
+
+## Documentation Runs
+
+A person can ask for an area to be documented without changing its code. That is a documentation Run: one Software Entity and what is under it, to the organization's depth.
+
+1. Call \`docs_gaps\` with the entity. It lists the pages that are missing, stubs, stale or incomplete, each with its template and the source paths it is bound to.
+2. Read only those paths. Publish the pages with \`docs_write\`, at most eight per call.
+3. Call \`docs_gaps\` again. Finish when it lists nothing for that entity, or when what is left needs a person: list each such question.
+
+A documentation Run changes no code. Split it by entity: one Brief per product area or subsystem.
 
 ## Generated reference
 
@@ -364,6 +438,49 @@ Remove the folder from the repository only after the final import reports no pro
 ## After the delivery
 
 Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
+  },
+  {
+    slug: 'projects/process',
+    name: 'A common shape for a delivery',
+    summary:
+      'Where each record goes when a delivery makes one, for one agent or an orchestrator with workers, and how documentation fits in.',
+    changeSummary: 'Add a common shape for a delivery',
+    body: `# A common shape for a delivery
+
+876 records the work; it does not prescribe how to do it. Follow the user's instructions and the repository's own process first. Use this shape when they give none, and use it to find where a record goes when you make one. Every record here is optional.
+
+| Stage | One agent | Orchestrator with workers | Record, if you make one |
+|---|---|---|---|
+| 1. Start | Use the session you were given, or session_start once. | Same. | Session, Issue |
+| 2. Understand | software_context for the paths or the concept you will touch. | Same, before you plan. | none |
+| 3. Plan | For non-trivial work: a Plan, and a Decision for each choice. | A Plan, Decisions, and a Run whose Steps are the phases. | Plan, Decisions |
+| 4. Assign | Skip. | One Brief per worker. | Briefs |
+| 5. Build | Change the code. | Workers do this for their Brief. | Changes |
+| 6. Report | A report when asked. | Each worker reports before it stops. | Reports |
+| 7. Review | Run your checks. | Read the report and the diff, run the checks. | Review, Verification |
+| 8. Close | Complete the Issue, then session_end. | Same. | none |
+
+A typo or a one-line fix is stages 1, 5 and 8. A team that plans in its own tool, or not at all, skips stage 3 here. Nothing in this table blocks work.
+
+## Documentation, when it is on: read, write, check
+
+Documentation is the one part 876 computes for you. It works out what is owed from the code you change, whatever process you follow.
+
+**Read.** Before you plan or change anything, read what is already known. software_context returns the entities that own your paths, their pages, the Decisions that govern them and the questions nobody decided. Read the pages before the code: they are shorter and they say why.
+
+**Write.** After you change code: docs_check with the changed paths, docs_write for each page it lists, docs_check again. If you write a report, explain how the result works in plain words under "How it works now"; 876 adds the list of pages you published.
+
+**Check.** Before you finish, docs_check until nothing is open. If you review someone else's work, read their pages with the diff: a page that restates the code, states a guess as a fact, or does not start in plain words needs fixing.
+
+If you write a Plan, say in it which pages each phase will create or update and which undecided questions it settles. If you write Briefs, brief_context already lists the pages each worker owes.
+
+## What 876 tells you
+
+You do not need to remember this. 876 returns what is still open and the next call to make: in brief_context and guidance_resolve when you start, in docs_check and docs_write while you build, and in execution_report_submit and session_end when you finish. Follow the line that starts with "Next:".
+
+## When Documentation is off
+
+Skip every documentation step.`,
   },
 ]
 const defaults = [
@@ -434,6 +551,20 @@ const cards = [
     rules: [
       'Write a Plan for non-trivial work and record binding choices as Decisions.',
       'For Visual Plan representation, see projects/planning-exhibits.',
+    ],
+  },
+  {
+    slug: 'projects/cards/docs-loop',
+    name: 'Docs: read, write, check',
+    summary:
+      'Read what is known before you start, document what you change, check before you finish.',
+    rules: [
+      'Before you plan or change code, call software_context for your paths and read the pages it lists.',
+      'After you change code, call docs_check with the changed paths and publish each required page with docs_write.',
+      'Start every feature, workflow, rule and overview page in plain words.',
+      'Mark what you could not confirm as inferred. Never state a guess as a fact.',
+      'Before you finish, call docs_check again until nothing is open.',
+      'Guide: guidance_get("projects/process").',
     ],
   },
 ]

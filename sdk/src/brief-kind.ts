@@ -11,6 +11,7 @@ export const briefKindSchema = z.enum([
   'implementation',
   'review',
   'verification',
+  'documentation',
   'other',
 ])
 export type BriefKind = z.infer<typeof briefKindSchema>

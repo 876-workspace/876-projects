@@ -178,198 +178,138 @@ describe('result-aware semantic completion', () => {
   })
 })
 
-describe('tracking v2 non-blocking completion', () => {
-  it('never blocks on missing documentation; reports attention-required', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({ policy })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
-    const health = resolveTrackingHealth(s)
-    expect(health.status).toBe('attention-required')
-    expect(
-      health.requirements.find((r) => r.kind === 'documentation')?.state
-    ).toBe('missing')
+const docsPolicy = {
+  trackingMode: 'standard',
+  planPolicy: 'on-demand',
+  reportPolicy: 'delegated-only',
+  docsImpactPolicy: 'required',
+} as const
+const noDebt = {
+  blocked: 0,
+  oldestBlockedAt: null,
+}
+function docsRequirement(
+  required: {
+    total: number
+    missing: number
+    incomplete: number
+    incompleteUnitKeys?: string[]
+  },
+  extra: Partial<RunCompletionState> = {}
+) {
+  const s = state({
+    policy: docsPolicy,
+    docsEnabled: true,
+    run: {
+      id: 'run',
+      strategy: 'direct',
+      docsDebt: {
+        ...noDebt,
+        required: {
+          incompleteUnitKeys: [],
+          depth: 'standard',
+          ...required,
+        },
+      },
+    },
+    ...extra,
   })
-  it('permits needs-attention docs as valid terminal tracking state', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'needs-attention' },
+  return {
+    s,
+    requirement: resolveTrackingHealth(s).requirements.find(
+      (r) => r.kind === 'documentation'
+    ),
+  }
+}
+
+describe('tracking v2 non-blocking completion', () => {
+  it('reports a required page that does not exist as missing, with the next call', () => {
+    const { s, requirement } = docsRequirement({
+      total: 1,
+      missing: 1,
+      incomplete: 0,
     })
+    expect(requirement?.state).toBe('missing')
+    expect(requirement?.reason).toBe(
+      'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+    )
+    expect(requirement?.reason).toBe(
+      DOCS_MESSAGES.requirementMissing
+        .replace('{n}', '1')
+        .replace('{depth}', 'standard')
+    )
     expect(resolveHardCompletionBlockers(s)).toEqual([])
     expect(resolveTrackingHealth(s).status).toBe('attention-required')
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('pending')
   })
-  it('reports failing docs as missing under explicit required-for-health enforcement', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsEnforcementPolicy: 'required-for-health',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
+  it('reports pages that lack required fields as pending, naming the unit keys', () => {
+    const { requirement } = docsRequirement({
+      total: 1,
+      missing: 0,
+      incomplete: 1,
+      incompleteUnitKeys: ['module:api/invoices'],
     })
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('missing')
+    expect(requirement?.state).toBe('pending')
+    expect(requirement?.reason).toBe(
+      'Docs: 1 pages are missing required fields. Next: docs_write for module:api/invoices.'
+    )
+  })
+  it('reports missing while any page is missing even when others are incomplete', () => {
+    const { requirement } = docsRequirement({
+      total: 2,
+      missing: 1,
+      incomplete: 1,
+      incompleteUnitKeys: ['module:a'],
+    })
+    expect(requirement?.state).toBe('missing')
+  })
+  it('is satisfied when nothing is open', () => {
+    const { requirement } = docsRequirement({
+      total: 2,
+      missing: 0,
+      incomplete: 0,
+    })
+    expect(requirement?.state).toBe('satisfied')
+    expect(requirement?.reason).toBe('Docs: nothing open.')
+  })
+  it('is not required when the Run has no docs requirement', () => {
+    const { requirement } = docsRequirement({
+      total: 0,
+      missing: 0,
+      incomplete: 0,
+    })
+    expect(requirement?.state).toBe('not-required')
+    expect(requirement?.reason).toBe('Docs: nothing required.')
+  })
+  it('is not required and has no line when the Documentation module is off', () => {
+    const { requirement } = docsRequirement(
+      { total: 3, missing: 3, incomplete: 0 },
+      { docsEnabled: false }
+    )
+    expect(requirement).toEqual({
+      kind: 'documentation',
+      state: 'not-required',
+    })
   })
   it('warns, without blocking, when completing without a docs assessment', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const missing = state({
-      policy,
-      run: { id: 'run', strategy: 'direct' },
-    })
+    const missing = docsRequirement({ total: 1, missing: 1, incomplete: 0 }).s
     expect(docsAssessmentWarning(missing)).toContain('docs_check')
     expect(resolveResultCompletionBlockers(missing, 'completed')).toEqual([])
     expect(
       docsAssessmentWarning(
         state({
-          policy,
+          policy: docsPolicy,
           run: { id: 'run', strategy: 'direct', docsStatus: 'clean' },
         })
       )
     ).toBeNull()
     expect(
       docsAssessmentWarning(
-        state({
-          policy: { ...policy, docsImpactPolicy: 'off' },
-          run: { id: 'run', strategy: 'direct' },
-        })
+        docsRequirement({ total: 0, missing: 0, incomplete: 0 }).s
       )
     ).toBeNull()
   })
-  it('keeps failing docs pending under the advisory default', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
+  it('leaves completion unblocked when docs.gate is unset (default off) even with an open contract requirement', () => {
     const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
-    })
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('pending')
-  })
-  it('keeps failing docs pending under advisory enforcement', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsEnforcementPolicy: 'advisory',
-    }
-    const s = state({
-      policy,
-      run: { id: 'run', strategy: 'direct', docsStatus: 'failing' },
-    })
-    expect(
-      resolveTrackingHealth(s).requirements.find(
-        (r) => r.kind === 'documentation'
-      )?.state
-    ).toBe('pending')
-  })
-  it('surfaces docs debt count and age on needs-attention', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const threeDaysAgo = Math.floor(Date.now() / 1000) - 3 * 86400
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsStatus: 'needs-attention',
-        docsDebt: { blocked: 2, oldestBlockedAt: threeDaysAgo },
-      },
-    })
-    const requirement = resolveTrackingHealth(s).requirements.find(
-      (r) => r.kind === 'documentation'
-    )
-    expect(requirement?.state).toBe('pending')
-    expect(requirement?.reason).toBe(
-      'Docs debt is open on this Run (2 blocked obligations, oldest 3 days old)'
-    )
-  })
-  it('surfaces docs debt without age when unresolved timestamp is missing', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-    }
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsStatus: 'needs-attention',
-        docsDebt: { blocked: 1, oldestBlockedAt: null },
-      },
-    })
-    const requirement = resolveTrackingHealth(s).requirements.find(
-      (r) => r.kind === 'documentation'
-    )
-    expect(requirement?.reason).toBe(
-      'Docs debt is open on this Run (1 blocked obligation)'
-    )
-  })
-  it('gates completion on unresolved Tier 1 obligations when opted in', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsTier1Gate: true,
-    }
-    const s = state({
-      policy,
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsDebt: {
-          blocked: 0,
-          oldestBlockedAt: null,
-          tier1Unresolved: ['dobl_1', 'dobl_2'],
-        },
-      },
-    })
-    expect(resolveHardCompletionBlockers(s)).toEqual([
-      { kind: 'docs-tier1-gate', ids: ['dobl_1', 'dobl_2'] },
-    ])
-  })
-  it('blocks successful completion on an open contract requirement by default, and unblocks once the page exists', () => {
-    const open = state({
       run: {
         id: 'run',
         strategy: 'direct',
@@ -378,14 +318,88 @@ describe('tracking v2 non-blocking completion', () => {
           oldestBlockedAt: null,
           contract: 1,
           tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+          behaviourUnresolved: [],
         },
       },
     })
-    expect(resolveResultCompletionBlockers(open, 'completed')).toContainEqual({
-      kind: 'docs-tier1-gate',
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveResultCompletionBlockers(s, 'completed')).toEqual([])
+  })
+  it('blocks completion with docs-gate-contracts when docs.gate is contracts and a contract requirement is open', () => {
+    const s = state({
+      docsGate: 'contracts',
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 1,
+          tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+          behaviourUnresolved: [],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['http-route:endpoint:apps/api/invoices'],
+      },
+    ])
+    expect(resolveResultCompletionBlockers(s, 'completed')).toContainEqual({
+      kind: 'docs-gate-contracts',
       ids: ['http-route:endpoint:apps/api/invoices'],
     })
-    const resolved = state({
+  })
+  it('completes under docs.gate = contracts when only a behaviour requirement is open', () => {
+    const s = state({
+      docsGate: 'contracts',
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 0,
+          behaviour: 1,
+          tier1Unresolved: [],
+          behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveResultCompletionBlockers(s, 'completed')).toEqual([])
+  })
+  it('blocks completion with docs-gate-all when docs.gate is all and a behaviour requirement has no no-impact reason, and completes once a no-impact reason is recorded', () => {
+    const open = state({
+      docsGate: 'all',
+      run: {
+        id: 'run',
+        strategy: 'direct',
+        docsDebt: {
+          blocked: 1,
+          oldestBlockedAt: null,
+          contract: 0,
+          behaviour: 1,
+          tier1Unresolved: [],
+          behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
+        },
+      },
+    })
+    expect(resolveHardCompletionBlockers(open)).toEqual([
+      {
+        kind: 'docs-gate-all',
+        ids: ['business-rule:business-rule:./late-fees'],
+      },
+    ])
+    expect(resolveResultCompletionBlockers(open, 'completed')).toContainEqual({
+      kind: 'docs-gate-all',
+      ids: ['business-rule:business-rule:./late-fees'],
+    })
+
+    // With a recorded no-impact reason, the requirement is no longer in behaviourUnresolved
+    const withNoImpact = state({
+      docsGate: 'all',
       run: {
         id: 'run',
         strategy: 'direct',
@@ -393,100 +407,72 @@ describe('tracking v2 non-blocking completion', () => {
           blocked: 0,
           oldestBlockedAt: null,
           contract: 0,
+          behaviour: 0,
           tier1Unresolved: [],
+          behaviourUnresolved: [],
         },
       },
     })
-    expect(
-      resolveResultCompletionBlockers(resolved, 'completed').map((b) => b.kind)
-    ).not.toContain('docs-tier1-gate')
+    expect(resolveHardCompletionBlockers(withNoImpact)).toEqual([])
+    expect(resolveResultCompletionBlockers(withNoImpact, 'completed')).toEqual(
+      []
+    )
   })
   it.each(['failed', 'canceled', 'interrupted'] as const)(
-    'lets a %s Run terminate with open contract debt',
+    'lets a %s Run terminate under docs.gate = all with open contract and behaviour requirements',
     (result) => {
       const open = state({
+        docsGate: 'all',
         run: {
           id: 'run',
           strategy: 'direct',
           docsDebt: {
-            blocked: 1,
+            blocked: 2,
             oldestBlockedAt: null,
             contract: 1,
-            tier1Unresolved: ['x'],
+            behaviour: 1,
+            tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
+            behaviourUnresolved: ['business-rule:business-rule:./late-fees'],
           },
         },
       })
       expect(resolveResultCompletionBlockers(open, result)).toEqual([])
     }
   )
-  it('words docs debt with the contract and behaviour messages', () => {
-    const s = state({
-      policy: {
-        trackingMode: 'standard',
-        planPolicy: 'on-demand',
-        reportPolicy: 'delegated-only',
-        docsImpactPolicy: 'required',
-      },
-      run: {
-        id: 'run',
-        strategy: 'direct',
-        docsStatus: 'needs-attention',
-        docsDebt: {
-          blocked: 3,
-          oldestBlockedAt: null,
-          contract: 1,
-          behaviour: 2,
-        },
-      },
-    })
-    const reason = resolveTrackingHealth(s).requirements.find(
-      (r) => r.kind === 'documentation'
-    )?.reason
-    expect(reason).toBe(
-      `${DOCS_MESSAGES.contractBlocker.replace('{n}', '1')} ${DOCS_MESSAGES.behaviourBlocker.replace('{n}', '2')}`
-    )
-  })
-  it('leaves the Tier 1 gate open when explicitly disabled', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsTier1Gate: false,
+  it('reads the Run snapshotted docs.gate first and falls back to the effective preference', () => {
+    const debt = {
+      blocked: 1,
+      oldestBlockedAt: null,
+      contract: 1,
+      tier1Unresolved: ['http-route:endpoint:apps/api/invoices'],
     }
-    const s = state({
-      policy,
+    const snapshottedOff = state({
+      preferences: [{ key: 'docs.gate', value: 'all' }],
       run: {
         id: 'run',
         strategy: 'direct',
-        docsDebt: {
-          blocked: 0,
-          oldestBlockedAt: null,
-          tier1Unresolved: ['dobl_1'],
-        },
+        preferences: [{ key: 'docs.gate', value: 'off' }],
+        docsDebt: debt,
       },
     })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
-  })
-  it('passes the Tier 1 gate once obligations resolve', () => {
-    const policy = {
-      trackingMode: 'standard',
-      planPolicy: 'on-demand',
-      reportPolicy: 'delegated-only',
-      docsImpactPolicy: 'required',
-      docsTier1Gate: true,
-    }
-    const s = state({
-      policy,
+    expect(resolveHardCompletionBlockers(snapshottedOff)).toEqual([])
+
+    const fallbackContracts = state({
+      preferences: [{ key: 'docs.gate', value: 'contracts' }],
       run: {
         id: 'run',
         strategy: 'direct',
-        docsDebt: { blocked: 0, oldestBlockedAt: null, tier1Unresolved: [] },
+        docsDebt: debt,
       },
     })
-    expect(resolveHardCompletionBlockers(s)).toEqual([])
+    expect(resolveHardCompletionBlockers(fallbackContracts)).toEqual([
+      {
+        kind: 'docs-gate-contracts',
+        ids: ['http-route:endpoint:apps/api/invoices'],
+      },
+    ])
   })
-  it('snapshots advisory enforcement and the Tier 1 gate on by default and preserves explicit opt-ins', () => {
+  it('snapshots advisory enforcement by default and preserves explicit opt-ins', () => {
     const base = {
       trackingMode: 'standard',
       planPolicy: 'on-demand',
@@ -496,14 +482,11 @@ describe('tracking v2 non-blocking completion', () => {
     }
     const snapshot = buildRunPolicySnapshot(base)
     expect(snapshot.docsEnforcementPolicy).toBe('advisory')
-    expect(snapshot.docsTier1Gate).toBe(true)
     const optedIn = buildRunPolicySnapshot({
       ...base,
       docsEnforcementPolicy: 'required-for-health',
-      docsTier1Gate: true,
     })
     expect(optedIn.docsEnforcementPolicy).toBe('required-for-health')
-    expect(optedIn.docsTier1Gate).toBe(true)
   })
   it('never blocks on missing plan, verification, reports, steps, tasks, criteria', () => {
     const policy = {
@@ -1048,7 +1031,6 @@ describe('tracking v2 requirement evaluation', () => {
       verificationPolicy: 'required',
       docsImpactPolicy: 'required',
       docsEnforcementPolicy: 'advisory',
-      docsTier1Gate: false,
       reconciliationPolicy: 'recommended',
       developmentLinkPolicy: 'when-known',
     })

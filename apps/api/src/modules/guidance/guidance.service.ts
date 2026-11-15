@@ -27,6 +27,7 @@ import {
   getCompactRunContext,
   listReportsByExecution,
 } from '../delivery/index.js'
+import { DOCS_MESSAGES } from '@876/projects/contracts'
 import { retrieveSession } from '../harness-sessions/index.js'
 import { getError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
@@ -352,6 +353,21 @@ export async function resolve(
     )
       ? 'ready'
       : 'pending'
+    const docsRequirement = context.data.trackingHealth.requirements.find(
+      (r) => r.kind === 'documentation'
+    )
+    result.compliance.docs =
+      docsRequirement?.state === 'missing' ||
+      docsRequirement?.state === 'pending'
+        ? 'open'
+        : docsRequirement?.state === 'satisfied'
+          ? 'ready'
+          : 'not-required'
+    if (result.compliance.docs === 'open' && input.boundary === 'completion')
+      result.warnings.push({
+        code: 'DOCS_OPEN',
+        message: DOCS_MESSAGES.openWarning,
+      })
     if (result.compliance.tasks === 'missing')
       result.warnings.push({
         code: 'TASKS_MISSING',

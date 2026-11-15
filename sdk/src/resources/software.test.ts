@@ -9,6 +9,7 @@ import {
   softwareBindingReviewInputSchema,
   softwareRelationInputSchema,
   softwareEntityDetailSchema,
+  systemMapSchema,
 } from '../types/software.js'
 
 const resource = createSoftwareResource(
@@ -22,6 +23,19 @@ const mock = vi.mocked(request)
 beforeEach(() => mock.mockReset())
 
 describe('software transport', () => {
+  it('reads the organization System map', async () => {
+    mock.mockResolvedValue({ data: null, error: null } as never)
+    await resource.systemMap('org_1')
+    expect(mock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'GET',
+        path: '/v1/organizations/org_1/docs/system-map',
+      }),
+      systemMapSchema
+    )
+  })
+
   it.each(['prj_b', 'BILL'])(
     'forwards a relation target Project (%s)',
     async (toProject) => {

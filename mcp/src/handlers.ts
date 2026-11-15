@@ -8,6 +8,7 @@ import type {
   UpdateProjectInput,
   Decision,
 } from '@876/projects/contracts'
+import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   lintComment,
   lintIssue,
@@ -3843,6 +3844,15 @@ export async function handleExecutionReportSubmit(
   if (created.data.findings?.length) {
     text += `\n\nReport check (does not block): ${created.data.findings.map((f) => f.text).join(' ')}`
   }
+  const session = await client.agentSessions.retrieve(
+    config.organizationId,
+    execution
+  )
+  text += await docsRequirementLine(
+    client,
+    config,
+    session.error ? undefined : session.data.runId
+  )
   return toolSuccess(text, {
     report: created.data,
   })

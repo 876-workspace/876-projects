@@ -2,10 +2,13 @@ import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { fingerprintJsonContract } from '@876/projects/fingerprints'
 import {
+  DOCS_DEPTHS,
   docsProjectProfileSchema,
   docsUnitSourceSchema,
   docsWriteUnitsResultSchema,
   DOCS_TEMPLATES,
+  missingDocsFields,
+  type DocsDepth,
   type DocsProjectProfile,
   type DocsWriteUnitsInput,
   type DocsCheckUnitsInput,
@@ -18,6 +21,16 @@ import { getError } from '../../http/errors.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
+import { resolveForProject } from '../preferences/index.js'
+import { parseFieldsMarkdown } from './docs.catalog.js'
+import { lintUnitWarnings } from './docs.content-contracts.js'
+
+function parseDocsDepth(value: unknown): DocsDepth {
+  return typeof value === 'string' &&
+    (DOCS_DEPTHS as readonly string[]).includes(value)
+    ? (value as DocsDepth)
+    : 'standard'
+}
 
 const key = (value: string) =>
   `unit-${createHash('sha256').update(value).digest('hex').slice(0, 32)}`
@@ -48,7 +61,7 @@ export async function checkState(
     const config = await tx.docsProjectConfig.findFirst({
       where: { tenantId, projectId },
     })
-    const pages = await tx.docsPage.findMany({
+    const rawPages = await tx.docsPage.findMany({
       where: { tenantId, projectId, unitKey: { not: null } },
       select: {
         unitKey: true,
@@ -56,8 +69,31 @@ export async function checkState(
         title: true,
         unitStatus: true,
         sourceAnchors: true,
+        sections: {
+          where: { key: 'fields' },
+          select: { bodyMarkdown: true },
+        },
+        revisions: {
+          where: { state: 'draft', awaitingApproval: true },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: {
+            sections: {
+              where: { key: 'fields' },
+              select: { bodyMarkdown: true },
+            },
+          },
+        },
       },
     })
+    const pages = rawPages.map(({ sections, revisions, ...page }) => ({
+      ...page,
+      fields: parseFieldsMarkdown(
+        revisions?.[0]?.sections?.[0]?.bodyMarkdown ??
+          sections?.[0]?.bodyMarkdown ??
+          null
+      ),
+    }))
     return {
       profile: config?.profile
         ? (docsProjectProfileSchema.parse(config.profile) as DocsProjectProfile)
@@ -74,6 +110,17 @@ export async function writeBatch(
   projectId: string,
   input: DocsWriteUnitsInput
 ) {
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'docs.approval',
+    'docs.depth',
+  ])
+  const approvalEnabled =
+    (preferences ?? []).find((preference) => preference.key === 'docs.approval')
+      ?.value === 'on'
+  const depth = parseDocsDepth(
+    (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+      ?.value
+  )
   const fingerprint = fingerprintJsonContract(
     'docs-unit-batch',
     input
@@ -101,6 +148,7 @@ export async function writeBatch(
     { batchId: input.batchId, source, patches: [] },
     fingerprint,
     {
+      approvalEnabled,
       prepare: async (tx) => {
         await lockDocsHierarchy(tx, tenantId, projectId)
         const src = await tx.projectSource.upsert({
@@ -253,7 +301,8 @@ export async function writeBatch(
                 }),
             sections,
             runId: null,
-            draftedBy: { kind: 'execution', id: null },
+            ...(input.executionId ? { executionId: input.executionId } : {}),
+            draftedBy: { kind: 'execution', id: input.executionId ?? null },
           })
         }
         return {
@@ -287,10 +336,18 @@ export async function writeBatch(
           published.push({
             unitKey: unit.unitKey,
             pageId: page.id,
-            status: 'draft',
+            status: approvalEnabled ? 'awaiting-approval' : 'draft',
+            missingFields: missingDocsFields(unit.kind, unit.fields, depth),
+            warnings: lintUnitWarnings(unit),
           })
         }
-        return { published, errors, replayed: false }
+        return {
+          published,
+          errors,
+          replayed: false,
+          approvalEnabled,
+          depth,
+        }
       },
     }
   )

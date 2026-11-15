@@ -3,9 +3,23 @@
  * wording here, not at the registration sites.
  */
 export const DOCS_TOOL_TEXT = {
+  docsGaps: {
+    description:
+      "List the documentation that is missing for one Software Entity and what is under it, or for a whole Project, at the organization's depth. For each page: its kind, its state (missing, stub, stale or incomplete), the fields still required, the compact template and the source paths it is bound to. Also returns totals by state. Read-only. Use it to plan a documentation Run and to report coverage.",
+    projectId: 'Project ID or key.',
+    entity: 'Entity ID or key. Omit for the whole Project.',
+    limit: 'Page size, up to 50.',
+    startingAfter: 'Pagination cursor from a previous page.',
+  },
   docsCollectReference: {
     statistics:
       "statistics: metrics and analytics reports from a registry export. Pass the JSON the repository's export script prints: { metrics: [...], reports: [...] }.",
+    typedoc:
+      "typedoc: an SDK's public surface. Pass the JSON that TypeDoc prints for the package (typedoc --json). Creates sdk-resource and sdk-method pages with signatures, parameters and types filled.",
+    schema:
+      'schema: data models. Pass a Prisma schema file. Creates data-model pages with fields, relations and indexes filled.',
+    mcpTools:
+      "mcp-tools: an MCP server's tools. Pass the JSON the server's tools:export script prints. Creates the MCP tools reference with each tool's description and input.",
   },
   docsCheck: {
     description:
@@ -18,7 +32,7 @@ export const DOCS_TOOL_TEXT = {
   },
   docsWrite: {
     description:
-      'Publish up to eight documentation pages (units) per call, each as a draft anchored to its source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Merge reconciliation verifies drafts against merged code. Idempotent per batch.',
+      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Idempotent per batch.',
   },
   docsInit: {
     modules:

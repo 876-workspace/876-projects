@@ -1,12 +1,17 @@
 import type { z } from 'zod'
 import {
   compactDocsTemplate,
+  DOCS_DEPTHS,
+  DOCS_GATES,
   docsCheckUnitsResultSchema,
+  docsGapsResponseSchema,
   docsUnitKey,
   DOCS_MESSAGES,
   resolveDocsRequirements,
   validateNoImpact,
   type DocsCheckUnitsInput,
+  type DocsDepth,
+  type DocsGate,
   type DocsWriteUnitsInput,
   type DocsUnitKind,
   type DocsProjectProfile,
@@ -14,12 +19,29 @@ import {
 import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
+import { resolveForProject } from '../preferences/index.js'
 import * as repository from './docs.units.repository.js'
 import * as requirementsRepository from './docs.requirements.repository.js'
 import { evaluateRequirements } from './docs.requirements.js'
 import { prisma } from '../../db/index.js'
 import { resolveChangeRepository } from '../delivery/delivery.attribution.js'
 import { listForTarget } from '../delivery/delivery.decision-references.js'
+import { findEntityById, findEntityByKey } from '../software/index.js'
+import { computeDocsGaps } from './docs.gaps.js'
+
+function parseDocsDepth(value: unknown): DocsDepth | null {
+  return typeof value === 'string' &&
+    (DOCS_DEPTHS as readonly string[]).includes(value)
+    ? (value as DocsDepth)
+    : null
+}
+
+function parseDocsGate(value: unknown): DocsGate | null {
+  return typeof value === 'string' &&
+    (DOCS_GATES as readonly string[]).includes(value)
+    ? (value as DocsGate)
+    : null
+}
 
 export function suggestedKind(path: string): DocsUnitKind {
   if (/(?:^|[/.])routes?(?:[/.]|$)/.test(path)) return 'endpoint'
@@ -51,6 +73,45 @@ async function scope(organizationId: string, projectRef: string) {
     return { data: null, error: getError('projects/project-not-found') }
   return { data: { tenantId: tenant.id, projectId: project.id }, error: null }
 }
+export async function gaps(
+  organizationId: string,
+  projectRef: string,
+  query: { entity?: string; limit?: number; startingAfter?: string }
+) {
+  const resolved = await scope(organizationId, projectRef)
+  if (!resolved.data) return resolved
+  const { tenantId, projectId } = resolved.data
+  const entity = query.entity
+    ? ((await findEntityById(tenantId, projectId, query.entity)) ??
+      (await findEntityByKey(tenantId, projectId, query.entity)))
+    : null
+  if (query.entity && !entity)
+    return { data: null, error: getError('projects/software-entity-not-found') }
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'docs.depth',
+  ])
+  const depth =
+    parseDocsDepth(
+      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+        ?.value
+    ) ?? 'standard'
+  const result = await computeDocsGaps({
+    tenantId,
+    projectId,
+    ...(entity ? { entityId: entity.id } : {}),
+    depth,
+    limit: query.limit ?? 50,
+    ...(query.startingAfter ? { startingAfter: query.startingAfter } : {}),
+  })
+  const templates: Partial<Record<DocsUnitKind, string>> = {}
+  for (const kind of new Set(result.gaps.map((gap) => gap.kind)))
+    templates[kind] = compactDocsTemplate(kind, depth)
+  return {
+    data: docsGapsResponseSchema.parse({ ...result, templates }),
+    error: null,
+  }
+}
+
 export async function checkUnits(
   organizationId: string,
   projectRef: string,
@@ -73,8 +134,10 @@ export async function checkUnits(
               kind: page.unitKind as DocsUnitKind,
               title: page.title,
               status: (page.unitStatus ?? 'draft') as 'draft',
-              stale: matches.some((a) =>
-                Boolean(a.hash && path.hash && a.hash !== path.hash)
+              stale: matches.some(
+                (a) =>
+                  path.status === 'deleted' ||
+                  Boolean(a.hash && path.hash && a.hash !== path.hash)
               ),
             },
           ]
@@ -92,6 +155,20 @@ export async function checkUnits(
     ? ((await requirementsRepository.runIsFeature(tenantId, input.runId)) ??
       false)
     : false
+  const preferences = await resolveForProject(organizationId, projectId, [
+    'docs.depth',
+    'docs.gate',
+  ])
+  const depth =
+    parseDocsDepth(
+      (preferences ?? []).find((preference) => preference.key === 'docs.depth')
+        ?.value
+    ) ?? 'standard'
+  const gate =
+    parseDocsGate(
+      (preferences ?? []).find((preference) => preference.key === 'docs.gate')
+        ?.value
+    ) ?? 'off'
   const documentedContainers = state.profile
     ? state.profile.containers
         .filter((c) =>
@@ -106,9 +183,11 @@ export async function checkUnits(
     : undefined
   const requirements = resolveDocsRequirements({
     paths: pathStrings,
+    depth,
     profile: state.profile,
     owners: Object.fromEntries(owners.map((o) => [o.path, o.entityKey])),
     documentedContainers,
+    pages: state.pages,
     featureIssue,
   })
   const hashes = new Map(input.paths.map((p) => [p.path, p.hash]))
@@ -117,6 +196,10 @@ export async function checkUnits(
     unitKind: page.unitKind,
     unitStatus: page.unitStatus,
     anchors: repository.anchors(page.sourceAnchors),
+    fields:
+      'fields' in page && page.fields && typeof page.fields === 'object'
+        ? (page.fields as Record<string, unknown>)
+        : {},
   }))
   const evaluated = evaluateRequirements(
     requirements,
@@ -125,6 +208,7 @@ export async function checkUnits(
       unitKind: p.unitKind,
       unitStatus: p.unitStatus,
       anchoredPaths: new Set(p.anchors.map((a) => a.path)),
+      fields: p.fields,
     })),
     (page, path) => {
       const source = pages.find((p) => p.unitKey === page.unitKey)
@@ -134,13 +218,36 @@ export async function checkUnits(
     },
     input.runId
       ? await requirementsRepository.resolutionsForRun(tenantId, input.runId)
-      : undefined
+      : undefined,
+    depth
   )
+  for (const path of input.paths.filter((item) => item.status === 'deleted')) {
+    for (const page of pages.filter((item) =>
+      item.anchors.some((anchor) => anchor.path === path.path)
+    )) {
+      if (!page.unitKey || !page.unitKind) continue
+      evaluated.push({
+        id: `source-removed:${page.unitKey}:${path.path}`,
+        rule: 'source-removed',
+        tier: 'behaviour',
+        kind: page.unitKind as DocsUnitKind,
+        label: 'Source removed',
+        requires: 'Rewrite or archive the page whose source was removed.',
+        paths: [path.path],
+        suggestedUnitKey: page.unitKey,
+        entityKey: null,
+        container: '.',
+        status: 'open',
+        reason: 'source-removed',
+      })
+    }
+  }
   const rejected: { path: string; message: string }[] = []
   const toPersist = []
   for (const item of input.noImpact ?? []) {
     for (const req of evaluated) {
       if (req.status === 'satisfied' || !req.paths.includes(item.path)) continue
+      if (req.reason === 'source-removed') continue
       const failure = validateNoImpact(req.tier, item.reason)
       if (failure) {
         const message = DOCS_MESSAGES[failure]
@@ -181,8 +288,10 @@ export async function checkUnits(
     )
   const templates: Partial<Record<DocsUnitKind, string>> = {}
   for (const r of evaluated)
-    if (r.status === 'open') templates[r.kind] = compactDocsTemplate(r.kind)
-  for (const m of missing) templates[m.kind] = compactDocsTemplate(m.kind)
+    if (r.status === 'open')
+      templates[r.kind] = compactDocsTemplate(r.kind, depth)
+  for (const m of missing)
+    templates[m.kind] = compactDocsTemplate(m.kind, depth)
 
   let decisions: z.infer<typeof docsCheckUnitsResultSchema>['decisions'] = []
   let staleFromDecisions: z.infer<
@@ -347,6 +456,8 @@ export async function checkUnits(
 
   return {
     data: docsCheckUnitsResultSchema.parse({
+      depth,
+      gate,
       profile: state.profile,
       repoWrites: state.repoWrites,
       covered,
