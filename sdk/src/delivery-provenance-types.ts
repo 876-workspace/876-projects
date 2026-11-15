@@ -217,6 +217,8 @@ export const DELIVERY_EVENT_TYPES = [
   'delegation-token.rotated',
   'delegation-token.revoked',
   'execution.reconciliation-finding',
+  'execution-policy.allowed',
+  'execution-policy.refused',
 ] as const
 export const deliveryEventTypeSchema = z.enum(DELIVERY_EVENT_TYPES)
 export type DeliveryEventType = z.infer<typeof deliveryEventTypeSchema>

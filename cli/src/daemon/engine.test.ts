@@ -162,6 +162,7 @@ describe('supervised launches', () => {
       harness: 'claude',
       model: 'claude-sonnet-5-5',
       account: '~/.claude-account2',
+      accountRef: 'acct_ref_1',
     })
     await outbox.flush()
     const starting = runtimeUpdates().find(
@@ -173,6 +174,7 @@ describe('supervised launches', () => {
       machineId: 'machine_test',
       pidStartTime: await processStartTime(pid),
       account: '~/.claude-account2',
+      accountRef: 'acct_ref_1',
       model: 'claude-sonnet-5-5',
     })
     expect(starting?.pidStartTime).toEqual(expect.any(String))

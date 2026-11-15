@@ -34,6 +34,10 @@ export const accountSchema = z.object({
   kind: accountKindSchema,
   planId: z.string().nullable(),
   planLabel: z.string().nullable(),
+  /** Owner-set override of whether the provider trains on this account's inputs. `null` defers to the plan. */
+  trainsOnInputs: z.boolean().nullable(),
+  /** Owner-set override of whether the provider keeps no copy of this account's inputs. */
+  zeroRetention: z.boolean().nullable(),
   status: accountStatusSchema,
   renewsAt: z.number().int().nullable(),
   renew: z.string().nullable(),
@@ -91,13 +95,18 @@ export const updateAccountInputSchema = z
     kind: accountKindSchema.optional(),
     planId: z.string().trim().min(1).max(200).nullable().optional(),
     planLabel: z.string().trim().min(1).max(200).nullable().optional(),
+    trainsOnInputs: z.boolean().nullable().optional(),
+    zeroRetention: z.boolean().nullable().optional(),
+    /** The user making the change; required to match the owner when the change sets data treatment on an owned Account. */
+    actorUserId: z.string().trim().min(1).max(200).optional(),
     status: accountStatusSchema.optional(),
     renewsAt: z.number().int().nullable().optional(),
     renew: z.string().trim().min(1).max(60).nullable().optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
   })
   .refine(
-    (value) => Object.values(value).some((entry) => entry !== undefined),
+    ({ actorUserId: _actorUserId, ...fields }) =>
+      Object.values(fields).some((entry) => entry !== undefined),
     'Account update requires at least one field.'
   )
 export type UpdateAccountInput = z.input<typeof updateAccountInputSchema>

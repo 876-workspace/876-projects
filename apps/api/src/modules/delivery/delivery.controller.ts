@@ -12,6 +12,7 @@ import {
   decisionReferenceRemoveSchema,
   decisionTargetTypeSchema,
   decisionRelationSchema,
+  executionPolicyEligibilityBodySchema,
 } from '@876/projects/contracts'
 import { applyWorkflow } from './delivery.workflow-service.js'
 import { promoteExecutionReport } from './delivery.report-promotion-service.js'
@@ -29,6 +30,7 @@ import * as contextService from './delivery.context-service.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
+import * as executionPolicyService from './delivery.execution-policy-service.js'
 import * as delegationService from './delivery.delegation-service.js'
 import * as runtimeService from './delivery.runtime-service.js'
 import * as accessService from './delivery.access-service.js'
@@ -1250,6 +1252,21 @@ export async function submitExecutionReport(req: Request, res: Response) {
       params.organizationId,
       params.executionId,
       submitReportBodySchema.parse(req.body)
+    )
+  )
+}
+
+export async function checkExecutionPolicyEligibility(
+  req: Request,
+  res: Response
+) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await executionPolicyService.checkEligibility(
+      params.organizationId,
+      params.executionId,
+      executionPolicyEligibilityBodySchema.parse(req.body)
     )
   )
 }

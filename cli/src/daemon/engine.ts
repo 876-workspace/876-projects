@@ -700,6 +700,7 @@ export class Engine {
             pidStartTime: child.startTime,
             machineId: this.options.machineId,
             ...(launch.account ? { account: launch.account } : {}),
+            ...(launch.accountRef ? { accountRef: launch.accountRef } : {}),
             ...(launch.model ? { model: launch.model } : {}),
           },
         }

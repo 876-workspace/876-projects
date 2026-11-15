@@ -35,4 +35,5 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   traceRetentionDays: 30,
   captureToolPayloads: false,
   workItemRoles: {},
+  executionRules: [],
 } as const

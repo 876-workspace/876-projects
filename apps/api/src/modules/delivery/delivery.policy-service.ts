@@ -46,6 +46,7 @@ function serializePolicy(row: {
   traceRetentionDays: number | null
   captureToolPayloads: boolean
   workItemRoles: unknown
+  executionRules?: unknown
   createdAt: bigint
   updatedAt: bigint
 }): DevelopmentTrackingPolicy {
@@ -69,6 +70,7 @@ function serializePolicy(row: {
     docsSignoffPolicy: row.docsSignoffPolicy ?? 'off',
     decisionApproval: row.decisionApproval ?? 'agent',
     verificationReuse: row.verificationReuse ?? 'allowed',
+    executionRules: row.executionRules ?? [],
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })

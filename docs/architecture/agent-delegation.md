@@ -213,6 +213,8 @@ Orchestrators are alerted to child milestones without continuous polling:
   (e.g. "Resets in 16h20m") and marks the route suspended until `resetAt`.
   Unpinned delegations automatically fall back to the next healthy profile in the
   policy sequence.
+- **Execution rules**: Which routes may work on a Brief at all is decided
+  before routing reads any quota. See [Execution rules](execution-rules.md).
 
 ## 8. Reports and scope safety
 

@@ -550,6 +550,7 @@ export async function createBrief(
       (body.kind ? (briefCapabilities[body.kind] ?? null) : null),
     position: body.position ?? existing.length,
     size: body.size ?? null,
+    dataLevel: body.dataLevel ?? null,
     parentBriefId: body.parentBriefId ?? null,
     parentSections: body.parentSections ?? [],
     createdAt: timestamp,
@@ -670,6 +671,8 @@ export async function updateBrief(
       JSON.stringify(body.scopePaths) !==
         JSON.stringify(existing.scopePaths)) ||
     (body.size !== undefined && body.size !== (existing.size ?? null)) ||
+    (body.dataLevel !== undefined &&
+      body.dataLevel !== (existing.dataLevel ?? null)) ||
     (body.parentBriefId !== undefined &&
       body.parentBriefId !== (existing.parentBriefId ?? null)) ||
     (body.parentSections !== undefined &&
@@ -750,6 +753,7 @@ export async function updateBrief(
       : {}),
     ...(body.position !== undefined ? { position: body.position } : {}),
     ...(body.size !== undefined ? { size: body.size } : {}),
+    ...(body.dataLevel !== undefined ? { dataLevel: body.dataLevel } : {}),
     ...(body.parentBriefId !== undefined
       ? { parentBriefId: body.parentBriefId }
       : {}),

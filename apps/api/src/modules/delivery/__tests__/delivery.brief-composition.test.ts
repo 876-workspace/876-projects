@@ -332,6 +332,35 @@ describe('Brief composition (05a)', () => {
       expect(result.error?.httpStatus).toBe(409)
     })
 
+    it('returns projects/brief-immutable when changing dataLevel on an executed brief', async () => {
+      const existing = row('b_1', { dataLevel: 'restricted' })
+      mocks.retrieveBrief.mockResolvedValue(existing)
+      mocks.briefHasRunningExecution.mockResolvedValue(true)
+
+      const result = await updateBrief('org', 'b_1', { dataLevel: 'internal' })
+      expect(result.error?.code).toBe('projects/brief-immutable')
+    })
+
+    it('stores the data level on creation and before execution starts', async () => {
+      const created = await createBrief('org', 'run_1', {
+        key: '01-data',
+        title: 'Data',
+        bodyMarkdown: '## Goal\n## Scope',
+        dataLevel: 'restricted',
+      })
+      expect(created.error).toBeNull()
+      expect(mocks.createBrief).toHaveBeenCalledWith(
+        expect.objectContaining({ dataLevel: 'restricted' })
+      )
+      mocks.retrieveBrief.mockResolvedValue(row('b_2', { dataLevel: null }))
+      mocks.briefHasRunningExecution.mockResolvedValue(false)
+      await updateBrief('org', 'b_2', { dataLevel: 'confidential' })
+      expect(mocks.updateBrief).toHaveBeenCalledWith(
+        'b_2',
+        expect.objectContaining({ dataLevel: 'confidential' })
+      )
+    })
+
     it('returns projects/brief-immutable when changing parentBriefId on an executed brief', async () => {
       const existing = row('b_1', { parentBriefId: 'parent_1' })
       mocks.retrieveBrief.mockResolvedValue(existing)

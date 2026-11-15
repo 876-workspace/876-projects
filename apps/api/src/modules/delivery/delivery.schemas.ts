@@ -6,6 +6,8 @@ import {
   upsertRouteHealthInputSchema,
   listRouteHealthQuerySchema,
   decisionAlternativesSchema,
+  dataLevelSchema,
+  executionRulesSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -291,6 +293,7 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   pid: z.number().int().positive().nullable().optional(),
   pidStartTime: z.string().trim().min(1).max(40).nullable().optional(),
   account: z.string().trim().min(1).max(500).nullable().optional(),
+  accountRef: z.string().trim().min(1).max(200).nullable().optional(),
   model: z.string().trim().min(1).max(200).nullable().optional(),
   machineId: z.string().trim().min(1).max(200).nullable().optional(),
   provider: z.string().trim().min(1).max(100).optional(),
@@ -600,6 +603,7 @@ export const updateDevelopmentPolicyBodySchema = z
     captureToolPayloads: z.literal(false).optional(),
     workItemRoles: workItemRolesSchema.optional(),
     verificationReuse: z.enum(['allowed', 'never']).optional(),
+    executionRules: executionRulesSchema.optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one development tracking policy field is required.',
@@ -755,6 +759,7 @@ export const createBriefBodySchema = z
       .optional(),
     position: z.number().int().min(0).optional(),
     size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+    dataLevel: dataLevelSchema.nullable().optional(),
     parentBriefId: z.string().trim().min(1).nullable().optional(),
     parentSections: z
       .array(z.string().trim().min(1).max(200))
@@ -789,6 +794,7 @@ export const updateBriefBodySchema = z
       .optional(),
     position: z.number().int().min(0).optional(),
     size: z.enum(['small', 'medium', 'large']).nullable().optional(),
+    dataLevel: dataLevelSchema.nullable().optional(),
     parentBriefId: z.string().trim().min(1).nullable().optional(),
     parentSections: z
       .array(z.string().trim().min(1).max(200))
@@ -1170,6 +1176,7 @@ export const createDelegationBodySchema = z
     issue: requiredText(200).optional(),
     scopePaths: z.array(requiredText(500)).max(200).optional(),
     forbiddenPaths: z.array(requiredText(500)).max(200).optional(),
+    dataLevel: dataLevelSchema.optional(),
     target: delegationTargetBodySchema.optional(),
     after: z.array(requiredText(200)).max(100).optional(),
     continuationNote: z.string().trim().min(1).max(10000).optional(),

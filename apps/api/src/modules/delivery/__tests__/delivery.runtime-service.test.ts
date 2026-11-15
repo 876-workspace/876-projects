@@ -222,6 +222,16 @@ describe('supervised launch updates', () => {
     )
   })
 
+  it('records the account reference the worker ran on', async () => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'starting',
+      accountRef: 'acct_ref_1',
+    })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({ accountRef: 'acct_ref_1' })
+    )
+  })
+
   it('tells the parent a quota stop, with the limit text and reset time', async () => {
     await updateDelegationRuntime('org', 'child', {
       runtimeStatus: 'exited',

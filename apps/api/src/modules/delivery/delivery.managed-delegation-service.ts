@@ -11,6 +11,7 @@ import {
   delegationRulesFromPreferences,
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
+import type { DataLevel } from '@876/projects/contracts'
 import {
   attributeExecutionRuntime,
   resolveCatalogModel,
@@ -27,6 +28,7 @@ import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import { OpenChildLimitReachedError } from './delivery.delegation-errors.js'
 import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
+import { checkDelegation } from './delivery.execution-policy-service.js'
 import { resolveIssue } from '../issues/index.js'
 import type {
   CreateDelegationBody,
@@ -158,6 +160,8 @@ export async function createDelegation(
   let briefKey: string | null = null
   let briefSize: BriefSize | null = null
   let briefStepId: string | null = null
+  let briefScopePaths: string[] = []
+  let briefDataLevel: DataLevel | null = null
   let role: string
   let continuationOfExecutionId: string | null = null
   let newBrief:
@@ -214,6 +218,8 @@ export async function createDelegation(
     briefKey = brief.key
     briefSize = (brief.size as BriefSize | null) ?? null
     briefStepId = brief.stepId
+    briefScopePaths = brief.scopePaths
+    briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
     role = body.role ?? roleForBriefKind(brief.kind)
 
     if (brief.status === 'draft' || brief.issuedAt === null) {
@@ -267,6 +273,8 @@ export async function createDelegation(
     briefId = generateId('brief')
     briefTitle = body.title?.trim() || defaultBriefTitleFromTask(taskText)
     role = body.role ?? 'implementer'
+    briefScopePaths = body.scopePaths ?? []
+    briefDataLevel = body.dataLevel ?? null
     newBrief = {
       id: briefId,
       key: buildDelegationBriefKey(briefTitle, briefId),
@@ -276,6 +284,7 @@ export async function createDelegation(
       objective: firstSentenceOfTask(taskText),
       scopePaths: body.scopePaths ?? [],
       forbiddenPaths: body.forbiddenPaths ?? [],
+      dataLevel: briefDataLevel,
       authorExecutionId: parent.id,
       issuedAt: timestamp,
       createdAt: timestamp,
@@ -390,6 +399,22 @@ export async function createDelegation(
       }
     }
   }
+  // Execution rules decide before the Brief is released: a refused worker route
+  // never reaches the Brief, the Run or the worker.
+  const policy = await checkDelegation(organizationId, {
+    run: {
+      id: targetRun.id,
+      projectId: targetRun.projectId,
+      issueId: resolvedIssue?.id ?? targetRun.issueId,
+    },
+    brief: {
+      id: body.briefId ?? null,
+      scopePaths: briefScopePaths,
+      dataLevel: briefDataLevel,
+    },
+    target: { harness: requestedHarness, model: requestedModel },
+  })
+  if (policy.error !== null) return { data: null, error: policy.error }
   const requestedEffort = body.target?.effort ?? null
   const requestedProfile = body.target?.profile ?? null
 

@@ -236,6 +236,8 @@ describe('accounts and open quota window contracts', () => {
       kind: 'subscription',
       planId: null,
       planLabel: 'Max',
+      trainsOnInputs: null,
+      zeroRetention: null,
       status: 'active',
       renewsAt: null,
       renew: 'monthly',

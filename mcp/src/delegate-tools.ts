@@ -40,6 +40,7 @@ export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'mcp-unavailable': 'projects/mcp-unavailable',
   'profile-not-found': 'projects/profile-not-found',
   'no-healthy-route': 'projects/no-healthy-route',
+  'policy-refused': 'projects/execution-policy-refused',
   'not-process-owner': 'projects/not-process-owner',
 }
 
@@ -332,6 +333,12 @@ export function registerDelegateTools(
           .max(200)
           .optional()
           .describe('Globs the worker must not edit.'),
+        dataLevel: z
+          .enum(['public', 'internal', 'confidential', 'restricted'])
+          .optional()
+          .describe(
+            "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
+          ),
         after: z
           .array(z.string().trim().min(1))
           .max(100)
@@ -412,6 +419,7 @@ export function registerDelegateTools(
           issue: input.issue,
           scopePaths: input.scopePaths,
           forbiddenPaths: input.forbiddenPaths,
+          dataLevel: input.dataLevel,
           target: input.target,
           after: input.after,
           continuationNote: input.continuationNote,

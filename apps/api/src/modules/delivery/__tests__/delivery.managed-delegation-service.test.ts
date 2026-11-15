@@ -10,6 +10,7 @@ const {
   issues,
   preferences,
   usage,
+  executionPolicy,
 } = vi.hoisted(() => ({
   repository: {
     retrieveExecution: vi.fn(),
@@ -42,6 +43,9 @@ const {
   usage: {
     budgetStatus: vi.fn(),
   },
+  executionPolicy: {
+    checkDelegation: vi.fn(),
+  },
 }))
 
 vi.mock('../delivery.repository.js', () => repository)
@@ -51,6 +55,7 @@ vi.mock('../../ai-catalog/index.js', () => aiCatalog)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../preferences/index.js', () => preferences)
 vi.mock('../delivery.usage.js', () => usage)
+vi.mock('../delivery.execution-policy-service.js', () => executionPolicy)
 
 const {
   createDelegation,
@@ -87,6 +92,7 @@ describe('delivery.managed-delegation-service', () => {
     repository.countOpenChildren.mockResolvedValue(0)
     preferences.resolveForProject.mockResolvedValue([])
     usage.budgetStatus.mockResolvedValue(null)
+    executionPolicy.checkDelegation.mockResolvedValue({ data: null, error: null })
     aiCatalog.resolveCatalogModel.mockResolvedValue({
       canonicalModelKey: 'gemini-3.8-flash-high',
       modelFamily: 'gemini-3.8-flash',
@@ -433,6 +439,66 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.error?.code).toBe('projects/brief-size-exceeds-route')
       expect(result.error?.message).toBe(
         'Brief B-1 is large, but gemini-3.8-flash-high takes at most small Briefs in this project. Choose another target, split the Brief, or change the size limit setting.'
+      )
+    })
+
+    it('asks the execution rules before the Brief is released and stops on a refusal', async () => {
+      executionPolicy.checkDelegation.mockResolvedValueOnce({
+        data: null,
+        error: { code: 'projects/execution-policy-refused' },
+      })
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Change billing',
+        scopePaths: ['apps/api/src/billing/**'],
+        dataLevel: 'restricted',
+        target: { harness: 'codex', model: 'gpt-5.4' },
+      })
+      expect(result.error?.code).toBe('projects/execution-policy-refused')
+      expect(executionPolicy.checkDelegation).toHaveBeenCalledWith(
+        'org_1',
+        expect.objectContaining({
+          run: { id: 'run_parent', projectId: 'prj_1', issueId: 'iss_1' },
+          brief: {
+            id: null,
+            scopePaths: ['apps/api/src/billing/**'],
+            dataLevel: 'restricted',
+          },
+          target: { harness: 'codex', model: 'gpt-5.4' },
+        })
+      )
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('hands an existing Brief scope and data level to the execution rules', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brf_1',
+        key: 'brief-1',
+        runId: 'run_parent',
+        title: 'Existing',
+        kind: 'implementation',
+        status: 'ready',
+        issuedAt: 1n,
+        closedAt: null,
+        scopePaths: ['apps/api/src/auth/**'],
+        dataLevel: 'confidential',
+      })
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      repository.createManagedDelegation.mockResolvedValueOnce(null)
+      await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brf_1',
+        target: { harness: 'codex', model: 'gpt-5.4' },
+      })
+      expect(executionPolicy.checkDelegation).toHaveBeenCalledWith(
+        'org_1',
+        expect.objectContaining({
+          brief: {
+            id: 'brf_1',
+            scopePaths: ['apps/api/src/auth/**'],
+            dataLevel: 'confidential',
+          },
+        })
       )
     })
 

@@ -846,6 +846,7 @@ export async function createBrief(params: {
   recommendedCapability: string | null
   position: number
   size?: string | null
+  dataLevel?: string | null
   parentBriefId?: string | null
   parentSections?: string[]
   createdAt: bigint
@@ -1036,6 +1037,7 @@ export async function updateBrief(
     recommendedCapability?: string | null
     position?: number
     size?: string | null
+    dataLevel?: string | null
     parentBriefId?: string | null
     parentSections?: string[]
     snapshot?: Prisma.InputJsonValue | null
@@ -1855,6 +1857,7 @@ export async function updateProcessRuntime(params: {
   pid?: number | null
   pidStartTime?: string | null
   account?: string | null
+  accountRef?: string | null
   model?: string | null
   machineId?: string | null
   provider?: string
@@ -1971,6 +1974,9 @@ export async function updateProcessRuntime(params: {
           ? { pidStartTime: params.pidStartTime }
           : {}),
         ...(params.account !== undefined ? { account: params.account } : {}),
+        ...(params.accountRef !== undefined
+          ? { accountRef: params.accountRef }
+          : {}),
         ...(params.model !== undefined ? { model: params.model } : {}),
         ...(params.machineId !== undefined
           ? { machineId: params.machineId }
@@ -3278,6 +3284,7 @@ export async function createManagedDelegation(params: {
     objective: string | null
     scopePaths: string[]
     forbiddenPaths: string[]
+    dataLevel?: string | null
     authorExecutionId: string
     issuedAt: bigint
     createdAt: bigint
@@ -3375,6 +3382,7 @@ export async function createManagedDelegation(params: {
           status: 'ready',
           scopePaths: params.newBrief.scopePaths,
           forbiddenPaths: params.newBrief.forbiddenPaths,
+          dataLevel: params.newBrief.dataLevel ?? null,
           recommendedCapability: null,
           position,
           authorExecutionId: params.newBrief.authorExecutionId,

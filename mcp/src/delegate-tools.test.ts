@@ -886,6 +886,128 @@ describe('MCP delegate tools', () => {
     }
   })
 
+  describe('execution rules', () => {
+    const orchestratorConfig = () => ({
+      ...config,
+      profile: 'agent' as const,
+      principal: {
+        role: 'orchestrator' as const,
+        scopeVersion: 2,
+        grant: {
+          executionId: 'agex_parent_123',
+          runId: 'run_123',
+          issueIds: [],
+        },
+        capabilities: null,
+        expiresAt: 9999999999,
+      },
+    })
+
+    const callDelegate = async (
+      operator: ReturnType<typeof createClient>['client'],
+      args: Record<string, unknown>
+    ) => {
+      const server = buildProjectsMcpServer(
+        orchestratorConfig(),
+        operator,
+        undefined,
+        { getDaemonClient: async () => mockDaemon }
+      )
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair()
+      await server.connect(serverTransport)
+      const client = new Client({ name: 'test', version: '1' })
+      await client.connect(clientTransport)
+      try {
+        return await client.callTool({ name: 'delegate', arguments: args })
+      } finally {
+        await client.close()
+        await server.close()
+      }
+    }
+
+    it('sends the data level with the new Brief', async () => {
+      const { client: operator } = createClient()
+      process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+      const create = vi
+        .spyOn(operator.delivery.delegations, 'create')
+        .mockResolvedValue({
+          data: {
+            taskId: 'agex_child_1',
+            executionId: 'agex_child_1',
+            briefId: null,
+            runId: 'run_123',
+            status: 'queued',
+            workState: 'none',
+            hasPendingQuestion: false,
+          },
+          error: null,
+        } as never)
+      daemonCallMock.mockImplementation(async (method: string) =>
+        method === 'ping'
+          ? { version: '0.1.0', pid: 1 }
+          : { ok: true, executionId: 'agex_child_1', profile: 'p', state: 'running', warnings: [] }
+      )
+      await callDelegate(operator, {
+        task: 'Rework invoice rounding.',
+        scopePaths: ['apps/api/src/billing/**'],
+        dataLevel: 'restricted',
+      })
+      expect(create).toHaveBeenCalledWith(
+        'org_test_123',
+        expect.objectContaining({
+          dataLevel: 'restricted',
+          scopePaths: ['apps/api/src/billing/**'],
+        })
+      )
+    })
+
+    it('rejects an unknown data level before anything is created', async () => {
+      const { client: operator } = createClient()
+      process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+      const create = vi.spyOn(operator.delivery.delegations, 'create')
+      const result = await callDelegate(operator, {
+        task: 'x',
+        dataLevel: 'secret',
+      })
+      expect(result.isError).toBe(true)
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it('reports a refusal from the project rules without starting a worker', async () => {
+      const { client: operator } = createClient()
+      process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+      vi.spyOn(operator.delivery.delegations, 'create').mockResolvedValue({
+        data: null,
+        error: {
+          code: 'projects/execution-policy-refused',
+          message:
+            'Execution rule 1: provider deepseek is not allowed. Restricted billing code stays with Anthropic and OpenAI.',
+        },
+      } as never)
+      const result = await callDelegate(operator, {
+        task: 'Rework invoice rounding.',
+        scopePaths: ['apps/api/src/billing/**'],
+        dataLevel: 'restricted',
+        target: { harness: 'opencode', model: 'deepseek-v4' },
+      })
+      expect(result.isError).toBe(true)
+      expect(JSON.stringify(result.content)).toContain(
+        'Restricted billing code stays with Anthropic and OpenAI.'
+      )
+      expect(daemonCallMock).not.toHaveBeenCalledWith(
+        'delegation.start',
+        expect.anything()
+      )
+    })
+
+    it('maps the daemon refusal to the same code', () => {
+      expect(mapDaemonPreflightCode('policy-refused')).toBe(
+        'projects/execution-policy-refused'
+      )
+    })
+  })
+
   it('resolves the caller from the verified principal only, not from PROJECTS_EXECUTION_ID', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_someone_else'
     expect(resolveCallerExecutionId(orchestrator('agex_me') as never)).toBe(

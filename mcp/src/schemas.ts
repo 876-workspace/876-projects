@@ -53,6 +53,8 @@ import {
   workflowStateSchema,
   workItemTypeSchema,
   workItemRolesSchema,
+  dataLevelSchema,
+  executionRulesSchema,
   runtimeSelectionInputSchema,
   canonicalReasoningEffortSchema,
   AI_MODEL_KEY_MAX,
@@ -2705,6 +2707,11 @@ export const developmentPolicyUpdateSchema = z
       .describe(
         'Whether matching passed verification evidence may be reused across executions (allowed or never).'
       ),
+    executionRules: executionRulesSchema
+      .optional()
+      .describe(
+        'Replaces the full ordered list of execution rules. Each rule has match (paths, dataLevels, labels, issueTypes), require (providers allow/deny, dataTreatment noTrainingOnInputs/zeroRetention, harnessFamilies, reviewer modelFamilies with independent true) and a reason. Every matching rule applies, so the strictest requirement wins. Send [] to clear.'
+      ),
   })
   .strict()
 // Archive settings are not part of the default agent-facing policy surface.
@@ -3047,6 +3054,12 @@ export const briefsCreateSchema = z
       .describe(
         'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
       ),
+    dataLevel: dataLevelSchema
+      .nullable()
+      .optional()
+      .describe(
+        "Sensitivity of the data the Brief touches (public, internal, confidential or restricted). The project's execution rules may limit which workers can take it."
+      ),
     parentBriefId: z
       .string()
       .trim()
@@ -3112,6 +3125,12 @@ export const briefsUpdateSchema = z
       .optional()
       .describe(
         'How much judgment and context the Brief needs; routing refuses models that cannot take this size.'
+      ),
+    dataLevel: dataLevelSchema
+      .nullable()
+      .optional()
+      .describe(
+        "Sensitivity of the data the Brief touches (public, internal, confidential or restricted). The project's execution rules may limit which workers can take it."
       ),
     parentBriefId: z
       .string()

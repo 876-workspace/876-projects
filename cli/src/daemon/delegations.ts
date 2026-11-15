@@ -348,7 +348,7 @@ function hostEnvironment(context: DelegationContext): HostEnvironment {
 const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
   code === 'auth-required'
     ? 'auth'
-    : code === 'access-unsupported'
+    : code === 'access-unsupported' || code === 'policy-refused'
       ? 'permission-denied'
       : 'crashed'
 
@@ -484,6 +484,36 @@ export async function startDelegation(
   const preflightOptions: RunPreflightOptions = {
     profile, profileName, cwd, env: host,
     machineLabel: (await machineConfig(options.homeDir)).label,
+    // The project's execution rules decide which routes may work on this Brief
+    // before any quota is read or anything is sent to a worker.
+    eligibility: {
+      candidates: await Promise.all(
+        resolved.candidates.map(async (candidate) => ({
+          ...candidate,
+          accountRef: (
+            await resolveProfileAccount(host, candidate.profile, {
+              env: options.env,
+            })
+          ).accountRef,
+        }))
+      ),
+      check: async (candidates) => {
+        const answer = await projects.delivery.executions.policyEligibility(
+          organizationId,
+          executionId,
+          {
+            candidates: candidates.map((candidate) => ({
+              key: candidate.name,
+              harness: candidate.profile.harness,
+              model: candidate.profile.model,
+              accountRef: candidate.accountRef ?? null,
+            })),
+          }
+        )
+        if (answer.error) throw new Error(answer.error.message)
+        return answer.data.results
+      },
+    },
     usage: {
       candidates: resolved.candidates,
       profiles: (await readProfilesConfig(host)).profiles,

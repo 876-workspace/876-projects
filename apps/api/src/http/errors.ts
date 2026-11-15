@@ -406,6 +406,14 @@ export const PROJECTS_ERRORS = {
       '{model} is not allowed to work on this project. Allowed: {allowed}.',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/execution-policy-refused': {
+    message: '{summary}',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/execution-policy-acceptance-blocked': {
+    message: '{summary}',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/delegation-limit-reached': {
     message:
       'This delegation would exceed the project limit: {limit}. Wait for a worker to finish or ask for a higher limit.',

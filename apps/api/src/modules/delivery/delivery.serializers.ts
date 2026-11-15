@@ -9,6 +9,7 @@ import {
   executionSchema,
   runDocumentationEvidenceSchema,
   decisionAlternativesSchema,
+  type DataLevel,
   type Execution,
   type ExecutionReport,
   type ExecutionReportSummary,
@@ -189,6 +190,7 @@ export type BriefRow = {
   recommendedCapability: string | null
   position: number
   size?: string | null
+  dataLevel?: string | null
   parentBriefId?: string | null
   parentSections?: string[]
   snapshot?: unknown
@@ -459,6 +461,7 @@ export type SerializedBrief = {
   recommendedCapability: string | null
   position: number
   size: 'small' | 'medium' | 'large' | null
+  dataLevel: DataLevel | null
   parentBriefId: string | null
   parentSections: string[]
   createdAt: number
@@ -727,6 +730,7 @@ export function serializeBrief(row: BriefRow): SerializedBrief {
     recommendedCapability: row.recommendedCapability,
     position: row.position,
     size: (row.size as SerializedBrief['size']) ?? null,
+    dataLevel: (row.dataLevel as SerializedBrief['dataLevel']) ?? null,
     parentBriefId: row.parentBriefId ?? null,
     parentSections: row.parentSections ? [...row.parentSections] : [],
     createdAt: fromDbUnixSeconds(row.createdAt),
