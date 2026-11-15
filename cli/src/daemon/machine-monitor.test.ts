@@ -54,6 +54,7 @@ vi.mock('./machine.js', () => ({
   },
 }))
 import { MachineMonitor } from './machine-monitor.js'
+import type { T3ProbeResult } from './runtimes/t3-probe.js'
 
 const dirs: string[] = []
 beforeEach(() => {
@@ -236,7 +237,7 @@ describe('machine monitor heartbeat integration', () => {
     const onAccepted = vi.fn(async () => {
       throw new Error('t3 offline')
     })
-    let currentProbe = {
+    let currentProbe: T3ProbeResult = {
       t3EnvironmentId: 'env_1',
       t3Version: '0.2.0',
       t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],

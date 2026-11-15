@@ -23,6 +23,7 @@ function fakeHttp(): DaemonHttpApi {
     brief: vi.fn(),
     get: vi.fn(),
     post: vi.fn().mockResolvedValue({ data: { id: 'rep_1' }, error: null }),
+    patch: vi.fn(),
   }
 }
 
@@ -261,14 +262,8 @@ describe('createDaemonApi deliver', () => {
       },
       error: null,
     })
-    const api = createDaemonApi({
-      session: vi.fn(),
-      reports: vi.fn(),
-      brief: vi.fn(),
-      get: vi.fn(),
-      post: postMock,
-    })
-    const res = await api.machineHeartbeat('mach_1', 'cred_1', {
+    const api = createDaemonApi({ ...fakeHttp(), post: postMock })
+    const res = await api.machineHeartbeat?.('mach_1', 'cred_1', {
       sampledAt: 1000,
     })
     expect(res).toEqual({
@@ -297,14 +292,7 @@ describe('createDaemonApi deliver', () => {
         data: { id: 'inst_1', accountRef: 'ref_1', machineId: 'm_1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
         error: null,
       })
-    const fakeHttp: DaemonHttpApi = {
-      session: vi.fn(),
-      reports: vi.fn(),
-      brief: vi.fn(),
-      get: vi.fn(),
-      post: postMock,
-    }
-    const api = createDaemonApi(fakeHttp)
+    const api = createDaemonApi({ ...fakeHttp(), post: postMock })
     const account = await api.upsertAccount!({
       accountRef: 'ref_1',
       providerKey: 'anthropic',
