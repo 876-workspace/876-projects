@@ -25,6 +25,16 @@ export const liveCapabilitiesSchema = z.strictObject({
 })
 export type LiveCapabilities = z.infer<typeof liveCapabilitiesSchema>
 
+export const harnessTapModeSchema = z.enum(['stream', 'hooks', 'process'])
+export type HarnessTapMode = z.infer<typeof harnessTapModeSchema>
+
+export const harnessTapSchema = z.strictObject({
+  mode: harnessTapModeSchema,
+  flags: z.array(z.string()),
+  sessionIdFlag: z.string().min(1).optional(),
+})
+export type HarnessTap = z.infer<typeof harnessTapSchema>
+
 export const harnessLaunchProfileSchema = z.strictObject({
   id: z.string().min(1),
   binaries: z.array(z.string().min(1)).min(1),
@@ -66,6 +76,7 @@ export const harnessLaunchProfileSchema = z.strictObject({
     version: z.array(z.string()).min(1),
     readOnly: z.array(z.array(z.string()).min(1)),
   }),
+  tap: harnessTapSchema,
   liveCapabilities: liveCapabilitiesSchema,
   verification: z.enum(['verified', 'unverified']),
   verifiedAt: z.string().nullable(),

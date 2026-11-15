@@ -16,6 +16,10 @@ import { parseNativeRef, removePidEntry } from '@876/projects/agent-lineage'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
 
+import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
+import { handleHookEvent } from '../integration/hook-run.js'
+import type { LaunchProjectsClient } from '../projects.js'
+
 import {
   ADMISSION_RECHECK_MS,
   availableMemoryMb,
@@ -49,7 +53,12 @@ import {
   type LimitInput,
 } from './usage-readers.js'
 import type { Journal } from './journal.js'
-import type { Delivery, Outbox, QueuedOp } from './outbox.js'
+import {
+  runtimeEventsKey,
+  type Delivery,
+  type Outbox,
+  type QueuedOp,
+} from './outbox.js'
 import {
   pruneRunLogs,
   readLogTail,
@@ -68,7 +77,33 @@ import {
   type ExitRecord,
   type JournalEvent,
 } from './state.js'
+import { createClaudeStreamParser } from './taps/claude-stream.js'
+import { createCodexStreamParser } from './taps/codex-stream.js'
+import { endClassOf } from './taps/end-class.js'
+import type { ObserverTokens } from './taps/observer-tokens.js'
+import { TapRunner, type TapSink } from './taps/runner.js'
+import type { StreamParser, StreamParserOptions } from './taps/types.js'
 import { isProcessAlive, scanPidRegistry } from './watcher.js'
+
+type StreamParserSpec = {
+  hookHarness: HookHarness
+  createParser: (options: StreamParserOptions) => StreamParser
+}
+
+const STREAM_PARSERS: Record<string, StreamParserSpec> = {
+  claude: {
+    hookHarness: 'claude-code',
+    createParser: createClaudeStreamParser,
+  },
+  'claude-code': {
+    hookHarness: 'claude-code',
+    createParser: createClaudeStreamParser,
+  },
+  codex: {
+    hookHarness: 'codex',
+    createParser: createCodexStreamParser,
+  },
+}
 
 export const SHARED_TREE_WARNING = (cwd: string) =>
   `Another worker is active in ${cwd}. Workers in one tree see each other's changes; give them disjoint scopePaths or separate trees.`
@@ -100,6 +135,20 @@ export const DEFAULT_TIMING: EngineTiming = {
   killGraceMs: 10_000,
   reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
+}
+
+export type LaunchTapRuntime = {
+  registerObserver?: (
+    input: Parameters<LaunchProjectsClient['registerObserver']>[0]
+  ) => Promise<{ id: string } | null>
+  revokeObserverCredential?: (credentialId: string) => Promise<void>
+  observerTokens?: ObserverTokens
+  onObserverCleared?: () => void
+}
+
+export type EngineTapOptions = LaunchTapRuntime & {
+  handleHook?: (harness: HookHarness, event: HookEvent) => Promise<void>
+  pollMs?: number
 }
 
 export type EngineOptions = {
@@ -138,6 +187,7 @@ export type EngineOptions = {
     classification: ExitClassification,
     outputTail: string
   ) => Promise<void>
+  tap?: EngineTapOptions
 }
 
 type Waiter = {
@@ -159,6 +209,9 @@ export class Engine {
   private readonly timers: ReturnType<typeof setInterval>[] = []
   private readonly launchEnv = new Map<string, Record<string, string>>()
   private readonly children = new Map<string, Spawned>()
+  private readonly taps = new Map<string, TapRunner>()
+  private readonly observers = new Map<string, string>()
+  private readonly launchTapRuntime = new Map<string, LaunchTapRuntime>()
   private readonly intents = new Map<
     string,
     { cause: ExitCause; detail: string | null }
@@ -273,6 +326,10 @@ export class Engine {
   stop() {
     for (const timer of this.timers) clearInterval(timer)
     this.timers.length = 0
+    for (const runner of this.taps.values()) {
+      void runner.stop({ endClass: 'killed', at: this.now() })
+    }
+    this.taps.clear()
     for (const waiter of this.waiters) {
       clearTimeout(waiter.timer)
       waiter.resolve(null)
@@ -399,7 +456,7 @@ export class Engine {
 
   // --- managed launches ---------------------------------------------------
 
-  async launch(params: LaunchParams) {
+  async launch(params: LaunchParams, tapRuntime?: LaunchTapRuntime) {
     await this.options.machine?.tick(
       this.entries()
         .filter((entry) => entry.phase === 'running')
@@ -438,6 +495,7 @@ export class Engine {
         account: params.account ?? null,
         reportPath: params.reportPath ?? null,
         goalRequested: params.goalRequested ?? false,
+        ...(params.tap ? { tap: params.tap } : {}),
       },
       deadlineAt: null,
       startupUnconfirmed: false,
@@ -452,6 +510,7 @@ export class Engine {
       finalizedAt: null,
     }
     this.launchEnv.set(id, params.env)
+    if (tapRuntime) this.launchTapRuntime.set(id, tapRuntime)
     await this.record({ type: 'launch.requested', id, entry })
     await this.admitQueued()
     const current = this.state.entries[id]!
@@ -507,6 +566,7 @@ export class Engine {
         logFile: runLogPath(this.options.paths.runs, entry.executionId!),
       })
       this.children.set(entry.id, child)
+      this.startTap(entry, env)
       this.launchEnv.delete(entry.id)
       await this.record({
         type: 'launch.spawned',
@@ -542,6 +602,7 @@ export class Engine {
         this.markExited(entry, { cause: 'exit', ...exit, known: true })
       )
     } catch {
+      this.launchEnv.delete(entry.id)
       await this.markExited(entry, {
         cause: 'exit',
         code: null,
@@ -549,6 +610,131 @@ export class Engine {
         known: true,
       })
     }
+  }
+
+  private startTap(entry: Entry, env: Record<string, string> | undefined) {
+    const tap = entry.launch?.tap
+    if (!tap || !entry.executionId) return
+    const spec = STREAM_PARSERS[tap.harness]
+    if (!spec) return
+    const executionId = entry.executionId
+    const tapEnv: Record<string, string | undefined> = {
+      ...(env ?? {}),
+      PWD: entry.cwd,
+    }
+    const tapRuntime = this.launchTapRuntime.get(entry.id)
+    const registerObserver =
+      tapRuntime?.registerObserver ?? this.options.tap?.registerObserver
+    const handleHook =
+      this.options.tap?.handleHook ??
+      ((harness, event) =>
+        handleHookEvent(harness, event, {
+          homeDir: this.options.homeDir,
+          env: tapEnv,
+        }))
+
+    const sink: TapSink = {
+      ensureObserver: async (nativeSessionId) => {
+        if (!registerObserver) return null
+        const registered = await registerObserver({
+          executionId,
+          adapterInstanceId: executionId,
+          externalSessionId: nativeSessionId,
+          harnessKey: tap.harness,
+          harnessVersion: tap.harnessVersion,
+          projectId: tap.projectId,
+        })
+        if (!registered) return null
+        this.observers.set(entry.id, registered.id)
+        return { observerId: registered.id }
+      },
+      enqueue: async (observerId, events) => {
+        await this.options.outbox.enqueue(
+          runtimeEventsKey(observerId, events),
+          executionId,
+          {
+            kind: 'runtime-events',
+            body: {
+              observerId,
+              events: events.map((event) => ({ ...event, credentialId: '' })),
+            },
+          }
+        )
+      },
+      handleHook,
+    }
+
+    const parser = spec.createParser({
+      cwd: entry.cwd,
+      ...(tap.nativeSessionId ? { nativeSessionId: tap.nativeSessionId } : {}),
+      now: () => this.now(),
+    })
+    const runner = new TapRunner({
+      executionId,
+      harness: spec.hookHarness,
+      harnessVersion: tap.harnessVersion,
+      organizationId: tap.organizationId,
+      projectId: tap.projectId,
+      file: runLogPath(this.options.paths.runs, executionId),
+      cwd: entry.cwd,
+      level: tap.level,
+      provenance: 'stream',
+      parser,
+      sink,
+      ...(tap.nativeSessionId ? { nativeSessionId: tap.nativeSessionId } : {}),
+      homeDir: this.options.homeDir,
+      now: () => this.now(),
+      ...(this.options.tap?.pollMs !== undefined
+        ? { pollMs: this.options.tap.pollMs }
+        : {}),
+    })
+    this.taps.set(entry.id, runner)
+    runner.start()
+  }
+
+  private async stopTap(
+    entry: Entry,
+    exit: ExitRecord,
+    outputTail: string | null,
+    oomKilled: boolean
+  ) {
+    const runner = this.taps.get(entry.id)
+    if (!runner) return
+    this.taps.delete(entry.id)
+    const { endClass } = endClassOf({
+      exitCode: exit.known ? exit.code : null,
+      signal: exit.signal,
+      terminal: null,
+      tail: outputTail ?? '',
+      oomKilled,
+    })
+    await runner.stop({ endClass, at: exit.at }).catch((error) => {
+      this.options.log(
+        `warning: tap stop failed for ${entry.id}: ${error instanceof Error ? error.message : String(error)}`
+      )
+    })
+  }
+
+  private async revokeObserver(entryId: string) {
+    const observerId = this.observers.get(entryId)
+    const tapRuntime = this.launchTapRuntime.get(entryId)
+    this.observers.delete(entryId)
+    this.launchTapRuntime.delete(entryId)
+    if (!observerId) return
+    const tokens = tapRuntime?.observerTokens ?? this.options.tap?.observerTokens
+    const revoke =
+      tapRuntime?.revokeObserverCredential ??
+      this.options.tap?.revokeObserverCredential
+    const credId = tokens ? (tokens.get(observerId)?.id ?? null) : observerId
+    if (credId && revoke) {
+      await revoke(credId).catch((error) => {
+        this.options.log(
+          `warning: observer credential revoke failed for ${entryId}: ${error instanceof Error ? error.message : String(error)}`
+        )
+      })
+    }
+    tokens?.forget(observerId)
+    tapRuntime?.onObserverCleared?.()
   }
 
   async cancel(executionId: string, reason?: string) {
@@ -761,6 +947,18 @@ export class Engine {
     const executionId = entry.executionId
     const api = this.options.api()
     const { outbox } = this.options
+    const log = entry.managed
+      ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
+      : null
+    const outputTail = log ? await readLogTail(log) : null
+    const oomKilled =
+      entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
+        ? await (this.options.oomKilled ?? kernelOomKilled)(
+            entry.pid,
+            entry.spawnedAt ?? entry.registeredAt
+          )
+        : false
+    await this.stopTap(entry, exit, outputTail, oomKilled)
     // Only workers owe a report; a root session ending needs none.
     const owesReport =
       entry.managed || !!entry.parentExecutionId || !!entry.briefId
@@ -782,17 +980,6 @@ export class Engine {
       brief?.scopePaths ?? [],
       brief?.forbiddenPaths ?? []
     )
-    const log = entry.managed
-      ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
-      : null
-    const outputTail = log ? await readLogTail(log) : null
-    const oomKilled =
-      entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
-        ? await (this.options.oomKilled ?? kernelOomKilled)(
-            entry.pid,
-            entry.spawnedAt ?? entry.registeredAt
-          )
-        : false
     const reportReady =
       entry.launch?.reportPath && !entry.reportReadyAt
         ? await stat(entry.launch.reportPath).then(
@@ -922,6 +1109,7 @@ export class Engine {
       await this.captureUsage(entry, session)
       this.usageCaptures.delete(entry.id)
     }
+    await this.revokeObserver(entry.id)
     const seq = this.state.eventSeq + 1
     await this.record({
       type: 'process.finalized',

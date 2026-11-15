@@ -232,6 +232,12 @@
       "import": "./dist/runtime/tap.js",
       "default": "./dist/runtime/tap.js"
     },
+    "./runtime/file-tail": {
+      "projects-source": "./src/runtime/file-tail.ts",
+      "types": "./dist/runtime/file-tail.d.ts",
+      "import": "./dist/runtime/file-tail.js",
+      "default": "./dist/runtime/file-tail.js"
+    },
     "./runtime/capabilities": {
       "projects-source": "./src/runtime/capabilities.ts",
       "types": "./dist/runtime/capabilities.d.ts",

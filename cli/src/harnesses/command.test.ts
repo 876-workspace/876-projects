@@ -288,6 +288,7 @@ describe('structured delegation commands', () => {
       '-c',
       'model_reasoning_effort="high"',
       '--dangerously-bypass-approvals-and-sandbox',
+      '--json',
       'work',
     ])
   })
@@ -311,8 +312,56 @@ describe('structured delegation commands', () => {
       '--effort',
       'low',
       '--dangerously-skip-permissions',
+      '--output-format',
+      'stream-json',
+      '--verbose',
       'work',
     ])
+  })
+
+  it('adds Claude stream flags and a single --session-id when provided', () => {
+    const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      nativeSessionId: '11111111-1111-4111-8111-111111111111',
+    })
+    expect(command).toEqual([
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--session-id',
+      '11111111-1111-4111-8111-111111111111',
+      'work',
+    ])
+    expect(command.filter((arg) => arg === '--session-id')).toHaveLength(1)
+  })
+
+  it('preserves caller --output-format without duplicating it', () => {
+    const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      nativeSessionId: '11111111-1111-4111-8111-111111111111',
+      args: ['--output-format', 'text'],
+    })
+    expect(command.filter((arg) => arg === '--output-format')).toHaveLength(1)
+    expect(command).toContain('text')
+    expect(command).not.toContain('stream-json')
+    expect(command).toEqual([
+      'claude',
+      '-p',
+      '--verbose',
+      '--session-id',
+      '11111111-1111-4111-8111-111111111111',
+      '--output-format',
+      'text',
+      'work',
+    ])
+  })
+
+  it('adds --json for Codex and ignores nativeSessionId when unsupported', () => {
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'codex' }), 'work', {
+        nativeSessionId: 'unused-id',
+      })
+    ).toEqual(['codex', 'exec', '--json', 'work'])
   })
 
   it('rejects trusted access where it cannot be represented', () => {

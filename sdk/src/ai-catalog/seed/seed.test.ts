@@ -47,7 +47,33 @@ describe('ai catalog seed validity', () => {
     }
   })
 
+  it('seeds tap configuration on every harness launch profile', () => {
+    expect(HARNESS_LAUNCH_PROFILES.claude.tap).toEqual({
+      mode: 'stream',
+      flags: ['--output-format', 'stream-json', '--verbose'],
+      sessionIdFlag: '--session-id',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.codex.tap).toEqual({
+      mode: 'stream',
+      flags: ['--json'],
+    })
+    expect(HARNESS_LAUNCH_PROFILES.opencode.tap).toEqual({
+      mode: 'hooks',
+      flags: [],
+    })
+    for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
+      if (id === 'claude' || id === 'codex' || id === 'opencode') continue
+      expect(profile.tap, id).toEqual({ mode: 'process', flags: [] })
+    }
+  })
+
   it('rejects malformed launch profiles and never claims absent CLIs were verified', () => {
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.codex,
+        tap: { mode: 'invalid', flags: [] },
+      }).success
+    ).toBe(false)
     expect(
       harnessLaunchProfileSchema.safeParse({
         ...HARNESS_LAUNCH_PROFILES.codex,

@@ -1,8 +1,62 @@
-import { describe, expect, it, vi } from 'vitest'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { DaemonHttpApi } from '@876/projects/agent-daemon'
-import { createDaemonApi } from './api.js'
-import type { QueuedOp } from './outbox.js'
+import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
+import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+
+import { createLaunchProjectsClient } from '../projects.js'
+import { createDaemonApi, type RuntimeDeliveryClient } from './api.js'
+import { Outbox, runtimeEventsKey, type QueuedOp } from './outbox.js'
+import { ObserverTokens } from './taps/observer-tokens.js'
+
+function fakeHttp(): DaemonHttpApi {
+  return {
+    session: vi.fn(),
+    reports: vi.fn(),
+    brief: vi.fn(),
+    get: vi.fn(),
+    post: vi.fn().mockResolvedValue({ data: { id: 'rep_1' }, error: null }),
+  }
+}
+
+function createRuntimeEvent(
+  overrides: Partial<RuntimeEventIngest> = {}
+): RuntimeEventIngest {
+  return {
+    sourceEventId: 'native_1:0:0',
+    credentialId: '',
+    occurredAt: 1_800_000_000,
+    organizationId: 'org_123',
+    projectId: 'prj_1',
+    externalSessionId: 'native_1',
+    harnessKey: 'claude',
+    harnessVersion: null,
+    source: 'native-log',
+    kind: 'turn.started',
+    turnId: 't1',
+    nativeItemId: null,
+    safeAttributes: { provenance: 'stream' },
+    ...overrides,
+  }
+}
+
+function createRuntimeEventsOp(
+  events: RuntimeEventIngest[] = [createRuntimeEvent()],
+  observerId = 'rtobs_1'
+): Extract<QueuedOp, { kind: 'runtime-events' }> {
+  return {
+    key: runtimeEventsKey(observerId, events),
+    executionId: 'agex_1',
+    kind: 'runtime-events',
+    body: { observerId, events },
+    createdAt: 1000,
+    attempts: 0,
+    nextAttemptAt: 1000,
+  }
+}
 
 describe('createDaemonApi deliver', () => {
   it('sends changes to /delivery/executions/<id>/changes and keeps other kinds unchanged', async () => {
@@ -105,5 +159,341 @@ describe('createDaemonApi deliver', () => {
       endOp.body,
       expect.anything()
     )
+  })
+})
+
+describe('createDaemonApi deliver runtime-events', () => {
+  let tempDirs: string[] = []
+
+  afterEach(async () => {
+    for (const dir of tempDirs) {
+      await rm(dir, { recursive: true, force: true })
+    }
+    tempDirs = []
+  })
+
+  it('mints a 6h credential, stamps credentialId on every event, and preserves empty credentialId on the op', async () => {
+    const now = 1_800_000_000
+    const tokens = new ObserverTokens()
+    const launch: RuntimeDeliveryClient = {
+      mintObserverCredential: vi.fn().mockResolvedValue({
+        data: {
+          id: 'rtcred_1',
+          token: 'pjrt_secret_1',
+          expiresAt: now + 6 * 3600,
+        },
+        error: null,
+      }),
+      ingestRuntimeEvents: vi
+        .fn()
+        .mockResolvedValue({ data: { accepted: 2 }, error: null }),
+    }
+    const api = createDaemonApi(fakeHttp(), null, {
+      launch,
+      tokens,
+      nowSeconds: () => now,
+    })
+    const events = [
+      createRuntimeEvent({ sourceEventId: 'native_1:0:0' }),
+      createRuntimeEvent({ sourceEventId: 'native_1:10:0' }),
+    ]
+    const op = createRuntimeEventsOp(events)
+
+    const result = await api.deliver(op)
+
+    expect(result).toEqual({ ok: true })
+    expect(launch.mintObserverCredential).toHaveBeenCalledTimes(1)
+    expect(launch.mintObserverCredential).toHaveBeenCalledWith('rtobs_1', {
+      ttlSeconds: 6 * 3600,
+    })
+    expect(launch.ingestRuntimeEvents).toHaveBeenCalledTimes(1)
+    expect(launch.ingestRuntimeEvents).toHaveBeenCalledWith('pjrt_secret_1', [
+      { ...events[0], credentialId: 'rtcred_1' },
+      { ...events[1], credentialId: 'rtcred_1' },
+    ])
+    expect(op.body.events.map((event) => event.credentialId)).toEqual(['', ''])
+    expect(tokens.get('rtobs_1')).toEqual({
+      id: 'rtcred_1',
+      token: 'pjrt_secret_1',
+      expiresAt: now + 6 * 3600,
+    })
+  })
+
+  it('reuses a cached credential until within 5 minutes of expiry', async () => {
+    let now = 1_800_000_000
+    const tokens = new ObserverTokens()
+    tokens.set('rtobs_1', {
+      id: 'rtcred_cached',
+      token: 'pjrt_cached',
+      expiresAt: now + 301,
+    })
+    const launch: RuntimeDeliveryClient = {
+      mintObserverCredential: vi.fn().mockResolvedValue({
+        data: {
+          id: 'rtcred_fresh',
+          token: 'pjrt_fresh',
+          expiresAt: now + 6 * 3600,
+        },
+        error: null,
+      }),
+      ingestRuntimeEvents: vi
+        .fn()
+        .mockResolvedValue({ data: { accepted: 1 }, error: null }),
+    }
+    const api = createDaemonApi(fakeHttp(), null, {
+      launch,
+      tokens,
+      nowSeconds: () => now,
+    })
+
+    const first = await api.deliver(createRuntimeEventsOp())
+    expect(first).toEqual({ ok: true })
+    expect(launch.mintObserverCredential).not.toHaveBeenCalled()
+    expect(launch.ingestRuntimeEvents).toHaveBeenLastCalledWith('pjrt_cached', [
+      expect.objectContaining({ credentialId: 'rtcred_cached' }),
+    ])
+
+    now += 1
+    const second = await api.deliver(createRuntimeEventsOp())
+    expect(second).toEqual({ ok: true })
+    expect(launch.mintObserverCredential).toHaveBeenCalledTimes(1)
+    expect(launch.ingestRuntimeEvents).toHaveBeenLastCalledWith('pjrt_fresh', [
+      expect.objectContaining({ credentialId: 'rtcred_fresh' }),
+    ])
+  })
+
+  it('forgets the cached credential, mints once, and retries once on 401', async () => {
+    const now = 1_800_000_000
+    const tokens = new ObserverTokens()
+    tokens.set('rtobs_1', {
+      id: 'rtcred_old',
+      token: 'pjrt_old',
+      expiresAt: now + 3600,
+    })
+    const launch: RuntimeDeliveryClient = {
+      mintObserverCredential: vi.fn().mockResolvedValue({
+        data: {
+          id: 'rtcred_new',
+          token: 'pjrt_new',
+          expiresAt: now + 6 * 3600,
+        },
+        error: null,
+      }),
+      ingestRuntimeEvents: vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: null,
+          error: 'The runtime observer credential is invalid.',
+          status: 401,
+        })
+        .mockResolvedValueOnce({ data: { accepted: 1 }, error: null }),
+    }
+    const api = createDaemonApi(fakeHttp(), null, {
+      launch,
+      tokens,
+      nowSeconds: () => now,
+    })
+
+    const result = await api.deliver(createRuntimeEventsOp())
+
+    expect(result).toEqual({ ok: true })
+    expect(launch.mintObserverCredential).toHaveBeenCalledTimes(1)
+    expect(launch.ingestRuntimeEvents).toHaveBeenCalledTimes(2)
+    expect(launch.ingestRuntimeEvents).toHaveBeenNthCalledWith(1, 'pjrt_old', [
+      expect.objectContaining({ credentialId: 'rtcred_old' }),
+    ])
+    expect(launch.ingestRuntimeEvents).toHaveBeenNthCalledWith(2, 'pjrt_new', [
+      expect.objectContaining({ credentialId: 'rtcred_new' }),
+    ])
+    expect(tokens.get('rtobs_1')?.id).toBe('rtcred_new')
+  })
+
+  it('does not loop past one retry when 401 persists', async () => {
+    const now = 1_800_000_000
+    const tokens = new ObserverTokens()
+    tokens.set('rtobs_1', {
+      id: 'rtcred_old',
+      token: 'pjrt_old',
+      expiresAt: now + 3600,
+    })
+    const launch: RuntimeDeliveryClient = {
+      mintObserverCredential: vi.fn().mockResolvedValue({
+        data: {
+          id: 'rtcred_new',
+          token: 'pjrt_new',
+          expiresAt: now + 6 * 3600,
+        },
+        error: null,
+      }),
+      ingestRuntimeEvents: vi.fn().mockResolvedValue({
+        data: null,
+        error: 'Unauthorized',
+        status: 401,
+      }),
+    }
+    const api = createDaemonApi(fakeHttp(), null, {
+      launch,
+      tokens,
+      nowSeconds: () => now,
+    })
+
+    const result = await api.deliver(createRuntimeEventsOp())
+
+    expect(result).toEqual({ ok: false, retry: false, message: 'Unauthorized' })
+    expect(launch.mintObserverCredential).toHaveBeenCalledTimes(1)
+    expect(launch.ingestRuntimeEvents).toHaveBeenCalledTimes(2)
+    expect(tokens.get('rtobs_1')).toBeUndefined()
+  })
+
+  it('drops 400 with one warning line when delivered through the outbox and persists no token', async () => {
+    const dir = await mkdtemp(join(tmpdir(), '876-api-outbox-'))
+    tempDirs.push(dir)
+    const outboxFile = join(dir, 'outbox.jsonl')
+    const now = 1_800_000_000
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.endsWith('/credentials')) {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            data: {
+              id: 'rtcred_1',
+              token: 'pjrt_secret_never_persisted',
+              expiresAt: now + 6 * 3600,
+            },
+            error: null,
+          }),
+        } as Response
+      }
+      return {
+        ok: false,
+        status: 400,
+        json: async () => ({
+          data: null,
+          error: {
+            code: 'projects/bad-request',
+            message: 'Invalid\nevent payload',
+          },
+        }),
+      } as Response
+    })
+    const launch = createLaunchProjectsClient(
+      { baseUrl: 'https://projects.example', organizationId: 'org_123' },
+      {
+        fetch: fetchImpl as unknown as typeof fetch,
+        credential: {
+          headersFor: vi.fn(async () => ({
+            data: { authorization: 'Service test-token' },
+            error: null,
+          })),
+        } as unknown as ServiceCredential,
+      }
+    )
+    const api = createDaemonApi(fakeHttp(), null, {
+      launch,
+      nowSeconds: () => now,
+    })
+    const warn = vi.fn()
+    const outbox = new Outbox(outboxFile, (op) => api.deliver(op), {
+      now: () => now * 1000,
+      warn,
+      onError: vi.fn(),
+      onDelivered: vi.fn(),
+    })
+    const events = [createRuntimeEvent({ sourceEventId: 'native_1:0:0' })]
+    await outbox.enqueue(runtimeEventsKey('rtobs_1', events), 'agex_1', {
+      kind: 'runtime-events',
+      body: { observerId: 'rtobs_1', events },
+    })
+
+    const persistedBeforeFlush = await readFile(outboxFile, 'utf8')
+    expect(persistedBeforeFlush).not.toContain('pjrt_secret_never_persisted')
+    const parsedLine = JSON.parse(persistedBeforeFlush.trim()) as Extract<
+      QueuedOp,
+      { kind: 'runtime-events' }
+    >
+    expect(parsedLine.body.events[0]?.credentialId).toBe('')
+
+    await outbox.flush()
+
+    expect(outbox.depth).toBe(0)
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(
+      'dropping outbox entry re:rtobs_1:native_1:0:0: Invalid event payload | code: projects/bad-request'
+    )
+    expect(warn.mock.calls[0]?.[0]).not.toContain('\n')
+  })
+
+  it('returns retry: true on 5xx and network errors', async () => {
+    const now = 1_800_000_000
+    const tokens = new ObserverTokens()
+    tokens.set('rtobs_1', {
+      id: 'rtcred_1',
+      token: 'pjrt_1',
+      expiresAt: now + 3600,
+    })
+    const launch: RuntimeDeliveryClient = {
+      mintObserverCredential: vi.fn(),
+      ingestRuntimeEvents: vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: null,
+          error: 'HTTP 503',
+          status: 503,
+        })
+        .mockResolvedValueOnce({
+          data: null,
+          error: 'fetch failed',
+        }),
+    }
+    const api = createDaemonApi(fakeHttp(), null, {
+      launch,
+      tokens,
+      nowSeconds: () => now,
+    })
+
+    const serverErr = await api.deliver(createRuntimeEventsOp())
+    const netErr = await api.deliver(createRuntimeEventsOp())
+
+    expect(serverErr).toEqual({ ok: false, retry: true, message: 'HTTP 503' })
+    expect(netErr).toEqual({
+      ok: false,
+      retry: true,
+      message: 'fetch failed',
+    })
+  })
+
+  it('classifies permanent vs transient credential mint failures', async () => {
+    const launch: RuntimeDeliveryClient = {
+      mintObserverCredential: vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: null,
+          error:
+            'The runtime observer could not be found. | code: projects/runtime-observer-not-found',
+        })
+        .mockResolvedValueOnce({
+          data: null,
+          error: 'No internet connection. | code: network/offline',
+        }),
+      ingestRuntimeEvents: vi.fn(),
+    }
+    const api = createDaemonApi(fakeHttp(), null, { launch })
+
+    const missing = await api.deliver(createRuntimeEventsOp())
+    const offline = await api.deliver(createRuntimeEventsOp())
+
+    expect(missing).toEqual({
+      ok: false,
+      retry: false,
+      message:
+        'The runtime observer could not be found. | code: projects/runtime-observer-not-found',
+    })
+    expect(offline).toEqual({
+      ok: false,
+      retry: true,
+      message: 'No internet connection. | code: network/offline',
+    })
+    expect(launch.ingestRuntimeEvents).not.toHaveBeenCalled()
   })
 })

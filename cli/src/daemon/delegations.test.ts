@@ -9,7 +9,13 @@ import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
 import type { HostEnvironment } from '../env.js'
 import type { DaemonApi } from './api.js'
-import { buildWorkerPreamble, type DelegationApi } from './delegations.js'
+import {
+  buildWorkerPreamble,
+  clearLiveCaptureCache,
+  startDelegation,
+  type DelegationApi,
+} from './delegations.js'
+import type { Engine } from './engine.js'
 import {
   runDaemon,
   type RunDaemonOptions,
@@ -80,7 +86,10 @@ function fakeApi(
   executions: StoredExecution[],
   preferences: { key: string; value: unknown }[] | Error = [],
   briefObjective = 'Complete the task',
-  userId: string | null = null
+  userId: string | null = null,
+  policyRetrieve?: () => Promise<
+    { data: { liveCapture: string }; error: null } | { data: null; error: { message: string } }
+  >
 ) {
   const store = new Map(
     executions.map((execution) => [execution.id, execution])
@@ -111,6 +120,11 @@ function fakeApi(
         },
         runs: {
           retrieve: async () => ok({ id: 'run_test', projectId: 'prj_test' }),
+        },
+        policy: {
+          retrieve:
+            policyRetrieve ??
+            (async () => ok({ liveCapture: 'tool-metadata' })),
         },
         briefs: {
           retrieve: async () =>
@@ -294,6 +308,7 @@ describe('managed delegations through the daemon', () => {
   let daemons: RunningDaemon[] = []
 
   beforeEach(async () => {
+    clearLiveCaptureCache()
     home = await mkdtemp(join(tmpdir(), '876-delegation-home-'))
     work = await mkdtemp(join(tmpdir(), '876-delegation-work-'))
     const bin = join(work, 'bin')
@@ -334,13 +349,30 @@ console.log('ran ' + args.join(' '))
   })
 
   afterEach(async () => {
+    if (daemons.length > 0) {
+      const client = createDaemonClient(daemonPaths(home, env).socket)
+      const deadline = Date.now() + 3_000
+      while (Date.now() < deadline) {
+        const status = await client.call('status', {}).catch(() => null)
+        if (!status || status.processes.every((p) => p.phase === 'finalized'))
+          break
+        await new Promise((resolve) => setTimeout(resolve, 30))
+      }
+    }
     for (const daemon of daemons) await daemon.stop()
     daemons = []
-    // Finalization journals its last event after the daemon stops.
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // Finalization writes its trailing journal entry after applying in-memory phase.
+    await new Promise((resolve) => setTimeout(resolve, 400))
     await rm(home, { recursive: true, force: true })
     await rm(work, { recursive: true, force: true })
-  })
+  }, 10_000)
+
+  async function nextEvent(
+    client: ReturnType<typeof createDaemonClient>,
+    executionId: string
+  ) {
+    return client.call('events.next', { executionId, timeoutMs: 5000 }, 7_000)
+  }
 
   async function startDaemon(
     fake: ReturnType<typeof fakeApi>,
@@ -413,10 +445,7 @@ console.log('ran ' + args.join(' '))
       },
     ])
 
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_fallback_1',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_fallback_1')
     expect(event).toMatchObject({ executionId: 'exec_fallback_1' })
     expect(fake.created).toHaveLength(1)
     expect(fake.upserts).toHaveLength(1)
@@ -434,10 +463,7 @@ console.log('ran ' + args.join(' '))
       cwd: work,
     })
     expect(started).toMatchObject({ ok: true, profile: 'slow' })
-    await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    await nextEvent(client, 'exec_initial')
   }, 20_000)
 
   it('fails with route-unavailable when no candidate is allowed', async () => {
@@ -474,10 +500,7 @@ console.log('ran ' + args.join(' '))
       reason: 'quota',
       observedByExecutionId: 'exec_initial',
     })
-    await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    await nextEvent(client, 'exec_initial')
     expect(fake.created).toHaveLength(0)
     // The exit handler asked only for the one setting it needs.
     expect(fake.preferenceQueries.at(-1)).toEqual(
@@ -494,10 +517,7 @@ console.log('ran ' + args.join(' '))
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
     await waitFor(() => fake.created.length > 0)
-    await client.call('events.next', {
-      executionId: 'exec_fallback_1',
-      timeoutMs: 5000,
-    })
+    await nextEvent(client, 'exec_fallback_1')
   }, 20_000)
 
   it('does not fall back when the delegation named a target', async () => {
@@ -510,10 +530,7 @@ console.log('ran ' + args.join(' '))
     })
 
     await waitFor(() => fake.upserts.length > 0)
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
     expect(fake.created).toHaveLength(0)
   }, 20_000)
@@ -526,10 +543,7 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       cwd: work,
     })
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
 
     const launched = JSON.parse(
@@ -552,6 +566,7 @@ console.log('ran ' + args.join(' '))
     for (const name of forwarded) expect(launched.env[name]).toBeDefined()
     expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
     expect(launched.args[2]).toBe('exec')
+    expect(launched.args).toContain('--json')
   }, 20_000)
 
   it('does not suspend or fall back on other failures', async () => {
@@ -566,10 +581,7 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       cwd: work,
     })
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
     expect(fake.upserts).toHaveLength(0)
     expect(fake.created).toHaveLength(0)
@@ -658,10 +670,7 @@ console.log('ran ' + args.join(' '))
       ]),
     })
 
-    const { event } = await client.call('events.next', {
-      executionId: 'exec_initial',
-      timeoutMs: 5000,
-    })
+    const { event } = await nextEvent(client, 'exec_initial')
     expect(event).not.toBeNull()
 
     const launched = JSON.parse(
@@ -713,16 +722,13 @@ console.log('ran ' + args.join(' '))
         'usr_1'
       )
       expect(result.ok).toBe(true)
-      await client.call('events.next', {
-        executionId: 'exec_initial',
-        timeoutMs: 5000,
-      })
+      await nextEvent(client, 'exec_initial')
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
       ) as { args: string[] }
       expect(launched.args.at(-1)).not.toContain('call create_goal')
       expect(goalWarning(result.warnings ?? [])).toBe(false)
-    })
+    }, 20_000)
 
     it('policy disable with personal allow is not allowed', async () => {
       const { result } = await start(
@@ -809,6 +815,198 @@ console.log('ran ' + args.join(' '))
       expect(lines[0]).toMatch(/^You are a delegated worker for 876 Projects/)
       expect(lines[1]).toBe('876 brief: brf_42')
       expect(prompt).not.toContain('call create_goal')
+    })
+  })
+
+  describe('stream tap command and liveCapture policy', () => {
+    it('adds Claude stream flags and a single --session-id while stripping parent OTLP and observer env', async () => {
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_stream: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+      env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT = 'https://parent/otlp'
+      env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT = 'https://parent/otlp'
+      env.OTEL_EXPORTER_OTLP_HEADERS = 'authorization=Bearer parent'
+      env.PROJECTS_OBSERVER_CREDENTIAL = 'stale-cred'
+      env.PROJECTS_OBSERVER_ID = 'stale-obs'
+      env.PROJECTS_EXTERNAL_SESSION_ID = 'stale-ext'
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_stream' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['sonnet'],
+      })
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'claude_stream' })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[]; env: Record<string, string> }
+      expect(launched.args).toContain('--output-format')
+      expect(launched.args).toContain('stream-json')
+      expect(launched.args).toContain('--verbose')
+      const sessionIdCount = launched.args.filter(
+        (arg) => arg === '--session-id'
+      ).length
+      expect(sessionIdCount).toBe(1)
+      const sessionIdx = launched.args.indexOf('--session-id')
+      expect(launched.args[sessionIdx + 1]).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      )
+      expect(launched.env.PROJECTS_OBSERVER_CREDENTIAL).toBeUndefined()
+      expect(launched.env.PROJECTS_OBSERVER_ID).toBeUndefined()
+      expect(launched.env.PROJECTS_EXTERNAL_SESSION_ID).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
+      expect(launched.env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
+    }, 20_000)
+
+    it('preserves caller --output-format text profile args without duplicating --output-format', async () => {
+      const claude = join(work, 'bin', 'claude')
+      await writeFile(
+        claude,
+        `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
+      )
+      chmodSync(claude, 0o755)
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_text: {
+            harness: 'claude',
+            model: 'sonnet',
+            args: ['--output-format', 'text'],
+          },
+        },
+      })
+
+      const fake = fakeApi([{ ...initial, rawProfile: 'claude_text' }])
+      const client = await startDaemon(fake, {
+        ...PROBES,
+        listModels: async () => ['sonnet'],
+      })
+
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(
+        launched.args.filter((arg) => arg === '--output-format')
+      ).toHaveLength(1)
+      expect(launched.args).toContain('text')
+      expect(launched.args).not.toContain('stream-json')
+    }, 20_000)
+
+    it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {
+      let currentTime = 1_700_000_000
+      let policyValue: 'off' | 'tool-metadata' | 'lifecycle' = 'lifecycle'
+      const policyCalls = vi.fn(async () => ok({ liveCapture: policyValue }))
+      const launchedTaps: Array<Record<string, unknown> | undefined> = []
+      const fakeEngine = {
+        launch: vi.fn(async (params: { tap?: Record<string, unknown> }) => {
+          launchedTaps.push(params.tap)
+          return { accepted: true, state: 'running' as const, warnings: [] }
+        }),
+      } as unknown as Engine
+
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          claude_tap: { harness: 'claude', model: 'sonnet' },
+        },
+      })
+
+      const fake = fakeApi(
+        [{ ...initial, rawProfile: 'claude_tap' }],
+        [],
+        'Complete the task',
+        null,
+        policyCalls
+      )
+
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(1)
+      expect(launchedTaps[0]).toMatchObject({
+        harness: 'claude',
+        harnessVersion: '1.0.0',
+        organizationId: 'org_test',
+        projectId: 'prj_test',
+        level: 'lifecycle',
+      })
+
+      currentTime += 30
+      policyValue = 'off'
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(1)
+      expect(launchedTaps[1]).toMatchObject({ level: 'lifecycle' })
+
+      currentTime += 31
+      await startDelegation({
+        api: fake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(policyCalls).toHaveBeenCalledTimes(2)
+      expect(launchedTaps[2]).toMatchObject({ level: 'off' })
+
+      clearLiveCaptureCache()
+      const failingFake = fakeApi(
+        [{ ...initial, rawProfile: 'claude_tap' }],
+        [],
+        'Complete the task',
+        null,
+        async () => {
+          throw new Error('policy unreachable')
+        }
+      )
+      await startDelegation({
+        api: failingFake.api,
+        engine: fakeEngine,
+        homeDir: home,
+        env,
+        now: () => currentTime,
+        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
     })
   })
 })

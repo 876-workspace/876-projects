@@ -85,6 +85,7 @@
     "./guidance/digest",
     "./runtime/claude-otlp",
     "./runtime/codex-otlp",
+    "./runtime/file-tail",
     "./runtime/otlp-shared",
     "./agent-lineage"
   ],

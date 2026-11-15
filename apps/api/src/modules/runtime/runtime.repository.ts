@@ -897,3 +897,26 @@ export async function listTaskRollupsByRun(
   })
   return rows as TaskRuntimeRollupRow[]
 }
+
+/**
+ * Advances Execution.lastServerActivityAt when work-evidence telemetry arrives
+ * for an execution whose stored timestamp is null or more than 60s older.
+ */
+export async function touchExecutionActivityIfStale(
+  tenantId: string,
+  executionId: string,
+  occurredAt: bigint
+): Promise<void> {
+  const staleBefore = occurredAt - 60n
+  await runtimeDatabase().execution.updateMany({
+    where: {
+      id: executionId,
+      tenantId,
+      OR: [
+        { lastServerActivityAt: null },
+        { lastServerActivityAt: { lt: staleBefore } },
+      ],
+    },
+    data: { lastServerActivityAt: occurredAt },
+  })
+}

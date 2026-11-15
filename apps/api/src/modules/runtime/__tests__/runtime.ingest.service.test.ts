@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   updateObserver: vi.fn(),
   recordRecognizedEvent: vi.fn(),
   lockIngestAuthority: vi.fn(),
+  touchExecutionActivityIfStale: vi.fn(),
 }))
 
 vi.mock('../../delivery/index.js', () => ({
@@ -49,6 +50,7 @@ vi.mock('../runtime.repository.js', () => ({
   createModelCall: mocks.createModelCall,
   updateObserver: mocks.updateObserver,
   recordRecognizedEvent: mocks.recordRecognizedEvent,
+  touchExecutionActivityIfStale: mocks.touchExecutionActivityIfStale,
 }))
 
 const service = await import('../runtime.ingest.service.js')
@@ -149,6 +151,7 @@ beforeEach(() => {
     ...(data as object),
     id: 'exitem_1',
   }))
+  mocks.touchExecutionActivityIfStale.mockResolvedValue(undefined)
 })
 
 describe('ingestRuntimeEvents', () => {
@@ -497,5 +500,32 @@ describe('ingestRuntimeEvents', () => {
     expect(result.error).toBeNull()
     expect(mocks.createEvent).toHaveBeenCalledOnce()
     expect(mocks.foldEventIntoProjection).not.toHaveBeenCalled()
+    expect(mocks.touchExecutionActivityIfStale).not.toHaveBeenCalled()
+  })
+
+  it('updates execution server activity only for bound work-evidence events', async () => {
+    await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [event({ kind: 'tool.started', occurredAt: 1080 })],
+    })
+
+    expect(mocks.touchExecutionActivityIfStale).toHaveBeenCalledExactlyOnceWith(
+      tenantId,
+      'agex_1',
+      1080n
+    )
+
+    mocks.touchExecutionActivityIfStale.mockClear()
+    await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [
+        event({
+          sourceEventId: 'src_idle',
+          kind: 'session.idle',
+          occurredAt: 1200,
+          safeAttributes: {},
+        }),
+      ],
+    })
+
+    expect(mocks.touchExecutionActivityIfStale).not.toHaveBeenCalled()
   })
 })

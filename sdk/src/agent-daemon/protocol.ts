@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
 import type { ExecutionNotice } from '../notices.js'
+import type { TapLevel } from '../runtime/tap.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
 
 export const DAEMON_PROTOCOL = 1
@@ -46,6 +47,15 @@ export type WatchRegisterParams = {
   cwd: string
   briefId?: string
 }
+export type LaunchTapParams = {
+  harness: string
+  harnessVersion: string | null
+  organizationId: string
+  projectId: string | null
+  level: TapLevel
+  nativeSessionId?: string
+}
+
 export type LaunchParams = {
   executionId: string
   parentExecutionId?: string
@@ -66,6 +76,7 @@ export type LaunchParams = {
   reportPath?: string
   /** The worker prompt asked the harness to create a goal. */
   goalRequested?: boolean
+  tap?: LaunchTapParams
 }
 /** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
 export type DelegationStartResult =

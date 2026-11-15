@@ -1227,6 +1227,60 @@ function identityOf(harness: string, state: SessionState) {
   }
 }
 
+function eventApi(
+  event: HookEvent,
+  deps: HookDeps
+): Promise<HookSessionApi | null> {
+  // Launch bookkeeping and the notice-only hook read local state first and
+  // never wait for credentials; notices resolve the API only when needed.
+  return event.kind === 'agent-launch' ||
+    event.kind === 'delegate-launch' ||
+    event.kind === 'notices'
+    ? Promise.resolve(null)
+    : resolveApi(deps)
+}
+
+async function raceHookTimeout<T>(
+  work: () => Promise<T>,
+  fallback: T,
+  timeoutMs: number | undefined
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const task = Promise.resolve().then(work)
+    task.catch(() => undefined)
+    const timeout = new Promise<T>((resolve) => {
+      timer = setTimeout(() => resolve(fallback), timeoutMs ?? HOOK_TIMEOUT_MS)
+    })
+    return await Promise.race([task.catch(() => fallback), timeout])
+  } catch {
+    return fallback
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+/**
+ * Dispatches an already-normalized hook event through the hook handler.
+ * Resolves the API the same way `runHook` does, enforces the same timeout,
+ * and never throws.
+ */
+export async function handleHookEvent(
+  harness: HookHarness,
+  event: HookEvent,
+  deps: HookDeps
+): Promise<void> {
+  if (event.kind === 'ignore') return
+  await raceHookTimeout(
+    async () => {
+      const api = await eventApi(event, deps)
+      await handle(harness, event, deps, api)
+    },
+    undefined,
+    deps.timeoutMs
+  )
+}
+
 /**
  * Entry point. Never throws, never exceeds the timeout, and returns only the
  * stdout the harness expects (empty for pure bookkeeping).
@@ -1237,17 +1291,34 @@ export async function runHook(
   stdin: string,
   deps: HookDeps
 ): Promise<string> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let event: HookEvent
   try {
-    let payload: unknown = {}
-    try {
-      payload = stdin.trim() ? JSON.parse(stdin) : {}
-    } catch {
-      return ''
-    }
-    const event = normalizeHookPayload(harness, eventName, payload)
-    if (event.kind === 'ignore') return ''
-    const work = (async () => {
+    const payload: unknown = stdin.trim() ? JSON.parse(stdin) : {}
+    event = normalizeHookPayload(harness, eventName, payload)
+  } catch {
+    return ''
+  }
+  if (event.kind === 'ignore') return ''
+  return raceHookTimeout(
+    async () => {
+      // A live tap owns bookkeeping; hooks yield except notice-only hooks and
+      // Stop hooks that may inject terminal delegation notices.
+      if (event.kind !== 'notices') {
+        const existing = await readState(deps.homeDir, event.nativeId)
+        if (existing?.tapped) {
+          if (
+            event.kind === 'identity' &&
+            !event.agentId &&
+            event.stop &&
+            !event.stop.hookActive
+          ) {
+            return noticeContext(harness, 'stop', existing, deps, () =>
+              resolveApi(deps)
+            )
+          }
+          return ''
+        }
+      }
       if (event.kind === 'session-start') {
         const nativeRef = formatNativeRef({
           harness,
@@ -1303,24 +1374,10 @@ export async function runHook(
           )
         }
       }
-      // Launch bookkeeping and the notice-only hook read local state first and
-      // never wait for credentials; notices resolve the API only when needed.
-      const api =
-        event.kind === 'agent-launch' ||
-        event.kind === 'delegate-launch' ||
-        event.kind === 'notices'
-          ? null
-          : await resolveApi(deps)
+      const api = await eventApi(event, deps)
       return handle(harness, event, deps, api)
-    })()
-    work.catch(() => undefined)
-    const timeout = new Promise<string>((resolve) => {
-      timer = setTimeout(() => resolve(''), deps.timeoutMs ?? HOOK_TIMEOUT_MS)
-    })
-    return await Promise.race([work.catch(() => ''), timeout])
-  } catch {
-    return ''
-  } finally {
-    if (timer) clearTimeout(timer)
-  }
+    },
+    '',
+    deps.timeoutMs
+  )
 }

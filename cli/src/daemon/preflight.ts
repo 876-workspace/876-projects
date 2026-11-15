@@ -228,6 +228,7 @@ export interface PreflightResult {
   message?: string
   details?: Record<string, unknown>
   warning?: string
+  harnessVersion?: string
 }
 
 export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
@@ -692,7 +693,7 @@ export async function runPreflight(
     }
   }
 
-  return { ok: true }
+  return { ok: true, harnessVersion }
 }
 
 /**
