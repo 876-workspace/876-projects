@@ -100,9 +100,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const row = (id: string) => ({
         id,
         tenantId,
-        machineId: 'h',
+        observedOnMachineId: 'h',
         harnessKey: 'claude-code',
         accountRef: 'a'.repeat(64),
+        bucket: 'claude',
         windowKind: 'weekly',
         scopeModel: null,
         usedPercent: 1,
