@@ -2958,12 +2958,28 @@ export async function createCheck(params: {
   externalUrl: string | null
   verifiedAt: bigint | null
   evidenceProvenance: string | null
+  fingerprint: string | null
+  machineId: string | null
+  exitCode: number | null
+  startedAt: bigint | null
+  finishedAt: bigint | null
+  toolchain: Record<string, unknown> | Prisma.InputJsonValue | null
+  outputDigest: string | null
   createdAt: bigint
   updatedAt: bigint
 }): Promise<VerificationRow | null> {
-  return withRunTransaction(params.tenantId, params.runId, async (tx) =>
-    tx.verification.create({ data: params })
-  )
+  return withRunTransaction(params.tenantId, params.runId, async (tx) => {
+    const { toolchain, ...rest } = params
+    return tx.verification.create({
+      data: {
+        ...rest,
+        toolchain:
+          toolchain === null || toolchain === undefined
+            ? Prisma.DbNull
+            : (toolchain as Prisma.InputJsonValue),
+      },
+    })
+  })
 }
 
 export async function updateCheck(
@@ -2980,6 +2996,13 @@ export async function updateCheck(
     externalUrl?: string | null
     verifiedAt?: bigint | null
     evidenceProvenance?: string | null
+    fingerprint?: string | null
+    machineId?: string | null
+    exitCode?: number | null
+    startedAt?: bigint | null
+    finishedAt?: bigint | null
+    toolchain?: Record<string, unknown> | Prisma.InputJsonValue | null
+    outputDigest?: string | null
     updatedAt: bigint
   }
 ): Promise<VerificationRow | null> {
@@ -2989,13 +3012,21 @@ export async function updateCheck(
   })
   if (!check) return null
   return withRunTransaction(tenantId, check.runId, async (tx) => {
-    const { summary, command, ...rest } = params
+    const { summary, command, toolchain, ...rest } = params
     return tx.verification.update({
       where: { tenantId, id },
       data: {
         ...rest,
         ...(summary !== undefined ? { summary: summary ?? '' } : {}),
         ...(command !== undefined ? { command: command ?? '' } : {}),
+        ...(toolchain !== undefined
+          ? {
+              toolchain:
+                toolchain === null
+                  ? Prisma.DbNull
+                  : (toolchain as Prisma.InputJsonValue),
+            }
+          : {}),
       },
     })
   })

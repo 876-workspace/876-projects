@@ -1195,7 +1195,7 @@ export function registerProjectTools(
     'development_policy_get',
     {
       description:
-        'Read project development tracking policy, including tracking level, plan/task sync, brief/report, verification, documentation impact, and repository bootstrap rules.',
+        'Read project development tracking policy, including tracking level, plan/task sync, brief/report, verification and reuse, documentation impact, and repository bootstrap rules.',
       inputSchema: developmentPolicyGetSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1209,7 +1209,7 @@ export function registerProjectTools(
     'development_policy_update',
     {
       description:
-        'Update project development policy, including semantic WorkItemType role mappings used for work intake. Requires the projects:write scope.',
+        'Update project development policy, including verification reuse rules and semantic WorkItemType role mappings used for work intake. Requires the projects:write scope.',
       inputSchema: developmentPolicyAgentUpdateSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1731,7 +1731,7 @@ export function registerProjectTools(
     'verification_create',
     {
       description:
-        'Record a verification check (typecheck, lint, tests, build, or review) for a run. Requires the projects:write scope.',
+        'Record a verification check (typecheck, lint, tests, build, or review) and optional execution evidence (fingerprint, machineId, exitCode, timings, toolchain, outputDigest) for a run. Requires the projects:write scope.',
       inputSchema: verificationCreateSchema,
       outputSchema: verificationOutputSchema,
       annotations: CREATE_ANNOTATIONS,

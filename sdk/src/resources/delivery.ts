@@ -1361,12 +1361,19 @@ export function createDeliveryResource(
   }
 
   const verifications = {
-    list(organizationId: string, runId: string, options: RequestOptions = {}) {
+    list(
+      organizationId: string,
+      runId: string,
+      options: RequestOptions & { fingerprint?: string } = {}
+    ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/verifications`,
+          ...(options.fingerprint !== undefined
+            ? { query: { fingerprint: options.fingerprint } }
+            : {}),
           signal: options.signal,
         },
         verificationListSchema
@@ -1392,13 +1399,16 @@ export function createDeliveryResource(
     retrieve(
       organizationId: string,
       checkId: string,
-      options: RequestOptions = {}
+      options: RequestOptions & { fingerprint?: string } = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/verifications/${encodeURIComponent(checkId)}`,
+          ...(options.fingerprint !== undefined
+            ? { query: { fingerprint: options.fingerprint } }
+            : {}),
           signal: options.signal,
         },
         verificationSchema

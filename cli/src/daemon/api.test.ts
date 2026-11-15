@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { DaemonHttpApi } from '@876/projects/agent-daemon'
-import { createDaemonApi } from './api.js'
+import { createDaemonApi, createDaemonVerificationApi } from './api.js'
 import type { QueuedOp } from './outbox.js'
 
 describe('createDaemonApi deliver', () => {
@@ -15,6 +15,7 @@ describe('createDaemonApi deliver', () => {
       brief: vi.fn(),
       get: vi.fn(),
       post: postMock,
+      patch: vi.fn(),
     }
 
     const api = createDaemonApi(fakeHttp)
@@ -105,5 +106,60 @@ describe('createDaemonApi deliver', () => {
       endOp.body,
       expect.anything()
     )
+  })
+})
+
+describe('createDaemonVerificationApi', () => {
+  it('resolves runId, creates verifications, patches verifications, and fails open on error', async () => {
+    const sessionMock = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { id: 'agex_1', runId: 'run_42' }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'network/offline', message: 'down' } })
+    const postMock = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { id: 'verif_9' }, error: null })
+      .mockRejectedValueOnce(new Error('network boom'))
+    const patchMock = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { id: 'verif_9' }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'projects/error', message: 'fail' } })
+
+    const api = createDaemonVerificationApi({
+      session: sessionMock,
+      reports: vi.fn(),
+      brief: vi.fn(),
+      get: vi.fn(),
+      post: postMock,
+      patch: patchMock,
+    })
+
+    expect(await api.resolveRunId('agex_1')).toBe('run_42')
+    expect(await api.resolveRunId('agex_missing')).toBeNull()
+
+    const created = await api.createVerification('run_42', {
+      name: 'cli-unit',
+      kind: 'unit-test',
+      status: 'running',
+    })
+    expect(created).toEqual({ id: 'verif_9' })
+    expect(postMock).toHaveBeenCalledWith(
+      '/delivery/runs/run_42/verifications',
+      { name: 'cli-unit', kind: 'unit-test', status: 'running' },
+      expect.anything()
+    )
+    expect(
+      await api.createVerification('run_42', {
+        name: 'cli-unit',
+        kind: 'unit-test',
+      })
+    ).toBeNull()
+
+    expect(await api.updateVerification('verif_9', { status: 'passed', exitCode: 0 })).toBe(true)
+    expect(patchMock).toHaveBeenCalledWith(
+      '/delivery/verifications/verif_9',
+      { status: 'passed', exitCode: 0 },
+      expect.anything()
+    )
+    expect(await api.updateVerification('verif_9', { status: 'failed' })).toBe(false)
   })
 })

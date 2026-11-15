@@ -59,5 +59,46 @@ describe('DAEMON_ENDPOINTS', () => {
     expect(DAEMON_ENDPOINTS.endSession('agex_1')).toBe(
       '/delivery/agent-sessions/agex_1/end'
     )
+    expect(DAEMON_ENDPOINTS.verificationsForRun('imprun/1:a')).toBe(
+      '/delivery/runs/imprun%2F1%3Aa/verifications'
+    )
+    expect(DAEMON_ENDPOINTS.verification('verchk/1:a')).toBe(
+      '/delivery/verifications/verchk%2F1%3Aa'
+    )
+  })
+
+  it('sends PATCH requests with organization prefix and credential headers', async () => {
+    const headersFor = vi.fn().mockResolvedValue({
+      data: { 'x-876-service-token': 'synthetic-service' },
+      error: null,
+    })
+    const fetch = vi.fn().mockResolvedValue(
+      Response.json({
+        data: { id: 'verchk_1', status: 'passed' },
+        error: null,
+      })
+    )
+    const http = createDaemonHttpApi({
+      baseUrl: 'http://localhost:4030',
+      organizationId: 'org_test',
+      credential: { headersFor },
+      fetch,
+    })
+    const result = await http.patch<{ id: string; status: string }>(
+      DAEMON_ENDPOINTS.verification('verchk_1'),
+      { status: 'passed', exitCode: 0 }
+    )
+    expect(result).toEqual({
+      data: { id: 'verchk_1', status: 'passed' },
+      error: null,
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0]![0]).toBe(
+      'http://localhost:4030/v1/organizations/org_test/delivery/verifications/verchk_1'
+    )
+    expect(fetch.mock.calls[0]![1]?.method).toBe('PATCH')
+    expect(fetch.mock.calls[0]![1]?.body).toBe(
+      JSON.stringify({ status: 'passed', exitCode: 0 })
+    )
   })
 })

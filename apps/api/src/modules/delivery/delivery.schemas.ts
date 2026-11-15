@@ -150,12 +150,26 @@ export const checkLevelSchema = z.enum(CHECK_LEVELS)
 
 export const CHECK_STATUSES = [
   'pending',
+  'running',
   'passed',
   'failed',
+  'could-not-run',
   'skipped',
   'waived',
 ] as const
 export const checkStatusSchema = z.enum(CHECK_STATUSES)
+
+export const verificationToolchainSchema = z.object({
+  node: z.string().trim().min(1).max(120),
+  pnpm: z.string().trim().min(1).max(120).nullable(),
+  tsc: z.string().trim().min(1).max(120).nullable().optional(),
+  vitest: z.string().trim().min(1).max(120).nullable().optional(),
+  platform: z.string().trim().min(1).max(120),
+})
+
+export const listChecksQuerySchema = z.strictObject({
+  fingerprint: z.string().trim().min(1).max(256).optional(),
+})
 
 export const CRITERION_STATUSES = [
   'pending',
@@ -577,6 +591,7 @@ export const updateDevelopmentPolicyBodySchema = z
     traceRetentionDays: z.number().int().min(1).max(3650).nullable().optional(),
     captureToolPayloads: z.literal(false).optional(),
     workItemRoles: workItemRolesSchema.optional(),
+    verificationReuse: z.enum(['allowed', 'never']).optional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one development tracking policy field is required.',
@@ -997,6 +1012,13 @@ export const createCheckBodySchema = z.strictObject({
   externalUrl: z.url().max(2000).nullable().optional(),
   verifiedAt: z.number().int().nullable().optional(),
   evidenceProvenance: evidenceProvenanceSchema.nullable().optional(),
+  fingerprint: z.string().trim().min(1).max(256).nullable().optional(),
+  machineId: z.string().trim().min(1).max(200).nullable().optional(),
+  exitCode: z.number().int().nullable().optional(),
+  startedAt: z.number().int().nullable().optional(),
+  finishedAt: z.number().int().nullable().optional(),
+  toolchain: verificationToolchainSchema.nullable().optional(),
+  outputDigest: z.string().trim().min(1).max(256).nullable().optional(),
 })
 
 export const updateCheckBodySchema = z
@@ -1011,6 +1033,13 @@ export const updateCheckBodySchema = z
     externalUrl: z.url().max(2000).nullable().optional(),
     verifiedAt: z.number().int().nullable().optional(),
     evidenceProvenance: evidenceProvenanceSchema.nullable().optional(),
+    fingerprint: z.string().trim().min(1).max(256).nullable().optional(),
+    machineId: z.string().trim().min(1).max(200).nullable().optional(),
+    exitCode: z.number().int().nullable().optional(),
+    startedAt: z.number().int().nullable().optional(),
+    finishedAt: z.number().int().nullable().optional(),
+    toolchain: verificationToolchainSchema.nullable().optional(),
+    outputDigest: z.string().trim().min(1).max(256).nullable().optional(),
     ...executionIdField,
   })
   .refine((body) => Object.keys(body).length > 0, {
@@ -1180,6 +1209,8 @@ export type JoinBriefAttemptBody = z.infer<typeof joinBriefAttemptBodySchema>
 export type CreateExecutionBody = z.infer<typeof createExecutionBodySchema>
 export type UpdateExecutionBody = z.infer<typeof updateExecutionBodySchema>
 export type SubmitReportBody = z.infer<typeof submitReportBodySchema>
+export type VerificationToolchain = z.infer<typeof verificationToolchainSchema>
+export type ListChecksQuery = z.infer<typeof listChecksQuerySchema>
 export type CreateCheckBody = z.infer<typeof createCheckBodySchema>
 export type UpdateCheckBody = z.infer<typeof updateCheckBodySchema>
 export type CreateCriterionBody = z.infer<typeof createCriterionBodySchema>

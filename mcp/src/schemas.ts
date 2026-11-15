@@ -64,6 +64,7 @@ import {
   aiModelSchema,
   aiHarnessSchema,
   resolvedAiAttributionSchema,
+  verificationToolchainSchema,
 } from '@876/projects/contracts'
 import {
   activityItemSchema,
@@ -2085,7 +2086,14 @@ const deliveryCheckKinds = z.enum([
   'manual-review',
 ])
 const deliveryCheckLevels = z.enum(['worker', 'orchestrator', 'product'])
-const deliveryCheckStatuses = z.enum(['pending', 'passed', 'failed', 'skipped'])
+const deliveryCheckStatuses = z.enum([
+  'pending',
+  'running',
+  'passed',
+  'failed',
+  'could-not-run',
+  'skipped',
+])
 const deliveryCriterionStatuses = z.enum([
   'pending',
   'passed',
@@ -2704,6 +2712,12 @@ export const developmentPolicyUpdateSchema = z
       .optional()
       .describe(
         'Map semantic roles (bug, task, feature, goal, subtask) to configured WorkItemType keys.'
+      ),
+    verificationReuse: z
+      .enum(['allowed', 'never'])
+      .optional()
+      .describe(
+        'Whether matching passed verification evidence may be reused across executions (allowed or never).'
       ),
   })
   .strict()
@@ -3914,6 +3928,46 @@ export const verificationCreateSchema = z
       .nullable()
       .optional()
       .describe('External CI URL for the check.'),
+    fingerprint: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Verification workspace and command fingerprint.'),
+    machineId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Machine identifier where the verification ran.'),
+    exitCode: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .describe('Process exit code produced by the check.'),
+    startedAt: nullableTimestampSchema.describe(
+      'Verification check start time.'
+    ),
+    finishedAt: nullableTimestampSchema.describe(
+      'Verification check finish time.'
+    ),
+    toolchain: verificationToolchainSchema
+      .nullable()
+      .optional()
+      .describe('Toolchain versions and platform recorded for the check.'),
+    outputDigest: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('Content digest of verification command output.'),
   })
   .strict()
 export const verificationUpdateSchema = z
@@ -3947,6 +4001,46 @@ export const verificationUpdateSchema = z
       .describe('New external CI URL, or null to clear it.'),
     verifiedAt: timestampSchema.describe('Manual verification time.'),
     executionId: deliveryExecutionField,
+    fingerprint: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New verification fingerprint, or null to clear it.'),
+    machineId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New machine identifier, or null to clear it.'),
+    exitCode: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .describe('New process exit code, or null to clear it.'),
+    startedAt: nullableTimestampSchema.describe(
+      'New verification start time, or null to clear it.'
+    ),
+    finishedAt: nullableTimestampSchema.describe(
+      'New verification finish time, or null to clear it.'
+    ),
+    toolchain: verificationToolchainSchema
+      .nullable()
+      .optional()
+      .describe('New toolchain metadata, or null to clear it.'),
+    outputDigest: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .nullable()
+      .optional()
+      .describe('New verification output digest, or null to clear it.'),
   })
   .strict()
 

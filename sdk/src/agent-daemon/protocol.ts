@@ -143,6 +143,19 @@ export type HeavyHolder = {
   startedAt: number
   who: string
 }
+export type HeavyVerifyResult = {
+  exitCode: number
+  durationMs: number
+  testCount: number | null
+  failureCount: number | null
+  outputDigest: string | null
+  verificationId: string | null
+  status: 'passed' | 'failed' | 'could-not-run'
+  summary: string
+  startedAt: number
+  finishedAt: number
+}
+
 export type HeavyRequest = {
   jobClass: HeavyClass
   key: string
@@ -154,15 +167,20 @@ export type HeavyRequest = {
   provenance?: 'queued' | 'guarded'
   command?: string
   who?: string
+  fingerprint?: string
+  verify?: { name: string; kind?: string; level?: string; cwd?: string }
 }
 export type HeavyStatus = {
   id: string
-  state: 'queued' | 'admitted' | 'expired' | 'failed'
+  state: 'queued' | 'admitted' | 'completed' | 'expired' | 'failed'
   reason?: string
   position?: number
   machine?: string
   holder?: HeavyHolder
   retryAfterSec?: number
+  shared?: boolean
+  verificationId?: string
+  verifyResult?: HeavyVerifyResult
 }
 export type HeavyCheckParams = {
   jobClass?: HeavyClass
@@ -228,8 +246,14 @@ export type HeavyCheckResult = {
 export type DaemonMethods = {
   'heavy.enqueue': { params: HeavyRequest; result: HeavyStatus }
   'heavy.status': { params: { id: string }; result: HeavyStatus }
-  'heavy.started': { params: { id: string; pid: number; startTime: string }; result: { accepted: boolean } }
-  'heavy.finish': { params: { id: string; expired?: boolean }; result: { released: true } }
+  'heavy.started': {
+    params: { id: string; pid: number; startTime: string; verificationId?: string }
+    result: { accepted: boolean }
+  }
+  'heavy.finish': {
+    params: { id: string; expired?: boolean; verifyResult?: HeavyVerifyResult }
+    result: { released: true }
+  }
   'heavy.check': { params: HeavyCheckParams; result: HeavyCheckResult }
   ping: {
     params: Record<string, never>

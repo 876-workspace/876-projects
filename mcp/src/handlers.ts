@@ -2721,7 +2721,7 @@ export async function handleDevelopmentPolicyGet(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `${result.data.projectId} [${result.data.trackingMode}] plan=${result.data.planPolicy}, nativeTaskSync=${result.data.nativeTaskSync}, reports=${result.data.reportPolicy}.`,
+    `${result.data.projectId} [${result.data.trackingMode}] plan=${result.data.planPolicy}, nativeTaskSync=${result.data.nativeTaskSync}, reports=${result.data.reportPolicy}, verificationReuse=${result.data.verificationReuse ?? 'allowed'}.`,
     { policy: result.data }
   )
 }
@@ -2810,7 +2810,7 @@ export async function handleDevelopmentPolicyUpdate(
   )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(
-    `${result.data.projectId} development policy updated [${result.data.trackingMode}].`,
+    `${result.data.projectId} development policy updated [${result.data.trackingMode}] (verificationReuse=${result.data.verificationReuse ?? 'allowed'}).`,
     { policy: result.data }
   )
 }

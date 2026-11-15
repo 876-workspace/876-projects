@@ -341,7 +341,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
-  out.log('       eight76 heavy --class check|test|build|deploy|migrate [--key <key>] [--max-wait 20m] [--lock <scope>] -- command…')
+  out.log('       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…')
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')

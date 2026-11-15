@@ -310,6 +310,13 @@ export type VerificationRow = {
   externalUrl: string | null
   verifiedAt: NullableDbTime
   evidenceProvenance: string | null
+  fingerprint?: string | null
+  machineId?: string | null
+  exitCode?: number | null
+  startedAt?: NullableDbTime
+  finishedAt?: NullableDbTime
+  toolchain?: unknown
+  outputDigest?: string | null
   createdAt: DbTime
   updatedAt: DbTime
 }
@@ -550,6 +557,14 @@ export type SerializedVerification = {
   externalUrl: string | null
   verifiedAt: number | null
   evidenceProvenance: string | null
+  fingerprint: string | null
+  machineId: string | null
+  exitCode: number | null
+  startedAt: number | null
+  finishedAt: number | null
+  toolchain: import('@876/projects/contracts').VerificationToolchain | null
+  outputDigest: string | null
+  fresh?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -790,9 +805,10 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
 }
 
 export function serializeVerification(
-  row: VerificationRow
+  row: VerificationRow,
+  options?: { fresh?: boolean }
 ): SerializedVerification {
-  return {
+  const base: SerializedVerification = {
     object: 'projects.verification',
     id: row.id,
     tenantId: row.tenantId,
@@ -812,9 +828,24 @@ export function serializeVerification(
     externalUrl: row.externalUrl,
     verifiedAt: nullableFromDbUnixSeconds(row.verifiedAt),
     evidenceProvenance: row.evidenceProvenance,
+    fingerprint: row.fingerprint ?? null,
+    machineId: row.machineId ?? null,
+    exitCode: row.exitCode ?? null,
+    startedAt: nullableFromDbUnixSeconds(row.startedAt),
+    finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
+    toolchain:
+      row.toolchain !== undefined && row.toolchain !== null
+        ? (row.toolchain as import('@876/projects/contracts').VerificationToolchain)
+        : null,
+    outputDigest: row.outputDigest ?? null,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
+  return typeof options === 'object' &&
+    options !== null &&
+    options.fresh !== undefined
+    ? { ...base, fresh: options.fresh }
+    : base
 }
 
 export function serializeAcceptanceCriterion(

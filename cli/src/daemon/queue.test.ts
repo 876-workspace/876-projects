@@ -2,7 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { HeavyRequest } from '@876/projects/agent-daemon'
+import type {
+  HeavyRequest,
+  HeavyVerifyResult,
+} from '@876/projects/agent-daemon'
 
 import { Costs } from './costs.js'
 import { ProcScanner, type ProcScanResult } from './proc-scan.js'
@@ -395,6 +398,337 @@ describe('HeavyQueue', () => {
     const stats = reloaded.stats(7)
     expect(stats.totals.waitMs).toBe(60_000)
     expect(stats.totals.exit75Count).toBe(1)
+    await queue.stop()
+  })
+})
+
+describe('in-flight verification sharing', () => {
+  const sampleResult = (overrides: Partial<HeavyVerifyResult> = {}): HeavyVerifyResult => ({
+    exitCode: 0,
+    durationMs: 4200,
+    testCount: 12,
+    failureCount: 0,
+    outputDigest: 'abc123',
+    verificationId: 'verif_1',
+    status: 'passed',
+    summary: '12 passed',
+    startedAt: 1000,
+    finishedAt: 5200,
+    ...overrides,
+  })
+
+  it('coalesces matching (fingerprint, command) onto the leader and shares verificationId + verifyResult', async () => {
+    const { queue, setTime } = setup()
+    const leader = await queue.enqueue(
+      request({
+        key: 'cli:test',
+        fingerprint: 'fp-1',
+        command: 'pnpm --filter ./cli test',
+        ownerPid: 101,
+        who: 'exec_leader',
+      })
+    )
+    expect(leader.state).toBe('admitted')
+    expect(leader.shared).toBeUndefined()
+
+    const waiter = await queue.enqueue(
+      request({
+        key: 'cli:test',
+        fingerprint: 'fp-1',
+        command: 'pnpm --filter ./cli test',
+        ownerPid: 202,
+        who: 'exec_waiter',
+      })
+    )
+    expect(waiter.state).toBe('queued')
+    expect(waiter.shared).toBe(true)
+    expect(waiter.holder).toMatchObject({
+      pid: 101,
+      who: 'exec_leader',
+      key: 'cli:test',
+    })
+    expect(waiter.verificationId).toBeUndefined()
+
+    const accepted = await queue.started(leader.id, 1010, '999', 'verif_1')
+    expect(accepted).toBe(true)
+
+    await queue.tick()
+    expect(queue.status(waiter.id)).toMatchObject({
+      id: waiter.id,
+      state: 'queued',
+      shared: true,
+      verificationId: 'verif_1',
+      holder: expect.objectContaining({ pid: 1010, who: 'exec_leader' }),
+    })
+
+    setTime(5200)
+    const verifyResult = sampleResult()
+    await queue.finish(leader.id, false, verifyResult)
+
+    expect(queue.status(waiter.id)).toEqual({
+      id: waiter.id,
+      state: 'completed',
+      shared: true,
+      machine: 'dev-host',
+      verificationId: 'verif_1',
+      verifyResult,
+    })
+
+    await queue.finish(waiter.id)
+    expect(queue.status(waiter.id).state).toBe('completed')
+    await queue.stop()
+  })
+
+  it('coalesces simultaneous concurrent enqueues so only one leader is admitted', async () => {
+    const { queue } = setup()
+    const [first, second] = await Promise.all([
+      queue.enqueue(
+        request({
+          key: 'cli:test',
+          fingerprint: 'fp-concurrent',
+          command: 'vitest run',
+          ownerPid: 111,
+        })
+      ),
+      queue.enqueue(
+        request({
+          key: 'cli:test',
+          fingerprint: 'fp-concurrent',
+          command: 'vitest run',
+          ownerPid: 222,
+        })
+      ),
+    ])
+
+    expect([first.state, second.state].sort()).toEqual(['admitted', 'queued'])
+    const sharedStatus = first.state === 'queued' ? first : second
+    expect(sharedStatus.shared).toBe(true)
+    await queue.stop()
+  })
+
+  it('coalesces onto a queued leader and propagates admission -> verificationId -> completion', async () => {
+    const { queue, setCapacity } = setup()
+    setCapacity({ pressure: 30 })
+
+    const leader = await queue.enqueue(
+      request({
+        key: 'cli:typecheck',
+        fingerprint: 'fp-queued',
+        command: 'tsc --noEmit',
+        ownerPid: 301,
+      })
+    )
+    expect(leader.state).toBe('queued')
+
+    const waiter = await queue.enqueue(
+      request({
+        key: 'cli:typecheck',
+        fingerprint: 'fp-queued',
+        command: 'tsc --noEmit',
+        ownerPid: 302,
+      })
+    )
+    expect(waiter.state).toBe('queued')
+    expect(waiter.shared).toBe(true)
+
+    setCapacity({ pressure: 0 })
+    await queue.tick()
+    expect(queue.status(leader.id).state).toBe('admitted')
+    expect(queue.status(waiter.id)).toMatchObject({
+      state: 'queued',
+      shared: true,
+    })
+
+    await queue.started(leader.id, 301, '12345', 'verif_queued')
+    const failResult = sampleResult({
+      verificationId: 'verif_queued',
+      exitCode: 1,
+      status: 'failed',
+      failureCount: 2,
+    })
+    await queue.finish(leader.id, false, failResult)
+
+    expect(queue.status(waiter.id)).toMatchObject({
+      state: 'completed',
+      shared: true,
+      verificationId: 'verif_queued',
+      verifyResult: failResult,
+    })
+    await queue.stop()
+  })
+
+  it('runs different fingerprints or different commands separately without coalescing', async () => {
+    const { queue, setCapacity } = setup()
+    setCapacity({ availableMb: 8192, totalMb: 16384, cores: 8, pressure: 0 })
+
+    const first = await queue.enqueue(
+      request({
+        key: 'cli:test:a',
+        fingerprint: 'fp-a',
+        command: 'vitest run a',
+        ownerPid: 10,
+      })
+    )
+    const secondDifferentFp = await queue.enqueue(
+      request({
+        key: 'cli:test:b',
+        fingerprint: 'fp-b',
+        command: 'vitest run a',
+        ownerPid: 11,
+      })
+    )
+    const thirdDifferentCmd = await queue.enqueue(
+      request({
+        key: 'cli:test:c',
+        fingerprint: 'fp-a',
+        command: 'vitest run b',
+        ownerPid: 12,
+      })
+    )
+
+    expect(first.state).toBe('admitted')
+    expect(secondDifferentFp.state).toBe('admitted')
+    expect(secondDifferentFp.shared).toBeUndefined()
+    expect(thirdDifferentCmd.state).toBe('admitted')
+    expect(thirdDifferentCmd.shared).toBeUndefined()
+    await queue.stop()
+  })
+
+  it('retains settled waiter status for TTL then expires it on tick/read', async () => {
+    const { queue, setTime } = setup({ completedTtlMs: 5000 })
+    const leader = await queue.enqueue(
+      request({ fingerprint: 'fp-ttl', command: 'pnpm test', ownerPid: 1 })
+    )
+    const waiter = await queue.enqueue(
+      request({ fingerprint: 'fp-ttl', command: 'pnpm test', ownerPid: 2 })
+    )
+
+    setTime(1000)
+    await queue.finish(leader.id, false, sampleResult({ verificationId: 'verif_ttl' }))
+    setTime(5999)
+    await queue.tick()
+    expect(queue.status(waiter.id).state).toBe('completed')
+
+    setTime(6000)
+    await queue.tick()
+    expect(queue.status(waiter.id)).toEqual({
+      id: waiter.id,
+      state: 'failed',
+      reason: 'heavy job is no longer registered',
+    })
+    await queue.stop()
+  })
+
+  it('propagates leader expiry + verifyResult and unexpected leader exit to shared waiters', async () => {
+    let leaderAlive = true
+    const { queue, setCapacity, setTime } = setup({
+      alive: async (pid) => (pid === 401 ? leaderAlive : true),
+    })
+    setCapacity({ pressure: 30 })
+
+    const leader = await queue.enqueue(
+      request({
+        fingerprint: 'fp-expire',
+        command: 'pnpm test',
+        ownerPid: 401,
+        maxWaitMs: 5000,
+      })
+    )
+    const waiter = await queue.enqueue(
+      request({
+        fingerprint: 'fp-expire',
+        command: 'pnpm test',
+        ownerPid: 402,
+        maxWaitMs: 60_000,
+      })
+    )
+
+    setTime(5000)
+    await queue.tick()
+    expect(queue.status(leader.id).state).toBe('expired')
+    expect(queue.status(waiter.id)).toMatchObject({
+      state: 'expired',
+      shared: true,
+    })
+
+    const couldNotRun = sampleResult({
+      exitCode: 75,
+      status: 'could-not-run',
+      verificationId: 'verif_75',
+      summary: 'host busy',
+    })
+    await queue.finish(leader.id, true, couldNotRun)
+    expect(queue.status(waiter.id)).toMatchObject({
+      state: 'expired',
+      shared: true,
+      verificationId: 'verif_75',
+      verifyResult: couldNotRun,
+    })
+
+    // Unexpected leader death marks active waiters failed
+    setCapacity({ pressure: 0 })
+    const leader2 = await queue.enqueue(
+      request({
+        fingerprint: 'fp-die',
+        command: 'pnpm test',
+        ownerPid: 401,
+      })
+    )
+    const waiter2 = await queue.enqueue(
+      request({
+        fingerprint: 'fp-die',
+        command: 'pnpm test',
+        ownerPid: 402,
+      })
+    )
+    expect(leader2.state).toBe('admitted')
+    leaderAlive = false
+    await queue.tick()
+    expect(queue.status(waiter2.id)).toMatchObject({
+      state: 'failed',
+      shared: true,
+      reason: expect.stringMatching(/exited/i),
+    })
+    await queue.stop()
+  })
+
+  it('allows a shared waiter to expire or finish early without cancelling the active leader', async () => {
+    const { queue, setTime } = setup()
+    const leader = await queue.enqueue(
+      request({
+        fingerprint: 'fp-waiter-timeout',
+        command: 'pnpm test',
+        ownerPid: 501,
+        maxWaitMs: 60_000,
+      })
+    )
+    const shortWaiter = await queue.enqueue(
+      request({
+        fingerprint: 'fp-waiter-timeout',
+        command: 'pnpm test',
+        ownerPid: 502,
+        maxWaitMs: 2000,
+      })
+    )
+    const earlyCancelWaiter = await queue.enqueue(
+      request({
+        fingerprint: 'fp-waiter-timeout',
+        command: 'pnpm test',
+        ownerPid: 503,
+        maxWaitMs: 60_000,
+      })
+    )
+
+    await queue.finish(earlyCancelWaiter.id)
+    expect(queue.status(leader.id).state).toBe('admitted')
+
+    setTime(2000)
+    await queue.tick()
+    expect(queue.status(shortWaiter.id)).toMatchObject({
+      state: 'expired',
+      shared: true,
+    })
+    expect(queue.status(leader.id).state).toBe('admitted')
     await queue.stop()
   })
 })

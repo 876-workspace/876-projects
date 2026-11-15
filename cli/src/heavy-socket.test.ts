@@ -1,14 +1,18 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
+import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 import { commandHeavy } from './heavy.js'
 import { runDaemon, type RunningDaemon } from './daemon/index.js'
-import type { DaemonApi } from './daemon/api.js'
+import type { DaemonApi, HeavyVerificationApi } from './daemon/api.js'
 import { ProcScanner } from './daemon/proc-scan.js'
+
+const execFileAsync = promisify(execFile)
 
 let daemon: RunningDaemon | null = null
 let home: string | undefined
@@ -175,4 +179,115 @@ describe('heavy command over the daemon socket', () => {
       'Admitted projects:typecheck',
     ])
   })
+
+  it('coalesces concurrent --verify requests with identical fingerprint over the daemon socket and runs changed fingerprints separately', async () => {
+    home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
+    const repo = join(home, 'repo')
+    await mkdir(repo, { recursive: true })
+    const gitEnv = {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    }
+    await execFileAsync('git', ['init'], { cwd: repo, env: gitEnv })
+    await writeFile(join(repo, 'app.ts'), 'export const value = 1\n', 'utf8')
+    await execFileAsync('git', ['add', '.'], { cwd: repo, env: gitEnv })
+    await execFileAsync('git', ['commit', '-m', 'init'], { cwd: repo, env: gitEnv })
+
+    const daemonEnv = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
+    vi.stubEnv('PROJECTS_DAEMON_DIR', daemonEnv.PROJECTS_DAEMON_DIR)
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_socket_verify')
+    daemon = await runDaemon({
+      homeDir: home,
+      env: daemonEnv,
+      version: 'test',
+      api: () => null,
+      heavyCapacity: async () => ({ availableMb: 4000, totalMb: 4096, pressure: 0, cores: 2 }),
+    })
+
+    const client = createDaemonClient(daemonPaths(home, daemonEnv).socket)
+    const cliEnv = { homeDir: home, pathDirs: [], platform: 'linux' as const, pathSeparator: ':' }
+    let createdCount = 0
+    const verificationApi: HeavyVerificationApi = {
+      resolveRunId: vi.fn(async () => 'run_socket_1'),
+      createVerification: vi.fn(async () => ({ id: `verif_${++createdCount}` })),
+      updateVerification: vi.fn(async () => true),
+    }
+
+    let leaderEntered!: () => void
+    const enteredPromise = new Promise<void>((resolve) => { leaderEntered = resolve })
+    let releaseLeader!: () => void
+    const heldLeader = new Promise<void>((resolve) => { releaseLeader = resolve })
+
+    const runFirst = vi.fn(async (_cmd, opts: Parameters<typeof import('./heavy.js').runHeavyCommand>[1]) => {
+      leaderEntered()
+      await heldLeader
+      opts.onOutputCapture?.({ outputDigest: 'a'.repeat(64), testCount: 6, failureCount: 1 })
+      return 1
+    })
+    const runSecond = vi.fn(async () => 0)
+    const runThird = vi.fn(async (_cmd, opts: Parameters<typeof import('./heavy.js').runHeavyCommand>[1]) => {
+      opts.onOutputCapture?.({ outputDigest: 'b'.repeat(64), testCount: 6, failureCount: 0 })
+      return 0
+    })
+
+    const firstLines: string[] = []
+    const secondLines: string[] = []
+    const cmd = ['--verify', 'cli-unit', '--', 'pnpm', 'exec', 'vitest', 'run']
+
+    const firstPromise = commandHeavy(cliEnv, { log: (line) => firstLines.push(line) }, cmd, {
+      client,
+      run: runFirst,
+      verificationApi,
+      machineId: async () => 'mach_sock',
+      cwd: repo,
+    })
+
+    await enteredPromise
+    const secondPromise = commandHeavy(cliEnv, { log: (line) => secondLines.push(line) }, cmd, {
+      client,
+      run: runSecond,
+      verificationApi,
+      machineId: async () => 'mach_sock',
+      cwd: repo,
+    })
+
+    try {
+      await vi.waitFor(
+        () => expect(secondLines[0] ?? '').toContain('Sharing in-flight verification cli-unit (verif_1)'),
+        { timeout: 4000 }
+      )
+    } finally {
+      releaseLeader()
+    }
+
+    expect(await firstPromise).toBe(1)
+    expect(await secondPromise).toBe(1)
+    expect(runFirst).toHaveBeenCalledOnce()
+    expect(runSecond).not.toHaveBeenCalled()
+    expect(verificationApi.createVerification).toHaveBeenCalledTimes(1)
+    expect(verificationApi.updateVerification).toHaveBeenCalledWith(
+      'verif_1',
+      expect.objectContaining({ status: 'failed', exitCode: 1, testCount: 6, failureCount: 1 })
+    )
+    expect(secondLines).toEqual([
+      'Sharing in-flight verification cli-unit (verif_1)',
+      'Shared verification cli-unit (verif_1): failed (exit 1)',
+    ])
+
+    // Changing one tracked file changes fingerprint, so a new request runs separately.
+    await writeFile(join(repo, 'app.ts'), 'export const value = 2\n', 'utf8')
+    const thirdCode = await commandHeavy(cliEnv, { log: vi.fn() }, cmd, {
+      client,
+      run: runThird,
+      verificationApi,
+      machineId: async () => 'mach_sock',
+      cwd: repo,
+    })
+    expect(thirdCode).toBe(0)
+    expect(runThird).toHaveBeenCalledOnce()
+    expect(verificationApi.createVerification).toHaveBeenCalledTimes(2)
+  }, 15_000)
 })

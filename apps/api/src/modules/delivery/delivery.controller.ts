@@ -128,6 +128,7 @@ import {
   humanRunFinalizationSchema,
   operatorActorBodySchema,
   updateStepBodySchema,
+  listChecksQuerySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
@@ -1345,9 +1346,10 @@ export async function finalizeExecutionReport(req: Request, res: Response) {
 
 export async function listChecks(req: Request, res: Response) {
   const params = runIssueParamsSchema.parse(req.params)
+  const query = listChecksQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await executionService.listChecks(params.organizationId, params.runId),
+    await executionService.listChecks(params.organizationId, params.runId, query),
     `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/verifications`
   )
 }
@@ -1367,9 +1369,14 @@ export async function createCheck(req: Request, res: Response) {
 
 export async function retrieveCheck(req: Request, res: Response) {
   const params = checkParamsSchema.parse(req.params)
+  const query = listChecksQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await executionService.retrieveCheck(params.organizationId, params.checkId)
+    await executionService.retrieveCheck(
+      params.organizationId,
+      params.checkId,
+      query
+    )
   )
 }
 

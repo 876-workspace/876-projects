@@ -34,6 +34,12 @@ export type DaemonHttpApi = {
     signal?: AbortSignal,
     headers?: Record<string, string>
   ): Promise<DaemonHttpResult<T>>
+  patch<T = unknown>(
+    path: string,
+    body: object,
+    signal?: AbortSignal,
+    headers?: Record<string, string>
+  ): Promise<DaemonHttpResult<T>>
 }
 
 export const DAEMON_ENDPOINTS = {
@@ -50,6 +56,10 @@ export const DAEMON_ENDPOINTS = {
   usage: (executionId: string) =>
     `/delivery/executions/${encodeURIComponent(executionId)}/usage`,
   limits: () => `/delivery/limit-snapshots`,
+  verificationsForRun: (runId: string) =>
+    `/delivery/runs/${encodeURIComponent(runId)}/verifications`,
+  verification: (checkId: string) =>
+    `/delivery/verifications/${encodeURIComponent(checkId)}`,
 }
 
 const OFFLINE = { code: 'network/offline', message: 'Projects is unreachable.' }
@@ -62,7 +72,7 @@ export function createDaemonHttpApi(options: {
 }): DaemonHttpApi {
   const root = `/v1/organizations/${encodeURIComponent(options.organizationId)}`
   async function send<T>(
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PATCH',
     path: string,
     body: object | undefined,
     signal: AbortSignal | undefined,
@@ -134,5 +144,7 @@ export function createDaemonHttpApi(options: {
     get: (path, signal) => send('GET', path, undefined, signal),
     post: (path, body, signal, headers) =>
       send('POST', path, body, signal, headers),
+    patch: (path, body, signal, headers) =>
+      send('PATCH', path, body, signal, headers),
   }
 }
