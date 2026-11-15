@@ -27,6 +27,10 @@ vi.mock('../releases.controller.js', () =>
       'rollback',
       'updateDeployment',
       'currentDeployments',
+      'unitImpact',
+      'unitImpactGoal',
+      'unitCompare',
+      'shipped',
     ].map((name) => [name, vi.fn()])
   )
 )
@@ -36,6 +40,7 @@ const {
   createReleaseUnitsRouter,
   createDeploymentsRouter,
   createOrganizationDeploymentsRouter,
+  createOrganizationReleasesRouter,
 } = await import('../releases.routes.js')
 
 type Layer = {
@@ -73,6 +78,9 @@ describe('release routes', () => {
     ['post', '/:unitId/change-entries', 'projects.edit'],
     ['get', '/:unitId/change-entries', 'projects.view'],
     ['post', '/:unitId/rollback', 'deployments.promote'],
+    ['get', '/:unitId/impact', 'projects.view'],
+    ['post', '/:unitId/impact/goal', 'releases.manage'],
+    ['get', '/:unitId/compare', 'projects.view'],
   ])('unit %s %s requires %s', (method, path, permission) => {
     expect(permissionOf(unitsRouter, method, path)).toBe(permission)
   })
@@ -92,6 +100,12 @@ describe('release routes', () => {
     ).toBe('deployments.record')
     expect(
       permissionOf(createOrganizationDeploymentsRouter(), 'get', '/current')
+    ).toBe('projects.view')
+  })
+
+  it('guards the shipped report', () => {
+    expect(
+      permissionOf(createOrganizationReleasesRouter(), 'get', '/shipped')
     ).toBe('projects.view')
   })
 

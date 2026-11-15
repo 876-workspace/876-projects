@@ -54,6 +54,7 @@ export function listCompletedRuns(
       completedAt: true,
       startedAt: true,
       createdAt: true,
+      issueId: true,
       issue: { select: { identifier: true } },
     },
     orderBy: [{ completedAt: 'desc' }, { id: 'desc' }],

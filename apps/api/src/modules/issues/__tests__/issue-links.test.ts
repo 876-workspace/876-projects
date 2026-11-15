@@ -195,6 +195,9 @@ const {
   }
 })
 
+vi.mock('../../releases/release-intelligence.repository.js', () => ({
+  listEntriesForIssues: async () => [],
+}))
 vi.mock('../../tenants/tenants.repository.js', () => tenantsRepo)
 vi.mock('../../projects/projects.repository.js', () => projectsRepo)
 vi.mock('../../labels/labels.repository.js', () => labelsRepo)

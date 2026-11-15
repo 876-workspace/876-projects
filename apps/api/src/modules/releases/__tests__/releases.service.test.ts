@@ -46,6 +46,14 @@ vi.mock('../../../db/index.js', () => ({
 vi.mock('../../tenants/index.js', () => tenantsMock)
 vi.mock('../../projects/index.js', () => projectsMock)
 vi.mock('../../preferences/index.js', () => preferencesMock)
+vi.mock('../release-readiness.js', () => ({
+  readiness: vi.fn(async () => ({ state: 'ready', items: [] })),
+  blockingLabels: () => [],
+}))
+vi.mock('../release-adoption.js', () => ({ onReleased: vi.fn(async () => ({})) }))
+vi.mock('../../delivery/index.js', () => ({
+  updateDecisionReferences: vi.fn(async () => ({ data: null, error: null })),
+}))
 
 import * as releasesService from '../releases.service.js'
 

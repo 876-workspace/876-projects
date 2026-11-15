@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   Client,
   StreamableHTTPClientTransport,
@@ -17,6 +20,15 @@ import {
 import { instructionsForProfile } from './agent-instructions.js'
 const buildServerInstructions = () => instructionsForProfile('full')
 import { buildProjectsMcpServer } from './server.js'
+
+const mcpPackageVersion = (
+  JSON.parse(
+    readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '..', 'package.json'),
+      'utf8'
+    )
+  ) as { version: string }
+).version
 
 describe('protocol era compatibility', () => {
   const { client: operatorClient } = createClient()
@@ -91,7 +103,7 @@ describe('protocol era compatibility', () => {
     )
     expect(client.getServerVersion()).toEqual({
       name: '876-projects',
-      version: '0.2.0',
+      version: mcpPackageVersion,
     })
 
     await client.close()
@@ -107,7 +119,7 @@ describe('protocol era compatibility', () => {
     expect(client.getInstructions()).toBe(buildServerInstructions())
     expect(client.getServerVersion()).toEqual({
       name: '876-projects',
-      version: '0.2.0',
+      version: mcpPackageVersion,
     })
 
     await client.close()

@@ -7,6 +7,7 @@ import { getError } from '../../http/errors.js'
 import * as tenants from '../tenants/index.js'
 import * as projects from '../projects/index.js'
 import { findEntityById, findEntityByKey } from '../software/index.js'
+import { shippedStateForIssues } from '../releases/index.js'
 import * as repository from './docs.changes.repository.js'
 
 export const CHANGES_MAX_LIMIT = 10
@@ -158,6 +159,10 @@ export async function changes(
     repository.listRunPages(tenant.id, project.id, runIds),
     repository.listRunDecisions(tenant.id, runIds),
   ])
+  const shipped = await shippedStateForIssues(
+    tenant.id,
+    page.map((run) => run.issueId)
+  )
   const entries: DocsChangeEntry[] = page.map((run) => {
     const runReports = orderReports(
       reports.filter((report) => report.execution.runId === run.id)
@@ -180,6 +185,7 @@ export async function changes(
       runId: run.id,
       runTitle: run.title,
       issueIdentifier: run.issue.identifier,
+      shipped: shipped.get(run.issueId),
       completedAt: Number(run.completedAt),
       outcome: outcome === null ? null : outcome.slice(0, OUTCOME_MAX),
       howItWorks:

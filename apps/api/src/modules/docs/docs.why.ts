@@ -18,6 +18,7 @@ import {
   retrieveDecision,
 } from '../delivery/index.js'
 import { listEntityDocs } from './docs.reads.js'
+import { shippedStateForIssues } from '../releases/index.js'
 import * as repository from './docs.why.repository.js'
 
 const MAX_DECISIONS = 20
@@ -132,6 +133,10 @@ export async function why(
       .filter((report) => hasWalkthrough(report.bodyMarkdown))
       .map((report) => report.execution.runId)
   )
+  const shipped = await shippedStateForIssues(
+    tenant.id,
+    runs.map((run) => run.issueId)
+  )
   return {
     data: docsWhySchema.parse({
       object: 'projects.docs-why',
@@ -141,6 +146,7 @@ export async function why(
         title: run.title,
         completedAt: run.completedAt === null ? null : Number(run.completedAt),
         issueIdentifier: run.issue.identifier,
+        shipped: shipped.get(run.issueId),
         hasWalkthrough: walkthroughRuns.has(run.id),
       })),
     }),

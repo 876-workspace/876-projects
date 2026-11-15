@@ -3,6 +3,7 @@ import { DOCS_DEPTHS, DOCS_UNIT_KINDS } from '../docs-templates.js'
 import { docsCollectorSnapshotSchema } from './docs-collectors.js'
 import { projectIdentityObservationSchema } from '../project-identity.js'
 import { decisionStatusSchema } from '../delivery-enums.js'
+import { shippedStateSchema } from './shipped.js'
 
 export const docsWhySchema = z.object({
   object: z.literal('projects.docs-why'),
@@ -30,6 +31,7 @@ export const docsWhySchema = z.object({
       title: z.string(),
       completedAt: z.number().int().nullable(),
       issueIdentifier: z.string().nullable(),
+      shipped: shippedStateSchema.optional(),
       hasWalkthrough: z.boolean(),
     })
   ),
@@ -40,6 +42,7 @@ export const docsChangeEntrySchema = z.object({
   runId: z.string(),
   runTitle: z.string(),
   issueIdentifier: z.string().nullable(),
+  shipped: shippedStateSchema.optional(),
   completedAt: z.number().int(),
   outcome: z.string().nullable(),
   howItWorks: z.string().nullable(),

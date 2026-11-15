@@ -583,7 +583,124 @@ export const deploymentSchema = z.object({
 })
 export type Deployment = z.infer<typeof deploymentSchema>
 
+export const releaseReadinessCheckKeySchema = z.enum([
+  'changes',
+  'issues',
+  'verification',
+  'findings',
+  'docs',
+  'standards',
+  'notes',
+  'migrations',
+  'freeze',
+])
+export const releaseReadinessSchema = z.object({
+  state: z.enum(['ready', 'advisories', 'blocked']),
+  items: z.array(
+    z.object({
+      check: releaseReadinessCheckKeySchema,
+      label: z.string(),
+      state: z.enum(['ok', 'advisory', 'blocked']),
+      detail: z.string(),
+    })
+  ),
+})
+export type ReleaseReadiness = z.infer<typeof releaseReadinessSchema>
+
+export const releaseImpactSchema = z.object({
+  unitId: z.string(),
+  unit: z.string(),
+  consumers: z.array(
+    z.object({
+      unitId: z.string(),
+      unit: z.string(),
+      packageName: z.string().nullable(),
+      projectId: z.string(),
+      projectName: z.string(),
+      depth: z.number().int(),
+      productionVersion: z.string().nullable(),
+      source: z.enum(['workspace', 'registry']).nullable(),
+    })
+  ),
+})
+export type ReleaseImpact = z.infer<typeof releaseImpactSchema>
+
+export const coordinatedGoalSchema = z.object({
+  goalId: z.string(),
+  issues: z.array(
+    z.object({
+      issueId: z.string(),
+      identifier: z.string(),
+      unit: z.string(),
+      projectId: z.string(),
+      step: z.number().int(),
+      of: z.number().int(),
+    })
+  ),
+})
+export type CoordinatedGoal = z.infer<typeof coordinatedGoalSchema>
+
+const compareEntrySchema = z.object({
+  version: z.string(),
+  category: z.string(),
+  summary: z.string(),
+  breaking: z.boolean(),
+  userVisible: z.boolean(),
+})
+export const releaseCompareSchema = z.object({
+  unit: z.string(),
+  from: z.string(),
+  to: z.string(),
+  entries: z.array(compareEntrySchema),
+  breaking: z.array(compareEntrySchema),
+  migrations: z.array(z.string()),
+  billOfMaterials: z.array(
+    z.object({
+      package: z.string(),
+      change: z.enum(['added', 'removed', 'version-changed']),
+      from: z.string().nullable(),
+      to: z.string().nullable(),
+    })
+  ),
+})
+export type ReleaseCompare = z.infer<typeof releaseCompareSchema>
+
+export const shippedReportSchema = z.object({
+  projects: z.array(
+    z.object({
+      projectId: z.string(),
+      projectName: z.string(),
+      releases: z.array(
+        z.object({
+          releaseId: z.string(),
+          unit: z.string(),
+          version: z.string(),
+          edition: z.string(),
+          shippedAt: z.number(),
+          entries: z.array(
+            z.object({
+              category: z.string(),
+              summary: z.string(),
+              breaking: z.boolean(),
+            })
+          ),
+          highlight: z.string().nullable(),
+        })
+      ),
+    })
+  ),
+})
+export type ShippedReport = z.infer<typeof shippedReportSchema>
+
+export interface ShippedReportQuery {
+  from: number
+  to: number
+  edition?: 'community' | 'cloud'
+  projectIds?: string[]
+}
+
 export const releaseDetailSchema = releaseSchema.extend({
+  readiness: releaseReadinessSchema,
   changeEntries: z.array(changeEntrySchema),
   deployments: z.array(deploymentSchema),
 })
@@ -604,6 +721,7 @@ export type ReleaseUnitList = z.infer<typeof releaseUnitListSchema>
 
 export const releaseUnitStatusSchema = z.object({
   unit: releaseUnitSchema,
+  readiness: releaseReadinessSchema.nullable(),
   pending: z.array(changeEntrySchema),
   proposedVersion: z.string().nullable(),
   consumers: z.array(releaseUnitConsumerSchema),
@@ -930,9 +1048,14 @@ export interface SetProjectLabelsInput {
   expectedRevision?: number
 }
 
+export { shippedStateSchema, type ShippedState } from './types/shipped.js'
+import { shippedStateSchema } from './types/shipped.js'
+
 export const issueSchema = z.object({
   /** Single-Issue reads: the branch name in the project's configured format. */
   branchName: z.string().optional(),
+  /** Single-Issue reads: whether the work reached staging or production. */
+  shipped: shippedStateSchema.optional(),
   externalWorkItems: z.array(externalTrackingReferenceSchema).optional(),
   object: z.literal('projects.issue'),
   id: z.string(),
@@ -2164,6 +2287,9 @@ export interface UpdateReleaseInput {
   billOfMaterials?: BillOfMaterials | null
   standardsSnapshot?: Record<string, unknown> | null
   notes?: Record<string, unknown> | null
+  /** With status `released`: the Decision that approves a risky release. */
+  decisionId?: string
+  waiverNote?: string
 }
 
 export interface ListReleasesQuery {
@@ -2217,6 +2343,8 @@ export interface RecordDeploymentInput {
   verificationId?: string | null
   startedAt?: number
   finishedAt?: number | null
+  /** Overrides a blocking deploy freeze; needs deployments.promote. */
+  overrideReason?: string
 }
 
 export interface UpdateDeploymentInput {
@@ -5148,6 +5276,7 @@ export const decisionTargetTypeSchema = z.enum([
   'decision',
   'execution',
   'report',
+  'release',
 ])
 export const decisionRelationSchema = z.enum([
   'governs',
@@ -5246,6 +5375,7 @@ export const decisionImpactSchema = z.object({
   softwareEntities: z.array(impactItem),
   codePaths: z.array(impactItem),
   pullRequests: z.array(impactItem),
+  releases: z.array(impactItem).optional(),
   conflicts: z.array(impactItem),
 })
 export type DecisionImpact = z.infer<typeof decisionImpactSchema>

@@ -7,8 +7,12 @@ import {
   currentDeploymentsSchema,
   deletedSchema,
   deploymentSchema,
+  coordinatedGoalSchema,
+  releaseCompareSchema,
   releaseDetailSchema,
+  releaseImpactSchema,
   releaseListSchema,
+  shippedReportSchema,
   releaseSchema,
   releaseStatusSchema,
   releaseUnitSchema,
@@ -16,6 +20,7 @@ import {
   releaseUnitStatusSchema,
   rollbackResultSchema,
   type ChangeEntry,
+  type CoordinatedGoal,
   type CreateChangeEntryInput,
   type CreateReleaseUnitInput,
   type CurrentDeployments,
@@ -25,7 +30,9 @@ import {
   type PrepareReleaseInput,
   type RecordDeploymentInput,
   type Release,
+  type ReleaseCompare,
   type ReleaseDetail,
+  type ReleaseImpact,
   type ReleaseList,
   type ReleaseStatus,
   type ReleaseUnit,
@@ -34,6 +41,8 @@ import {
   type RequestOptions,
   type RollbackInput,
   type RollbackResult,
+  type ShippedReport,
+  type ShippedReportQuery,
   type UpdateDeploymentInput,
   type UpdateReleaseInput,
   type UpdateReleaseUnitInput,
@@ -317,6 +326,59 @@ export function createReleaseUnitsResource(runtime: Runtime) {
         rollbackResultSchema
       )
     },
+    /** Direct and transitive consumers of the unit, with the version each runs in production. */
+    impact(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${unitPath(organizationId, projectId, unitId)}/impact`,
+          signal: options.signal,
+        },
+        releaseImpactSchema
+      )
+    },
+    /** Opens the coordinated Goal with one Issue per affected unit, producer first. */
+    createImpactGoal(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${unitPath(organizationId, projectId, unitId)}/impact/goal`,
+          body: {},
+          signal: options.signal,
+        },
+        coordinatedGoalSchema
+      )
+    },
+    /** `from` and `to` are versions or environment names. */
+    compare(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      query: { from: string; to: string } & RequestOptions
+    ) {
+      const search = new URLSearchParams({ from: query.from, to: query.to })
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${unitPath(organizationId, projectId, unitId)}/compare?${search}`,
+          signal: query.signal,
+        },
+        releaseCompareSchema
+      )
+    },
   }
 }
 
@@ -416,6 +478,28 @@ export function createDeploymentsResource(runtime: Runtime) {
           signal: query.signal,
         },
         currentDeploymentsSchema
+      )
+    },
+    /** Releases whose first succeeded production deployment falls in [from, to). */
+    shipped(
+      organizationId: string,
+      query: ShippedReportQuery & RequestOptions
+    ) {
+      const search = new URLSearchParams({
+        from: String(query.from),
+        to: String(query.to),
+      })
+      if (query.edition) search.set('edition', query.edition)
+      if (query.projectIds?.length)
+        search.set('projectIds', query.projectIds.join(','))
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/releases/shipped?${search}`,
+          signal: query.signal,
+        },
+        shippedReportSchema
       )
     },
   }

@@ -15,6 +15,7 @@ export function listChangingRuns(
       id: true,
       title: true,
       completedAt: true,
+      issueId: true,
       issue: { select: { identifier: true } },
     },
     orderBy: [{ completedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],

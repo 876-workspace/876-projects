@@ -13,7 +13,8 @@ export async function createDeployment(
   startedAt: bigint,
   finishedAt: bigint | null,
   actor: ProjectActor,
-  executionId: string | null
+  executionId: string | null,
+  freezeOverrideReason?: string
 ): Promise<DeploymentRow> {
   return prisma.$transaction(async (tx) => {
     const row = await tx.deployment.create({
@@ -56,6 +57,21 @@ export async function createDeployment(
         },
       ],
     })
+    if (freezeOverrideReason)
+      await recordReleaseEvents(tx, {
+        tenantId,
+        projectId: release.projectId,
+        releaseId: release.id,
+        actor,
+        createdAt: now,
+        events: [
+          {
+            type: 'deploy_freeze_overridden',
+            to: freezeOverrideReason,
+            metadata: { deploymentId: row.id, version: release.version },
+          },
+        ],
+      })
     return row as DeploymentRow
   })
 }

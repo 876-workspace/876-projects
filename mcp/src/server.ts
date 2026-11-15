@@ -16,7 +16,7 @@ import {
   registerDelegateTools,
   type DelegateToolsOptions,
 } from './delegate-tools.js'
-import { mcpIdentityHeaders } from './build-info.js'
+import { mcpClientVersion, mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
@@ -114,7 +114,7 @@ export function buildProjectsMcpServer(
   const server = new McpServer(
     {
       name: '876-projects',
-      version: '0.2.0',
+      version: mcpClientVersion(),
     },
     {
       instructions: filterFeatureInstructions(

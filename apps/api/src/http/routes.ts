@@ -80,6 +80,7 @@ import {
 } from '../modules/initiatives/index.js'
 import {
   createOrganizationDeploymentsRouter,
+  createOrganizationReleasesRouter,
   createDeploymentsRouter,
   createReleasesRouter,
   createReleaseUnitsRouter,
@@ -265,6 +266,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/deployments',
     createOrganizationDeploymentsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/releases',
+    createOrganizationReleasesRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/initiatives/:projectId/updates',

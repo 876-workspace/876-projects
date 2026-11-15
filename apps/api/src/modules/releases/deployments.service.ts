@@ -5,6 +5,12 @@ import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './deployments.repository.js'
+import { moveIssuesOnProduction } from './release-adoption.js'
+import {
+  activeFreeze,
+  freezeErrorParams,
+  freezeWarning,
+} from './release-freeze.js'
 import * as units from './release-units.repository.js'
 import * as releases from './releases.repository.js'
 import { visibleProjectIds } from '../initiatives/index.js'
@@ -19,12 +25,18 @@ import {
   type SerializedDeployment,
 } from './releases.serializers.js'
 
+export type RecordedDeployment = SerializedDeployment & {
+  /** Set when a `warn` freeze covers this production deployment. */
+  warning?: string
+}
+
 export async function record(
   organizationId: string,
   projectId: string,
   input: RecordDeploymentInput,
-  actor: ProjectActor
-): Promise<ServiceResult<SerializedDeployment>> {
+  actor: ProjectActor,
+  canPromote = true
+): Promise<ServiceResult<RecordedDeployment>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -53,6 +65,23 @@ export async function record(
     }
   }
 
+  let warning: string | undefined
+  let overridden = false
+  if (input.environment === 'production') {
+    const freeze = await activeFreeze(organizationId, project.id)
+    if (freeze?.mode === 'warn') warning = freezeWarning(freeze, project.name)
+    if (freeze?.mode === 'block') {
+      if (!input.overrideReason || !canPromote)
+        return {
+          data: null,
+          error: getError('projects/deploy-freeze', {
+            params: freezeErrorParams(freeze, project.name),
+          }),
+        }
+      overridden = true
+    }
+  }
+
   const now = toDbUnixSeconds(nowUnixSeconds())
   const row = await repository.createDeployment(
     tenant.id,
@@ -62,9 +91,15 @@ export async function record(
     input.startedAt !== undefined ? toDbUnixSeconds(input.startedAt) : now,
     input.finishedAt != null ? toDbUnixSeconds(input.finishedAt) : null,
     actor,
-    actor.type === 'agent' ? actor.id : null
+    actor.type === 'agent' ? actor.id : null,
+    overridden ? input.overrideReason : undefined
   )
-  return { data: serializeDeployment(row), error: null }
+  if (input.environment === 'production' && input.status === 'succeeded')
+    await moveIssuesOnProduction(organizationId, release, actor).catch(() => [])
+  return {
+    data: { ...serializeDeployment(row), ...(warning ? { warning } : {}) },
+    error: null,
+  }
 }
 
 export type CurrentVersion = {
@@ -148,6 +183,13 @@ export async function update(
     now,
     actor
   )
+  if (row.environment === 'production' && row.status === 'succeeded') {
+    const release = await releases.retrieveReleaseById(tenant.id, row.releaseId)
+    if (release)
+      await moveIssuesOnProduction(organizationId, release, actor).catch(
+        () => []
+      )
+  }
   return { data: serializeDeployment(row), error: null }
 }
 

@@ -28,6 +28,26 @@ export function formatModelSelector(selector: ModelSelector): string {
 const selectors = (list: readonly ModelSelector[]) =>
   list.length ? list.map(formatModelSelector).join(', ') : 'none'
 
+export const releaseReadinessCheckSchema = z.enum([
+  'changes',
+  'issues',
+  'verification',
+  'findings',
+  'docs',
+  'standards',
+  'notes',
+  'migrations',
+  'freeze',
+])
+export type ReleaseReadinessCheck = z.infer<typeof releaseReadinessCheckSchema>
+
+export const deployFreezeSchema = z.strictObject({
+  mode: z.enum(['off', 'warn', 'block']),
+  until: z.number().int().positive().optional(),
+  reason: z.string().trim().max(500).optional(),
+})
+export type DeployFreeze = z.infer<typeof deployFreezeSchema>
+
 export const briefSizeSchema = z.enum(['small', 'medium', 'large'])
 export type BriefSize = z.infer<typeof briefSizeSchema>
 
@@ -402,6 +422,54 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     scopes: ['organization'],
     schema: z.boolean(),
     default: false,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'releases.readinessChecks',
+    group: 'releases',
+    // TODO(guidance): label and description for releases.readinessChecks
+    label: 'TODO(guidance): blocking readiness checks label',
+    description: 'TODO(guidance): blocking readiness checks description',
+    scopes: ['organization'],
+    schema: z.array(releaseReadinessCheckSchema).max(9),
+    default: [] as z.infer<typeof releaseReadinessCheckSchema>[],
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'releases.adoptionIssues',
+    group: 'releases',
+    // TODO(guidance): label and description for releases.adoptionIssues
+    label: 'TODO(guidance): adoption Issues label',
+    description: 'TODO(guidance): adoption Issues description',
+    scopes: ['organization'],
+    schema: z.enum(['off', 'open']),
+    default: 'off',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'releases.issueStateOnProduction',
+    group: 'releases',
+    // TODO(guidance): label and description for releases.issueStateOnProduction
+    label: 'TODO(guidance): Issue state on production label',
+    description: 'TODO(guidance): Issue state on production description',
+    scopes: ['project'],
+    schema: z.string().trim().min(1).max(100).nullable(),
+    default: null,
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'releases.deployFreeze',
+    group: 'releases',
+    // TODO(guidance): label and description for releases.deployFreeze
+    label: 'TODO(guidance): deploy freeze label',
+    description: 'TODO(guidance): deploy freeze description',
+    scopes: ['organization', 'project'],
+    schema: deployFreezeSchema,
+    default: { mode: 'off' } as z.infer<typeof deployFreezeSchema>,
     enforced: true,
     agentVisible: false,
   }),

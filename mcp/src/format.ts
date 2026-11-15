@@ -143,6 +143,18 @@ export function formatIssue(issue: Issue): string {
     `Priority: ${issue.priority}`,
     `Project: ${issue.projectKey}`,
   ]
+  if (issue.shipped) {
+    // Labels from guidance/ui-copy.md (Issue and Triage pill).
+    lines.push(
+      `Release: ${
+        issue.shipped.state === 'shipped'
+          ? `Shipped in ${issue.shipped.unit} ${issue.shipped.version}`
+          : issue.shipped.state === 'staging'
+            ? 'In staging'
+            : 'Waiting for release'
+      }`
+    )
+  }
   if (issue.assigneeUserId) {
     lines.push(`Assignee: @${issue.assigneeUserId}`)
   }
@@ -1031,6 +1043,7 @@ export function formatDecisionImpact(
     ...(impact.softwareEntities ?? []),
     ...(impact.codePaths ?? []),
     ...(impact.pullRequests ?? []),
+    ...(impact.releases ?? []),
     ...(impact.conflicts ?? []),
   ]
   if (allItems.length === 0) {

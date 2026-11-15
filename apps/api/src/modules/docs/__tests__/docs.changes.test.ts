@@ -12,6 +12,9 @@ const mocks = vi.hoisted(() => ({
   pages: vi.fn(),
   decisions: vi.fn(),
 }))
+vi.mock('../../releases/index.js', () => ({
+  shippedStateForIssues: async () => new Map(),
+}))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
 vi.mock('../../software/index.js', () => ({

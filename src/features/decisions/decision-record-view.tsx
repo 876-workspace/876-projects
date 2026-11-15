@@ -34,6 +34,7 @@ const TARGET_LABEL: Record<string, string> = {
   decision: 'Decision',
   execution: 'Execution',
   report: 'Report',
+  release: 'Release',
 }
 
 const IMPACT_GROUPS = [

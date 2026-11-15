@@ -1652,6 +1652,13 @@ export async function targetExists(
           select: { id: true },
         })
       )
+    case 'release':
+      return Boolean(
+        await prisma.release.findFirst({
+          where: { id: targetId, tenantId },
+          select: { id: true },
+        })
+      )
     case 'code-path': {
       const colonIndex = targetId.indexOf(':')
       if (colonIndex <= 0) return false

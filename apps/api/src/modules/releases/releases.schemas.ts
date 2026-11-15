@@ -149,6 +149,9 @@ export const updateReleaseBodySchema = z
     billOfMaterials: releaseFields.billOfMaterials.optional(),
     standardsSnapshot: releaseFields.standardsSnapshot.optional(),
     notes: releaseFields.notes.optional(),
+    /** Only with status `released`: the Decision that approves a risky release. */
+    decisionId: idParam.optional(),
+    waiverNote: z.string().trim().min(1).max(2000).optional(),
   })
   .refine((data) => Object.keys(data).length > 1, {
     message: 'At least one field must be provided to update a release.',
@@ -215,6 +218,8 @@ export const recordDeploymentBodySchema = z.strictObject({
   verificationId: idParam.nullable().optional(),
   startedAt: z.number().int().optional(),
   finishedAt: z.number().int().nullable().optional(),
+  /** Overrides a blocking deploy freeze; needs deployments.promote. */
+  overrideReason: z.string().trim().min(1).max(500).optional(),
 })
 
 export const deploymentParamsSchema = z.strictObject({
@@ -274,3 +279,22 @@ export type CreateChangeEntryInput = z.infer<
 export type RecordDeploymentInput = z.infer<
   typeof recordDeploymentBodySchema
 > & { releaseId: string }
+
+export const shippedQuerySchema = z.strictObject({
+  from: z.coerce.number().int().min(0),
+  to: z.coerce.number().int().min(0),
+  edition: z.enum(['community', 'cloud']).optional(),
+  projectIds: z
+    .string()
+    .trim()
+    .min(1)
+    .transform((value) => value.split(',').map((id) => id.trim()).filter(Boolean))
+    .optional(),
+  format: z.enum(['json', 'csv', 'markdown']).default('json'),
+})
+export type ShippedQuery = z.infer<typeof shippedQuerySchema>
+
+export const compareQuerySchema = z.strictObject({
+  from: z.string().trim().min(1).max(100),
+  to: z.string().trim().min(1).max(100),
+})

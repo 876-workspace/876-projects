@@ -50,6 +50,9 @@ export function createReleaseUnitsRouter(): Router {
   router.post('/:unitId/change-entries', edit, controller.createChangeEntry)
   router.get('/:unitId/change-entries', read, controller.listChangeEntries)
   router.post('/:unitId/rollback', promote, controller.rollback)
+  router.get('/:unitId/impact', read, controller.unitImpact)
+  router.post('/:unitId/impact/goal', manage, controller.unitImpactGoal)
+  router.get('/:unitId/compare', read, controller.unitCompare)
 
   return router
 }
@@ -64,5 +67,11 @@ export function createDeploymentsRouter(): Router {
 export function createOrganizationDeploymentsRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get('/current', read, controller.currentDeployments)
+  return router
+}
+
+export function createOrganizationReleasesRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.get('/shipped', read, controller.shipped)
   return router
 }

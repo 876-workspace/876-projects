@@ -38,6 +38,16 @@ export async function retrieveReleaseByVersion(
   })) as ReleaseRow | null
 }
 
+/** The newest Release of a unit that is still a draft or candidate. */
+export async function retrieveOpenRelease(
+  releaseUnitId: string
+): Promise<ReleaseRow | null> {
+  return (await prisma.release.findFirst({
+    where: { releaseUnitId, status: { in: ['draft', 'candidate'] } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  })) as ReleaseRow | null
+}
+
 /** Every Release of a unit, newest first; the version rules read the whole history. */
 export async function listReleasesOfUnit(
   releaseUnitId: string

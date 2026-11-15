@@ -327,6 +327,15 @@ export const PROJECTS_ERRORS = {
       'Release {unit} {version} is {status}. Only a candidate can be published.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/release-not-ready': {
+    message: '{n} readiness checks block this release: {labels}.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/deploy-freeze': {
+    message:
+      'Production deploys are frozen for {scope} until {until}: {reason}. Wait, or ask someone with deployments.promote to override with a reason.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/release-standards-check-required': {
     message:
       'This organization requires a clean shared-rules check before publishing. Run `eight76 guidance check` in {repository} and fix what it reports.',

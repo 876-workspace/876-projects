@@ -12,6 +12,7 @@ export const RELEASE_EVENT_TYPES = [
   'unit_created',
   'unit_updated',
   'change_entry_created',
+  'deploy_freeze_overridden',
 ] as const
 
 export type ReleaseEventType = (typeof RELEASE_EVENT_TYPES)[number]

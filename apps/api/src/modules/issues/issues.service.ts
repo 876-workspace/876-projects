@@ -961,18 +961,25 @@ export async function retrieve(
     ? await repository.getBranchFormat(row.projectId)
     : DEFAULT_BRANCH_FORMAT
 
+  const shipped = (
+    await releases.shippedStateForIssues(tenant.id, [row.id])
+  ).get(row.id)
+
   return {
-    data: serializeIssue(row, {
-      branchFormat,
-      projectKey: row.project?.key,
-      labels: details?.labels,
-      commentCount: details?.commentCount ?? 0,
-      subIssueCount: details?.subIssueCount ?? 0,
-      blocked: linkSummary?.blocked ?? false,
-      relationCount: linkSummary?.relationCount ?? 0,
-      dependencyCount: linkSummary?.dependencyCount ?? 0,
-      ...structure,
-    }),
+    data: {
+      ...serializeIssue(row, {
+        branchFormat,
+        projectKey: row.project?.key,
+        labels: details?.labels,
+        commentCount: details?.commentCount ?? 0,
+        subIssueCount: details?.subIssueCount ?? 0,
+        blocked: linkSummary?.blocked ?? false,
+        relationCount: linkSummary?.relationCount ?? 0,
+        dependencyCount: linkSummary?.dependencyCount ?? 0,
+        ...structure,
+      }),
+      ...(shipped ? { shipped } : {}),
+    },
     error: null,
   }
 }

@@ -10,6 +10,9 @@ vi.mock('../deployments.service.js', () => deploymentsMock)
 vi.mock('../releases.service.js', () => serviceMock)
 vi.mock('../release-units.service.js', () => ({}))
 vi.mock('../change-entries.service.js', () => ({}))
+vi.mock('../release-impact.js', () => ({}))
+vi.mock('../release-compare.js', () => ({}))
+vi.mock('../release-shipped.js', () => ({}))
 vi.mock('../../../http/session-auth.js', () => ({
   getSessionUserId: () => 'usr_1',
 }))
@@ -64,7 +67,8 @@ describe('release controller permissions', () => {
       'org_1',
       'prj_1',
       expect.objectContaining({ releaseId: 'rel_1', environment: 'staging' }),
-      expect.anything()
+      expect.anything(),
+      false
     )
   })
 

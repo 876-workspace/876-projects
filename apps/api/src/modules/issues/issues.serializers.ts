@@ -6,6 +6,7 @@ import {
 } from '../../platform/timestamps.js'
 import type { LabelRow, SerializedLabel } from '../labels/labels.serializers.js'
 import { serializeLabel } from '../labels/labels.serializers.js'
+import type { ShippedState } from '../releases/release-shipped.js'
 import type {
   SerializedCustomFieldValue,
   SerializedGoal,
@@ -91,6 +92,8 @@ export type IssueEventRow = {
 export type SerializedIssue = {
   /** Present on single-Issue reads: the branch name in the project's configured format. */
   branchName?: string
+  /** Single-Issue reads: whether the work reached staging or production. */
+  shipped?: ShippedState
   externalWorkItems?: ExternalTrackingReference[]
   object: 'projects.issue'
   id: string

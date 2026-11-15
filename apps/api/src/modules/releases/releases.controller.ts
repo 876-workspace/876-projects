@@ -8,9 +8,18 @@ import { getSessionUserId } from '../../http/session-auth.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as changeEntries from './change-entries.service.js'
 import * as deployments from './deployments.service.js'
+import { compare } from './release-compare.js'
+import { createCoordinatedGoal, impact } from './release-impact.js'
+import {
+  shippedReport,
+  shippedToCsv,
+  shippedToMarkdown,
+} from './release-shipped.js'
 import * as unitService from './release-units.service.js'
 import {
+  compareQuerySchema,
   createChangeEntryBodySchema,
+  shippedQuerySchema,
   currentDeploymentsQuerySchema,
   deploymentParamsSchema,
   listChangeEntriesQuerySchema,
@@ -245,7 +254,8 @@ export async function recordDeployment(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       { ...body, releaseId: params.releaseId },
-      actorOf(req, res)
+      actorOf(req, res),
+      holds(req, 'deployments.promote')
     ),
     201
   )
@@ -290,4 +300,56 @@ export async function currentDeployments(req: Request, res: Response) {
     res,
     await deployments.currentForOrganization(params.organizationId, query)
   )
+}
+
+export async function unitImpact(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await impact(params.organizationId, params.projectId, params.unitId)
+  )
+}
+
+export async function unitImpactGoal(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await createCoordinatedGoal(
+      params.organizationId,
+      params.projectId,
+      params.unitId,
+      actorOf(req, res)
+    ),
+    201
+  )
+}
+
+export async function unitCompare(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  const query = compareQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await compare(
+      params.organizationId,
+      params.projectId,
+      params.unitId,
+      query.from,
+      query.to
+    )
+  )
+}
+
+export async function shipped(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = shippedQuerySchema.parse(req.query)
+  const result = await shippedReport(params.organizationId, query)
+  if (result.error) return sendProjectsResult(res, result)
+  if (query.format === 'csv')
+    return res.status(200).type('text/csv').send(shippedToCsv(result.data.projects))
+  if (query.format === 'markdown')
+    return res
+      .status(200)
+      .type('text/markdown')
+      .send(shippedToMarkdown(result.data.projects))
+  return sendProjectsResult(res, result)
 }

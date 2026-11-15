@@ -6,12 +6,21 @@ import {
   serializeDevelopmentLink,
   type DevelopmentLinkRow,
 } from '../development-links/index.js'
+import { getLogger } from '../../platform/logger.js'
+import { updateDecisionReferences } from '../delivery/index.js'
 import { resolveForProject } from '../preferences/index.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
 import * as changeEntries from './change-entries.repository.js'
 import * as deployments from './deployments.repository.js'
+import { onReleased } from './release-adoption.js'
+import * as intelligence from './release-intelligence.repository.js'
+import {
+  blockingLabels,
+  readiness,
+  type Readiness,
+} from './release-readiness.js'
 import { latestStandardsCheck } from './release-standards.js'
 import * as units from './release-units.repository.js'
 import {
@@ -38,6 +47,8 @@ import {
   type ReleaseUnitRow,
   type SerializedRelease,
 } from './releases.serializers.js'
+
+const log = getLogger('releases')
 
 export const REQUIRE_STANDARDS_CHECK_KEY = 'releases.requireStandardsCheck'
 
@@ -193,6 +204,7 @@ export async function prepare(
 }
 
 export type ReleaseDetail = SerializedRelease & {
+  readiness: Readiness
   changeEntries: ReturnType<typeof serializeChangeEntry>[]
   deployments: ReturnType<typeof serializeDeployment>[]
 }
@@ -210,13 +222,17 @@ export async function retrieve(
     releaseId
   )
   if (!row) return { data: null, error: getError('projects/release-not-found') }
-  const [entries, deploymentRows] = await Promise.all([
+  const unit = await units.retrieveUnitById(scope.data.tenant.id, row.releaseUnitId)
+  if (!unit) return { data: null, error: getError('projects/release-not-found') }
+  const [entries, deploymentRows, readinessResult] = await Promise.all([
     changeEntries.listForRelease(scope.data.tenant.id, row.id),
     deployments.listForRelease(scope.data.tenant.id, row.id),
+    readiness(organizationId, row, unit),
   ])
   return {
     data: {
       ...serializeRelease(row),
+      readiness: readinessResult,
       changeEntries: entries.map(serializeChangeEntry),
       deployments: deploymentRows.map(serializeDeployment),
     },
@@ -296,7 +312,9 @@ export async function update(
   if (input.expectedRevision !== existing.revision)
     return { data: null, error: getError('projects/release-revision-conflict') }
 
-  const { expectedRevision, ...fields } = input
+  const { expectedRevision, decisionId, waiverNote, ...fields } = input
+  if ((decisionId || waiverNote) && fields.status !== 'released')
+    return { data: null, error: getError('projects/invalid-request') }
   const changedKeys = Object.entries(fields)
     .filter(([, value]) => value !== undefined)
     .map(([key]) => key)
@@ -407,11 +425,33 @@ export async function update(
             params: { repository: unit.repositoryId ?? unit.tagPrefix },
           }),
         }
+      const current = await readiness(organizationId, existing, unit)
+      const blocked = blockingLabels(current)
+      if (blocked.length > 0)
+        return {
+          data: null,
+          error: getError('projects/release-not-ready', {
+            params: { n: String(blocked.length), labels: blocked.join(', ') },
+          }),
+        }
+      if (decisionId) {
+        const found = await intelligence.decisionExists(tenantId, decisionId)
+        if (!found)
+          return { data: null, error: getError('projects/decision-not-found') }
+      }
       data.publishedAt = now
       data.releasedAt = now
     }
     data.status = to
-    events.push({ type: 'status_changed', from, to })
+    events.push({
+      type: 'status_changed',
+      from,
+      to,
+      metadata: {
+        ...(decisionId ? { decisionId } : {}),
+        ...(waiverNote ? { waiverNote: waiverNote.slice(0, 2000) } : {}),
+      },
+    })
   }
 
   const row = await repository.updateRelease(
@@ -426,6 +466,28 @@ export async function update(
   )
   if (!row)
     return { data: null, error: getError('projects/release-revision-conflict') }
+  if (transitioning && to === 'released') {
+    if (decisionId)
+      await updateDecisionReferences(
+        organizationId,
+        decisionId,
+        {
+          add: [
+            { targetType: 'release', targetId: row.id, relation: 'governs' },
+          ],
+        },
+        {
+          userId: actor.type === 'user' ? actor.id : null,
+          executionId: actor.type === 'agent' ? actor.id : null,
+        }
+      ).catch((error: unknown) =>
+        log.warn({ error, releaseId: row.id }, 'release.decision_reference_failed')
+      )
+    // Opening or updating adoption Issues must never fail the release itself.
+    await onReleased(organizationId, row, unit, actor).catch((error: unknown) =>
+      log.warn({ error, releaseId: row.id }, 'release.adoption_failed')
+    )
+  }
   return { data: serializeRelease(row), error: null }
 }
 

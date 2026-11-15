@@ -48,6 +48,7 @@ export type ImpactItem = {
     | 'decision'
     | 'execution'
     | 'report'
+    | 'release'
   id: string
   label: string
   status: string | null
@@ -66,6 +67,7 @@ export type DecisionImpact = {
   softwareEntities: ImpactItem[]
   codePaths: ImpactItem[]
   pullRequests: ImpactItem[]
+  releases: ImpactItem[]
   conflicts: ImpactItem[]
 }
 
@@ -197,6 +199,7 @@ export async function decisionImpact(
   const softwareEntities: ImpactItem[] = []
   const codePaths: ImpactItem[] = []
   const pullRequests: ImpactItem[] = []
+  const releases: ImpactItem[] = []
   const conflicts: ImpactItem[] = []
 
   const TERMINAL_BRIEF_STATUSES = new Set(['completed', 'failed', 'superseded'])
@@ -315,6 +318,19 @@ export async function decisionImpact(
         status: null,
         relation: ref.relation as ImpactItem['relation'],
       })
+    } else if (ref.targetType === 'release') {
+      const release = await prisma.release.findFirst({
+        where: { id: ref.targetId, tenantId },
+        select: { id: true, name: true, status: true },
+      })
+      if (!release) continue
+      releases.push({
+        type: 'release',
+        id: release.id,
+        label: release.name,
+        status: release.status,
+        relation: ref.relation as ImpactItem['relation'],
+      })
     } else if (ref.targetType === 'pull-request') {
       const pr = await prisma.codePullRequest.findFirst({
         where: { id: ref.targetId, tenantId },
@@ -372,6 +388,7 @@ export async function decisionImpact(
       softwareEntities,
       codePaths,
       pullRequests,
+      releases,
       conflicts,
     },
     error: null,

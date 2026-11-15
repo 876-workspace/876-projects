@@ -7,6 +7,7 @@ import type { ProjectActor } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
 import * as changeEntries from './change-entries.repository.js'
 import * as deployments from './deployments.repository.js'
+import { readiness, type Readiness } from './release-readiness.js'
 import * as repository from './release-units.repository.js'
 import * as releases from './releases.repository.js'
 import {
@@ -271,6 +272,8 @@ export type UnitStatus = {
   /** Version `prepare` would create now; null when nothing is pending. */
   proposedVersion: string | null
   consumers: UnitConsumer[]
+  /** Readiness of the unit's open (draft or candidate) Release; null when there is none. */
+  readiness: Readiness | null
   /** Latest succeeded Deployment per environment (and edition). */
   current: Array<{
     environment: string
@@ -320,9 +323,13 @@ export async function status(
           existingVersions: history.map((release) => release.version),
           entries,
         })
+  const openRelease = await releases.retrieveOpenRelease(unit.id)
   return {
     data: {
       unit: serializeReleaseUnit(unit),
+      readiness: openRelease
+        ? await readiness(organizationId, openRelease, unit)
+        : null,
       pending: entries.map(serializeChangeEntry),
       proposedVersion,
       consumers: consumerResult.data,
