@@ -877,8 +877,8 @@ describe('agent surface budgets', () => {
           (t.description?.length ?? 0),
         0
       )
-      // Raised from 45000 for D16 organizing tools (Phase 07), then to 84000 for the decision reference tools (Phase 04e), then to 86000 for execution rules and Brief data levels.
-      expect(chars).toBeLessThanOrEqual(86000)
+      // Raised from 45000 for D16 organizing tools (Phase 07), then to 84000 for the decision reference tools (Phase 04e).
+      expect(chars).toBeLessThanOrEqual(84000)
       // The server ships the short charter followed by the bundled fallback for the profile.
       expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({

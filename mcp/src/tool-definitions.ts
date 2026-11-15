@@ -355,6 +355,8 @@ const UPDATE_ANNOTATIONS = {
   openWorldHint: false,
 } as const
 
+const RUN_STEP_LABEL = 'Step (run-local execution stage, never a Goal)'
+
 /**
  * Registers all 876 Projects tools onto the provided v2 McpServer instance.
  */
@@ -473,7 +475,7 @@ export function registerProjectTools(
     'issues_list',
     {
       description:
-        'List issues in the 876 Projects workspace. Comments often carry the requester’s specification, so retrieve an issue before implementing. Filter by project, configured workflow-state key, priority, assignee, label, or free text. Use workflow_states_list to discover valid status keys.',
+        'List workspace issues with optional filters. Comments often carry the specification, so read an issue before implementing.',
       inputSchema: issuesListSchema,
       outputSchema: issuesListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -486,7 +488,7 @@ export function registerProjectTools(
     'issue_get',
     {
       description:
-        'Retrieve a single issue by ID or identifier. Comments are included by default, oldest first up to the intake cap with a truncation warning. Returns the configured workflow state, work item type, goal, custom-field values, labels, timestamps, and activity counts.',
+        'Get one issue with comments (oldest first up to cap), configured workflow state, type, goal, custom-field values, labels, timestamps, and counts.',
       inputSchema: issueGetSchema,
       outputSchema: issueGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -622,7 +624,7 @@ export function registerProjectTools(
     'issue_create',
     {
       description:
-        'Create a schedulable Projects work item using the organization’s configured WorkItemTypes. When work has already been classified, set typeKey explicitly to the configured Bug, Task, Feature, Goal, or Subtask role. Omit it only when intentionally accepting the Project default. Optionally set workKind for Task/Subtask engineering intent; type is structural, work kind is intent, labels are context. Use work_item_types_list and workflow_states_list to resolve configured values.',
+        'Create a work item using configured WorkItemTypes. Set typeKey when classified; omit only for the project default. workKind sets Task/Subtask intent (type is structural, labels are context).',
       inputSchema: issueCreateSchema,
       outputSchema: issueCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -635,7 +637,7 @@ export function registerProjectTools(
     'issue_update',
     {
       description:
-        'Update an existing issue using configured workflow-state and work-item-type keys. Type changes also prune custom-field values that no longer apply.',
+        'Update an issue using configured state and type keys; type changes prune inapplicable custom fields.',
       inputSchema: issueUpdateSchema,
       outputSchema: issueUpdateOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -648,7 +650,7 @@ export function registerProjectTools(
     'issue_comment',
     {
       description:
-        'Add a new comment to an issue. The MCP server must be configured with a default user ID so comment ownership can be recorded and later enforced.',
+        'Add a comment to an issue (requires a configured default MCP user ID for ownership).',
       inputSchema: issueCommentSchema,
       outputSchema: issueCommentOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -776,7 +778,7 @@ export function registerProjectTools(
     'goals_list',
     {
       description:
-        'List Goals with optional project and status filters. Omit projectId to list across the organization. Goals group Issues by result; Cycles group work by time.',
+        'List Goals (group Issues by result; Cycles group by time) with optional filters.',
       inputSchema: goalsListSchema,
       outputSchema: goalsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -789,7 +791,7 @@ export function registerProjectTools(
     'goal_get',
     {
       description:
-        'Retrieve one Goal by ID with member issues and record attachments. A Goal groups Issues by result. When member issues remain, the response names the exact goal_get call and members_starting_after cursor to continue.',
+        'Get one Goal by ID with member Issues and attachments (Goals group Issues by result), plus continuation cursor when truncated.',
       inputSchema: goalGetSchema,
       outputSchema: goalGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1108,7 +1110,7 @@ export function registerProjectTools(
     'runs_create',
     {
       description:
-        'Start a Run for an issue. Give it a title that says its outcome, never "Run 1". executionPattern is required: use direct for one implementer, orchestrated for delegated workers, parallel for peer workers, continued for a real continuation, or mixed when topology combines or changes. Repeating a create with the same sourceRef returns the existing run. Requires the projects:write scope.',
+        'Start a Run for an issue with an outcome title (never "Run 1"). Set executionPattern for worker topology; repeating sourceRef is idempotent.',
       inputSchema: runsCreateSchema,
       outputSchema: runOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1133,7 +1135,7 @@ export function registerProjectTools(
     'runs_update',
     {
       description:
-        'Update a Run. Adopt a new plan revision by supplying planId, planRevisionId, and the current expectedCurrentRevisionId; the server appends adoption history atomically. Completed and canceled runs are immutable; finish a run with runs_complete instead. Requires the projects:write scope.',
+        'Update a Run or adopt a plan revision atomically (planId, planRevisionId, expectedCurrentRevisionId). Completed/canceled runs are immutable; finish via runs_complete.',
       inputSchema: runsUpdateSchema,
       outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1249,7 +1251,7 @@ export function registerProjectTools(
     'issue_plan_upsert',
     {
       description:
-        'Create or revise the Issue-owned implementation approach. Use source, content, bodyMarkdown, or revision-guarded contentPatch exclusively; dryRun validates without writing. Each write creates an immutable revision. Titles stay subject-only. Optionally pin the revision to a Run. Requires projects:write.',
+        'Create or revise an Issue Plan revision (pass source, content, bodyMarkdown, or contentPatch exclusively; dryRun validates only). Keep titles subject-only.',
       inputSchema: issuePlansUpsertSchema,
       outputSchema: issuePlanOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1303,8 +1305,7 @@ export function registerProjectTools(
   server.registerTool(
     'run_steps_create',
     {
-      description:
-        'Add an Step (run-local execution stage, never a Goal) to a Run. Requires the projects:write scope.',
+      description: `Add a ${RUN_STEP_LABEL} to a Run.`,
       inputSchema: runStepsCreateSchema,
       outputSchema: runStepOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1316,8 +1317,7 @@ export function registerProjectTools(
   server.registerTool(
     'run_steps_get',
     {
-      description:
-        'Retrieve one Step (run-local execution stage, never a Goal) with its status and position.',
+      description: `Retrieve one ${RUN_STEP_LABEL} with its status and position.`,
       inputSchema: runStepsGetSchema,
       outputSchema: runStepOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1329,8 +1329,7 @@ export function registerProjectTools(
   server.registerTool(
     'run_steps_update',
     {
-      description:
-        'Update an Step (run-local execution stage, never a Goal). Requires the projects:write scope.',
+      description: `Update a ${RUN_STEP_LABEL}.`,
       inputSchema: runStepsUpdateSchema,
       outputSchema: runStepOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -1354,7 +1353,7 @@ export function registerProjectTools(
   server.registerTool(
     'briefs_list',
     {
-      description: 'List dispatchable Briefs with scope and status for a Run.',
+      description: 'List dispatchable Briefs with scope and status.',
       inputSchema: briefsListSchema,
       outputSchema: briefsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1380,7 +1379,7 @@ export function registerProjectTools(
     'briefs_get',
     {
       description:
-        'Retrieve one Brief with its kind, scope and status. Delegates use brief_context for the complete assignment and report contract.',
+        'Get one Brief summary; workers use brief_context for the full assignment and report contract.',
       inputSchema: briefsGetSchema,
       outputSchema: briefOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1599,7 +1598,7 @@ export function registerProjectTools(
     'execution_reports_list',
     {
       description:
-        'List first-class execution reports with project, issue, run, execution, kind, role, model, harness, route, result, status, and date filters. Returns summaries without report bodies.',
+        'List execution report summaries (without bodies) using optional scope and filter fields.',
       inputSchema: executionReportsListSchema,
       outputSchema: executionReportsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1613,7 +1612,7 @@ export function registerProjectTools(
   server.registerTool(
     'execution_report_get',
     {
-      description: 'Retrieve a single first-class execution report by ID.',
+      description: 'Get one execution report with its body by ID.',
       inputSchema: executionReportGetSchema,
       outputSchema: executionReportOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1731,7 +1730,7 @@ export function registerProjectTools(
     'verification_create',
     {
       description:
-        'Record a verification check (typecheck, lint, tests, build, or review) and optional execution evidence (fingerprint, machineId, exitCode, timings, toolchain, outputDigest) for a run. Requires the projects:write scope.',
+        'Record a verification check and optional execution evidence for a Run.',
       inputSchema: verificationCreateSchema,
       outputSchema: verificationOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -1835,7 +1834,7 @@ export function registerProjectTools(
     'code_attribution_get',
     {
       description:
-        "Show which agent sessions changed a file or which files an agent session changed: harness, model, Brief, Run and commit for each change. Pass path (with repository) for a file's history, or execution for one session's changes.",
+        'Show file or session attribution (harness, model, Brief, Run, commits). Pass repository with path for a file, or execution for a session.',
       inputSchema: codeAttributionGetSchema,
       outputSchema: codeAttributionGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
