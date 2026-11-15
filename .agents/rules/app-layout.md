@@ -202,7 +202,7 @@ page component when the page exposes a status filter — that silently breaks
 pagination (`has_more`/cursors are computed against the unfiltered set) and
 does the API's job in the wrong layer. If a resource's `list()` (or
 `search()`) does not yet accept a `status` param, that is a gap to close in
-`src/server` (repository filter + router query param) and the typed SDK client
+`apps/api` (repository filter + router query param) and the typed SDK client
 method — not a reason to fake the filter in Next.js. See
 `.agents/rules/api-backend.md` and `.agents/rules/sdk-conventions.md`.
 
@@ -218,67 +218,6 @@ search query narrows within the active status, not across all statuses.
 plain, serializable `{ value, label }[]` data built in the server component —
 never pass icon components or functions across the boundary. The component
 imports its own `ChevronDown`/`CheckIcon` from `@876/ui/icons` internally.
-
-### Historical list-page example (extracted Couriers)
-
-This example records the filter/serialization pattern only. Its Couriers client
-and resource imports are not available in this workspace; select the retained
-host's actual resource and client before implementing a list page.
-
-```tsx
-import {
-  StatusFilterHeading,
-  type StatusFilterOption,
-} from '@/components/status-filter-heading'
-import { couriers } from '@/lib/clients/couriers'
-import { PACKAGE_STATUSES, isPackageStatus } from '@/lib/package-status'
-
-const PACKAGE_STATUS_OPTIONS: StatusFilterOption[] = [
-  { value: 'all', label: 'All' },
-  ...PACKAGE_STATUSES.map((status) => ({
-    value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1),
-  })),
-]
-
-type Props = {
-  searchParams: Promise<{ after?: string; before?: string; status?: string }>
-}
-
-export default async function PackagesPage({ searchParams }: Props) {
-  const { after, before, status } = await searchParams
-  const selectedStatus =
-    status === 'all' || !isPackageStatus(status) ? 'all' : status
-  const packageStatus = selectedStatus === 'all' ? undefined : selectedStatus
-
-  const result = await couriers.packages.list({
-    limit: 25,
-    starting_after: after,
-    ending_before: before,
-    status: packageStatus,
-  })
-
-  return (
-    <Page>
-      <ResourceToolbar
-        title="Packages"
-        titleFilter={
-          <StatusFilterHeading
-            label="Packages"
-            value={selectedStatus}
-            options={PACKAGE_STATUS_OPTIONS}
-          />
-        }
-        primaryLabel="Add"
-        primaryHref="/packages/new"
-        primaryVariant="info"
-        refresh
-      />
-      {/* table / empty state */}
-    </Page>
-  )
-}
-```
 
 ---
 

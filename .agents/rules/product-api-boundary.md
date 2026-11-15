@@ -66,7 +66,7 @@ They must not own financial/domain business logic, database access, or provider 
 ## Projects and external service authorization
 
 Projects validates its session and active organization before calling
-`src/server`. The API remains authoritative for tenant access,
+`apps/api`. The API remains authoritative for tenant access,
 permissions, and resource policy. MCP uses the same canonical API contracts.
 
 Core identity and Billing live in the monorepo. Consume their typed clients
@@ -75,7 +75,7 @@ a browser user access. Do not copy their business rules into Projects.
 
 ## Adding a capability
 
-1. Implement the canonical operation in `src/server`, or coordinate an
+1. Implement the canonical operation in `apps/api`, or coordinate an
    upstream change when Core/Billing owns it.
 2. Expose it in the owning typed package, usually `sdk`.
 3. Bind the existing host server client and explicit `/api/<resource>` route.

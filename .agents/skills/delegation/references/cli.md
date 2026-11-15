@@ -336,8 +336,7 @@ Run `agy models` for the live list. As of 2026-09-06 it offers:
 Muse is a genuine option for a **well-specified module port**: a bounded chunk
 of implementation with an existing reference module to copy, a written contract
 to follow, and a mechanical way to check the result. Evaluated 2026-08-07 on the
-`mobile-numbers` port (8 routes, ~2,000 lines including tests) against the brief
-at `plans/aug/07-express-modules-migration/briefs/muse/2026-08-07-mobile-numbers-module-port.md`. It finished
+`mobile-numbers` port (8 routes, ~2,000 lines including tests). It finished
 in about five minutes.
 
 **What it got right, unprompted:** the module/layer split, `AppHttpError` with
@@ -352,7 +351,7 @@ ownership check written as a filter inside the loading query
 **Muse cannot run a single command in this container.** Its bash tool is
 sandboxed through bubblewrap, and `bwrap` cannot create a namespace here
 (`kernel.unprivileged_userns_clone`), so every `pnpm --filter <pkg> typecheck`,
-`node:lint`, `node:test`, `node:boundaries`, and `prettier` invocation fails. It
+`pnpm --filter <pkg> lint`, `pnpm --filter <pkg> test`, and `prettier` invocation fails. It
 writes the whole module blind. To its credit it says so plainly in its report
 rather than claiming green checks — but **the orchestrator owns every
 verification**, without exception.
@@ -375,7 +374,7 @@ draft that has never been executed, and read them as carefully as the module.
 ### Invocation
 
 ```bash
-cd src/server && muse exec \
+cd apps/api && muse exec \
   --trust-workspace \
   --reasoning-effort high \
   "Work on the assigned issue"
