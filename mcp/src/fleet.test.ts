@@ -359,7 +359,7 @@ describe('fleet status', () => {
         '  stop candidate 77:123456 claude in /work/tree: its session exe_9 ended 25 min ago; idle for 12 min (eight76 fleet stop hz-agents 77:123456)',
         '  cleanup hourly 2027-01-15T08:00:00.000Z: 2 actions, 3 proposals; disk 81.5% used',
         'Never stopped: sshd, opencode serve.',
-        'Accounts and buckets:',
+        'Accounts: none.',
         'Suspended routes: none.',
       ].join('\n')
     )
@@ -425,6 +425,8 @@ describe('fleet status', () => {
           },
           learnedLimits: ['vitest:cli needs 6.2 GB; this machine has 5.0 GB'],
           agents: [],
+          stopCandidates: [],
+          cleanup: null,
           locks: [
             {
               object: 'operation-lock',
@@ -437,7 +439,9 @@ describe('fleet status', () => {
           ],
         },
       ],
+      protectedRules: [],
       suspendedRoutes: [],
+      accounts: [],
     }
     const text = formatFleet(withLocks, false, 1000)
     expect(text).toContain(
@@ -562,7 +566,9 @@ describe('fleet status', () => {
         { ...baseMachine, snapshot: heavySnapshot },
         idleWithHeavy,
       ],
+      protectedRules: [],
       suspendedRoutes: [],
+      accounts: [],
     }
     expect(machinesSummary(heavyFleet)).toBe(
       'Machines: hz-main 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; foxy-boxy 2.9/3.7 GB free, pressure low'
@@ -611,7 +617,7 @@ describe('fleet status', () => {
   it('formats T3 environment, linked environments, and T3 thread refs when present', () => {
     const text = formatFleet(
       {
-        object: 'fleet.status',
+        object: 'fleet',
         machines: [
           {
             object: 'machine',
@@ -638,7 +644,8 @@ describe('fleet status', () => {
               {
                 provenance: 'reported',
                 harness: 'codex',
-                account: 'work',
+                accountRef: null,
+                accountLabel: 'work',
                 model: 'gpt-5',
                 runId: 'run_1',
                 executionId: 'exe_1',
@@ -653,9 +660,13 @@ describe('fleet status', () => {
                 runRef: 'turn_1',
               },
             ],
+            stopCandidates: [],
+            cleanup: null,
           },
         ],
+        protectedRules: [],
         suspendedRoutes: [],
+        accounts: [],
       },
       false,
       1000
@@ -669,7 +680,7 @@ describe('fleet status', () => {
 
     const detailed = formatFleet(
       {
-        object: 'fleet.status',
+        object: 'fleet',
         machines: [
           {
             object: 'machine',
@@ -685,9 +696,13 @@ describe('fleet status', () => {
             t3Version: '0.12.0',
             learnedLimits: [],
             agents: [],
+            stopCandidates: [],
+            cleanup: null,
           },
         ],
+        protectedRules: [],
         suspendedRoutes: [],
+        accounts: [],
       },
       true,
       1000

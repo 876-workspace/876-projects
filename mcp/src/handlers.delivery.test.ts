@@ -1562,6 +1562,7 @@ describe('delivery handlers', () => {
       captureToolPayloads: false,
       workItemRoles: {},
       verificationReuse: 'never',
+      liveCapture: 'tool-metadata',
       createdAt: 1788400000,
       updatedAt: 1788400100,
     }
