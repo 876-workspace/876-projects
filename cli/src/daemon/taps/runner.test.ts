@@ -51,6 +51,7 @@ function makeSyntheticParser(): {
         const taps: ParsedTapEvent[] = (spec.taps ?? []).map((item) => ({
           kind: item.kind,
           at,
+          nativeSessionId: spec.nativeSessionId ?? 'native-session',
           ...(item.itemId ? { itemId: item.itemId } : {}),
           attrs: item.toolName ? { toolName: item.toolName } : {},
         }))
