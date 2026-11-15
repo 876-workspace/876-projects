@@ -253,6 +253,7 @@ describe('fleet status', () => {
       [
         'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown',
         'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
+        'Never stopped: sshd, opencode serve.',
         'Accounts:',
         '  agy2 (google, subscription, active, stale): machines=hz-main; tightest=weekly (usage unknown, reset passed); suspendedModels=none; nextAvailable=now',
         '    agy/claude (weekly): presumed-available, usage unknown, reset=2026-11-15T11:50:00.000Z (passed), provenance=inferred, confidence=medium, age=40m',
@@ -566,7 +567,7 @@ describe('fleet status', () => {
         { ...baseMachine, snapshot: heavySnapshot },
         idleWithHeavy,
       ],
-      protectedRules: [],
+      protectedRules: ['sshd', 'opencode serve'],
       suspendedRoutes: [],
       accounts: [],
     }
@@ -581,6 +582,8 @@ describe('fleet status', () => {
       '  heavy waiting #1 vitest:cli · test · worker (exe_2 / run_1) · behind tsc:apps-api · waited 15s',
       'foxy-boxy (interactive, online): 2.9/3.7 GB free, pressure low; limits unknown',
       '  heavy: idle (2.9 GB avail, PSI 0%)',
+      'Never stopped: sshd, opencode serve.',
+      'Accounts: none.',
       'Suspended routes: none.',
     ].join('\n')
     expect(formatFleet(heavyFleet, false, 1000)).toBe(expectedHeavyText)
