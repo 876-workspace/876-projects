@@ -195,6 +195,7 @@ describe('delivery handlers', () => {
     recommendedCapability: null,
     position: 0,
     size: null,
+    dataLevel: null,
     parentBriefId: null,
     parentSections: [],
     createdAt: 1788400000,
@@ -1590,6 +1591,7 @@ describe('delivery handlers', () => {
       captureToolPayloads: false,
       workItemRoles: {},
       verificationReuse: 'never',
+      executionRules: [],
       liveCapture: 'tool-metadata',
       createdAt: 1788400000,
       updatedAt: 1788400100,
@@ -1617,6 +1619,44 @@ describe('delivery handlers', () => {
       verificationReuse: 'allowed',
     })
     expect(textOf(updated)).toContain('verificationReuse=allowed')
+  })
+
+  it('development_policy_update forwards execution rules and reports their count', async () => {
+    const rules = [
+      {
+        match: { paths: ['apps/api/src/billing/**'] },
+        require: {
+          providers: { allow: ['anthropic', 'openai'] },
+          reviewer: { modelFamilies: ['claude-opus*'], independent: true as const },
+        },
+        reason: 'Billing code stays with frontier providers.',
+      },
+    ]
+    const updateSpy = vi
+      .spyOn(client.delivery.policy, 'update')
+      .mockResolvedValueOnce({
+        data: {
+          projectId: 'prj_1',
+          trackingMode: 'standard',
+          verificationReuse: 'allowed',
+          executionRules: rules,
+        } as never,
+        error: null,
+      })
+    const updated = await handleDevelopmentPolicyUpdate(client, config, {
+      project: 'CONSOLE',
+      executionRules: rules,
+    })
+    expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE', {
+      executionRules: rules,
+    })
+    expect(textOf(updated)).toContain('executionRules=1')
+
+    const rejected = await handleDevelopmentPolicyUpdate(client, config, {
+      project: 'CONSOLE',
+      executionRules: [{ require: {}, reason: '' }],
+    })
+    expect(rejected.isError).toBe(true)
   })
 
   it('acceptance_criteria_list scopes criteria to the issue', async () => {

@@ -55,7 +55,12 @@ import {
   type CreateExecutionReportInput,
   type FinalizeExecutionReportInput,
   type ListExecutionReportsQuery,
+  type AcceptExecutionInput,
 } from '../delivery-provenance-types.js'
+import {
+  executionPolicyEligibilitySchema,
+  type ExecutionPolicyEligibilityBody,
+} from '../execution-policy.js'
 import {
   acceptanceCriterionListSchema,
   acceptanceCriterionSchema,
@@ -1310,16 +1315,36 @@ export function createDeliveryResource(
     accept(
       organizationId: string,
       executionId: string,
+      options: RequestOptions & AcceptExecutionInput = {}
+    ) {
+      const { signal, ...actor } = options
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/accept`,
+          body: actor,
+          signal,
+        },
+        executionSchema
+      )
+    },
+    /** Which candidate worker routes the project's execution rules allow for this Execution's work. */
+    policyEligibility(
+      organizationId: string,
+      executionId: string,
+      body: ExecutionPolicyEligibilityBody,
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/accept`,
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/policy-eligibility`,
+          body,
           signal: options.signal,
         },
-        executionSchema
+        executionPolicyEligibilitySchema
       )
     },
     notices: {

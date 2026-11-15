@@ -48,6 +48,8 @@ export function serializeAccount(row: repository.AccountRow): Account {
     kind: row.kind as Account['kind'],
     planId: row.planId,
     planLabel: row.planLabel,
+    trainsOnInputs: row.trainsOnInputs,
+    zeroRetention: row.zeroRetention,
     status: row.status as Account['status'],
     renewsAt: nullableFromDbUnixSeconds(row.renewsAt),
     renew: row.renew,
@@ -140,6 +142,17 @@ export async function updateAccount(
 ): Promise<ServiceResult<Account>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
+  if (input.trainsOnInputs !== undefined || input.zeroRetention !== undefined) {
+    const existing = await repository.findAccountByRef(
+      tenant.data.id,
+      accountRef
+    )
+    if (!existing)
+      return { data: null, error: getError('projects/account-not-found') }
+    // Only an Account's owner states how its provider treats the inputs.
+    if (existing.ownerUserId && existing.ownerUserId !== input.actorUserId)
+      return { data: null, error: getError('projects/forbidden') }
+  }
   const row = await repository.updateAccountByRef(tenant.data.id, accountRef, {
     ...(input.ownerUserId !== undefined
       ? { ownerUserId: input.ownerUserId }
@@ -151,6 +164,12 @@ export async function updateAccount(
     ...(input.kind !== undefined ? { kind: input.kind } : {}),
     ...(input.planId !== undefined ? { planId: input.planId } : {}),
     ...(input.planLabel !== undefined ? { planLabel: input.planLabel } : {}),
+    ...(input.trainsOnInputs !== undefined
+      ? { trainsOnInputs: input.trainsOnInputs }
+      : {}),
+    ...(input.zeroRetention !== undefined
+      ? { zeroRetention: input.zeroRetention }
+      : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
     ...(input.renewsAt !== undefined
       ? { renewsAt: nullableTimestamp(input.renewsAt) }

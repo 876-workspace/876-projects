@@ -322,6 +322,8 @@ model Brief {
   recommendedCapability String?  @map("recommended_capability")
   position              Int      @default(0)
   size                  String?
+  /// `public`, `internal`, `confidential`, or `restricted`; read by execution rules.
+  dataLevel             String?  @map("data_level")
   parentBriefId         String?  @map("parent_brief_id")
   parentSections        String[] @default([]) @map("parent_sections")
   snapshot              Json?
@@ -627,6 +629,8 @@ model ExecutionRuntimeBinding {
   pid               Int?
   pidStartTime      String? @map("pid_start_time")
   account           String?
+  /// Opaque Account reference the worker ran on; read by execution rules at acceptance.
+  accountRef        String? @map("account_ref")
   machineId         String? @map("machine_id")
   heartbeatAt       BigInt? @map("heartbeat_at")
 
@@ -830,6 +834,10 @@ model Account {
   kind        String
   planId      String? @map("plan_id")
   planLabel   String? @map("plan_label")
+  /// Owner-set override of the plan default; null defers to the plan.
+  trainsOnInputs Boolean? @map("trains_on_inputs")
+  /// Owner-set override; null means retention is not confirmed.
+  zeroRetention  Boolean? @map("zero_retention")
   /// `active`, `exhausted`, `suspended`, or `disabled`.
   status      String  @default("active")
   renewsAt    BigInt? @map("renews_at")
@@ -1088,6 +1096,8 @@ model ProjectDevelopmentPolicy {
   captureToolPayloads       Boolean @default(false) @map("capture_tool_payloads")
   decisionApproval          String  @default("agent") @map("decision_approval")
   workItemRoles             Json    @default("{}") @map("work_item_roles")
+  /// Ordered execution rules: who may work on which paths and data levels.
+  executionRules            Json    @default("[]") @map("execution_rules")
   createdAt                 BigInt  @map("created_at")
   updatedAt                 BigInt  @map("updated_at")
 

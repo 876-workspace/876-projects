@@ -505,6 +505,11 @@ export function createDeliveryRouter(): Router {
     controller.submitExecutionReport
   )
   router.post(
+    '/delivery/executions/:executionId/policy-eligibility',
+    [requireInternalKey, requireModules('delivery')],
+    controller.checkExecutionPolicyEligibility
+  )
+  router.post(
     '/delivery/executions/:executionId/accept',
     [requireInternalKey, requireModules('delivery')],
     controller.acceptExecution

@@ -52,3 +52,13 @@ export async function retrieveVerificationReuse(
   })
   return row?.verificationReuse ?? null
 }
+
+export async function retrieveExecutionRules(
+  projectId: string
+): Promise<unknown> {
+  const row = await prisma.projectDevelopmentPolicy.findUnique({
+    where: { projectId },
+    select: { executionRules: true },
+  })
+  return row?.executionRules ?? []
+}

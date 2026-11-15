@@ -49,6 +49,8 @@ const DELIVERY_EVENT_LABELS: Record<DeliveryEventType, string> = {
   'delegation-token.rotated': 'Delegation token rotated',
   'delegation-token.revoked': 'Delegation token revoked',
   'execution.reconciliation-finding': 'Runtime reconciliation finding',
+  'execution-policy.allowed': 'Execution policy allowed the worker',
+  'execution-policy.refused': 'Execution policy refused the worker',
 }
 
 export function humanizeEventText(value: string): string {

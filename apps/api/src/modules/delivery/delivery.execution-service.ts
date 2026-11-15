@@ -66,6 +66,7 @@ import type {
   UpdateExecutionBody,
 } from './delivery.schemas.js'
 import * as policyRepository from './delivery.policy-repository.js'
+import { checkAcceptance } from './delivery.execution-policy-service.js'
 import { executionStatusSchema } from './delivery.schemas.js'
 import {
   canTransitionExecution,
@@ -973,6 +974,10 @@ export async function acceptExecution(
   if (run.error !== null) return run
   if (actor.acceptedByUserId && actor.acceptedByExecutionId)
     return { data: null, error: getError('projects/invalid-request') }
+  if (!existing.accepted) {
+    const policy = await checkAcceptance(organizationId, executionId, actor)
+    if (policy.error !== null) return { data: null, error: policy.error }
+  }
   const result = await repository.withExecutionAcceptanceWrite(
     tenantId,
     run.data.id,

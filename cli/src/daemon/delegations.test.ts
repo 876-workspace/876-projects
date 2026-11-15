@@ -91,7 +91,9 @@ function fakeApi(
   userId: string | null = null,
   policyRetrieve?: () => Promise<
     { data: { liveCapture: string }; error: null } | { data: null; error: { message: string } }
-  >
+  >,
+  /** Which candidate keys the execution rules refuse; everything else is allowed. */
+  refusedByRules: string[] = []
 ) {
   const store = new Map(
     executions.map((execution) => [execution.id, execution])
@@ -101,6 +103,10 @@ function fakeApi(
   const created: Record<string, unknown>[] = []
   const runtimeUpdates: { id: string; body: Record<string, unknown> }[] = []
   const preferenceQueries: { keys?: string[] }[] = []
+  const eligibilityCalls: {
+    id: string
+    candidates: { key: string; harness: string; model: string | null; accountRef: string | null }[]
+  }[] = []
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
     organizationId: 'org_test',
@@ -118,6 +124,39 @@ function fakeApi(
                   ...execution,
                 })
               : { data: null, error: { message: 'not found' } }
+          },
+          policyEligibility: async (
+            _org: string,
+            id: string,
+            body: (typeof eligibilityCalls)[number]
+          ) => {
+            eligibilityCalls.push({ id, candidates: body.candidates })
+            return ok({
+              object: 'projects.execution-policy-eligibility',
+              executionId: id,
+              results: body.candidates.map((candidate) =>
+                refusedByRules.includes(candidate.key)
+                  ? {
+                      key: candidate.key,
+                      eligible: false,
+                      reviewers: [],
+                      violations: [
+                        {
+                          ruleIndex: 0,
+                          requirement: 'provider-not-allowed',
+                          detail: 'provider deepseek is not allowed',
+                          reason: 'Restricted code stays with frontier providers.',
+                        },
+                      ],
+                    }
+                  : {
+                      key: candidate.key,
+                      eligible: true,
+                      violations: [],
+                      reviewers: [],
+                    }
+              ),
+            })
           },
         },
         runs: {
@@ -212,6 +251,7 @@ function fakeApi(
     created,
     runtimeUpdates,
     preferenceQueries,
+    eligibilityCalls,
   }
 }
 
@@ -637,6 +677,61 @@ if (args.includes('gpt-5.4')) {
     ])
     const { processes } = await client.call('status', {})
     expect(processes).toHaveLength(0)
+  })
+
+  it('asks the execution rules about every candidate and its account before launch', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const client = await startDaemon(fake)
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(fake.eligibilityCalls).toHaveLength(1)
+    expect(fake.eligibilityCalls[0]).toMatchObject({
+      id: 'exec_initial',
+      candidates: [
+        expect.objectContaining({
+          key: 'fast',
+          harness: expect.any(String),
+          accountRef: expect.any(String),
+        }),
+      ],
+    })
+  })
+
+  it('refuses a route the execution rules forbid, naming the rule, and starts no process', async () => {
+    const fake = fakeApi(
+      [{ ...initial, rawProfile: 'fast' }],
+      [],
+      'Complete the task',
+      null,
+      undefined,
+      ['fast']
+    )
+    const client = await startDaemon(fake)
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'policy-refused',
+      error: expect.stringContaining(
+        'Restricted code stays with frontier providers.'
+      ),
+    })
+    expect(fake.runtimeUpdates).toEqual([
+      {
+        id: 'exec_initial',
+        body: expect.objectContaining({
+          runtimeStatus: 'startup_failed',
+          endReason: 'permission-denied',
+        }),
+      },
+    ])
+    expect((await client.call('status', {})).processes).toHaveLength(0)
   })
 
   it('fails a launch for a signed-out account and leaves no Execution running', async () => {

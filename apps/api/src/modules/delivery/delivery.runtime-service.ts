@@ -208,6 +208,7 @@ export async function updateDelegationRuntime(
       ? { pidStartTime: input.pidStartTime }
       : {}),
     ...(input.account !== undefined ? { account: input.account } : {}),
+    ...(input.accountRef !== undefined ? { accountRef: input.accountRef } : {}),
     ...(input.model !== undefined ? { model: input.model } : {}),
     ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
     ...(input.provider !== undefined ? { provider: input.provider } : {}),

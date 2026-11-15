@@ -1209,7 +1209,7 @@ export function registerProjectTools(
     'development_policy_update',
     {
       description:
-        'Update project development policy, including verification reuse rules and semantic WorkItemType role mappings used for work intake. Requires the projects:write scope.',
+        'Update project development policy, including verification reuse rules, execution rules (which providers, data treatments, harness families and reviewers may work on which paths or data levels) and semantic WorkItemType role mappings used for work intake. Requires the projects:write scope.',
       inputSchema: developmentPolicyAgentUpdateSchema,
       outputSchema: developmentPolicyOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

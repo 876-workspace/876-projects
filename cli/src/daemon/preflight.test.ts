@@ -46,6 +46,7 @@ describe('runPreflight', () => {
       'mcp-unavailable': 'projects/mcp-unavailable',
       'profile-not-found': 'projects/profile-not-found',
       'no-healthy-route': 'projects/no-healthy-route',
+      'policy-refused': 'projects/execution-policy-refused',
     }
     expect(PREFLIGHT_ERROR_CODES).toEqual(expectedMappings)
   })

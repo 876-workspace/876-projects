@@ -140,6 +140,8 @@ export type UpdateAccountParams = {
   kind?: string
   planId?: string | null
   planLabel?: string | null
+  trainsOnInputs?: boolean | null
+  zeroRetention?: boolean | null
   status?: string
   renewsAt?: bigint | null
   renew?: string | null
@@ -171,6 +173,12 @@ export async function updateAccountByRef(
       ...(params.planId !== undefined ? { planId: params.planId } : {}),
       ...(params.planLabel !== undefined
         ? { planLabel: params.planLabel }
+        : {}),
+      ...(params.trainsOnInputs !== undefined
+        ? { trainsOnInputs: params.trainsOnInputs }
+        : {}),
+      ...(params.zeroRetention !== undefined
+        ? { zeroRetention: params.zeroRetention }
         : {}),
       ...(params.status !== undefined ? { status: params.status } : {}),
       ...(params.renewsAt !== undefined ? { renewsAt: params.renewsAt } : {}),

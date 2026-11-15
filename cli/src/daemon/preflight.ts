@@ -13,6 +13,11 @@ import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { accountInstance } from './observer.js'
 import type { LaunchProfileEntry } from './profiles.js'
+import {
+  runEligibilityStep,
+  type EligibilityCandidate,
+  type EligibilityCheck,
+} from './eligibility.js'
 import { redactSecrets } from './redact.js'
 import {
   runUsageStep,
@@ -210,6 +215,7 @@ export type PreflightCode =
   | 'access-unsupported'
   | 'profile-not-found'
   | 'no-healthy-route'
+  | 'policy-refused'
 
 export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'harness-unavailable': 'projects/harness-unavailable',
@@ -223,6 +229,7 @@ export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'access-unsupported': 'projects/access-unsupported',
   'profile-not-found': 'projects/profile-not-found',
   'no-healthy-route': 'projects/no-healthy-route',
+  'policy-refused': 'projects/execution-policy-refused',
 }
 
 export interface PreflightResult {
@@ -426,6 +433,15 @@ export interface RunPreflightOptions {
   cwd?: string
   env?: HostEnvironment
   /**
+   * The eligibility step, which runs before the usage step: the candidates the
+   * project's execution rules are asked about. Candidates a rule refuses never
+   * reach the usage step; a refusal names the rule, never a quota.
+   */
+  eligibility?: {
+    candidates: EligibilityCandidate[]
+    check: EligibilityCheck
+  }
+  /**
    * The usage step: candidates in order of preference (an explicit target has
    * one), every profile on the machine for naming the accounts free now, and
    * the readers the step may use. Without it no quota check is made.
@@ -516,11 +532,34 @@ export async function runPreflight(
     if (failure) return failure
   }
 
-  // 2. Usage: is there quota for this account and bucket now?
+  // 2. Eligibility: may this route work on this Brief at all?
+  let usageCandidates = options.usage?.candidates
+  if (options.eligibility) {
+    const eligibility = await runEligibilityStep(
+      options.eligibility.candidates,
+      options.eligibility.check
+    )
+    if (!eligibility.ok)
+      return {
+        ok: false,
+        code: 'policy-refused',
+        message: eligibility.message,
+        details: eligibility.details,
+      }
+    const allowed = new Set(eligibility.eligible.map((entry) => entry.name))
+    usageCandidates = usageCandidates?.filter((entry) => allowed.has(entry.name))
+    if (!allowed.has(profileName)) {
+      const next = usageCandidates?.[0] ?? eligibility.eligible[0]!
+      profile = next.profile
+      profileName = next.name
+    }
+  }
+
+  // 3. Usage: is there quota for this account and bucket now?
   let chose: string | undefined
   if (options.usage) {
     const usage = await runUsageStep(
-      { candidates: options.usage.candidates, profiles: options.usage.profiles },
+      { candidates: usageCandidates ?? [], profiles: options.usage.profiles },
       options.usage.deps
     )
     if (!usage.ok)
@@ -557,7 +596,7 @@ export async function runPreflight(
     if (failure) return failure
   }
 
-  // 3. Access mode check
+  // 4. Access mode check
   const accessMode = profile.access ?? 'standard'
   if (accessMode === 'trusted') {
     if (profile.harness !== 'codex' && profile.harness !== 'claude') {
@@ -576,7 +615,7 @@ export async function runPreflight(
     }
   }
 
-  // 4. Harness availability check
+  // 5. Harness availability check
   const probeVersion = probes.probeVersion ?? probeHarnessVersion
   const harnessVersion = await probeVersion(profile.harness as HarnessId, host)
   if (harnessVersion === null) {
@@ -589,7 +628,7 @@ export async function runPreflight(
     }
   }
 
-  // 5. Auth check
+  // 6. Auth check
   const signedOutMessage = () =>
     `auth: ${profile.account ?? accountInstance(profile.harness, profile.env ?? {}, host.homeDir) ?? profileName} on ${options.machineLabel ?? hostname()} is signed out`
   if (profile.authCheck && profile.authCheck.length > 0) {
@@ -674,7 +713,7 @@ export async function runPreflight(
     }
   }
 
-  // 6. Model validation check
+  // 7. Model validation check
   const availableModels = await resolveHarnessModels(
     profile.harness as HarnessId,
     profile.account,
@@ -701,7 +740,7 @@ export async function runPreflight(
     }
   }
 
-  // 7. MCP server availability check
+  // 8. MCP server availability check
   if (
     !options.skipMcp &&
     HARNESS_LAUNCH_PROFILES[profile.harness as HarnessId]?.mcp

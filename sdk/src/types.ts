@@ -30,6 +30,11 @@ import {
   type BriefKind,
 } from './brief-kind.js'
 import { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
+import {
+  dataLevelSchema,
+  executionRulesSchema,
+  type DataLevel,
+} from './execution-policy.js'
 export { briefSizeSchema, type BriefSize } from './preferences/catalog.js'
 import { resolvedPreferenceSchema } from './types/preferences.js'
 export type { ResolvedPreference } from './types/preferences.js'
@@ -4668,6 +4673,7 @@ export const briefSchema = z.object({
   recommendedCapability: z.string().nullable(),
   position: z.number(),
   size: briefSizeSchema.nullable().default(null),
+  dataLevel: dataLevelSchema.nullable().default(null),
   parentBriefId: z.string().nullable().default(null),
   parentSections: z.array(z.string()).default([]),
   createdAt: z.number(),
@@ -4697,6 +4703,7 @@ export type CreateBriefInput = {
   recommendedCapability?: string | null
   position?: number
   size?: BriefSize | null
+  dataLevel?: DataLevel | null
   parentBriefId?: string | null
   parentSections?: string[]
   executionId?: string | null
@@ -4713,6 +4720,7 @@ export type UpdateBriefInput = {
   recommendedCapability?: string | null
   position?: number
   size?: BriefSize | null
+  dataLevel?: DataLevel | null
   parentBriefId?: string | null
   parentSections?: string[]
   executionId?: string | null
@@ -5391,6 +5399,7 @@ export const developmentTrackingPolicySchema = z.object({
   captureToolPayloads: z.boolean(),
   workItemRoles: workItemRolesSchema.default({}),
   verificationReuse: verificationReuseSchema.default('allowed'),
+  executionRules: executionRulesSchema.default([]),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -5421,6 +5430,7 @@ type MutableDevelopmentTrackingPolicyFields = Pick<
   | 'traceRetentionDays'
   | 'workItemRoles'
   | 'verificationReuse'
+  | 'executionRules'
 >
 
 export type UpdateDevelopmentTrackingPolicyInput = Partial<

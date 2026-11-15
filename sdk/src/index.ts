@@ -1,6 +1,7 @@
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
 export * from './accounts.js'
+export * from './execution-policy.js'
 export * from './route-health.js'
 export * from './machines.js'
 export * from './usage-ledger.js'

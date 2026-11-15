@@ -790,4 +790,83 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     })
     expect(missingAccountInst.error?.code).toBe('projects/account-not-found')
   })
+
+  describe('data treatment flags', () => {
+    it('lets the owner override the plan default and clear it again', async () => {
+      await upsertAccount('org_1', {
+        accountRef: 'ref_treated',
+        providerKey: 'anthropic',
+        label: 'Contributor mode',
+        kind: 'subscription',
+        ownerUserId: 'user_owner',
+      })
+      const opted = await updateAccount('org_1', 'ref_treated', {
+        trainsOnInputs: false,
+        zeroRetention: true,
+        actorUserId: 'user_owner',
+      })
+      expect(opted.error).toBeNull()
+      expect(opted.data).toMatchObject({
+        trainsOnInputs: false,
+        zeroRetention: true,
+      })
+      const cleared = await updateAccount('org_1', 'ref_treated', {
+        trainsOnInputs: null,
+        actorUserId: 'user_owner',
+      })
+      expect(cleared.data).toMatchObject({
+        trainsOnInputs: null,
+        zeroRetention: true,
+      })
+    })
+
+    it('refuses anyone but the owner of an owned account', async () => {
+      await upsertAccount('org_1', {
+        accountRef: 'ref_owned',
+        providerKey: 'anthropic',
+        label: 'Owned',
+        kind: 'subscription',
+        ownerUserId: 'user_owner',
+      })
+      const other = await updateAccount('org_1', 'ref_owned', {
+        trainsOnInputs: false,
+        actorUserId: 'user_other',
+      })
+      expect(other.error?.code).toBe('projects/forbidden')
+      const anonymous = await updateAccount('org_1', 'ref_owned', {
+        zeroRetention: true,
+      })
+      expect(anonymous.error?.code).toBe('projects/forbidden')
+      const unrelated = await updateAccount('org_1', 'ref_owned', {
+        notes: 'Anyone with operator access can edit other fields.',
+      })
+      expect(unrelated.error).toBeNull()
+    })
+
+    it('lets an operator state treatment for an account nobody owns', async () => {
+      await upsertAccount('org_1', {
+        accountRef: 'ref_unowned',
+        providerKey: 'openai',
+        label: 'Discovered',
+        kind: 'install',
+      })
+      const result = await updateAccount('org_1', 'ref_unowned', {
+        trainsOnInputs: true,
+      })
+      expect(result.data?.trainsOnInputs).toBe(true)
+    })
+
+    it('does not let a daemon upsert overwrite the owner flags', async () => {
+      const account = {
+        accountRef: 'ref_treated',
+        providerKey: 'anthropic',
+        label: 'Contributor mode',
+        kind: 'subscription' as const,
+      }
+      await upsertAccount('org_1', account)
+      await updateAccount('org_1', 'ref_treated', { zeroRetention: true })
+      const upserted = await upsertAccount('org_1', account)
+      expect(upserted.data?.zeroRetention).toBe(true)
+    })
+  })
 })
