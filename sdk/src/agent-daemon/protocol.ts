@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
+import type { CleanupReport } from '../machines.js'
 import type { ExecutionNotice } from '../notices.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
 
@@ -204,6 +205,16 @@ export type DaemonMethods = {
     result: { seen: string[]; count: number }
   }
   shutdown: { params: Record<string, never>; result: { stopping: true } }
+  /** Runs a cleanup pass now: daemon-owned removals plus proposals. */
+  'fleet.cleanup': {
+    params: { runId?: string | null }
+    result: CleanupReport
+  }
+  /** Rechecks the safe-to-stop rule for one process and stops it if allowed. */
+  'fleet.stop': {
+    params: { pid: number; startTime: string; requestedBy?: string }
+    result: CleanupReport
+  }
 }
 export type DaemonMethod = keyof DaemonMethods
 

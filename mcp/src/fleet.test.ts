@@ -23,6 +23,8 @@ const machine = (
   lastHeartbeatAt: 1000,
   learnedLimits: [],
   agents: [],
+  stopCandidates: [],
+  cleanup: null,
   snapshot: {
     sampledAt: 1000,
     cpuUtilization: 0.1,
@@ -46,10 +48,11 @@ const fixture: FleetStatus = {
     machine('main', 'hz-main', 2.1, 7.6),
     machine('agents', 'hz-agents', 2.9, 3.7, true),
   ],
+  protectedRules: ['sshd', 'opencode serve'],
   suspendedRoutes: [],
 }
 const expected =
-  'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nhz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown\nSuspended routes: none.'
+  'hz-main (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nhz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nSuspended routes: none.'
 
 describe('fleet status', () => {
   it('formats a two-machine fixture compactly and supplies the shared summary', () => {
@@ -102,6 +105,44 @@ describe('fleet status', () => {
         'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
         '  claude · ~/.claude-account2 · claude-sonnet-5-5 · run run_1 · running · managed · 2h · pid 4242',
         '  opencode · unknown account · unknown model · no run · unlinked · observed · age unknown · protected · pid 99',
+        'Never stopped: sshd, opencode serve.',
+        'Suspended routes: none.',
+      ].join('\n')
+    )
+  })
+  it('lists stop candidates with their reason and the last cleanup pass', () => {
+    const withCandidates: FleetStatus = {
+      ...fixture,
+      machines: [
+        {
+          ...fixture.machines[1]!,
+          stopCandidates: [
+            {
+              pid: 77,
+              startTime: '123456',
+              harness: 'claude',
+              cwd: '/work/tree',
+              executionId: 'exe_9',
+              reason: 'its session exe_9 ended 25 min ago; idle for 12 min',
+            },
+          ],
+          cleanup: {
+            trigger: 'hourly',
+            finishedAt: 1_800_000_000,
+            actions: 2,
+            proposals: 3,
+            diskUsedPercent: 81.5,
+            diskAlert: false,
+          },
+        },
+      ],
+    }
+    expect(formatFleet(withCandidates, false, 1000)).toBe(
+      [
+        'hz-agents (agents, online): 2.9/3.7 GB free, draining; limits unknown',
+        '  stop candidate 77:123456 claude in /work/tree: its session exe_9 ended 25 min ago; idle for 12 min (eight76 fleet stop hz-agents 77:123456)',
+        '  cleanup hourly 2027-01-15T08:00:00.000Z: 2 actions, 3 proposals; disk 81.5% used',
+        'Never stopped: sshd, opencode serve.',
         'Suspended routes: none.',
       ].join('\n')
     )

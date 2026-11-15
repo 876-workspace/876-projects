@@ -1,6 +1,8 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
+import type { MachineCommand } from '@876/projects'
+
 import type { DaemonApi, DaemonCommand } from './api.js'
 
 export const COMMAND_POLL_MS = 30_000
@@ -89,5 +91,49 @@ export function resumeLauncher(
     child.on('error', () => undefined)
     child.unref()
     return true
+  }
+}
+
+/** What the daemon does for a server-requested cleanup or stop. */
+export type MachineCommandRunner = {
+  cleanup(runId: string | null, commandId: string): Promise<unknown>
+  stop(
+    pid: number,
+    startTime: string,
+    requestedBy: string,
+    commandId: string
+  ): Promise<unknown>
+}
+
+/**
+ * Runs the cleanup and stop commands the heartbeat delivered, once each. The
+ * cleanup report each one produces completes the command on the server, and
+ * names the requester for a stop.
+ */
+export function machineCommandHandler(
+  runner: MachineCommandRunner,
+  log: (message: string) => void
+) {
+  const handled = new Set<string>()
+  return async (commands: readonly MachineCommand[]) => {
+    for (const command of commands) {
+      if (handled.has(command.id)) continue
+      handled.add(command.id)
+      try {
+        if (command.kind === 'cleanup')
+          await runner.cleanup(command.runId, command.id)
+        else if (command.pid !== null && command.startTime !== null)
+          await runner.stop(
+            command.pid,
+            command.startTime,
+            command.requestedBy,
+            command.id
+          )
+      } catch (error) {
+        log(
+          `machine command ${command.id}: ${error instanceof Error ? error.message : String(error)}`
+        )
+      }
+    }
   }
 }

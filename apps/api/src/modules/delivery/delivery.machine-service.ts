@@ -1,16 +1,23 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import {
+  cleanupReportSchema,
   machineFactsSchema,
   machineInventoriesSchema,
   machineSnapshotSchema,
   observedProcessSchema,
+  PROTECTED_PROCESS_RULES,
+  stopCandidateSchema,
+  type CleanupReport,
   type EnrollMachine,
   type FleetAgent,
   type FleetStatus,
   type Machine,
+  type MachineCommand,
+  type MachineCommandRequest,
   type MachineEnrollment,
   type MachineHeartbeat,
 } from '@876/projects/contracts'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
@@ -91,6 +98,7 @@ export function serializeMachine(
   agents: FleetAgent[] = []
 ): Machine {
   const snapshot = machineSnapshotSchema.safeParse(row.snapshot)
+  const report = cleanupReportSchema.safeParse(row.cleanupReport).data ?? null
   return {
     object: 'machine',
     id: row.id,
@@ -104,8 +112,20 @@ export function serializeMachine(
     snapshot: snapshot.success ? snapshot.data : null,
     learnedLimits: [],
     agents,
+    stopCandidates:
+      z.array(stopCandidateSchema).safeParse(row.stopCandidates ?? []).data ??
+      [],
+    cleanup: report && {
+      trigger: report.trigger,
+      finishedAt: report.finishedAt,
+      actions: report.actions.length,
+      proposals: report.proposals.length,
+      diskUsedPercent: report.disk?.usedPercent ?? null,
+      diskAlert: report.disk?.alert ?? false,
+    },
     ...(detail
       ? {
+          cleanupReport: report,
           facts: machineFactsSchema.safeParse(row.facts).data ?? null,
           inventories:
             machineInventoriesSchema.safeParse(row.inventories).data ?? null,
@@ -153,6 +173,7 @@ export async function machineHeartbeat(
   ServiceResult<{
     draining: boolean
     repositories: { id: string; url: string | null }[]
+    commands: MachineCommand[]
   }>
 > {
   const tenant = await resolveEnabledTenant(organizationId)
@@ -193,10 +214,16 @@ export async function machineHeartbeat(
   )
   if (!row) return { data: null, error: getError('projects/invalid-request') }
   const repositories = await deliveryRepository.listRepositories(tenant.data.id)
+  const commands = await repository.takePendingCommands(
+    tenant.data.id,
+    machineId,
+    BigInt(now)
+  )
   return {
     data: {
       draining: row.draining,
       repositories: repositories.map(({ id, url }) => ({ id, url })),
+      commands: commands.map(serializeCommand),
     },
     error: null,
   }
@@ -246,6 +273,7 @@ export async function fleetStatus(
   return {
     data: {
       object: 'fleet',
+      protectedRules: [...PROTECTED_PROCESS_RULES],
       machines: selected.map((row) =>
         serializeMachine(
           row,
@@ -293,4 +321,104 @@ export async function revokeMachine(
     BigInt(nowUnixSeconds())
   )
   return { data: { revoked: result.count > 0 }, error: null }
+}
+
+type CommandRow = Awaited<ReturnType<typeof repository.createMachineCommand>>
+function serializeCommand(row: CommandRow): MachineCommand {
+  return {
+    id: row.id,
+    kind: row.kind === 'stop' ? 'stop' : 'cleanup',
+    runId: row.runId,
+    pid: row.pid,
+    startTime: row.startTime,
+    requestedBy: row.requestedBy,
+    requestedAt: Number(row.requestedAt),
+  }
+}
+
+/**
+ * Queues a cleanup or stop for one machine (by ID or unique label). The daemon
+ * receives it with its next heartbeat and rechecks the safe-to-stop rule
+ * itself; the requester is recorded on the command.
+ */
+export async function requestMachineCommand(
+  organizationId: string,
+  machine: string,
+  request: MachineCommandRequest,
+  requestedBy: string
+): Promise<ServiceResult<MachineCommand>> {
+  const fleet = await fleetStatus(organizationId, machine)
+  if (fleet.error) return fleet
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const row = await repository.createMachineCommand({
+    id: randomUUID(),
+    tenantId: tenant.data.id,
+    machineId: fleet.data.machines[0]!.id,
+    kind: request.kind,
+    runId: request.kind === 'cleanup' ? (request.runId ?? null) : null,
+    pid: request.kind === 'stop' ? request.pid : null,
+    startTime: request.kind === 'stop' ? request.startTime : null,
+    requestedBy,
+    requestedAt: BigInt(nowUnixSeconds()),
+  })
+  return { data: serializeCommand(row), error: null }
+}
+
+/** Queues a cleanup pass for the Run on every machine that hosted its Executions. */
+export async function requestRunCleanup(
+  organizationId: string,
+  runId: string,
+  requestedBy: string
+): Promise<ServiceResult<{ data: MachineCommand[] }>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  if (!(await deliveryRepository.retrieveRun(tenant.data.id, runId)))
+    return { data: null, error: getError('projects/run-not-found') }
+  const machineIds = await repository.listRunMachineIds(tenant.data.id, runId)
+  const now = BigInt(nowUnixSeconds())
+  const rows = []
+  for (const machineId of machineIds)
+    rows.push(
+      await repository.createMachineCommand({
+        id: randomUUID(),
+        tenantId: tenant.data.id,
+        machineId,
+        kind: 'cleanup',
+        runId,
+        pid: null,
+        startTime: null,
+        requestedBy,
+        requestedAt: now,
+      })
+    )
+  return { data: { data: rows.map(serializeCommand) }, error: null }
+}
+
+/** Stores a machine's cleanup report (machine credential) and completes its command. */
+export async function recordCleanupReport(
+  organizationId: string,
+  machineId: string,
+  token: string | null,
+  report: CleanupReport
+): Promise<ServiceResult<{ recorded: boolean }>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  if (
+    !token ||
+    !(await repository.findMachineCredential(
+      tenant.data.id,
+      machineId,
+      hash(token)
+    ))
+  )
+    return { data: null, error: getError('projects/forbidden') }
+  const recorded = await repository.recordCleanupReport(
+    tenant.data.id,
+    machineId,
+    report as unknown as Prisma.InputJsonObject,
+    report.commandId,
+    BigInt(nowUnixSeconds())
+  )
+  return { data: { recorded }, error: null }
 }

@@ -114,6 +114,116 @@ export const observedProcessSchema = z
   })
   .strict()
 
+/**
+ * Why a process must never be stopped by the daemon or a stop request. Each
+ * entry is a rule of the safe-to-stop check.
+ */
+export const PROTECTED_PROCESS_RULES = [
+  'init process',
+  'T3 server',
+  'cloudflared',
+  'VS Code or code-server',
+  'VS Code agent host',
+  'VS Code terminal',
+  'sshd',
+  'systemd',
+  '876 daemon',
+  'Codex app-server',
+  'opencode serve',
+  'attached terminal session',
+] as const
+
+export const STOP_DECISIONS = [
+  'protected',
+  'keep',
+  'candidate',
+  'reap',
+] as const
+export type StopDecision = (typeof STOP_DECISIONS)[number]
+
+/** An observed process the owner or an orchestrator may confirm stopping. */
+export const stopCandidateSchema = z
+  .object({
+    pid: z.number().int().positive(),
+    startTime: z.string().min(1).max(40),
+    harness: z.string().max(40).nullable(),
+    cwd: z.string().max(2000).nullable(),
+    executionId: z.string().max(200).nullable(),
+    reason: z.string().min(1).max(500),
+  })
+  .strict()
+
+export const CLEANUP_ITEM_KINDS = [
+  'process',
+  'worktree',
+  'branch',
+  'log',
+  'dev-server',
+  'port',
+  'node_modules',
+  'pnpm-store',
+  'disk',
+] as const
+const cleanupItemSchema = z
+  .object({
+    kind: z.enum(CLEANUP_ITEM_KINDS),
+    target: z.string().min(1).max(2000),
+    reason: z.string().min(1).max(1000),
+  })
+  .strict()
+export type CleanupItem = z.infer<typeof cleanupItemSchema>
+
+/** One cleanup pass on one machine: what was done, proposed and deliberately kept. */
+export const cleanupReportSchema = z
+  .object({
+    trigger: z.enum(['hourly', 'run', 'manual', 'stop']),
+    runId: z.string().max(200).nullable(),
+    /** The server command this pass answers, if any. */
+    commandId: z.string().max(200).nullable(),
+    startedAt: z.number().int().nonnegative(),
+    finishedAt: z.number().int().nonnegative(),
+    actions: z.array(cleanupItemSchema).max(500),
+    proposals: z.array(cleanupItemSchema).max(500),
+    kept: z.array(cleanupItemSchema).max(500),
+    disk: z
+      .object({
+        path: z.string().max(2000),
+        totalBytes: bytes,
+        freeBytes: bytes,
+        usedPercent: z.number().min(0).max(100),
+        alert: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict()
+
+/** A cleanup or stop the server asks one machine's daemon to perform. */
+export const machineCommandRequestSchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('cleanup'),
+      runId: z.string().min(1).max(200).nullable().default(null),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('stop'),
+      pid: z.number().int().positive(),
+      startTime: z.string().min(1).max(40),
+    })
+    .strict(),
+])
+export const machineCommandSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['cleanup', 'stop']),
+  runId: z.string().nullable(),
+  pid: z.number().int().nullable(),
+  startTime: z.string().nullable(),
+  requestedBy: z.string(),
+  requestedAt: z.number(),
+})
+
 export const enrollMachineSchema = z
   .object({
     machineId: z.string().min(1).max(200),
@@ -130,6 +240,8 @@ export const machineHeartbeatSchema = z
     inventories: machineInventoriesSchema.optional(),
     /** The full set of observed harness processes, sent when it changes. */
     processes: z.array(observedProcessSchema).max(500).optional(),
+    /** Observed processes the safe-to-stop rule allows stopping, sent when the set changes. */
+    stopCandidates: z.array(stopCandidateSchema).max(200).optional(),
   })
   .strict()
 export const fleetAgentSchema = z.object({
@@ -161,10 +273,25 @@ export const machineSchema = z.object({
   inventories: machineInventoriesSchema.nullable().optional(),
   learnedLimits: z.array(z.string()),
   agents: z.array(fleetAgentSchema),
+  stopCandidates: z.array(stopCandidateSchema),
+  /** The latest cleanup pass; the full report only with a machine selected. */
+  cleanup: z
+    .object({
+      trigger: cleanupReportSchema.shape.trigger,
+      finishedAt: z.number(),
+      actions: z.number().int(),
+      proposals: z.number().int(),
+      diskUsedPercent: z.number().nullable(),
+      diskAlert: z.boolean(),
+    })
+    .nullable(),
+  cleanupReport: cleanupReportSchema.nullable().optional(),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
   machines: z.array(machineSchema),
+  /** Processes that are never stopped, by rule. */
+  protectedRules: z.array(z.string()),
   suspendedRoutes: z.array(agentRouteHealthSchema),
 })
 export const machineEnrollmentSchema = z.object({
@@ -181,6 +308,10 @@ export type MachineHeartbeat = z.infer<typeof machineHeartbeatSchema>
 export type MachineEnrollment = z.infer<typeof machineEnrollmentSchema>
 export type Machine = z.infer<typeof machineSchema>
 export type FleetStatus = z.infer<typeof fleetStatusSchema>
+export type StopCandidate = z.infer<typeof stopCandidateSchema>
+export type CleanupReport = z.infer<typeof cleanupReportSchema>
+export type MachineCommandRequest = z.input<typeof machineCommandRequestSchema>
+export type MachineCommand = z.infer<typeof machineCommandSchema>
 
 export function machineSummary(machine: Machine): string {
   const snapshot = machine.snapshot

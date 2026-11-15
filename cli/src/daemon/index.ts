@@ -15,7 +15,13 @@ import {
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
-import { startCommandChannel, resumeLauncher } from './command-channel.js'
+import {
+  machineCommandHandler,
+  startCommandChannel,
+  resumeLauncher,
+} from './command-channel.js'
+import { cachedSessions, CleanupService } from './cleanup.js'
+import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
 import { Engine, type EngineOptions } from './engine.js'
 import { cancelT3Delegation } from './runtimes/t3.js'
@@ -96,11 +102,49 @@ export async function runDaemon(
       executionOf: (pid, startTime) => running.executionOf(pid, startTime),
     },
   })
+  const journal = new Journal(paths)
+  const sessions = cachedSessions(async (executionId) => {
+    const session = await api()?.session(executionId)
+    return session ? { endedAt: session.endedAt, runId: session.runId } : null
+  })
+  const state = await journal.load()
+  const cleanup: CleanupService = new CleanupService({
+    homeDir: options.homeDir,
+    runsDir: paths.runs,
+    dir: paths.dir,
+    entries: () => Object.values(state.entries),
+    repositories: () => machine.checkouts,
+    sessions,
+    read: () => readProcfs(),
+    report: (report) => machine.sendCleanupReport(report),
+    recordOnBinding: (executionId, action) =>
+      outbox.enqueue(`cleanup:${executionId}:${Date.now()}`, executionId, {
+        kind: 'runtime-update',
+        body: {
+          metadata: {
+            cleanup: { at: Date.now(), target: action.target, reason: action.reason },
+          },
+        },
+      }),
+    log: (message) => void log(message),
+  })
+  const runMachineCommands = machineCommandHandler(
+    {
+      cleanup: (runId, commandId) => cleanup.pass('run', runId, commandId),
+      stop: (pid, startTime, requestedBy, commandId) =>
+        cleanup.stopProcess(pid, startTime, requestedBy, commandId),
+    },
+    (message) => void log(message)
+  )
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
     id,
     api,
-    observer
+    observer,
+    {
+      candidates: () => cleanup.candidates,
+      onCommands: (commands) => void runMachineCommands(commands),
+    }
   )
   const costs = new Costs(join(paths.dir, 'costs.json'))
   await costs.load()
@@ -108,7 +152,6 @@ export async function runDaemon(
     activity: async (id, text, isRunning) => { await api()?.activity?.(id, text, isRunning) },
     warn: (message) => void log(message),
   })
-  const journal = new Journal(paths)
   const outbox = new Outbox(
     paths.outbox,
     async (op) =>
@@ -149,7 +192,7 @@ export async function runDaemon(
     paths,
     machineId: id,
     machine,
-    state: await journal.load(),
+    state,
     journal,
     outbox,
     api,
@@ -189,6 +232,7 @@ export async function runDaemon(
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   const stop = async () => {
     commandChannel.stop()
+    cleanup.stop()
     running.stop()
     await machine.settle()
     await heavy.stop()
@@ -290,6 +334,13 @@ export async function runDaemon(
         )
       return noticesCache.seen(params.executionId, params.ids)
     },
+    'fleet.cleanup': (params) =>
+      cleanup.pass(params.runId ? 'run' : 'manual', params.runId ?? null),
+    'fleet.stop': (params) => {
+      if (!Number.isSafeInteger(params.pid) || params.pid <= 0 || typeof params.startTime !== 'string' || !params.startTime)
+        throw new RequestError('bad-request', 'fleet.stop needs pid and startTime.')
+      return cleanup.stopProcess(params.pid, params.startTime, params.requestedBy ?? null)
+    },
     shutdown: async () => {
       setImmediate(() => void stop())
       return { stopping: true }
@@ -302,6 +353,7 @@ export async function runDaemon(
     )
   await running.start()
   heavy.start()
+  cleanup.start()
   await log(`daemon ${options.version} started, pid ${process.pid}`)
   return { stopped, stop }
 }

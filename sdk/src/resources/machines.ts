@@ -4,9 +4,12 @@ import type { RequestOptions } from '../types.js'
 import type { Runtime } from '../runtime.js'
 import {
   fleetStatusSchema,
+  machineCommandSchema,
   machineEnrollmentSchema,
   machineSchema,
+  type CleanupReport,
   type EnrollMachine,
+  type MachineCommandRequest,
   type MachineHeartbeat,
 } from '../machines.js'
 
@@ -78,7 +81,46 @@ export function createMachinesResource(
           repositories: z.array(
             z.object({ id: z.string(), url: z.string().nullable() })
           ),
+          commands: z.array(machineCommandSchema).default([]),
         })
+      )
+    },
+    /** Asks a machine's daemon to run a cleanup pass or stop one process. */
+    command(
+      organizationId: string,
+      machine: string,
+      input: MachineCommandRequest,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/commands`,
+          body: input,
+          signal: options.signal,
+        },
+        machineCommandSchema
+      )
+    },
+    /** The daemon's cleanup report; completes the command it answers. */
+    cleanupReport(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      report: CleanupReport,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/cleanup-report`,
+          body: report,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        z.object({ recorded: z.boolean() })
       )
     },
     drain(

@@ -120,7 +120,7 @@ export async function readLogTail(file: string): Promise<string> {
   }
 }
 
-/** Keeps the newest run logs and removes the rest. */
+/** Keeps the newest run logs and removes the rest; returns the removed file names. */
 export async function pruneRunLogs(runsDir: string, keep = RUN_LOGS_KEPT) {
   await mkdir(runsDir, { recursive: true, mode: 0o700 })
   const logs = await Promise.all(
@@ -131,6 +131,7 @@ export async function pruneRunLogs(runsDir: string, keep = RUN_LOGS_KEPT) {
         mtime: (await stat(join(runsDir, name))).mtimeMs,
       }))
   )
-  for (const log of logs.sort((a, b) => b.mtime - a.mtime).slice(keep))
-    await rm(join(runsDir, log.name), { force: true })
+  const removed = logs.sort((a, b) => b.mtime - a.mtime).slice(keep)
+  for (const log of removed) await rm(join(runsDir, log.name), { force: true })
+  return removed.map((log) => log.name)
 }

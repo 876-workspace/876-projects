@@ -1,7 +1,9 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 import {
+  cleanupReportSchema,
   enrollMachineSchema,
+  machineCommandRequestSchema,
   machineHeartbeatSchema,
 } from '@876/projects/contracts'
 import { sendProjectsResult } from '../../http/result.js'
@@ -66,5 +68,55 @@ export async function revoke(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await service.revokeMachine(organizationId, machineId)
+  )
+}
+
+/** Who asked: the calling Execution for a worker credential, else the user, else the service. */
+function requester(res: Response): string {
+  const locals = res.locals as {
+    projectsDelegation?: { executionId?: string }
+    projectsAuth?: { userId?: string | null; role?: string }
+  }
+  return (
+    locals.projectsDelegation?.executionId ??
+    locals.projectsAuth?.userId ??
+    locals.projectsAuth?.role ??
+    'service'
+  )
+}
+
+export async function command(req: Request, res: Response) {
+  const { organizationId, machineId } = machineParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.requestMachineCommand(
+      organizationId,
+      machineId,
+      machineCommandRequestSchema.parse(req.body),
+      requester(res)
+    )
+  )
+}
+
+export async function runCleanup(req: Request, res: Response) {
+  const { organizationId, runId } = organization
+    .extend({ runId: z.string().min(1).max(200) })
+    .parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.requestRunCleanup(organizationId, runId, requester(res))
+  )
+}
+
+export async function cleanupReport(req: Request, res: Response) {
+  const { organizationId, machineId } = machineParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.recordCleanupReport(
+      organizationId,
+      machineId,
+      token(req),
+      cleanupReportSchema.parse(req.body)
+    )
   )
 }

@@ -1,7 +1,13 @@
 import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
-import type { MachineFacts, MachineInventories } from '@876/projects'
+import type {
+  CleanupReport,
+  MachineCommand,
+  MachineFacts,
+  MachineInventories,
+  StopCandidate,
+} from '@876/projects'
 import type { DaemonApi } from './api.js'
 import {
   MachineInventory,
@@ -25,13 +31,18 @@ export class MachineMonitor {
   private draining = false
   private lastTick = 0
   private lastInventoryPublished = 0
+  private sentCandidates: string | null = null
   readonly sampler: MachineSampler
 
   constructor(
     private readonly homeDir: string,
     readonly id: string,
     private readonly api: () => DaemonApi | null,
-    private readonly observer?: ProcessObserver
+    private readonly observer?: ProcessObserver,
+    private readonly fleet?: {
+      candidates: () => readonly StopCandidate[]
+      onCommands: (commands: readonly MachineCommand[]) => void
+    }
   ) {
     this.sampler = new MachineSampler(homeDir)
   }
@@ -110,14 +121,21 @@ export class MachineMonitor {
         )
     // Observation never blocks the heartbeat: a failed scan sends nothing new.
     const scan = await this.observer?.scan().catch(() => null)
+    const candidates = this.fleet ? [...this.fleet.candidates()] : null
+    const candidatesKey = candidates && JSON.stringify(candidates)
     const result = await api.machineHeartbeat(this.id, this.credential!, {
       sampledAt: sample.sampledAt,
       ...(scan?.changed ? { processes: scan.processes } : {}),
+      ...(candidates && candidatesKey !== this.sentCandidates
+        ? { stopCandidates: candidates }
+        : {}),
       ...(publishSnapshot ? { snapshot: sample } : {}),
       ...(changedFacts ? { facts } : {}),
       ...(inventoryChanged ? { inventories } : {}),
     })
     if (scan?.changed) this.observer?.sentSet(scan.processes)
+    if (candidatesKey) this.sentCandidates = candidatesKey
+    if (result.commands?.length) this.fleet?.onCommands(result.commands)
     this.draining = result.draining
     this.repositories = result.repositories
     if (publishSnapshot) this.sampler.publishedSnapshot(sample)
@@ -125,6 +143,19 @@ export class MachineMonitor {
     this.inventories = inventories
     if (inventoryChanged) this.lastInventoryPublished = inventories.refreshedAt
     this.lastTick = Date.now()
+  }
+
+  /** Main checkouts of registered repositories found on this machine. */
+  get checkouts(): string[] {
+    return this.inventories?.checkouts.map((checkout) => checkout.path) ?? []
+  }
+
+  /** Sends a cleanup report once the machine is enrolled. */
+  async sendCleanupReport(report: CleanupReport) {
+    const api = this.api()
+    if (!api?.cleanupReport || !this.credential || !this.enrolled)
+      throw new Error('Machine is not enrolled.')
+    await api.cleanupReport(this.id, this.credential, report)
   }
 
   async settle() {

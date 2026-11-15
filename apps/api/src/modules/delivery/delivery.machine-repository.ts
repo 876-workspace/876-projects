@@ -118,6 +118,9 @@ export async function recordMachineHeartbeat(
         ...(body.processes
           ? { observedProcesses: body.processes as Prisma.InputJsonValue }
           : {}),
+        ...(body.stopCandidates
+          ? { stopCandidates: body.stopCandidates as Prisma.InputJsonValue }
+          : {}),
         ...(newerInventory
           ? { inventories: body.inventories as Prisma.InputJsonValue }
           : {}),
@@ -179,4 +182,70 @@ export function listExecutionsByIds(tenantId: string, ids: string[]) {
     where: { tenantId, id: { in: ids } },
     select: { id: true, runId: true, finishedAt: true },
   })
+}
+
+/** Commands not yet answered by a report; marks them delivered. */
+export async function takePendingCommands(
+  tenantId: string,
+  machineId: string,
+  now: bigint
+) {
+  const rows = await prisma.machineCommand.findMany({
+    where: { tenantId, machineId, completedAt: null },
+    orderBy: { requestedAt: 'asc' },
+    take: 20,
+  })
+  const fresh = rows.filter((row) => row.deliveredAt === null)
+  if (fresh.length)
+    await prisma.machineCommand.updateMany({
+      where: { tenantId, id: { in: fresh.map((row) => row.id) } },
+      data: { deliveredAt: now },
+    })
+  return rows
+}
+
+export function createMachineCommand(data: {
+  id: string
+  tenantId: string
+  machineId: string
+  kind: 'cleanup' | 'stop'
+  runId: string | null
+  pid: number | null
+  startTime: string | null
+  requestedBy: string
+  requestedAt: bigint
+}) {
+  return prisma.machineCommand.create({ data })
+}
+
+/** Stores the latest report on the machine and completes the command it answers. */
+export function recordCleanupReport(
+  tenantId: string,
+  machineId: string,
+  report: Prisma.InputJsonObject,
+  commandId: string | null,
+  now: bigint
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.machine.update({
+      where: { tenantId_id: { tenantId, id: machineId } },
+      data: { cleanupReport: report, updatedAt: now },
+    })
+    if (!commandId) return true
+    const done = await tx.machineCommand.updateMany({
+      where: { tenantId, machineId, id: commandId, completedAt: null },
+      data: { completedAt: now, result: report },
+    })
+    return done.count > 0
+  })
+}
+
+/** Machines that hosted any Execution of a Run. */
+export async function listRunMachineIds(tenantId: string, runId: string) {
+  const rows = await prisma.executionRuntimeBinding.findMany({
+    where: { tenantId, machineId: { not: null }, execution: { runId } },
+    select: { machineId: true },
+    distinct: ['machineId'],
+  })
+  return rows.flatMap((row) => row.machineId ?? [])
 }
