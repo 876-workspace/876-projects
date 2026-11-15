@@ -154,6 +154,7 @@ export type MachineHeavyWaiter = {
 export type MachineHeavySnapshot = {
   entries: MachineHeavyEntry[]
   waiters: MachineHeavyWaiter[]
+  learnedLimits?: string[]
   memAvailableMb?: number
   availableMemoryBytes?: number
   memoryPressure?: number | null
@@ -499,9 +500,18 @@ export class HeavyQueue {
         ? { behindKey: job.status.holder.key }
         : {}),
     }))
+    const reserveMb = memoryReserveMb(
+      this.lastCapacity?.totalMb ?? totalmem() / 1024 / 1024
+    )
+    const learnedLimits = this.options.costs
+      .limits(reserveMb)
+      .map((limit) => limit.reason.slice(0, 300))
+      .sort()
+      .slice(0, 200)
     return {
       entries,
       waiters,
+      learnedLimits,
       ...(this.lastCapacity
         ? {
             memAvailableMb: this.lastCapacity.availableMb,

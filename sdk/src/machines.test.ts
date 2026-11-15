@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   heavyEntryLine,
   heavyWaiterLine,
+  machineSchema,
   machineSnapshotSchema,
   machineSummary,
   machinesSummary,
+  operationLockLine,
   type FleetStatus,
   type Machine,
   type MachineHeavyEntry,
@@ -212,5 +214,44 @@ describe('machine heavy summaries and formatting lines', () => {
         })
       )
     ).toBe('  heavy waiting #2 vitest:cli · test · worker (exe_2 / run_1)')
+  })
+
+  it('validates learnedLimits inside heavy snapshots, locks on machineSchema, and formats operationLockLine', () => {
+    const lock = {
+      object: 'operation-lock' as const,
+      scope: 'deploy:prod',
+      holderExecutionId: 'agex_1',
+      machineId: 'mach_main',
+      fencingToken: '42',
+      expiresAt: 1745,
+    }
+    const heavyWithLimits = {
+      entries: [],
+      waiters: [],
+      learnedLimits: ['vitest:cli needs 6.2 GB; this machine has 5.0 GB'],
+      memAvailableMb: 2048,
+      availableMemoryBytes: 2 * gb,
+      memoryPressure: 1,
+    }
+    expect(
+      machineSnapshotSchema.safeParse(buildSnapshot({ heavy: heavyWithLimits }))
+    ).toEqual({
+      success: true,
+      data: expect.objectContaining({ heavy: heavyWithLimits }),
+    })
+
+    const parsedMachine = machineSchema.safeParse(
+      buildMachine({
+        learnedLimits: heavyWithLimits.learnedLimits,
+        locks: [lock],
+      })
+    )
+    expect(parsedMachine.success).toBe(true)
+    expect(operationLockLine(lock, 1700)).toBe(
+      '  lock deploy:prod holder=agex_1 machine=mach_main fence=42 (45s remaining, expiresAt 1745)'
+    )
+    expect(operationLockLine(lock, 1800)).toBe(
+      '  lock deploy:prod holder=agex_1 machine=mach_main fence=42 (0s remaining, expiresAt 1745)'
+    )
   })
 })

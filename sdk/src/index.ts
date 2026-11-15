@@ -871,3 +871,5 @@ export {
   guidanceArtifactSchema,
   guidanceRevisionSchema,
 } from './types/guidance.js'
+export * from './daemon-commands.js'
+export * from './types/operation-locks.js'

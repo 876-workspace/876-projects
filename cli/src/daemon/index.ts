@@ -16,6 +16,7 @@ import {
   type DelegationContext,
 } from './delegations.js'
 import { startCommandChannel, resumeLauncher } from './command-channel.js'
+import { runRemoteHeavyJob } from './remote-job.js'
 import { createSessionArtifacts } from './session-artifacts.js'
 import { Engine, type EngineOptions } from './engine.js'
 import { cancelT3Delegation } from './runtimes/t3.js'
@@ -248,11 +249,27 @@ export async function runDaemon(
         { cwd: string; command: string[] } | undefined
       return resume ? { ...resume, parent: session?.parentId } : null
     }),
+    runHeavyJob: (command, signal, onStarted) =>
+      runRemoteHeavyJob(
+        {
+          id: command.id,
+          ...command.payload,
+        },
+        {
+          homeDir: options.homeDir,
+          queue: heavy,
+          repositories: machine.registeredRepositories,
+          signal,
+          onStarted,
+          log: (message) => void log(message),
+        }
+      ),
   })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   const stop = async () => {
     commandChannel.stop()
     running.stop()
+    await commandChannel.settle()
     await machine.settle()
     await heavy.stop()
     await new Promise<void>((resolve) => server.close(() => resolve()))

@@ -59,5 +59,18 @@ describe('DAEMON_ENDPOINTS', () => {
     expect(DAEMON_ENDPOINTS.endSession('agex_1')).toBe(
       '/delivery/agent-sessions/agex_1/end'
     )
+    expect(DAEMON_ENDPOINTS.commands('mach/1')).toBe(
+      '/delivery/daemon/commands?machineId=mach%2F1'
+    )
+    expect(DAEMON_ENDPOINTS.submitCommand()).toBe('/delivery/daemon/commands')
+    expect(DAEMON_ENDPOINTS.command('dcmd/1')).toBe(
+      '/delivery/daemon/commands/dcmd%2F1'
+    )
+    expect(DAEMON_ENDPOINTS.commandAck('dcmd/1')).toBe(
+      '/delivery/daemon/commands/dcmd%2F1/ack'
+    )
+    expect(DAEMON_ENDPOINTS.commandResult('dcmd/1')).toBe(
+      '/delivery/daemon/commands/dcmd%2F1/result'
+    )
   })
 })

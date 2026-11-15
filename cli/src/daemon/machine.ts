@@ -32,6 +32,7 @@ import type {
 export type MachineHeavyState = {
   entries: MachineHeavySnapshot['entries']
   waiters: MachineHeavySnapshot['waiters']
+  learnedLimits?: string[]
   memAvailableMb?: number
   availableMemoryBytes?: number
   memoryPressure?: number | null
@@ -208,6 +209,7 @@ function heavySignature(heavy: MachineSnapshot['heavy']): string | null {
       waiter.who,
       waiter.behindKey ?? null,
     ]),
+    learnedLimits: heavy.learnedLimits ?? [],
   })
 }
 
@@ -287,6 +289,7 @@ export class MachineSampler {
       heavy: {
         entries: heavyState?.entries ?? [],
         waiters: heavyState?.waiters ?? [],
+        learnedLimits: heavyState?.learnedLimits ?? [],
         memAvailableMb:
           heavyState?.memAvailableMb ??
           Math.floor(heavyAvailableBytes / 1024 / 1024),

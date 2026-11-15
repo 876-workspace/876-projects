@@ -125,6 +125,94 @@ describe('fleet status', () => {
       ].join('\n')
     )
   })
+  it('renders learnedLimits and held operation locks (scope, holder, machineId, fencingToken, expiresAt/remaining) per machine', () => {
+    const withLocks: FleetStatus = {
+      object: 'fleet',
+      machines: [
+        {
+          object: 'machine',
+          id: 'mach_main',
+          label: 'hz-main',
+          role: 'agents',
+          online: true,
+          draining: false,
+          sampledAt: 1000,
+          lastHeartbeatAt: 1000,
+          snapshot: {
+            sampledAt: 1000,
+            cpuUtilization: 0.4,
+            freeMemoryBytes: 8 * 1024 ** 3,
+            availableMemoryBytes: 12 * 1024 ** 3,
+            totalMemoryBytes: 32 * 1024 ** 3,
+            loadAverage: [1, 1, 1],
+            swapTotalBytes: 0,
+            swapFreeBytes: 0,
+            cpuPressure: 0.5,
+            memoryPressure: 1,
+            diskTotalBytes: 100 * 1024 ** 3,
+            diskFreeBytes: 60 * 1024 ** 3,
+            processIds: [],
+            queuedCount: 1,
+            heavy: {
+              entries: [
+                {
+                  key: 'test:apps-api',
+                  class: 'test',
+                  provenance: 'guarded',
+                  who: 'worker (agex_1 / imprun_1)',
+                  startedAt: 970,
+                  rssMb: 2048,
+                  peakMb: 2560,
+                  pidStart: '1234:56789',
+                },
+              ],
+              waiters: [
+                {
+                  key: 'build:web',
+                  class: 'build',
+                  position: 1,
+                  who: 'worker (agex_2 / imprun_1)',
+                  waitedMs: 12_000,
+                  behindKey: 'test:apps-api',
+                },
+              ],
+              learnedLimits: [
+                'vitest:cli needs 6.2 GB; this machine has 5.0 GB',
+              ],
+              memAvailableMb: 12288,
+              availableMemoryBytes: 12 * 1024 ** 3,
+              memoryPressure: 1,
+            },
+          },
+          learnedLimits: ['vitest:cli needs 6.2 GB; this machine has 5.0 GB'],
+          agents: [],
+          locks: [
+            {
+              object: 'operation-lock',
+              scope: 'deploy:prod',
+              holderExecutionId: 'agex_1',
+              machineId: 'mach_main',
+              fencingToken: '42',
+              expiresAt: 1090,
+            },
+          ],
+        },
+      ],
+      suspendedRoutes: [],
+    }
+    const text = formatFleet(withLocks, false, 1000)
+    expect(text).toContain(
+      'limits vitest:cli needs 6.2 GB; this machine has 5.0 GB'
+    )
+    expect(text).toContain('heavy: 1 running, 1 waiting')
+    expect(text).toContain(
+      'heavy waiting #1 build:web · build · worker (agex_2 / imprun_1) · behind test:apps-api · waited 12s'
+    )
+    expect(text).toContain(
+      '  lock deploy:prod holder=agex_1 machine=mach_main fence=42 (90s remaining, expiresAt 1090)'
+    )
+  })
+
   it('replaces the route health tool and requests machine details on demand', async () => {
     const { client: operator } = createClient()
     const retrieve = vi

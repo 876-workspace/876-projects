@@ -1,7 +1,11 @@
 import {
   createDaemonHttpApi,
   DAEMON_ENDPOINTS,
+  type DaemonCommand as SdkDaemonCommand,
+  type DaemonCommandList,
   type DaemonHttpApi,
+  type HeavyJobDaemonCommand,
+  type ReportDaemonCommandResultInput,
 } from '@876/projects/agent-daemon'
 import {
   createProjectsServiceCredential,
@@ -27,12 +31,15 @@ const WRITE_TIMEOUT_MS = 15_000
 /** Errors worth retrying: no network, throttling and server faults. */
 const TRANSIENT = /^(?:network\/|.*(?:internal|unavailable|timeout|rate))/
 
-/** A command the hosted command channel sends to this daemon's host. */
-export type DaemonCommand = {
-  id: string
-  kind: 'resume'
-  executionId: string
-}
+/** A command the command channel sends to this daemon's host. */
+export type DaemonCommand =
+  | {
+      id: string
+      kind: 'resume'
+      executionId: string
+      runId?: string
+    }
+  | HeavyJobDaemonCommand
 
 export type BriefScope = {
   scopePaths: readonly string[]
@@ -71,6 +78,10 @@ export type DaemonApi = {
     signal: AbortSignal
   ): Promise<DaemonCommand[] | null>
   ackCommand?(commandId: string): Promise<boolean>
+  reportCommandResult?(
+    commandId: string,
+    input: ReportDaemonCommandResultInput
+  ): Promise<boolean>
   preferences?(
     projectId: string,
     keys: string[]
@@ -157,16 +168,25 @@ export function createDaemonApi(
       return result.data?.transcriptCapture ?? null
     },
     async commands(machineId, signal) {
-      const result = await http.get<{ data: DaemonCommand[] }>(
-        `/delivery/daemon/commands?machineId=${encodeURIComponent(machineId)}`,
+      const result = await http.get<DaemonCommandList | DaemonCommand[]>(
+        DAEMON_ENDPOINTS.commands(machineId),
         signal
       )
-      return result.data?.data ?? null
+      if (!result.data) return null
+      return Array.isArray(result.data) ? result.data : result.data.data
     },
     async ackCommand(commandId) {
       const result = await http.post(
-        `/delivery/daemon/commands/${encodeURIComponent(commandId)}/ack`,
+        DAEMON_ENDPOINTS.commandAck(commandId),
         {},
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      return !result.error
+    },
+    async reportCommandResult(commandId, input) {
+      const result = await http.post<SdkDaemonCommand>(
+        DAEMON_ENDPOINTS.commandResult(commandId),
+        input,
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
       return !result.error

@@ -91,6 +91,23 @@ export function listLimitSnapshots(tenantId: string) {
   })
 }
 
+export function findMachineById(tenantId: string, machineId: string) {
+  return prisma.machine.findUnique({
+    where: { tenantId_id: { tenantId, id: machineId } },
+  })
+}
+
+export async function hasActiveMachineEnrollment(
+  tenantId: string,
+  machineId: string
+) {
+  const row = await prisma.machineEnrollment.findFirst({
+    where: { tenantId, machineId, revokedAt: null },
+    select: { id: true },
+  })
+  return Boolean(row)
+}
+
 export async function recordMachineHeartbeat(
   tenantId: string,
   machineId: string,

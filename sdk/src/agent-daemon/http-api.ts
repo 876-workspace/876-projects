@@ -37,6 +37,15 @@ export type DaemonHttpApi = {
 }
 
 export const DAEMON_ENDPOINTS = {
+  commands: (machineId: string) =>
+    `/delivery/daemon/commands?machineId=${encodeURIComponent(machineId)}`,
+  submitCommand: () => '/delivery/daemon/commands',
+  command: (commandId: string) =>
+    `/delivery/daemon/commands/${encodeURIComponent(commandId)}`,
+  commandAck: (commandId: string) =>
+    `/delivery/daemon/commands/${encodeURIComponent(commandId)}/ack`,
+  commandResult: (commandId: string) =>
+    `/delivery/daemon/commands/${encodeURIComponent(commandId)}/result`,
   bind: (executionId: string) =>
     `/delivery/executions/${encodeURIComponent(executionId)}/runtime-binding`,
   runtimeUpdate: (executionId: string) =>

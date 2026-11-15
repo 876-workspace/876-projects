@@ -147,6 +147,7 @@ describe('daemon machine identity and sampling', () => {
     expect(sampledWithHeavy.heavy).toEqual({
       entries: heavyA.entries,
       waiters: heavyA.waiters,
+      learnedLimits: [],
       memAvailableMb: Math.floor(
         sampledWithHeavy.availableMemoryBytes / 1024 / 1024
       ),
@@ -156,6 +157,7 @@ describe('daemon machine identity and sampling', () => {
 
     const baseHeavySnapshot = {
       ...heavyA,
+      learnedLimits: [],
       memAvailableMb: 2048,
       availableMemoryBytes: 2048 * 1024 * 1024,
       memoryPressure: 0,
@@ -185,10 +187,23 @@ describe('daemon machine identity and sampling', () => {
     expect(meaningfulChange(baseSample, waiterClearedSample)).toBe(true)
     expect(sampler.shouldPublish(waiterClearedSample)).toBe(true)
 
+    const learnedLimitsChanged = sample({
+      sampledAt: 1032,
+      heavy: {
+        ...baseHeavySnapshot,
+        learnedLimits: [
+          'projects:build needs 7.2 GB; this machine has 8.0 GB',
+        ],
+      },
+    })
+    expect(meaningfulChange(baseSample, learnedLimitsChanged)).toBe(true)
+    expect(sampler.shouldPublish(learnedLimitsChanged)).toBe(true)
+
     const sampledDefaultHeavy = await sampler.sample()
     expect(sampledDefaultHeavy.heavy).toEqual({
       entries: [],
       waiters: [],
+      learnedLimits: [],
       memAvailableMb: Math.floor(
         sampledDefaultHeavy.availableMemoryBytes / 1024 / 1024
       ),

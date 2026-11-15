@@ -9,6 +9,14 @@ import {
   type EnrollMachine,
   type MachineHeartbeat,
 } from '../machines.js'
+import {
+  ackDaemonCommandResponseSchema,
+  daemonCommandListSchema,
+  daemonCommandSchema,
+  type AckDaemonCommandInput,
+  type ReportDaemonCommandResultInput,
+  type SubmitHeavyJobInput,
+} from '../daemon-commands.js'
 
 export function createFleetResource(
   runtime: Runtime,
@@ -112,6 +120,95 @@ export function createMachinesResource(
           signal: options.signal,
         },
         z.object({ revoked: z.boolean() })
+      )
+    },
+  }
+}
+
+export function createDaemonCommandsResource(
+  runtime: Runtime,
+  base: (organizationId: string) => string
+) {
+  return {
+    submitHeavyJob(
+      organizationId: string,
+      input: SubmitHeavyJobInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/daemon/commands`,
+          body: { ...input, kind: 'heavy_job' },
+          signal: options.signal,
+        },
+        daemonCommandSchema
+      )
+    },
+    retrieve(
+      organizationId: string,
+      commandId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/daemon/commands/${encodeURIComponent(commandId)}`,
+          signal: options.signal,
+        },
+        daemonCommandSchema
+      )
+    },
+    listForMachine(
+      organizationId: string,
+      machineId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/daemon/commands`,
+          query: { machineId },
+          signal: options.signal,
+        },
+        daemonCommandListSchema
+      )
+    },
+    ack(
+      organizationId: string,
+      commandId: string,
+      input: AckDaemonCommandInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/daemon/commands/${encodeURIComponent(commandId)}/ack`,
+          body: input,
+          signal: options.signal,
+        },
+        ackDaemonCommandResponseSchema
+      )
+    },
+    reportResult(
+      organizationId: string,
+      commandId: string,
+      input: ReportDaemonCommandResultInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/daemon/commands/${encodeURIComponent(commandId)}/result`,
+          body: input,
+          signal: options.signal,
+        },
+        daemonCommandSchema
       )
     },
   }
