@@ -73,6 +73,37 @@ import {
   handleVerificationUpdate,
 } from './handlers.js'
 
+/** Isolate HOME, agent env vars, and session/PID globals from host agent state. */
+function useIsolatedDeliveryEnv() {
+  let isolatedHome: string | undefined
+
+  beforeEach(async () => {
+    vi.restoreAllMocks()
+    isolatedHome = await mkdtemp(join(tmpdir(), 'mcp-delivery-home-'))
+    vi.stubEnv('HOME', isolatedHome)
+    for (const key of [
+      'PROJECTS_PARENT_SESSION',
+      'PROJECTS_EXECUTION_ID',
+      'PROJECTS_CALLER_EXECUTION_ID',
+      'PROJECTS_BRIEF_ID',
+    ]) {
+      vi.stubEnv(key, undefined)
+    }
+    setCurrentSession(undefined)
+    setCurrentPidEntry(null, isolatedHome)
+  })
+
+  afterEach(async () => {
+    setCurrentSession(undefined)
+    vi.unstubAllEnvs()
+    setCurrentPidEntry(null)
+    if (isolatedHome) {
+      await rm(isolatedHome, { recursive: true, force: true })
+      isolatedHome = undefined
+    }
+  })
+}
+
 describe('delivery handlers', () => {
   it('accepts exact model variants and separate raw reasoning attribution', () => {
     expect(
@@ -92,10 +123,7 @@ describe('delivery handlers', () => {
     })
   })
   const { client } = createClient()
-
-  beforeEach(() => {
-    vi.restoreAllMocks()
-  })
+  useIsolatedDeliveryEnv()
 
   const mockRun: Run = {
     object: 'projects.run',
@@ -1553,10 +1581,7 @@ describe('issue_development_link', () => {
 
 describe('ai catalogue tools', () => {
   const { client } = createClient()
-
-  beforeEach(() => {
-    vi.restoreAllMocks()
-  })
+  useIsolatedDeliveryEnv()
 
   it('ai_catalog_models_list maps reasoning filter to supportsReasoning', async () => {
     const listSpy = vi
