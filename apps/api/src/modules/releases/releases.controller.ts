@@ -11,13 +11,17 @@ import * as deployments from './deployments.service.js'
 import * as unitService from './release-units.service.js'
 import {
   createChangeEntryBodySchema,
-  currentVersionQuerySchema,
-  createReleaseBodySchema,
+  currentDeploymentsQuerySchema,
+  deploymentParamsSchema,
+  listChangeEntriesQuerySchema,
+  organizationParamsSchema,
   createReleaseUnitBodySchema,
   listReleasesQuerySchema,
   prepareReleaseBodySchema,
   projectReleasesParamsSchema,
   recordDeploymentBodySchema,
+  rollbackBodySchema,
+  updateDeploymentBodySchema,
   releaseIdParamsSchema,
   removeReleaseBodySchema,
   unitParamsSchema,
@@ -68,19 +72,6 @@ export async function list(req: Request, res: Response) {
     },
     `/v1/organizations/${params.organizationId}/projects/${params.projectId}/releases`
   )
-}
-
-export async function create(req: Request, res: Response) {
-  const params = projectReleasesParamsSchema.parse(req.params)
-  const body = createReleaseBodySchema.parse(req.body)
-  const actor = actorOf(req, res)
-  const result = await service.create(
-    params.organizationId,
-    params.projectId,
-    body,
-    actor
-  )
-  return sendProjectsResult(res, result, 201)
 }
 
 export async function retrieve(req: Request, res: Response) {
@@ -137,18 +128,6 @@ export async function page(req: Request, res: Response) {
   return sendProjectsResult(res, result)
 }
 
-export async function prepare(req: Request, res: Response) {
-  const params = projectReleasesParamsSchema.parse(req.params)
-  const body = prepareReleaseBodySchema.parse(req.body)
-  const result = await service.prepare(
-    params.organizationId,
-    params.projectId,
-    body,
-    actorOf(req, res)
-  )
-  return sendProjectsResult(res, result, 201)
-}
-
 export async function listUnits(req: Request, res: Response) {
   const params = projectReleasesParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -199,62 +178,64 @@ export async function updateUnit(req: Request, res: Response) {
   )
 }
 
-export async function pendingChanges(req: Request, res: Response) {
+export async function prepare(req: Request, res: Response) {
   const params = unitParamsSchema.parse(req.params)
+  const body = prepareReleaseBodySchema.parse(req.body ?? {})
   return sendProjectsResult(
     res,
-    await changeEntries.pending(
+    await service.prepare(
       params.organizationId,
       params.projectId,
-      params.unitId
-    )
-  )
-}
-
-export async function unitConsumers(req: Request, res: Response) {
-  const params = unitParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await unitService.consumers(
-      params.organizationId,
-      params.projectId,
-      params.unitId
-    )
-  )
-}
-
-export async function currentVersion(req: Request, res: Response) {
-  const params = unitParamsSchema.parse(req.params)
-  const query = currentVersionQuerySchema.parse(req.query)
-  return sendProjectsResult(
-    res,
-    await deployments.currentVersion(
-      params.organizationId,
-      params.projectId,
-      params.unitId,
-      query.environment,
-      query.edition
-    )
-  )
-}
-
-export async function createChangeEntry(req: Request, res: Response) {
-  const params = projectReleasesParamsSchema.parse(req.params)
-  const body = createChangeEntryBodySchema.parse(req.body)
-  return sendProjectsResult(
-    res,
-    await changeEntries.create(
-      params.organizationId,
-      params.projectId,
-      body,
+      { ...body, unit: params.unitId },
       actorOf(req, res)
     ),
     201
   )
 }
 
+export async function unitStatus(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await unitService.status(
+      params.organizationId,
+      params.projectId,
+      params.unitId
+    )
+  )
+}
+
+export async function createChangeEntry(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  const body = createChangeEntryBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await changeEntries.create(
+      params.organizationId,
+      params.projectId,
+      { ...body, unit: params.unitId },
+      actorOf(req, res)
+    ),
+    201
+  )
+}
+
+export async function listChangeEntries(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  const query = listChangeEntriesQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await changeEntries.list(
+      params.organizationId,
+      params.projectId,
+      params.unitId,
+      query
+    )
+  )
+}
+
 export async function recordDeployment(req: Request, res: Response) {
-  const params = projectReleasesParamsSchema.parse(req.params)
+  const params = releaseIdParamsSchema.parse(req.params)
   const body = recordDeploymentBodySchema.parse(req.body)
   if (body.environment === 'production' && !holds(req, 'deployments.promote'))
     return sendProjectsError(res, 'projects/forbidden')
@@ -263,9 +244,50 @@ export async function recordDeployment(req: Request, res: Response) {
     await deployments.record(
       params.organizationId,
       params.projectId,
+      { ...body, releaseId: params.releaseId },
+      actorOf(req, res)
+    ),
+    201
+  )
+}
+
+export async function updateDeployment(req: Request, res: Response) {
+  const params = deploymentParamsSchema.parse(req.params)
+  const body = updateDeploymentBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await deployments.update(
+      params.organizationId,
+      params.projectId,
+      params.deploymentId,
+      body,
+      actorOf(req, res),
+      holds(req, 'deployments.promote')
+    )
+  )
+}
+
+export async function rollback(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  const body = rollbackBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await deployments.rollback(
+      params.organizationId,
+      params.projectId,
+      params.unitId,
       body,
       actorOf(req, res)
     ),
     201
+  )
+}
+
+export async function currentDeployments(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = currentDeploymentsQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await deployments.currentForOrganization(params.organizationId, query)
   )
 }

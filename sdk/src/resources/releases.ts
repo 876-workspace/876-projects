@@ -2,43 +2,98 @@ import { z } from 'zod'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  changeEntryListSchema,
+  changeEntrySchema,
+  currentDeploymentsSchema,
   deletedSchema,
+  deploymentSchema,
+  releaseDetailSchema,
   releaseListSchema,
   releaseSchema,
   releaseStatusSchema,
-  type CreateReleaseInput,
+  releaseUnitSchema,
+  releaseUnitListSchema,
+  releaseUnitStatusSchema,
+  rollbackResultSchema,
+  type ChangeEntry,
+  type CreateChangeEntryInput,
+  type CreateReleaseUnitInput,
+  type CurrentDeployments,
+  type CurrentDeploymentsQuery,
+  type Deployment,
   type ListReleasesQuery,
+  type PrepareReleaseInput,
+  type RecordDeploymentInput,
   type Release,
+  type ReleaseDetail,
   type ReleaseList,
   type ReleaseStatus,
+  type ReleaseUnit,
+  type ReleaseUnitList,
+  type ReleaseUnitStatus,
   type RequestOptions,
+  type RollbackInput,
+  type RollbackResult,
+  type UpdateDeploymentInput,
   type UpdateReleaseInput,
+  type UpdateReleaseUnitInput,
 } from '../types.js'
 
 export {
+  changeEntrySchema,
+  currentDeploymentsSchema,
+  deploymentSchema,
+  releaseDetailSchema,
   releaseListSchema,
   releaseSchema,
   releaseStatusSchema,
-  type CreateReleaseInput,
+  releaseUnitSchema,
+  releaseUnitStatusSchema,
+  rollbackResultSchema,
+  type ChangeEntry,
+  type CreateChangeEntryInput,
+  type CreateReleaseUnitInput,
+  type CurrentDeployments,
+  type CurrentDeploymentsQuery,
+  type Deployment,
   type ListReleasesQuery,
+  type PrepareReleaseInput,
+  type RecordDeploymentInput,
   type Release,
+  type ReleaseDetail,
   type ReleaseList,
   type ReleaseStatus,
+  type ReleaseUnit,
+  type ReleaseUnitList,
+  type ReleaseUnitStatus,
+  type RollbackInput,
+  type RollbackResult,
+  type UpdateDeploymentInput,
   type UpdateReleaseInput,
+  type UpdateReleaseUnitInput,
+}
+
+function project(organizationId: string, projectId: string) {
+  return `/v1/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}`
 }
 
 function root(organizationId: string, projectId: string) {
-  return `/v1/organizations/${encodeURIComponent(organizationId)}/projects/${encodeURIComponent(projectId)}/releases`
+  return `${project(organizationId, projectId)}/releases`
 }
 
 function one(organizationId: string, projectId: string, releaseId: string) {
   return `${root(organizationId, projectId)}/${encodeURIComponent(releaseId)}`
 }
 
+function unitPath(organizationId: string, projectId: string, unitId: string) {
+  return `${project(organizationId, projectId)}/release-units/${encodeURIComponent(unitId)}`
+}
+
 function toQueryString(params?: ListReleasesQuery): string {
   if (!params) return ''
   const search = new URLSearchParams()
   if (params.status) search.set('status', params.status)
+  if (params.unit) search.set('unit', params.unit)
   if (params.limit) search.set('limit', String(params.limit))
   if (params.startingAfter) search.set('starting_after', params.startingAfter)
   const qs = search.toString()
@@ -62,17 +117,19 @@ export function createReleasesResource(runtime: Runtime) {
         releaseListSchema
       )
     },
-    create(
+    /** Proposes the next version from the unit's pending change entries and creates the draft. */
+    prepare(
       organizationId: string,
       projectId: string,
-      input: CreateReleaseInput,
+      unitId: string,
+      input: PrepareReleaseInput = {},
       options: RequestOptions = {}
     ) {
       return request(
         runtime,
         {
           method: 'POST',
-          path: root(organizationId, projectId),
+          path: `${unitPath(organizationId, projectId, unitId)}/releases/prepare`,
           body: input,
           signal: options.signal,
         },
@@ -92,7 +149,7 @@ export function createReleasesResource(runtime: Runtime) {
           path: one(organizationId, projectId, releaseId),
           signal: options.signal,
         },
-        releaseSchema
+        releaseDetailSchema
       )
     },
     update(
@@ -117,6 +174,7 @@ export function createReleasesResource(runtime: Runtime) {
       organizationId: string,
       projectId: string,
       releaseId: string,
+      expectedRevision: number,
       options: RequestOptions = {}
     ) {
       return request(
@@ -124,6 +182,7 @@ export function createReleasesResource(runtime: Runtime) {
         {
           method: 'DELETE',
           path: one(organizationId, projectId, releaseId),
+          body: { expectedRevision },
           signal: options.signal,
         },
         deletedSchema
@@ -144,10 +203,219 @@ export function createReleasesResource(runtime: Runtime) {
         },
         z.object({
           release: releaseSchema,
+          changeEntries: z.array(changeEntrySchema),
+          deploymentRecords: z.array(deploymentSchema),
           issues: z.array(z.record(z.string(), z.unknown())),
           pullRequests: z.array(z.record(z.string(), z.unknown())),
           deployments: z.array(z.record(z.string(), z.unknown())),
         })
+      )
+    },
+  }
+}
+
+export function createReleaseUnitsResource(runtime: Runtime) {
+  return {
+    list(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${project(organizationId, projectId)}/release-units`,
+          signal: options.signal,
+        },
+        releaseUnitListSchema
+      )
+    },
+    create(
+      organizationId: string,
+      projectId: string,
+      input: CreateReleaseUnitInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${project(organizationId, projectId)}/release-units`,
+          body: input,
+          signal: options.signal,
+        },
+        releaseUnitSchema
+      )
+    },
+    retrieve(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: unitPath(organizationId, projectId, unitId),
+          signal: options.signal,
+        },
+        releaseUnitSchema
+      )
+    },
+    update(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      input: UpdateReleaseUnitInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: unitPath(organizationId, projectId, unitId),
+          body: input,
+          signal: options.signal,
+        },
+        releaseUnitSchema
+      )
+    },
+    /** Pending changes, proposed version, consumers and the current version per environment. */
+    status(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${unitPath(organizationId, projectId, unitId)}/status`,
+          signal: options.signal,
+        },
+        releaseUnitStatusSchema
+      )
+    },
+    rollback(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      input: RollbackInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${unitPath(organizationId, projectId, unitId)}/rollback`,
+          body: input,
+          signal: options.signal,
+        },
+        rollbackResultSchema
+      )
+    },
+  }
+}
+
+export function createChangeEntriesResource(runtime: Runtime) {
+  return {
+    create(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      input: CreateChangeEntryInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${unitPath(organizationId, projectId, unitId)}/change-entries`,
+          body: input,
+          signal: options.signal,
+        },
+        changeEntrySchema
+      )
+    },
+    list(
+      organizationId: string,
+      projectId: string,
+      unitId: string,
+      query: { unreleased?: boolean } & RequestOptions = {}
+    ) {
+      const qs =
+        query.unreleased === undefined ? '' : `?unreleased=${query.unreleased}`
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${unitPath(organizationId, projectId, unitId)}/change-entries${qs}`,
+          signal: query.signal,
+        },
+        changeEntryListSchema
+      )
+    },
+  }
+}
+
+export function createDeploymentsResource(runtime: Runtime) {
+  return {
+    record(
+      organizationId: string,
+      projectId: string,
+      releaseId: string,
+      input: RecordDeploymentInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${one(organizationId, projectId, releaseId)}/deployments`,
+          body: input,
+          signal: options.signal,
+        },
+        deploymentSchema
+      )
+    },
+    update(
+      organizationId: string,
+      projectId: string,
+      deploymentId: string,
+      input: UpdateDeploymentInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${project(organizationId, projectId)}/deployments/${encodeURIComponent(deploymentId)}`,
+          body: input,
+          signal: options.signal,
+        },
+        deploymentSchema
+      )
+    },
+    /** What is deployed across the organization. */
+    current(
+      organizationId: string,
+      query: CurrentDeploymentsQuery & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (query.environment) search.set('environment', query.environment)
+      if (query.edition) search.set('edition', query.edition)
+      const qs = search.toString()
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/deployments/current${qs ? `?${qs}` : ''}`,
+          signal: query.signal,
+        },
+        currentDeploymentsSchema
       )
     },
   }

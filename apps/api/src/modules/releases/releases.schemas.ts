@@ -130,7 +130,6 @@ export const createReleaseBodySchema = z.strictObject({
 })
 
 export const prepareReleaseBodySchema = z.strictObject({
-  unit: idParam,
   pre: z.enum(['alpha', 'beta']).optional(),
 })
 
@@ -192,7 +191,6 @@ export const currentVersionQuerySchema = z.strictObject({
 })
 
 export const createChangeEntryBodySchema = z.strictObject({
-  unit: idParam,
   summary: z.string().trim().min(1).max(500),
   bump: z.enum(CHANGE_BUMPS).default('patch'),
   category: z.enum(CHANGE_CATEGORIES),
@@ -207,7 +205,6 @@ export const createChangeEntryBodySchema = z.strictObject({
 })
 
 export const recordDeploymentBodySchema = z.strictObject({
-  releaseId: idParam,
   environment: z.enum(DEPLOYMENT_ENVIRONMENTS),
   edition: z.enum(DEPLOYMENT_EDITIONS).default('none'),
   provider: z.enum(DEPLOYMENT_PROVIDERS),
@@ -220,11 +217,60 @@ export const recordDeploymentBodySchema = z.strictObject({
   finishedAt: z.number().int().nullable().optional(),
 })
 
+export const deploymentParamsSchema = z.strictObject({
+  organizationId: idParam,
+  projectId: idParam,
+  deploymentId: idParam,
+})
+
+export const organizationParamsSchema = z.strictObject({
+  organizationId: idParam,
+})
+
+export const listChangeEntriesQuerySchema = z.strictObject({
+  unreleased: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+})
+
+export const updateDeploymentBodySchema = z
+  .strictObject({
+    status: z.enum(DEPLOYMENT_STATUSES).optional(),
+    providerDeployId: z.string().trim().max(300).nullable().optional(),
+    url: z.string().trim().url().max(2000).nullable().optional(),
+    verificationId: idParam.nullable().optional(),
+    finishedAt: z.number().int().nullable().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided to update a deployment.',
+  })
+
+export const rollbackBodySchema = z.strictObject({
+  environment: z.enum(DEPLOYMENT_ENVIRONMENTS),
+  toVersion: releaseVersionSchema.optional(),
+  reason: z.string().trim().min(1).max(1000),
+  withdraw: z.boolean().default(false),
+})
+
+export const currentDeploymentsQuerySchema = z.strictObject({
+  environment: z.enum(DEPLOYMENT_ENVIRONMENTS).optional(),
+  edition: z.enum(DEPLOYMENT_EDITIONS).optional(),
+})
+
 export type CreateReleaseInput = z.infer<typeof createReleaseBodySchema>
-export type PrepareReleaseInput = z.infer<typeof prepareReleaseBodySchema>
+export type PrepareReleaseInput = z.infer<typeof prepareReleaseBodySchema> & {
+  unit: string
+}
+export type UpdateDeploymentInput = z.infer<typeof updateDeploymentBodySchema>
+export type RollbackInput = z.infer<typeof rollbackBodySchema>
 export type UpdateReleaseInput = z.infer<typeof updateReleaseBodySchema>
 export type ListReleasesQuery = z.infer<typeof listReleasesQuerySchema>
 export type CreateReleaseUnitInput = z.infer<typeof createReleaseUnitBodySchema>
 export type UpdateReleaseUnitInput = z.infer<typeof updateReleaseUnitBodySchema>
-export type CreateChangeEntryInput = z.infer<typeof createChangeEntryBodySchema>
-export type RecordDeploymentInput = z.infer<typeof recordDeploymentBodySchema>
+export type CreateChangeEntryInput = z.infer<
+  typeof createChangeEntryBodySchema
+> & { unit: string }
+export type RecordDeploymentInput = z.infer<
+  typeof recordDeploymentBodySchema
+> & { releaseId: string }

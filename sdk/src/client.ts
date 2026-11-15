@@ -71,7 +71,12 @@ import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
 import { createWorkflowsResource } from './resources/workflows.js'
 import { createWorkItemTypesResource } from './resources/work-item-types.js'
-import { createReleasesResource } from './resources/releases.js'
+import {
+  createChangeEntriesResource,
+  createDeploymentsResource,
+  createReleasesResource,
+  createReleaseUnitsResource,
+} from './resources/releases.js'
 import { buildExtensionResources } from './extensions/resources.js'
 import { buildRuntime } from './runtime.js'
 import type { ClientOptions } from './types.js'
@@ -135,6 +140,9 @@ export function createProjectsClient(options: ClientOptions) {
     taskLists: createTaskListsResource(runtime),
     cycles: createCyclesResource(runtime),
     releases: createReleasesResource(runtime),
+    releaseUnits: createReleaseUnitsResource(runtime),
+    changeEntries: createChangeEntriesResource(runtime),
+    deployments: createDeploymentsResource(runtime),
     customFields: createCustomFieldsResource(runtime),
     customModules: createCustomModulesResource(runtime),
     customFieldValues: createCustomFieldValuesResource(runtime),

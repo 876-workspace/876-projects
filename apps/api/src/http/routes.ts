@@ -79,7 +79,7 @@ import {
   createProjectInitiativesRouter,
 } from '../modules/initiatives/index.js'
 import {
-  createChangeEntriesRouter,
+  createOrganizationDeploymentsRouter,
   createDeploymentsRouter,
   createReleasesRouter,
   createReleaseUnitsRouter,
@@ -259,12 +259,12 @@ export function buildRoutes(
     createReleaseUnitsRouter()
   )
   router.use(
-    '/v1/organizations/:organizationId/projects/:projectId/release-changes',
-    createChangeEntriesRouter()
-  )
-  router.use(
     '/v1/organizations/:organizationId/projects/:projectId/deployments',
     createDeploymentsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/deployments',
+    createOrganizationDeploymentsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/initiatives/:projectId/updates',

@@ -239,6 +239,19 @@ serves behind permission/revocation checks with a header CSP
 export, bodies, and search projections carry title/description/fallback and
 the explicit summary only — never executable source.
 
+## Releases
+
+A Release belongs to a release unit and carries a `0.x.y` version. `releaseUnits`
+manages units and reads `status` (pending changes, proposed version, consumers
+and the current version per environment) and `rollback`. `changeEntries` records
+and lists a unit's changes (`list(org, project, unit, { unreleased: true })`).
+`releases.prepare` proposes the version and creates the draft; `releases.update`
+moves it to `candidate`, then `released`, with the commit, tag, artifact and bill
+of materials. `deployments.record` and `deployments.update` track each deploy;
+`deployments.current(org)` lists what is deployed across the organization.
+Updates and removals send `expectedRevision`. Publishing needs `releases.publish`
+and production deployments need `deployments.promote`.
+
 ## Capabilities
 
 `planningCapabilities` reports exactly the implemented surface:

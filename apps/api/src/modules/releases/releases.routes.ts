@@ -6,6 +6,10 @@ const read = requireInternalKeyOrSession({
   module: 'projects',
   permission: 'projects.view',
 })
+const edit = requireInternalKeyOrSession({
+  module: 'projects',
+  permission: 'projects.edit',
+})
 const manage = requireInternalKeyOrSession({
   module: 'projects',
   permission: 'releases.manage',
@@ -14,18 +18,22 @@ const record = requireInternalKeyOrSession({
   module: 'projects',
   permission: 'deployments.record',
 })
+const promote = requireInternalKeyOrSession({
+  module: 'projects',
+  permission: 'deployments.promote',
+})
 
 export function createReleasesRouter(): Router {
   const router = Router({ mergeParams: true })
 
   router.get('/', read, controller.list)
-  router.post('/', manage, controller.create)
-  router.post('/prepare', manage, controller.prepare)
   router.get('/:releaseId', read, controller.retrieve)
   router.get('/:releaseId/page', read, controller.page)
   // Moving a Release to released or withdrawn also needs releases.publish (checked in the controller).
   router.patch('/:releaseId', manage, controller.update)
   router.delete('/:releaseId', manage, controller.remove)
+  // Production deployments also need deployments.promote (checked in the controller).
+  router.post('/:releaseId/deployments', record, controller.recordDeployment)
 
   return router
 }
@@ -34,25 +42,27 @@ export function createReleaseUnitsRouter(): Router {
   const router = Router({ mergeParams: true })
 
   router.get('/', read, controller.listUnits)
-  router.post('/', manage, controller.createUnit)
+  router.post('/', edit, controller.createUnit)
   router.get('/:unitId', read, controller.retrieveUnit)
-  router.patch('/:unitId', manage, controller.updateUnit)
-  router.get('/:unitId/pending', read, controller.pendingChanges)
-  router.get('/:unitId/consumers', read, controller.unitConsumers)
-  router.get('/:unitId/current-version', read, controller.currentVersion)
+  router.patch('/:unitId', edit, controller.updateUnit)
+  router.get('/:unitId/status', read, controller.unitStatus)
+  router.post('/:unitId/releases/prepare', manage, controller.prepare)
+  router.post('/:unitId/change-entries', edit, controller.createChangeEntry)
+  router.get('/:unitId/change-entries', read, controller.listChangeEntries)
+  router.post('/:unitId/rollback', promote, controller.rollback)
 
-  return router
-}
-
-export function createChangeEntriesRouter(): Router {
-  const router = Router({ mergeParams: true })
-  router.post('/', manage, controller.createChangeEntry)
   return router
 }
 
 export function createDeploymentsRouter(): Router {
   const router = Router({ mergeParams: true })
-  // Production deployments also need deployments.promote (checked in the controller).
-  router.post('/', record, controller.recordDeployment)
+  // Production deployments also need deployments.promote (checked in the service).
+  router.patch('/:deploymentId', record, controller.updateDeployment)
+  return router
+}
+
+export function createOrganizationDeploymentsRouter(): Router {
+  const router = Router({ mergeParams: true })
+  router.get('/current', read, controller.currentDeployments)
   return router
 }

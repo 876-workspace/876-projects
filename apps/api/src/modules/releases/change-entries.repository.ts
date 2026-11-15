@@ -78,3 +78,14 @@ export async function listForRelease(
     take: PENDING_LIMIT,
   })) as ChangeEntryRow[]
 }
+
+export async function listForUnit(
+  tenantId: string,
+  releaseUnitId: string
+): Promise<ChangeEntryRow[]> {
+  return (await prisma.changeEntry.findMany({
+    where: { tenantId, releaseUnitId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: PENDING_LIMIT,
+  })) as ChangeEntryRow[]
+}

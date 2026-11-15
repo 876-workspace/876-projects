@@ -5,15 +5,25 @@ import { visibleProjectIds } from '../initiatives/index.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
+import * as changeEntries from './change-entries.repository.js'
 import * as deployments from './deployments.repository.js'
 import * as repository from './release-units.repository.js'
-import { compareReleaseVersions, parseReleaseVersion } from './release-versions.js'
+import * as releases from './releases.repository.js'
+import {
+  compareReleaseVersions,
+  parseReleaseVersion,
+  proposeReleaseVersion,
+} from './release-versions.js'
 import type {
   CreateReleaseUnitInput,
   UpdateReleaseUnitInput,
 } from './releases.schemas.js'
 import {
+  serializeChangeEntry,
+  serializeDeployment,
   serializeReleaseUnit,
+  type SerializedChangeEntry,
+  type SerializedDeployment,
   type SerializedReleaseUnit,
 } from './releases.serializers.js'
 
@@ -253,4 +263,83 @@ export async function consumers(
     })
   )
   return { data: items, error: null }
+}
+
+export type UnitStatus = {
+  unit: SerializedReleaseUnit
+  pending: SerializedChangeEntry[]
+  /** Version `prepare` would create now; null when nothing is pending. */
+  proposedVersion: string | null
+  consumers: UnitConsumer[]
+  /** Latest succeeded Deployment per environment (and edition). */
+  current: Array<{
+    environment: string
+    edition: string
+    version: string
+    releaseId: string
+    deployment: SerializedDeployment
+  }>
+}
+
+const STATUS_ENVIRONMENTS = ['preview', 'staging', 'production'] as const
+
+export async function status(
+  organizationId: string,
+  projectId: string,
+  unitRef: string
+): Promise<ServiceResult<UnitStatus>> {
+  const scope = await resolveScope(organizationId, projectId)
+  if (scope.error) return scope
+  const tenantId = scope.data.tenant.id
+  const unit = await repository.retrieveUnit(
+    tenantId,
+    scope.data.project.id,
+    unitRef
+  )
+  if (!unit) return { data: null, error: notFound(unitRef) }
+
+  const [entries, history, consumerResult, latest] = await Promise.all([
+    changeEntries.listUnreleased(tenantId, unit.id),
+    releases.listReleasesOfUnit(unit.id),
+    consumers(organizationId, projectId, unit.id),
+    Promise.all(
+      STATUS_ENVIRONMENTS.map((environment) =>
+        deployments.latestSucceeded(tenantId, unit.id, environment)
+      )
+    ),
+  ])
+  if (consumerResult.error) return consumerResult
+
+  const proposedVersion =
+    entries.length === 0
+      ? null
+      : proposeReleaseVersion({
+          releasedVersions: history
+            .filter((release) => release.status === 'released')
+            .map((release) => release.version),
+          existingVersions: history.map((release) => release.version),
+          entries,
+        })
+  return {
+    data: {
+      unit: serializeReleaseUnit(unit),
+      pending: entries.map(serializeChangeEntry),
+      proposedVersion,
+      consumers: consumerResult.data,
+      current: latest.flatMap((row) => {
+        if (!row) return []
+        const { release, ...deployment } = row
+        return [
+          {
+            environment: row.environment,
+            edition: row.edition,
+            version: release.version,
+            releaseId: release.id,
+            deployment: serializeDeployment(deployment as never),
+          },
+        ]
+      }),
+    },
+    error: null,
+  }
 }

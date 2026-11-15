@@ -192,11 +192,16 @@ export async function prepare(
   return { data: serializeRelease(row), error: null }
 }
 
+export type ReleaseDetail = SerializedRelease & {
+  changeEntries: ReturnType<typeof serializeChangeEntry>[]
+  deployments: ReturnType<typeof serializeDeployment>[]
+}
+
 export async function retrieve(
   organizationId: string,
   projectId: string,
   releaseId: string
-): Promise<ServiceResult<SerializedRelease>> {
+): Promise<ServiceResult<ReleaseDetail>> {
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const row = await repository.retrieveRelease(
@@ -205,7 +210,18 @@ export async function retrieve(
     releaseId
   )
   if (!row) return { data: null, error: getError('projects/release-not-found') }
-  return { data: serializeRelease(row), error: null }
+  const [entries, deploymentRows] = await Promise.all([
+    changeEntries.listForRelease(scope.data.tenant.id, row.id),
+    deployments.listForRelease(scope.data.tenant.id, row.id),
+  ])
+  return {
+    data: {
+      ...serializeRelease(row),
+      changeEntries: entries.map(serializeChangeEntry),
+      deployments: deploymentRows.map(serializeDeployment),
+    },
+    error: null,
+  }
 }
 
 export async function list(

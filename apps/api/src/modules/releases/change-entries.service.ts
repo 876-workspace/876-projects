@@ -68,3 +68,19 @@ export async function pending(
   )
   return { data: rows.map(serializeChangeEntry), error: null }
 }
+
+export async function list(
+  organizationId: string,
+  projectId: string,
+  unitRef: string,
+  filter: { unreleased?: boolean }
+): Promise<ServiceResult<SerializedChangeEntry[]>> {
+  if (filter.unreleased) return pending(organizationId, projectId, unitRef)
+  const scope = await resolveUnit(organizationId, projectId, unitRef)
+  if (scope.error) return scope
+  const rows = await repository.listForUnit(
+    scope.data.tenantId,
+    scope.data.unit.id
+  )
+  return { data: rows.map(serializeChangeEntry), error: null }
+}
