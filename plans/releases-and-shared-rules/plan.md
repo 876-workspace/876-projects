@@ -445,6 +445,14 @@ window in §9.
 | 18 | Delivery report (deploy frequency, lead time, change failure rate, time to restore) and "introduced in" on bugs | [18](briefs/18-delivery-insights.md) | Community | 06–08 and recorded deployments | Codex Sol high + agy Sonnet (UI) |
 | 19 | What's-new feed, opt-in public changelog with RSS/Atom/JSON, release and deployment webhook events | [19](briefs/19-feeds-and-public-changelog.md) | Community | 10 | Codex Sol high + agy Sonnet (UI) |
 
+**Later phases** start when their trigger is true; each has a brief: [L00 index](briefs/L00-later-phases.md) (L01–L19:
+scheduled trains, flag links, locales, store export, provider webhooks, client versions, support lifecycle, Renovate,
+repository transfer, split check, rule rollout, standards audit, Git-canonical rules, versioned reference, live System
+map, portal releases, Goal release order, Linear CLI investigation, `@876/ui` without domains). **Split stages** have
+procedure briefs: [S00 index](briefs/S00-split-stages.md) (S0 AI-sized views, S2 pin one product, S3 extract a product,
+S4 extract a service). **Phase 00b** ([brief](briefs/00b-import-fix.md)) fixes the plan import (PROJ-193) and imports
+this folder; it can run first.
+
 Two lanes run in parallel from the start: **release lane** (03 → 06a → 06b → 06d → 06c → 07/08/09/10 → 18/19) on the main host, **rules lane**
 (13 → 14 → 15) on claudebox. 02 and 01 run immediately on either.
 

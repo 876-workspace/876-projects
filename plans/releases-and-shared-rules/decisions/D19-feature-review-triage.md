@@ -56,9 +56,12 @@ split, or needs an integration we do not have yet. Each deferral names what brin
 | Linear | Per-unit notes template (`ReleaseUnit.notesTemplate`) and a Changelog tab per unit | 06a, 08, 10 |
 | Linear | `release prepare` links Issues referenced by commit messages in the release range (existing magic-word parser) | 07 |
 
-## Deferred, with what brings each back
+## Later phases, each with its trigger
 
-| Idea | Brings it back |
+Every deferred idea has a written brief (`briefs/L00-later-phases.md` and `L01`–`L19`) so it can start as soon as its
+trigger is true, without new planning.
+
+| Idea | Trigger (brief) |
 | --- | --- |
 | I3 scheduled trains (cron, freeze, carry-over) | A unit with `releasePolicy: train` and more than one release a week |
 | I6 feature-flag links | Core exposes a read-only flag state endpoint to Projects |
