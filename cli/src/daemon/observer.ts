@@ -4,7 +4,9 @@ import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 
 import type { ObservedProcess } from '@876/projects'
-import { OBSERVED_HARNESSES } from '@876/projects'
+import { OBSERVED_HARNESSES, PROTECTED_PROCESS_RULES } from '@876/projects'
+
+type ProtectedRule = (typeof PROTECTED_PROCESS_RULES)[number]
 
 const exec = promisify(execFile)
 const PAGE_BYTES = 4096
@@ -22,6 +24,9 @@ type EnvKey = (typeof ENV_KEYS)[number]
 export type RawProcess = {
   pid: number
   ppid: number
+  /** Process group and session, where the platform reports them. */
+  pgid?: number
+  sid?: number
   /** The kernel's start identity: stat start tick on Linux, epoch ms elsewhere. */
   startTime: string
   name: string
@@ -58,7 +63,7 @@ export function harnessOf(
   return HARNESS_NAMES.has(script) ? script : null
 }
 
-const PROTECTED_NAMES: ReadonlyArray<readonly [RegExp, string]> = [
+const PROTECTED_NAMES: ReadonlyArray<readonly [RegExp, ProtectedRule]> = [
   [/^t3(?:-resource-monitor)?$/, 'T3 server'],
   [/^cloudflared$/, 'cloudflared'],
   [/^(?:code-server|code|code-tunnel)$/, 'VS Code or code-server'],
@@ -75,7 +80,7 @@ const TERMINAL_HOSTS = new Set(['tmux: server', 'tmux', 'screen', 'SCREEN'])
 export function protectedReason(
   process: Pick<RawProcess, 'name' | 'args'>,
   parents: readonly { name: string; args?: readonly string[] }[]
-): string | null {
+): ProtectedRule | null {
   const own = basename(process.args[0] ?? process.name)
   for (const [pattern, reason] of PROTECTED_NAMES)
     if (pattern.test(process.name) || pattern.test(own)) return reason
@@ -100,21 +105,6 @@ export function protectedReason(
   }
   return null
 }
-
-/** The protected rules as data, so `fleet_status` and tests show them. */
-export const PROTECTED_REASONS = [
-  'T3 server',
-  'cloudflared',
-  'VS Code or code-server',
-  'VS Code agent host',
-  'VS Code terminal',
-  'sshd',
-  'systemd',
-  '876 daemon',
-  'Codex app-server',
-  'opencode serve',
-  'attached terminal session',
-] as const
 
 const configDirs: Record<string, (home: string) => string> = {
   claude: (home) => join(home, '.claude'),
@@ -187,6 +177,8 @@ export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
       const raw: RawProcess = {
         pid,
         ppid: Number(fields[1]),
+        pgid: Number(fields[2]),
+        sid: Number(fields[3]),
         startTime: String(fields[19]),
         name,
         args: [],

@@ -14,6 +14,8 @@ model Machine {
   lastHeartbeatAt   BigInt? @map("last_heartbeat_at")
   inventories       Json?
   observedProcesses Json?   @map("observed_processes")
+  stopCandidates    Json?   @map("stop_candidates")
+  cleanupReport     Json?   @map("cleanup_report")
   draining          Boolean @default(false)
   createdAt         BigInt  @map("created_at")
   updatedAt         BigInt  @map("updated_at")
@@ -23,9 +25,31 @@ model Machine {
   runtimeBindings ExecutionRuntimeBinding[]
   limitSnapshots  AgentLimitSnapshot[]
   sessionBindings RuntimeSessionBinding[]
+  commands        MachineCommand[]
 
   @@id([tenantId, id])
   @@map("projects_machines")
+}
+
+/// A cleanup or stop the server asks one machine's daemon to run; the daemon's report completes it.
+model MachineCommand {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  machineId   String  @map("machine_id")
+  kind        String
+  runId       String? @map("run_id")
+  pid         Int?
+  startTime   String? @map("start_time")
+  requestedBy String  @map("requested_by")
+  requestedAt BigInt  @map("requested_at")
+  deliveredAt BigInt? @map("delivered_at")
+  completedAt BigInt? @map("completed_at")
+  result      Json?
+
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, machineId, completedAt])
+  @@map("projects_machine_commands")
 }
 
 model MachineEnrollment {

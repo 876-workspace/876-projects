@@ -27,6 +27,20 @@ export function createDeliveryRouter(): Router {
     machineOperator,
     machines.revoke
   )
+  router.post(
+    '/delivery/machines/:machineId/commands',
+    machineOperator,
+    machines.command
+  )
+  router.post(
+    '/delivery/machines/:machineId/cleanup-report',
+    machines.cleanupReport
+  )
+  router.post(
+    '/delivery/runs/:runId/cleanup',
+    machineOperator,
+    machines.runCleanup
+  )
   router.get('/delivery/fleet', machineOperator, machines.fleet)
   router.use(createDaemonCommandsRouter())
   router.use(createOperationLocksRouter())

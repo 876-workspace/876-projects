@@ -13,6 +13,9 @@ import {
   type ExecutionReport,
   type RuntimeCapabilities,
   type EnrollMachine,
+  type CleanupReport,
+  type MachineCommand,
+  type MachineCommandRequest,
   type MachineEnrollment,
   type MachineHeartbeat,
 } from '@876/projects'
@@ -59,8 +62,22 @@ export type DaemonApi = {
   ): Promise<{
     draining: boolean
     repositories: { id: string; url: string | null }[]
+    commands?: MachineCommand[]
   }>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
+  /** Sends a cleanup report with the machine credential; completes the command it answers. */
+  cleanupReport?(
+    machineId: string,
+    credential: string,
+    report: CleanupReport
+  ): Promise<void>
+  /** Asks a machine's daemon (through the server) to clean up or stop a process. */
+  machineCommand?(
+    machine: string,
+    request: MachineCommandRequest
+  ): Promise<MachineCommand>
+  /** Asks every machine that ran the Run's Executions for a cleanup pass. */
+  runCleanup?(runId: string): Promise<MachineCommand[]>
   activity?(executionId: string, text: string, running: boolean): Promise<void>
   session(executionId: string): Promise<AgentSession | null>
   reports(executionId: string): Promise<ExecutionReport[] | null>
@@ -112,6 +129,7 @@ export function createDaemonApi(
       const result = await http.post<{
         draining: boolean
         repositories: { id: string; url: string | null }[]
+        commands?: MachineCommand[]
       }>(
         `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
         body,
@@ -131,6 +149,35 @@ export function createDaemonApi(
       if (result.error)
         throw new Error(`Machine drain: ${result.error.message}`)
       return true
+    },
+    async cleanupReport(machineId, credential, report) {
+      const result = await http.post(
+        `/delivery/machines/${encodeURIComponent(machineId)}/cleanup-report`,
+        report,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS),
+        { 'x-876-machine-token': credential }
+      )
+      if (result.error)
+        throw new Error(`Cleanup report: ${result.error.message}`)
+    },
+    async machineCommand(machine, request) {
+      const result = await http.post<MachineCommand>(
+        `/delivery/machines/${encodeURIComponent(machine)}/commands`,
+        request,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (result.error)
+        throw new Error(`Machine command: ${result.error.message}`)
+      return result.data
+    },
+    async runCleanup(runId) {
+      const result = await http.post<{ data: MachineCommand[] }>(
+        `/delivery/runs/${encodeURIComponent(runId)}/cleanup`,
+        {},
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (result.error) throw new Error(`Run cleanup: ${result.error.message}`)
+      return result.data.data
     },
     async activity(executionId, text, running) {
       await http.post(`/delivery/agent-sessions/${encodeURIComponent(executionId)}/update`, {

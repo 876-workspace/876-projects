@@ -27,19 +27,28 @@ export function formatFleet(
           ...heavy.waiters.map((waiter) => heavyWaiterLine(waiter)),
         ]
       : []
+    const cleanup = machine.cleanup
+      ? `  cleanup ${machine.cleanup.trigger} ${new Date(machine.cleanup.finishedAt * 1000).toISOString()}: ${machine.cleanup.actions} actions, ${machine.cleanup.proposals} proposals; disk ${machine.cleanup.diskUsedPercent ?? '?'}% used${machine.cleanup.diskAlert ? ' (ALERT)' : ''}`
+      : null
     const line = [
       head,
       ...machine.agents.map((agent) => agentLine(agent, nowSeconds)),
       ...heavyLines,
+      ...machine.stopCandidates.map(
+        (candidate) =>
+          `  stop candidate ${candidate.pid}:${candidate.startTime} ${candidate.harness ?? 'process'}${candidate.cwd ? ` in ${candidate.cwd}` : ''}: ${candidate.reason} (eight76 fleet stop ${machine.label} ${candidate.pid}:${candidate.startTime})`
+      ),
+      ...(cleanup ? [cleanup] : []),
       ...(machine.locks ?? []).map((lock) =>
         operationLockLine(lock, nowSeconds)
       ),
     ].join('\n')
     return detail
-      ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories, ...(machine.locks !== undefined ? { locks: machine.locks } : {}) })}`
+      ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories, cleanupReport: machine.cleanupReport, ...(machine.locks !== undefined ? { locks: machine.locks } : {}) })}`
       : line
   })
   if (!lines.length) lines.push('No machines enrolled.')
+  lines.push(`Never stopped: ${fleet.protectedRules.join(', ')}.`)
   lines.push('Accounts and buckets:')
   for (const account of fleet.accounts ?? []) {
     const resetPassed = account.state === 'exhausted' && account.resetsAt !== null && account.resetsAt <= nowSeconds

@@ -135,6 +135,7 @@ describe('client.delivery.routeHealth', () => {
             object: 'fleet',
             machines: [],
             accounts: [],
+            protectedRules: [],
             suspendedRoutes: [record],
           },
           error: null,

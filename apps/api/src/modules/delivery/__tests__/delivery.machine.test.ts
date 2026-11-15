@@ -20,6 +20,7 @@ const { repository, shared, delivery, routeHealth, locksRepo } = vi.hoisted(() =
     listExecutionsByIds: vi.fn(),
     setMachineDraining: vi.fn(),
     revokeMachine: vi.fn(),
+    takePendingCommands: vi.fn(),
   },
   shared: { resolveEnabledTenant: vi.fn() },
   delivery: { listRepositories: vi.fn() },
@@ -97,6 +98,7 @@ beforeEach(() => {
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listActiveBindings.mockResolvedValue([])
   repository.listExecutionsByIds.mockResolvedValue([])
+  repository.takePendingCommands.mockResolvedValue([])
   delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
   locksRepo.list.mockResolvedValue([])
