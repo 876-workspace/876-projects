@@ -7,6 +7,11 @@ export const RELEASE_EVENT_TYPES = [
   'updated',
   'status_changed',
   'deleted',
+  'prepared',
+  'deployment_recorded',
+  'unit_created',
+  'unit_updated',
+  'change_entry_created',
 ] as const
 
 export type ReleaseEventType = (typeof RELEASE_EVENT_TYPES)[number]
@@ -23,7 +28,7 @@ export async function recordReleaseEvents(
   params: {
     tenantId: string
     projectId: string
-    releaseId: string
+    releaseId: string | null
     actor: ProjectActor
     createdAt: bigint
     events: readonly ReleaseEvent[]

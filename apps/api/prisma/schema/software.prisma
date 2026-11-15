@@ -34,6 +34,7 @@ model SoftwareEntity {
   incomingRelations SoftwareEntityRelation[] @relation("SoftwareRelationTo")
   links             SoftwareEntityLink[]
   docsPages         DocsPage[]
+  releaseUnit       ReleaseUnit?
 
   @@unique([tenantId, projectId, key])
   @@index([tenantId, projectId, kind])

@@ -2,61 +2,64 @@ import { clearIssueRelease } from '../issues/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
-import {
-  fromDbUnixSeconds,
-  toDbUnixSeconds,
-} from '../../platform/timestamps.js'
+import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import type { ProjectActor } from '../projects/project-activity.js'
-import { recordReleaseEvents } from './releases.activity.js'
-import type {
-  CreateReleaseInput,
-  ListReleasesQuery,
-  UpdateReleaseInput,
-} from './releases.schemas.js'
+import { recordReleaseEvents, type ReleaseEvent } from './releases.activity.js'
+import type { ListReleasesQuery } from './releases.schemas.js'
 import type { ReleaseRow } from './releases.serializers.js'
+
+export type ReleaseWrite = Prisma.ReleaseUncheckedUpdateManyInput
 
 export async function retrieveRelease(
   tenantId: string,
   projectId: string,
   releaseId: string
 ): Promise<ReleaseRow | null> {
-  const row = await prisma.release.findFirst({
+  return (await prisma.release.findFirst({
     where: { tenantId, projectId, id: releaseId },
-  })
-  return row as ReleaseRow | null
+  })) as ReleaseRow | null
 }
 
 export async function retrieveReleaseById(
   tenantId: string,
   releaseId: string
 ): Promise<ReleaseRow | null> {
-  const row = await prisma.release.findFirst({
+  return (await prisma.release.findFirst({
     where: { tenantId, id: releaseId },
-  })
-  return row as ReleaseRow | null
+  })) as ReleaseRow | null
 }
 
-export async function retrieveReleaseByName(
-  tenantId: string,
-  projectId: string,
-  name: string
+export async function retrieveReleaseByVersion(
+  releaseUnitId: string,
+  version: string
 ): Promise<ReleaseRow | null> {
-  const row = await prisma.release.findFirst({
-    where: { tenantId, projectId, name },
+  return (await prisma.release.findFirst({
+    where: { releaseUnitId, version },
+  })) as ReleaseRow | null
+}
+
+/** Every Release of a unit, newest first; the version rules read the whole history. */
+export async function listReleasesOfUnit(
+  releaseUnitId: string
+): Promise<Array<Pick<ReleaseRow, 'id' | 'version' | 'status'>>> {
+  return prisma.release.findMany({
+    where: { releaseUnitId },
+    select: { id: true, version: true, status: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   })
-  return row as ReleaseRow | null
 }
 
 export async function listReleases(
   tenantId: string,
   projectId: string,
-  query: ListReleasesQuery
+  query: ListReleasesQuery & { releaseUnitId?: string }
 ): Promise<{ items: ReleaseRow[]; totalCount: number; hasMore: boolean }> {
   const limit = Math.min(query.limit ?? 50, 100)
   const where: Prisma.ReleaseWhereInput = {
     tenantId,
     projectId,
     ...(query.status ? { status: query.status } : {}),
+    ...(query.releaseUnitId ? { releaseUnitId: query.releaseUnitId } : {}),
   }
 
   const findManyArgs: Prisma.ReleaseFindManyArgs = {
@@ -79,125 +82,82 @@ export async function listReleases(
   return { items: items as ReleaseRow[], totalCount, hasMore }
 }
 
+export type NewRelease = {
+  releaseUnitId: string
+  version: string
+  channel: string
+  name: string
+  description?: string | null
+  startDate?: bigint | null
+  releaseDate?: bigint | null
+}
+
+/** Creates a draft; with `entryIds` it also links those unreleased entries in the same transaction. */
 export async function createRelease(
   tenantId: string,
   projectId: string,
-  input: CreateReleaseInput,
+  input: NewRelease,
   now: bigint,
-  actor: ProjectActor
+  actor: ProjectActor,
+  event: ReleaseEvent,
+  entryIds: readonly string[] = []
 ): Promise<ReleaseRow> {
   return prisma.$transaction(async (tx) => {
     const id = generateId('release')
-    const status = input.status ?? 'planned'
-    const releasedAt =
-      status === 'released'
-        ? input.releasedAt !== undefined
-          ? input.releasedAt !== null
-            ? toDbUnixSeconds(input.releasedAt)
-            : null
-          : now
-        : input.releasedAt !== undefined && input.releasedAt !== null
-          ? toDbUnixSeconds(input.releasedAt)
-          : null
-
     const row = await tx.release.create({
       data: {
         id,
         tenantId,
         projectId,
+        releaseUnitId: input.releaseUnitId,
         name: input.name,
         description: input.description ?? null,
-        status,
-        startDate:
-          input.startDate !== undefined && input.startDate !== null
-            ? toDbUnixSeconds(input.startDate)
-            : null,
-        releaseDate:
-          input.releaseDate !== undefined && input.releaseDate !== null
-            ? toDbUnixSeconds(input.releaseDate)
-            : null,
-        releasedAt,
+        version: input.version,
+        channel: input.channel,
+        status: 'draft',
+        startDate: input.startDate ?? null,
+        releaseDate: input.releaseDate ?? null,
         createdAt: now,
         updatedAt: now,
       },
     })
-
+    if (entryIds.length > 0)
+      await tx.changeEntry.updateMany({
+        where: { tenantId, id: { in: [...entryIds] }, releaseId: null },
+        data: { releaseId: id },
+      })
     await recordReleaseEvents(tx, {
       tenantId,
       projectId,
       releaseId: id,
       actor,
       createdAt: now,
-      events: [{ type: 'created', to: input.name }],
+      events: [event],
     })
-
     return row as ReleaseRow
   })
 }
 
+/**
+ * Compare-and-set on `revision`: returns null when another write got there
+ * first, so the service reports a revision conflict.
+ */
 export async function updateRelease(
   tenantId: string,
   projectId: string,
   releaseId: string,
-  input: UpdateReleaseInput,
-  existing: ReleaseRow,
+  expectedRevision: number,
+  data: ReleaseWrite,
   now: bigint,
-  actor: ProjectActor
-): Promise<ReleaseRow> {
+  actor: ProjectActor,
+  events: readonly ReleaseEvent[]
+): Promise<ReleaseRow | null> {
   return prisma.$transaction(async (tx) => {
-    const data: Prisma.ReleaseUpdateInput = {
-      updatedAt: now,
-    }
-
-    if (input.name !== undefined) data.name = input.name
-    if (input.description !== undefined) data.description = input.description
-    if (input.startDate !== undefined)
-      data.startDate =
-        input.startDate !== null ? toDbUnixSeconds(input.startDate) : null
-    if (input.releaseDate !== undefined)
-      data.releaseDate =
-        input.releaseDate !== null ? toDbUnixSeconds(input.releaseDate) : null
-
-    if (input.status !== undefined) {
-      data.status = input.status
-      if (
-        input.status === 'released' &&
-        existing.status !== 'released' &&
-        input.releasedAt === undefined
-      ) {
-        data.releasedAt = now
-      }
-    }
-    if (input.releasedAt !== undefined) {
-      data.releasedAt =
-        input.releasedAt !== null ? toDbUnixSeconds(input.releasedAt) : null
-    }
-
-    const row = await tx.release.update({
-      where: { id: releaseId },
-      data,
+    const result = await tx.release.updateMany({
+      where: { id: releaseId, tenantId, projectId, revision: expectedRevision },
+      data: { ...data, updatedAt: now, revision: { increment: 1 } },
     })
-
-    const events: Array<{
-      type: 'updated' | 'status_changed'
-      from?: string | null
-      to?: string | null
-    }> = []
-    if (input.status !== undefined && input.status !== existing.status) {
-      events.push({
-        type: 'status_changed',
-        from: existing.status,
-        to: input.status,
-      })
-    }
-    if (input.name !== undefined && input.name !== existing.name) {
-      events.push({
-        type: 'updated',
-        from: existing.name,
-        to: input.name,
-      })
-    }
-
+    if (result.count === 0) return null
     await recordReleaseEvents(tx, {
       tenantId,
       projectId,
@@ -206,8 +166,9 @@ export async function updateRelease(
       createdAt: now,
       events,
     })
-
-    return row as ReleaseRow
+    return (await tx.release.findFirst({
+      where: { id: releaseId, tenantId },
+    })) as ReleaseRow | null
   })
 }
 
@@ -215,17 +176,17 @@ export async function removeRelease(
   tenantId: string,
   projectId: string,
   releaseId: string,
+  expectedRevision: number,
   name: string,
   now: bigint,
   actor: ProjectActor
-): Promise<void> {
-  await prisma.$transaction(async (tx) => {
-    await clearIssueRelease(tx, { tenantId, projectId, releaseId, now })
-
-    await tx.release.delete({
-      where: { id: releaseId },
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const result = await tx.release.deleteMany({
+      where: { id: releaseId, tenantId, projectId, revision: expectedRevision },
     })
-
+    if (result.count === 0) return false
+    await clearIssueRelease(tx, { tenantId, projectId, releaseId, now })
     await recordReleaseEvents(tx, {
       tenantId,
       projectId,
@@ -234,6 +195,7 @@ export async function removeRelease(
       createdAt: now,
       events: [{ type: 'deleted', from: name }],
     })
+    return true
   })
 }
 

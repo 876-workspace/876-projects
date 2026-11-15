@@ -394,6 +394,18 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: false,
   }),
   definePreference({
+    key: 'releases.requireStandardsCheck',
+    group: 'releases',
+    // TODO(guidance): label and description for releases.requireStandardsCheck
+    label: 'TODO(guidance): require shared-rules check label',
+    description: 'TODO(guidance): require shared-rules check description',
+    scopes: ['organization'],
+    schema: z.boolean(),
+    default: false,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
     key: 'liveView.include',
     group: 'live-view',
     label: 'Live view shows',

@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { prismaMock, tenantsMock, projectsMock } = vi.hoisted(() => ({
+const { prismaMock, tenantsMock, projectsMock, preferencesMock } = vi.hoisted(
+  () => ({
   prismaMock: {
     release: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
       create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
     },
+    releaseUnit: { findFirst: vi.fn() },
+    softwareEntity: { findFirst: vi.fn() },
+    changeEntry: { findMany: vi.fn(), updateMany: vi.fn() },
+    deployment: { findMany: vi.fn() },
     issue: {
       findMany: vi.fn(),
       updateMany: vi.fn(),
@@ -28,7 +33,11 @@ const { prismaMock, tenantsMock, projectsMock } = vi.hoisted(() => ({
   projectsMock: {
     resolveProject: vi.fn(),
   },
-}))
+  preferencesMock: {
+    resolveForProject: vi.fn(),
+  },
+  })
+)
 
 vi.mock('../../../db/index.js', () => ({
   prisma: prismaMock,
@@ -36,6 +45,7 @@ vi.mock('../../../db/index.js', () => ({
 
 vi.mock('../../tenants/index.js', () => tenantsMock)
 vi.mock('../../projects/index.js', () => projectsMock)
+vi.mock('../../preferences/index.js', () => preferencesMock)
 
 import * as releasesService from '../releases.service.js'
 
@@ -58,9 +68,23 @@ function makeReleaseRow(overrides: Record<string, unknown> = {}) {
     id: 'rel_1',
     tenantId: 'ten_1',
     projectId: 'prj_1',
-    name: 'v1.0.0',
+    releaseUnitId: 'relu_1',
+    name: 'Invoice 0.1.0',
     description: 'Initial release',
-    status: 'planned',
+    version: '0.1.0',
+    channel: 'stable',
+    status: 'draft',
+    commitSha: null,
+    tag: null,
+    buildNumber: null,
+    artifact: null,
+    billOfMaterials: null,
+    standardsSnapshot: null,
+    notes: null,
+    approvedByUserId: null,
+    approvedAt: null,
+    publishedAt: null,
+    revision: 1,
     startDate: 1700000000n,
     releaseDate: 1700086400n,
     releasedAt: null,
@@ -70,30 +94,49 @@ function makeReleaseRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
+const UNIT = {
+  id: 'relu_1',
+  tenantId: 'ten_1',
+  projectId: 'prj_1',
+  softwareEntityId: 'swent_1',
+  packageName: null,
+  repositoryId: 'repo_1',
+  sourcePath: null,
+  distribution: 'none',
+  tagPrefix: 'invoice',
+  releasePolicy: 'manual',
+  deployConfig: null,
+  notesTemplate: null,
+  createdAt: 1n,
+  updatedAt: 1n,
+}
+
+function useUnitRows() {
+  prismaMock.changeEntry.findMany.mockResolvedValue([])
+  prismaMock.deployment.findMany.mockResolvedValue([])
+}
+
 describe('releases.service', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     tenantsMock.resolveTenant.mockResolvedValue(TENANT)
     projectsMock.resolveProject.mockResolvedValue(PROJECT)
+    preferencesMock.resolveForProject.mockResolvedValue([])
     prismaMock.$transaction.mockImplementation(
       async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock)
     )
   })
 
-  it('creates a release and serializes timestamps', async () => {
+  it('creates a draft release for a unit and serializes timestamps', async () => {
+    prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(UNIT)
     prismaMock.release.findFirst.mockResolvedValueOnce(null)
+    prismaMock.softwareEntity.findFirst.mockResolvedValueOnce({ name: 'Invoice' })
     prismaMock.release.create.mockResolvedValueOnce(makeReleaseRow())
 
     const res = await releasesService.create(
       'org_1',
       'prj_1',
-      {
-        name: 'v1.0.0',
-        description: 'Initial release',
-        status: 'planned',
-        startDate: 1700000000,
-        releaseDate: 1700086400,
-      },
+      { unit: 'invoice', version: '0.1.0', startDate: 1700000000 },
       ACTOR
     )
 
@@ -101,71 +144,380 @@ describe('releases.service', () => {
     expect(res.data).toMatchObject({
       object: 'projects.release',
       id: 'rel_1',
-      projectId: 'prj_1',
-      name: 'v1.0.0',
-      status: 'planned',
+      version: '0.1.0',
+      status: 'draft',
+      revision: 1,
       startDate: 1700000000,
-      releaseDate: 1700086400,
     })
+    expect(prismaMock.release.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: 'Invoice 0.1.0',
+          status: 'draft',
+          releaseUnitId: 'relu_1',
+        }),
+      })
+    )
     expect(prismaMock.activityEvent.createMany).toHaveBeenCalledTimes(1)
   })
 
-  it('rejects duplicate release name within the same project', async () => {
+  it('rejects a version that is not 0.x.y', async () => {
+    prismaMock.releaseUnit.findFirst.mockResolvedValue(UNIT)
+    for (const version of ['1.0.0', 'v0.1.0', '0.1', '0.1.0-rc.1', '0.01.0']) {
+      const res = await releasesService.create(
+        'org_1',
+        'prj_1',
+        { unit: 'invoice', version },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-version-invalid')
+    }
+    expect(prismaMock.release.create).not.toHaveBeenCalled()
+  })
+
+  it('rejects a duplicate version within the same unit', async () => {
+    prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(UNIT)
     prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
 
     const res = await releasesService.create(
       'org_1',
       'prj_1',
-      { name: 'v1.0.0' },
+      { unit: 'invoice', version: '0.1.0' },
       ACTOR
     )
 
-    expect(res.data).toBeNull()
-    expect(res.error?.code).toBe('projects/release-name-taken')
+    expect(res.error?.code).toBe('projects/release-version-taken')
+    expect(res.error?.message).toContain('Version 0.1.0 of invoice already exists')
     expect(prismaMock.release.create).not.toHaveBeenCalled()
   })
 
-  it('updates release status to released and sets releasedAt when not already set', async () => {
-    prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
-    prismaMock.release.update.mockResolvedValueOnce(
-      makeReleaseRow({ status: 'released', releasedAt: 1700090000n })
-    )
-
-    const res = await releasesService.update(
+  it('reports an unknown unit', async () => {
+    prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(null)
+    const res = await releasesService.create(
       'org_1',
       'prj_1',
-      'rel_1',
-      { status: 'released' },
+      { unit: 'nope', version: '0.1.0' },
       ACTOR
     )
-
-    expect(res.error).toBeNull()
-    expect(res.data?.status).toBe('released')
-    expect(res.data?.releasedAt).toBe(1700090000)
-    expect(prismaMock.release.update).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          status: 'released',
-          releasedAt: expect.any(BigInt),
-        }),
-      })
-    )
+    expect(res.error?.code).toBe('projects/release-unit-not-found')
   })
 
-  it('clears issue.releaseId when deleting a release', async () => {
-    prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
-    prismaMock.issue.updateMany.mockResolvedValueOnce({ count: 2 })
-    prismaMock.release.delete.mockResolvedValueOnce(makeReleaseRow())
+  describe('prepare', () => {
+    function history(rows: Array<{ version: string; status: string }>) {
+      prismaMock.release.findMany.mockResolvedValueOnce(
+        rows.map((row, i) => ({ id: `rel_${i}`, ...row }))
+      )
+    }
 
-    const res = await releasesService.remove('org_1', 'prj_1', 'rel_1', ACTOR)
+    it('proposes 0.1.0 for the first release ever and links unreleased entries', async () => {
+      prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(UNIT)
+      history([])
+      prismaMock.changeEntry.findMany.mockResolvedValueOnce([
+        { id: 'chg_1', bump: 'patch', breaking: false },
+      ])
+      prismaMock.softwareEntity.findFirst.mockResolvedValueOnce({ name: 'Invoice' })
+      prismaMock.release.create.mockResolvedValueOnce(makeReleaseRow())
 
-    expect(res.error).toBeNull()
-    expect(prismaMock.issue.updateMany).toHaveBeenCalledWith({
-      where: { tenantId: 'ten_1', projectId: 'prj_1', releaseId: 'rel_1' },
-      data: { releaseId: null, updatedAt: expect.any(BigInt) },
+      const res = await releasesService.prepare(
+        'org_1',
+        'prj_1',
+        { unit: 'invoice' },
+        ACTOR
+      )
+
+      expect(res.error).toBeNull()
+      expect(prismaMock.release.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ version: '0.1.0', status: 'draft' }),
+        })
+      )
+      expect(prismaMock.changeEntry.updateMany).toHaveBeenCalledWith({
+        where: { tenantId: 'ten_1', id: { in: ['chg_1'] }, releaseId: null },
+        data: { releaseId: expect.any(String) },
+      })
     })
-    expect(prismaMock.release.delete).toHaveBeenCalledWith({
-      where: { id: 'rel_1' },
+
+    it('bumps the minor when an unreleased entry is breaking', async () => {
+      prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(UNIT)
+      history([{ version: '0.2.3', status: 'released' }])
+      prismaMock.changeEntry.findMany.mockResolvedValueOnce([
+        { id: 'chg_1', bump: 'patch', breaking: true },
+      ])
+      prismaMock.softwareEntity.findFirst.mockResolvedValueOnce(null)
+      prismaMock.release.create.mockResolvedValueOnce(makeReleaseRow())
+
+      await releasesService.prepare('org_1', 'prj_1', { unit: 'invoice' }, ACTOR)
+
+      expect(prismaMock.release.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            version: '0.3.0',
+            name: 'invoice 0.3.0',
+          }),
+        })
+      )
+    })
+  })
+
+  describe('update', () => {
+    const publishable = {
+      status: 'candidate',
+      commitSha: 'abcdef1234',
+      tag: 'invoice@0.1.0',
+    }
+
+    function loadRelease(overrides: Record<string, unknown> = {}) {
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow(overrides)
+      )
+      prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(UNIT)
+    }
+
+    it('moves a draft to candidate and bumps the revision', async () => {
+      loadRelease()
+      prismaMock.release.updateMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow({ status: 'candidate', revision: 2 })
+      )
+
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'candidate' },
+        ACTOR
+      )
+
+      expect(res.error).toBeNull()
+      expect(res.data).toMatchObject({ status: 'candidate', revision: 2 })
+      expect(prismaMock.release.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'rel_1',
+          tenantId: 'ten_1',
+          projectId: 'prj_1',
+          revision: 1,
+        },
+        data: expect.objectContaining({
+          status: 'candidate',
+          revision: { increment: 1 },
+        }),
+      })
+      expect(prismaMock.activityEvent.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            eventType: 'release.status_changed',
+            actorId: 'usr_1',
+            metadata: expect.objectContaining({ from: 'draft', to: 'candidate' }),
+          }),
+        ],
+      })
+    })
+
+    it('reports a stale revision before writing', async () => {
+      loadRelease({ revision: 3 })
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, name: 'x' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-revision-conflict')
+      expect(prismaMock.release.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('reports a lost compare-and-set as a revision conflict', async () => {
+      loadRelease()
+      prismaMock.release.updateMany.mockResolvedValueOnce({ count: 0 })
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, name: 'x' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-revision-conflict')
+    })
+
+    it('requires a candidate before releasing', async () => {
+      loadRelease()
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'released', commitSha: 'abcdef1234', tag: 't' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-not-candidate')
+      expect(res.error?.message).toBe(
+        'Release invoice 0.1.0 is draft. Only a candidate can be published.'
+      )
+    })
+
+    it('requires a commit and tag to release', async () => {
+      loadRelease({ status: 'candidate' })
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'released' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-publish-incomplete')
+      expect(res.error?.message).toContain('commitSha and tag')
+    })
+
+    it('releases a candidate and stamps publishedAt', async () => {
+      loadRelease(publishable)
+      prismaMock.release.updateMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow({ ...publishable, status: 'released', publishedAt: 1700090000n, revision: 2 })
+      )
+
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'released' },
+        ACTOR
+      )
+
+      expect(res.error).toBeNull()
+      expect(res.data).toMatchObject({ status: 'released', publishedAt: 1700090000 })
+      expect(prismaMock.release.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'released',
+            publishedAt: expect.any(BigInt),
+            releasedAt: expect.any(BigInt),
+          }),
+        })
+      )
+    })
+
+    it('blocks releasing when the organization requires a clean standards check', async () => {
+      loadRelease(publishable)
+      preferencesMock.resolveForProject.mockResolvedValueOnce([
+        { key: 'releases.requireStandardsCheck', value: true },
+      ])
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'released' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-standards-check-required')
+      expect(prismaMock.release.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('rejects every change to a released release except withdrawing it', async () => {
+      for (const body of [
+        { expectedRevision: 2, name: 'Renamed' },
+        { expectedRevision: 2, status: 'candidate' as const },
+        { expectedRevision: 2, status: 'withdrawn' as const, name: 'Renamed' },
+        { expectedRevision: 2, notes: { internal: 'x' } },
+      ]) {
+        loadRelease({ ...publishable, status: 'released', revision: 2 })
+        const res = await releasesService.update(
+          'org_1',
+          'prj_1',
+          'rel_1',
+          body,
+          ACTOR
+        )
+        expect(res.error?.code).toBe('projects/release-immutable')
+      }
+      expect(prismaMock.release.updateMany).not.toHaveBeenCalled()
+    })
+
+    it('lets a released release be withdrawn', async () => {
+      loadRelease({ ...publishable, status: 'released', revision: 2 })
+      prismaMock.release.updateMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow({ status: 'withdrawn', revision: 3 })
+      )
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 2, status: 'withdrawn' },
+        ACTOR
+      )
+      expect(res.error).toBeNull()
+      expect(res.data?.status).toBe('withdrawn')
+    })
+
+    it('rejects moves out of withdrawn and back to draft', async () => {
+      loadRelease({ status: 'withdrawn' })
+      const res = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, status: 'draft' },
+        ACTOR
+      )
+      expect(res.error?.code).toBe('projects/release-transition-invalid')
+    })
+
+    it('refuses to change the version into a taken or invalid one', async () => {
+      loadRelease()
+      const invalid = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, version: '1.0.0' },
+        ACTOR
+      )
+      expect(invalid.error?.code).toBe('projects/release-version-invalid')
+
+      loadRelease()
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow({ id: 'rel_2', version: '0.2.0' })
+      )
+      const taken = await releasesService.update(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        { expectedRevision: 1, version: '0.2.0' },
+        ACTOR
+      )
+      expect(taken.error?.code).toBe('projects/release-version-taken')
+    })
+  })
+
+  describe('remove', () => {
+    it('clears issue.releaseId when deleting a draft release', async () => {
+      prismaMock.release.findFirst.mockResolvedValueOnce(makeReleaseRow())
+      prismaMock.release.deleteMany.mockResolvedValueOnce({ count: 1 })
+      prismaMock.issue.updateMany.mockResolvedValueOnce({ count: 2 })
+
+      const res = await releasesService.remove(
+        'org_1',
+        'prj_1',
+        'rel_1',
+        1,
+        ACTOR
+      )
+
+      expect(res.error).toBeNull()
+      expect(prismaMock.issue.updateMany).toHaveBeenCalledWith({
+        where: { tenantId: 'ten_1', projectId: 'prj_1', releaseId: 'rel_1' },
+        data: { releaseId: null, updatedAt: expect.any(BigInt) },
+      })
+      expect(prismaMock.release.deleteMany).toHaveBeenCalledWith({
+        where: { id: 'rel_1', tenantId: 'ten_1', projectId: 'prj_1', revision: 1 },
+      })
+    })
+
+    it('never deletes a released release', async () => {
+      prismaMock.release.findFirst.mockResolvedValueOnce(
+        makeReleaseRow({ status: 'released' })
+      )
+      prismaMock.releaseUnit.findFirst.mockResolvedValueOnce(UNIT)
+      const res = await releasesService.remove('org_1', 'prj_1', 'rel_1', 1, ACTOR)
+      expect(res.error?.code).toBe('projects/release-immutable')
+      expect(prismaMock.release.deleteMany).not.toHaveBeenCalled()
     })
   })
 
@@ -228,6 +580,7 @@ describe('releases.service', () => {
     ]
     useLinkRows(linkRows)
 
+    useUnitRows()
     const res = await releasesService.getReleasePage('org_1', 'prj_1', 'rel_1')
 
     expect(res.error).toBeNull()
@@ -266,6 +619,7 @@ describe('releases.service', () => {
       row('pr_old', 'pull-request', 10n),
     ])
 
+    useUnitRows()
     const res = await releasesService.getReleasePage('org_1', 'prj_1', 'rel_1')
 
     expect(res.data?.pullRequests.map((l) => l.id)).toEqual(['pr_old'])

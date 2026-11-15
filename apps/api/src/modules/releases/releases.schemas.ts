@@ -1,49 +1,230 @@
 import { z } from 'zod'
+import { RELEASE_CHANNELS, RELEASE_STATUSES } from './release-versions.js'
 
-export const RELEASE_STATUSES = ['planned', 'released', 'archived'] as const
-export type ReleaseStatus = (typeof RELEASE_STATUSES)[number]
+export { RELEASE_CHANNELS, RELEASE_STATUSES }
+export type { ReleaseChannel, ReleaseStatus } from './release-versions.js'
 
 export const releaseStatusSchema = z.enum(RELEASE_STATUSES)
+export const releaseChannelSchema = z.enum(RELEASE_CHANNELS)
+
+export const RELEASE_DISTRIBUTIONS = [
+  'npm',
+  'tarball',
+  'netlify',
+  'vercel',
+  'container',
+  'store',
+  'none',
+] as const
+export const RELEASE_POLICIES = ['manual', 'train'] as const
+export const CHANGE_BUMPS = ['patch', 'minor'] as const
+export const CHANGE_CATEGORIES = [
+  'added',
+  'changed',
+  'deprecated',
+  'removed',
+  'fixed',
+  'security',
+] as const
+export const DEPLOYMENT_ENVIRONMENTS = [
+  'preview',
+  'staging',
+  'production',
+] as const
+export const DEPLOYMENT_EDITIONS = ['community', 'cloud', 'none'] as const
+export const DEPLOYMENT_PROVIDERS = ['netlify', 'vercel', 'other'] as const
+export const DEPLOYMENT_STATUSES = [
+  'started',
+  'succeeded',
+  'failed',
+  'rolled-back',
+] as const
+
+const idParam = z.string().trim().min(1)
+
+/** Shape only; the service rejects non-0.x.y values with projects/release-version-invalid. */
+export const releaseVersionSchema = z.string().trim().min(1).max(64)
+
+/** A built artifact: where it is, its digest and who built it (I44, I17). */
+export const releaseArtifactSchema = z.strictObject({
+  kind: z.enum(['tarball', 'commit', 'build']),
+  location: z.string().trim().min(1).max(2000),
+  sha256: z.string().trim().regex(/^[0-9a-f]{64}$/),
+  builtAt: z.number().int(),
+  builder: z.strictObject({
+    machine: z.string().trim().min(1).max(200),
+    actor: z.string().trim().min(1).max(200),
+  }),
+  migrations: z.array(z.string().trim().min(1).max(500)).max(500).optional(),
+})
+export type ReleaseArtifact = z.infer<typeof releaseArtifactSchema>
+
+export const billOfMaterialsSchema = z
+  .array(
+    z.strictObject({
+      package: z.string().trim().min(1).max(300),
+      version: z.string().trim().min(1).max(100),
+      source: z.enum(['workspace', 'registry']),
+      commit: z.string().trim().max(100).nullable().optional(),
+    })
+  )
+  .max(2000)
+export type BillOfMaterials = z.infer<typeof billOfMaterialsSchema>
+
+/** Provider ids, commands, smoke check and migration globs. No secrets. */
+export const deployConfigSchema = z
+  .looseObject({
+    smoke: z
+      .strictObject({
+        url: z.string().trim().url().max(2000),
+        expectStatus: z.number().int().min(100).max(599).optional(),
+        timeoutMs: z.number().int().min(1).max(600_000).optional(),
+      })
+      .optional(),
+    migrationGlobs: z
+      .array(z.string().trim().min(1).max(500))
+      .max(50)
+      .default(['**/prisma/migrations/**']),
+  })
+  .nullable()
 
 export const projectReleasesParamsSchema = z.strictObject({
-  organizationId: z.string().trim().min(1),
-  projectId: z.string().trim().min(1),
+  organizationId: idParam,
+  projectId: idParam,
 })
 
 export const releaseIdParamsSchema = z.strictObject({
-  organizationId: z.string().trim().min(1),
-  projectId: z.string().trim().min(1),
-  releaseId: z.string().trim().min(1),
+  organizationId: idParam,
+  projectId: idParam,
+  releaseId: idParam,
 })
 
 export const listReleasesQuerySchema = z.strictObject({
   status: releaseStatusSchema.optional(),
-  starting_after: z.string().trim().min(1).optional(),
+  unit: idParam.optional(),
+  starting_after: idParam.optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })
 
-export const createReleaseBodySchema = z.strictObject({
+const releaseFields = {
   name: z.string().trim().min(1).max(200),
-  description: z.string().trim().max(2000).nullable().optional(),
-  status: releaseStatusSchema.optional(),
-  startDate: z.number().int().nullable().optional(),
-  releaseDate: z.number().int().nullable().optional(),
-  releasedAt: z.number().int().nullable().optional(),
+  description: z.string().trim().max(2000).nullable(),
+  startDate: z.number().int().nullable(),
+  releaseDate: z.number().int().nullable(),
+  commitSha: z.string().trim().min(7).max(64).nullable(),
+  tag: z.string().trim().min(1).max(300).nullable(),
+  buildNumber: z.number().int().min(0).nullable(),
+  artifact: releaseArtifactSchema.nullable(),
+  billOfMaterials: billOfMaterialsSchema.nullable(),
+  standardsSnapshot: z.record(z.string(), z.unknown()).nullable(),
+  notes: z.record(z.string(), z.unknown()).nullable(),
+}
+
+export const createReleaseBodySchema = z.strictObject({
+  unit: idParam,
+  version: releaseVersionSchema,
+  name: releaseFields.name.optional(),
+  description: releaseFields.description.optional(),
+  startDate: releaseFields.startDate.optional(),
+  releaseDate: releaseFields.releaseDate.optional(),
+})
+
+export const prepareReleaseBodySchema = z.strictObject({
+  unit: idParam,
+  pre: z.enum(['alpha', 'beta']).optional(),
 })
 
 export const updateReleaseBodySchema = z
   .strictObject({
-    name: z.string().trim().min(1).max(200).optional(),
-    description: z.string().trim().max(2000).nullable().optional(),
+    expectedRevision: z.number().int().min(1),
     status: releaseStatusSchema.optional(),
-    startDate: z.number().int().nullable().optional(),
-    releaseDate: z.number().int().nullable().optional(),
-    releasedAt: z.number().int().nullable().optional(),
+    version: releaseVersionSchema.optional(),
+    name: releaseFields.name.optional(),
+    description: releaseFields.description.optional(),
+    startDate: releaseFields.startDate.optional(),
+    releaseDate: releaseFields.releaseDate.optional(),
+    commitSha: releaseFields.commitSha.optional(),
+    tag: releaseFields.tag.optional(),
+    buildNumber: releaseFields.buildNumber.optional(),
+    artifact: releaseFields.artifact.optional(),
+    billOfMaterials: releaseFields.billOfMaterials.optional(),
+    standardsSnapshot: releaseFields.standardsSnapshot.optional(),
+    notes: releaseFields.notes.optional(),
   })
-  .refine((data) => Object.keys(data).length > 0, {
+  .refine((data) => Object.keys(data).length > 1, {
     message: 'At least one field must be provided to update a release.',
   })
 
+export const removeReleaseBodySchema = z.strictObject({
+  expectedRevision: z.number().int().min(1),
+})
+
+export const unitParamsSchema = z.strictObject({
+  organizationId: idParam,
+  projectId: idParam,
+  unitId: idParam,
+})
+
+export const createReleaseUnitBodySchema = z.strictObject({
+  softwareEntityId: idParam.optional(),
+  name: z.string().trim().min(1).max(200).optional(),
+  key: z.string().trim().min(1).max(100).optional(),
+  packageName: z.string().trim().min(1).max(214).nullable().optional(),
+  repositoryId: idParam.nullable().optional(),
+  sourcePath: z.string().trim().min(1).max(500).nullable().optional(),
+  distribution: z.enum(RELEASE_DISTRIBUTIONS).optional(),
+  tagPrefix: z.string().trim().min(1).max(214),
+  releasePolicy: z.enum(RELEASE_POLICIES).optional(),
+  deployConfig: deployConfigSchema.optional(),
+  notesTemplate: z.string().max(20_000).nullable().optional(),
+})
+
+export const updateReleaseUnitBodySchema = createReleaseUnitBodySchema
+  .omit({ softwareEntityId: true, name: true, key: true })
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided to update a release unit.',
+  })
+
+export const currentVersionQuerySchema = z.strictObject({
+  environment: z.enum(DEPLOYMENT_ENVIRONMENTS).default('production'),
+  edition: z.enum(DEPLOYMENT_EDITIONS).optional(),
+})
+
+export const createChangeEntryBodySchema = z.strictObject({
+  unit: idParam,
+  summary: z.string().trim().min(1).max(500),
+  bump: z.enum(CHANGE_BUMPS).default('patch'),
+  category: z.enum(CHANGE_CATEGORIES),
+  userVisible: z.boolean().default(true),
+  breaking: z.boolean().default(false),
+  migration: z.string().trim().max(2000).nullable().optional(),
+  source: z.string().trim().min(1).max(500).default('manual'),
+  commitSha: z.string().trim().min(7).max(64).nullable().optional(),
+  pullRequestUrl: z.string().trim().url().max(2000).nullable().optional(),
+  issueId: idParam.nullable().optional(),
+  executionId: idParam.nullable().optional(),
+})
+
+export const recordDeploymentBodySchema = z.strictObject({
+  releaseId: idParam,
+  environment: z.enum(DEPLOYMENT_ENVIRONMENTS),
+  edition: z.enum(DEPLOYMENT_EDITIONS).default('none'),
+  provider: z.enum(DEPLOYMENT_PROVIDERS),
+  providerDeployId: z.string().trim().max(300).nullable().optional(),
+  url: z.string().trim().url().max(2000).nullable().optional(),
+  status: z.enum(DEPLOYMENT_STATUSES).default('started'),
+  replacesDeploymentId: idParam.nullable().optional(),
+  verificationId: idParam.nullable().optional(),
+  startedAt: z.number().int().optional(),
+  finishedAt: z.number().int().nullable().optional(),
+})
+
 export type CreateReleaseInput = z.infer<typeof createReleaseBodySchema>
+export type PrepareReleaseInput = z.infer<typeof prepareReleaseBodySchema>
 export type UpdateReleaseInput = z.infer<typeof updateReleaseBodySchema>
 export type ListReleasesQuery = z.infer<typeof listReleasesQuerySchema>
+export type CreateReleaseUnitInput = z.infer<typeof createReleaseUnitBodySchema>
+export type UpdateReleaseUnitInput = z.infer<typeof updateReleaseUnitBodySchema>
+export type CreateChangeEntryInput = z.infer<typeof createChangeEntryBodySchema>
+export type RecordDeploymentInput = z.infer<typeof recordDeploymentBodySchema>

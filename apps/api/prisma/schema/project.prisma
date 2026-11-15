@@ -42,6 +42,7 @@ model Project {
   taskLists                 TaskList[]
   cycles                    Cycle[]
   releases                  Release[]
+  releaseUnits              ReleaseUnit[]
   baselines                 ProjectBaseline[]
   projectEventLinks         ProjectEventLink[]
   timeEntries               TimeEntry[]

@@ -16,6 +16,8 @@ describe('projectsPermissionCatalog', () => {
       'projects',
       'issues',
       'delivery',
+      'releases',
+      'deployments',
       'comments',
       'labels',
       'members',
@@ -66,8 +68,21 @@ describe('projectsPermissionCatalog', () => {
 
   it('declares unique permission keys across the whole catalog', () => {
     const keys = projectsPermissionCatalog.permissions.map((p) => p.key)
-    expect(keys).toHaveLength(37)
-    expect(new Set(keys).size).toBe(37)
+    expect(keys).toHaveLength(41)
+    expect(new Set(keys).size).toBe(41)
+  })
+
+  it('keeps publishing and promoting separate from managing releases', () => {
+    const keys = new Set(
+      projectsPermissionCatalog.permissions.map((permission) => permission.key)
+    )
+    for (const key of [
+      'releases.manage',
+      'releases.publish',
+      'deployments.record',
+      'deployments.promote',
+    ])
+      expect(keys.has(key)).toBe(true)
   })
 
   it('gates Docs maintenance behind docs.maintain, separate from reading', () => {
@@ -124,7 +139,7 @@ describe('projectsPermissionCatalog', () => {
     const positions = projectsPermissionCatalog.modules.map(
       (module) => module.position
     )
-    expect(positions).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(positions).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   })
 
   it('registers projectsPermissionCatalog in appPermissionCatalogs under 876-projects', () => {

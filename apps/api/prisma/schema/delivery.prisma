@@ -12,6 +12,7 @@ model Repository {
 
   tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   projectLinks     ProjectRepository[]
+  releaseUnits     ReleaseUnit[]
   developmentLinks WorkItemDevelopmentLink[]
 
   externalWorkItems    ExternalWorkItemLink[]

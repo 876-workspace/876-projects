@@ -297,8 +297,63 @@ export const PROJECTS_ERRORS = {
     message: 'The release could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
-  'projects/release-name-taken': {
-    message: 'Another release in this project already uses that name.',
+  'projects/release-unit-not-found': {
+    message:
+      'No release unit {unit} in this Project. List units with release_units_list.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/release-version-taken': {
+    message:
+      'Version {version} of {unit} already exists. Released versions never change; prepare the next version instead.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-version-invalid': {
+    message:
+      'Version {version} is not a 0.x.y version. Every unit stays below 1.0.0 until a Decision says otherwise.',
+    httpStatus: 400 as HttpStatusCode,
+  },
+  'projects/release-immutable': {
+    message:
+      'Release {unit} {version} is released and cannot change. Withdraw it or release a new version.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-not-candidate': {
+    message:
+      'Release {unit} {version} is {status}. Only a candidate can be published.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-standards-check-required': {
+    message:
+      'This organization requires a clean shared-rules check before publishing. Run `eight76 guidance check` in {repository} and fix what it reports.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/deployment-not-released': {
+    message:
+      'Only a released Release can be deployed to production. {unit} {version} is {status}.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-revision-conflict': {
+    // TODO(guidance): wording for a stale release revision
+    message:
+      'The release changed since it was read. Reload it and retry with the current revision.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-transition-invalid': {
+    // TODO(guidance): wording for a disallowed release status change
+    message:
+      'Release {unit} {version} is {status} and cannot become {to}.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/release-publish-incomplete': {
+    // TODO(guidance): wording for a release missing commit or tag
+    message:
+      'Release {unit} {version} needs {missing} before it can be published.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/release-unit-taken': {
+    // TODO(guidance): wording for a duplicate unit tag prefix or package name
+    message:
+      'Another release unit in this organization already uses that tag prefix or package name.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/release-project-mismatch': {

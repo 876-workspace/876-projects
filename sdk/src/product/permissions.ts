@@ -22,6 +22,8 @@ export const PROJECTS_PERMISSION_CATALOG = definePermissionCatalog({
         'verify',
       ],
     },
+    { key: 'releases', label: 'Releases', actions: ['manage', 'publish'] },
+    { key: 'deployments', label: 'Deployments', actions: ['record', 'promote'] },
     { key: 'comments', label: 'Comments', actions: CRUD },
     { key: 'labels', label: 'Labels', actions: CRUD },
     { key: 'members', label: 'Members', actions: CRUD },

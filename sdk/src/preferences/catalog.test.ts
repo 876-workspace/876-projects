@@ -148,6 +148,7 @@ describe('PREFERENCE_CATALOG', () => {
       'usage.tracking',
       'usage.caution',
       'usage.budget',
+      'releases.requireStandardsCheck',
       'liveView.include',
       'agents.feature.codex-goals',
       'agents.feature.codex-goals.personal',

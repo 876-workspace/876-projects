@@ -1,35 +1,140 @@
+model ReleaseUnit {
+  id               String  @id
+  tenantId         String  @map("tenant_id")
+  projectId        String  @map("project_id")
+  softwareEntityId String  @unique @map("software_entity_id")
+  packageName      String? @map("package_name")
+  repositoryId     String? @map("repository_id")
+  sourcePath       String? @map("source_path")
+  distribution     String  @default("none") // npm | tarball | netlify | vercel | container | store | none
+  tagPrefix        String  @map("tag_prefix") // e.g. "invoice" or "@876/billing"
+  releasePolicy    String  @default("manual") @map("release_policy") // manual | train
+  deployConfig     Json?   @map("deploy_config") // provider ids, commands, smoke, migrationGlobs; no secrets
+  notesTemplate    String? @map("notes_template") // Markdown skeleton for public notes
+  createdAt        BigInt  @map("created_at")
+  updatedAt        BigInt  @map("updated_at")
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project        Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  softwareEntity SoftwareEntity @relation(fields: [softwareEntityId], references: [id], onDelete: Cascade)
+  repository     Repository?    @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  releases       Release[]
+  changeEntries  ChangeEntry[]
+
+  @@unique([tenantId, packageName])
+  @@unique([tenantId, tagPrefix])
+  @@unique([id, tenantId])
+  @@index([tenantId, projectId])
+  @@map("projects_release_units")
+}
+
 model Release {
-  id          String   @id
-  tenantId    String   @map("tenant_id")
-  projectId   String   @map("project_id")
-  name        String
-  description String?
-  status      String   @default("planned") // planned|released|archived
-  startDate   BigInt?  @map("start_date")
-  releaseDate BigInt?  @map("release_date")
-  releasedAt  BigInt?  @map("released_at")
-  createdAt   BigInt   @map("created_at")
-  updatedAt   BigInt   @map("updated_at")
+  id                String  @id
+  tenantId          String  @map("tenant_id")
+  projectId         String  @map("project_id")
+  releaseUnitId     String  @map("release_unit_id")
+  name              String // display string, e.g. "Invoice 0.4.0"
+  description       String?
+  version           String
+  channel           String  @default("stable") // alpha | beta | stable
+  status            String  @default("draft") // draft | candidate | released | withdrawn
+  commitSha         String? @map("commit_sha")
+  tag               String?
+  buildNumber       Int?    @map("build_number")
+  artifact          Json?
+  billOfMaterials   Json?   @map("bill_of_materials")
+  standardsSnapshot Json?   @map("standards_snapshot")
+  notes             Json?
+  approvedByUserId  String? @map("approved_by_user_id")
+  approvedAt        BigInt? @map("approved_at")
+  publishedAt       BigInt? @map("published_at")
+  startDate         BigInt? @map("start_date")
+  releaseDate       BigInt? @map("release_date")
+  releasedAt        BigInt? @map("released_at")
+  revision          Int     @default(1)
+  createdAt         BigInt  @map("created_at")
+  updatedAt         BigInt  @map("updated_at")
 
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  project     Project  @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
-  issues      Issue[]
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project       Project       @relation(fields: [projectId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  releaseUnit   ReleaseUnit   @relation(fields: [releaseUnitId], references: [id], onDelete: Cascade)
+  issues        Issue[]
+  changeEntries ChangeEntry[]
+  deployments   Deployment[]
 
-  @@unique([projectId, name])
+  @@unique([releaseUnitId, version])
   @@unique([id, tenantId])
   @@unique([id, tenantId, projectId])
   @@unique([tenantId, id])
   @@index([tenantId, projectId])
+  @@index([tenantId, releaseUnitId, status])
   @@map("projects_releases")
 }
 
+model ChangeEntry {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  releaseUnitId        String  @map("release_unit_id")
+  releaseId            String? @map("release_id") // null = unreleased
+  bump                 String // patch | minor
+  category             String // added | changed | deprecated | removed | fixed | security
+  summary              String
+  userVisible          Boolean @default(true) @map("user_visible")
+  breaking             Boolean @default(false)
+  migration            String?
+  source               String // changeset path or "manual"
+  commitSha            String? @map("commit_sha")
+  pullRequestUrl       String? @map("pull_request_url")
+  issueId              String? @map("issue_id")
+  executionId          String? @map("execution_id")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  createdAt            BigInt  @map("created_at")
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  releaseUnit ReleaseUnit @relation(fields: [releaseUnitId], references: [id], onDelete: Cascade)
+  release     Release?    @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, releaseUnitId, releaseId])
+  @@map("projects_change_entries")
+}
+
+model Deployment {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  releaseId            String  @map("release_id")
+  environment          String // preview | staging | production
+  edition              String  @default("none") // community | cloud | none
+  provider             String // netlify | vercel | other
+  providerDeployId     String? @map("provider_deploy_id")
+  url                  String?
+  status               String  @default("started") // started | succeeded | failed | rolled-back
+  actorUserId          String? @map("actor_user_id")
+  actorExecutionId     String? @map("actor_execution_id")
+  replacesDeploymentId String? @map("replaces_deployment_id")
+  startedAt            BigInt  @map("started_at")
+  finishedAt           BigInt? @map("finished_at")
+  verificationId       String? @map("verification_id")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant     Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  release    Release      @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  replaces   Deployment?  @relation("DeploymentReplaces", fields: [replacesDeploymentId], references: [id], onDelete: SetNull)
+  replacedBy Deployment[] @relation("DeploymentReplaces")
+
+  @@index([tenantId, releaseId])
+  @@index([tenantId, environment, status])
+  @@map("projects_deployments")
+}
+
 model GitHubSmartCommitExecution {
-  id         String @id
-  tenantId   String @map("tenant_id")
-  commitSha  String @map("commit_sha")
-  issueId    String @map("issue_id")
-  command    String // comment | time | done
-  createdAt  BigInt @map("created_at")
+  id        String @id
+  tenantId  String @map("tenant_id")
+  commitSha String @map("commit_sha")
+  issueId   String @map("issue_id")
+  command   String // comment | time | done
+  createdAt BigInt @map("created_at")
 
   @@unique([tenantId, commitSha, issueId, command])
   @@map("projects_github_smart_commit_executions")

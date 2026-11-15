@@ -29,7 +29,8 @@
     "test:github-db": "vitest run --config vitest.github-db.config.ts",
     "test:projects-db": "vitest run --config vitest.projects-db.config.ts",
     "test:issues-db": "vitest run --config vitest.issues-db.config.ts",
-    "test:posts-db": "vitest run --config vitest.posts-db.config.ts"
+    "test:posts-db": "vitest run --config vitest.posts-db.config.ts",
+    "test:releases-db": "vitest run --config vitest.releases-db.config.ts"
   },
   "dependencies": {
     "@876/projects": "workspace:*",
