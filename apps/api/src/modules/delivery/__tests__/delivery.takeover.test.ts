@@ -147,6 +147,9 @@ vi.mock('../delivery.repository.js', () => ({
 vi.mock('../../preferences/index.js', () => ({
   agentPreferences: async () => [],
 }))
+vi.mock('../../releases/release-intelligence.repository.js', () => ({
+  findAdoptionUpgradeNotes: async () => [],
+}))
 vi.mock('../delivery.serializers.js', () => ({
   serializeBrief: (row: unknown) => row,
   serializeRun: (row: unknown) => row,

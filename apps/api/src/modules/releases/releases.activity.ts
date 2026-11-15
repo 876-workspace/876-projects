@@ -13,6 +13,8 @@ export const RELEASE_EVENT_TYPES = [
   'unit_updated',
   'change_entry_created',
   'deploy_freeze_overridden',
+  'notes_updated',
+  'notes_approved',
 ] as const
 
 export type ReleaseEventType = (typeof RELEASE_EVENT_TYPES)[number]

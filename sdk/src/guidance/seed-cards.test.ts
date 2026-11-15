@@ -142,6 +142,17 @@ describe('contextual guidance seed', () => {
     expect(orch?.revision.bodyMarkdown).toBe(ORCHESTRATOR_INSTRUCTIONS)
     expect(worker?.revision.bodyMarkdown).toBe(WORKER_INSTRUCTIONS)
   })
+  it('seeds projects/release-notes as a recommended rule for release work intent', () => {
+    const entry = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/release-notes'
+    )
+    expect(entry).toBeDefined()
+    expect(entry?.artifact.kind).toBe('rule')
+    expect(entry?.revision.enforcement).toBe('recommended')
+    expect(entry?.revision.applicability.workIntents).toEqual(['release'])
+    expect(entry?.revision.bodyMarkdown).toContain('# Writing release notes')
+    expect(entry?.revision.bodyMarkdown).toContain('`release_notes_context`')
+  })
   it('ORCHESTRATOR_INSTRUCTIONS contains the runbook and shared rules sentence', () => {
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
       'Every delegated delivery has a runbook and shared rules.'

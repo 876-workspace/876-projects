@@ -31,6 +31,8 @@ import {
   handleReleaseCompare,
   handleReleaseGet,
   handleReleaseImpact,
+  handleReleaseNotesContext,
+  handleReleaseNotesUpdate,
   handleReleasePrepare,
   handleReleaseStatus,
   handleReleaseUnitsList,
@@ -355,6 +357,10 @@ import {
   releaseGetSchema,
   releaseImpactInputSchema,
   releaseImpactOutputSchema,
+  releaseNotesContextInputSchema,
+  releaseNotesContextOutputSchema,
+  releaseNotesUpdateInputSchema,
+  releaseNotesUpdateOutputSchema,
   releaseOutputSchema,
   releasePrepareSchema,
   releaseStatusOutputSchema,
@@ -2003,5 +2009,33 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleReportShipped(client, config, args))
+  )
+
+  server.registerTool(
+    'release_notes_context',
+    {
+      description:
+        "Everything needed to draft the notes of one Release: its change entries with linked Issues, Reports and Decisions, verification evidence, bill of materials changes, previous notes and the organization's note settings. Read the projects/release-notes guidance before drafting.",
+      inputSchema: releaseNotesContextInputSchema,
+      outputSchema: releaseNotesContextOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleReleaseNotesContext(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'release_notes_update',
+    {
+      description:
+        "Save drafted notes for one or more views of a Release. Each view stays a draft until approved when the organization requires approval. Store text is checked against each store's length limit.",
+      inputSchema: releaseNotesUpdateInputSchema,
+      outputSchema: releaseNotesUpdateOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleReleaseNotesUpdate(client, config, args)
+    )
   )
 }

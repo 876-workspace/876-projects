@@ -22,6 +22,10 @@ const promote = requireInternalKeyOrSession({
   module: 'projects',
   permission: 'deployments.promote',
 })
+const publish = requireInternalKeyOrSession({
+  module: 'projects',
+  permission: 'releases.publish',
+})
 
 export function createReleasesRouter(): Router {
   const router = Router({ mergeParams: true })
@@ -29,6 +33,9 @@ export function createReleasesRouter(): Router {
   router.get('/', read, controller.list)
   router.get('/:releaseId', read, controller.retrieve)
   router.get('/:releaseId/page', read, controller.page)
+  router.get('/:releaseId/notes-context', read, controller.notesContext)
+  router.patch('/:releaseId/notes', manage, controller.updateNotes)
+  router.post('/:releaseId/notes/:view/approve', publish, controller.approveNotes)
   // Moving a Release to released or withdrawn also needs releases.publish (checked in the controller).
   router.patch('/:releaseId', manage, controller.update)
   router.delete('/:releaseId', manage, controller.remove)

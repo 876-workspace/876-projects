@@ -542,8 +542,192 @@ export const changeEntrySchema = z.object({
   createdByUserId: z.string().nullable(),
   createdByExecutionId: z.string().nullable(),
   createdAt: z.number(),
+  warnings: z
+    .array(
+      z.object({
+        view: z.string(),
+        locale: z.string().optional(),
+        code: z.string(),
+        message: z.string(),
+      })
+    )
+    .optional(),
 })
 export type ChangeEntry = z.infer<typeof changeEntrySchema>
+
+export const releaseNotesWarningSchema = z.object({
+  view: z.string(),
+  locale: z.string().optional(),
+  code: z.string(),
+  message: z.string(),
+})
+export type ReleaseNotesWarning = z.infer<typeof releaseNotesWarningSchema>
+
+export const releaseNoteViewSchema = z.enum([
+  'changelog',
+  'internal',
+  'public',
+  'upgrade',
+  'store',
+])
+export type ReleaseNoteView = z.infer<typeof releaseNoteViewSchema>
+
+export const releaseNotesContextEntrySchema = z.object({
+  id: z.string(),
+  category: z.string(),
+  bump: z.string(),
+  summary: z.string(),
+  userVisible: z.boolean(),
+  breaking: z.boolean(),
+  migration: z.string().nullable(),
+  source: z.string(),
+  commitSha: z.string().nullable(),
+  pullRequestUrl: z.string().nullable(),
+  issue: z
+    .object({
+      id: z.string(),
+      key: z.string(),
+      title: z.string(),
+      summary: z.string().nullable(),
+      goal: z
+        .object({
+          id: z.string(),
+          key: z.string(),
+          name: z.string(),
+          summary: z.string().nullable(),
+        })
+        .nullable(),
+    })
+    .nullable(),
+  executionReport: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      summary: z.string(),
+      status: z.string(),
+      result: z.string().nullable(),
+    })
+    .nullable(),
+  decisions: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      status: z.string(),
+    })
+  ),
+  entities: z.array(
+    z.object({
+      id: z.string(),
+      key: z.string(),
+      name: z.string(),
+      kind: z.string(),
+      summary: z.string().nullable(),
+    })
+  ),
+})
+
+export const releaseNotesContextSchema = z.object({
+  object: z.literal('projects.release-notes-context'),
+  views: z.array(releaseNoteViewSchema),
+  groupBy: z.enum(['capability', 'flat']),
+  release: z.object({
+    id: z.string(),
+    projectId: z.string(),
+    releaseUnitId: z.string(),
+    unitKey: z.string(),
+    unitName: z.string(),
+    version: z.string(),
+    channel: z.string(),
+    status: z.string(),
+    revision: z.number(),
+    previousReleasedVersion: z.string().nullable(),
+    hasSucceededProductionDeployment: z.boolean(),
+  }),
+  notesTemplate: z.string().nullable(),
+  changeEntries: z.array(releaseNotesContextEntrySchema),
+  capabilityGroups: z
+    .array(
+      z.object({
+        entity: z
+          .object({
+            id: z.string(),
+            key: z.string(),
+            name: z.string(),
+            kind: z.string(),
+            summary: z.string().nullable(),
+          })
+          .nullable(),
+        goals: z.array(
+          z.object({
+            goal: z
+              .object({
+                id: z.string(),
+                key: z.string(),
+                name: z.string(),
+                summary: z.string().nullable(),
+              })
+              .nullable(),
+            entries: z.array(releaseNotesContextEntrySchema),
+          })
+        ),
+      })
+    )
+    .optional(),
+  why: z.object({
+    approvalDecision: z
+      .object({
+        id: z.string(),
+        title: z.string(),
+        status: z.string(),
+        decisionMarkdown: z.string(),
+      })
+      .nullable(),
+    waiverNote: z.string().nullable(),
+  }),
+  verification: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      kind: z.string(),
+      level: z.string(),
+      command: z.string(),
+      status: z.string(),
+      result: z.string(),
+      summary: z.string(),
+      verifiedAt: z.number().nullable(),
+    })
+  ),
+  billOfMaterialsDiff: z.array(
+    z.object({
+      package: z.string(),
+      change: z.enum(['added', 'removed', 'version-changed']),
+      from: z.string().nullable(),
+      to: z.string().nullable(),
+    })
+  ),
+  previousNotes: z.record(z.string(), z.unknown()).nullable(),
+  settings: z.object({
+    style: z.enum(['plain', 'detailed', 'technical']),
+    locales: z.array(z.string()),
+    approval: z.enum(['none', 'public', 'all']),
+    genericStoreText: z.string(),
+    lintMode: z.enum(['off', 'warn', 'block']),
+  }),
+})
+export type ReleaseNotesContext = z.infer<typeof releaseNotesContextSchema>
+
+export const releaseWithNotesWarningsSchema = releaseSchema.extend({
+  warnings: z.array(releaseNotesWarningSchema),
+})
+export type ReleaseWithNotesWarnings = z.infer<
+  typeof releaseWithNotesWarningsSchema
+>
+
+export interface UpdateReleaseNotesInput {
+  expectedRevision: number
+  genericStoreText?: boolean
+  notes: Record<string, unknown>
+}
 
 export const deploymentEnvironmentSchema = z.enum([
   'preview',
@@ -6308,6 +6492,22 @@ export const briefContextSchema = z.object({
     )
     .optional(),
   settings: z.array(resolvedPreferenceSchema).optional(),
+  upgradeNotes: z
+    .array(
+      z.object({
+        releaseId: z.string(),
+        unit: z.string(),
+        version: z.string(),
+        upgradeMarkdown: z.string().nullable(),
+        breakingEntries: z.array(
+          z.object({
+            summary: z.string(),
+            migration: z.string().nullable(),
+          })
+        ),
+      })
+    )
+    .optional(),
   correction: z
     .object({
       taskId: z.string(),

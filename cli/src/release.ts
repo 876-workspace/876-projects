@@ -1585,7 +1585,11 @@ async function commandReleasePublish(
     const nextNotes = changelogSection
       ? {
           ...(candidate.notes ?? {}),
-          changelog: { state: 'approved', markdown: changelogSection },
+          changelog: {
+            state: 'approved',
+            body: changelogSection,
+            markdown: changelogSection,
+          },
         }
       : undefined
 

@@ -12,6 +12,8 @@ import {
   releaseDetailSchema,
   releaseImpactSchema,
   releaseListSchema,
+  releaseNotesContextSchema,
+  releaseWithNotesWarningsSchema,
   shippedReportSchema,
   releaseSchema,
   releaseStatusSchema,
@@ -34,10 +36,13 @@ import {
   type ReleaseDetail,
   type ReleaseImpact,
   type ReleaseList,
+  type ReleaseNoteView,
+  type ReleaseNotesContext,
   type ReleaseStatus,
   type ReleaseUnit,
   type ReleaseUnitList,
   type ReleaseUnitStatus,
+  type ReleaseWithNotesWarnings,
   type RequestOptions,
   type RollbackInput,
   type RollbackResult,
@@ -45,6 +50,7 @@ import {
   type ShippedReportQuery,
   type UpdateDeploymentInput,
   type UpdateReleaseInput,
+  type UpdateReleaseNotesInput,
   type UpdateReleaseUnitInput,
 } from '../types.js'
 
@@ -218,6 +224,64 @@ export function createReleasesResource(runtime: Runtime) {
           pullRequests: z.array(z.record(z.string(), z.unknown())),
           deployments: z.array(z.record(z.string(), z.unknown())),
         })
+      )
+    },
+    notesContext(
+      organizationId: string,
+      projectId: string,
+      releaseId: string,
+      query: { views?: ReleaseNoteView[]; groupBy?: 'capability' | 'flat' } & RequestOptions = {}
+    ) {
+      const qs = new URLSearchParams()
+      if (query.views && query.views.length > 0)
+        qs.set('views', query.views.join(','))
+      if (query.groupBy) qs.set('groupBy', query.groupBy)
+      const suffix = qs.toString() ? `?${qs.toString()}` : ''
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${one(organizationId, projectId, releaseId)}/notes-context${suffix}`,
+          signal: query.signal,
+        },
+        releaseNotesContextSchema
+      )
+    },
+    updateNotes(
+      organizationId: string,
+      projectId: string,
+      releaseId: string,
+      input: UpdateReleaseNotesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${one(organizationId, projectId, releaseId)}/notes`,
+          body: input,
+          signal: options.signal,
+        },
+        releaseWithNotesWarningsSchema
+      )
+    },
+    approveNotes(
+      organizationId: string,
+      projectId: string,
+      releaseId: string,
+      view: ReleaseNoteView,
+      input: { expectedRevision?: number } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${one(organizationId, projectId, releaseId)}/notes/${encodeURIComponent(view)}/approve`,
+          body: input,
+          signal: options.signal,
+        },
+        releaseSchema
       )
     },
   }

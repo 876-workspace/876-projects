@@ -35,6 +35,10 @@ import {
 import { systemGuidanceSeed } from '@876/projects/guidance'
 import { modelGuidanceInlineBudget } from '../../configuration/guidance.js'
 import { getLogger } from '../../platform/logger.js'
+import {
+  findAdoptionUpgradeNotes,
+  type AdoptionUpgradeNoteItem,
+} from '../releases/release-intelligence.repository.js'
 import { gateChecks } from './delivery.completion.js'
 
 const log = getLogger('delivery-context')
@@ -195,6 +199,7 @@ export type BriefContextPayload = {
     text: string
   }>
   settings?: ResolvedPreference[]
+  upgradeNotes?: AdoptionUpgradeNoteItem[]
   correction?: {
     taskId: string
     description: string
@@ -1168,6 +1173,37 @@ export async function getBriefContext(
   const settings =
     snapshot?.preferences ??
     (await agentPreferences(organizationId, run.data.projectId))
+  const upgradeNotes = await findAdoptionUpgradeNotes(
+    tenant.id,
+    issue.id,
+    issue.releaseId ?? null
+  )
+  const upgradeNotesBlock =
+    upgradeNotes.length > 0
+      ? [
+          '## Producer upgrade notes',
+          upgradeNotes
+            .map((item) => {
+              const parts = [`### ${item.unit} ${item.version}`]
+              if (item.upgradeMarkdown) parts.push(item.upgradeMarkdown)
+              if (item.breakingEntries.length > 0) {
+                parts.push(
+                  item.breakingEntries
+                    .map((entry) =>
+                      entry.migration
+                        ? `- Breaking: ${entry.summary} Migration: ${entry.migration}`
+                        : `- Breaking: ${entry.summary}`
+                    )
+                    .join('\n')
+                )
+              }
+              return parts.join('\n\n')
+            })
+            .join('\n\n'),
+        ]
+          .join('\n\n')
+          .slice(0, 4000)
+      : ''
   const settingsLine = settingsLineFor(settings)
   const contextBlocks = [
     size ? `## Size\n\nThis Brief is ${size}. ${SIZE_SENTENCES[size]}` : '',
@@ -1208,6 +1244,7 @@ export async function getBriefContext(
             .join('\n'),
         ].join('\n\n')
       : '',
+    upgradeNotesBlock,
     settingsLine ? `## Settings for this Brief\n\n${settingsLine}` : '',
   ].filter(Boolean)
 
@@ -1286,6 +1323,7 @@ export async function getBriefContext(
       bindingDecisions,
       dependencyNotes,
       settings,
+      ...(upgradeNotes.length > 0 ? { upgradeNotes } : {}),
       ...(correction ? { correction } : {}),
       markdown: [
         [

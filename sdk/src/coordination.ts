@@ -226,6 +226,41 @@ export type DraftContextDocsObligation = z.infer<
   typeof draftContextDocsObligationSchema
 >
 
+export const draftContextReleaseSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  projectId: z.string(),
+  releaseUnitId: z.string(),
+  unit: z.string(),
+  version: z.string(),
+  channel: z.string(),
+  status: z.string(),
+  headline: z.string().nullable(),
+  releasedAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextRelease = z.infer<typeof draftContextReleaseSchema>
+
+export const draftContextProductionDeploymentSchema = z.object({
+  id: z.string(),
+  recordId: z.string(),
+  projectId: z.string(),
+  releaseId: z.string(),
+  releaseUnitId: z.string(),
+  unit: z.string(),
+  version: z.string(),
+  edition: z.string(),
+  provider: z.string(),
+  status: z.string(),
+  url: z.string().nullable(),
+  headline: z.string().nullable(),
+  deployedAt: z.number(),
+  link: z.string(),
+})
+export type DraftContextProductionDeployment = z.infer<
+  typeof draftContextProductionDeploymentSchema
+>
+
 export const draftContextProgressDeltaSchema = z.object({
   recordId: z.string(),
   link: z.string(),
@@ -260,6 +295,10 @@ export const updateDraftContextSchema = z.object({
   verifications: z.array(draftContextVerificationSchema),
   mergedPullRequests: z.array(draftContextMergedPullRequestSchema),
   docsObligations: z.array(draftContextDocsObligationSchema),
+  releases: z.array(draftContextReleaseSchema).default([]),
+  productionDeployments: z
+    .array(draftContextProductionDeploymentSchema)
+    .default([]),
   progressDelta: draftContextProgressDeltaSchema,
 })
 export type UpdateDraftContext = z.infer<typeof updateDraftContextSchema>

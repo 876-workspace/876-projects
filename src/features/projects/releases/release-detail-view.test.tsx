@@ -258,4 +258,96 @@ describe('ReleaseDetailView', () => {
       )
     })
   })
+
+  it('edits, saves, and approves release notes when permitted', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: {
+            revision: 2,
+            notes: {
+              public: { body: 'In this release: faster login.', state: 'draft' },
+            },
+            warnings: [],
+          },
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: {
+            revision: 3,
+            notes: {
+              public: {
+                body: 'In this release: faster login.',
+                state: 'approved',
+              },
+            },
+          },
+        }),
+      })
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(
+      <ReleaseDetailView
+        projectId="prj_1"
+        release={{
+          ...RELEASE,
+          status: 'candidate',
+          revision: 1,
+          notes: {
+            store: {
+              apple: { en: 'Apple store notes' },
+              google: { en: 'Google notes' },
+              state: 'draft',
+              generic: false,
+            },
+          },
+        }}
+        unit={UNIT}
+        canPublishReleases={true}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: /Public/ }))
+    fireEvent.change(screen.getByLabelText('Public notes'), {
+      target: { value: 'In this release: faster login.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save notes' }))
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/projects/prj_1/releases/rel_2/notes',
+        expect.objectContaining({ method: 'PATCH' })
+      )
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve public notes' }))
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/projects/prj_1/releases/rel_2/notes/public/approve',
+        expect.objectContaining({ method: 'POST' })
+      )
+    })
+
+    fireEvent.click(screen.getByRole('tab', { name: /Store/ }))
+    expect(screen.getByText('17 / 4000 characters')).toBeInTheDocument()
+    expect(screen.getByText('12 / 500 characters')).toBeInTheDocument()
+  })
+
+  it('hides the Approve notes button without releases.publish permission', () => {
+    render(
+      <ReleaseDetailView
+        projectId="prj_1"
+        release={{ ...RELEASE, status: 'candidate', notes: null }}
+        unit={UNIT}
+        canPublishReleases={false}
+      />
+    )
+    expect(
+      screen.queryByRole('button', { name: /Approve .* notes/ })
+    ).not.toBeInTheDocument()
+  })
 })

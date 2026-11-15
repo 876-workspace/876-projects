@@ -6,6 +6,7 @@ import {
 import { prisma } from '../../db/index.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { visibleProjectIds } from '../initiatives/initiative-visibility.js'
+import { approvedHighlight } from '../releases/release-shipped.js'
 import {
   captureProgressSnapshot,
   type StatusProgressSnapshot,
@@ -216,6 +217,8 @@ export async function getDraftContext(
     criteria,
     mergedPrs,
     obligations,
+    releases,
+    productionDeployments,
     currentProgress,
   ] = await Promise.all([
     projectIds.length > 0
@@ -464,6 +467,72 @@ export async function getDraftContext(
           take: MAX_EVIDENCE_ITEMS,
         })
       : Promise.resolve([]),
+    projectIds.length > 0
+      ? prisma.release.findMany({
+          where: {
+            tenantId,
+            projectId: { in: projectIds },
+            status: 'released',
+            OR: [
+              { releasedAt: { gte: sinceDb } },
+              { releasedAt: null, updatedAt: { gte: sinceDb } },
+            ],
+          },
+          select: {
+            id: true,
+            projectId: true,
+            releaseUnitId: true,
+            version: true,
+            channel: true,
+            status: true,
+            notes: true,
+            releasedAt: true,
+            updatedAt: true,
+            releaseUnit: { select: { tagPrefix: true } },
+          },
+          orderBy: [{ releasedAt: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }],
+          take: MAX_EVIDENCE_ITEMS,
+        })
+      : Promise.resolve([]),
+    projectIds.length > 0
+      ? prisma.deployment.findMany({
+          where: {
+            tenantId,
+            environment: 'production',
+            status: 'succeeded',
+            release: { projectId: { in: projectIds } },
+            OR: [
+              { finishedAt: { gte: sinceDb } },
+              { finishedAt: null, startedAt: { gte: sinceDb } },
+            ],
+          },
+          select: {
+            id: true,
+            releaseId: true,
+            edition: true,
+            provider: true,
+            status: true,
+            url: true,
+            startedAt: true,
+            finishedAt: true,
+            release: {
+              select: {
+                projectId: true,
+                releaseUnitId: true,
+                version: true,
+                notes: true,
+                releaseUnit: { select: { tagPrefix: true } },
+              },
+            },
+          },
+          orderBy: [
+            { finishedAt: 'desc' },
+            { startedAt: 'desc' },
+            { id: 'desc' },
+          ],
+          take: MAX_EVIDENCE_ITEMS,
+        })
+      : Promise.resolve([]),
     captureProgressSnapshot(tenantId, subject),
   ])
 
@@ -687,6 +756,40 @@ export async function getDraftContext(
       link: `/v1/organizations/${organizationId}/runs/${row.runId}`,
     }))
 
+  const serializedReleases: UpdateDraftContext['releases'] = releases.map(
+    (row) => ({
+      id: row.id,
+      recordId: row.id,
+      projectId: row.projectId,
+      releaseUnitId: row.releaseUnitId,
+      unit: row.releaseUnit.tagPrefix,
+      version: row.version,
+      channel: row.channel,
+      status: row.status,
+      headline: approvedHighlight(row.notes),
+      releasedAt: Number(row.releasedAt ?? row.updatedAt),
+      link: `/v1/organizations/${organizationId}/projects/${row.projectId}/releases/${row.id}`,
+    })
+  )
+
+  const serializedDeployments: UpdateDraftContext['productionDeployments'] =
+    productionDeployments.map((row) => ({
+      id: row.id,
+      recordId: row.id,
+      projectId: row.release.projectId,
+      releaseId: row.releaseId,
+      releaseUnitId: row.release.releaseUnitId,
+      unit: row.release.releaseUnit.tagPrefix,
+      version: row.release.version,
+      edition: row.edition,
+      provider: row.provider,
+      status: row.status,
+      url: row.url,
+      headline: approvedHighlight(row.release.notes),
+      deployedAt: Number(row.finishedAt ?? row.startedAt),
+      link: `/v1/organizations/${organizationId}/projects/${row.release.projectId}/releases/${row.releaseId}`,
+    }))
+
   const previousProgress =
     (latestUpdate?.progress as StatusProgressSnapshot | null) ?? null
 
@@ -706,6 +809,8 @@ export async function getDraftContext(
       verifications,
       mergedPullRequests,
       docsObligations,
+      releases: serializedReleases,
+      productionDeployments: serializedDeployments,
       progressDelta: computeProgressDelta(
         organizationId,
         subject,

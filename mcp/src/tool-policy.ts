@@ -501,6 +501,13 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   release_impact: read('projects.read', []),
   release_compare: read('projects.read', []),
   report_shipped: read('projects.read', []),
+  release_notes_context: read('projects.read', []),
+  release_notes_update: {
+    access: 'write',
+    capability: 'software.manage',
+    profiles: [],
+    resource: 'args.releaseId identifies the release whose notes are updated',
+  },
 }
 
 /** Tools presented on the worker surface, derived from the registry. */

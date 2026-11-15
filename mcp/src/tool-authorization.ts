@@ -47,10 +47,12 @@ export function requiredReleasePermission(
     case 'release_get':
     case 'release_compare':
     case 'report_shipped':
+    case 'release_notes_context':
       return 'projects.view'
     case 'change_entry_create':
       return 'projects.edit'
     case 'release_prepare':
+    case 'release_notes_update':
       return 'releases.manage'
     case 'release_update':
       return args.status === 'released' || args.status === 'withdrawn'

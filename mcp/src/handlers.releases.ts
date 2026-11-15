@@ -10,6 +10,8 @@ import {
   formatReleaseCompare,
   formatReleaseDetail,
   formatReleaseImpact,
+  formatReleaseNotesContext,
+  formatReleaseNotesUpdate,
   formatReleaseUnitList,
   formatReleaseUnitStatus,
   formatRollbackResult,
@@ -25,6 +27,8 @@ import {
   releaseCompareInputSchema,
   releaseGetSchema,
   releaseImpactInputSchema,
+  releaseNotesContextInputSchema,
+  releaseNotesUpdateInputSchema,
   releasePrepareSchema,
   releaseStatusInputSchema,
   releaseUnitsListSchema,
@@ -374,4 +378,61 @@ export async function handleReportShipped(
   })
   if (res.error !== null) return toolError(res.error)
   return toolSuccess(formatShippedReport(res.data), res.data)
+}
+
+export async function handleReleaseNotesContext(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = parseInput(releaseNotesContextInputSchema, args)
+  if (parsed.error) return parsed.error
+  const project = await resolveReleaseProjectId(
+    client,
+    config,
+    parsed.data.releaseId,
+    parsed.data.projectId
+  )
+  if (project.error) return project.error
+  const res = await client.releases.notesContext(
+    config.organizationId,
+    project.projectId,
+    parsed.data.releaseId,
+    {
+      ...(parsed.data.views ? { views: parsed.data.views } : {}),
+      ...(parsed.data.groupBy ? { groupBy: parsed.data.groupBy } : {}),
+    }
+  )
+  if (res.error !== null) return toolError(res.error)
+  return toolSuccess(formatReleaseNotesContext(res.data), res.data)
+}
+
+export async function handleReleaseNotesUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = parseInput(releaseNotesUpdateInputSchema, args)
+  if (parsed.error) return parsed.error
+  const project = await resolveReleaseProjectId(
+    client,
+    config,
+    parsed.data.releaseId,
+    parsed.data.projectId
+  )
+  if (project.error) return project.error
+  const res = await client.releases.updateNotes(
+    config.organizationId,
+    project.projectId,
+    parsed.data.releaseId,
+    {
+      expectedRevision: parsed.data.expectedRevision,
+      notes: parsed.data.notes,
+      ...(parsed.data.genericStoreText !== undefined
+        ? { genericStoreText: parsed.data.genericStoreText }
+        : {}),
+    }
+  )
+  if (res.error !== null) return toolError(res.error)
+  return toolSuccess(formatReleaseNotesUpdate(res.data), res.data)
 }

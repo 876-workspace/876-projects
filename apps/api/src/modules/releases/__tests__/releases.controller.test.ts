@@ -13,6 +13,11 @@ vi.mock('../change-entries.service.js', () => ({}))
 vi.mock('../release-impact.js', () => ({}))
 vi.mock('../release-compare.js', () => ({}))
 vi.mock('../release-shipped.js', () => ({}))
+vi.mock('../release-notes.service.js', () => ({
+  approveNotes: vi.fn(),
+  updateNotes: vi.fn(),
+  getNotesContext: vi.fn(),
+}))
 vi.mock('../../../http/session-auth.js', () => ({
   getSessionUserId: () => 'usr_1',
 }))
@@ -83,6 +88,14 @@ describe('release controller permissions', () => {
     )
     expect(sendError).toHaveBeenCalledWith(expect.anything(), 'projects/forbidden')
     expect(serviceMock.update).not.toHaveBeenCalled()
+  })
+
+  it('forbids approveNotes without releases.publish', async () => {
+    await controller.approveNotes(
+      request({ releaseId: 'rel_1', view: 'public' }, {}, 'releases.manage'),
+      {} as never
+    )
+    expect(sendError).toHaveBeenCalledWith(expect.anything(), 'projects/forbidden')
   })
 
   it('passes the promote permission to the deployment update', async () => {

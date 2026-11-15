@@ -15,8 +15,11 @@ import {
   shippedToCsv,
   shippedToMarkdown,
 } from './release-shipped.js'
+import * as releaseNotes from './release-notes.service.js'
 import * as unitService from './release-units.service.js'
 import {
+  approveReleaseNotesBodySchema,
+  approveReleaseNotesParamsSchema,
   compareQuerySchema,
   createChangeEntryBodySchema,
   shippedQuerySchema,
@@ -29,12 +32,14 @@ import {
   prepareReleaseBodySchema,
   projectReleasesParamsSchema,
   recordDeploymentBodySchema,
+  releaseNotesContextQuerySchema,
   rollbackBodySchema,
   updateDeploymentBodySchema,
   releaseIdParamsSchema,
   removeReleaseBodySchema,
   unitParamsSchema,
   updateReleaseBodySchema,
+  updateReleaseNotesBodySchema,
   updateReleaseUnitBodySchema,
 } from './releases.schemas.js'
 import * as service from './releases.service.js'
@@ -352,4 +357,52 @@ export async function shipped(req: Request, res: Response) {
       .type('text/markdown')
       .send(shippedToMarkdown(result.data.projects))
   return sendProjectsResult(res, result)
+}
+
+export async function notesContext(req: Request, res: Response) {
+  const params = releaseIdParamsSchema.parse(req.params)
+  const query = releaseNotesContextQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await releaseNotes.getNotesContext(
+      params.organizationId,
+      params.projectId,
+      params.releaseId,
+      query
+    )
+  )
+}
+
+export async function updateNotes(req: Request, res: Response) {
+  const params = releaseIdParamsSchema.parse(req.params)
+  const body = updateReleaseNotesBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await releaseNotes.updateNotes(
+      params.organizationId,
+      params.projectId,
+      params.releaseId,
+      body,
+      actorOf(req, res)
+    )
+  )
+}
+
+export async function approveNotes(req: Request, res: Response) {
+  const params = approveReleaseNotesParamsSchema.parse(req.params)
+  if (!holds(req, 'releases.publish')) {
+    return sendProjectsError(res, 'projects/forbidden')
+  }
+  const body = approveReleaseNotesBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await releaseNotes.approveNotes(
+      params.organizationId,
+      params.projectId,
+      params.releaseId,
+      params.view,
+      actorOf(req, res),
+      body ?? {}
+    )
+  )
 }

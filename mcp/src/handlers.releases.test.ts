@@ -10,6 +10,8 @@ import {
   handleReleaseCompare,
   handleReleaseGet,
   handleReleaseImpact,
+  handleReleaseNotesContext,
+  handleReleaseNotesUpdate,
   handleReleasePrepare,
   handleReleaseStatus,
   handleReleaseUnitsList,
@@ -239,9 +241,51 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
     }),
     remove: vi.fn().mockResolvedValue({ data: { id: 'rel_1', deleted: true }, error: null }),
     list: vi.fn(),
-    getNotes: vi.fn(),
-    updateNotes: vi.fn(),
-    approve: vi.fn(),
+    notesContext: vi.fn().mockResolvedValue({
+      data: {
+        object: 'projects.release-notes-context' as const,
+        views: ['changelog', 'internal', 'public', 'upgrade', 'store'],
+        groupBy: 'capability' as const,
+        release: {
+          id: 'rel_1',
+          projectId: 'prj_1',
+          releaseUnitId: 'runit_1',
+          unitKey: 'billing',
+          unitName: '@876/billing',
+          version: '0.1.0',
+          channel: 'stable',
+          status: 'draft',
+          revision: 1,
+          previousReleasedVersion: null,
+          hasSucceededProductionDeployment: false,
+        },
+        notesTemplate: null,
+        changeEntries: [],
+        capabilityGroups: [],
+        why: { approvalDecision: null, waiverNote: null },
+        verification: [],
+        billOfMaterialsDiff: [],
+        previousNotes: null,
+        settings: {
+          style: 'plain',
+          locales: ['en'],
+          approval: 'none',
+          genericStoreText: 'Bug fixes and improvements.',
+          lintMode: 'warn',
+        },
+      },
+      error: null,
+    }),
+    updateNotes: vi.fn().mockResolvedValue({
+      data: {
+        ...mockRelease,
+        revision: 2,
+        notes: { public: { body: 'In this release: faster login.', state: 'draft' } },
+        warnings: [],
+      },
+      error: null,
+    }),
+    approveNotes: vi.fn(),
   } as unknown as typeof client.releases
 
   client.changeEntries = {
@@ -529,7 +573,7 @@ describe('release MCP profile visibility & authorization', () => {
       const names = (await fullConn.mcpClient.listTools()).tools
         .map((t) => t.name)
         .filter((n) => /^(release_|deployment_|change_entry_|report_shipped)/.test(n))
-      expect(names).toHaveLength(11)
+      expect(names).toHaveLength(13)
     } finally {
       await fullConn.close()
     }
@@ -667,6 +711,63 @@ describe('release MCP profile visibility & authorization', () => {
       })
       expect(goalRes.isError).toBe(true)
       expect((goalRes.content[0] as { text: string }).text).toContain('releases.manage')
+    } finally {
+      await noManageConn.close()
+    }
+  })
+
+  it('calls release_notes_context and release_notes_update with authorization', async () => {
+    const { client } = createClient()
+    addReleaseMocks(client)
+
+    const ctxRes = await handleReleaseNotesContext(client, config, {
+      releaseId: 'rel_1',
+      views: ['public', 'store'],
+    })
+    expect(ctxRes.isError).toBeUndefined()
+    expect(client.releases.notesContext).toHaveBeenCalledWith(
+      config.organizationId,
+      mockProject.id,
+      'rel_1',
+      { views: ['public', 'store'] }
+    )
+
+    const updateRes = await handleReleaseNotesUpdate(client, config, {
+      releaseId: 'rel_1',
+      expectedRevision: 1,
+      notes: { public: { body: 'In this release: faster login.' } },
+      genericStoreText: false,
+    })
+    expect(updateRes.isError).toBeUndefined()
+    expect(client.releases.updateNotes).toHaveBeenCalledWith(
+      config.organizationId,
+      mockProject.id,
+      'rel_1',
+      {
+        expectedRevision: 1,
+        notes: { public: { body: 'In this release: faster login.' } },
+        genericStoreText: false,
+      }
+    )
+
+    const noManageConn = await connectServer({
+      profile: 'full',
+      permissions: ['projects.view'],
+    })
+    try {
+      const denied = await noManageConn.mcpClient.callTool({
+        name: 'release_notes_update',
+        arguments: {
+          projectId: 'prj_1',
+          releaseId: 'rel_1',
+          expectedRevision: 1,
+          notes: { public: { body: 'Draft' } },
+        },
+      })
+      expect(denied.isError).toBe(true)
+      expect((denied.content[0] as { text: string }).text).toContain(
+        'releases.manage'
+      )
     } finally {
       await noManageConn.close()
     }

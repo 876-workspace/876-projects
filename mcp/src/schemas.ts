@@ -80,6 +80,9 @@ import {
   shippedReportSchema,
   releaseDetailSchema,
   rollbackResultSchema,
+  releaseNoteViewSchema,
+  releaseNotesContextSchema,
+  releaseWithNotesWarningsSchema,
 } from '@876/projects/contracts'
 import {
   activityItemSchema,
@@ -4193,6 +4196,59 @@ export const reportShippedInputSchema = z
   })
   .strict()
 
+export const releaseNotesContextInputSchema = z
+  .object({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Project ID or key. Resolved from the workspace when omitted.'),
+    releaseId: z.string().trim().min(1).describe('Release ID.'),
+    views: z
+      .array(releaseNoteViewSchema)
+      .min(1)
+      .optional()
+      .describe(
+        'Which views to return inputs for: changelog, internal, public, upgrade, store. Defaults to all.'
+      ),
+    groupBy: z
+      .enum(['capability', 'flat'])
+      .optional()
+      .describe(
+        'Optional grouping: capability groups entries by linked SoftwareEntity and Goal (default for 0.1.0).'
+      ),
+  })
+  .strict()
+
+export const releaseNotesUpdateInputSchema = z
+  .object({
+    projectId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Project ID or key. Resolved from the workspace when omitted.'),
+    releaseId: z.string().trim().min(1).describe('Release ID.'),
+    expectedRevision: z
+      .number()
+      .int()
+      .min(1)
+      .describe('Revision you read; a stale value is rejected.'),
+    notes: z
+      .record(z.string(), z.unknown())
+      .describe(
+        'Object keyed by view (changelog, internal, public, upgrade, store). Store text is keyed by locale and store (apple, google).'
+      ),
+    genericStoreText: z
+      .boolean()
+      .optional()
+      .describe(
+        "Set true only when no change entry is user-visible and the store text is the organization's generic line."
+      ),
+  })
+  .strict()
+
 export const releaseImpactOutputSchema = z.object({
   unitId: z.string().optional(),
   unit: z.string().optional(),
@@ -4211,6 +4267,8 @@ export {
   rollbackResultSchema as deploymentRollbackOutputSchema,
   releaseCompareSchema as releaseCompareOutputSchema,
   shippedReportSchema as reportShippedOutputSchema,
+  releaseNotesContextSchema as releaseNotesContextOutputSchema,
+  releaseWithNotesWarningsSchema as releaseNotesUpdateOutputSchema,
 }
 
 export type ReleaseUnitsListArgs = z.infer<typeof releaseUnitsListSchema>
@@ -4224,3 +4282,9 @@ export type DeploymentRollbackArgs = z.infer<typeof deploymentRollbackSchema>
 export type ReleaseImpactArgs = z.infer<typeof releaseImpactInputSchema>
 export type ReleaseCompareArgs = z.infer<typeof releaseCompareInputSchema>
 export type ReportShippedArgs = z.infer<typeof reportShippedInputSchema>
+export type ReleaseNotesContextArgs = z.infer<
+  typeof releaseNotesContextInputSchema
+>
+export type ReleaseNotesUpdateArgs = z.infer<
+  typeof releaseNotesUpdateInputSchema
+>

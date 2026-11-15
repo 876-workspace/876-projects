@@ -134,6 +134,9 @@ vi.mock('../../docs/index.js', () => ({
   knownForPaths: async () => ({ entities: [], truncated: false }),
   formatKnown: () => 'KNOWN',
 }))
+vi.mock('../../releases/release-intelligence.repository.js', () => ({
+  findAdoptionUpgradeNotes: async () => [],
+}))
 
 import {
   takeBriefSnapshot,

@@ -384,6 +384,15 @@ export const PROJECTS_ERRORS = {
     message: 'The release does not belong to the issue project.',
     httpStatus: 400 as HttpStatusCode,
   },
+  'projects/store-text-too-long': {
+    message:
+      '{store} text for {locale} is {length} characters; the limit is {limit}.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/release-notes-invalid': {
+    message: 'The notes have {n} problems; see warnings.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/invalid-project-key': {
     message: 'A project key must be 2 to 10 uppercase letters or digits.',
     httpStatus: 400 as HttpStatusCode,

@@ -298,3 +298,84 @@ export const compareQuerySchema = z.strictObject({
   from: z.string().trim().min(1).max(100),
   to: z.string().trim().min(1).max(100),
 })
+
+export const RELEASE_NOTE_VIEWS = [
+  'changelog',
+  'internal',
+  'public',
+  'upgrade',
+  'store',
+] as const
+export type ReleaseNoteView = (typeof RELEASE_NOTE_VIEWS)[number]
+export const releaseNoteViewSchema = z.enum(RELEASE_NOTE_VIEWS)
+
+export const releaseNotesContextQuerySchema = z.strictObject({
+  views: z
+    .string()
+    .trim()
+    .transform((value) =>
+      value
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+    )
+    .pipe(z.array(releaseNoteViewSchema).min(1))
+    .optional(),
+  groupBy: z.enum(['capability', 'flat']).optional(),
+})
+export type ReleaseNotesContextQuery = z.infer<
+  typeof releaseNotesContextQuerySchema
+>
+
+const textNoteViewInputSchema = z.looseObject({
+  body: z.string().max(100_000).optional(),
+  markdown: z.string().max(100_000).optional(),
+  text: z.string().max(100_000).optional(),
+  headline: z.string().trim().max(500).optional(),
+  state: z.enum(['draft', 'approved']).optional(),
+})
+
+const storeLocaleMapSchema = z.record(z.string().trim().min(1).max(32), z.string().max(20_000))
+
+const storeNoteViewInputSchema = z.looseObject({
+  apple: storeLocaleMapSchema.optional(),
+  google: storeLocaleMapSchema.optional(),
+  generic: z.boolean().optional(),
+  state: z.enum(['draft', 'approved']).optional(),
+})
+
+export const updateReleaseNotesBodySchema = z
+  .strictObject({
+    expectedRevision: z.number().int().min(1),
+    genericStoreText: z.boolean().optional(),
+    notes: z.strictObject({
+      changelog: textNoteViewInputSchema.optional(),
+      internal: textNoteViewInputSchema.optional(),
+      public: textNoteViewInputSchema.optional(),
+      upgrade: textNoteViewInputSchema.optional(),
+      store: storeNoteViewInputSchema.optional(),
+    }),
+  })
+  .refine(
+    (data) =>
+      Object.keys(data.notes).length > 0 || data.genericStoreText !== undefined,
+    {
+      message: 'Provide at least one note view or genericStoreText to update.',
+    }
+  )
+export type UpdateReleaseNotesInput = z.infer<
+  typeof updateReleaseNotesBodySchema
+>
+
+export const approveReleaseNotesParamsSchema = z.strictObject({
+  organizationId: idParam,
+  projectId: idParam,
+  releaseId: idParam,
+  view: releaseNoteViewSchema,
+})
+
+export const approveReleaseNotesBodySchema = z
+  .strictObject({
+    expectedRevision: z.number().int().min(1).optional(),
+  })
+  .optional()

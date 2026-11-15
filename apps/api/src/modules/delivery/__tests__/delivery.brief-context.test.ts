@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   retrieveTask: vi.fn(),
   listFindingsForCorrection: vi.fn(),
   bindExecutionToCorrectionTask: vi.fn(),
+  findAdoptionUpgradeNotes: vi.fn(async () => []),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant' }),
@@ -136,6 +137,10 @@ vi.mock('../../guidance/guidance.repository.js', () => guidanceRepository)
 vi.mock('../../guidance/guidance.service.js', () => ({
   modelGuidanceForExecution: mocks.modelGuidance,
 }))
+vi.mock('../../releases/release-intelligence.repository.js', () => ({
+  findAdoptionUpgradeNotes: (...args: unknown[]) =>
+    mocks.findAdoptionUpgradeNotes(...args),
+}))
 const { getBriefContext } = await import('../delivery.context-service.js')
 
 beforeEach(() => {
@@ -159,6 +164,7 @@ beforeEach(() => {
   mocks.agentPreferences.mockImplementation(async () => [])
   mocks.softwareEnabled.mockResolvedValue(false)
   mocks.known.mockResolvedValue({ entities: [], truncated: false })
+  mocks.findAdoptionUpgradeNotes.mockResolvedValue([])
 })
 
 describe('delegate pull context', () => {
@@ -1120,5 +1126,27 @@ describe('brief context corrections (17d)', () => {
     expect(result.error).toBeNull()
     expect(result.data?.correction).toBeUndefined()
     expect(result.data?.markdown).not.toContain('## Correction')
+  })
+
+  it('includes bounded producer upgrade notes for adoption Issues in brief_context', async () => {
+    mocks.findAdoptionUpgradeNotes.mockResolvedValue([
+      {
+        releaseId: 'rel_prod_2',
+        unit: 'sdk',
+        version: '0.3.0',
+        upgradeMarkdown: 'Migrate client calls to v2 helper.',
+        breakingEntries: [
+          { summary: 'Renamed createClient', migration: 'Use makeClient()' },
+        ],
+      },
+    ])
+
+    const result = await getBriefContext('org', 'brief')
+    expect(result.error).toBeNull()
+    expect(result.data?.upgradeNotes).toHaveLength(1)
+    expect(result.data?.markdown).toContain('## Producer upgrade notes')
+    expect(result.data?.markdown).toContain('### sdk 0.3.0')
+    expect(result.data?.markdown).toContain('Migrate client calls to v2 helper.')
+    expect(result.data?.markdown).toContain('Renamed createClient')
   })
 })

@@ -85,29 +85,55 @@ export function blockingLabels(readiness: Readiness): string[] {
  * Note views that still await approval. `approval` is `public` (public and
  * store views), `all` (every view present) or anything else (none).
  */
+function collectPendingView(
+  view: string,
+  value: unknown,
+  pending: string[]
+) {
+  if (!value || typeof value !== 'object') {
+    pending.push(view)
+    return
+  }
+  const record = value as Record<string, unknown>
+  if (typeof record.state === 'string') {
+    if (record.state !== 'approved') pending.push(view)
+    return
+  }
+  let foundLocaleState = false
+  for (const [locale, localized] of Object.entries(record)) {
+    if (!localized || typeof localized !== 'object') continue
+    const state = (localized as { state?: unknown }).state
+    if (typeof state === 'string') {
+      foundLocaleState = true
+      if (state !== 'approved') pending.push(`${view}:${locale}`)
+    }
+  }
+  if (!foundLocaleState) {
+    pending.push(view)
+  }
+}
+
 export function unapprovedNoteViews(
   notes: unknown,
   approval: unknown
 ): string[] {
   if (approval !== 'public' && approval !== 'all') return []
-  if (!notes || typeof notes !== 'object') return []
-  const required =
-    approval === 'public' ? new Set(['public', 'store']) : undefined
+  const record =
+    notes && typeof notes === 'object'
+      ? (notes as Record<string, unknown>)
+      : null
+  if (approval === 'public') {
+    const pending: string[] = []
+    for (const view of ['public', 'store']) {
+      collectPendingView(view, record?.[view], pending)
+    }
+    return pending
+  }
+  if (!record) return []
   const pending: string[] = []
-  for (const [view, value] of Object.entries(notes as Record<string, unknown>)) {
-    if (required && !required.has(view)) continue
+  for (const [view, value] of Object.entries(record)) {
     if (!value || typeof value !== 'object') continue
-    const record = value as Record<string, unknown>
-    if (typeof record.state === 'string') {
-      if (record.state !== 'approved') pending.push(view)
-      continue
-    }
-    // One entry per locale.
-    for (const [locale, localized] of Object.entries(record)) {
-      const state = (localized as { state?: unknown } | null)?.state
-      if (typeof state === 'string' && state !== 'approved')
-        pending.push(`${view}:${locale}`)
-    }
+    collectPendingView(view, value, pending)
   }
   return pending
 }
@@ -178,6 +204,11 @@ export async function readiness(
     (release.artifact as { migrations?: unknown } | null)?.migrations
   const migrationCount = Array.isArray(migrations) ? migrations.length : 0
 
+  const effectiveBlocking =
+    approval === 'public' || approval === 'all'
+      ? [...new Set([...blocking, 'notes'])]
+      : blocking
+
   return summarizeReadiness(
     [
       {
@@ -228,6 +259,6 @@ export async function readiness(
           : '',
       },
     ],
-    blocking
+    effectiveBlocking
   )
 }

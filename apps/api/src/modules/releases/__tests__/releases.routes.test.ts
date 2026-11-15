@@ -31,6 +31,9 @@ vi.mock('../releases.controller.js', () =>
       'unitImpactGoal',
       'unitCompare',
       'shipped',
+      'notesContext',
+      'updateNotes',
+      'approveNotes',
     ].map((name) => [name, vi.fn()])
   )
 )
@@ -88,6 +91,9 @@ describe('release routes', () => {
   it.each([
     ['get', '/', 'projects.view'],
     ['get', '/:releaseId', 'projects.view'],
+    ['get', '/:releaseId/notes-context', 'projects.view'],
+    ['patch', '/:releaseId/notes', 'releases.manage'],
+    ['post', '/:releaseId/notes/:view/approve', 'releases.publish'],
     ['patch', '/:releaseId', 'releases.manage'],
     ['post', '/:releaseId/deployments', 'deployments.record'],
   ])('release %s %s requires %s', (method, path, permission) => {

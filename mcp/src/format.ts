@@ -66,6 +66,8 @@ import type {
   WorkItemTypeList,
   Release,
   ReleaseDetail,
+  ReleaseNotesContext,
+  ReleaseWithNotesWarnings,
   ReleaseUnitList,
   ReleaseUnitStatus,
   ChangeEntry,
@@ -1470,4 +1472,50 @@ export function formatShippedReport(report: ShippedReport): string {
     }
   }
   return lines.join('\n')
+}
+
+export function formatReleaseNotesContext(ctx: ReleaseNotesContext): string {
+  const lines = [
+    `Release ${ctx.release.unitName} ${ctx.release.version} [${ctx.release.status}] (revision ${ctx.release.revision}, groupBy ${ctx.groupBy})`,
+    `Settings: style=${ctx.settings.style}, locales=${ctx.settings.locales.join(',')}, approval=${ctx.settings.approval}, lintMode=${ctx.settings.lintMode}`,
+    `Change entries: ${ctx.changeEntries.length}`,
+  ]
+  for (const entry of ctx.changeEntries) {
+    const issueTag = entry.issue ? ` [${entry.issue.key}]` : ''
+    lines.push(
+      `  - [${entry.category}]${issueTag} ${entry.summary}${entry.breaking ? ' (breaking)' : ''}${entry.userVisible ? '' : ' (internal)'}`
+    )
+  }
+  if (ctx.why.approvalDecision) {
+    lines.push(
+      `Why decision: ${ctx.why.approvalDecision.title} [${ctx.why.approvalDecision.status}]`
+    )
+  }
+  if (ctx.why.waiverNote) {
+    lines.push(`Waiver note: ${ctx.why.waiverNote}`)
+  }
+  if (ctx.verification.length > 0) {
+    lines.push(`Verification records: ${ctx.verification.length}`)
+    for (const v of ctx.verification) {
+      lines.push(`  - ${v.command || v.name}: ${v.result}`)
+    }
+  }
+  if (ctx.billOfMaterialsDiff.length > 0) {
+    lines.push(`BOM changes: ${ctx.billOfMaterialsDiff.length}`)
+  }
+  return lines.join('\n')
+}
+
+export function formatReleaseNotesUpdate(
+  release: ReleaseWithNotesWarnings
+): string {
+  const base = `${formatRelease(release)} notes updated (revision ${release.revision}).`
+  if (release.warnings.length === 0) return base
+  return [
+    base,
+    `Warnings (${release.warnings.length}):`,
+    ...release.warnings.map(
+      (w) => `  - [${w.code}] (${w.view}${w.locale ? `:${w.locale}` : ''}) ${w.message}`
+    ),
+  ].join('\n')
 }

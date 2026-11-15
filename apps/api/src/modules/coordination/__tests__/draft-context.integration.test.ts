@@ -64,6 +64,18 @@ async function cleanup() {
   await prisma.initiative.deleteMany({
     where: { tenantId: existing.id },
   })
+  await prisma.deployment.deleteMany({
+    where: { tenantId: existing.id },
+  })
+  await prisma.release.deleteMany({
+    where: { tenantId: existing.id },
+  })
+  await prisma.releaseUnit.deleteMany({
+    where: { tenantId: existing.id },
+  })
+  await prisma.softwareEntity.deleteMany({
+    where: { tenantId: existing.id },
+  })
   await prisma.project.deleteMany({
     where: { tenantId: existing.id },
   })
@@ -77,7 +89,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
   () => {
     beforeAll(async () => {
       await cleanup()
-      tenantId = (await tenants.ensure(orgId)).data!.id
+      tenantId = (await tenants.ensure(orgId, { onboarding: true })).data!.id
     })
 
     afterAll(async () => {
@@ -312,6 +324,73 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         },
       })
 
+      // Released Release + succeeded production Deployment with approved headline
+      const entityId = generateId('softwareEntity')
+      await prisma.softwareEntity.create({
+        data: {
+          id: entityId,
+          tenantId,
+          projectId,
+          key: 'evid-web',
+          name: 'Evidence Web',
+          kind: 'app',
+          createdAt: BigInt(sinceTs),
+          updatedAt: BigInt(sinceTs),
+        },
+      })
+      const unitId = generateId('releaseUnit')
+      await prisma.releaseUnit.create({
+        data: {
+          id: unitId,
+          tenantId,
+          projectId,
+          softwareEntityId: entityId,
+          tagPrefix: 'evid-web',
+          createdAt: BigInt(sinceTs),
+          updatedAt: BigInt(sinceTs),
+        },
+      })
+      const releaseId = generateId('release')
+      await prisma.release.create({
+        data: {
+          id: releaseId,
+          tenantId,
+          projectId,
+          releaseUnitId: unitId,
+          name: 'evid-web 1.2.0',
+          version: '1.2.0',
+          channel: 'stable',
+          status: 'released',
+          notes: {
+            public: {
+              state: 'approved',
+              headline: 'Evidence dashboard shipped',
+              body: 'Evidence dashboard is now available.',
+            },
+          },
+          releasedAt: BigInt(sinceTs + 35),
+          createdAt: BigInt(sinceTs + 30),
+          updatedAt: BigInt(sinceTs + 35),
+        },
+      })
+      const deploymentId = generateId('deployment')
+      await prisma.deployment.create({
+        data: {
+          id: deploymentId,
+          tenantId,
+          releaseId,
+          environment: 'production',
+          edition: 'cloud',
+          provider: 'netlify',
+          status: 'succeeded',
+          url: 'https://app.example.com',
+          startedAt: BigInt(sinceTs + 38),
+          finishedAt: BigInt(sinceTs + 40),
+          createdAt: BigInt(sinceTs + 38),
+          updatedAt: BigInt(sinceTs + 40),
+        },
+      })
+
       const res = await getDraftContext(orgId, projectId, {}, 'project')
       expect(res.error).toBeNull()
       const ctx = res.data!
@@ -425,6 +504,35 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         verificationVerifiedDelta: 2,
         documentationCurrentDelta: 1,
       })
+      expect(ctx.releases).toEqual([
+        expect.objectContaining({
+          id: releaseId,
+          recordId: releaseId,
+          projectId,
+          releaseUnitId: unitId,
+          unit: 'evid-web',
+          version: '1.2.0',
+          status: 'released',
+          headline: 'Evidence dashboard shipped',
+          releasedAt: sinceTs + 35,
+          link: `/v1/organizations/${orgId}/projects/${projectId}/releases/${releaseId}`,
+        }),
+      ])
+      expect(ctx.productionDeployments).toEqual([
+        expect.objectContaining({
+          id: deploymentId,
+          recordId: deploymentId,
+          projectId,
+          releaseId,
+          releaseUnitId: unitId,
+          unit: 'evid-web',
+          version: '1.2.0',
+          status: 'succeeded',
+          headline: 'Evidence dashboard shipped',
+          deployedAt: sinceTs + 40,
+          link: `/v1/organizations/${orgId}/projects/${projectId}/releases/${releaseId}`,
+        }),
+      ])
 
       // Also verify Initiative equivalent aggregates attached project evidence
       const initiativeId = generateId('initiative')
@@ -460,6 +568,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
       expect(initRes.data!.subjectId).toBe(initiativeId)
       expect(initRes.data!.runs).toHaveLength(1)
       expect(initRes.data!.mergedPullRequests).toHaveLength(1)
+      expect(initRes.data!.releases).toHaveLength(1)
+      expect(initRes.data!.productionDeployments).toHaveLength(1)
       expect(initRes.data!.progressDelta.link).toBe(
         `/v1/organizations/${orgId}/initiatives/${initiativeId}/rollup`
       )

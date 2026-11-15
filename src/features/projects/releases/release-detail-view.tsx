@@ -83,11 +83,69 @@ const NOTE_TABS = [
 
 type NoteTabKey = (typeof NOTE_TABS)[number]['key']
 
+const STORE_LIMITS = { apple: 4000, google: 500 } as const
+
+function extractStoreState(
+  notes: Record<string, unknown> | null | undefined
+): { apple: string; google: string; generic: boolean; isDraft: boolean } {
+  if (!notes) return { apple: '', google: '', generic: false, isDraft: false }
+  const raw = notes.store
+  if (typeof raw === 'string') {
+    return {
+      apple: raw,
+      google: '',
+      generic: Boolean(notes.genericStoreText),
+      isDraft: notes.storeApproved === false || notes.draft === true,
+    }
+  }
+  if (raw && typeof raw === 'object') {
+    const record = raw as Record<string, unknown>
+    const isDraft =
+      record.state === 'draft' ||
+      record.draft === true ||
+      record.approved === false ||
+      notes.draft === true
+    const appleMap = record.apple as Record<string, unknown> | undefined
+    const googleMap = record.google as Record<string, unknown> | undefined
+    const firstLocaleValue = (map: Record<string, unknown> | undefined) => {
+      if (!map || typeof map !== 'object') return ''
+      if (typeof map.en === 'string') return map.en
+      const first = Object.values(map).find((v) => typeof v === 'string')
+      return typeof first === 'string' ? first : ''
+    }
+    const fallbackText =
+      typeof record.text === 'string'
+        ? record.text
+        : typeof record.body === 'string'
+          ? record.body
+          : ''
+    return {
+      apple: firstLocaleValue(appleMap) || fallbackText,
+      google: firstLocaleValue(googleMap),
+      generic: Boolean(record.generic ?? notes.genericStoreText),
+      isDraft,
+    }
+  }
+  return {
+    apple: '',
+    google: '',
+    generic: Boolean(notes.genericStoreText),
+    isDraft: false,
+  }
+}
+
 function extractNoteViewContent(
   notes: Record<string, unknown> | null | undefined,
   key: NoteTabKey
 ): { text: string; isDraft: boolean } {
   if (!notes) return { text: '', isDraft: false }
+  if (key === 'store') {
+    const storeState = extractStoreState(notes)
+    return {
+      text: storeState.apple || storeState.google,
+      isDraft: storeState.isDraft,
+    }
+  }
   const raw = notes[key]
   if (typeof raw === 'string') {
     return {
@@ -98,6 +156,7 @@ function extractNoteViewContent(
   if (raw && typeof raw === 'object') {
     const record = raw as Record<string, unknown>
     const isDraft =
+      record.state === 'draft' ||
       record.draft === true ||
       record.approved === false ||
       notes.draft === true
@@ -106,6 +165,9 @@ function extractNoteViewContent(
     }
     if (typeof record.body === 'string') {
       return { text: record.body, isDraft }
+    }
+    if (typeof record.markdown === 'string') {
+      return { text: record.markdown, isDraft }
     }
     const serialized = JSON.stringify(raw, null, 2)
     return { text: serialized, isDraft }
@@ -134,6 +196,7 @@ export function ReleaseDetailView({
   readiness = null,
   rollbackTargetVersion = null,
   canPromoteDeployments = false,
+  canPublishReleases = false,
 }: {
   projectId: string
   release: Release
@@ -148,11 +211,40 @@ export function ReleaseDetailView({
   readiness?: ReleaseReadiness | null
   rollbackTargetVersion?: string | null
   canPromoteDeployments?: boolean
+  canPublishReleases?: boolean
 }) {
   const router = useRouter()
   const [readinessOpen, setReadinessOpen] = useState(false)
   const [copiedVerify, setCopiedVerify] = useState(false)
   const [activeNoteTab, setActiveNoteTab] = useState<NoteTabKey>('changelog')
+  const [notesObj, setNotesObj] = useState<Record<string, unknown> | null>(
+    () => release.notes ?? null
+  )
+  const [noteRevision, setNoteRevision] = useState(release.revision)
+  const [textDrafts, setTextDrafts] = useState<
+    Record<'changelog' | 'internal' | 'public' | 'upgrade', string>
+  >(() => ({
+    changelog: extractNoteViewContent(release.notes ?? null, 'changelog').text,
+    internal: extractNoteViewContent(release.notes ?? null, 'internal').text,
+    public: extractNoteViewContent(release.notes ?? null, 'public').text,
+    upgrade: extractNoteViewContent(release.notes ?? null, 'upgrade').text,
+  }))
+  const [storeApple, setStoreApple] = useState(
+    () => extractStoreState(release.notes ?? null).apple
+  )
+  const [storeGoogle, setStoreGoogle] = useState(
+    () => extractStoreState(release.notes ?? null).google
+  )
+  const [genericStoreText, setGenericStoreText] = useState(
+    () => extractStoreState(release.notes ?? null).generic
+  )
+  const [savingNotes, setSavingNotes] = useState(false)
+  const [approvingView, setApprovingView] = useState<NoteTabKey | null>(null)
+  const [notesError, setNotesError] = useState<string | null>(null)
+  const [notesWarnings, setNotesWarnings] = useState<
+    Array<{ view: string; locale?: string; code: string; message: string }>
+  >([])
+  const [notesSavedNotice, setNotesSavedNotice] = useState<string | null>(null)
 
   const [rollbackOpen, setRollbackOpen] = useState(false)
   const [rollbackEnv, setRollbackEnv] =
@@ -245,12 +337,106 @@ export function ReleaseDetailView({
     }
   }
 
-  const notesObj = release.notes ?? null
-  const genericStoreText = Boolean(notesObj?.genericStoreText)
-  const storeLimit =
-    typeof notesObj?.storeLimit === 'number' ? notesObj.storeLimit : 4000
+  async function handleSaveNotes() {
+    setSavingNotes(true)
+    setNotesError(null)
+    setNotesSavedNotice(null)
+    try {
+      const payloadNotes =
+        activeNoteTab === 'store'
+          ? {
+              store: {
+                apple: { en: storeApple },
+                google: { en: storeGoogle },
+                generic: genericStoreText,
+              },
+            }
+          : {
+              [activeNoteTab]: {
+                body: textDrafts[activeNoteTab],
+              },
+            }
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}/notes`,
+        {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            expectedRevision: noteRevision,
+            ...(activeNoteTab === 'store' ? { genericStoreText } : {}),
+            notes: payloadNotes,
+          }),
+        }
+      )
+      const payload = await readApiJson<{
+        data?: {
+          revision?: number
+          notes?: Record<string, unknown> | null
+          warnings?: Array<{
+            view: string
+            locale?: string
+            code: string
+            message: string
+          }>
+        }
+        error?: string
+      }>(response)
+      if (!response.ok) {
+        setNotesError(payload?.error ?? 'Could not save release notes.')
+        return
+      }
+      if (payload?.data?.revision) setNoteRevision(payload.data.revision)
+      if (payload?.data?.notes !== undefined) {
+        setNotesObj(payload.data.notes)
+      }
+      setNotesWarnings(payload?.data?.warnings ?? [])
+      setNotesSavedNotice(`Saved ${activeTabMeta.label.toLowerCase()} notes.`)
+      router.refresh()
+    } catch {
+      setNotesError('Could not reach the server to save notes.')
+    } finally {
+      setSavingNotes(false)
+    }
+  }
+
+  async function handleApproveNotes(view: NoteTabKey) {
+    setApprovingView(view)
+    setNotesError(null)
+    setNotesSavedNotice(null)
+    try {
+      const response = await fetch(
+        `/api/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}/notes/${encodeURIComponent(view)}/approve`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ expectedRevision: noteRevision }),
+        }
+      )
+      const payload = await readApiJson<{
+        data?: {
+          revision?: number
+          notes?: Record<string, unknown> | null
+        }
+        error?: string
+      }>(response)
+      if (!response.ok) {
+        setNotesError(payload?.error ?? 'Could not approve notes.')
+        return
+      }
+      if (payload?.data?.revision) setNoteRevision(payload.data.revision)
+      if (payload?.data?.notes !== undefined) {
+        setNotesObj(payload.data.notes)
+      }
+      setNotesSavedNotice(`Approved ${view} notes.`)
+      router.refresh()
+    } catch {
+      setNotesError('Could not reach the server to approve notes.')
+    } finally {
+      setApprovingView(null)
+    }
+  }
+
   const bom = release.billOfMaterials ?? []
-  const activeNoteView = extractNoteViewContent(notesObj, activeNoteTab)
   const activeTabMeta = NOTE_TABS.find((t) => t.key === activeNoteTab)!
 
   return (
@@ -400,34 +586,120 @@ export function ReleaseDetailView({
             })}
           </div>
 
-          <div role="tabpanel" className="pt-3">
-            {activeNoteView.text ? (
-              <pre className="bg-surface-2 text-fg border-line overflow-x-auto rounded-lg border p-3 font-sans text-sm whitespace-pre-wrap">
-                {activeNoteView.text}
-              </pre>
-            ) : (
-              <p className="text-fg-muted text-sm">
-                No {activeTabMeta.label.toLowerCase()} notes yet.
-              </p>
-            )}
-
+          <div role="tabpanel" className="space-y-3 pt-3">
             {activeNoteTab === 'store' ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <label className="text-fg-body inline-flex items-center gap-2">
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <ProjectsFieldLabel htmlFor="release-notes-store-apple">
+                      Apple App Store
+                    </ProjectsFieldLabel>
+                    <span className="text-fg-muted tabular-nums">
+                      {`${storeApple.length} / ${STORE_LIMITS.apple} characters`}
+                    </span>
+                  </div>
+                  <ProjectsTextarea
+                    id="release-notes-store-apple"
+                    aria-label="Apple App Store notes"
+                    rows={4}
+                    value={storeApple}
+                    onChange={(event) => setStoreApple(event.target.value)}
+                    placeholder="Two to four bullets for Apple App Store..."
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <ProjectsFieldLabel htmlFor="release-notes-store-google">
+                      Google Play
+                    </ProjectsFieldLabel>
+                    <span className="text-fg-muted tabular-nums">
+                      {`${storeGoogle.length} / ${STORE_LIMITS.google} characters`}
+                    </span>
+                  </div>
+                  <ProjectsTextarea
+                    id="release-notes-store-google"
+                    aria-label="Google Play notes"
+                    rows={3}
+                    value={storeGoogle}
+                    onChange={(event) => setStoreGoogle(event.target.value)}
+                    placeholder="Short highlights for Google Play..."
+                  />
+                </div>
+
+                <label className="text-fg-body inline-flex items-center gap-2 text-xs">
                   <input
                     type="checkbox"
                     checked={genericStoreText}
-                    readOnly
-                    disabled
+                    onChange={(event) =>
+                      setGenericStoreText(event.target.checked)
+                    }
                     className="border-line-strong size-3.5 rounded"
                   />
                   <span>No user-visible changes; use the generic line</span>
                 </label>
-                <span className="text-fg-muted tabular-nums">
-                  {`${activeNoteView.text.length} / ${storeLimit} characters`}
-                </span>
               </div>
+            ) : (
+              <div className="space-y-1.5">
+                <ProjectsFieldLabel
+                  htmlFor={`release-notes-${activeNoteTab}`}
+                >{`${activeTabMeta.label} notes`}</ProjectsFieldLabel>
+                <ProjectsTextarea
+                  id={`release-notes-${activeNoteTab}`}
+                  aria-label={`${activeTabMeta.label} notes`}
+                  rows={8}
+                  value={textDrafts[activeNoteTab]}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setTextDrafts((prev) => ({
+                      ...prev,
+                      [activeNoteTab]: value,
+                    }))
+                  }}
+                  placeholder={`No ${activeTabMeta.label.toLowerCase()} notes yet.`}
+                />
+              </div>
+            )}
+
+            {notesError ? (
+              <p className="text-status-negative text-xs">{notesError}</p>
             ) : null}
+            {notesSavedNotice ? (
+              <p className="text-fg-muted text-xs">{notesSavedNotice}</p>
+            ) : null}
+            {notesWarnings.length > 0 ? (
+              <ul className="border-line bg-surface-2 space-y-1 rounded-lg border p-2.5 text-xs">
+                {notesWarnings.map((w, idx) => (
+                  <li key={`${w.code}-${idx}`} className="text-status-warning">
+                    {w.message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <ProjectsButton
+                type="button"
+                size="sm"
+                disabled={savingNotes}
+                onClick={handleSaveNotes}
+              >
+                {savingNotes ? 'Saving...' : 'Save notes'}
+              </ProjectsButton>
+              {canPublishReleases ? (
+                <ProjectsButton
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={approvingView === activeNoteTab}
+                  onClick={() => handleApproveNotes(activeNoteTab)}
+                >
+                  {approvingView === activeNoteTab
+                    ? 'Approving...'
+                    : `Approve ${activeNoteTab} notes`}
+                </ProjectsButton>
+              ) : null}
+            </div>
           </div>
         </div>
       </ProjectsTableCard>

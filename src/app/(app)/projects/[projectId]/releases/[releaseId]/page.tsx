@@ -34,11 +34,13 @@ async function ReleaseDetailData({
   projectId,
   releaseId,
   canPromoteDeployments,
+  canPublishReleases,
 }: {
   orgId: string
   projectId: string
   releaseId: string
   canPromoteDeployments: boolean
+  canPublishReleases: boolean
 }) {
   const [pageResult, activityResult] = await Promise.all([
     projects.releases.page(orgId, projectId, releaseId),
@@ -125,6 +127,7 @@ async function ReleaseDetailData({
       activity={filteredActivity}
       rollbackTargetVersion={rollbackCandidate?.version ?? null}
       canPromoteDeployments={canPromoteDeployments}
+      canPublishReleases={canPublishReleases}
     />
   )
 }
@@ -152,6 +155,7 @@ export default async function ProjectReleaseDetailPage({
           projectId={projectId}
           releaseId={releaseId}
           canPromoteDeployments={canAccess(access, 'deployments.promote')}
+          canPublishReleases={canAccess(access, 'releases.publish')}
         />
       </Suspense>
     </div>
