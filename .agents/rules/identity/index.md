@@ -10,4 +10,4 @@ Paths below are relative to this index. A companion reference is not a preload l
 | changing organization provisioning or Workspace/Platform client operations | [workspace-control-plane.md](../workspace-control-plane.md) |
 | creating, seeding, or evaluating a feature flag                            | [feature-flags.md](../feature-flags.md)                     |
 | changing organization settings, module configuration, or preferences       | [module-settings.md](../module-settings.md)                 |
-| changing provisioning manifests, seeds, or default catalogs                | [unversioned-defaults.md](../unversioned-defaults.md)       |
+| changing provisioning manifests, seeds, or default catalogs                | [versions.md](../versions.md)                             |

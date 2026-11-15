@@ -1,7 +1,7 @@
 import type { ApplicationProvisioningProfileStoredSelectionType } from './application-provisioning-profile.js'
 import type { ProvisioningStoredSelectionType } from './provisioning-selection.js'
 
-/** Canonical contracts for the permanent provisioning manifest v1 protocol. */
+/** Canonical contracts for the provisioning manifest. */
 
 export type ProvisioningTargetType = 'organization' | 'finance' | 'application'
 export type ProvisioningReconciliation = 'create_missing'
@@ -44,7 +44,7 @@ export type ProvisioningManifestRevision = {
   object: 'provisioning_manifest_revision'
   id: string
   manifest_id: string
-  manifest_version: 1
+  manifest_version: 0
   revision: number
   status: ProvisioningRevisionStatus
   reconciliation: ProvisioningReconciliation
@@ -63,7 +63,7 @@ export type ProvisioningManifest = {
   id: string
   target_type: ProvisioningTargetType
   target_key: string
-  manifest_version: 1
+  manifest_version: 0
   published: ProvisioningManifestRevision | null
   draft: ProvisioningManifestRevision | null
   created_at: number
@@ -71,7 +71,7 @@ export type ProvisioningManifest = {
 }
 
 export type ProvisioningDraftReplaceParams = {
-  manifest_version?: 1
+  manifest_version?: 0
   reconciliation?: ProvisioningReconciliation
   preserve_tenant_overrides?: true
   finance_dependency?: ProvisioningFinanceDependency
@@ -127,7 +127,7 @@ export type ProvisioningResourceDefinition = {
 
 export type ProvisioningCatalog = {
   object: 'provisioning_catalog'
-  manifest_version: 1
+  manifest_version: 0
   target_type: ProvisioningTargetType
   resource_types: ProvisioningResourceDefinition[]
 }
@@ -174,7 +174,7 @@ export type ProvisioningRun = {
   outbox_event_id: string | null
   trigger: ProvisioningRunTrigger
   status: ProvisioningRunStatus
-  manifest_version: 1
+  manifest_version: 0
   provisioning_setup_key: string | null
   provisioning_selection_type: ProvisioningStoredSelectionType | null
   provisioning_match_group_key: string | null
@@ -213,7 +213,7 @@ export type ProvisioningSetupStatus = 'active' | 'archived'
 
 /**
  * A named day-zero configuration. Geographic applicability is stored in its
- * setup policy and finance defaults live in `finance/<key>` manifest v1.
+ * setup policy and finance defaults live in `finance/<key>` provisioning manifests.
  *
  * `country_code` and `currency_code` are temporary read-only compatibility
  * fields for development backfill. New clients must not configure through them.

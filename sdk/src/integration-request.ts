@@ -6,6 +6,7 @@ import {
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
 
+import { clientIdentityHeaders, type ClientIdentity } from './client-compat.js'
 import type { ClientError, Result } from './types.js'
 
 const PROJECTS_AUDIENCE = 'projects' as const
@@ -18,6 +19,7 @@ export interface IntegrationRuntime {
   token?: string
   fetch: typeof fetch
   requestId?: string
+  client: ClientIdentity
 }
 
 export interface IntegrationClientOptions {
@@ -28,6 +30,7 @@ export interface IntegrationClientOptions {
   token?: string
   fetch?: typeof fetch
   requestId?: string
+  client?: ClientIdentity
 }
 
 const errorSchema = z.object({
@@ -93,6 +96,7 @@ export async function integrationRequest<T>(
     {
       ...init,
       headers: {
+        ...clientIdentityHeaders(runtime.client),
         ...init.headers,
         ...authHeaders,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
@@ -157,6 +161,7 @@ export async function integrationRequestText(
     response = await runtime.fetch(url, {
       method: init.method,
       headers: {
+        ...clientIdentityHeaders(runtime.client),
         accept: 'text/csv',
         ...authHeaders,
         ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),

@@ -117,7 +117,7 @@ export function ReleasesView({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="v1.0.0"
+                placeholder="0.1.0"
                 required
                 className="border-border-subtle bg-surface text-fg w-full rounded-md border px-2.5 py-1.5 text-sm"
               />

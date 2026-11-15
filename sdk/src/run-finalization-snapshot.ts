@@ -149,12 +149,12 @@ export const runFinalizationSnapshotV1Schema = z.object({
   ),
   cancelChildren: z.boolean(),
 })
-export type RunFinalizationSnapshotV1 = z.infer<
+export type RunFinalizationSnapshot = z.infer<
   typeof runFinalizationSnapshotV1Schema
 >
 export function decodeRunFinalizationSnapshot(
   value: unknown
-): RunFinalizationSnapshotV1 {
+): RunFinalizationSnapshot {
   // New versions get distinct schemas and explicit dispatch, never the live runSchema.
   return runFinalizationSnapshotV1Schema.parse(value)
 }

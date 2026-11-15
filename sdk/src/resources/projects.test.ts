@@ -4,7 +4,14 @@ import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
 
 import { createProjectsClient } from '../client.js'
+import { clientIdentityHeaders } from '../client-compat.js'
+import { SDK_VERSION } from '../sdk-version.js'
 import type { Comment, Label, Project, ProjectMember } from '../types.js'
+
+const defaultClientHeaders = clientIdentityHeaders({
+  name: 'projects-sdk',
+  version: SDK_VERSION,
+})
 
 const sampleProject: Project = {
   object: 'projects.project',
@@ -245,6 +252,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -265,6 +273,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify(input),
       }
@@ -294,6 +303,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -318,6 +328,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -346,6 +357,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify(input),
       }
@@ -367,6 +379,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -395,6 +408,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify(input),
       }
@@ -429,6 +443,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -514,6 +529,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify({ body: 'Updated body' }),
       }
@@ -536,6 +552,7 @@ describe('resources — projects', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )

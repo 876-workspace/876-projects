@@ -9,7 +9,7 @@ import {
 function runDoctor(deps: DoctorDeps) {
   return runDoctorImplementation({
     probeAuthorizationRoute: async () => 'projects/harness-session-not-found',
-    fetchMinClientContract: async () => null,
+    fetchMinClientVersion: async () => null,
     ...deps,
   })
 }
@@ -45,12 +45,12 @@ describe('runDoctor', () => {
       expect(result.ready).toBe(true)
     }
   })
-  it('flags a stale MCP build when the API requires a newer contract', async () => {
+  it('flags a stale MCP build when the API requires a newer version', async () => {
     const result = await runDoctor({
       env: configuredEnv,
       pnpmVersion: async () => '10.0.0',
       retrieveTenant: async () => ({ ok: true }),
-      fetchMinClientContract: async () => 999,
+      fetchMinClientVersion: async () => '99.0.0',
     })
     expect(result.ready).toBe(false)
     expect(result.summary).toContain('stale MCP build')
@@ -58,6 +58,9 @@ describe('runDoctor', () => {
     expect(result.checks.find((c) => c.name === 'mcp build')?.detail).toContain(
       'revision'
     )
+    expect(
+      result.checks.find((c) => c.name === 'client compatibility')?.detail
+    ).toContain('minimum 99.0.0')
   })
   it('flags a stale MCP build when built revision differs from origin/main', async () => {
     const result = await runDoctor({

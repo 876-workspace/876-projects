@@ -3,23 +3,24 @@ import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
-  PROJECTS_CLIENT_CONTRACT,
+  MIN_CLIENT_VERSION_HEADER,
   evaluateClientCompatibility,
+  parseClientVersion,
 } from '@876/projects/client-compat'
 
 import { agentToolsBuildCommand } from './build-currency.js'
 
 export interface ApiHealthMetadata {
   commit: string | null
-  minClientContract: number | null
+  minClientVersion: string | null
 }
 
 export interface McpBuildCurrency {
   mcpDir: string | null
   builtRevision: string | null
   originMain: string | null
-  minClientContract: number | null
-  clientContract: number
+  minClientVersion: string | null
+  clientVersion: string | null
   stale: boolean
   warning: string | null
 }
@@ -32,25 +33,22 @@ export async function apiHealthMetadata(
     const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/health`, {
       signal: AbortSignal.timeout(5000),
     })
-    if (!response.ok) return { commit: null, minClientContract: null }
-    const headerMin = response.headers?.get?.('x-projects-min-client-contract')
-    const parsedHeaderMin = headerMin ? Number.parseInt(headerMin, 10) : NaN
+    if (!response.ok) return { commit: null, minClientVersion: null }
+    const headerMin = parseClientVersion(
+      response.headers?.get?.(MIN_CLIENT_VERSION_HEADER) ?? undefined
+    )
     const body: unknown = await response.json()
     if (typeof body !== 'object' || body === null || !('data' in body)) {
       return {
         commit: null,
-        minClientContract: Number.isInteger(parsedHeaderMin)
-          ? parsedHeaderMin
-          : null,
+        minClientVersion: headerMin,
       }
     }
     const data = body.data
     if (typeof data !== 'object' || data === null) {
       return {
         commit: null,
-        minClientContract: Number.isInteger(parsedHeaderMin)
-          ? parsedHeaderMin
-          : null,
+        minClientVersion: headerMin,
       }
     }
     const commit =
@@ -58,18 +56,15 @@ export async function apiHealthMetadata(
         ? data.commit
         : null
     const bodyMin =
-      'minClientContract' in data &&
-      typeof data.minClientContract === 'number' &&
-      Number.isInteger(data.minClientContract)
-        ? data.minClientContract
+      'minClientVersion' in data && typeof data.minClientVersion === 'string'
+        ? parseClientVersion(data.minClientVersion)
         : null
     return {
       commit,
-      minClientContract:
-        bodyMin ?? (Number.isInteger(parsedHeaderMin) ? parsedHeaderMin : null),
+      minClientVersion: bodyMin ?? headerMin,
     }
   } catch {
-    return { commit: null, minClientContract: null }
+    return { commit: null, minClientVersion: null }
   }
 }
 
@@ -184,6 +179,19 @@ async function readBuiltRevision(mcpDir: string): Promise<string | null> {
   return null
 }
 
+async function readMcpClientVersion(mcpDir: string): Promise<string | null> {
+  const raw = await readTrimmed(join(mcpDir, 'package.json'))
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as { version?: unknown }
+    return typeof parsed.version === 'string'
+      ? parseClientVersion(parsed.version)
+      : null
+  } catch {
+    return null
+  }
+}
+
 export async function inspectMcpBuildCurrency(options: {
   homeDir: string
   env?: Record<string, string | undefined>
@@ -196,10 +204,11 @@ export async function inspectMcpBuildCurrency(options: {
   const builtRevision =
     env.PROJECTS_MCP_BUILD_REVISION?.trim() ||
     (mcpDir ? await readBuiltRevision(mcpDir) : null)
+  const clientVersion = mcpDir ? await readMcpClientVersion(mcpDir) : null
   const originMain = mcpDir ? await gitRevParse(mcpDir, 'origin/main') : null
   const health = options.apiBaseUrl
     ? await apiHealthMetadata(options.apiBaseUrl, fetchImpl)
-    : { commit: null, minClientContract: null }
+    : { commit: null, minClientVersion: null }
 
   const warnings: string[] = []
   if (
@@ -212,14 +221,14 @@ export async function inspectMcpBuildCurrency(options: {
       `Built MCP revision (${builtRevision}) is behind checkout origin/main (${originMain}).`
     )
   }
-  if (health.minClientContract !== null) {
+  if (health.minClientVersion !== null && clientVersion !== null) {
     const compat = evaluateClientCompatibility(
       {
         name: 'projects-mcp',
-        revision: builtRevision ?? 'dev',
-        contract: PROJECTS_CLIENT_CONTRACT,
+        version: clientVersion,
+        ...(builtRevision ? { revision: builtRevision } : {}),
       },
-      health.minClientContract
+      health.minClientVersion
     )
     if (compat.status === 'unsupported') {
       warnings.push(compat.message)
@@ -233,8 +242,8 @@ export async function inspectMcpBuildCurrency(options: {
     mcpDir,
     builtRevision,
     originMain,
-    minClientContract: health.minClientContract,
-    clientContract: PROJECTS_CLIENT_CONTRACT,
+    minClientVersion: health.minClientVersion,
+    clientVersion,
     stale,
     warning,
   }

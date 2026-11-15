@@ -9,8 +9,8 @@ import { clientCompatibility } from './http/middleware/client-compatibility.js'
 import { requestContext } from './http/middleware/request-context.js'
 import { buildRoutes } from './http/routes.js'
 import {
-  MIN_SUPPORTED_CLIENT_CONTRACT,
-  PROJECTS_CLIENT_CONTRACT,
+  MIN_CLIENT_VERSION,
+  parseClientVersion,
 } from '@876/projects/client-compat'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createLocalStorageRouter } from './modules/local-access/index.js'
@@ -62,8 +62,9 @@ export function createApp(
         service: 'projects-api',
         commit:
           process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? null,
-        clientContract: PROJECTS_CLIENT_CONTRACT,
-        minClientContract: MIN_SUPPORTED_CLIENT_CONTRACT,
+        minClientVersion:
+          parseClientVersion(process.env.PROJECTS_MIN_CLIENT_VERSION) ??
+          MIN_CLIENT_VERSION,
       },
     })
   )

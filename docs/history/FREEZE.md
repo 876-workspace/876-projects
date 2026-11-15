@@ -5,7 +5,7 @@ Frozen: 2026-10-20
 
 ## Current development
 
-`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [shared contract](docs/architecture/agents-docs-v2-contract.md) for verified source findings and outstanding execution prerequisites.
+`876-workspace/876-projects` is the source of truth for Projects development going forward. Progressive Docs is the active implementation plan, tracked in [Linear](https://linear.app/efesto/project/876-projects-progressive-docs-8a26fa79b019). Feature work is authorized in this standalone repository. See the [shared contract](docs/architecture/agents-docs-contract.md) for verified source findings and outstanding execution prerequisites.
 
 The October 2026 freeze and extraction record below remains historical evidence. Reactivation does not restore production automation, apply migrations, or change deployed services. The original monorepo remains focused on Invoice.
 

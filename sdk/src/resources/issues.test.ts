@@ -4,7 +4,14 @@ import { testCredential } from '../test-credential.js'
 vi.mock('server-only', () => ({}))
 
 import { createProjectsClient } from '../client.js'
+import { clientIdentityHeaders } from '../client-compat.js'
+import { SDK_VERSION } from '../sdk-version.js'
 import type { Issue, IssueEvent } from '../types.js'
+
+const defaultClientHeaders = clientIdentityHeaders({
+  name: 'projects-sdk',
+  version: SDK_VERSION,
+})
 
 const sampleType = {
   object: 'projects.work-item-type' as const,
@@ -149,6 +156,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -180,6 +188,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -209,6 +218,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -242,6 +252,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -298,6 +309,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -354,6 +366,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify(input),
       }
@@ -386,6 +399,7 @@ describe('resources — issues', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify(input),
       }

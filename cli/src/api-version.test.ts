@@ -33,12 +33,15 @@ it('reports the API commit and identifies deployments without version metadata',
   )
 })
 
-it('detects when a built MCP revision lags checkout origin/main or API minClientContract', async () => {
+it('detects when a built MCP revision lags checkout origin/main or API minClientVersion', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'mcp-currency-'))
   tempDirs.push(dir)
   const mcpDir = join(dir, 'mcp')
   await mkdir(join(mcpDir, 'dist'), { recursive: true })
-  await writeFile(join(mcpDir, 'package.json'), '{"name":"@876/projects-mcp"}')
+  await writeFile(
+    join(mcpDir, 'package.json'),
+    JSON.stringify({ name: '@876/projects-mcp', version: '0.1.0' })
+  )
   await writeFile(join(mcpDir, 'dist', '.build-revision'), 'cec0cb44\n')
 
   execFileSync('git', ['init', '-b', 'main'], { cwd: dir })
@@ -56,7 +59,7 @@ it('detects when a built MCP revision lags checkout origin/main or API minClient
 
   const fetchMock = vi.fn().mockResolvedValue(
     new Response(
-      JSON.stringify({ data: { commit: head, minClientContract: 99 } })
+      JSON.stringify({ data: { commit: head, minClientVersion: '0.2.0' } })
     )
   )
   const result = await inspectMcpBuildCurrency({
@@ -65,11 +68,43 @@ it('detects when a built MCP revision lags checkout origin/main or API minClient
     apiBaseUrl: 'https://projects.test',
     fetchImpl: fetchMock,
   })
+
   expect(result.builtRevision).toBe('cec0cb44')
   expect(result.originMain).toBe(head)
-  expect(result.minClientContract).toBe(99)
+  expect(result.clientVersion).toBe('0.1.0')
+  expect(result.minClientVersion).toBe('0.2.0')
   expect(result.stale).toBe(true)
   expect(result.warning).toContain('cec0cb44')
   expect(result.warning).toContain(head)
+  expect(result.warning).toContain('version 0.1.0')
+  expect(result.warning).toContain('minimum 0.2.0')
   expect(result.warning).toContain('agent-tools:build')
+})
+
+it('reads x-projects-min-client-version header when health body omits minClientVersion', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mcp-currency-header-'))
+  tempDirs.push(dir)
+  const mcpDir = join(dir, 'mcp')
+  await mkdir(join(mcpDir, 'dist'), { recursive: true })
+  await writeFile(
+    join(mcpDir, 'package.json'),
+    JSON.stringify({ name: '@876/projects-mcp', version: '0.1.0' })
+  )
+  await writeFile(join(mcpDir, 'dist', '.build-revision'), 'dev\n')
+
+  const fetchMock = vi.fn().mockResolvedValue(
+    new Response(JSON.stringify({ data: { commit: null } }), {
+      headers: { 'x-projects-min-client-version': '0.3.0' },
+    })
+  )
+  const result = await inspectMcpBuildCurrency({
+    homeDir: dir,
+    env: { PROJECTS_MCP_SOURCE: dir },
+    apiBaseUrl: 'https://projects.test',
+    fetchImpl: fetchMock,
+  })
+
+  expect(result.minClientVersion).toBe('0.3.0')
+  expect(result.stale).toBe(true)
+  expect(result.warning).toContain('minimum 0.3.0')
 })

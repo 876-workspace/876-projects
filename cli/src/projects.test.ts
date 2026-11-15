@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { clientIdentityHeaders } from '@876/projects/client-compat'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import { createLaunchProjectsClient } from './projects.js'
+import { cliClientIdentity } from './version.js'
 
 function createRuntimeEvent(
   overrides: Partial<RuntimeEventIngest> = {}
@@ -198,6 +200,7 @@ describe('createLaunchProjectsClient', () => {
         headers: {
           'Content-Type': 'application/json',
           Authorization: 'Bearer pjrt_token_1',
+          ...clientIdentityHeaders(cliClientIdentity()),
         },
         body: JSON.stringify({ events }),
         signal: expect.any(AbortSignal),

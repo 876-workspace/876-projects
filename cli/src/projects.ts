@@ -1,6 +1,9 @@
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import { createProjectsClient } from '@876/projects'
+import { clientIdentityHeaders } from '@876/projects/client-compat'
+
+import { cliClientIdentity } from './version.js'
 
 /** Projects SDK adapter for the credential calls the agent daemon makes per delegation. */
 
@@ -94,6 +97,7 @@ export function createLaunchProjectsClient(
     baseUrl: config.baseUrl,
     credential: options.credential,
     fetch: fetchImpl,
+    client: cliClientIdentity(),
   })
   const org = config.organizationId
   const runtimeBase = () =>
@@ -177,6 +181,7 @@ export function createLaunchProjectsClient(
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
+            ...clientIdentityHeaders(cliClientIdentity()),
           },
           body: JSON.stringify({ events }),
           signal: AbortSignal.timeout(15000),

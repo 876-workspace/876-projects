@@ -5,6 +5,7 @@ import {
 } from './http.js'
 import { z } from 'zod'
 
+import { clientIdentityHeaders } from './client-compat.js'
 import { credentialHeaders } from './credential-headers.js'
 import type { Runtime } from './runtime.js'
 import type { ClientError, Result } from './types.js'
@@ -100,6 +101,7 @@ export async function request<T>(
     {
       ...init,
       headers: {
+        ...clientIdentityHeaders(runtime.client),
         ...agentSessionHeader(runtime),
         ...init.headers,
         ...credential.data,

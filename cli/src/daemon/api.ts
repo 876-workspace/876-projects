@@ -30,6 +30,8 @@ import {
 } from '@876/projects'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
+import { cliClientIdentity } from '../version.js'
+
 import {
   createConnectServiceCredential,
   readConnectAccessToken,
@@ -605,7 +607,10 @@ export async function resolveDaemonApi(
 ): Promise<DaemonApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   return credentials
-    ? createDaemonApi(createDaemonHttpApi(credentials), credentials.userId, {
+    ? createDaemonApi(
+        createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
+        credentials.userId,
+        {
         launch: createLaunchProjectsClient(
           {
             baseUrl: credentials.baseUrl,
@@ -622,6 +627,8 @@ export async function resolveVerificationApi(
 ): Promise<HeavyVerificationApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   return credentials
-    ? createDaemonVerificationApi(createDaemonHttpApi(credentials))
+    ? createDaemonVerificationApi(
+        createDaemonHttpApi({ ...credentials, client: cliClientIdentity() })
+      )
     : null
 }

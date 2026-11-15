@@ -307,7 +307,6 @@ export async function list(
         truncated: true,
         truncationReason: reason,
         nextCursor: encodeAttachmentCursor({
-          v: 1,
           resourceType: record.resourceType,
           resourceId: record.resourceId,
           includeComments,

@@ -3,6 +3,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { TimeOperations } from '@876/projects/host-contracts/time'
 
 import type { Config } from './config.js'
+import { mcpClientIdentity } from './build-info.js'
 import { serviceCredential } from './service-credential.js'
 
 /**
@@ -18,6 +19,7 @@ export async function getTimeOperatorClient(
     suppliedClient ??
     createProjectsServiceClient({
       baseUrl: config.apiUrl,
+      client: mcpClientIdentity(),
       credential: serviceCredential(config.secretKey, config.apiUrl),
     })
   const configuration = await client.host.timeConfiguration()

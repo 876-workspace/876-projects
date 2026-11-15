@@ -1,3 +1,5 @@
+import { clientIdentityHeaders, type ClientIdentity } from '../client-compat.js'
+import { DEFAULT_SDK_CLIENT } from '../runtime.js'
 import { sendClientRequest } from '../shared/core/client/request.js'
 import type { ServiceCredential } from '../shared/core/service-auth/client.js'
 import type { Brief } from '../types.js'
@@ -82,6 +84,7 @@ export function createDaemonHttpApi(options: {
   organizationId: string
   credential: ServiceCredential
   fetch?: typeof fetch
+  client?: ClientIdentity
 }): DaemonHttpApi {
   const root = `/v1/organizations/${encodeURIComponent(options.organizationId)}`
   async function send<T>(
@@ -110,7 +113,11 @@ export function createDaemonHttpApi(options: {
         method,
         path: `${root}${path}`,
         body,
-        headers: { ...headers.data, ...additionalHeaders },
+        headers: {
+          ...clientIdentityHeaders(options.client ?? DEFAULT_SDK_CLIENT),
+          ...headers.data,
+          ...additionalHeaders,
+        },
         signal,
       }
     )

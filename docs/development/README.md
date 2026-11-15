@@ -99,14 +99,14 @@ it has edits).
 ## MCP client compatibility
 
 The MCP sends `x-projects-client`, `x-projects-client-revision` and
-`x-projects-client-contract` on every API request. `/health` and every response
-expose the supported range (`minClientContract`, `x-projects-min-client-contract`).
-A client whose contract is below the minimum receives HTTP 426
+`x-projects-client-version` (its `package.json` version) on every API request. `/health` and every response
+expose the supported floor (`minClientVersion`, `x-projects-min-client-version`).
+A client whose version is below the minimum receives HTTP 426
 `projects/client-outdated` with the update instruction instead of
-`projects/invalid-response`; clients sending no contract are served and marked
+`projects/invalid-response`; clients sending no version are served and marked
 `unidentified`. The MCP `doctor` (`pnpm --filter @876/projects-mcp doctor`) reports the build revision and warns when
-the API requires a newer contract. Raise `MIN_SUPPORTED_CLIENT_CONTRACT` in
-`sdk/src/client-compat.ts` only together with a breaking response change.
+the API requires a newer version. Configure `PROJECTS_MIN_CLIENT_VERSION` (default `MIN_CLIENT_VERSION = '0.0.0'` in
+`sdk/src/client-compat.ts`) when raising the supported client floor.
 Guidance responses now ignore additive fields (the pre-#99 strict schemas
 rejecting scoped guidance fields were the root cause of
 `projects/invalid-response`).

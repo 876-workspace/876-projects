@@ -1,32 +1,16 @@
 /**
- * Client/API compatibility contract.
- *
- * Agents must run an MCP (or CLI) that matches the API it talks to. A build
- * revision is not orderable, so compatibility is decided by an integer
- * `contract` that every client build embeds and the API checks:
- *
- * - `PROJECTS_CLIENT_CONTRACT` is the contract this SDK build speaks. Bump it
- *   whenever an API change would make clients built before it misbehave
- *   (renamed or removed fields, tightened enums, new required parameters).
- *   Additive response fields do not require a bump because response parsing
- *   tolerates them.
- * - `MIN_SUPPORTED_CLIENT_CONTRACT` is the oldest contract the API still
- *   serves. Raise it only together with the bump that breaks older clients.
- *
- * Clients that send no contract are `unidentified`: they are served (the
- * browser, the CLI and third-party integrations never send one) but
- * flagged so operators can see them.
+ * Client/API version compatibility check. Clients send their SemVer package
+ * version in `x-projects-client-version`; versions below `MIN_CLIENT_VERSION`
+ * receive `projects/client-outdated`, while unidentified requests are served.
  */
 
 export const CLIENT_NAME_HEADER = 'x-projects-client'
 export const CLIENT_REVISION_HEADER = 'x-projects-client-revision'
-export const CLIENT_CONTRACT_HEADER = 'x-projects-client-contract'
+export const CLIENT_VERSION_HEADER = 'x-projects-client-version'
 export const CLIENT_STATUS_HEADER = 'x-projects-client-status'
-export const MIN_CLIENT_CONTRACT_HEADER = 'x-projects-min-client-contract'
+export const MIN_CLIENT_VERSION_HEADER = 'x-projects-min-client-version'
 
-/** Contract introduced with scoped (tenant-aware) guidance, PR #99. */
-export const PROJECTS_CLIENT_CONTRACT = 1
-export const MIN_SUPPORTED_CLIENT_CONTRACT = 1
+export const MIN_CLIENT_VERSION = '0.0.0'
 
 export const CLIENT_OUTDATED_ERROR_CODE = 'projects/client-outdated'
 
@@ -35,41 +19,73 @@ export const MCP_OUTDATED_CAUSE =
 
 export type ClientIdentity = {
   name: string
-  version?: string | undefined
-  revision: string
-  contract: number
+  version: string
+  revision?: string | undefined
 }
 
 export type ClientCompatibility =
   | { status: 'supported' }
   | { status: 'unidentified' }
-  | {
-      status: 'unsupported'
-      /** Actionable text for an agent or operator. */
-      message: string
-    }
+  | { status: 'unsupported'; message: string }
 
 export const MCP_UPDATE_INSTRUCTION =
   'Rebuild the agent tools from a clean origin/main checkout with `pnpm --dir <repo> agent-tools:build`, then restart the harness. Do not point PROJECTS_MCP_DIR at a feature branch.'
 
+type ParsedSemver = {
+  major: number
+  minor: number
+  patch: number
+  prerelease: string[]
+  canonical: string
+}
+
+const SEMVER_RE =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/
+
+function parseSemver(value: string | null | undefined): ParsedSemver | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (trimmed.length === 0 || trimmed.length > 128) return null
+  const match = SEMVER_RE.exec(trimmed)
+  if (!match) return null
+  const major = Number(match[1])
+  const minor = Number(match[2])
+  const patch = Number(match[3])
+  if (
+    !Number.isSafeInteger(major) ||
+    !Number.isSafeInteger(minor) ||
+    !Number.isSafeInteger(patch)
+  ) {
+    return null
+  }
+  const preRaw = match[4]
+  const prerelease = preRaw ? preRaw.split('.') : []
+  const canonical = `${major}.${minor}.${patch}${preRaw ? `-${preRaw}` : ''}`
+  return { major, minor, patch, prerelease, canonical }
+}
+
+/**
+ * Formats an actionable error explaining that the caller must be upgraded to
+ * at least the API's minimum supported client version (or revision).
+ */
 export function clientOutdatedMessage(input: {
   name?: string | undefined
   revision?: string | undefined
-  contract?: number | null | undefined
-  minContract?: number | null | undefined
-  minimum?: string | number | undefined
-  received?: string | number | undefined
+  version?: string | null | undefined
+  minVersion?: string | null | undefined
+  minimum?: string | undefined
+  received?: string | undefined
 }): string {
   const who = `${input.name ?? 'client'}${input.revision ? ` revision ${input.revision}` : ''}`
   if (
-    input.contract !== undefined &&
-    input.contract !== null &&
-    input.minContract !== undefined &&
-    input.minContract !== null
+    input.version !== undefined &&
+    input.version !== null &&
+    input.minVersion !== undefined &&
+    input.minVersion !== null
   ) {
-    return `${MCP_OUTDATED_CAUSE} This ${who} (contract ${input.contract}) is older than this Projects API supports (minimum contract ${input.minContract}). ${MCP_UPDATE_INSTRUCTION}`
+    return `${MCP_OUTDATED_CAUSE} This ${who} (version ${input.version}) is older than this Projects API supports (minimum ${input.minVersion}). ${MCP_UPDATE_INSTRUCTION}`
   }
-  const minLabel = input.minimum ?? input.minContract ?? 'current'
+  const minLabel = input.minimum ?? input.minVersion ?? 'current'
   const recLabel = input.received ?? input.revision ?? 'unknown'
   return `${MCP_OUTDATED_CAUSE} This ${who} (${recLabel}) is older than this Projects API supports (minimum ${minLabel}). ${MCP_UPDATE_INSTRUCTION}`
 }
@@ -98,21 +114,60 @@ export function parseClientHeader(value: string | null | undefined): {
   }
 }
 
-/** Parses a contract header value; anything but a non-negative integer is absent. */
-export function parseClientContract(
+/** Parses a SemVer client version string; non-SemVer inputs return null. */
+export function parseClientVersion(
   value: string | null | undefined
-): number | null {
-  if (typeof value !== 'string' || !/^\d{1,6}$/.test(value.trim())) return null
-  return Number(value.trim())
+): string | null {
+  return parseSemver(value)?.canonical ?? null
+}
+
+/**
+ * Compares two SemVer strings (`0.x.y[-pre.n]`) using SemVer 2.0.0
+ * precedence; prerelease versions sort before their release.
+ */
+export function compareVersions(a: string, b: string): number {
+  const left = parseSemver(a)
+  if (!left) throw new RangeError(`Invalid version: ${a}`)
+  const right = parseSemver(b)
+  if (!right) throw new RangeError(`Invalid version: ${b}`)
+
+  if (left.major !== right.major) return left.major < right.major ? -1 : 1
+  if (left.minor !== right.minor) return left.minor < right.minor ? -1 : 1
+  if (left.patch !== right.patch) return left.patch < right.patch ? -1 : 1
+
+  const aPre = left.prerelease
+  const bPre = right.prerelease
+  if (aPre.length === 0 && bPre.length === 0) return 0
+  if (aPre.length === 0) return 1
+  if (bPre.length === 0) return -1
+
+  const limit = Math.min(aPre.length, bPre.length)
+  for (let i = 0; i < limit; i++) {
+    const idA = aPre[i]!
+    const idB = bPre[i]!
+    if (idA === idB) continue
+    const numA = /^\d+$/.test(idA)
+    const numB = /^\d+$/.test(idB)
+    if (numA && numB) {
+      const nA = Number(idA)
+      const nB = Number(idB)
+      if (nA !== nB) return nA < nB ? -1 : 1
+      continue
+    }
+    if (numA !== numB) return numA ? -1 : 1
+    return idA < idB ? -1 : 1
+  }
+  if (aPre.length === bPre.length) return 0
+  return aPre.length < bPre.length ? -1 : 1
 }
 
 export function evaluateClientCompatibility(
   client: {
-    contract: number | null
+    version: string | null
     name?: string
     revision?: string
   },
-  minContract: number = MIN_SUPPORTED_CLIENT_CONTRACT,
+  minVersion: string = MIN_CLIENT_VERSION,
   minRevision?: string | null
 ): ClientCompatibility {
   if (minRevision && client.revision) {
@@ -135,33 +190,40 @@ export function evaluateClientCompatibility(
       }
     }
   }
-  if (client.contract === null) {
+  const version = parseClientVersion(client.version)
+  if (version === null) {
     return client.revision && minRevision
       ? { status: 'supported' }
       : { status: 'unidentified' }
   }
-  if (client.contract >= minContract) return { status: 'supported' }
+  const minimum = parseClientVersion(minVersion)
+  if (minimum === null) {
+    throw new RangeError(`Invalid minimum version: ${minVersion}`)
+  }
+  if (compareVersions(version, minimum) >= 0) return { status: 'supported' }
   return {
     status: 'unsupported',
     message: clientOutdatedMessage({
       name: client.name,
       revision: client.revision,
-      contract: client.contract,
-      minContract,
+      version,
+      minVersion: minimum,
     }),
   }
 }
 
-/** Headers an agent client sends so the API can verify compatibility. */
+/** Headers a client sends so the API can verify compatibility. */
 export function clientIdentityHeaders(
   identity: ClientIdentity
 ): Record<string, string> {
-  const clientHeader = identity.version
+  const clientHeader = identity.revision
     ? `${identity.name}/${identity.version}+${identity.revision}`
-    : identity.name
+    : `${identity.name}/${identity.version}`
   return {
     [CLIENT_NAME_HEADER]: clientHeader,
-    [CLIENT_REVISION_HEADER]: identity.revision,
-    [CLIENT_CONTRACT_HEADER]: String(identity.contract),
+    [CLIENT_VERSION_HEADER]: identity.version,
+    ...(identity.revision
+      ? { [CLIENT_REVISION_HEADER]: identity.revision }
+      : {}),
   }
 }

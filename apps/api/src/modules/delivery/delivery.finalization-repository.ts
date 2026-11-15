@@ -7,7 +7,7 @@ import {
 import { runFinalizationSnapshotV1Schema } from '@876/projects/contracts'
 import type {
   CompleteRunInput,
-  RunFinalizationSnapshotV1,
+  RunFinalizationSnapshot,
 } from '@876/projects/contracts'
 import { canonicalTaskAttempts } from '../run-tasks/index.js'
 import {
@@ -73,7 +73,7 @@ export function withRunCompletionWrite<T>(
         requestedFinalizerId?: string | null
         humanUserId?: string | null
         unresolvedWorkSnapshot?: Prisma.InputJsonValue
-        verificationSnapshot?: RunFinalizationSnapshotV1['verification']
+        verificationSnapshot?: RunFinalizationSnapshot['verification']
         finalization?: RunRow['finalization']
       }
     ): Promise<RunRow>
@@ -275,7 +275,7 @@ export function withRunCompletionWrite<T>(
             requestedFinalizerId?: string | null
             humanUserId?: string | null
             unresolvedWorkSnapshot?: Prisma.InputJsonValue
-            verificationSnapshot?: RunFinalizationSnapshotV1['verification']
+            verificationSnapshot?: RunFinalizationSnapshot['verification']
             finalization?: RunRow['finalization']
           }
         ) => {

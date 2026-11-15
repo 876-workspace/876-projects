@@ -1,4 +1,5 @@
-import { dirname } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import {
   buildCommandFor,
@@ -7,16 +8,39 @@ import {
   type BuildCurrency,
 } from '@876/projects/agent-tools/build-provenance'
 import {
-  PROJECTS_CLIENT_CONTRACT,
+  MIN_CLIENT_VERSION,
   clientIdentityHeaders,
+  parseClientVersion,
   type ClientIdentity,
 } from '@876/projects/client-compat'
 
 /** Injected by tsup (see `tsup.config.ts`); undefined when run from source. */
 declare const __MCP_BUILD_REVISION__: string | undefined
+declare const __MCP_CLIENT_VERSION__: string | undefined
 
 export const MCP_CLIENT_NAME = 'projects-mcp'
-export const MCP_CLIENT_VERSION = '0.1.0'
+
+/** Package version baked in at build time or read from `mcp/package.json` from source. */
+export function mcpClientVersion(): string {
+  if (typeof __MCP_CLIENT_VERSION__ === 'string') {
+    const parsed = parseClientVersion(__MCP_CLIENT_VERSION__)
+    if (parsed) return parsed
+  }
+  const pkgDir = packageDirOf(import.meta.url)
+  if (pkgDir) {
+    try {
+      const pkg = JSON.parse(
+        readFileSync(join(pkgDir, 'package.json'), 'utf8')
+      ) as { version?: unknown }
+      const parsed =
+        typeof pkg.version === 'string' ? parseClientVersion(pkg.version) : null
+      if (parsed) return parsed
+    } catch {
+      // Unreadable package manifest falls back to minimum version.
+    }
+  }
+  return MIN_CLIENT_VERSION
+}
 
 /**
  * Git revision this MCP was built from. The launcher passes
@@ -36,9 +60,8 @@ export function mcpBuildRevision(): string {
 export function mcpClientIdentity(): ClientIdentity {
   return {
     name: MCP_CLIENT_NAME,
-    version: MCP_CLIENT_VERSION,
+    version: mcpClientVersion(),
     revision: mcpBuildRevision(),
-    contract: PROJECTS_CLIENT_CONTRACT,
   }
 }
 

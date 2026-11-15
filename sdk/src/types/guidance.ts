@@ -156,8 +156,8 @@ export function guidanceScopeKey(scopeType: string, scopeId: string | null) {
  * `organizationId`, `scopeKey`, `locked` and `sourceMode`, and every strict
  * response schema in older MCP builds rejected them as
  * `projects/invalid-response`). Request inputs stay strict. Enum values are
- * still validated: an unknown `kind` or scope is a contract change that the
- * client-contract check reports instead.
+ * still validated: an unknown `kind` or scope is a breaking change that the
+ * client-version check reports instead.
  */
 const guidanceResponseApplicabilitySchema = z
   .object({

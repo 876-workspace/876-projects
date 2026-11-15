@@ -1,4 +1,4 @@
-# Live view v2
+# Live view
 
 Status: Phase 1 implementation contract, 2026-10-25.
 Live is a snapshot of assigned work, not a transcript or remote control.

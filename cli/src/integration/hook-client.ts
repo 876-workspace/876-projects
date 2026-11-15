@@ -10,6 +10,7 @@ import { promisify } from 'node:util'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import type { Credentials } from './credentials.js'
+import { cliClientIdentity } from '../version.js'
 
 export interface HookIdentity {
   harness?: string
@@ -90,6 +91,7 @@ export function createHookClient(
       credential: config.credential,
       fetch: fetchImpl,
       agentSessionId: id,
+      client: cliClientIdentity(),
     })
   const projects = projectsFor()
   const org = config.organizationId

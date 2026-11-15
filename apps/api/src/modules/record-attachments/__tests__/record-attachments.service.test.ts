@@ -883,10 +883,19 @@ describe('record attachment pagination', () => {
     )
     expect(first.data?.nextCursor).toEqual(expect.any(String))
     const cursor = first.data!.nextCursor!
+    const decoded = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString('utf8')
+    ) as Record<string, unknown>
+    expect(decoded).not.toHaveProperty('v')
+    const versionedCursor = Buffer.from(
+      JSON.stringify({ v: 1, ...decoded }),
+      'utf8'
+    ).toString('base64url')
 
     for (const tampered of [
       'definitely-not-a-cursor',
       cursor.slice(0, -4) + 'AAAA',
+      versionedCursor,
     ]) {
       const rejected = await list(
         'org_1',

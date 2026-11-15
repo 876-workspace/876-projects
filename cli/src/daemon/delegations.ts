@@ -53,6 +53,7 @@ import {
 } from '../projects.js'
 import { resolveDaemonCredentials } from './api.js'
 import { machineConfig, readMachineId } from './machine.js'
+import { cliClientIdentity } from '../version.js'
 import { accountInstance } from './observer.js'
 import { buildChildEnv } from './child-env.js'
 import type { ExitClassification } from './classify.js'
@@ -105,7 +106,11 @@ export async function resolveDelegationApi(
   return {
     organizationId,
     userId,
-    projects: createProjectsClient({ baseUrl, credential }),
+    projects: createProjectsClient({
+      baseUrl,
+      credential,
+      client: cliClientIdentity(),
+    }),
     launch: createLaunchProjectsClient(
       { baseUrl, organizationId },
       { credential }

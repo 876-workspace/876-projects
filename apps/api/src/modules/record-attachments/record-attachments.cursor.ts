@@ -1,14 +1,13 @@
 import type { RecordAttachmentResourceTypeInput } from './record-attachments.schemas.js'
 
 /**
- * Opaque, versioned resume position for the attachment discovery
+ * Opaque resume position for the attachment discovery
  * stream (direct record links, then each comment's links in order).
  * Agents treat the encoded form as an opaque string; every field is
  * validated on decode and the request binding (resource, record,
  * includeComments) is re-checked by the service on each use.
  */
-export type AttachmentCursorV1 = {
-  v: 1
+export type AttachmentCursor = {
   resourceType: RecordAttachmentResourceTypeInput
   /** Resolved record id, so equivalent refs share cursors. */
   resourceId: string
@@ -36,7 +35,7 @@ const RESOURCE_TYPES: RecordAttachmentResourceTypeInput[] = [
   'comment',
 ]
 
-export function encodeAttachmentCursor(cursor: AttachmentCursorV1): string {
+export function encodeAttachmentCursor(cursor: AttachmentCursor): string {
   return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url')
 }
 
@@ -51,16 +50,17 @@ function isAfterLink(value: unknown): value is [number, string] {
   )
 }
 
-export function decodeAttachmentCursor(raw: string): AttachmentCursorV1 | null {
+export function decodeAttachmentCursor(raw: string): AttachmentCursor | null {
   let parsed: unknown
   try {
     parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8'))
   } catch {
     return null
   }
-  if (typeof parsed !== 'object' || parsed === null) return null
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+    return null
   const value = parsed as Record<string, unknown>
-  if (value.v !== 1) return null
+  if ('v' in value) return null
   if (
     typeof value.resourceType !== 'string' ||
     !RESOURCE_TYPES.includes(
@@ -105,7 +105,6 @@ export function decodeAttachmentCursor(raw: string): AttachmentCursorV1 | null {
     return null
   }
   return {
-    v: 1,
     resourceType: value.resourceType as RecordAttachmentResourceTypeInput,
     resourceId: value.resourceId,
     includeComments: value.includeComments,

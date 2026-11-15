@@ -58,6 +58,8 @@ import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
 import { DOCS_UNIT_KINDS } from './docs-templates.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
+
+import type { ClientIdentity } from './client-compat.js'
 import {
   runStatusSchema,
   runStrategySchema,
@@ -137,6 +139,8 @@ export interface ClientOptions {
    */
   agentSessionId?: string | (() => string | undefined)
   requestId?: string
+  /** Calling client metadata (`x-projects-client-version`); defaults to this SDK build. */
+  client?: ClientIdentity
 }
 
 export interface RequestOptions {

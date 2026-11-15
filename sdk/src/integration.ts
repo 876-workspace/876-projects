@@ -1,4 +1,5 @@
 import { requireProjectsBaseUrl } from './base-url.js'
+import { DEFAULT_SDK_CLIENT } from './runtime.js'
 
 import {
   type IntegrationClientOptions,
@@ -25,6 +26,7 @@ export function buildIntegrationRuntime(
     token: options.token,
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,
+    client: options.client ?? DEFAULT_SDK_CLIENT,
   }
 }
 

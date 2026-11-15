@@ -1,4 +1,4 @@
-# Agents, instructions and Progressive Docs v2 — shared contract
+# Agents, instructions and Progressive Docs — shared contract
 
 Plan (reviewed and approved 2026-10-24): https://claude.ai/artifact/RubtsujmzKpGrj2vBack7Q
 
@@ -247,7 +247,7 @@ descriptions, small zod schemas:
   instead, a single line when a write tool runs with no current session:
   `No 876 session yet — call session_start when you begin implementation.`
 
-## Progressive Docs v2 (W4)
+## Progressive Docs (W4)
 
 ### Templates — `sdk/src/docs-templates.ts`
 

@@ -1,8 +1,15 @@
 import { requireProjectsBaseUrl } from './base-url.js'
+import type { ClientIdentity } from './client-compat.js'
+import { SDK_VERSION } from './sdk-version.js'
 
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 
 import type { ClientOptions } from './types.js'
+
+export const DEFAULT_SDK_CLIENT: ClientIdentity = {
+  name: 'projects-sdk',
+  version: SDK_VERSION,
+}
 
 /**
  * Service and operator clients authenticate with a first-party `credential`;
@@ -27,6 +34,7 @@ export function buildRuntime(options: RuntimeOptions) {
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
     requestId: options.requestId,
     agentSessionId: options.agentSessionId,
+    client: options.client ?? DEFAULT_SDK_CLIENT,
   }
 }
 

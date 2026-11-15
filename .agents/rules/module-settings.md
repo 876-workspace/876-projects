@@ -22,7 +22,7 @@ lifecycles:
 | **Preferences**  | How should an enabled module behave?      | Product app datastore | Org admin                      |
 
 Provisioning is a published platform contract with one unversioned format
-(`unversioned-defaults.md`). Module state and
+(`versions.md`). Module state and
 preferences are app-local operational configuration. Do not collapse these
 layers.
 

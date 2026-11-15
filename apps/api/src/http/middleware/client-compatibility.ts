@@ -1,15 +1,16 @@
 import type { NextFunction, Request, Response } from 'express'
 
 import {
-  CLIENT_CONTRACT_HEADER,
   CLIENT_NAME_HEADER,
   CLIENT_REVISION_HEADER,
   CLIENT_STATUS_HEADER,
-  MIN_CLIENT_CONTRACT_HEADER,
-  MIN_SUPPORTED_CLIENT_CONTRACT,
+  CLIENT_VERSION_HEADER,
+  MIN_CLIENT_VERSION,
+  MIN_CLIENT_VERSION_HEADER,
+  compareVersions,
   evaluateClientCompatibility,
-  parseClientContract,
   parseClientHeader,
+  parseClientVersion,
 } from '@876/projects/client-compat'
 
 import { getLogger } from '../../platform/logger.js'
@@ -25,70 +26,73 @@ function label(value: string | undefined): string | undefined {
 }
 
 export type ClientCompatibilityOptions = {
-  minContract?: number
+  minVersion?: string
   minRevision?: string | null
 }
 
 /**
- * Rejects agent clients older than the supported contract range with an
+ * Rejects agent clients older than the minimum supported version with an
  * actionable `projects/client-outdated` error instead of letting them fail
  * to parse newer responses as `projects/invalid-response`.
  *
- * Clients that send no contract (browser, CLI, integrations) are served and
- * marked `unidentified` on the response. Every response advertises the
- * minimum supported contract so clients and `doctor` can compare.
+ * Clients that send no version remain `unidentified` and are served. Every
+ * response advertises the minimum supported version so clients and `doctor`
+ * can compare.
  */
 export function clientCompatibility(
-  minOrOptions?: number | ClientCompatibilityOptions
+  minOrOptions?: string | ClientCompatibilityOptions
 ) {
   return (req: Request, res: Response, next: NextFunction): void => {
-    const envMinContract = parseClientContract(
-      process.env.PROJECTS_MIN_CLIENT_CONTRACT
+    const envMinVersion = parseClientVersion(
+      process.env.PROJECTS_MIN_CLIENT_VERSION
     )
-    const minContract =
-      typeof minOrOptions === 'number'
-        ? minOrOptions
-        : (minOrOptions?.minContract ??
-          envMinContract ??
-          MIN_SUPPORTED_CLIENT_CONTRACT)
+    const minVersion =
+      typeof minOrOptions === 'string'
+        ? (parseClientVersion(minOrOptions) ?? MIN_CLIENT_VERSION)
+        : (parseClientVersion(minOrOptions?.minVersion) ??
+          envMinVersion ??
+          MIN_CLIENT_VERSION)
     const minRevision =
       typeof minOrOptions === 'object' && minOrOptions !== null
         ? (minOrOptions.minRevision ?? null)
         : (label(process.env.PROJECTS_MIN_CLIENT_REVISION) ?? null)
 
-    res.setHeader(MIN_CLIENT_CONTRACT_HEADER, String(minContract))
-    const contract = parseClientContract(req.header(CLIENT_CONTRACT_HEADER))
+    res.setHeader(MIN_CLIENT_VERSION_HEADER, minVersion)
     const rawName = label(req.header(CLIENT_NAME_HEADER))
     const parsedHeader = parseClientHeader(rawName)
+    const version =
+      parseClientVersion(req.header(CLIENT_VERSION_HEADER)) ??
+      parseClientVersion(parsedHeader.version)
     const name = label(parsedHeader.name ?? rawName)
     const revision =
       label(req.header(CLIENT_REVISION_HEADER)) ??
       label(parsedHeader.revision)
     const result = evaluateClientCompatibility(
       {
-        contract,
+        version,
         ...(name ? { name } : {}),
         ...(revision ? { revision } : {}),
       },
-      minContract,
+      minVersion,
       minRevision
     )
     res.setHeader(CLIENT_STATUS_HEADER, result.status)
     // Health stays readable so stale clients and `doctor` can diagnose themselves.
     if (result.status !== 'unsupported' || req.path === '/health') return next()
 
-    const contractOutdated = contract !== null && contract < minContract
-    const minimum = contractOutdated ? minContract : (minRevision ?? minContract)
-    const received = contractOutdated
-      ? contract
-      : (revision ?? contract ?? name ?? 'unknown')
+    const versionOutdated =
+      version !== null && compareVersions(version, minVersion) < 0
+    const minimum = versionOutdated ? minVersion : (minRevision ?? minVersion)
+    const received = versionOutdated
+      ? version
+      : (revision ?? version ?? name ?? 'unknown')
 
     log.warn(
       {
         client: name,
         revision,
-        contract,
-        minContract,
+        version,
+        minVersion,
         minRevision,
         path: req.path,
       },
@@ -98,8 +102,8 @@ export function clientCompatibility(
       details: {
         minimum,
         received,
-        clientContract: contract,
-        minContract,
+        clientVersion: version,
+        minVersion,
         ...(minRevision ? { minRevision } : {}),
         ...(revision ? { revision } : {}),
       },

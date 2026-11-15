@@ -1,4 +1,5 @@
 import { createDaemonHttpApi, type DaemonHttpApi, type OperationLock, type OperationLockLease } from '@876/projects/agent-daemon'
+import { cliClientIdentity } from '../version.js'
 import { resolveDaemonCredentials } from './api.js'
 
 export async function resolveLockHttp(
@@ -18,6 +19,7 @@ export async function resolveLockHttp(
           error: null,
         }),
       },
+      client: cliClientIdentity(),
       ...(fetchImpl ? { fetch: fetchImpl } : {}),
     })
   }
@@ -25,6 +27,7 @@ export async function resolveLockHttp(
   return credentials
     ? createDaemonHttpApi({
         ...credentials,
+        client: cliClientIdentity(),
         ...(fetchImpl ? { fetch: fetchImpl } : {}),
       })
     : null

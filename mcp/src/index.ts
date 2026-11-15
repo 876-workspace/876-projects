@@ -36,7 +36,7 @@ async function main() {
 
   const identity = mcpClientIdentity()
   console.error(
-    `876 Projects MCP server running on stdio (MCP 2026-07-28 + legacy), revision ${identity.revision}, client contract ${identity.contract}`
+    `876 Projects MCP server running on stdio (MCP 2026-07-28 + legacy), version ${identity.version}, revision ${identity.revision}`
   )
 
   const staleBuild = mcpStaleBuildWarning()

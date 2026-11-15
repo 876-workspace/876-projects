@@ -8,6 +8,8 @@ import {
   DAEMON_PROTOCOL,
 } from '@876/projects/agent-daemon'
 
+import { cliClientIdentity } from '../version.js'
+
 import {
   createDaemonApi,
   resolveDaemonCredentials,
@@ -135,7 +137,7 @@ export async function runDaemon(
     const credentials = await resolveDaemonCredentials(options.homeDir)
     stored = credentials
       ? createDaemonApi(
-          createDaemonHttpApi(credentials),
+          createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
           credentials.userId,
           {
             launch: createLaunchProjectsClient(

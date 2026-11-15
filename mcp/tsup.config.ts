@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { defineConfig } from 'tsup'
@@ -47,6 +47,15 @@ function buildRevision(): string {
   return git('status', '--porcelain') ? `${head}-dirty` : head
 }
 
+const pkg = JSON.parse(
+  readFileSync(new URL('./package.json', import.meta.url), 'utf8')
+) as { version?: unknown }
+
+const clientVersion =
+  typeof pkg.version === 'string' && pkg.version.length > 0
+    ? pkg.version
+    : '0.0.0'
+
 const revision = buildRevision()
 
 export default defineConfig((options) => {
@@ -67,7 +76,10 @@ export default defineConfig((options) => {
     platform: 'node',
     sourcemap: true,
     clean: true,
-    define: { __MCP_BUILD_REVISION__: JSON.stringify(revision) },
+    define: {
+      __MCP_BUILD_REVISION__: JSON.stringify(revision),
+      __MCP_CLIENT_VERSION__: JSON.stringify(clientVersion),
+    },
     noExternal: ['@876/projects', '@876/agent-runtime'],
     esbuildPlugins: [mcpExtensionsSubstitution],
     esbuildOptions(esbuildOpts) {

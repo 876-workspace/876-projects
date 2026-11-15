@@ -16,5 +16,5 @@ Paths below are relative to this index. A companion reference is not a preload l
 | using or recommending external APIs, providers, frameworks, protocols, or CLIs | [external-docs.md](../external-docs.md)           |
 | choosing repository editing or connector tools                                 | [harness-tools.md](../harness-tools.md)           |
 | deciding whether authorized work is complete                                   | [execution-autonomy.md](../execution-autonomy.md) |
-
-| changing timer, timesheet, approval, or time-to-invoice integrations | [time-tracking.md](../time-tracking.md) |
+| adding or changing a version, manifest format, API prefix, or anything named *Version | [versions.md](../versions.md)                     |
+| changing timer, timesheet, approval, or time-to-invoice integrations           | [time-tracking.md](../time-tracking.md)           |

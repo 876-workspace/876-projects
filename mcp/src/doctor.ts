@@ -5,8 +5,9 @@ import { createProjectsServiceCredential } from '@876/projects/service'
 
 import {
   MCP_UPDATE_INSTRUCTION,
-  PROJECTS_CLIENT_CONTRACT,
+  MIN_CLIENT_VERSION_HEADER,
   evaluateClientCompatibility,
+  parseClientVersion,
 } from '@876/projects/client-compat'
 
 import {
@@ -15,7 +16,13 @@ import {
   type BuildCurrency,
 } from '@876/projects/agent-tools/build-provenance'
 
-import { mcpBuildCurrency, mcpBuildRevision } from './build-info.js'
+import {
+  MCP_CLIENT_NAME,
+  mcpBuildCurrency,
+  mcpBuildRevision,
+  mcpClientIdentity,
+  mcpClientVersion,
+} from './build-info.js'
 import { ConfigError, hasWriteScope, validateConfig } from './config.js'
 
 export type DoctorStatus =
@@ -56,8 +63,8 @@ export type DoctorResult = {
 export type DoctorDeps = {
   env: Record<string, string | undefined>
   probeAuthorizationRoute?: () => Promise<string | null>
-  /** Minimum client contract the API serves (from `/health`), or null if unknown. */
-  fetchMinClientContract?: (apiUrl: string) => Promise<number | null>
+  /** Minimum client version the API serves (from `/health`), or null if unknown. */
+  fetchMinClientVersion?: (apiUrl: string) => Promise<string | null>
   /** Checkout's `origin/main` revision, or null if unavailable. */
   fetchOriginMainRevision?: () => Promise<string | null>
   pnpmVersion?: () => Promise<string | null>
@@ -138,6 +145,7 @@ async function defaultRetrieveTenant(
 ): Promise<TenantProbe> {
   const client = createProjectsOperatorClient({
     baseUrl: apiUrl,
+    client: mcpClientIdentity(),
     credential: createProjectsServiceCredential({
       secretKey,
       baseUrl: apiUrl,
@@ -162,21 +170,26 @@ async function defaultRetrieveTenant(
   }
 }
 
-async function defaultFetchMinClientContract(
+async function defaultFetchMinClientVersion(
   apiUrl: string
-): Promise<number | null> {
+): Promise<string | null> {
   try {
     const response = await fetch(`${apiUrl.replace(/\/$/, '')}/health`, {
       signal: AbortSignal.timeout(10000),
     })
     if (!response.ok) return null
-    const body: unknown = await response.json()
+    const headerMin = parseClientVersion(
+      response.headers?.get?.(MIN_CLIENT_VERSION_HEADER)
+    )
+    const body: unknown = await response.json().catch(() => null)
     if (typeof body !== 'object' || body === null || !('data' in body))
-      return null
+      return headerMin
     const data = body.data
-    if (typeof data !== 'object' || data === null) return null
-    const min = 'minClientContract' in data ? data.minClientContract : null
-    return typeof min === 'number' && Number.isInteger(min) ? min : null
+    if (typeof data !== 'object' || data === null) return headerMin
+    const rawMin = 'minClientVersion' in data ? data.minClientVersion : null
+    const bodyMin =
+      typeof rawMin === 'string' ? parseClientVersion(rawMin) : null
+    return bodyMin ?? headerMin
   } catch {
     return null
   }
@@ -259,6 +272,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
   }
   checks.push({ name: 'config', status: 'ok' })
 
+  const version = mcpClientVersion()
   const revision =
     deps.env.PROJECTS_MCP_BUILD_REVISION?.trim() || mcpBuildRevision()
   const originMain = await (
@@ -273,8 +287,8 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     name: 'mcp build',
     status: behindOriginMain ? 'failed' : 'ok',
     detail: behindOriginMain
-      ? `revision ${revision} differs from origin/main (${originMain}), client contract ${PROJECTS_CLIENT_CONTRACT}`
-      : `revision ${revision}, client contract ${PROJECTS_CLIENT_CONTRACT}`,
+      ? `revision ${revision} differs from origin/main (${originMain}), version ${version}`
+      : `version ${version}, revision ${revision}`,
   })
   if (behindOriginMain) {
     return {
@@ -283,23 +297,23 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       summary: `not ready: stale MCP build (revision ${revision} != origin/main ${originMain}). ${MCP_UPDATE_INSTRUCTION}`,
     }
   }
-  const minContract = await (
-    deps.fetchMinClientContract ?? defaultFetchMinClientContract
+  const minVersion = await (
+    deps.fetchMinClientVersion ?? defaultFetchMinClientVersion
   )(config.apiUrl).catch(() => null)
-  if (minContract === null) {
+  if (minVersion === null) {
     checks.push({
       name: 'client compatibility',
       status: 'skipped',
-      detail: 'API does not report a minimum client contract',
+      detail: 'API does not report a minimum client version',
     })
   } else {
     const compatibility = evaluateClientCompatibility(
       {
-        contract: PROJECTS_CLIENT_CONTRACT,
-        name: 'projects-mcp',
+        version,
+        name: MCP_CLIENT_NAME,
         revision,
       },
-      minContract
+      minVersion
     )
     if (compatibility.status === 'unsupported') {
       checks.push({
@@ -333,6 +347,7 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
         (async () => {
           const client = createProjectsOperatorClient({
             baseUrl: config.apiUrl,
+            client: mcpClientIdentity(),
             credential: createProjectsServiceCredential({
               secretKey: config.secretKey,
               baseUrl: config.apiUrl,

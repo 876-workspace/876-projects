@@ -220,8 +220,8 @@ async function commandDoctor(
           ? ` (origin/main ${buildCurrency.originMain})`
           : ''
       }${
-        buildCurrency.minClientContract !== null
-          ? ` (API min contract ${buildCurrency.minClientContract})`
+        buildCurrency.minClientVersion !== null
+          ? ` (API min version ${buildCurrency.minClientVersion})`
           : ''
       } [${buildCurrency.stale ? 'STALE' : 'ok'}]`
     )

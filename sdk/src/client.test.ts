@@ -5,9 +5,16 @@ import { DEFAULT_TAP_LEVEL } from './runtime/tap.js'
 vi.mock('server-only', () => ({}))
 
 import { createProjectsClient } from './client.js'
+import { clientIdentityHeaders } from './client-compat.js'
 import { createProjectsOperatorClient } from './operator.js'
 import { buildRuntime } from './runtime.js'
+import { SDK_VERSION } from './sdk-version.js'
 import { createProjectsServiceClient } from './service-client.js'
+
+const defaultClientHeaders = clientIdentityHeaders({
+  name: 'projects-sdk',
+  version: SDK_VERSION,
+})
 
 describe('client / runtime', () => {
   it('exposes Runs alongside the compatible delivery namespace', async () => {
@@ -367,6 +374,7 @@ describe('client / runtime', () => {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
           'x-request-id': 'req_xyz',
+          ...defaultClientHeaders,
         },
       }
     )
@@ -452,6 +460,7 @@ describe('client / runtime', () => {
         headers: {
           'Content-Type': 'application/json',
           'x-876-service-token': 'tok_test_projects',
+          ...defaultClientHeaders,
         },
         body: JSON.stringify({ organizationId: 'org_99', onboarding: false }),
       }

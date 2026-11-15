@@ -1,7 +1,7 @@
 /**
  * Provisioning setup selection/access policy.
  *
- * This is deliberately separate from the manifest-v1 protocol. A setup policy
+ * This is deliberately separate from the provisioning manifest. A setup policy
  * answers two questions before a manifest is applied:
  *
  * 1. Which organizations may match this setup?
