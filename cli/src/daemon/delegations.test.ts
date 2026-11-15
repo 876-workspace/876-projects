@@ -378,6 +378,19 @@ console.log('ran ' + args.join(' '))
     return client.call('events.next', { executionId, timeoutMs: 5000 }, 7_000)
   }
 
+  /** Usage dependencies that never read the host's real harness accounts. */
+  function hermeticUsage(fake: ReturnType<typeof fakeApi>) {
+    return {
+      host: { homeDir: home, pathDirs: [], platform: 'linux' as const, pathSeparator: ':' },
+      ledger: new UsageLedger({ homeDir: home, writeRouteRemote: async (route) => {
+        await fake.api.projects.delivery.routeHealth.upsert(fake.api.organizationId, route)
+        return true
+      } }),
+      budget: new ProbeBudget(join(home, 'budget.json')), lock: localProbeLock(home),
+      run: vi.fn(), reader: async () => null, probe: async () => ({ kind: 'no-probe' as const }),
+    }
+  }
+
   async function startDaemon(
     fake: ReturnType<typeof fakeApi>,
     probes: RunDaemonOptions['probes'] = PROBES
@@ -390,15 +403,7 @@ console.log('ran ' + args.join(' '))
       api: () => daemonApi,
       delegationApi: fake.api,
       probes,
-      usage: {
-        host: { homeDir: home, pathDirs: [], platform: 'linux', pathSeparator: ':' },
-        ledger: new UsageLedger({ homeDir: home, writeRouteRemote: async (route) => {
-          await fake.api.projects.delivery.routeHealth.upsert(fake.api.organizationId, route)
-          return true
-        } }),
-        budget: new ProbeBudget(join(home, 'budget.json')), lock: localProbeLock(home),
-        run: vi.fn(), reader: async () => null, probe: async () => ({ kind: 'no-probe' }),
-      },
+      usage: hermeticUsage(fake),
     })
     if (!daemon) throw new Error('daemon did not start')
     daemons.push(daemon)
@@ -968,6 +973,7 @@ if (args.includes('gpt-5.4')) {
         homeDir: home,
         env,
         now: () => currentTime,
+        usage: hermeticUsage(fake),
         probes: { ...PROBES, listModels: async () => ['sonnet'] },
         executionId: 'exec_initial',
         cwd: work,
@@ -989,6 +995,7 @@ if (args.includes('gpt-5.4')) {
         homeDir: home,
         env,
         now: () => currentTime,
+        usage: hermeticUsage(fake),
         probes: { ...PROBES, listModels: async () => ['sonnet'] },
         executionId: 'exec_initial',
         cwd: work,
@@ -1003,6 +1010,7 @@ if (args.includes('gpt-5.4')) {
         homeDir: home,
         env,
         now: () => currentTime,
+        usage: hermeticUsage(fake),
         probes: { ...PROBES, listModels: async () => ['sonnet'] },
         executionId: 'exec_initial',
         cwd: work,
@@ -1026,6 +1034,7 @@ if (args.includes('gpt-5.4')) {
         homeDir: home,
         env,
         now: () => currentTime,
+        usage: hermeticUsage(fake),
         probes: { ...PROBES, listModels: async () => ['sonnet'] },
         executionId: 'exec_initial',
         cwd: work,

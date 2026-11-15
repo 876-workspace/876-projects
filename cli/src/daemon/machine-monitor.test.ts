@@ -57,6 +57,14 @@ import { MachineMonitor } from './machine-monitor.js'
 import type { T3ProbeResult } from './runtimes/t3-probe.js'
 
 const dirs: string[] = []
+// Keep the tests hermetic: never probe a T3 server that happens to run on the host.
+const noT3Options = {
+  probeT3: async (): Promise<T3ProbeResult> => ({
+    t3EnvironmentId: null,
+    t3Version: null,
+    t3LinkedEnvironments: [],
+  }),
+}
 beforeEach(() => {
   vi.useRealTimers()
   vi.clearAllMocks()
@@ -94,7 +102,7 @@ describe('machine monitor heartbeat integration', () => {
       .fn()
       .mockResolvedValue({ draining: true, repositories: [] })
     const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
-    const monitor = new MachineMonitor(dir, 'machine', () => api)
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
     await monitor.tick()
     expect(
       (await stat(join(dir, '.876/machine-credential.json'))).mode & 0o777
@@ -109,7 +117,7 @@ describe('machine monitor heartbeat integration', () => {
     expect(machineHeartbeat).toHaveBeenCalledOnce()
     await monitor.tick([], 0, true)
     expect(machineHeartbeat).toHaveBeenCalledTimes(2)
-    const restarted = new MachineMonitor(dir, 'machine', () => api)
+    const restarted = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
     await restarted.tick()
     expect(enrollMachine.mock.calls[1]![1]).toBe(
       enrollMachine.mock.calls[0]![1]
@@ -130,7 +138,7 @@ describe('machine monitor heartbeat integration', () => {
         .fn()
         .mockResolvedValue({ draining: false, repositories: [] }),
     } as unknown as DaemonApi
-    const monitor = new MachineMonitor(dir, 'machine', () => api)
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
     await expect(monitor.tick()).rejects.toThrow('offline')
     await monitor.tick()
     expect(enrollMachine.mock.calls[0]![1]).toBe(
@@ -201,7 +209,7 @@ describe('machine monitor heartbeat integration', () => {
       'machine',
       () => api,
       undefined,
-      { heavy: heavyProvider }
+      { ...noT3Options, heavy: heavyProvider }
     )
     await monitor.tick(['exec_1'], 1, true)
     expect(sampleSpy).toHaveBeenCalledWith(['exec_1'], 1, heavyState)
@@ -308,6 +316,7 @@ describe('machine monitor heartbeat integration', () => {
       machineHeartbeat: vi.fn().mockResolvedValue({ draining: false, repositories: [] }),
     } as unknown as DaemonApi
     const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+      ...noT3Options,
       onEnrolled,
     })
     await monitor.tick()
