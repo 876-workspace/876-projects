@@ -27,8 +27,6 @@ export type {
   LaunchProjectsConfig,
   LaunchTokenInput,
 } from './projects.js'
-export { buildOtlpEnv, describeHarnessTelemetry } from './telemetry.js'
-export type { HarnessTelemetry, HarnessTelemetryMethod } from './telemetry.js'
 export {
   DEFAULT_CLIENT_ID,
   discoverConnectEndpoints,

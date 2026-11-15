@@ -1,5 +1,6 @@
 import {
   isTurnBoundaryKind,
+  isWorkEvidenceKind,
   type RuntimeEventIngest,
   type RuntimeEventKind,
 } from '@876/projects/runtime/envelope'
@@ -395,7 +396,7 @@ async function ingestOne(
 
   // A turn boundary that closes the turn leaves no open turn behind.
   const turnClosed = turnStopReason(event.kind) !== null
-  if (binding.executionId !== null)
+  if (binding.executionId !== null) {
     await foldEventIntoProjection(tenantId, binding.executionId, {
       kind: event.kind,
       occurredAt: event.occurredAt,
@@ -405,6 +406,13 @@ async function ingestOne(
         turnClosed || !turnRow ? null : Number(turnRow.startedAt),
       observerHealth: observer.health,
     })
+    if (isWorkEvidenceKind(event.kind))
+      await repository.touchExecutionActivityIfStale(
+        tenantId,
+        binding.executionId,
+        toDbUnixSeconds(event.occurredAt)
+      )
+  }
 
   return {
     event: serializeRuntimeEvent(row),

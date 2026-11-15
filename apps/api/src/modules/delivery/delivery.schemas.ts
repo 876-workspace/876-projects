@@ -12,6 +12,7 @@ import { planContentPatchSchema } from '@876/projects/contracts'
 import { agentCapabilitySchema } from '@876/projects/agent-authority'
 import { repositoryRootPathSchema } from '@876/projects/project-identity'
 import { evidenceProvenanceSchema } from '@876/projects/runtime/trust'
+import { TAP_LEVELS } from '@876/projects/runtime/tap'
 import {
   executionMetadataSchema,
   briefKindSchema,
@@ -566,6 +567,7 @@ export const updateDevelopmentPolicyBodySchema = z
       .optional(),
     transcriptCapture: z.enum(['off', 'metadata-only', 'redacted']).optional(),
     traceCapture: z.enum(['off', 'lifecycle', 'tool-metadata']).optional(),
+    liveCapture: z.enum(TAP_LEVELS).optional(),
     captureMainAgent: z.boolean().optional(),
     captureSubagents: z.boolean().optional(),
     transcriptRetentionDays: z

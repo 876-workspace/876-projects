@@ -379,3 +379,40 @@ describe('sending only changes', () => {
     expect((await observer.scan()).changed).toBe(true)
   })
 })
+
+describe('scan and stop callbacks', () => {
+  it('reads PROJECTS_LIVE_CAPTURE in /proc env and invokes onScan and onStop hooks', async () => {
+    await writeFile(join(root, 'uptime'), '9999.0 1.0')
+    await fakeProcess({
+      pid: 55,
+      ppid: 1,
+      name: 'claude',
+      args: ['claude'],
+      environ: {
+        PROJECTS_LIVE_CAPTURE: 'lifecycle',
+        CLAUDE_CONFIG_DIR: join(home, 'claude-custom'),
+      },
+    })
+    const seenScans: number[] = []
+    let stoppedCount = 0
+
+    const observer = new ProcessObserver({
+      homeDir: home,
+      platform: 'linux',
+      read: () => readProcfs(root),
+      now: () => 0,
+      onScan: ({ table, processes }) => {
+        expect(table.get(55)?.env.PROJECTS_LIVE_CAPTURE).toBe('lifecycle')
+        seenScans.push(processes.length)
+      },
+      onStop: () => {
+        stoppedCount += 1
+      },
+    })
+
+    await observer.scan()
+    expect(seenScans).toEqual([1])
+    await observer.stop()
+    expect(stoppedCount).toBe(1)
+  })
+})

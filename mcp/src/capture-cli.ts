@@ -21,11 +21,11 @@ import {
   normalizeCursorHook,
 } from './capture/hook-normalizers.js'
 import {
-  inspectTranscript,
   readTranscriptChunk,
   transcriptCheckpointIsCurrent,
   TRANSCRIPT_MAX_BYTES,
-} from './capture/transcript-reader.js'
+} from '@876/projects/runtime/file-tail'
+import { inspectTranscript } from './capture/transcript-reader.js'
 import {
   REDACTION_RULES_VERSION,
   redactTranscript,

@@ -62,4 +62,31 @@ describe('Tier 0 content policy', () => {
       expect.arrayContaining(['nested', 'huge'])
     )
   })
+
+  it('keeps valid filePaths array and omits invalid filePaths or other arrays', () => {
+    const validPaths = ['src/a.ts', 'b'.repeat(200)]
+    const kept = scrubToTier0({ filePaths: validPaths })
+    expect(kept.attributes).toEqual({ filePaths: validPaths })
+    expect(kept.omitted).toEqual([])
+    expect(isTier0Clean(kept.attributes)).toBe(true)
+
+    const invalid = scrubToTier0({
+      filePaths: { nested: 'object' },
+      otherArray: ['src/a.ts'],
+    })
+    expect(invalid.attributes).toEqual({})
+    expect(invalid.omitted).toEqual(['filePaths', 'otherArray'])
+
+    const tooMany = scrubToTier0({
+      filePaths: Array.from({ length: 21 }, (_, i) => `f${i}.ts`),
+    })
+    expect(tooMany.attributes).toEqual({})
+    expect(tooMany.omitted).toEqual(['filePaths'])
+
+    const tooLong = scrubToTier0({
+      filePaths: ['c'.repeat(201)],
+    })
+    expect(tooLong.attributes).toEqual({})
+    expect(tooLong.omitted).toEqual(['filePaths'])
+  })
 })

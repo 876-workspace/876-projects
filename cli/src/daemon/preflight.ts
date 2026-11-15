@@ -235,6 +235,7 @@ export interface PreflightResult {
   chosen?: UsageCandidate
   /** `chose claude2 (agy* claude exhausted)` for the delegate result. */
   chose?: string
+  harnessVersion?: string
 }
 
 export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
@@ -721,7 +722,7 @@ export async function runPreflight(
     }
   }
 
-  return withUsage({ ok: true })
+  return withUsage({ ok: true, harnessVersion })
 }
 
 /**

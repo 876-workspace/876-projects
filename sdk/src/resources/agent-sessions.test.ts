@@ -59,6 +59,21 @@ describe('agent session resource', () => {
           authority: 'external',
           accessMode: 'standard',
         },
+        runtimeSummary: {
+          source: 'stream',
+          observerHealth: 'healthy',
+          openTurnStartedAt: '2026-10-24T00:00:00.000Z',
+          currentTool: {
+            name: 'Edit',
+            category: 'editing',
+            startedAt: '2026-10-24T00:01:00.000Z',
+          },
+          filesTouched: { count: 1, recent: ['src/app.ts'] },
+          tokens: { in: 50, out: 20, cached: 5 },
+          lastActivityAt: '2026-10-24T00:02:00.000Z',
+          waiting: null,
+          endClass: null,
+        },
       })
     )
     const result = await client.agentSessions.retrieve('org', 'session')
@@ -71,6 +86,13 @@ describe('agent session resource', () => {
         provider: 'host',
         authority: 'external',
         accessMode: 'standard',
+      },
+      runtimeSummary: {
+        source: 'stream',
+        observerHealth: 'healthy',
+        currentTool: { name: 'Edit', category: 'editing' },
+        filesTouched: { count: 1, recent: ['src/app.ts'] },
+        tokens: { in: 50, out: 20, cached: 5 },
       },
     })
   })

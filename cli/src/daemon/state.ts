@@ -2,7 +2,10 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
-import type { DaemonEntryPhase } from '@876/projects/agent-daemon'
+import type {
+  DaemonEntryPhase,
+  LaunchTapParams,
+} from '@876/projects/agent-daemon'
 import type { RuntimeStatus } from '@876/projects'
 
 import type { Baseline } from './baseline.js'
@@ -51,6 +54,7 @@ export type Entry = {
     reportPath: string | null
     /** The worker prompt asked the harness to create a goal. */
     goalRequested?: boolean
+    tap?: LaunchTapParams | null
   } | null
   deadlineAt: number | null
   startupUnconfirmed: boolean

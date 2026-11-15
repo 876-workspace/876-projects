@@ -8,6 +8,8 @@ import { OBSERVED_HARNESSES, PROTECTED_PROCESS_RULES } from '@876/projects'
 
 type ProtectedRule = (typeof PROTECTED_PROCESS_RULES)[number]
 
+export type { ObservedProcess }
+
 const exec = promisify(execFile)
 const PAGE_BYTES = 4096
 const CLOCK_TICKS = 100
@@ -17,6 +19,7 @@ const ENV_KEYS = [
   'CODEX_HOME',
   'HOME',
   'PROJECTS_EXECUTION_ID',
+  'PROJECTS_LIVE_CAPTURE',
 ] as const
 type EnvKey = (typeof ENV_KEYS)[number]
 
@@ -369,6 +372,11 @@ export class ProcessObserver {
       read?: () => Promise<ProcessTable>
       platform?: NodeJS.Platform
       now?: () => number
+      onScan?: (scan: {
+        table: ProcessTable
+        processes: readonly ObservedProcess[]
+      }) => void | Promise<void>
+      onStop?: () => void | Promise<void>
     }
   ) {}
 
@@ -385,10 +393,16 @@ export class ProcessObserver {
       ...(this.options.links ? { links: this.options.links } : {}),
     })
     this.previous = cpu
+    await this.options.onScan?.({ table, processes })
     return {
       processes,
       changed: observedSignature(processes) !== this.sent,
     }
+  }
+
+  /** Stops any scan-attached observers cleanly. */
+  async stop(): Promise<void> {
+    await this.options.onStop?.()
   }
 
   /** Called once the API accepted the set. */

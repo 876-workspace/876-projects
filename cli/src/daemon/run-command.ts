@@ -1,15 +1,44 @@
+import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { promisify } from 'node:util'
 
 import { daemonPaths, ensureDaemon } from '@876/projects/agent-daemon'
 import type { DaemonClient } from '@876/projects/agent-daemon'
-import { resolveAncestorEntry } from '@876/projects/agent-lineage'
+import {
+  processStartTime,
+  resolveAncestorEntry,
+} from '@876/projects/agent-lineage'
+import {
+  HARNESS_LAUNCH_PROFILES,
+  type HarnessLaunchProfile,
+} from '@876/projects/ai-catalog/seed'
+import type { DelegationStatus } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
+import type { HarnessId } from '../harness.js'
+import { forwardCodexMcpEnv } from '../harnesses/command.js'
+import { findBinary } from '../harnesses/shared.js'
+import {
+  CHILD_SCOPED_VARS,
+  MANAGED_TELEMETRY_VARS,
+  STRIPPED_ORCHESTRATOR_VARS,
+  buildChildEnv,
+} from './child-env.js'
+import {
+  buildWorkerPreamble,
+  resolveDelegationApi,
+  type DelegationApi,
+} from './delegations.js'
 import { daemonEntryOf } from './hook.js'
-import { resolveDelegationApi, type DelegationApi } from './delegations.js'
+import { machineId } from './machine.js'
+import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+
+const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -22,9 +51,28 @@ export type RunArgs = {
   report?: string
   parent?: string
   maxRuntimeMs?: number
+  attach: boolean
   json: boolean
   prompt: string
 }
+
+export type TapProvenance = 'stream' | 'transcript' | 'process'
+
+const TRANSCRIPT_HARNESSES = new Set<string>(['claude', 'codex'])
+
+const TRUSTED_ACCESS_FLAGS: Partial<Record<HarnessId, string>> = {
+  claude: '--dangerously-skip-permissions',
+  codex: '--dangerously-bypass-approvals-and-sandbox',
+}
+
+const HEADLESS_COMMAND_TOKENS = new Set([
+  '-p',
+  '--print',
+  'exec',
+  'run',
+  '--headless',
+  '--no-interactive',
+])
 
 const VALUE_FLAGS = [
   '--harness',
@@ -47,11 +95,13 @@ export function parseRunArgs(
   const split = argv.indexOf('--')
   const flags = split < 0 ? argv : argv.slice(0, split)
   const prompt = (split < 0 ? [] : argv.slice(split + 1)).join(' ').trim()
+  const attach = flags.includes('--attach')
+  const json = flags.includes('--json')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
     const flag = flags[index]!
-    if (flag === '--json') continue
+    if (flag === '--json' || flag === '--attach') continue
     if ((VALUE_FLAGS as readonly string[]).includes(flag)) {
       const value = flags[++index]
       if (!value || value.startsWith('--'))
@@ -64,12 +114,12 @@ export function parseRunArgs(
   const profile = positional[0] ?? values['--profile']
   if (positional.length > 1)
     return { error: `Unexpected argument ${positional[1]}.` }
-  if (!values['--name']) return { error: '--name is required.' }
+  if (!values['--name']?.trim()) return { error: '--name is required.' }
   if (!profile && !(values['--harness'] && values['--model']))
     return { error: 'Name a profile, or pass --harness and --model.' }
   if (profile && (values['--harness'] || values['--model']))
     return { error: 'Use a profile, or --harness with --model, not both.' }
-  if (!values['--brief'] && !prompt)
+  if (!attach && !values['--brief'] && !prompt)
     return { error: 'Pass --brief <id> or the prompt after --.' }
   const maxRuntime = values['--max-runtime']
   if (maxRuntime && !/^\d+$/.test(maxRuntime))
@@ -85,9 +135,19 @@ export function parseRunArgs(
     ...(values['--report'] ? { report: values['--report'] } : {}),
     ...(values['--parent'] ? { parent: values['--parent'] } : {}),
     ...(maxRuntime ? { maxRuntimeMs: Number(maxRuntime) } : {}),
-    json: argv.includes('--json'),
+    attach,
+    json,
     prompt,
   }
+}
+
+export type TmuxLaunchInput = {
+  name: string
+  cwd: string
+  command: string[]
+  env: Record<string, string>
+  setEnv: Record<string, string>
+  unsetEnv: string[]
 }
 
 export type RunDeps = {
@@ -96,12 +156,621 @@ export type RunDeps = {
   parentExecutionId?: () => Promise<string | undefined>
   client?: () => Promise<Pick<DaemonClient, 'call'> | null>
   cwd?: string
+  profiles?: Record<string, LaunchProfileEntry>
+  startTmux?: (
+    input: TmuxLaunchInput
+  ) => Promise<{ pid: number; startTime?: string | null }>
+  killTmux?: (name: string) => Promise<void>
+  startTime?: (pid: number) => Promise<string | null>
+  machineId?: (homeDir: string) => Promise<string>
+  sessionId?: () => string
+  preflight?: (
+    profile: LaunchProfileEntry,
+    profileName: string
+  ) => Promise<{ ok: boolean; message?: string }>
+}
+
+export type InteractiveCommandInput = {
+  harness: HarnessId
+  model?: string
+  effort?: string
+  access?: 'standard' | 'trusted'
+  extraArgs?: string[]
+  prompt?: string
+  sessionId?: string
+  forwardEnvNames?: readonly string[]
+}
+
+function isKnownHarness(harness: string | undefined): harness is HarnessId {
+  return Boolean(harness && Object.hasOwn(HARNESS_LAUNCH_PROFILES, harness))
+}
+
+/** Resolves the operator-facing tap provenance string for `eight76 run`. */
+export function resolveTapProvenance(
+  harness: string | undefined,
+  attach: boolean
+): TapProvenance {
+  if (attach) {
+    return harness && TRANSCRIPT_HARNESSES.has(harness)
+      ? 'transcript'
+      : 'process'
+  }
+  if (isKnownHarness(harness)) {
+    const mode = HARNESS_LAUNCH_PROFILES[harness].tap.mode
+    if (mode === 'stream') return 'stream'
+  }
+  return 'process'
+}
+
+function hasFlagOption(
+  args: readonly string[] | undefined,
+  flag: string
+): boolean {
+  if (!args?.length) return false
+  return args.some((arg) => arg === flag || arg.startsWith(`${flag}=`))
+}
+
+function stripTapAndHeadlessArgs(
+  args: readonly string[] | undefined,
+  profile: HarnessLaunchProfile
+): string[] {
+  if (!args?.length) return []
+  const blocked = new Set([...profile.tap.flags, ...HEADLESS_COMMAND_TOKENS])
+  const kept: string[] = []
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!
+    if (arg === '--output-format') {
+      index++
+      continue
+    }
+    if (arg.startsWith('--output-format=')) continue
+    if (blocked.has(arg)) continue
+    kept.push(arg)
+  }
+  return kept
+}
+
+/**
+ * Builds the interactive argv for `--attach`: keeps model, effort, access, and
+ * MCP env forwarding while omitting headless subcommands (`-p`/`exec`/`run`)
+ * and stream flags so the harness runs interactively in tmux.
+ */
+export function buildInteractiveHarnessCommand(
+  input: InteractiveCommandInput
+): string[] {
+  const profile = HARNESS_LAUNCH_PROFILES[input.harness]
+  const interactiveSubcommands = profile.command.filter(
+    (token) => !HEADLESS_COMMAND_TOKENS.has(token)
+  )
+  const options: string[] = []
+  if (input.model && profile.modelFlags[0]) {
+    options.push(profile.modelFlags[0], input.model)
+  }
+  if (input.effort) {
+    if (profile.effortFlags[0]) options.push(profile.effortFlags[0], input.effort)
+    else if (profile.configEffortFlags[0]) {
+      options.push(
+        profile.configEffortFlags[0],
+        `model_reasoning_effort=${JSON.stringify(input.effort)}`
+      )
+    } else if (input.harness === 'opencode') {
+      options.push('--variant', input.effort)
+    }
+  }
+  if (input.access === 'trusted') {
+    const flag = TRUSTED_ACCESS_FLAGS[input.harness]
+    if (flag) options.push(flag)
+  }
+  const extraArgs = stripTapAndHeadlessArgs(input.extraArgs, profile)
+  if (
+    input.sessionId &&
+    profile.tap.sessionIdFlag &&
+    !hasFlagOption(extraArgs, profile.tap.sessionIdFlag)
+  ) {
+    options.push(profile.tap.sessionIdFlag, input.sessionId)
+  }
+  options.push(...extraArgs)
+  const baseCommand = [profile.binaries[0]!, ...interactiveSubcommands, ...options]
+  const forwarded = input.forwardEnvNames?.length
+    ? forwardCodexMcpEnv(baseCommand, input.forwardEnvNames)
+    : baseCommand
+  const trimmedPrompt = input.prompt?.trim()
+  if (!trimmedPrompt) return forwarded
+  if (
+    profile.prompt.kind === 'flag' &&
+    (profile.prompt.flags.includes('--prompt-interactive') ||
+      profile.prompt.flags.includes('-i'))
+  ) {
+    return [...forwarded, '-i', trimmedPrompt]
+  }
+  return [...forwarded, trimmedPrompt]
+}
+
+/**
+ * Builds `tmux new-session` arguments. Passes new/injected variables with `-e`
+ * so credentials stay off the pane command line, and unsets stripped parent
+ * variables inside `env` in case an existing tmux server inherited them.
+ */
+export function buildTmuxSessionArgs(
+  input: Pick<
+    TmuxLaunchInput,
+    'name' | 'cwd' | 'command' | 'setEnv' | 'unsetEnv'
+  >
+): string[] {
+  const args = [
+    'new-session',
+    '-d',
+    '-P',
+    '-F',
+    '#{pane_pid}',
+    '-s',
+    input.name,
+    '-c',
+    input.cwd,
+  ]
+  for (const [key, value] of Object.entries(input.setEnv)) {
+    args.push('-e', `${key}=${value}`)
+  }
+  args.push('--', 'env')
+  for (const key of input.unsetEnv) {
+    args.push('-u', key)
+  }
+  args.push(...input.command)
+  return args
+}
+
+async function startTmuxSession(
+  input: TmuxLaunchInput
+): Promise<{ pid: number; startTime?: string | null }> {
+  const tmuxArgs = buildTmuxSessionArgs(input)
+  try {
+    const { stdout } = await execFileAsync('tmux', tmuxArgs, {
+      cwd: input.cwd,
+      env: input.env,
+    })
+    const pid = Number.parseInt(stdout.trim(), 10)
+    if (!Number.isInteger(pid) || pid <= 0) {
+      throw new Error(
+        `tmux did not return a valid pane pid (got ${JSON.stringify(stdout.trim())}).`
+      )
+    }
+    return { pid }
+  } catch (error) {
+    const err = error as NodeJS.ErrnoException & { stderr?: string }
+    if (err.code === 'ENOENT') {
+      throw new Error(
+        'tmux is required for --attach; install tmux or run without --attach.'
+      )
+    }
+    const stderr = typeof err.stderr === 'string' ? err.stderr.trim() : ''
+    throw new Error(stderr || err.message || String(error))
+  }
+}
+
+async function loadProfiles(
+  env: HostEnvironment,
+  deps: RunDeps
+): Promise<Record<string, LaunchProfileEntry>> {
+  if (deps.profiles) return deps.profiles
+  return (await readProfilesConfig(env)).profiles
+}
+
+type ResolvedAttachTarget = {
+  profileName: string
+  harness: HarnessId
+  profile: LaunchProfileEntry
+}
+
+async function resolveAttachTarget(
+  env: HostEnvironment,
+  args: RunArgs,
+  deps: RunDeps
+): Promise<ResolvedAttachTarget | { error: string }> {
+  const profiles = await loadProfiles(env, deps)
+  if (args.profile) {
+    const entry = profiles[args.profile]
+    if (!entry) {
+      return {
+        error: `No launch profile named "${args.profile}" on this machine. Add one with eight76 profiles add.`,
+      }
+    }
+    if (entry.runtime === 't3') {
+      return {
+        error: `Profile "${args.profile}" uses runtime "t3" and does not support --attach.`,
+      }
+    }
+    if (!isKnownHarness(entry.harness)) {
+      return { error: `Unsupported harness "${entry.harness}".` }
+    }
+    return {
+      profileName: args.profile,
+      harness: entry.harness,
+      profile: args.effort ? { ...entry, effort: args.effort } : entry,
+    }
+  }
+  const harness = args.harness!
+  if (!isKnownHarness(harness)) {
+    return { error: `Unsupported harness "${harness}".` }
+  }
+  return {
+    profileName: harness,
+    harness,
+    profile: {
+      harness,
+      model: args.model!,
+      ...(args.effort ? { effort: args.effort } : {}),
+      access: 'standard',
+    },
+  }
+}
+
+async function resolveRunHarness(
+  env: HostEnvironment,
+  args: RunArgs,
+  created: Partial<DelegationStatus>,
+  startedProfile: string,
+  deps: RunDeps
+): Promise<string | undefined> {
+  if (args.harness) return args.harness
+  if (created.harness) return created.harness
+  const profiles = await loadProfiles(env, deps)
+  const fromStarted = profiles[startedProfile]?.harness
+  if (fromStarted) return fromStarted
+  const fromArgProfile = args.profile ? profiles[args.profile]?.harness : undefined
+  if (fromArgProfile) return fromArgProfile
+  if (isKnownHarness(startedProfile)) return startedProfile
+  if (isKnownHarness(args.profile)) return args.profile
+  return undefined
+}
+
+async function resolveAttachPrompt(
+  args: RunArgs,
+  api: DelegationApi,
+  briefId: string | undefined
+): Promise<string | undefined> {
+  if (args.prompt) return args.prompt
+  if (!briefId) return undefined
+  const briefRes = await api.projects?.delivery?.briefs
+    ?.retrieve?.(api.organizationId, briefId)
+    .catch(() => null)
+  const brief = briefRes?.data
+  if (!brief) {
+    return `Work on Brief ${briefId} in ${args.cwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`
+  }
+  const preamble = buildWorkerPreamble({
+    brief: {
+      id: brief.id,
+      key: brief.key,
+      title: brief.title,
+      objective: brief.objective,
+      scopePaths: brief.scopePaths,
+      forbiddenPaths: brief.forbiddenPaths,
+    },
+    cwd: args.cwd,
+  })
+  return args.report
+    ? `${preamble}\nWrite your report to ${args.report}.`
+    : preamble
+}
+
+async function resolveMachineIdentifier(
+  homeDir: string,
+  deps: RunDeps
+): Promise<string | null> {
+  if (deps.machineId) {
+    return deps.machineId(homeDir).catch(() => null)
+  }
+  const homeExists = await stat(homeDir).then(
+    () => true,
+    () => false
+  )
+  if (!homeExists) return null
+  return machineId(homeDir).catch(() => null)
+}
+
+async function killTmuxSession(name: string): Promise<void> {
+  await execFileAsync('tmux', ['kill-session', '-t', name]).catch(
+    () => undefined
+  )
+}
+
+async function markAttachFailed(
+  api: DelegationApi,
+  executionId: string,
+  parentExecutionId: string,
+  detail: string
+): Promise<void> {
+  await api.projects?.delivery?.delegation
+    ?.runtimeUpdate?.(api.organizationId, executionId, {
+      parentExecutionId,
+      status: 'failed',
+      runtimeStatus: 'startup_failed',
+      endReason: 'crashed',
+      endDetail: detail.slice(0, 300),
+    })
+    .catch(() => undefined)
+}
+
+async function cleanupAttachedStart(
+  sessionName: string,
+  api: DelegationApi,
+  executionId: string,
+  parentExecutionId: string,
+  detail: string,
+  deps: RunDeps
+): Promise<void> {
+  if (deps.killTmux) {
+    await deps.killTmux(sessionName).catch(() => undefined)
+  } else if (!deps.startTmux) {
+    await killTmuxSession(sessionName)
+  }
+  await markAttachFailed(api, executionId, parentExecutionId, detail)
+}
+
+function logError(
+  out: { log(message: string): void },
+  json: boolean,
+  executionId: string | undefined,
+  message: string
+): void {
+  out.log(
+    json
+      ? JSON.stringify({
+          ok: false,
+          ...(executionId ? { executionId } : {}),
+          error: message,
+        })
+      : message
+  )
+}
+
+async function runDelegated(
+  env: HostEnvironment,
+  out: { log(message: string): void },
+  args: RunArgs,
+  created: Partial<DelegationStatus> & { executionId: string },
+  client: Pick<DaemonClient, 'call'>,
+  deps: RunDeps
+): Promise<number> {
+  const executionId = created.executionId
+  let started
+  try {
+    started = await client.call('delegation.start', {
+      executionId,
+      cwd: args.cwd,
+      ...(args.report ? { reportPath: args.report } : {}),
+      ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
+    })
+  } catch (error) {
+    out.log(
+      `Could not start ${args.name}: ${error instanceof Error ? error.message : String(error)}`
+    )
+    return 1
+  }
+  if (!started.ok) {
+    logError(out, args.json, executionId, started.error)
+    return 1
+  }
+  const harness = await resolveRunHarness(
+    env,
+    args,
+    created,
+    started.profile,
+    deps
+  )
+  const tap = resolveTapProvenance(harness, false)
+  if (args.json) {
+    out.log(JSON.stringify({ ok: true, executionId, state: started.state, tap }))
+    return 0
+  }
+  out.log(
+    `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on profile ${started.profile}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
+  )
+  out.log(`tap: ${tap}`)
+  return 0
+}
+
+async function runAttached(
+  env: HostEnvironment,
+  out: { log(message: string): void },
+  args: RunArgs,
+  api: DelegationApi,
+  parentExecutionId: string,
+  target: ResolvedAttachTarget,
+  created: Partial<DelegationStatus> & { executionId: string },
+  client: Pick<DaemonClient, 'call'>,
+  deps: RunDeps
+): Promise<number> {
+  const executionId = created.executionId
+  const briefId = created.briefId ?? args.brief
+  let token: string | undefined
+  if (api.launch?.issueDelegationToken) {
+    try {
+      const issued = await api.launch.issueDelegationToken(executionId, {
+        ttlSeconds: 3600,
+        createdByExecutionId: parentExecutionId,
+      })
+      if (issued.error || !issued.data) {
+        const message = `Could not issue delegation token for ${args.name}: ${issued.error || 'unknown error'}`
+        await markAttachFailed(api, executionId, parentExecutionId, message)
+        logError(out, args.json, executionId, message)
+        return 1
+      }
+      token = issued.data.token
+    } catch (error) {
+      const message = `Could not issue delegation token for ${args.name}: ${error instanceof Error ? error.message : String(error)}`
+      await markAttachFailed(api, executionId, parentExecutionId, message)
+      logError(out, args.json, executionId, message)
+      return 1
+    }
+  }
+  const liveCapture = process.env.PROJECTS_LIVE_CAPTURE
+  const injection: Record<string, string> = {
+    PROJECTS_EXECUTION_ID: executionId,
+    PROJECTS_PARENT_SESSION: parentExecutionId,
+    ...(created.runId ? { PROJECTS_RUN_ID: created.runId } : {}),
+    ...(briefId ? { PROJECTS_BRIEF_ID: briefId } : {}),
+    ...(token ? { PROJECTS_DELEGATION_TOKEN: token } : {}),
+    ...(liveCapture ? { PROJECTS_LIVE_CAPTURE: liveCapture } : {}),
+  }
+  const childEnv = buildChildEnv(
+    process.env,
+    injection,
+    target.profile.env ?? {}
+  )
+  if (childEnv.error) {
+    await markAttachFailed(api, executionId, parentExecutionId, childEnv.error)
+    logError(out, args.json, executionId, childEnv.error)
+    return 1
+  }
+  const sessionUuid =
+    target.harness === 'claude' ? (deps.sessionId ?? randomUUID)() : undefined
+  const initialPrompt = await resolveAttachPrompt(args, api, briefId)
+  const command = buildInteractiveHarnessCommand({
+    harness: target.harness,
+    model: target.profile.model,
+    effort: target.profile.effort,
+    access: target.profile.access,
+    extraArgs: target.profile.args,
+    prompt: initialPrompt,
+    sessionId: sessionUuid,
+    forwardEnvNames: Object.keys(injection),
+  })
+  const setEnv: Record<string, string> = {
+    ...(childEnv.env.PATH ? { PATH: childEnv.env.PATH } : {}),
+    ...(target.profile.env ?? {}),
+    ...injection,
+  }
+  // Strip host nesting vars unless explicitly requested by the profile so tmux
+  // panes do not refuse to start inside an enclosing harness session.
+  const hostNestingVars = [
+    'CLAUDECODE',
+    'CLAUDE_CODE_ENTRYPOINT',
+    'CLAUDE_CODE_SSE_PORT',
+  ] as const
+  for (const key of hostNestingVars) {
+    if (!(key in (target.profile.env ?? {}))) {
+      delete childEnv.env[key]
+    }
+  }
+  const stripped = new Set([
+    ...STRIPPED_ORCHESTRATOR_VARS,
+    ...CHILD_SCOPED_VARS,
+    ...MANAGED_TELEMETRY_VARS,
+    ...hostNestingVars,
+  ])
+  const unsetEnv = [...stripped].filter((key) => childEnv.env[key] === undefined)
+
+  let launched: { pid: number; startTime?: string | null }
+  try {
+    launched = await (deps.startTmux ?? startTmuxSession)({
+      name: args.name,
+      cwd: args.cwd,
+      command,
+      env: childEnv.env,
+      setEnv,
+      unsetEnv,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    await markAttachFailed(api, executionId, parentExecutionId, message)
+    logError(out, args.json, executionId, message)
+    return 1
+  }
+
+  const startTime =
+    launched.startTime !== undefined
+      ? launched.startTime
+      : await (deps.startTime ?? processStartTime)(launched.pid)
+  if (!startTime) {
+    const message = `Attached process ${launched.pid} for ${args.name} exited before registration.`
+    await cleanupAttachedStart(
+      args.name,
+      api,
+      executionId,
+      parentExecutionId,
+      message,
+      deps
+    )
+    logError(out, args.json, executionId, message)
+    return 1
+  }
+  const resolvedMachineId = await resolveMachineIdentifier(env.homeDir, deps)
+  const account =
+    childEnv.env.CLAUDE_CONFIG_DIR ??
+    childEnv.env.CODEX_HOME ??
+    target.profile.env?.HOME ??
+    null
+  const tap = resolveTapProvenance(target.harness, true)
+
+  await api.projects?.delivery?.delegation
+    ?.runtimeUpdate?.(api.organizationId, executionId, {
+      parentExecutionId,
+      status: 'running',
+      runtimeStatus: 'running',
+      pid: launched.pid,
+      pidStartTime: startTime,
+      ...(account ? { account } : {}),
+      model: target.profile.model,
+      ...(resolvedMachineId ? { machineId: resolvedMachineId } : {}),
+      metadata: {
+        tmuxSession: args.name,
+        attach: true,
+        tap,
+      },
+    })
+    .catch(() => undefined)
+
+  try {
+    await client.call('watch.register', {
+      pid: launched.pid,
+      startTime,
+      executionId,
+      parentExecutionId,
+      nativeRef: sessionUuid ? `claude-code:${sessionUuid}` : '',
+      cwd: args.cwd,
+      ...(briefId ? { briefId } : {}),
+    })
+  } catch (error) {
+    const message = `Could not register ${args.name} with local daemon: ${error instanceof Error ? error.message : String(error)}`
+    await cleanupAttachedStart(
+      args.name,
+      api,
+      executionId,
+      parentExecutionId,
+      message,
+      deps
+    )
+    logError(out, args.json, executionId, message)
+    return 1
+  }
+
+  if (args.json) {
+    out.log(
+      JSON.stringify({
+        ok: true,
+        executionId,
+        state: 'running',
+        session: args.name,
+        pid: launched.pid,
+        tap,
+      })
+    )
+    return 0
+  }
+  out.log(
+    `${args.name}: started in tmux session ${args.name} as ${executionId} on profile ${target.profileName}. Attach with: tmux attach -t ${args.name}`
+  )
+  out.log(`tap: ${tap}`)
+  return 0
 }
 
 /**
  * `eight76 run`: creates the Execution for a worker and hands it to the local
  * daemon, which runs preflight, spawns it in its own process group, records
  * the process on the Execution's binding and tells the parent when it ends.
+ * With `--attach`, launches interactively inside a tmux session and watches
+ * the session so transcript tailers can attach.
  */
 export async function commandRun(
   env: HostEnvironment,
@@ -135,6 +804,43 @@ export async function commandRun(
     )
     return 2
   }
+  let attachTarget: ResolvedAttachTarget | undefined
+  if (args.attach) {
+    const resolved = await resolveAttachTarget(env, args, deps)
+    if ('error' in resolved) {
+      out.log(resolved.error)
+      return 1
+    }
+    attachTarget = resolved
+    if (deps.preflight) {
+      const check = await deps.preflight(resolved.profile, resolved.profileName)
+      if (!check.ok) {
+        out.log(check.message ?? 'Preflight failed.')
+        return 1
+      }
+    } else if (!deps.startTmux) {
+      const dirOk = await stat(args.cwd).then(
+        (info) => info.isDirectory(),
+        () => false
+      )
+      if (!dirOk) {
+        out.log(`Working directory does not exist: ${args.cwd}`)
+        return 1
+      }
+      if (env.pathDirs?.length) {
+        const binary = await findBinary(
+          env,
+          HARNESS_LAUNCH_PROFILES[resolved.harness].binaries
+        )
+        if (!binary) {
+          out.log(
+            `Harness binary not found for ${resolved.harness}: ${HARNESS_LAUNCH_PROFILES[resolved.harness].binaries.join(', ')}`
+          )
+          return 1
+        }
+      }
+    }
+  }
   const target = args.profile
     ? { profile: args.profile }
     : {
@@ -147,7 +853,9 @@ export async function commandRun(
     {
       parentExecutionId,
       title: args.name,
-      ...(args.brief ? { briefId: args.brief } : { task: args.prompt }),
+      ...(args.brief
+        ? { briefId: args.brief }
+        : { task: args.prompt || `Interactive session: ${args.name}` }),
       target,
     }
   )
@@ -169,33 +877,18 @@ export async function commandRun(
     )
     return 1
   }
-  const executionId = created.data.executionId
-  let started
-  try {
-    started = await client.call('delegation.start', {
-      executionId,
-      cwd: args.cwd,
-      ...(args.report ? { reportPath: args.report } : {}),
-      ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
-    })
-  } catch (error) {
-    out.log(
-      `Could not start ${args.name}: ${error instanceof Error ? error.message : String(error)}`
+  if (attachTarget) {
+    return runAttached(
+      env,
+      out,
+      args,
+      api,
+      parentExecutionId,
+      attachTarget,
+      created.data,
+      client,
+      deps
     )
-    return 1
   }
-  if (!started.ok) {
-    out.log(
-      args.json
-        ? JSON.stringify({ ok: false, executionId, error: started.error })
-        : started.error
-    )
-    return 1
-  }
-  out.log(
-    args.json
-      ? JSON.stringify({ ok: true, executionId, state: started.state })
-      : `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on profile ${started.profile}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
-  )
-  return 0
+  return runDelegated(env, out, args, created.data, client, deps)
 }

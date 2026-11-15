@@ -38,6 +38,9 @@ import * as repository from './agent-session.repository.js'
 import {
   sessionInclude,
   sessionTree,
+  type RuntimeEventInput,
+  type RuntimeInputs,
+  type RuntimeItemInput,
   type SessionRow,
 } from './agent-session.mapper.js'
 
@@ -435,28 +438,76 @@ async function telemetryLostExecutions(
       .map(([executionId]) => executionId)
   )
 }
+async function loadRuntimeInputs(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+): Promise<ReadonlyMap<string, RuntimeInputs>> {
+  const byExecution = new Map<
+    string,
+    {
+      projection: RuntimeInputs['projection']
+      items: RuntimeItemInput[]
+      events: RuntimeEventInput[]
+    }
+  >()
+  if (executionIds.length === 0) return byExecution
+
+  const projections = await tx.executionRuntimeProjection.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+  })
+  const items = await tx.executionItem.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    include: { modelCall: true },
+    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+  })
+  const runtimeEvents = await tx.runtimeEvent.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
+  })
+
+  const ensure = (executionId: string) => {
+    const existing = byExecution.get(executionId)
+    if (existing) return existing
+    const created = {
+      projection: null as RuntimeInputs['projection'],
+      items: [] as RuntimeItemInput[],
+      events: [] as RuntimeEventInput[],
+    }
+    byExecution.set(executionId, created)
+    return created
+  }
+
+  for (const projection of projections) {
+    ensure(projection.executionId).projection = projection
+  }
+  for (const item of items) {
+    if (!item.executionId) continue
+    ensure(item.executionId).items.push(item)
+  }
+  for (const event of runtimeEvents) {
+    if (!event.executionId) continue
+    ensure(event.executionId).events.push(event)
+  }
+  return byExecution
+}
+
 async function treeWithReports(
   tx: Prisma.TransactionClient,
   tenantId: string,
   rows: SessionRow[]
 ) {
   if (!rows.length) return []
+  const executionIds = rows.map((row) => row.id)
   const telemetryLost = await telemetryLostExecutions(tx, tenantId, rows)
-  const reports = await repository.reports(
-    tx,
-    tenantId,
-    rows.map((row) => row.id)
-  )
+  const reports = await repository.reports(tx, tenantId, executionIds)
   const accessRequests = await repository.accessRequests(
     tx,
     tenantId,
-    rows.map((row) => row.id)
+    executionIds
   )
-  const events = await listExecutionStageEvents(
-    tx,
-    tenantId,
-    rows.map((row) => row.id)
-  )
+  const events = await listExecutionStageEvents(tx, tenantId, executionIds)
+  const runtimeInputs = await loadRuntimeInputs(tx, tenantId, executionIds)
   const histories = new Map<string, NonNullable<AgentSession['stageHistory']>>()
   const ids = new Set(rows.map((row) => row.id))
   for (const event of events) {
@@ -512,7 +563,8 @@ async function treeWithReports(
         },
       ])
     ),
-    histories
+    histories,
+    runtimeInputs
   )
   const attach = (sessions: AgentSession[]) => {
     for (const session of sessions) {

@@ -1,4 +1,5 @@
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
+import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 import { createProjectsClient } from '@876/projects'
 
 /** Projects SDK adapter for the credential calls the agent daemon makes per delegation. */
@@ -15,7 +16,8 @@ export type LaunchTokenInput = {
 }
 
 export type LaunchResult<T> =
-  { data: T; error: null } | { data: null; error: string }
+  | { data: T; error: null }
+  | { data: null; error: string; status?: number }
 
 export type LaunchProjectsClient = {
   issueDelegationToken(
@@ -41,8 +43,45 @@ export type LaunchProjectsClient = {
     input: { ttlSeconds?: number }
   ): Promise<LaunchResult<{ id: string; token: string; expiresAt: number }>>
   revokeObserverCredential(credentialId: string): Promise<LaunchResult<boolean>>
+  ingestRuntimeEvents(
+    token: string,
+    events: RuntimeEventIngest[]
+  ): Promise<LaunchResult<{ accepted: number }>>
   /** Full URL of the runtime OTLP receiver for this organization. */
   runtimeOtlpEndpoint(): string
+}
+
+type RawLaunchError = {
+  message?: string
+  code?: string
+  param?: string
+  description?: string
+}
+
+function formatLaunchError(error: RawLaunchError): string {
+  return [
+    error.message,
+    error.code && `code: ${error.code}`,
+    error.param && `param: ${error.param}`,
+    error.description,
+  ]
+    .filter(Boolean)
+    .join(' | ')
+}
+
+function countAccepted(data: unknown): number | null {
+  if (Array.isArray(data))
+    return data.filter(
+      (item) => !(item as { duplicate?: boolean } | null)?.duplicate
+    ).length
+  if (
+    typeof data === 'object' &&
+    data !== null &&
+    'accepted' in data &&
+    typeof (data as { accepted?: unknown }).accepted === 'number'
+  )
+    return (data as { accepted: number }).accepted
+  return null
 }
 
 export function createLaunchProjectsClient(
@@ -56,16 +95,13 @@ export function createLaunchProjectsClient(
     fetch: fetchImpl,
   })
   const org = config.organizationId
+  const runtimeBase = () =>
+    `${config.baseUrl}/v1/organizations/${encodeURIComponent(org)}/runtime`
   const requestOptions = () => ({ signal: AbortSignal.timeout(15000) })
   function result<T, U>(
     value: {
       data: T | null
-      error: {
-        message: string
-        code?: string
-        param?: string
-        description?: string
-      } | null
+      error: RawLaunchError | null
     },
     select: (data: T) => U
   ): LaunchResult<U> {
@@ -73,14 +109,7 @@ export function createLaunchProjectsClient(
       return {
         data: null,
         error: value.error
-          ? [
-              value.error.message,
-              value.error.code && `code: ${value.error.code}`,
-              value.error.param && `param: ${value.error.param}`,
-              value.error.description,
-            ]
-              .filter(Boolean)
-              .join(' | ')
+          ? formatLaunchError(value.error) || 'Projects returned an error'
           : 'Projects returned no data',
       }
     return { data: select(value.data), error: null }
@@ -139,8 +168,55 @@ export function createLaunchProjectsClient(
         ({ revoked }) => revoked
       )
     },
+    async ingestRuntimeEvents(token, events) {
+      let response: Response
+      try {
+        response = await fetchImpl(`${runtimeBase()}/events`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ events }),
+          signal: AbortSignal.timeout(15000),
+        })
+      } catch (error) {
+        return {
+          data: null,
+          error:
+            error instanceof Error && error.message
+              ? error.message
+              : 'Network error',
+        }
+      }
+      const payload = (await response.json().catch(() => null)) as {
+        data?: unknown
+        error?: RawLaunchError | string | null
+      } | null
+      const formattedError =
+        typeof payload?.error === 'string'
+          ? payload.error
+          : payload?.error
+            ? formatLaunchError(payload.error)
+            : ''
+      if (!response.ok)
+        return {
+          data: null,
+          error: formattedError || `HTTP ${response.status}`,
+          status: response.status,
+        }
+      if (payload?.error)
+        return {
+          data: null,
+          error: formattedError || 'Projects returned an error',
+        }
+      const accepted = countAccepted(payload?.data)
+      if (accepted === null)
+        return { data: null, error: 'Projects returned no data' }
+      return { data: { accepted }, error: null }
+    },
     runtimeOtlpEndpoint() {
-      return `${config.baseUrl}/v1/organizations/${encodeURIComponent(org)}/runtime/otlp`
+      return `${runtimeBase()}/otlp`
     },
   }
 }

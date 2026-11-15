@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
 import {
@@ -6,7 +7,10 @@ import {
   type Brief,
   type ProjectsClient,
 } from '@876/projects'
-import type { DelegationStartResult } from '@876/projects/agent-daemon'
+import type {
+  DelegationStartResult,
+  LaunchTapParams,
+} from '@876/projects/agent-daemon'
 import {
   AGENT_FEATURES,
   effectiveFeature,
@@ -31,6 +35,11 @@ import {
   buildRouteHealthScopeKey,
   sanitizeRouteHealthDetail,
 } from '@876/projects/route-health'
+import {
+  DEFAULT_TAP_LEVEL,
+  TAP_LEVELS,
+  type TapLevel,
+} from '@876/projects/runtime/tap'
 
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import {
@@ -42,14 +51,14 @@ import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
 } from '../projects.js'
-import { buildOtlpEnv, describeHarnessTelemetry } from '../telemetry.js'
 import { resolveDaemonCredentials } from './api.js'
 import { machineConfig } from './machine.js'
 import { accountInstance } from './observer.js'
 import { buildChildEnv } from './child-env.js'
 import type { ExitClassification } from './classify.js'
 import { startDelegationRefresh } from './credential-refresh.js'
-import type { Engine } from './engine.js'
+import type { Engine, LaunchTapRuntime } from './engine.js'
+import type { ObserverTokens } from './taps/observer-tokens.js'
 import {
   runPreflight,
   runWorkspaceInstall,
@@ -171,6 +180,7 @@ type ActiveDelegation = {
   cwd: string
   hasExplicitTarget: boolean
   tokenId: string
+  observerId: string | null
   observerCredentialId: string | null
   stopRefresh: () => Promise<void>
   usage: UsageStepDeps
@@ -180,6 +190,14 @@ type ActiveDelegation = {
 
 /** Delegations launched by this daemon process, by Execution id. */
 const active = new Map<string, ActiveDelegation>()
+
+const LIVE_CAPTURE_CACHE_TTL_SECONDS = 60
+const liveCaptureCache = new Map<string, { level: TapLevel; expiresAt: number }>()
+
+/** Clears the cached project live-capture policy levels (used in tests). */
+export function clearLiveCaptureCache(): void {
+  liveCaptureCache.clear()
+}
 
 export type DelegationContext = {
   api: DelegationApi
@@ -192,6 +210,8 @@ export type DelegationContext = {
   /** Preflight probes; tests replace the real harness and MCP checks. */
   probes?: RunPreflightOptions['probes']
   usage?: Omit<UsageStepDeps, 'now'>
+  /** Shared in-memory observer token cache for credential revocation. */
+  observerTokens?: ObserverTokens
 }
 
 export type StartDelegationOptions = DelegationContext & {
@@ -239,11 +259,14 @@ async function fetchDelegationPreferences(
   rules?: DelegationRules
   goal: FeaturePolicy
   allowedFeatures: string[]
+  projectId: string | null
 }> {
   let raw: readonly { key: string; value: unknown }[] | undefined
+  let projectId: string | null = null
   try {
     const run = await projects.delivery.runs.retrieve(organizationId, runId)
     if (!run.error) {
+      projectId = run.data.projectId ?? null
       const preferences = await projects.preferences.list(organizationId, {
         projectId: run.data.projectId,
         keys: [...keys],
@@ -279,7 +302,37 @@ async function fetchDelegationPreferences(
     rules: raw ? delegationRulesFromPreferences(raw) : undefined,
     goal,
     allowedFeatures,
+    projectId,
   }
+}
+
+async function resolveLiveCaptureLevel(
+  projects: ProjectsClient,
+  organizationId: string,
+  projectId: string | null,
+  now: number
+): Promise<TapLevel> {
+  if (!projectId) return DEFAULT_TAP_LEVEL
+  const cacheKey = `${organizationId}:${projectId}`
+  const cached = liveCaptureCache.get(cacheKey)
+  if (cached && now < cached.expiresAt) return cached.level
+  try {
+    const policy = await projects.delivery.policy?.retrieve?.(
+      organizationId,
+      projectId
+    )
+    const level = policy?.error ? undefined : policy?.data?.liveCapture
+    if (level && (TAP_LEVELS as readonly string[]).includes(level)) {
+      liveCaptureCache.set(cacheKey, {
+        level,
+        expiresAt: now + LIVE_CAPTURE_CACHE_TTL_SECONDS,
+      })
+      return level
+    }
+  } catch {
+    // Fall back to the default capture level when the policy read fails.
+  }
+  return DEFAULT_TAP_LEVEL
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
@@ -300,7 +353,7 @@ const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
 
 /**
  * Starts a queued delegation Execution: resolves the launch profile, runs
- * preflight, issues the delegation token, wires telemetry (warnings only),
+ * preflight, issues the delegation token, configures live capture,
  * builds the command with the worker preamble and launches it through the
  * daemon engine. Failures before launch are recorded as `startup_failed`.
  */
@@ -385,13 +438,14 @@ export async function startDelegation(
     target.profile || target.harness || target.model
   )
   const routing = await projects.agentConfiguration.routing(organizationId)
-  const { rules, goal, allowedFeatures } = await fetchDelegationPreferences(
-    projects,
-    organizationId,
-    execution.runId,
-    PREFERENCE_KEYS,
-    api.userId
-  )
+  const { rules, goal, allowedFeatures, projectId } =
+    await fetchDelegationPreferences(
+      projects,
+      organizationId,
+      execution.runId,
+      PREFERENCE_KEYS,
+      api.userId
+    )
 
   let resolved
   try {
@@ -564,59 +618,24 @@ export async function startDelegation(
       goal,
     })
   )
-  const command = buildDelegatedHarnessCommand(spec, prompt)
-  if (profile.args?.length) {
-    const launchProfile: HarnessLaunchProfile =
-      HARNESS_LAUNCH_PROFILES[profile.harness]
-    command.splice(
-      command.length - (launchProfile.prompt.kind === 'flag' ? 2 : 1),
-      0,
-      ...profile.args
-    )
-  }
-
-  let observerEnv: Record<string, string> = {}
-  let observerCredentialId: string | null = null
-  if (describeHarnessTelemetry(profile.harness).method === 'otlp-env') {
-    const sessionFlag = command.indexOf('--session-id')
-    const externalSessionId =
-      sessionFlag > 0 ? (command[sessionFlag + 1] ?? null) : null
-    if (!externalSessionId)
-      warnings.push(
-        'telemetry unavailable: native session identity is not known before launch'
-      )
-    else {
-      const registered = await launch.registerObserver({
-        executionId,
-        adapterInstanceId: executionId,
-        projectId: execution.assignedIssueId ?? null,
-        externalSessionId,
-        harnessKey: profile.harness,
-      })
-      const minted =
-        registered.error || !registered.data
-          ? null
-          : await launch.mintObserverCredential(registered.data.id, {
-              ttlSeconds,
-            })
-      if (registered.error || !registered.data || !minted)
-        warnings.push(`telemetry unavailable: ${registered.error}`)
-      else if (minted.error || !minted.data)
-        warnings.push(`telemetry unavailable: ${minted.error}`)
-      else {
-        observerCredentialId = minted.data.id
-        observerEnv = {
-          PROJECTS_OBSERVER_ID: registered.data.id,
-          PROJECTS_OBSERVER_CREDENTIAL: minted.data.token,
-          PROJECTS_EXTERNAL_SESSION_ID: externalSessionId,
-          ...buildOtlpEnv(launch.runtimeOtlpEndpoint(), minted.data.token),
-        }
-      }
-    }
-  }
+  const launchProfile: HarnessLaunchProfile =
+    HARNESS_LAUNCH_PROFILES[profile.harness]
+  const nativeSessionId =
+    launchProfile.tap.mode === 'stream' && launchProfile.tap.sessionIdFlag
+      ? randomUUID()
+      : undefined
+  const command = buildDelegatedHarnessCommand(spec, prompt, {
+    nativeSessionId,
+    args: profile.args,
+  })
+  const liveCapture = await resolveLiveCaptureLevel(
+    projects,
+    organizationId,
+    projectId,
+    now
+  )
 
   const injection: Record<string, string> = {
-    ...observerEnv,
     PROJECTS_EXECUTION_ID: executionId,
     PROJECTS_DELEGATION_TOKEN: token.token,
     PROJECTS_RUN_ID: execution.runId,
@@ -631,19 +650,21 @@ export async function startDelegation(
     injection,
     profile.env ?? {}
   )
-  active.set(executionId, {
+  const activeEntry: ActiveDelegation = {
     profileName,
     profile,
     cwd,
     hasExplicitTarget,
     tokenId: token.id,
-    observerCredentialId,
+    observerId: null,
+    observerCredentialId: null,
     stopRefresh,
     usage,
     options,
-  })
+  }
+  active.set(executionId, activeEntry)
   if (childEnv.error) {
-    await settleDelegation(api, executionId)
+    await settleDelegation(api, executionId, options.observerTokens)
     return await failStartup(
       {
         ok: false,
@@ -655,32 +676,77 @@ export async function startDelegation(
     )
   }
 
-  const launched = await engine.launch({
-    runId: execution.runId,
-    executionId,
-    parentExecutionId: execution.parentExecutionId ?? undefined,
-    briefId: brief.id,
-    command: forwardCodexMcpEnv(command, Object.keys(injection)),
-    env: childEnv.env,
-    cwd,
-    maxRuntimeMs,
-    minMemoryMb: profile.minMemoryMb,
-    profile: profileName,
-    harness: profile.harness,
-    model: profile.model,
-    usageAccount: usageAccountLabel(profile),
-    account:
-      accountInstance(
-        profile.harness,
-        { ...process.env, ...(options.env ?? {}), ...(profile.env ?? {}) },
-        options.homeDir
-      ) ?? undefined,
-    ...(options.reportPath
-      ? { reportPath: resolve(cwd, options.reportPath) }
-      : {}),
-    goalRequested:
-      goalObjective({ brief, harness: profile.harness, goal }) !== null,
-  })
+  const launchTap: LaunchTapParams | undefined =
+    launchProfile.tap.mode === 'stream'
+      ? {
+          harness: profile.harness,
+          harnessVersion: preflight.harnessVersion ?? null,
+          organizationId,
+          projectId,
+          level: liveCapture,
+          ...(nativeSessionId ? { nativeSessionId } : {}),
+        }
+      : undefined
+  const tapRuntime: LaunchTapRuntime | undefined = launchTap
+    ? {
+        registerObserver: async (input) => {
+          const registered = await launch.registerObserver(input)
+          if (registered.error || !registered.data) {
+            options.log?.(
+              `warning: observer registration failed for ${executionId}: ${registered.error}`
+            )
+            return null
+          }
+          activeEntry.observerId = registered.data.id
+          return { id: registered.data.id }
+        },
+        revokeObserverCredential: async (id) => {
+          await launch.revokeObserverCredential(id)
+        },
+        observerTokens: options.observerTokens,
+        onObserverCleared: () => {
+          activeEntry.observerId = null
+          activeEntry.observerCredentialId = null
+        },
+      }
+    : undefined
+
+  let launched
+  try {
+    launched = await engine.launch(
+      {
+        runId: execution.runId,
+        executionId,
+        parentExecutionId: execution.parentExecutionId ?? undefined,
+        briefId: brief.id,
+        command: forwardCodexMcpEnv(command, Object.keys(injection)),
+        env: childEnv.env,
+        cwd,
+        maxRuntimeMs,
+        minMemoryMb: profile.minMemoryMb,
+        profile: profileName,
+        harness: profile.harness,
+        model: profile.model,
+        usageAccount: usageAccountLabel(profile),
+        account:
+          accountInstance(
+            profile.harness,
+            { ...process.env, ...(options.env ?? {}), ...(profile.env ?? {}) },
+            options.homeDir
+          ) ?? undefined,
+        ...(options.reportPath
+          ? { reportPath: resolve(cwd, options.reportPath) }
+          : {}),
+        goalRequested:
+          goalObjective({ brief, harness: profile.harness, goal }) !== null,
+        ...(launchTap ? { tap: launchTap } : {}),
+      },
+      tapRuntime
+    )
+  } catch (error) {
+    await settleDelegation(api, executionId, options.observerTokens)
+    throw error
+  }
   return {
     ok: true,
     executionId,
@@ -694,15 +760,24 @@ export async function startDelegation(
 /** Stops token renewal and revokes the credentials issued for a launch. */
 async function settleDelegation(
   api: DelegationApi,
-  executionId: string
+  executionId: string,
+  observerTokens?: ObserverTokens
 ): Promise<ActiveDelegation | undefined> {
   const delegation = active.get(executionId)
   if (!delegation) return undefined
   active.delete(executionId)
   await delegation.stopRefresh()
   await api.launch.revokeDelegationToken(delegation.tokenId)
-  if (delegation.observerCredentialId)
-    await api.launch.revokeObserverCredential(delegation.observerCredentialId)
+  const credentialId =
+    delegation.observerCredentialId ??
+    (delegation.observerId
+      ? observerTokens
+        ? (observerTokens.get(delegation.observerId)?.id ?? null)
+        : delegation.observerId
+      : null)
+  if (credentialId)
+    await api.launch.revokeObserverCredential(credentialId)
+  if (delegation.observerId) observerTokens?.forget(delegation.observerId)
   return delegation
 }
 
@@ -723,7 +798,9 @@ export async function handleDelegationExit(
   options: HandleDelegationExitOptions
 ): Promise<boolean> {
   const { api, executionId, classification } = options
-  const delegation = options.evidenceOnly ? active.get(executionId) : await settleDelegation(api, executionId)
+  const delegation = options.evidenceOnly
+    ? active.get(executionId)
+    : await settleDelegation(api, executionId, options.observerTokens)
   const { endReason } = classification
   if (!delegation || (endReason !== 'usage-limit' && endReason !== 'auth'))
     return false
@@ -836,6 +913,7 @@ export async function handleDelegationExit(
     log: options.log,
     probes: options.probes,
     usage: options.usage,
+    observerTokens: options.observerTokens,
     executionId: created.data.executionId,
     cwd: delegation.cwd,
     reportPath: delegation.options.reportPath,

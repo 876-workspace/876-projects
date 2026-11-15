@@ -1,3 +1,5 @@
+import { DEFAULT_TAP_LEVEL } from '@876/projects/runtime/tap'
+
 export const DEVELOPMENT_POLICY_DEFAULTS = {
   // Tracking v2: policy defines healthy-tracking expectations, never
   // permission to terminate implementation.
@@ -25,6 +27,7 @@ export const DEVELOPMENT_POLICY_DEFAULTS = {
   repositoryBootstrapPolicy: 'link-if-known',
   transcriptCapture: 'off',
   traceCapture: 'off',
+  liveCapture: DEFAULT_TAP_LEVEL,
   captureMainAgent: true,
   captureSubagents: true,
   transcriptRetentionDays: 30,

@@ -9,6 +9,7 @@ import {
   RUNTIME_STATUSES,
   RUNTIME_AUTHORITIES,
   type AgentSession,
+  type AgentSessionRuntime,
 } from './agent-sessions.js'
 import {
   RECOVERY_REPORT_CONTRACT_DESCRIPTION,
@@ -214,5 +215,34 @@ describe('unfinishedChildren', () => {
     expect(
       unfinishedChildren({ children } as AgentSession).map((item) => item.id)
     ).toEqual(['c', 'd'])
+  })
+
+  it('supports runtimeSummary alongside existing binding metadata on AgentSession', () => {
+    const runtimeSummary: AgentSessionRuntime = {
+      source: 'stream',
+      observerHealth: 'healthy',
+      openTurnStartedAt: '2026-10-24T00:00:00.000Z',
+      currentTool: {
+        name: 'Edit',
+        category: 'editing',
+        startedAt: '2026-10-24T00:01:00.000Z',
+      },
+      filesTouched: { count: 1, recent: ['sdk/src/types/agent-sessions.ts'] },
+      tokens: { in: 100, out: 25, cached: 5 },
+      lastActivityAt: '2026-10-24T00:02:00.000Z',
+      waiting: {
+        reason: 'approval',
+        since: '2026-10-24T00:02:00.000Z',
+        detail: 'Bash',
+      },
+      endClass: null,
+    }
+    const session = {
+      id: 's1',
+      runtime: { provider: 'daemon', authority: 'projects', accessMode: null },
+      runtimeSummary,
+    } as AgentSession
+    expect(session.runtime?.provider).toBe('daemon')
+    expect(session.runtimeSummary?.source).toBe('stream')
   })
 })

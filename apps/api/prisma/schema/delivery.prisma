@@ -1008,6 +1008,7 @@ model ProjectDevelopmentPolicy {
   repositoryBootstrapPolicy String  @default("link-if-known") @map("repository_bootstrap_policy")
   transcriptCapture         String  @default("off") @map("transcript_capture")
   traceCapture              String  @default("off") @map("trace_capture")
+  liveCapture               String  @default("tool-metadata") @map("live_capture")
   captureMainAgent          Boolean @default(true) @map("capture_main_agent")
   captureSubagents          Boolean @default(true) @map("capture_subagents")
   transcriptRetentionDays   Int?    @default(30) @map("transcript_retention_days")

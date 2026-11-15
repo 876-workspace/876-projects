@@ -38,6 +38,7 @@ function serializePolicy(row: {
   repositoryBootstrapPolicy: string
   transcriptCapture: string
   traceCapture: string
+  liveCapture: string
   captureMainAgent: boolean
   captureSubagents: boolean
   transcriptRetentionDays: number | null

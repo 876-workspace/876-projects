@@ -2,6 +2,8 @@ import type { RunMilestone } from '../run-milestones.js'
 import type { Run, RunStep, RunTask } from '../contracts.js'
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
 import type { AgentActivity, AgentActivityInput } from '../agent-activity.js'
+import type { ObserverHealth } from '../runtime/display-state.js'
+import type { EndClass } from '../runtime/tap.js'
 
 export const AGENT_SESSION_STAGES = [
   'planning',
@@ -118,6 +120,8 @@ export interface AgentSession {
     /** Daemon-written facts such as `resume` and `transcriptPath`. */
     metadata?: Record<string, unknown> | null
   } | null
+  /** Live telemetry and activity summary folded from runtime projections, items, and events. */
+  runtimeSummary?: AgentSessionRuntime
   processStatus?: RuntimeStatus | null
   processHeartbeatAt?: string | null
   processAuthority?: RuntimeAuthority | null
@@ -134,6 +138,27 @@ export interface AgentSession {
   /** Latest written Execution Report; null when none was filed. */
   report?: AgentSessionReport | null
   children?: AgentSession[]
+}
+
+/** Live runtime observation summary exposed on an AgentSession. */
+export interface AgentSessionRuntime {
+  source: 'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'none'
+  observerHealth: ObserverHealth | null
+  openTurnStartedAt: string | null
+  currentTool: {
+    name: string
+    category: string | null
+    startedAt: string
+  } | null
+  filesTouched: { count: number; recent: string[] }
+  tokens: { in: number; out: number; cached: number } | null
+  lastActivityAt: string | null
+  waiting: {
+    reason: 'host-busy' | 'quota' | 'approval' | 'input' | 'delegating'
+    since: string
+    detail: string | null
+  } | null
+  endClass: EndClass | null
 }
 export interface AgentSessionReport {
   id: string

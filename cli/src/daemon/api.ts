@@ -26,10 +26,21 @@ import {
   readConnectAccessToken,
   readCredentials,
 } from '../integration/credentials.js'
+import {
+  createLaunchProjectsClient,
+  type LaunchProjectsClient,
+  type LaunchResult,
+} from '../projects.js'
 import type { Delivery, QueuedOp } from './outbox.js'
+import {
+  ObserverTokens,
+  type ObserverCredential,
+} from './taps/observer-tokens.js'
 
 const READ_TIMEOUT_MS = 3000
 const WRITE_TIMEOUT_MS = 15_000
+const OBSERVER_TOKEN_TTL_SECONDS = 6 * 3600
+const OBSERVER_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
 
 /** Errors worth retrying: no network, throttling and server faults. */
 const TRANSIENT = /^(?:network\/|.*(?:internal|unavailable|timeout|rate))/
@@ -107,12 +118,151 @@ export type DaemonApi = {
   usageTrackingEnabled?(projectId: string): Promise<boolean>
 }
 
+export type RuntimeDeliveryClient = Pick<
+  LaunchProjectsClient,
+  'mintObserverCredential' | 'ingestRuntimeEvents'
+>
+
+export type CreateDaemonApiOptions = {
+  launch?: RuntimeDeliveryClient
+  tokens?: ObserverTokens
+  /** Unix epoch seconds clock; defaults to current wall time in seconds. */
+  nowSeconds?: () => number
+}
+
+function oneLine(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : String(error)
+}
+
+function httpStatusOf(result: {
+  error: string
+  status?: number
+}): number | undefined {
+  if (typeof result.status === 'number' && Number.isFinite(result.status))
+    return result.status
+  const match = /\bHTTP\s+(\d{3})\b/i.exec(result.error)
+  return match ? Number(match[1]) : undefined
+}
+
+function classifyMintFailure(result: {
+  error: string | null
+  status?: number
+}): Delivery {
+  const message = oneLine(
+    result.error ?? 'Failed to mint observer credential.'
+  )
+  const status = result.status
+  const permanentCode =
+    /code:\s*projects\/(?:runtime-observer-not-found|runtime-credential-invalid|not-found|forbidden|unauthorized)\b/i.test(
+      message
+    )
+  const retry =
+    status !== undefined && status >= 400 && status < 500
+      ? false
+      : !permanentCode
+  return { ok: false, retry, message }
+}
+
+async function deliverRuntimeEvents(
+  op: Extract<QueuedOp, { kind: 'runtime-events' }>,
+  deps: {
+    launch: RuntimeDeliveryClient | undefined
+    tokens: ObserverTokens
+    nowSeconds: () => number
+  }
+): Promise<Delivery> {
+  if (!deps.launch) {
+    return {
+      ok: false,
+      retry: false,
+      message: 'Runtime ingestion client is not configured.',
+    }
+  }
+  const { launch, tokens, nowSeconds } = deps
+  const { observerId, events } = op.body
+
+  const mintAndCache = async (): Promise<
+    { cred: ObserverCredential; failure: null } | { cred: null; failure: Delivery }
+  > => {
+    try {
+      const minted = await launch.mintObserverCredential(observerId, {
+        ttlSeconds: OBSERVER_TOKEN_TTL_SECONDS,
+      })
+      if (minted.error !== null || !minted.data) {
+        return { cred: null, failure: classifyMintFailure(minted) }
+      }
+      tokens.set(observerId, minted.data)
+      return { cred: minted.data, failure: null }
+    } catch (error) {
+      return {
+        cred: null,
+        failure: {
+          ok: false,
+          retry: true,
+          message: oneLine(errorMessage(error)),
+        },
+      }
+    }
+  }
+
+  const postWith = async (
+    cred: ObserverCredential
+  ): Promise<LaunchResult<{ accepted: number }>> => {
+    const stamped = events.map((event) => ({
+      ...event,
+      credentialId: cred.id,
+    }))
+    try {
+      return await launch.ingestRuntimeEvents(cred.token, stamped)
+    } catch (error) {
+      return { data: null, error: errorMessage(error) }
+    }
+  }
+
+  let cred = tokens.get(observerId)
+  if (
+    !cred ||
+    cred.expiresAt - nowSeconds() <= OBSERVER_TOKEN_REFRESH_MARGIN_SECONDS
+  ) {
+    const minted = await mintAndCache()
+    if (minted.failure) return minted.failure
+    cred = minted.cred
+  }
+
+  let res = await postWith(cred)
+  if (!res.error) return { ok: true }
+
+  if (httpStatusOf(res) === 401) {
+    tokens.forget(observerId)
+    const reminted = await mintAndCache()
+    if (reminted.failure) return reminted.failure
+    res = await postWith(reminted.cred)
+    if (!res.error) return { ok: true }
+    if (httpStatusOf(res) === 401) tokens.forget(observerId)
+  }
+
+  const status = httpStatusOf(res)
+  const retry = status === undefined || status === 0 || status >= 500
+  return {
+    ok: false,
+    retry,
+    message: oneLine(res.error),
+  }
+}
+
 /** `userId` is the person this daemon runs for; their personal setting applies. */
 export function createDaemonApi(
   http: DaemonHttpApi,
-  userId: string | null = null
+  userId: string | null = null,
+  options: CreateDaemonApiOptions = {}
 ): DaemonApi {
   const read = () => AbortSignal.timeout(READ_TIMEOUT_MS)
+  const tokens = options.tokens ?? new ObserverTokens()
+  const nowSeconds = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000))
   return {
     async enrollMachine(input, credential) {
       const result = await http.post<MachineEnrollment>(
@@ -259,6 +409,13 @@ export function createDaemonApi(
       return match ? match.value === 'on' : false
     },
     async deliver(op) {
+      if (op.kind === 'runtime-events') {
+        return deliverRuntimeEvents(op, {
+          launch: options.launch,
+          tokens,
+          nowSeconds,
+        })
+      }
       let path: string
       switch (op.kind) {
         case 'bind':
@@ -344,6 +501,14 @@ export async function resolveDaemonApi(
 ): Promise<DaemonApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   return credentials
-    ? createDaemonApi(createDaemonHttpApi(credentials), credentials.userId)
+    ? createDaemonApi(createDaemonHttpApi(credentials), credentials.userId, {
+        launch: createLaunchProjectsClient(
+          {
+            baseUrl: credentials.baseUrl,
+            organizationId: credentials.organizationId,
+          },
+          { credential: credentials.credential }
+        ),
+      })
     : null
 }

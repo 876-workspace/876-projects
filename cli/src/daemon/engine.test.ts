@@ -2,18 +2,19 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentSession } from '@876/projects'
-import { daemonPaths } from '@876/projects/agent-daemon'
+import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
-import type { DaemonApi } from './api.js'
+import { createDaemonApi, type DaemonApi } from './api.js'
 import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
 import type { ProcessTable } from './observer.js'
 import { Outbox, type QueuedOp } from './outbox.js'
 import { emptyState, type Entry } from './state.js'
+import { ObserverTokens } from './taps/observer-tokens.js'
 
 const TIMING = {
   pollMs: 20,
@@ -419,5 +420,280 @@ describe('reboot recovery', () => {
       runtimeStatus: 'lost',
       endDetail: 'process ended while the daemon was not running',
     })
+  })
+})
+
+describe('Engine stream tap', () => {
+  it('taps two Claude fixture lines into runtime-events, revokes minted credential, and stops runner on exit', async () => {
+    const fixturePath = join(
+      import.meta.dirname,
+      'taps/__fixtures__/claude-stream.jsonl'
+    )
+    const fixtureLines = (await readFile(fixturePath, 'utf8'))
+      .trim()
+      .split('\n')
+      .slice(0, 2)
+    const sessionId = '11111111-1111-4111-8111-111111111111'
+
+    const tokens = new ObserverTokens()
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_1' }))
+    const revokeObserverCredential = vi.fn(async () => {})
+    const mintObserverCredential = vi.fn(async () => ({
+      data: {
+        id: 'rtcred_1',
+        token: 'pjrt_secret_1',
+        expiresAt: Math.floor(Date.now() / 1000) + 3600,
+      },
+      error: null,
+    }))
+    const ingestedBatches: Array<{ token: string; events: unknown[] }> = []
+    const ingestRuntimeEvents = vi.fn(
+      async (token: string, events: unknown[]) => {
+        ingestedBatches.push({ token, events })
+        return { data: { accepted: events.length, rejected: 0 }, error: null }
+      }
+    )
+
+    const http = {
+      session: async () => ({ data: null, error: null }),
+      reports: async () => ({ data: { data: [] }, error: null }),
+      brief: async () => ({ data: null, error: null }),
+      get: async () => ({ data: null, error: null }),
+      post: async () => ({ data: {}, error: null }),
+    } as unknown as DaemonHttpApi
+    const realApi = createDaemonApi(http, null, {
+      launch: {
+        mintObserverCredential,
+        ingestRuntimeEvents,
+      } as never,
+      tokens,
+    })
+
+    const paths = daemonPaths(home)
+    await mkdir(paths.runs, { recursive: true })
+    const journal = new Journal(paths)
+    const persistedOps: QueuedOp[] = []
+    const outbox = new Outbox(
+      paths.outbox,
+      async (op) => {
+        persistedOps.push(structuredClone(op))
+        return await realApi.deliver(op)
+      },
+      {
+        now: Date.now,
+        warn: () => {},
+        onError: () => {},
+        onDelivered: () => {},
+      }
+    )
+
+    const engine = new Engine({
+      homeDir: home,
+      paths,
+      machineId: 'machine_test',
+      state: emptyState(),
+      journal,
+      outbox,
+      api: () => realApi,
+      log: () => {},
+      timing: TIMING,
+      readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      tap: {
+        registerObserver,
+        revokeObserverCredential,
+        observerTokens: tokens,
+        pollMs: 10,
+      },
+    })
+    engines.push(engine)
+
+    const script = [
+      `const lines = ${JSON.stringify(fixtureLines)};`,
+      `process.stdout.write(lines[0] + '\\n');`,
+      `process.stdout.write(lines[1] + '\\n');`,
+      `setTimeout(() => process.exit(0), 60);`,
+    ].join(' ')
+
+    await engine.launch({
+      executionId: 'exe_1',
+      command: [process.execPath, '-e', script],
+      env: {},
+      cwd,
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: '2.1.325',
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'tool-metadata',
+        nativeSessionId: sessionId,
+      },
+    })
+    await engine.start()
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    expect(registerObserver).toHaveBeenCalledTimes(1)
+    expect(registerObserver).toHaveBeenCalledWith({
+      executionId: 'exe_1',
+      adapterInstanceId: 'exe_1',
+      externalSessionId: sessionId,
+      harnessKey: 'claude',
+      harnessVersion: '2.1.325',
+      projectId: 'prj_1',
+    })
+
+    const runtimeOps = persistedOps.filter((op) => op.kind === 'runtime-events')
+    expect(runtimeOps.length).toBeGreaterThan(0)
+    const persistedEvents = runtimeOps.flatMap(
+      (op) => (op.body as { events: Array<Record<string, unknown>> }).events
+    )
+    expect(persistedEvents.map((ev) => ev.kind)).toEqual(
+      expect.arrayContaining(['turn.started', 'model.completed', 'session.ended'])
+    )
+    const endedEvent = persistedEvents.find((ev) => ev.kind === 'session.ended')
+    expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'ok' })
+    for (const ev of persistedEvents) {
+      expect(ev.credentialId).toBe('')
+    }
+
+    expect(revokeObserverCredential).toHaveBeenCalledWith('rtcred_1')
+    expect(tokens.get('rtobs_1')).toBeUndefined()
+
+    const countBefore = ingestedBatches.length
+    await writeFile(
+      join(paths.runs, 'exe_1.log'),
+      `${fixtureLines[1]}\n`,
+      { flag: 'a' }
+    )
+    await pause(50)
+    await outbox.flush()
+    expect(ingestedBatches.length).toBe(countBefore)
+  })
+
+  it('computes quota endClass via endClassOf when a tapped child hits quota', async () => {
+    const fixturePath = join(
+      import.meta.dirname,
+      'taps/__fixtures__/claude-stream.jsonl'
+    )
+    const initLine = (await readFile(fixturePath, 'utf8')).trim().split('\n')[0]!
+    const tokens = new ObserverTokens()
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_quota' }))
+    const revokeObserverCredential = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        revokeObserverCredential,
+        observerTokens: tokens,
+        pollMs: 10,
+      },
+    })
+
+    const quotaLine = JSON.stringify({
+      type: 'result',
+      subtype: 'error_during_execution',
+      is_error: true,
+      result: "You've hit your limit",
+      session_id: '11111111-1111-4111-8111-111111111111',
+    })
+    const script = [
+      `process.stdout.write(${JSON.stringify(initLine)} + '\\n');`,
+      `process.stdout.write(${JSON.stringify(quotaLine)} + '\\n');`,
+      `setTimeout(() => process.exit(1), 50);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'claude',
+      tap: {
+        harness: 'claude',
+        harnessVersion: '2.1.325',
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'tool-metadata',
+        nativeSessionId: '11111111-1111-4111-8111-111111111111',
+      },
+    })
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    const runtimeEvents = delivered
+      .filter((op) => op.kind === 'runtime-events')
+      .flatMap(
+        (op) => (op.body as { events: Array<Record<string, unknown>> }).events
+      )
+    const endedEvent = runtimeEvents.find((ev) => ev.kind === 'session.ended')
+    expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'quota' })
+  })
+
+  it('taps agy fixture lines without pre-supplied nativeSessionId, learns conversation_id, and delivers runtime-events', async () => {
+    const fixturePath = join(
+      import.meta.dirname,
+      'taps/__fixtures__/agy-stream.jsonl'
+    )
+    const lines = (await readFile(fixturePath, 'utf8'))
+      .trimEnd()
+      .split('\n')
+      .slice(0, 11)
+    const tokens = new ObserverTokens()
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_agy' }))
+    const revokeObserverCredential = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        revokeObserverCredential,
+        observerTokens: tokens,
+        pollMs: 10,
+      },
+    })
+
+    const script = `process.stdout.write(${JSON.stringify(lines.join('\n') + '\n')}); setTimeout(() => process.exit(0), 50)`
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'agy',
+      tap: {
+        harness: 'agy',
+        harnessVersion: '1.5.9',
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'tool-metadata',
+      },
+    })
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    expect(registerObserver).toHaveBeenCalledTimes(1)
+    expect(registerObserver).toHaveBeenCalledWith({
+      executionId: 'exe_1',
+      adapterInstanceId: 'exe_1',
+      externalSessionId: '6442bc07-7845-4f48-9f03-6e56f943962a',
+      harnessKey: 'agy',
+      harnessVersion: '1.5.9',
+      projectId: 'prj_1',
+    })
+
+    const runtimeEvents = delivered
+      .filter((op) => op.kind === 'runtime-events')
+      .flatMap(
+        (op) => (op.body as { events: Array<Record<string, unknown>> }).events
+      )
+    expect(runtimeEvents.map((ev) => ev.kind)).toEqual(
+      expect.arrayContaining([
+        'session.started',
+        'turn.started',
+        'model.completed',
+        'tool.started',
+        'tool.completed',
+        'turn.completed',
+        'session.ended',
+      ])
+    )
+    for (const ev of runtimeEvents) {
+      expect(ev.credentialId).toBe('')
+    }
+    const endedEvent = runtimeEvents.find((ev) => ev.kind === 'session.ended')
+    expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'ok' })
   })
 })

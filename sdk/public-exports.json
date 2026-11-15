@@ -57,6 +57,7 @@
     "./runtime/opencode-native",
     "./runtime/otlp-records",
     "./runtime/projection",
+    "./runtime/tap",
     "./runtime/tool-kinds",
     "./runtime/trust",
     "./service",
@@ -84,6 +85,7 @@
     "./guidance/digest",
     "./runtime/claude-otlp",
     "./runtime/codex-otlp",
+    "./runtime/file-tail",
     "./runtime/otlp-shared",
     "./agent-lineage"
   ],

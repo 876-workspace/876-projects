@@ -2,9 +2,20 @@ import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
+import {
+  createDaemonHttpApi,
+  daemonPaths,
+  DAEMON_PROTOCOL,
+} from '@876/projects/agent-daemon'
 
-import { resolveDaemonApi, type DaemonApi } from './api.js'
+import {
+  createDaemonApi,
+  resolveDaemonCredentials,
+  type DaemonApi,
+} from './api.js'
+import { createLaunchProjectsClient } from '../projects.js'
+import { createTranscriptAttacher } from './taps/attach.js'
+import { ObserverTokens } from './taps/observer-tokens.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
 import { ProcessObserver } from './observer.js'
@@ -113,13 +124,56 @@ export async function runDaemon(
   const log = createLogger(paths.log)
   const startedAt = Date.now()
   const id = await machineId(options.homeDir)
-  const stored = options.api ? null : await resolveDaemonApi(options.homeDir)
+  const observerTokens = options.api ? undefined : new ObserverTokens()
+  let stored: DaemonApi | null = null
+  if (!options.api) {
+    const credentials = await resolveDaemonCredentials(options.homeDir)
+    stored = credentials
+      ? createDaemonApi(
+          createDaemonHttpApi(credentials),
+          credentials.userId,
+          {
+            launch: createLaunchProjectsClient(
+              {
+                baseUrl: credentials.baseUrl,
+                organizationId: credentials.organizationId,
+              },
+              { credential: credentials.credential }
+            ),
+            tokens: observerTokens,
+          }
+        )
+      : null
+  }
   const api = options.api ?? (() => stored)
+  let outbox!: Outbox
+  let running!: Engine
+  const delegationApi = async () =>
+    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
+  const attacher = createTranscriptAttacher({
+    homeDir: options.homeDir,
+    outbox: () => outbox,
+    api: delegationApi,
+    observerTokens,
+    isManaged: (pid) =>
+      running
+        ?.processes()
+        .some(
+          (proc) =>
+            proc.pid === pid &&
+            proc.managed &&
+            (proc.phase === 'running' || proc.phase === 'queued')
+        ) ?? false,
+    warn: (message) => void log(`warning: ${message}`),
+  })
   const observer: ProcessObserver = new ProcessObserver({
     homeDir: options.homeDir,
     links: {
-      executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+      executionOf: (pid, startTime) =>
+        running?.executionOf(pid, startTime) ?? null,
     },
+    onScan: (scan) => attacher.reconcile(scan),
+    onStop: () => attacher.stop(),
   })
   const machineLabel = await machineConfig(options.homeDir)
     .then((cfg) => cfg.label)
@@ -200,7 +254,7 @@ export async function runDaemon(
       onCommands: (commands) => void runMachineCommands(commands),
     }
   )
-  const outbox = new Outbox(
+  outbox = new Outbox(
     paths.outbox,
     async (op) =>
       (await api())?.deliver(op) ?? {
@@ -224,8 +278,6 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
-  const delegationApi = async () =>
-    options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
   const noticesCache = createDaemonNoticesCache(delegationApi)
   const delegationContext = (api: DelegationApi) => ({
     api,
@@ -234,9 +286,10 @@ export async function runDaemon(
     env: options.env,
     probes: options.probes,
     usage: options.usage,
+    observerTokens,
     log: (message: string) => void log(message),
   })
-  const running: Engine = new Engine({
+  running = new Engine({
     homeDir: options.homeDir,
     paths,
     machineId: id,
@@ -247,6 +300,7 @@ export async function runDaemon(
     outbox,
     api,
     log: (message) => void log(message),
+    ...(observerTokens ? { tap: { observerTokens } } : {}),
     sessionArtifacts: createSessionArtifacts({
       homeDir: options.homeDir,
       api,
@@ -312,6 +366,7 @@ export async function runDaemon(
   const stop = async () => {
     commandChannel.stop()
     cleanup.stop()
+    await observer.stop()
     running.stop()
     await commandChannel.settle()
     await machine.settle()
