@@ -22,8 +22,9 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const DECLARATION = /^\s*(model|enum|view|type)\s+(\w+)\s*\{/gm
 const BLOCK = /^\s*(generator|datasource)\s+\w+\s*\{/m
@@ -62,6 +63,22 @@ function read(dir) {
     for (const [name, body] of found.bodies) merged.bodies.set(name, body)
   }
   return merged
+}
+
+function relocateGeneratorOutputs(source, schemaDir, schemaOut) {
+  return source.replace(
+    /^[ \t]*generator\s+\w+\s*\{[\s\S]*?^[ \t]*\}/gm,
+    (block) =>
+      block.replace(
+        /^([ \t]*output[ \t]*=[ \t]*)("(?:\\.|[^"\\])*")/gm,
+        (assignment, prefix, literal) => {
+          const output = JSON.parse(literal)
+          if (isAbsolute(output)) return assignment
+          const relocated = relative(schemaOut, resolve(schemaDir, output))
+          return `${prefix}${JSON.stringify(relocated.split(sep).join('/') || '.')}`
+        }
+      )
+  )
 }
 
 export function validateExtensionSchema({ community, extensionDir }) {
@@ -162,6 +179,13 @@ export function composePrismaSchema({
   mkdirSync(schemaOut, { recursive: true })
   mkdirSync(migrationsOut, { recursive: true })
   cpSync(schemaDir, schemaOut, { recursive: true })
+  // Generator paths are relative to their schema file, which has moved.
+  for (const file of community.files) {
+    const path = join(schemaOut, file)
+    const source = readFileSync(path, 'utf8')
+    const relocated = relocateGeneratorOutputs(source, schemaDir, schemaOut)
+    if (relocated !== source) writeFileSync(path, relocated)
+  }
   cpSync(migrationsDir, migrationsOut, { recursive: true })
   for (const file of prismaFiles(extensionsDir))
     cpSync(join(extensionsDir, file), join(schemaOut, file))
