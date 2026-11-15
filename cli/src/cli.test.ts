@@ -221,4 +221,29 @@ describe('eight76 mcp', () => {
       expect.objectContaining({ id: 'codex', harness: 'codex', confidence: 'high' }),
     ])
   })
+
+  it('lists release and deploy commands in usage and dispatches both groups', async () => {
+    const env = await emptyEnv()
+
+    const helpOut = collector()
+    expect(await runCli(['unknown'], env, helpOut)).toBe(2)
+    const helpText = helpOut.lines.join('\n')
+    expect(helpText).toContain('release status [unit]')
+    expect(helpText).toContain('release prepare <unit...>')
+    expect(helpText).toContain('release publish <unit...>')
+    expect(helpText).toContain('release hotfix <unit> --from <tag>')
+    expect(helpText).toContain('release impact <unit> [--create-goal]')
+    expect(helpText).toContain('release verify <unit> <version>')
+    expect(helpText).toContain('deploy <unit> --env <env>')
+    expect(helpText).toContain('deploy record')
+    expect(helpText).toContain('deploy rollback <unit> --env <env>')
+
+    const relOut = collector()
+    expect(await runCli(['release', '--help'], env, relOut)).toBe(0)
+    expect(relOut.lines.join('\n')).toContain('Usage: eight76 release status [unit]')
+
+    const depOut = collector()
+    expect(await runCli(['deploy', '--help'], env, depOut)).toBe(2)
+    expect(depOut.lines.join('\n')).toContain('eight76 deploy <unit> --env staging|production')
+  })
 })

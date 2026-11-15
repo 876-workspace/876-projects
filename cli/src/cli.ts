@@ -53,6 +53,8 @@ import { recordCommitCommand } from './commits.js'
 import { plansExportCommand, plansImportCommand } from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
 import { commandHeavy } from './heavy.js'
+import { commandRelease } from './release.js'
+import { commandDeploy } from './deploy.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -335,7 +337,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -367,6 +369,57 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder'
+  )
+  out.log(
+    '       release status [unit]                  Show unreleased changes, proposed versions and who is behind'
+  )
+  out.log(
+    '       release status <unit> --compare <a> <b>  Compare two versions or environments'
+  )
+  out.log(
+    '       release prepare <unit...>              Version the chosen units and create candidates in 876 Projects'
+  )
+  out.log(
+    '               --version <0.x.y>              Use this version instead of the proposal (one unit only)'
+  )
+  out.log(
+    '               --pre alpha                    Prepare a prerelease for staging'
+  )
+  out.log(
+    '               --goal <goal>                  Group the releases under a Goal'
+  )
+  out.log(
+    '               --commit                       Also make the release commit (for agents and the daemon)'
+  )
+  out.log(
+    '               --at <sha>                     Cut from an earlier commit on main'
+  )
+  out.log(
+    '       release publish <unit...>              Tag, pack and record the candidates. Never deploys'
+  )
+  out.log(
+    '       release hotfix <unit> --from <tag>     Branch release/<unit>-<0.x> from a production tag and prepare a patch'
+  )
+  out.log(
+    '       release impact <unit> [--create-goal]  Show direct and transitive consumers; optionally open a coordinated Goal'
+  )
+  out.log(
+    '       release verify <unit> <version>        Print the command that checks an artifact\'s sha256'
+  )
+  out.log(
+    '       deploy <unit> --env <env>              Deploy the unit\'s latest release (or --version) and record it'
+  )
+  out.log(
+    '               --prod                         Required for --env production'
+  )
+  out.log(
+    '               --version <0.x.y>              Deploy this release instead of the latest'
+  )
+  out.log(
+    '       deploy record                          Record a deployment made another way (--release, --env, --provider, --url, --status)'
+  )
+  out.log(
+    '       deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw]'
   )
   return 2
 }
@@ -961,6 +1014,20 @@ export async function runCli(
     return commandUsage(env, out, [command, ...rest].filter((v): v is string => typeof v === 'string'))
   }
   if (group === 'heavy') return commandHeavy(env, out, [command, ...rest].filter((arg): arg is string => arg !== undefined))
+  if (group === 'release') {
+    return commandRelease(
+      env,
+      out,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
+  }
+  if (group === 'deploy') {
+    return commandDeploy(
+      env,
+      out,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
+  }
   if (group !== 'mcp') return usage(out)
   const json = rest.includes('--json')
   switch (command) {
