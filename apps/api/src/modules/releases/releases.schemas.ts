@@ -179,6 +179,16 @@ export const createReleaseUnitBodySchema = z.strictObject({
   releasePolicy: z.enum(RELEASE_POLICIES).optional(),
   deployConfig: deployConfigSchema.optional(),
   notesTemplate: z.string().max(20_000).nullable().optional(),
+  publicChangelog: z.boolean().optional(),
+})
+
+export const whatsNewQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+})
+
+export const publicChangelogParamsSchema = z.strictObject({
+  organizationSlug: idParam,
+  unitKey: idParam,
 })
 
 export const updateReleaseUnitBodySchema = createReleaseUnitBodySchema

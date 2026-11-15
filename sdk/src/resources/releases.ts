@@ -21,6 +21,7 @@ import {
   releaseUnitListSchema,
   releaseUnitStatusSchema,
   rollbackResultSchema,
+  whatsNewResponseSchema,
   type ChangeEntry,
   type CoordinatedGoal,
   type CreateChangeEntryInput,
@@ -52,6 +53,8 @@ import {
   type UpdateReleaseInput,
   type UpdateReleaseNotesInput,
   type UpdateReleaseUnitInput,
+  type WhatsNewQuery,
+  type WhatsNewResponse,
 } from '../types.js'
 
 export {
@@ -65,6 +68,7 @@ export {
   releaseUnitSchema,
   releaseUnitStatusSchema,
   rollbackResultSchema,
+  whatsNewResponseSchema,
   type ChangeEntry,
   type CreateChangeEntryInput,
   type CreateReleaseUnitInput,
@@ -86,6 +90,8 @@ export {
   type UpdateDeploymentInput,
   type UpdateReleaseInput,
   type UpdateReleaseUnitInput,
+  type WhatsNewQuery,
+  type WhatsNewResponse,
 }
 
 function project(organizationId: string, projectId: string) {
@@ -283,6 +289,27 @@ export function createReleasesResource(runtime: Runtime) {
           signal: options.signal,
         },
         releaseSchema
+      )
+    },
+    /** Released Releases of a unit with approved public notes and succeeded production deploy, newest first. */
+    whatsNew(
+      organizationId: string,
+      projectId: string,
+      unit: string,
+      query: WhatsNewQuery & RequestOptions = {}
+    ) {
+      const qs =
+        query.limit === undefined
+          ? ''
+          : `?limit=${encodeURIComponent(String(query.limit))}`
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${unitPath(organizationId, projectId, unit)}/whats-new${qs}`,
+          signal: query.signal,
+        },
+        whatsNewResponseSchema
       )
     },
   }

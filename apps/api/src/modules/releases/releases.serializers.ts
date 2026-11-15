@@ -105,6 +105,7 @@ export type ReleaseUnitRow = {
   releasePolicy: string
   deployConfig: unknown
   notesTemplate: string | null
+  publicChangelog?: boolean
   createdAt: bigint
   updatedAt: bigint
 }
@@ -124,11 +125,65 @@ export function serializeReleaseUnit(row: ReleaseUnitRow) {
     releasePolicy: row.releasePolicy,
     deployConfig: row.deployConfig ?? null,
     notesTemplate: row.notesTemplate,
+    publicChangelog: Boolean(row.publicChangelog),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
 }
 export type SerializedReleaseUnit = ReturnType<typeof serializeReleaseUnit>
+
+export type WhatsNewItem = {
+  id: string
+  version: string
+  date: number
+  headline: string
+  body: string
+}
+
+export type PublicChangelogEntry = {
+  version: string
+  date: number
+  headline: string
+  body: string
+}
+
+export type PublicChangelogPayload = {
+  object: 'projects.public_changelog'
+  organizationSlug: string
+  unitKey: string
+  projectName: string
+  items: PublicChangelogEntry[]
+}
+
+/**
+ * Extracts approved public release notes (`notes.public.state === 'approved'`).
+ * Returns null for draft, unapproved, missing, or non-object notes; never
+ * leaks internal notes, Issue keys, BOM, or standards snapshots.
+ */
+export function extractApprovedPublicNotes(
+  notes: unknown
+): { headline: string; body: string } | null {
+  if (!notes || typeof notes !== 'object') return null
+  const pub = (notes as Record<string, unknown>).public
+  if (!pub || typeof pub !== 'object') return null
+  const record = pub as Record<string, unknown>
+  if (record.state !== 'approved') return null
+
+  const rawBody =
+    typeof record.body === 'string'
+      ? record.body
+      : typeof record.markdown === 'string'
+        ? record.markdown
+        : typeof record.text === 'string'
+          ? record.text
+          : ''
+  const rawHeadline =
+    typeof record.headline === 'string' ? record.headline.trim() : ''
+  const headingMatch = rawHeadline ? null : rawBody.match(/^\s*#\s+(.+)$/m)
+  const headline = rawHeadline || headingMatch?.[1]?.trim() || ''
+
+  return { headline, body: rawBody }
+}
 
 export type ChangeEntryRow = {
   id: string

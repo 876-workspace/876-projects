@@ -1,11 +1,26 @@
 import { z } from 'zod'
 
+export const WEBHOOK_EVENT_TYPES = [
+  '*',
+  'work-item.created',
+  'work-item.updated',
+  'work-item.state-changed',
+  'goal.completed',
+  'time-entry.submitted',
+  'budget.threshold-reached',
+  'release.published',
+  'release.breaking_published',
+  'deployment.succeeded',
+  'deployment.failed',
+  'deployment.rolled_back',
+] as const
+
 export const webhookEventTypeSchema = z
   .string()
   .trim()
   .min(1)
   .max(120)
-  .regex(/^[a-z0-9*][a-z0-9.*:-]*$/)
+  .regex(/^[a-z0-9*][a-z0-9._*:-]*$/)
 
 export const webhookUrlSchema = z
   .string()

@@ -18,6 +18,7 @@ import {
   releaseUnitSchema,
   releaseUnitStatusSchema,
   rollbackResultSchema,
+  whatsNewResponseSchema,
 } from '../types.js'
 import {
   createChangeEntriesResource,
@@ -96,6 +97,17 @@ describe('releases resource', () => {
         signal: undefined,
       },
       deletedSchema
+    )
+
+    await resource.whatsNew('org_1', 'prj_1', 'sdk', { limit: 5 })
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: `${base}/release-units/sdk/whats-new?limit=5`,
+        signal: undefined,
+      },
+      whatsNewResponseSchema
     )
   })
 })

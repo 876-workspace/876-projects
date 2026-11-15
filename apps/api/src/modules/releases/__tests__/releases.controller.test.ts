@@ -8,7 +8,16 @@ const { deploymentsMock, serviceMock, sendError } = vi.hoisted(() => ({
 
 vi.mock('../deployments.service.js', () => deploymentsMock)
 vi.mock('../releases.service.js', () => serviceMock)
-vi.mock('../release-units.service.js', () => ({}))
+vi.mock('../release-units.service.js', () => ({
+  create: vi.fn(),
+  update: vi.fn(),
+}))
+vi.mock('../release-changelog.service.js', () => ({
+  whatsNew: vi.fn(),
+  getPublicChangelog: vi.fn(),
+  parseChangelogTarget: vi.fn((raw: string) => ({ unitKey: raw, format: 'json' })),
+  formatPublicChangelogFeed: vi.fn(),
+}))
 vi.mock('../change-entries.service.js', () => ({}))
 vi.mock('../release-impact.js', () => ({}))
 vi.mock('../release-compare.js', () => ({}))
@@ -120,5 +129,30 @@ describe('release controller permissions', () => {
         {} as never
       )
     ).rejects.toThrow()
+  })
+
+  it('requires settings.edit to set publicChangelog on a release unit', async () => {
+    await controller.createUnit(
+      request({}, { tagPrefix: 'sdk', publicChangelog: true }, 'projects.edit'),
+      {} as never
+    )
+    expect(sendError).toHaveBeenCalledWith(
+      expect.anything(),
+      'projects/forbidden'
+    )
+
+    sendError.mockClear()
+    await controller.updateUnit(
+      request(
+        { unitId: 'sdk' },
+        { publicChangelog: true },
+        'projects.edit,releases.manage'
+      ),
+      {} as never
+    )
+    expect(sendError).toHaveBeenCalledWith(
+      expect.anything(),
+      'projects/forbidden'
+    )
   })
 })

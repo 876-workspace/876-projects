@@ -24,6 +24,11 @@ export const WEBHOOK_EVENT_OPTIONS = [
   'goal.completed',
   'time-entry.submitted',
   'budget.threshold-reached',
+  'release.published',
+  'release.breaking_published',
+  'deployment.succeeded',
+  'deployment.failed',
+  'deployment.rolled_back',
 ] as const
 
 export const IMPORT_SOURCE_VALUES = [

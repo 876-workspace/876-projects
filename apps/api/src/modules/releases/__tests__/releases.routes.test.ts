@@ -34,6 +34,8 @@ vi.mock('../releases.controller.js', () =>
       'notesContext',
       'updateNotes',
       'approveNotes',
+      'whatsNew',
+      'publicChangelog',
     ].map((name) => [name, vi.fn()])
   )
 )
@@ -41,6 +43,7 @@ vi.mock('../releases.controller.js', () =>
 const {
   createReleasesRouter,
   createReleaseUnitsRouter,
+  createPublicChangelogRouter,
   createDeploymentsRouter,
   createOrganizationDeploymentsRouter,
   createOrganizationReleasesRouter,
@@ -77,6 +80,7 @@ describe('release routes', () => {
     ['get', '/:unitId', 'projects.view'],
     ['patch', '/:unitId', 'projects.edit'],
     ['get', '/:unitId/status', 'projects.view'],
+    ['get', '/:unitId/whats-new', 'projects.view'],
     ['post', '/:unitId/releases/prepare', 'releases.manage'],
     ['post', '/:unitId/change-entries', 'projects.edit'],
     ['get', '/:unitId/change-entries', 'projects.view'],
@@ -115,7 +119,14 @@ describe('release routes', () => {
     ).toBe('projects.view')
   })
 
-  it('no longer exposes the old shapes', () => {
+  it('exposes the public changelog unauthenticated and without old shapes', () => {
+    expect(
+      permissionOf(
+        createPublicChangelogRouter(),
+        'get',
+        '/:organizationSlug/:unitKey'
+      )
+    ).toBeUndefined()
     expect(permissionOf(releases, 'post', '/')).toBeUndefined()
     expect(permissionOf(releases, 'post', '/prepare')).toBeUndefined()
   })

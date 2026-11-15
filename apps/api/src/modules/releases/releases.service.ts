@@ -1,7 +1,12 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  fromDbUnixSeconds,
+  nowUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
+import { emitReleasePublishedEvents } from './release-events.js'
 import {
   serializeDevelopmentLink,
   type DevelopmentLinkRow,
@@ -487,6 +492,21 @@ export async function update(
     await onReleased(organizationId, row, unit, actor).catch((error: unknown) =>
       log.warn({ error, releaseId: row.id }, 'release.adoption_failed')
     )
+    try {
+      const releaseEntries =
+        (await changeEntries.listForRelease(tenantId, row.id)) ?? []
+      await emitReleasePublishedEvents({
+        organizationId,
+        tenantId,
+        projectId: row.projectId,
+        release: row,
+        unit,
+        hasBreakingChanges: releaseEntries.some((entry) => entry.breaking),
+        time: fromDbUnixSeconds(row.releasedAt ?? now),
+      })
+    } catch (error: unknown) {
+      log.warn({ error, releaseId: row.id }, 'release.webhook_emit_failed')
+    }
   }
   return { data: serializeRelease(row), error: null }
 }

@@ -1,11 +1,17 @@
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
-import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { getLogger } from '../../platform/logger.js'
+import {
+  fromDbUnixSeconds,
+  nowUnixSeconds,
+  toDbUnixSeconds,
+} from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './deployments.repository.js'
 import { moveIssuesOnProduction } from './release-adoption.js'
+import { emitDeploymentStatusEvent } from './release-events.js'
 import {
   activeFreeze,
   freezeErrorParams,
@@ -29,6 +35,8 @@ export type RecordedDeployment = SerializedDeployment & {
   /** Set when a `warn` freeze covers this production deployment. */
   warning?: string
 }
+
+const log = getLogger('deployments')
 
 export async function record(
   organizationId: string,
@@ -190,6 +198,22 @@ export async function update(
         () => []
       )
   }
+  const unit = await units.retrieveUnitById(
+    tenant.id,
+    existing.release.releaseUnitId
+  )
+  await emitDeploymentStatusEvent({
+    organizationId,
+    tenantId: tenant.id,
+    projectId: project.id,
+    deployment: row,
+    release: existing.release,
+    unit,
+    previousStatus: existing.status,
+    time: fromDbUnixSeconds(now),
+  }).catch((error: unknown) =>
+    log.warn({ error, deploymentId: row.id }, 'deployment.webhook_emit_failed')
+  )
   return { data: serializeDeployment(row), error: null }
 }
 
@@ -291,7 +315,7 @@ export async function rollback(
     actor,
     actor.type === 'agent' ? actor.id : null
   )
-  await repository.updateDeployment(
+  const rolledBack = await repository.updateDeployment(
     tenant.id,
     { ...current, replacesDeploymentId: null },
     currentRelease,
@@ -299,6 +323,21 @@ export async function rollback(
     now,
     actor,
     input.reason
+  )
+  await emitDeploymentStatusEvent({
+    organizationId,
+    tenantId: tenant.id,
+    projectId: project.id,
+    deployment: rolledBack,
+    release: currentRelease,
+    unit,
+    previousStatus: current.status,
+    time: fromDbUnixSeconds(now),
+  }).catch((error: unknown) =>
+    log.warn(
+      { error, deploymentId: rolledBack.id },
+      'deployment.webhook_emit_failed'
+    )
   )
 
   let withdrawn = false

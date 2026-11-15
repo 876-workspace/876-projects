@@ -4,6 +4,7 @@ import type { TenantSerialized } from './tenants.schemas.js'
 export type TenantRow = {
   id: string
   organizationId: string
+  organizationSlug?: string | null
   triageProjectId: string | null
   presetKey?: string
   createdAt: bigint | number

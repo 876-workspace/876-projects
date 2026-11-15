@@ -81,6 +81,7 @@ import {
 import {
   createOrganizationDeploymentsRouter,
   createOrganizationReleasesRouter,
+  createPublicChangelogRouter,
   createDeploymentsRouter,
   createReleasesRouter,
   createReleaseUnitsRouter,
@@ -323,6 +324,7 @@ export function buildRoutes(
     '/portal/organizations/:organizationId/projects/:projectId',
     createPortalRouter()
   )
+  router.use('/public/changelog', createPublicChangelogRouter())
   router.use('/internal', createAutomationInternalRouter())
   router.use('/internal', createTeamCycleSchedulerRouter())
   router.use('/internal', createTeamTriageSchedulerRouter())

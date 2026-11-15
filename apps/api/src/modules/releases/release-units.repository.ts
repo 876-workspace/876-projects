@@ -36,6 +36,32 @@ export async function retrieveUnitById(
   })) as ReleaseUnitRow | null
 }
 
+/** Looks up an opt-in public changelog unit by tagPrefix, packageName, id, or software entity key. */
+export async function retrievePublicUnitByKey(
+  tenantId: string,
+  unitKey: string
+): Promise<
+  (ReleaseUnitRow & { project: { id: string; name: string; slug: string } }) | null
+> {
+  return (await prisma.releaseUnit.findFirst({
+    where: {
+      tenantId,
+      publicChangelog: true,
+      OR: [
+        { tagPrefix: unitKey },
+        { packageName: unitKey },
+        { id: unitKey },
+        { softwareEntity: { key: unitKey } },
+      ],
+    },
+    include: {
+      project: { select: { id: true, name: true, slug: true } },
+    },
+  })) as
+    | (ReleaseUnitRow & { project: { id: string; name: string; slug: string } })
+    | null
+}
+
 export async function listUnits(
   tenantId: string,
   projectId: string
@@ -116,6 +142,7 @@ export async function createUnit(
           | Prisma.InputJsonValue
           | undefined,
         notesTemplate: input.notesTemplate ?? null,
+        publicChangelog: input.publicChangelog ?? false,
         createdAt: now,
         updatedAt: now,
       },

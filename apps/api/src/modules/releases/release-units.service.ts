@@ -83,8 +83,11 @@ export async function create(
   organizationId: string,
   projectId: string,
   input: CreateReleaseUnitInput,
-  actor: ProjectActor
+  actor: ProjectActor,
+  canConfigurePublicChangelog = true
 ): Promise<ServiceResult<SerializedReleaseUnit>> {
+  if (input.publicChangelog === true && !canConfigurePublicChangelog)
+    return { data: null, error: getError('projects/forbidden') }
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const tenantId = scope.data.tenant.id
@@ -121,8 +124,11 @@ export async function update(
   projectId: string,
   unitRef: string,
   input: UpdateReleaseUnitInput,
-  actor: ProjectActor
+  actor: ProjectActor,
+  canConfigurePublicChangelog = true
 ): Promise<ServiceResult<SerializedReleaseUnit>> {
+  if (input.publicChangelog !== undefined && !canConfigurePublicChangelog)
+    return { data: null, error: getError('projects/forbidden') }
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const tenantId = scope.data.tenant.id

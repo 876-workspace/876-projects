@@ -29,6 +29,18 @@ export async function resolveTenant(
   return repository.retrieveByOrganization(organizationId)
 }
 
+export async function resolveTenantBySlug(
+  organizationSlug: string
+): Promise<TenantRow | null> {
+  return repository.retrieveBySlug(organizationSlug)
+}
+
+export async function resolveOrganizationSlug(
+  organizationId: string
+): Promise<string | null> {
+  return repository.retrieveSlugByOrganization(organizationId)
+}
+
 /**
  * Reverse lookup for server-driven flows (such as signed webhook
  * processing) that hold a tenant row but need the owning organization.

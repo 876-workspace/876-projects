@@ -11,6 +11,38 @@ export async function retrieveByOrganization(
   })
 }
 
+export async function retrieveBySlug(
+  organizationSlug: string
+): Promise<TenantRow | null> {
+  const direct = await prisma.tenant.findUnique({
+    where: { organizationSlug },
+  })
+  if (direct) return direct
+  const localOrg = await prisma.localOrganization.findUnique({
+    where: { slug: organizationSlug },
+    select: { id: true },
+  })
+  if (!localOrg) return null
+  return prisma.tenant.findUnique({
+    where: { organizationId: localOrg.id },
+  })
+}
+
+export async function retrieveSlugByOrganization(
+  organizationId: string
+): Promise<string | null> {
+  const tenant = await prisma.tenant.findUnique({
+    where: { organizationId },
+    select: { organizationSlug: true },
+  })
+  if (tenant?.organizationSlug) return tenant.organizationSlug
+  const localOrg = await prisma.localOrganization.findUnique({
+    where: { id: organizationId },
+    select: { slug: true },
+  })
+  return localOrg?.slug ?? null
+}
+
 export async function retrieveById(id: string): Promise<TenantRow | null> {
   return prisma.tenant.findUnique({
     where: { id },

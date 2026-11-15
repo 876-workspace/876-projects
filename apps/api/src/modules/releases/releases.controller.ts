@@ -8,6 +8,12 @@ import { getSessionUserId } from '../../http/session-auth.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import * as changeEntries from './change-entries.service.js'
 import * as deployments from './deployments.service.js'
+import {
+  formatPublicChangelogFeed,
+  getPublicChangelog,
+  parseChangelogTarget,
+  whatsNew as getWhatsNew,
+} from './release-changelog.service.js'
 import { compare } from './release-compare.js'
 import { createCoordinatedGoal, impact } from './release-impact.js'
 import {
@@ -31,6 +37,7 @@ import {
   listReleasesQuerySchema,
   prepareReleaseBodySchema,
   projectReleasesParamsSchema,
+  publicChangelogParamsSchema,
   recordDeploymentBodySchema,
   releaseNotesContextQuerySchema,
   rollbackBodySchema,
@@ -41,6 +48,7 @@ import {
   updateReleaseBodySchema,
   updateReleaseNotesBodySchema,
   updateReleaseUnitBodySchema,
+  whatsNewQuerySchema,
 } from './releases.schemas.js'
 import * as service from './releases.service.js'
 
@@ -153,13 +161,17 @@ export async function listUnits(req: Request, res: Response) {
 export async function createUnit(req: Request, res: Response) {
   const params = projectReleasesParamsSchema.parse(req.params)
   const body = createReleaseUnitBodySchema.parse(req.body)
+  const canConfigurePublic = holds(req, 'settings.edit')
+  if (body.publicChangelog === true && !canConfigurePublic)
+    return sendProjectsError(res, 'projects/forbidden')
   return sendProjectsResult(
     res,
     await unitService.create(
       params.organizationId,
       params.projectId,
       body,
-      actorOf(req, res)
+      actorOf(req, res),
+      canConfigurePublic
     ),
     201
   )
@@ -180,6 +192,9 @@ export async function retrieveUnit(req: Request, res: Response) {
 export async function updateUnit(req: Request, res: Response) {
   const params = unitParamsSchema.parse(req.params)
   const body = updateReleaseUnitBodySchema.parse(req.body)
+  const canConfigurePublic = holds(req, 'settings.edit')
+  if (body.publicChangelog !== undefined && !canConfigurePublic)
+    return sendProjectsError(res, 'projects/forbidden')
   return sendProjectsResult(
     res,
     await unitService.update(
@@ -187,9 +202,42 @@ export async function updateUnit(req: Request, res: Response) {
       params.projectId,
       params.unitId,
       body,
-      actorOf(req, res)
+      actorOf(req, res),
+      canConfigurePublic
     )
   )
+}
+
+export async function whatsNew(req: Request, res: Response) {
+  const params = unitParamsSchema.parse(req.params)
+  const query = whatsNewQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await getWhatsNew(
+      params.organizationId,
+      params.projectId,
+      params.unitId,
+      query
+    )
+  )
+}
+
+export async function publicChangelog(req: Request, res: Response) {
+  const params = publicChangelogParamsSchema.parse(req.params)
+  const query = whatsNewQuerySchema.parse(req.query)
+  const { unitKey, format } = parseChangelogTarget(params.unitKey)
+  const result = await getPublicChangelog(params.organizationSlug, unitKey, {
+    limit: query.limit,
+  })
+  if (result.error) return sendProjectsResult(res, result)
+  if (format === 'json') return sendProjectsResult(res, result)
+
+  const origin = `${req.protocol}://${req.get('host') ?? 'localhost'}`
+  const rendered = formatPublicChangelogFeed(result.data, format, origin)
+  return res
+    .status(200)
+    .setHeader('Content-Type', rendered.contentType)
+    .send(rendered.body)
 }
 
 export async function prepare(req: Request, res: Response) {

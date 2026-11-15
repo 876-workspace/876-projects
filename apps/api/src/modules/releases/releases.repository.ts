@@ -317,3 +317,54 @@ export async function listOpenRegressionsForUnit(
     },
   })
 }
+
+export type WhatsNewReleaseRow = {
+  id: string
+  name: string
+  version: string
+  releaseDate: bigint | null
+  releasedAt: bigint | null
+  createdAt: bigint
+  notes: unknown
+  deployments: Array<{ startedAt: bigint }>
+}
+
+/**
+ * Released Releases of one unit that have at least one succeeded production
+ * Deployment, newest first. Only selects fields safe for public changelogs.
+ */
+export async function listWhatsNewReleases(
+  tenantId: string,
+  releaseUnitId: string
+): Promise<WhatsNewReleaseRow[]> {
+  return prisma.release.findMany({
+    where: {
+      tenantId,
+      releaseUnitId,
+      status: 'released',
+      deployments: {
+        some: {
+          environment: 'production',
+          status: 'succeeded',
+        },
+      },
+    },
+    orderBy: [{ releasedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    take: 200,
+    select: {
+      id: true,
+      name: true,
+      version: true,
+      releaseDate: true,
+      releasedAt: true,
+      createdAt: true,
+      notes: true,
+      deployments: {
+        where: { environment: 'production', status: 'succeeded' },
+        orderBy: { startedAt: 'desc' },
+        take: 1,
+        select: { startedAt: true },
+      },
+    },
+  })
+}

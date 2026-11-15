@@ -12,6 +12,7 @@ model Tenant {
   aiModelAliases      AiModelAlias[]
   id                  String               @id
   organizationId      String               @unique @map("organization_id")
+  organizationSlug    String?              @unique @map("organization_slug")
   issuePrefix         String               @default("ISS") @map("issue_prefix")
   issueSequences      IssueSequence[]
   activityEvents      ActivityEvent[]

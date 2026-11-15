@@ -27,7 +27,7 @@ export const webhookEventTypeSchema = z
   .trim()
   .min(1)
   .max(120)
-  .regex(/^[a-z0-9*][a-z0-9.*:-]*$/)
+  .regex(/^[a-z0-9*][a-z0-9._*:-]*$/)
 
 export const webhookUrlSchema = z
   .string()

@@ -511,6 +511,7 @@ export const releaseUnitSchema = z.object({
   releasePolicy: z.enum(['manual', 'train']),
   deployConfig: z.record(z.string(), z.unknown()).nullable(),
   notesTemplate: z.string().nullable(),
+  publicChangelog: z.boolean().default(false),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -903,6 +904,41 @@ export const releaseUnitListSchema = z.object({
   items: z.array(releaseUnitSchema),
 })
 export type ReleaseUnitList = z.infer<typeof releaseUnitListSchema>
+
+export const whatsNewItemSchema = z.object({
+  id: z.string(),
+  version: z.string(),
+  date: z.number(),
+  headline: z.string(),
+  body: z.string(),
+})
+export type WhatsNewItem = z.infer<typeof whatsNewItemSchema>
+
+export const whatsNewResponseSchema = z.object({
+  unitId: z.string(),
+  unitKey: z.string(),
+  projectName: z.string(),
+  items: z.array(whatsNewItemSchema),
+  hasMore: z.boolean(),
+})
+export type WhatsNewResponse = z.infer<typeof whatsNewResponseSchema>
+
+export const publicChangelogEntrySchema = z.object({
+  version: z.string(),
+  date: z.number(),
+  headline: z.string(),
+  body: z.string(),
+})
+export type PublicChangelogEntry = z.infer<typeof publicChangelogEntrySchema>
+
+export const publicChangelogSchema = z.object({
+  object: z.literal('projects.public_changelog'),
+  organizationSlug: z.string(),
+  unitKey: z.string(),
+  projectName: z.string(),
+  items: z.array(publicChangelogEntrySchema),
+})
+export type PublicChangelog = z.infer<typeof publicChangelogSchema>
 
 export const releaseUnitStatusSchema = z.object({
   unit: releaseUnitSchema,
@@ -2500,6 +2536,11 @@ export interface CreateReleaseUnitInput {
   releasePolicy?: 'manual' | 'train'
   deployConfig?: Record<string, unknown> | null
   notesTemplate?: string | null
+  publicChangelog?: boolean
+}
+
+export interface WhatsNewQuery {
+  limit?: number
 }
 
 export type UpdateReleaseUnitInput = Partial<

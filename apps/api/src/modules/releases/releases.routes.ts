@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { rateLimit } from 'express-rate-limit'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './releases.controller.js'
 
@@ -53,6 +54,7 @@ export function createReleaseUnitsRouter(): Router {
   router.get('/:unitId', read, controller.retrieveUnit)
   router.patch('/:unitId', edit, controller.updateUnit)
   router.get('/:unitId/status', read, controller.unitStatus)
+  router.get('/:unitId/whats-new', read, controller.whatsNew)
   router.post('/:unitId/releases/prepare', manage, controller.prepare)
   router.post('/:unitId/change-entries', edit, controller.createChangeEntry)
   router.get('/:unitId/change-entries', read, controller.listChangeEntries)
@@ -80,5 +82,25 @@ export function createOrganizationDeploymentsRouter(): Router {
 export function createOrganizationReleasesRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get('/shipped', read, controller.shipped)
+  return router
+}
+
+/** Opt-in, rate-limited public changelog (JSON, RSS, Atom, and JSON Feed). */
+export function createPublicChangelogRouter(): Router {
+  const router = Router({ mergeParams: true })
+  const publicLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 120,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: {
+      data: null,
+      error: {
+        code: 'projects/rate-limited',
+        message: 'Too many requests. Please slow down and try again.',
+      },
+    },
+  })
+  router.get('/:organizationSlug/:unitKey', publicLimit, controller.publicChangelog)
   return router
 }
