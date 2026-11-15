@@ -290,6 +290,14 @@ describe('startDelegation with a t3 profile', () => {
           list: async () => ({ data: { data: [] }, error: null }),
         },
         executions: {
+          policyEligibility: async (_o: string, executionId: string, body: { candidates: { key: string }[] }) => ({
+            data: {
+              object: 'projects.execution-policy-eligibility',
+              executionId,
+              results: body.candidates.map(({ key }) => ({ key, eligible: true, violations: [], reviewers: [] })),
+            },
+            error: null,
+          }),
           retrieve: async () => ({
             data: {
               id: 'exec_4',

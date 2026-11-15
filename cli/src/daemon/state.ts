@@ -35,6 +35,8 @@ export type Entry = {
   nativeRef: string | null
   t3Thread?: boolean
   threadRef?: string | null
+  /** Ordered launch profiles and account labels retained across startup retries. */
+  startupAttempts?: string[]
   cwd: string
   registeredAt: number
   spawnedAt: number | null

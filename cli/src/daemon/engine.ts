@@ -559,6 +559,10 @@ export class Engine {
       briefId: params.briefId ?? null,
       nativeRef: null,
       cwd: params.cwd,
+      startupAttempts: [
+        ...(existing?.startupAttempts ?? []),
+        `${params.profile ?? params.harness ?? 'unknown'} (${params.usageAccount ?? params.account ?? 'unknown'})`,
+      ],
       registeredAt: this.now(),
       spawnedAt: null,
       baseline: null,
@@ -1174,6 +1178,11 @@ export class Engine {
         windowInferred: startupEvidence.windowInferred,
       }
     }
+    if (entry.launch?.tap && classification.endClass === 'crash') {
+      classification.endDetail = exit.signal
+        ? `Ended by ${exit.signal}.`
+        : exit.code === null ? 'The worker process failed to start.' : `Exited with code ${exit.code}.`
+    }
     if (entry.managed && !workerReport && exit.cause === 'exit' &&
       exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
       (classification.endReason === 'usage-limit' || classification.endReason === 'auth') &&
@@ -1221,7 +1230,9 @@ export class Engine {
               changes,
               scope,
               sharedTree: entry.sharedTree,
-              outputTail,
+              outputTail: entry.launch?.tap
+                ? 'Harness output stays on the machine; live capture sends metadata only.'
+                : outputTail,
             }),
           }
         )
@@ -1246,7 +1257,8 @@ export class Engine {
               bucket: classification.quota?.bucket ?? createBucketMap().bucketOf(entry.launch?.harness ?? '', entry.launch?.model),
               run: entry.launch?.runId ?? executionId, machine: this.options.machineLabel ?? this.options.machineId, cwd: entry.cwd,
               changedFiles: changes?.paths.length ?? 0, reportWritten: !!workerReport || !!reportReady,
-              outputTail: outputTail ?? '',
+              outputTail: entry.launch?.tap ? '' : outputTail ?? '',
+              attempts: entry.startupAttempts,
             }),
             ...(classification.quota
               ? {

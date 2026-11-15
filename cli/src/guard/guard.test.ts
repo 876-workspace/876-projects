@@ -826,6 +826,8 @@ describe('entry.sh + bundled guard.js end-to-end execution', () => {
         PATH: `${guardDir}:${realDir}:${process.env.PATH ?? ''}`,
         PROJECTS_DAEMON_DIR: daemonDir,
         PROJECTS_DAEMON: undefined,
+        EIGHT76_HEAVY_ACTIVE: undefined,
+        EIGHT76_GUARD: undefined,
         EIGHT76_GUARD_WAIT: '200ms',
         EIGHT76_GUARD_RUNNER: bundledGuardJs,
         EIGHT76_GUARD_NODE: process.execPath,

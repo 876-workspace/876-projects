@@ -322,6 +322,12 @@ describe('incident replay', () => {
         projects: {
           delivery: {
             executions: {
+              policyEligibility: async (_o: string, executionId: string, body: { candidates: { key: string }[] }) =>
+                ok({
+                  object: 'projects.execution-policy-eligibility',
+                  executionId,
+                  results: body.candidates.map(({ key }) => ({ key, eligible: true, violations: [], reviewers: [] })),
+                }),
               retrieve: async (_o: string, id: string) =>
                 store.has(id)
                   ? ok({
