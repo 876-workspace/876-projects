@@ -200,11 +200,97 @@ describe('machine monitor heartbeat integration', () => {
       'machine',
       () => api,
       undefined,
-      heavyProvider
+      { heavy: heavyProvider }
     )
     await monitor.tick(['exec_1'], 1, true)
     expect(sampleSpy).toHaveBeenCalledWith(['exec_1'], 1, heavyState)
     await monitor.tick([], 0, true)
     expect(sampleSpy).toHaveBeenLastCalledWith([], 0, null)
+  })
+
+  it('probes T3 metadata on enrollment and heartbeat changes, warns once on untested versions, and forwards accepted T3 executions', async () => {
+    const dir = await home()
+    const enrollMachine = vi.fn(async (_input, credential) => ({
+      machineId: 'machine',
+      credential,
+    }))
+    const accepted = [
+      {
+        executionId: 'agex_done',
+        organizationId: 'org_1',
+        threadRef: 'thread_9',
+        runRef: 'run_9',
+        environmentUrl: 'http://127.0.0.1:3773',
+      },
+    ]
+    const machineHeartbeat = vi
+      .fn()
+      .mockResolvedValueOnce({
+        draining: false,
+        repositories: [],
+        acceptedT3Executions: accepted,
+      })
+      .mockResolvedValueOnce({ draining: false, repositories: [] })
+      .mockResolvedValueOnce({ draining: false, repositories: [] })
+    const log = vi.fn()
+    const onAccepted = vi.fn(async () => {
+      throw new Error('t3 offline')
+    })
+    let currentProbe = {
+      t3EnvironmentId: 'env_1',
+      t3Version: '0.2.0',
+      t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
+    }
+    const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+      log,
+      probeT3: async () => currentProbe,
+      onAcceptedT3Executions: onAccepted,
+    })
+
+    await monitor.tick()
+    expect(enrollMachine).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facts: expect.objectContaining({
+          t3EnvironmentId: 'env_1',
+          t3Version: '0.2.0',
+          t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
+        }),
+      }),
+      expect.any(String)
+    )
+    expect(machineHeartbeat).toHaveBeenNthCalledWith(
+      1,
+      'machine',
+      expect.any(String),
+      expect.objectContaining({
+        t3EnvironmentId: 'env_1',
+        t3Version: '0.2.0',
+        t3LinkedEnvironments: [{ id: 'env_1', status: 'online' }],
+      })
+    )
+    expect(onAccepted).toHaveBeenCalledWith(accepted)
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('0.2.0'))
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('t3 offline'))
+
+    // Unchanged T3 metadata stays omitted on subsequent heartbeats; same version does not warn twice.
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty('t3Version')
+    expect(log).toHaveBeenCalledTimes(2)
+
+    // Updated T3 metadata is published on heartbeat change.
+    currentProbe = {
+      t3EnvironmentId: 'env_1',
+      t3Version: '0.2.0',
+      t3LinkedEnvironments: [
+        { id: 'env_1', status: 'online' },
+        { id: 'env_2', url: 'https://peer.example', status: 'connected' },
+      ],
+    }
+    await monitor.tick([], 0, true)
+    expect(machineHeartbeat.mock.calls[2]![2]).toMatchObject({
+      t3EnvironmentId: 'env_1',
+      t3LinkedEnvironments: currentProbe.t3LinkedEnvironments,
+    })
   })
 })

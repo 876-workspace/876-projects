@@ -47,6 +47,8 @@ export type WatchRegisterParams = {
   nativeRef: string
   cwd: string
   briefId?: string
+  t3Thread?: boolean
+  threadRef?: string
 }
 export type LaunchTapParams = {
   harness: string

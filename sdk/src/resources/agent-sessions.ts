@@ -130,6 +130,10 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
         provider: z.string(),
         authority: z.string(),
         accessMode: z.string().nullable(),
+        threadRef: z.string().nullable().optional(),
+        runRef: z.string().nullable().optional(),
+        machineId: z.string().nullable().optional(),
+        pid: z.number().int().nullable().optional(),
         metadata: z.record(z.string(), z.unknown()).nullable().optional(),
       })
       .nullable()

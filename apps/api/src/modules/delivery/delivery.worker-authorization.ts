@@ -399,6 +399,10 @@ async function authorizeGrantedWorkerRequest(
       'heartbeat',
       'pid',
       'machineId',
+      'threadRef',
+      'runRef',
+      'harness',
+      'provider',
     ])
     if (Object.keys(input.body).some((key) => !allowedSelfKeys.has(key)))
       return false
@@ -411,7 +415,10 @@ async function authorizeGrantedWorkerRequest(
     if (input.body.heartbeat !== undefined && input.body.heartbeat !== true)
       return false
     return (
-      input.body.runtimeStatus !== undefined || input.body.heartbeat === true
+      input.body.runtimeStatus !== undefined ||
+      input.body.heartbeat === true ||
+      input.body.threadRef !== undefined ||
+      input.body.runRef !== undefined
     )
   }
   if (

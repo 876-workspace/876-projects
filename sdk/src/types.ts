@@ -5108,6 +5108,11 @@ export type DelegationRuntimeUpdateInput = {
   /** The model the launch resolved to. */
   model?: string | null
   machineId?: string | null
+  provider?: string
+  authority?: import('./types/agent-sessions.js').RuntimeAuthority
+  harness?: string
+  threadRef?: string | null
+  runRef?: string | null
   heartbeat?: true
   metadata?: Record<string, unknown> | null
   scopeViolations?: string[]

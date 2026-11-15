@@ -33,6 +33,8 @@ export type Entry = {
   parentExecutionId: string | null
   briefId: string | null
   nativeRef: string | null
+  t3Thread?: boolean
+  threadRef?: string | null
   cwd: string
   registeredAt: number
   spawnedAt: number | null

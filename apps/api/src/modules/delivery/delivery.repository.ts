@@ -1857,6 +1857,11 @@ export async function updateProcessRuntime(params: {
   account?: string | null
   model?: string | null
   machineId?: string | null
+  provider?: string
+  authority?: 'projects' | 'external' | 'observed'
+  harness?: string
+  threadRef?: string | null
+  runRef?: string | null
   heartbeat?: true
   metadata?: Prisma.InputJsonObject | null
   signal?: string | null
@@ -1887,6 +1892,30 @@ export async function updateProcessRuntime(params: {
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
       if (TERMINAL_PROCESS_STATUSES.has(currentStatus)) {
+        if (
+          currentStatus === 'exited' &&
+          params.runtimeStatus === undefined &&
+          !params.heartbeat &&
+          typeof params.metadata?.t3Stopped === 'boolean' &&
+          binding
+        ) {
+          const existingMeta =
+            binding.metadata &&
+            typeof binding.metadata === 'object' &&
+            !Array.isArray(binding.metadata)
+              ? (binding.metadata as Record<string, Prisma.InputJsonValue>)
+              : {}
+          await tx.executionRuntimeBinding.update({
+            where: { executionId: execution.id },
+            data: {
+              metadata: {
+                ...existingMeta,
+                t3Stopped: params.metadata.t3Stopped,
+              },
+            },
+          })
+          return { kind: 'updated' as const, runtimeStatus: currentStatus }
+        }
         if (params.runtimeStatus === currentStatus && !params.heartbeat)
           return { kind: 'updated' as const, runtimeStatus: currentStatus }
         return { kind: 'terminal' as const, currentStatus }
@@ -1946,6 +1975,12 @@ export async function updateProcessRuntime(params: {
         ...(params.machineId !== undefined
           ? { machineId: params.machineId }
           : {}),
+        ...(params.provider !== undefined ? { provider: params.provider } : {}),
+        ...(params.harness !== undefined ? { harness: params.harness } : {}),
+        ...(params.threadRef !== undefined
+          ? { threadRef: params.threadRef }
+          : {}),
+        ...(params.runRef !== undefined ? { runRef: params.runRef } : {}),
         ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
         ...(params.terminationReason !== undefined
           ? { terminationReason: params.terminationReason }
@@ -1955,15 +1990,21 @@ export async function updateProcessRuntime(params: {
       if (binding) {
         await tx.executionRuntimeBinding.update({
           where: { executionId: execution.id },
-          data,
+          data: {
+            ...data,
+            ...(params.authority !== undefined &&
+            binding.authority !== 'projects'
+              ? { authority: params.authority }
+              : {}),
+          },
         })
       } else {
         await tx.executionRuntimeBinding.create({
           data: {
             executionId: execution.id,
-            provider: 'local',
+            provider: params.provider ?? 'local',
             tenantId: params.tenantId,
-            authority: 'observed',
+            authority: params.authority ?? 'observed',
             ...data,
             metadata: mergedMeta ?? Prisma.DbNull,
           },

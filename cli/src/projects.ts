@@ -37,6 +37,7 @@ export type LaunchProjectsClient = {
     externalSessionId: string
     harnessKey: string
     harnessVersion?: string | null
+    machineId?: string | null
   }): Promise<LaunchResult<{ id: string }>>
   mintObserverCredential(
     observerId: string,

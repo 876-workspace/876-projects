@@ -146,12 +146,31 @@ export async function bindAdmittedObserver(
   admission: AuthorizedWork | null
 ) {
   if (!admission) return null
-  const binding = await resolveIngestBinding(
-    tenantId,
-    observerId,
-    input.projectId ?? null,
-    input.externalSessionId
-  )
+  const identity =
+    input.machineId !== undefined || input.harnessVersion !== undefined
+      ? {
+          ...(input.machineId !== undefined
+            ? { machineId: input.machineId }
+            : {}),
+          ...(input.harnessVersion !== undefined
+            ? { harnessVersion: input.harnessVersion }
+            : {}),
+        }
+      : undefined
+  const binding = identity
+    ? await resolveIngestBinding(
+        tenantId,
+        observerId,
+        input.projectId ?? null,
+        input.externalSessionId,
+        identity
+      )
+    : await resolveIngestBinding(
+        tenantId,
+        observerId,
+        input.projectId ?? null,
+        input.externalSessionId
+      )
   if (!binding) return getError('projects/runtime-binding-invalid')
   if (input.executionId) {
     const claim = await claimBindingForExecution(
@@ -160,6 +179,12 @@ export async function bindAdmittedObserver(
       {
         executionId: input.executionId,
         harnessSessionId: input.harnessSessionId,
+        ...(input.machineId !== undefined
+          ? { machineId: input.machineId }
+          : {}),
+        ...(input.harnessVersion !== undefined
+          ? { harnessVersion: input.harnessVersion }
+          : {}),
       }
     )
     if (claim.error) return claim.error

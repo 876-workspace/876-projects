@@ -36,6 +36,9 @@ export interface HookSessionApi {
     nativeRef?: string
     briefId?: string
     identity?: HookIdentity
+    threadRef?: string
+    runRef?: string
+    machineId?: string
   }): Promise<{ id: string }>
   update(
     id: string,

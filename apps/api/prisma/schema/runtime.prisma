@@ -12,13 +12,16 @@ model Machine {
   snapshot          Json?
   sampledAt         BigInt? @map("sampled_at")
   lastHeartbeatAt   BigInt? @map("last_heartbeat_at")
-  inventories       Json?
-  observedProcesses Json?   @map("observed_processes")
-  stopCandidates    Json?   @map("stop_candidates")
-  cleanupReport     Json?   @map("cleanup_report")
-  draining          Boolean @default(false)
-  createdAt         BigInt  @map("created_at")
-  updatedAt         BigInt  @map("updated_at")
+  inventories          Json?
+  observedProcesses    Json?   @map("observed_processes")
+  stopCandidates       Json?   @map("stop_candidates")
+  cleanupReport        Json?   @map("cleanup_report")
+  t3EnvironmentId      String? @map("t3_environment_id")
+  t3Version            String? @map("t3_version")
+  t3LinkedEnvironments Json?   @map("t3_linked_environments")
+  draining             Boolean @default(false)
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
 
   tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments     MachineEnrollment[]

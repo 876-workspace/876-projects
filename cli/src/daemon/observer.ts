@@ -5,10 +5,12 @@ import { promisify } from 'node:util'
 
 import type { ObservedProcess } from '@876/projects'
 import { OBSERVED_HARNESSES, PROTECTED_PROCESS_RULES } from '@876/projects'
+import { hasT3Ancestor, isT3ServeProcess } from '@876/projects/agent-lineage'
 
 type ProtectedRule = (typeof PROTECTED_PROCESS_RULES)[number]
 
 export type { ObservedProcess }
+export { hasT3Ancestor, isT3ServeProcess }
 
 const exec = promisify(execFile)
 const PAGE_BYTES = 4096
@@ -20,6 +22,8 @@ const ENV_KEYS = [
   'HOME',
   'PROJECTS_EXECUTION_ID',
   'PROJECTS_LIVE_CAPTURE',
+  'T3_THREAD_ID',
+  'T3CODE_THREAD_ID',
 ] as const
 type EnvKey = (typeof ENV_KEYS)[number]
 
@@ -50,6 +54,23 @@ export type ProcessTable = Map<number, RawProcess>
 
 const INTERPRETERS = new Set(['node', 'bun', 'deno', 'python', 'python3'])
 const HARNESS_NAMES: ReadonlySet<string> = new Set(OBSERVED_HARNESSES)
+const HARNESS_ALIASES: Record<string, string> = {
+  claude2: 'claude',
+  agy2: 'agy',
+  agy3: 'agy',
+  antigravity: 'agy',
+  'agy-acp': 'agy',
+  'agy2-acp': 'agy',
+  'agy3-acp': 'agy',
+  'agy_acp_server.par': 'agy',
+  agy_acp_server: 'agy',
+  'agy_acp_server.': 'agy',
+}
+
+function resolveHarnessToken(token: string): string | null {
+  if (HARNESS_NAMES.has(token)) return token
+  return HARNESS_ALIASES[token] ?? null
+}
 
 /** The harness an executable is, by its own name or the script an interpreter runs. */
 export function harnessOf(
@@ -57,13 +78,16 @@ export function harnessOf(
   args: readonly string[]
 ): string | null {
   const own = basename(args[0] ?? name)
-  const direct = [name, own].find((candidate) => HARNESS_NAMES.has(candidate))
+  const direct = resolveHarnessToken(name) ?? resolveHarnessToken(own)
   if (direct) return direct
   if (!INTERPRETERS.has(name) && !INTERPRETERS.has(own)) return null
   const script = basename(
     args.find((arg, index) => index > 0 && !arg.startsWith('-')) ?? ''
-  ).replace(/\.(?:m?js|cjs|py)$/, '')
-  return HARNESS_NAMES.has(script) ? script : null
+  )
+  return (
+    resolveHarnessToken(script) ??
+    resolveHarnessToken(script.replace(/\.(?:m?js|cjs|py)$/, ''))
+  )
 }
 
 const PROTECTED_NAMES: ReadonlyArray<readonly [RegExp, ProtectedRule]> = [
@@ -154,7 +178,11 @@ const safeEnv = (text: string): RawProcess['env'] => {
   return found
 }
 
-const NEEDS_DETAIL = new Set([...INTERPRETERS, ...HARNESS_NAMES])
+const NEEDS_DETAIL = new Set([
+  ...INTERPRETERS,
+  ...HARNESS_NAMES,
+  ...Object.keys(HARNESS_ALIASES),
+])
 
 /** Reads the process table from `/proc`; env, cmdline and cwd only for harness candidates. */
 export async function readProcfs(root = '/proc'): Promise<ProcessTable> {
@@ -255,6 +283,8 @@ export async function readPs(
 export type LinkSource = {
   /** Executions that hooks or the daemon registered, by pid and start time. */
   executionOf(pid: number, startTime: string): string | null
+  /** T3 thread id known for a bound process, if any. */
+  threadOf?(pid: number, startTime: string): string | null
 }
 
 export type ObserveOptions = {
@@ -311,6 +341,13 @@ export function observe(
     }
     const linux = (options.platform ?? process.platform) === 'linux'
     const reason = protectedReason(raw, parents)
+    const rawThreadRef =
+      raw.env.T3_THREAD_ID ||
+      raw.env.T3CODE_THREAD_ID ||
+      options.links?.threadOf?.(raw.pid, raw.startTime) ||
+      null
+    const threadRef = rawThreadRef ? rawThreadRef.slice(0, 200) : null
+    const t3Thread = Boolean(threadRef) || parents.some(isT3ServeProcess)
     processes.push({
       pid: raw.pid,
       startTime: raw.startTime,
@@ -334,6 +371,8 @@ export function observe(
         null,
       protected: reason !== null,
       protectedReason: reason,
+      ...(t3Thread ? { t3Thread: true } : {}),
+      ...(threadRef ? { threadRef } : {}),
     })
   }
   return { processes, cpu }
@@ -352,6 +391,8 @@ export function observedSignature(processes: readonly ObservedProcess[]) {
       process.account,
       process.executionId,
       process.protected,
+      Boolean(process.t3Thread),
+      process.threadRef ?? null,
       process.cpuPercent === null ? null : Math.round(process.cpuPercent / 25),
       process.rssBytes === null
         ? null

@@ -40,6 +40,21 @@ export async function enrollMachine(input: {
       role: enrollment.role ?? 'agents',
       osFingerprint: enrollment.facts.osFingerprint,
       facts: enrollment.facts,
+      ...(enrollment.facts.t3EnvironmentId !== undefined
+        ? { t3EnvironmentId: enrollment.facts.t3EnvironmentId }
+        : {}),
+      ...(enrollment.facts.t3Version !== undefined
+        ? { t3Version: enrollment.facts.t3Version }
+        : {}),
+      ...(enrollment.facts.t3LinkedEnvironments !== undefined
+        ? {
+            t3LinkedEnvironments:
+              enrollment.facts.t3LinkedEnvironments === null
+                ? Prisma.DbNull
+                : (enrollment.facts
+                    .t3LinkedEnvironments as Prisma.InputJsonValue),
+          }
+        : {}),
       updatedAt: now,
     }
     await tx.machine.upsert({
@@ -129,6 +144,17 @@ export async function recordMachineHeartbeat(
       (!machine.inventories ||
         body.inventories.refreshedAt >=
           (machine.inventories as { refreshedAt: number }).refreshedAt)
+    const nextT3EnvironmentId =
+      body.t3EnvironmentId !== undefined
+        ? body.t3EnvironmentId
+        : body.facts?.t3EnvironmentId
+    const nextT3Version =
+      body.t3Version !== undefined ? body.t3Version : body.facts?.t3Version
+    const nextT3LinkedEnvironments =
+      body.t3LinkedEnvironments !== undefined
+        ? body.t3LinkedEnvironments
+        : body.facts?.t3LinkedEnvironments
+
     return tx.machine.update({
       where,
       data: {
@@ -145,6 +171,18 @@ export async function recordMachineHeartbeat(
           ? { sampledAt: BigInt(sampledAt) }
           : {}),
         ...(body.facts ? { facts: body.facts } : {}),
+        ...(nextT3EnvironmentId !== undefined
+          ? { t3EnvironmentId: nextT3EnvironmentId }
+          : {}),
+        ...(nextT3Version !== undefined ? { t3Version: nextT3Version } : {}),
+        ...(nextT3LinkedEnvironments !== undefined
+          ? {
+              t3LinkedEnvironments:
+                nextT3LinkedEnvironments === null
+                  ? Prisma.DbNull
+                  : (nextT3LinkedEnvironments as Prisma.InputJsonValue),
+            }
+          : {}),
         ...(body.processes
           ? { observedProcesses: body.processes as Prisma.InputJsonValue }
           : {}),
@@ -193,15 +231,41 @@ export function listActiveBindings(tenantId: string) {
     select: {
       executionId: true,
       machineId: true,
+      provider: true,
       authority: true,
       harness: true,
       model: true,
       account: true,
       pid: true,
+      threadRef: true,
+      runRef: true,
       runtimeStatus: true,
       execution: {
         select: { runId: true, startedAt: true, createdAt: true },
       },
+    },
+  })
+}
+
+/** T3-backed bindings on a machine whose Execution was accepted and whose warm thread is not yet stopped. */
+export function listAcceptedT3Bindings(tenantId: string, machineId: string) {
+  return prisma.executionRuntimeBinding.findMany({
+    where: {
+      tenantId,
+      machineId,
+      threadRef: { not: null },
+      runtimeStatus: {
+        in: ['pending', 'starting', 'connected', 'running', 'exited'],
+      },
+      execution: { accepted: true },
+    },
+    select: {
+      executionId: true,
+      provider: true,
+      harness: true,
+      threadRef: true,
+      runRef: true,
+      metadata: true,
     },
   })
 }

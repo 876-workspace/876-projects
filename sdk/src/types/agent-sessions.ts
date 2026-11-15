@@ -117,6 +117,10 @@ export interface AgentSession {
     provider: string
     authority: string
     accessMode: string | null
+    threadRef?: string | null
+    runRef?: string | null
+    machineId?: string | null
+    pid?: number | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */
     metadata?: Record<string, unknown> | null
   } | null
@@ -258,6 +262,10 @@ export interface StartAgentSessionInput {
   nativeRef?: string // <harness>:<nativeSessionId>[#<agentId>]
   briefId?: string // starts child as an attempt on this Brief
   summary?: string // optional Issue description lead
+  threadRef?: string
+  runRef?: string
+  t3Thread?: boolean
+  machineId?: string
   identity?: {
     harness?: string
     harnessVersion?: string

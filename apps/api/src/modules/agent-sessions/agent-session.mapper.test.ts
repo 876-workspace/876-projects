@@ -278,6 +278,35 @@ describe('process fields, attempts, nativeRef, and cross-Run trees', () => {
       rootId: 'root',
     })
   })
+
+  it('exposes threadRef, runRef, machineId, and pid on session runtime', () => {
+    const mapped = mapSession(
+      row({
+        runtimeBinding: {
+          provider: 't3',
+          authority: 'external',
+          accessMode: 'standard',
+          threadRef: 'thr_123',
+          runRef: 'turn_456',
+          machineId: 'mach_1',
+          pid: 4321,
+          runtimeStatus: 'running',
+          heartbeatAt: 50n,
+          runtimeUpdatedAt: 50n,
+          metadata: null,
+        },
+      })
+    )
+    expect(mapped.runtime).toMatchObject({
+      provider: 't3',
+      authority: 'external',
+      accessMode: 'standard',
+      threadRef: 'thr_123',
+      runRef: 'turn_456',
+      machineId: 'mach_1',
+      pid: 4321,
+    })
+  })
 })
 
 describe('mapSession runtimeSummary', () => {

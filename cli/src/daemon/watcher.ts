@@ -25,7 +25,15 @@ export async function isProcessAlive(
     return (
       stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'
     )
-  } catch {
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      try {
+        process.kill(pid, 0)
+        return true
+      } catch (killError) {
+        return (killError as NodeJS.ErrnoException).code === 'EPERM'
+      }
+    }
     return true
   }
 }

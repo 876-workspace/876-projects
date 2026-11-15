@@ -301,3 +301,137 @@ export function parentInput(
     ? { sessionId: parent.executionId }
     : { nativeRef: formatNativeRef(parent.nativeRef) }
 }
+
+const UUID_MACHINE_ID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i
+const T3_INTERPRETERS = new Set(['node', 'bun', 'deno', 'python', 'python3'])
+const MAX_T3_ANCESTOR_DEPTH = 8
+
+/** Reads ~/.876/machine-id when present and valid without creating one. */
+export async function readMachineId(homeDir: string): Promise<string | null> {
+  try {
+    const existing = (
+      await readFile(join(homeDir, '.876', 'machine-id'), 'utf8')
+    ).trim()
+    return UUID_MACHINE_ID.test(existing) ? existing : null
+  } catch {
+    return null
+  }
+}
+
+/** Extracts the T3 thread id from process env when present. */
+export function readT3EnvThreadRef(
+  env: Record<string, string | undefined>
+): string | undefined {
+  const value = env.T3_THREAD_ID?.trim() || env.T3CODE_THREAD_ID?.trim() || ''
+  return value ? value.slice(0, 200) : undefined
+}
+
+/** True when a process is the T3 server/CLI host itself (not `t3-resource-monitor`). */
+export function isT3ServeProcess(proc: {
+  name: string
+  args?: readonly string[]
+}): boolean {
+  const args = proc.args ?? []
+  const own = basename(args[0] ?? proc.name)
+  if (/^t3$/.test(proc.name) || /^t3$/.test(own)) return true
+  if (!T3_INTERPRETERS.has(proc.name) && !T3_INTERPRETERS.has(own)) return false
+  const script = basename(
+    args.find((arg, index) => index > 0 && !arg.startsWith('-')) ?? ''
+  )
+  return /^t3(?:\.m?js)?$/.test(script)
+}
+
+/** Walks up `pid`'s parent chain and returns true when an ancestor is the T3 server. */
+export async function hasT3Ancestor(
+  pid: number,
+  options: {
+    root?: string
+    platform?: NodeJS.Platform
+    psCommand?: (
+      pid: number
+    ) => Promise<{ ppid: number; args: string[] } | null>
+  } = {}
+): Promise<boolean> {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false
+  const plat = options.platform ?? process.platform
+  const root = options.root ?? '/proc'
+  const seen = new Set<number>([pid])
+
+  const readNode = async (
+    targetPid: number
+  ): Promise<{ ppid: number; name: string; args: string[] } | null> => {
+    if (plat === 'linux') {
+      try {
+        const stat = await readFile(
+          join(root, String(targetPid), 'stat'),
+          'utf8'
+        )
+        const end = stat.lastIndexOf(')')
+        const name = stat.slice(stat.indexOf('(') + 1, end)
+        const fields = stat
+          .slice(end + 2)
+          .trim()
+          .split(/\s+/)
+        const ppid = Number(fields[1])
+        const args = (
+          await readFile(
+            join(root, String(targetPid), 'cmdline'),
+            'utf8'
+          ).catch(() => '')
+        )
+          .split('\0')
+          .filter(Boolean)
+        return { ppid, name, args }
+      } catch {
+        return null
+      }
+    }
+    if (plat === 'darwin') {
+      try {
+        if (options.psCommand) {
+          const info = await options.psCommand(targetPid)
+          return info
+            ? {
+                ppid: info.ppid,
+                name: basename(info.args[0] ?? ''),
+                args: info.args,
+              }
+            : null
+        }
+        const out = (
+          await execute(
+            'ps',
+            ['-o', 'ppid=,command=', '-p', String(targetPid)],
+            { timeout: 500, maxBuffer: 65536 }
+          )
+        ).stdout.trim()
+        const match = /^(\d+)\s+(.*)$/.exec(out)
+        if (!match) return null
+        const args = match[2]!.trim().split(/\s+/).filter(Boolean)
+        return {
+          ppid: Number(match[1]),
+          name: basename(args[0] ?? ''),
+          args,
+        }
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+
+  const self = await readNode(pid)
+  let nextPid = self?.ppid ?? 0
+  for (
+    let depth = 0;
+    depth < MAX_T3_ANCESTOR_DEPTH && nextPid > 0 && !seen.has(nextPid);
+    depth++
+  ) {
+    seen.add(nextPid)
+    const ancestor = await readNode(nextPid)
+    if (!ancestor) break
+    if (isT3ServeProcess(ancestor)) return true
+    nextPid = ancestor.ppid
+  }
+  return false
+}

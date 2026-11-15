@@ -37,6 +37,8 @@ function toBindingContract(
     executionId: row.executionId,
     bindingGeneration: row.bindingGeneration,
     observerInstanceId: row.observerInstanceId,
+    machineId: row.machineId ?? null,
+    harnessVersion: row.harnessVersion ?? null,
     boundAt: Number(row.boundAt),
     endedAt: row.endedAt === null ? null : Number(row.endedAt),
   }
@@ -51,7 +53,11 @@ export async function resolveIngestBinding(
   tenantId: string,
   observerInstanceId: string,
   projectId: string | null,
-  externalSessionId: string
+  externalSessionId: string,
+  identity?: {
+    machineId?: string | null
+    harnessVersion?: string | null
+  }
 ): Promise<repository.RuntimeSessionBindingRow | null> {
   const nowSeconds = nowUnixSeconds()
   const observer = await repository.retrieveObserver(
@@ -59,6 +65,9 @@ export async function resolveIngestBinding(
     observerInstanceId
   )
   if (!observer || observer.stoppedAt !== null) return null
+  const machineId = identity?.machineId ?? null
+  const harnessVersion =
+    identity?.harnessVersion ?? observer.harnessVersion ?? null
   const current = await repository.findLatestBinding(
     tenantId,
     externalSessionId,
@@ -68,8 +77,27 @@ export async function resolveIngestBinding(
     current &&
     current.endedAt === null &&
     current.observerInstanceId === observerInstanceId
-  )
+  ) {
+    const nextMachineId = machineId ?? current.machineId ?? null
+    const nextHarnessVersion = harnessVersion ?? current.harnessVersion ?? null
+    if (
+      nextMachineId !== (current.machineId ?? null) ||
+      nextHarnessVersion !== (current.harnessVersion ?? null)
+    ) {
+      await repository.updateBindingIdentity(
+        tenantId,
+        current.id,
+        nextMachineId,
+        nextHarnessVersion
+      )
+      return {
+        ...current,
+        machineId: nextMachineId,
+        harnessVersion: nextHarnessVersion,
+      }
+    }
     return current
+  }
 
   return repository.createBinding({
     id: generateId('runtimeSessionBinding'),
@@ -80,8 +108,8 @@ export async function resolveIngestBinding(
     executionId: null,
     bindingGeneration: current ? current.bindingGeneration + 1 : 0,
     observerInstanceId,
-    machineId: null,
-    harnessVersion: null,
+    machineId,
+    harnessVersion,
     boundAt: toDbUnixSeconds(nowSeconds),
     endedAt: null,
   })
@@ -177,10 +205,30 @@ export async function claimBindingForExecution(
       data: null,
       error: getError('projects/runtime-binding-invalid'),
     }
-  if (decision.action === 'reuse')
+  if (decision.action === 'reuse') {
+    const nextMachineId = body.machineId ?? current!.machineId ?? null
+    const nextHarnessVersion =
+      body.harnessVersion ?? current!.harnessVersion ?? null
+    let bindingRow = current!
+    if (
+      nextMachineId !== (current!.machineId ?? null) ||
+      nextHarnessVersion !== (current!.harnessVersion ?? null)
+    ) {
+      await repository.updateBindingIdentity(
+        tenantId,
+        current!.id,
+        nextMachineId,
+        nextHarnessVersion
+      )
+      bindingRow = {
+        ...current!,
+        machineId: nextMachineId,
+        harnessVersion: nextHarnessVersion,
+      }
+    }
     return {
       data: {
-        binding: serializeRuntimeBinding(current!),
+        binding: serializeRuntimeBinding(bindingRow),
         reused: true,
         associatedEvents: 0,
         associatedTurns: 0,
@@ -188,6 +236,7 @@ export async function claimBindingForExecution(
       },
       error: null,
     }
+  }
 
   const observerInstanceId = current?.observerInstanceId
   if (!observerInstanceId)
@@ -195,6 +244,10 @@ export async function claimBindingForExecution(
       data: null,
       error: getError('projects/runtime-observer-not-found'),
     }
+  const observer = await repository.retrieveObserver(
+    tenantId,
+    observerInstanceId
+  )
   const timestamp = toDbUnixSeconds(nowSeconds)
   const created = await repository.createBinding({
     id: generateId('runtimeSessionBinding'),
@@ -206,8 +259,12 @@ export async function claimBindingForExecution(
     executionId: body.executionId,
     bindingGeneration: decision.bindingGeneration,
     observerInstanceId,
-    machineId: null,
-    harnessVersion: null,
+    machineId: body.machineId ?? current?.machineId ?? null,
+    harnessVersion:
+      body.harnessVersion ??
+      observer?.harnessVersion ??
+      current?.harnessVersion ??
+      null,
     boundAt: timestamp,
     endedAt: null,
   })
@@ -260,10 +317,6 @@ export async function claimBindingForExecution(
       )
     : 0
 
-  const observer = await repository.retrieveObserver(
-    tenantId,
-    observerInstanceId
-  )
   if (observer) {
     const coverage = observerCoverageInputs(observer)
     await seedClaimCoverage(

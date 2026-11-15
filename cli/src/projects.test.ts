@@ -54,7 +54,10 @@ function jsonResponse(payload: unknown, status = 200): Response {
       createdAt: 1,
       ...envelope.data,
     }
-  } else if (envelope.data?.id === 'rtobs_1') {
+  } else if (
+    typeof envelope.data?.id === 'string' &&
+    envelope.data.id.startsWith('rtobs_')
+  ) {
     envelope.data = {
       object: 'projects.runtime-observer',
       projectId: null,
@@ -299,6 +302,31 @@ describe('createLaunchProjectsClient', () => {
     expect(offline).toEqual({
       data: null,
       error: 'fetch failed',
+    })
+  })
+
+  it('forwards machineId when registering a runtime observer', async () => {
+    const bodies: unknown[] = []
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      bodies.push(init?.body ? JSON.parse(String(init.body)) : null)
+      return jsonResponse({ data: { id: 'rtobs_2' } })
+    })
+    const client = createLaunchProjectsClient(CONFIG, {
+      fetch: fetchImpl as unknown as typeof fetch,
+      credential: stubCredential(),
+    })
+
+    const registered = await client.registerObserver({
+      externalSessionId: 'thread_7',
+      harnessKey: 'claude-code',
+      machineId: 'mach_77',
+    })
+
+    expect(registered).toEqual({ data: { id: 'rtobs_2' }, error: null })
+    expect(bodies[0]).toMatchObject({
+      externalSessionId: 'thread_7',
+      harnessKey: 'claude-code',
+      machineId: 'mach_77',
     })
   })
 })

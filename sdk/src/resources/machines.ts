@@ -6,6 +6,7 @@ import {
   fleetStatusSchema,
   machineCommandSchema,
   machineEnrollmentSchema,
+  machineHeartbeatResponseSchema,
   machineSchema,
   type CleanupReport,
   type EnrollMachine,
@@ -84,13 +85,7 @@ export function createMachinesResource(
           signal: options.signal,
           headers: { 'x-876-machine-token': credential },
         },
-        z.object({
-          draining: z.boolean(),
-          repositories: z.array(
-            z.object({ id: z.string(), url: z.string().nullable() })
-          ),
-          commands: z.array(machineCommandSchema).default([]),
-        })
+        machineHeartbeatResponseSchema
       )
     },
     /** Asks a machine's daemon to run a cleanup pass or stop one process. */

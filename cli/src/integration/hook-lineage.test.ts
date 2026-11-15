@@ -259,3 +259,127 @@ it('leaves the recovery report to the daemon while it watches the session', asyn
     await daemon?.stop()
   }
 })
+
+it('forwards T3 thread attribution from env, ancestor check, and session_start tool completion to the daemon', async () => {
+  const deps = await setup()
+  await writeState(deps.homeDir, 'parent', {
+    harness: 'claude-code',
+    sessionId: 'agex_parent',
+  })
+  const delivered: Array<{
+    kind: string
+    executionId: string
+    body: Record<string, unknown>
+  }> = []
+  const env = {
+    ...deps.env,
+    PROJECTS_DAEMON: '',
+    PROJECTS_DAEMON_DIR: join(deps.homeDir, 'daemon'),
+    T3_THREAD_ID: 'thr_hook_env',
+  }
+  const daemon = await runDaemon({
+    homeDir: deps.homeDir,
+    env,
+    version: 'test',
+    api: () => ({
+      session: async () => null,
+      reports: async () => [],
+      briefScope: async () => null,
+      activity: async () => {},
+      deliver: async (op) => {
+        delivered.push({
+          kind: op.kind,
+          executionId: op.executionId,
+          body: op.body as Record<string, unknown>,
+        })
+        return { ok: true }
+      },
+    }),
+  })
+  try {
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({ session_id: 't3_child_env' }),
+      { ...deps, env }
+    )
+    for (let i = 0; i < 100 && delivered.length === 0; i++)
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(deps.api.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        threadRef: 'thr_hook_env',
+        t3Thread: true,
+      })
+    )
+    expect(delivered.some((op) => op.kind === 'bind')).toBe(true)
+    expect(delivered.find((op) => op.kind === 'bind')?.body).toMatchObject({
+      provider: 't3',
+      threadRef: 'thr_hook_env',
+    })
+  } finally {
+    await daemon?.stop()
+  }
+
+  // Separate daemon instance: without T3 env vars, hasT3Ancestor still marks the session on session_start tool completion.
+  const deps2 = await setup()
+  const delivered2: Array<{
+    kind: string
+    executionId: string
+    body: Record<string, unknown>
+  }> = []
+  const noEnv = {
+    ...deps2.env,
+    PROJECTS_DAEMON: '',
+    PROJECTS_DAEMON_DIR: join(deps2.homeDir, 'daemon'),
+    PROJECTS_PARENT_SESSION: undefined,
+  }
+  const daemon2 = await runDaemon({
+    homeDir: deps2.homeDir,
+    env: noEnv,
+    version: 'test',
+    api: () => ({
+      session: async () => null,
+      reports: async () => [],
+      briefScope: async () => null,
+      activity: async () => {},
+      deliver: async (op) => {
+        delivered2.push({
+          kind: op.kind,
+          executionId: op.executionId,
+          body: op.body as Record<string, unknown>,
+        })
+        return { ok: true }
+      },
+    }),
+  })
+  try {
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 't3_child_anc',
+        tool_name: 'mcp__876-projects__session_start',
+        tool_input: {},
+        tool_response: [
+          { text: JSON.stringify({ sessionId: 'agex_session_tool' }) },
+        ],
+      }),
+      {
+        ...deps2,
+        env: noEnv,
+        hasT3Ancestor: async () => true,
+      }
+    )
+    for (let i = 0; i < 100 && delivered2.length === 0; i++)
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    expect(
+      delivered2.find(
+        (op) => op.kind === 'bind' && op.executionId === 'agex_session_tool'
+      )?.body
+    ).toMatchObject({
+      provider: 't3',
+    })
+  } finally {
+    await daemon2?.stop()
+  }
+})

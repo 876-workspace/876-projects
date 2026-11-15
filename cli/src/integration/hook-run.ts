@@ -14,6 +14,8 @@ import {
   resolveLineage,
   formatNativeRef,
   parentInput,
+  readMachineId,
+  readT3EnvThreadRef,
 } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import {
@@ -22,6 +24,7 @@ import {
   startDaemonForHook,
   watchWithDaemon,
 } from '../daemon/hook.js'
+import { hasT3Ancestor } from '../daemon/observer.js'
 import { GUIDANCE_NUDGE } from './hook-config.js'
 import {
   STOP_NOTICE_LEAD,
@@ -345,6 +348,8 @@ export interface HookDeps {
   /** Overridable for tests; defaults to the credentials file + HTTP client. */
   api?: HookSessionApi | null
   timeoutMs?: number
+  /** Overridable for tests; defaults to inspecting the parent chain of `harnessPid`. */
+  hasT3Ancestor?: (pid: number) => Promise<boolean>
 }
 
 async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
@@ -597,6 +602,18 @@ async function handle(
   }
   const subKey = (agentId: string) => agentId.replace(/^agent-/, '')
   const childOf = (agentId: string) => state.children?.[subKey(agentId)]
+  const detectT3 = async (): Promise<{
+    t3Thread: boolean
+    threadRef?: string
+  }> => {
+    const threadRef = readT3EnvThreadRef(deps.env)
+    if (threadRef) return { t3Thread: true, threadRef }
+    if (!harnessPid) return { t3Thread: false }
+    const isT3 = await (deps.hasT3Ancestor ?? hasT3Ancestor)(harnessPid).catch(
+      () => false
+    )
+    return { t3Thread: isT3 }
+  }
   // At most one send per agent each 5s. The server throttles activity too;
   // this keeps tool hooks from queueing a request per tool call.
   type Live = {
@@ -645,6 +662,8 @@ async function handle(
           state.sessionId = latest.sessionId
           return
         }
+        const t3 = await detectT3()
+        const machineId = await readMachineId(homeDir)
         const started = await api.start({
           title: title.slice(0, 200),
           ...(plan ? { plan, stage: 'planning' as const } : {}),
@@ -654,6 +673,9 @@ async function handle(
             : {}),
           ...(parent ? { parent } : projectId ? { projectId } : { projectKey }),
           identity: identityOf(harness, state),
+          ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
+          ...(t3.t3Thread ? { t3Thread: true } : {}),
+          ...(machineId ? { machineId } : {}),
         })
         state.sessionId = started.id
         await save()
@@ -878,7 +900,8 @@ async function handle(
         await ensureSession('Delegated work', { sessionId: parent.sessionId })
       if (api && state.sessionId) await api.connected(state.sessionId)
       const startTime = harnessPid ? await processStartTime(harnessPid) : null
-      if (harnessPid && startTime)
+      if (harnessPid && startTime) {
+        const t3 = await detectT3()
         await watchWithDaemon(deps, {
           pid: harnessPid,
           startTime,
@@ -891,7 +914,10 @@ async function handle(
           ...(deps.env.PROJECTS_BRIEF_ID
             ? { briefId: deps.env.PROJECTS_BRIEF_ID }
             : {}),
+          ...(t3.t3Thread ? { t3Thread: true } : {}),
+          ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
         })
+      }
       if (api && state.sessionId)
         await api.update(state.sessionId, {
           identity: identityOf(harness, state),
@@ -1051,6 +1077,24 @@ async function handle(
           } else {
             state.sessionId = id
             await save()
+            const startTime = harnessPid
+              ? await processStartTime(harnessPid)
+              : null
+            if (harnessPid && startTime) {
+              const t3 = await detectT3()
+              await watchWithDaemon(deps, {
+                pid: harnessPid,
+                startTime,
+                nativeRef: ownRef,
+                cwd: deps.env.PWD ?? process.cwd(),
+                executionId: id,
+                ...(deps.env.PROJECTS_BRIEF_ID
+                  ? { briefId: deps.env.PROJECTS_BRIEF_ID }
+                  : {}),
+                ...(t3.t3Thread ? { t3Thread: true } : {}),
+                ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
+              })
+            }
           }
           if (api)
             await api.update(id, {

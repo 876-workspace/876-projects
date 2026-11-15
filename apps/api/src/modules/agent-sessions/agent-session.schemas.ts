@@ -70,6 +70,10 @@ export const startSchema = object({
   nativeRef: nativeRefSchema.optional(),
   briefId: z.string().min(1).optional(),
   summary: z.string().optional(),
+  threadRef: z.string().trim().min(1).max(200).optional(),
+  runRef: z.string().trim().min(1).max(200).optional(),
+  t3Thread: z.boolean().optional(),
+  machineId: z.string().trim().min(1).max(200).optional(),
   identity: identity.optional(),
 })
 const activity = object({

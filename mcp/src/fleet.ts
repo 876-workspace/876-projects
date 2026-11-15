@@ -16,7 +16,20 @@ export function formatFleet(
 ): string {
   const lines = fleet.machines.map((machine) => {
     const summary = machineSummary(machine).slice(machine.label.length + 1)
-    const head = `${machine.label} (${machine.role}, ${machine.online ? 'online' : 'offline'}): ${summary}; limits ${machine.learnedLimits.join(', ') || 'unknown'}`
+    const t3Parts = [
+      machine.t3EnvironmentId ? `env ${machine.t3EnvironmentId}` : null,
+      machine.t3Version ? `v${machine.t3Version}` : null,
+      machine.t3LinkedEnvironments?.length
+        ? `linked ${machine.t3LinkedEnvironments
+            .map((env) => {
+              const name = env.label ? `${env.label} (${env.id})` : env.id
+              const meta = [env.status, env.url].filter(Boolean).join(' ')
+              return meta ? `${name} [${meta}]` : name
+            })
+            .join(', ')}`
+        : null,
+    ].filter(Boolean)
+    const head = `${machine.label} (${machine.role}, ${machine.online ? 'online' : 'offline'}): ${summary}; limits ${machine.learnedLimits.join(', ') || 'unknown'}${t3Parts.length ? `; t3 ${t3Parts.join(' · ')}` : ''}`
     const heavy = machine.snapshot?.heavy
     const heavyLines = heavy
       ? [
@@ -44,7 +57,24 @@ export function formatFleet(
       ),
     ].join('\n')
     return detail
-      ? `${line}\n${JSON.stringify({ id: machine.id, sampledAt: machine.sampledAt, facts: machine.facts, snapshot: machine.snapshot, inventories: machine.inventories, cleanupReport: machine.cleanupReport, ...(machine.locks !== undefined ? { locks: machine.locks } : {}) })}`
+      ? `${line}\n${JSON.stringify({
+          id: machine.id,
+          sampledAt: machine.sampledAt,
+          facts: machine.facts,
+          snapshot: machine.snapshot,
+          inventories: machine.inventories,
+          cleanupReport: machine.cleanupReport,
+          ...(machine.locks !== undefined ? { locks: machine.locks } : {}),
+          ...(machine.t3EnvironmentId !== undefined
+            ? { t3EnvironmentId: machine.t3EnvironmentId }
+            : {}),
+          ...(machine.t3Version !== undefined
+            ? { t3Version: machine.t3Version }
+            : {}),
+          ...(machine.t3LinkedEnvironments !== undefined
+            ? { t3LinkedEnvironments: machine.t3LinkedEnvironments }
+            : {}),
+        })}`
       : line
   })
   if (!lines.length) lines.push('No machines enrolled.')

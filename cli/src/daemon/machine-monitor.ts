@@ -7,8 +7,9 @@ import type {
   MachineFacts,
   MachineInventories,
   StopCandidate,
+  T3LinkedEnvironment,
 } from '@876/projects'
-import type { DaemonApi } from './api.js'
+import type { AcceptedT3Execution, DaemonApi } from './api.js'
 import {
   MachineInventory,
   MachineSampler,
@@ -18,6 +19,27 @@ import {
   type MachineHeavyState,
 } from './machine.js'
 import type { ProcessObserver } from './observer.js'
+import {
+  createT3VersionGuard,
+  probeT3,
+  type T3ProbeResult,
+} from './runtimes/t3-probe.js'
+
+/** What the cleanup service gives the monitor: stop candidates to publish and commands to run. */
+export type MachineFleetHooks = {
+  candidates: () => readonly StopCandidate[]
+  onCommands: (commands: readonly MachineCommand[]) => void
+}
+
+export type MachineMonitorOptions = {
+  log?: (message: string) => void
+  heavy?: MachineHeavyProvider
+  fleet?: MachineFleetHooks
+  probeT3?: () => Promise<T3ProbeResult>
+  onAcceptedT3Executions?: (
+    accepted: AcceptedT3Execution[]
+  ) => Promise<void> | void
+}
 
 export type { MachineHeavyState } from './machine.js'
 
@@ -41,6 +63,15 @@ export class MachineMonitor {
   private lastTick = 0
   private lastInventoryPublished = 0
   private sentCandidates: string | null = null
+  private publishedT3Signature: string | null = null
+  private readonly log: (message: string) => void
+  private readonly probeT3Fn: () => Promise<T3ProbeResult>
+  private readonly onAcceptedT3Executions?: (
+    accepted: AcceptedT3Execution[]
+  ) => Promise<void> | void
+  private readonly heavyState?: MachineHeavyProvider
+  private readonly fleet?: MachineFleetHooks
+  private readonly t3VersionGuard: ReturnType<typeof createT3VersionGuard>
   readonly sampler: MachineSampler
 
   constructor(
@@ -48,13 +79,15 @@ export class MachineMonitor {
     readonly id: string,
     private readonly api: () => DaemonApi | null,
     private readonly observer?: ProcessObserver,
-    private readonly heavyState?: MachineHeavyProvider,
-    private readonly fleet?: {
-      candidates: () => readonly StopCandidate[]
-      onCommands: (commands: readonly MachineCommand[]) => void
-    }
+    options?: MachineMonitorOptions
   ) {
     this.sampler = new MachineSampler(homeDir)
+    this.log = options?.log ?? (() => undefined)
+    this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
+    this.onAcceptedT3Executions = options?.onAcceptedT3Executions
+    this.heavyState = options?.heavy
+    this.fleet = options?.fleet
+    this.t3VersionGuard = createT3VersionGuard((message) => this.log(message))
   }
 
   get isDraining() {
@@ -83,7 +116,34 @@ export class MachineMonitor {
     if (!api?.enrollMachine || !api.machineHeartbeat) return
     const file = join(this.homeDir, '.876', 'machine-credential.json')
     this.config ??= await machineConfig(this.homeDir)
-    const facts = await machineFacts(this.homeDir)
+    const baseFacts = await machineFacts(this.homeDir)
+    const t3 = await this.probeT3Fn().catch((): T3ProbeResult => ({
+      t3EnvironmentId: null,
+      t3Version: null,
+      t3LinkedEnvironments: [],
+    }))
+    const checkedVersion = this.t3VersionGuard.check(t3.t3Version)
+    const hasT3 = Boolean(
+      t3.t3EnvironmentId || checkedVersion || t3.t3LinkedEnvironments.length > 0
+    )
+    const t3Fields: {
+      t3EnvironmentId: string | null
+      t3Version: string | null
+      t3LinkedEnvironments: T3LinkedEnvironment[]
+    } = {
+      t3EnvironmentId: t3.t3EnvironmentId,
+      t3Version: checkedVersion,
+      t3LinkedEnvironments: t3.t3LinkedEnvironments,
+    }
+    const t3Signature = JSON.stringify(t3Fields)
+    const includeT3 = hasT3 || this.publishedT3Signature !== null
+    const t3Changed =
+      this.publishedT3Signature === null
+        ? hasT3
+        : t3Signature !== this.publishedT3Signature
+    const facts: MachineFacts = includeT3
+      ? { ...baseFacts, ...t3Fields }
+      : baseFacts
     // Free disk is a live snapshot fact; it must not trigger fixed-fact updates.
     const fixed = (value: MachineFacts) =>
       JSON.stringify({ ...value, diskFreeBytes: null })
@@ -148,13 +208,24 @@ export class MachineMonitor {
         : {}),
       ...(publishSnapshot ? { snapshot: sample } : {}),
       ...(changedFacts ? { facts } : {}),
+      ...(t3Changed ? t3Fields : {}),
       ...(inventoryChanged ? { inventories } : {}),
     })
+    if (t3Changed) this.publishedT3Signature = t3Signature
     if (scan?.changed) this.observer?.sentSet(scan.processes)
     if (candidatesKey) this.sentCandidates = candidatesKey
     if (result.commands?.length) this.fleet?.onCommands(result.commands)
     this.draining = result.draining
     this.repositories = result.repositories
+    if (result.acceptedT3Executions?.length && this.onAcceptedT3Executions) {
+      try {
+        await this.onAcceptedT3Executions(result.acceptedT3Executions)
+      } catch (error) {
+        this.log(
+          `Failed handling accepted T3 executions: ${error instanceof Error ? error.message : String(error)}`
+        )
+      }
+    }
     if (publishSnapshot) this.sampler.publishedSnapshot(sample)
     this.facts = facts
     this.inventories = inventories
