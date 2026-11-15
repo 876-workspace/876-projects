@@ -11,6 +11,16 @@ import {
 } from '../notices.js'
 import { request } from '../request.js'
 import { createFleetResource, createMachinesResource } from './machines.js'
+import {
+  accountInstanceSchema,
+  accountListSchema,
+  accountSchema,
+  accountWithInstancesSchema,
+  type ListAccountsQuery,
+  type UpdateAccountInput,
+  type UpsertAccountInput,
+  type UpsertAccountInstanceInput,
+} from '../accounts.js'
 import { type WorkflowTemplate } from '../brief-kind.js'
 import { docsApplyPatchResultSchema } from '../types/docs.js'
 import type { HumanRunFinalizationInput } from '../types.js'
@@ -1833,6 +1843,90 @@ export function createDeliveryResource(
     },
     fleet: createFleetResource(runtime, base),
     machines: createMachinesResource(runtime, base),
+    accounts: {
+      upsert(
+        organizationId: string,
+        body: UpsertAccountInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/accounts`,
+            body,
+            signal: options.signal,
+          },
+          accountSchema
+        )
+      },
+      list(
+        organizationId: string,
+        query?: ListAccountsQuery,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/accounts`,
+            query: query as
+              | Record<string, string | number | boolean | undefined>
+              | undefined,
+            signal: options.signal,
+          },
+          accountListSchema
+        )
+      },
+      retrieve(
+        organizationId: string,
+        accountRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}`,
+            signal: options.signal,
+          },
+          accountWithInstancesSchema
+        )
+      },
+      update(
+        organizationId: string,
+        accountRef: string,
+        body: UpdateAccountInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PATCH',
+            path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}`,
+            body,
+            signal: options.signal,
+          },
+          accountSchema
+        )
+      },
+      upsertInstance(
+        organizationId: string,
+        body: UpsertAccountInstanceInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/account-instances`,
+            body,
+            signal: options.signal,
+          },
+          accountInstanceSchema
+        )
+      },
+    },
     routeHealth: {
       upsert(
         organizationId: string,

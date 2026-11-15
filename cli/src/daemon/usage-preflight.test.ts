@@ -1,15 +1,15 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { UsageLedger, bucketStatus, type LedgerRow } from './usage-ledger.js'
+import { UsageLedger, bucketStatus, normalizeLedgerRow, type LedgerRow } from './usage-ledger.js'
 import { runUsageStep, type UsageStepDeps } from './usage-preflight.js'
 import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import { runPreflight } from './preflight.js'
 import type { LaunchProfileEntry } from './profiles.js'
 
 function reading(overrides: Partial<LedgerRow> = {}): LedgerRow {
-  return { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, resetsAt: 10000, observedAt: 1000, ...overrides }
+  return normalizeLedgerRow({ harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, resetsAt: 10000, observedAt: 1000, ...overrides })
 }
 const candidate = (account: string, model = 'claude-sonnet-5-5-high') => ({ name: account, profile: { harness: 'agy', account, model } as LaunchProfileEntry })
 
@@ -39,17 +39,17 @@ describe('usage preflight and ledger', () => {
   it('derives presumed availability after a passed reset with no reader or probe', async () => {
     await deps.ledger.record([reading({ resetsAt: 1999 })])
     const rows = await deps.ledger.read()
-    expect(bucketStatus(rows, { harnessKey: 'agy', account: 'agy2', bucket: 'claude' }, 2000)).toMatchObject({ state: 'presumed-available', provenance: 'inferred', settled: true })
+    expect(bucketStatus(rows, { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude' }, 2000)).toMatchObject({ state: 'presumed-available', provenance: 'inferred', settled: true })
     expect(await runUsageStep({ candidates: [candidate('agy2')] }, deps)).toMatchObject({ ok: true, unverified: false })
     expect(deps.probe).not.toHaveBeenCalled()
   })
 
   it('does not presume availability when an unknown reset just becomes stale', () => {
-    expect(bucketStatus([reading({ resetsAt: null, observedAt: 100 })], { harnessKey: 'agy', account: 'agy2', bucket: 'claude' }, 2000)).toMatchObject({ state: 'unknown', settled: false })
+    expect(bucketStatus([reading({ resetsAt: null, observedAt: 100 })], { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude' }, 2000)).toMatchObject({ state: 'unknown', settled: false })
   })
 
   it('blocks until the last exhausted window resets', () => {
-    expect(bucketStatus([reading({ windowKind: 'five_hour', resetsAt: 1999 }), reading({ resetsAt: 9000 })], { harnessKey: 'agy', account: 'agy2', bucket: 'claude' }, 2000)).toMatchObject({ state: 'exhausted', resetsAt: 9000 })
+    expect(bucketStatus([reading({ windowKind: 'five_hour', resetsAt: 1999 }), reading({ resetsAt: 9000 })], { harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude' }, 2000)).toMatchObject({ state: 'exhausted', resetsAt: 9000 })
   })
 
   it('asks the reader before the probe, writes its reading, and refuses an explicit target', async () => {
@@ -79,7 +79,7 @@ describe('usage preflight and ledger', () => {
   })
 
   it('requires successful authCheck recovery before releasing an account-wide suspension', async () => {
-    deps.suspendedRoutes = [{ harnessKey: 'agy', account: 'agy2', bucket: null, model: null, reason: 'auth', status: 'suspended', resetAt: null }] as UsageStepDeps['suspendedRoutes']
+    deps.suspendedRoutes = [{ harnessKey: 'agy', accountRef: 'agy2', bucket: null, model: null, reason: 'auth', status: 'suspended', resetAt: null }] as UsageStepDeps['suspendedRoutes']
     expect(await runUsageStep({ candidates: [candidate('agy2')] }, deps)).toMatchObject({ ok: false })
     deps.recoverAuth = vi.fn(async () => true)
     expect(await runUsageStep({ candidates: [candidate('agy2')] }, deps)).toMatchObject({ ok: true })
@@ -94,7 +94,7 @@ describe('usage preflight and ledger', () => {
     expect(await runUsageStep({ candidates: [candidate('agy2', 'gemini-4-argon-high')] }, deps)).toMatchObject({ ok: false, reason: 'auth' })
     expect(deps.reader).not.toHaveBeenCalled()
     expect(deps.probe).not.toHaveBeenCalled()
-    expect(await deps.ledger.routes()).toEqual([expect.objectContaining({ account: 'agy2', model: null, bucket: null, resetAt: null, reason: 'auth' })])
+    expect(await deps.ledger.routes()).toEqual([expect.objectContaining({ accountRef: 'agy2', model: null, bucket: null, resetAt: null, reason: 'auth' })])
   })
 
   it('shares readings across machines, caches API reads for 30s and retries an offline outbox', async () => {
@@ -116,5 +116,70 @@ describe('usage preflight and ledger', () => {
     await second.read()
     expect(readRemote).toHaveBeenCalledTimes(2)
     expect(writeRemote).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads T3 usage windows through the narrow t3Source seam when configured', async () => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'accounts.json'),
+      JSON.stringify({
+        accounts: {
+          claude2: {
+            accountKey: 'claude2',
+            label: 'Claude 2',
+            providerKey: 'anthropic',
+            kind: 'subscription',
+            providerAccountId: 'acct-uuid-2',
+          },
+        },
+        instances: {
+          't3-claude2': {
+            id: 't3-claude2',
+            harness: 'claude',
+            accountKey: 'claude2',
+            t3InstanceId: 't3_inst_claude2',
+            confidence: 'high',
+          },
+        },
+      })
+    )
+    const t3Source = {
+      readWindows: vi.fn(async () => [
+        {
+          t3InstanceId: 't3_inst_claude2',
+          harnessKey: 'claude',
+          bucket: 'claude',
+          windowKind: 'five_hour',
+          windowMinutes: 300,
+          scope: 'account',
+          rawId: 't3_win_1',
+          unit: 'percent',
+          used: 100,
+          limit: 100,
+          state: 'exhausted' as const,
+          resetsAt: 9000,
+          observedAt: 1900,
+        },
+      ]),
+    }
+    const target = {
+      name: 't3-claude',
+      profile: {
+        harness: 'claude',
+        account: 'claude2',
+        model: 'claude-sonnet-5-5',
+        runtime: 't3',
+        environmentUrl: 'https://t3.example.test',
+      } as LaunchProfileEntry,
+    }
+    const res = await runUsageStep(
+      { candidates: [target] },
+      { ...deps, reader: undefined, t3Source }
+    )
+    expect(t3Source.readWindows).toHaveBeenCalledWith({
+      t3InstanceId: 't3_inst_claude2',
+      harnessKey: 'claude',
+    })
+    expect(res).toMatchObject({ ok: false, reason: 'quota' })
   })
 })

@@ -7,6 +7,7 @@ import {
 } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './delivery.controller.js'
+import * as accounts from './delivery.accounts-controller.js'
 import * as machines from './delivery.machine-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
 import { createOperationLocksRouter } from './delivery.locks-routes.js'
@@ -27,6 +28,23 @@ export function createDeliveryRouter(): Router {
     machines.revoke
   )
   router.get('/delivery/fleet', machineOperator, machines.fleet)
+  router.post('/delivery/accounts', machineOperator, accounts.upsertAccount)
+  router.get('/delivery/accounts', machineOperator, accounts.listAccounts)
+  router.get(
+    '/delivery/accounts/:accountRef',
+    machineOperator,
+    accounts.retrieveAccount
+  )
+  router.patch(
+    '/delivery/accounts/:accountRef',
+    machineOperator,
+    accounts.updateAccount
+  )
+  router.post(
+    '/delivery/account-instances',
+    machineOperator,
+    accounts.upsertAccountInstance
+  )
   router.use(createOperationLocksRouter())
   router.post(
     '/delivery/runs/:runId/workflow',

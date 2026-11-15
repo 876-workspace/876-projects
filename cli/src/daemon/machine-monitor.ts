@@ -1,7 +1,40 @@
 import { chmod, readFile, writeFile } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
-import type { MachineFacts, MachineInventories } from '@876/projects'
+import type { MachineEnrollment, MachineFacts, MachineInventories } from '@876/projects'
+
+export type MachineCredential = {
+  machineId: string
+  credential: string
+  accountRefSalt?: string
+}
+
+export async function readMachineCredential(
+  homeDir: string
+): Promise<MachineCredential | null> {
+  try {
+    const parsed = JSON.parse(
+      await readFile(join(homeDir, '.876', 'machine-credential.json'), 'utf8')
+    ) as Partial<MachineCredential>
+    if (
+      typeof parsed.machineId !== 'string' ||
+      !parsed.machineId ||
+      typeof parsed.credential !== 'string' ||
+      !parsed.credential
+    ) {
+      return null
+    }
+    return {
+      machineId: parsed.machineId,
+      credential: parsed.credential,
+      ...(typeof parsed.accountRefSalt === 'string' && parsed.accountRefSalt
+        ? { accountRefSalt: parsed.accountRefSalt }
+        : {}),
+    }
+  } catch {
+    return null
+  }
+}
 import type { DaemonApi } from './api.js'
 import {
   MachineInventory,
@@ -15,6 +48,7 @@ import type { ProcessObserver } from './observer.js'
 /** One machine sample per heartbeat, including when no executions are running. */
 export class MachineMonitor {
   private credential: string | null = null
+  private accountRefSaltValue: string | null = null
   private enrolled = false
   private config: MachineConfig | null = null
   private facts: MachineFacts | null = null
@@ -31,13 +65,20 @@ export class MachineMonitor {
     private readonly homeDir: string,
     readonly id: string,
     private readonly api: () => DaemonApi | null,
-    private readonly observer?: ProcessObserver
+    private readonly observer?: ProcessObserver,
+    private readonly onEnrolled?: (
+      enrolled: MachineEnrollment
+    ) => Promise<void> | void
   ) {
     this.sampler = new MachineSampler(homeDir)
   }
 
   get isDraining() {
     return this.draining
+  }
+
+  get accountRefSalt(): string | null {
+    return this.accountRefSaltValue
   }
 
   tick(
@@ -68,11 +109,15 @@ export class MachineMonitor {
         const saved = JSON.parse(await readFile(file, 'utf8')) as {
           machineId: string
           credential: string
+          accountRefSalt?: string
         }
         if (saved.machineId !== this.id || typeof saved.credential !== 'string')
           throw new Error('Machine credential does not match machine-id.')
         await chmod(file, 0o600)
         this.credential = saved.credential
+        if (typeof saved.accountRefSalt === 'string' && saved.accountRefSalt) {
+          this.accountRefSaltValue = saved.accountRefSalt
+        }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
@@ -83,6 +128,7 @@ export class MachineMonitor {
           JSON.stringify({ machineId: this.id, credential: this.credential }),
           { mode: 0o600 }
         )
+        await chmod(file, 0o600)
       }
       const enrolled = await api.enrollMachine(
         {
@@ -94,8 +140,11 @@ export class MachineMonitor {
         this.credential
       )
       this.credential = enrolled.credential
+      this.accountRefSaltValue = enrolled.accountRefSalt
       await writeFile(file, JSON.stringify(enrolled), { mode: 0o600 })
+      await chmod(file, 0o600)
       this.enrolled = true
+      await this.onEnrolled?.(enrolled)
     }
     const sample = await this.sampler.sample(processIds, queuedCount)
     const publishSnapshot = this.sampler.shouldPublish(sample)

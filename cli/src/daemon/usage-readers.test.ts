@@ -16,6 +16,7 @@ import {
   buildFingerprint,
   readClaudeSession,
   readCodexRollout,
+  readOpenRouterUsage,
 } from './usage-readers.js'
 import * as sessionArtifacts from './session-artifacts.js'
 
@@ -90,8 +91,17 @@ describe('usage-readers', () => {
       harnessKey: 'codex',
       accountRef: testAccount,
       windowKind: 'five_hour',
-      windowMinutes: 300, bucket: 'codex', state: 'available', provenance: 'reported',
+      windowMinutes: 300,
+      bucket: 'codex',
+      scope: 'account',
+      rawId: 'lim_1',
       scopeModel: null,
+      unit: 'percent',
+      used: 55.0,
+      limit: 100,
+      state: 'available',
+      provenance: 'reported',
+      confidence: 'high',
       usedPercent: 55.0,
       resetsAt: 1762689600,
       observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
@@ -102,8 +112,17 @@ describe('usage-readers', () => {
       harnessKey: 'codex',
       accountRef: testAccount,
       windowKind: 'weekly',
-      windowMinutes: 10080, bucket: 'codex', state: 'available', provenance: 'reported',
+      windowMinutes: 10080,
+      bucket: 'codex',
+      scope: 'account',
+      rawId: 'lim_1',
       scopeModel: null,
+      unit: 'percent',
+      used: 25.0,
+      limit: 100,
+      state: 'available',
+      provenance: 'reported',
+      confidence: 'high',
       usedPercent: 25.0,
       resetsAt: 1763290800,
       observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
@@ -290,6 +309,146 @@ describe('usage-readers', () => {
   it('buildFingerprint creates expected colon-separated string', () => {
     const fp = buildFingerprint('host_1', 'codex', '/path/to/sessions')
     expect(fp).toMatch(/^host_1:codex:[0-9a-f]{64}$/)
+  })
+
+  it('readOpenRouterUsage reads key budget, free daily quota, and account credits from the official API without leaking the key', async () => {
+    const fakeSecret = 'sk-or-synthetic-test-000000000000'
+    const calls: Array<{ url: string; auth: string | null }> = []
+    const fakeFetch: typeof fetch = vi.fn(async (input, init) => {
+      const url = String(input)
+      const headers = new Headers(init?.headers)
+      calls.push({ url, auth: headers.get('authorization') })
+      if (url.endsWith('/key')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              limit: 20,
+              limit_remaining: 5,
+              usage: 15,
+              limit_reset: 'weekly',
+              free_model_daily_requests: { limit: 50, remaining: 0, usage: 50 },
+            },
+          }),
+          { status: 200 }
+        )
+      }
+      if (url.endsWith('/credits')) {
+        return new Response(
+          JSON.stringify({ data: { total_credits: 100, total_usage: 40 } }),
+          { status: 200 }
+        )
+      }
+      return new Response('not found', { status: 404 })
+    })
+
+    const rows = await readOpenRouterUsage({
+      machineId: 'm_or_1',
+      accountRef: 'or-account-ref-1',
+      apiKeyEnv: 'SYNTH_OPENROUTER_KEY',
+      env: { SYNTH_OPENROUTER_KEY: fakeSecret },
+      observedAt: 1763200000,
+      fetch: fakeFetch,
+      baseUrl: 'https://openrouter.example.test/api/v1',
+    })
+
+    expect(calls).toEqual([
+      {
+        url: 'https://openrouter.example.test/api/v1/key',
+        auth: `Bearer ${fakeSecret}`,
+      },
+      {
+        url: 'https://openrouter.example.test/api/v1/credits',
+        auth: `Bearer ${fakeSecret}`,
+      },
+    ])
+    expect(rows).toEqual([
+      {
+        observedOnMachineId: 'm_or_1',
+        harnessKey: 'openrouter',
+        accountRef: 'or-account-ref-1',
+        bucket: 'openrouter',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: 'openrouter:key',
+        scopeModel: null,
+        unit: 'usd',
+        used: 15,
+        limit: 20,
+        usedPercent: 75,
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: expect.any(Number),
+        observedAt: 1763200000,
+      },
+      {
+        observedOnMachineId: 'm_or_1',
+        harnessKey: 'openrouter',
+        accountRef: 'or-account-ref-1',
+        bucket: 'openrouter:free',
+        windowKind: 'daily',
+        windowMinutes: 1440,
+        scope: 'model_family',
+        rawId: 'openrouter:free_daily',
+        scopeModel: ':free',
+        unit: 'requests',
+        used: 50,
+        limit: 50,
+        usedPercent: 100,
+        state: 'exhausted',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: null,
+        observedAt: 1763200000,
+      },
+      {
+        observedOnMachineId: 'm_or_1',
+        harnessKey: 'openrouter',
+        accountRef: 'or-account-ref-1',
+        bucket: 'openrouter',
+        windowKind: 'credits',
+        windowMinutes: null,
+        scope: 'account',
+        rawId: 'openrouter:credits',
+        scopeModel: null,
+        unit: 'usd',
+        used: 40,
+        limit: 100,
+        usedPercent: 40,
+        state: 'available',
+        provenance: 'reader',
+        confidence: 'high',
+        resetsAt: null,
+        observedAt: 1763200000,
+      },
+    ])
+    expect(JSON.stringify(rows)).not.toContain(fakeSecret)
+  })
+
+  it('readOpenRouterUsage returns [] when env var is missing or API returns errors', async () => {
+    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    expect(
+      await readOpenRouterUsage({
+        machineId: 'm_1',
+        accountRef: 'or_ref',
+        apiKeyEnv: 'MISSING_OPENROUTER_KEY',
+        env: {},
+        fetch: fetchMock as typeof fetch,
+      })
+    ).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    expect(
+      await readOpenRouterUsage({
+        machineId: 'm_1',
+        accountRef: 'or_ref',
+        apiKeyEnv: 'SYNTH_OPENROUTER_KEY',
+        env: { SYNTH_OPENROUTER_KEY: 'sk-or-synthetic-bad-key-0000' },
+        fetch: fetchMock as typeof fetch,
+      })
+    ).toEqual([])
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 })
 

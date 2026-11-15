@@ -1,6 +1,8 @@
 import { machineId } from './machine.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 import { resolveDelegationApi } from './delegations.js'
+import { resolveAccountTargetRef, resolveProfileAccount } from './accounts.js'
+import { normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
 import { runPreflight } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
@@ -52,18 +54,26 @@ export async function commandUsage(
       tail, launch: { harness, account, model }, now,
     })
     if (parsed.class !== 'none') {
+      const profiles = (await readProfilesConfig(host).catch(() => ({ profiles: {} }))).profiles
+      const matching = Object.entries(profiles).find(([, p]) => p.harness === harness && (p.account ?? p.harness) === account)
+      const resolved =
+        deps.profile || matching?.[1]
+          ? await resolveProfileAccount(host, { ...(deps.profile ?? matching?.[1]), harness: harness as HarnessId, account, model })
+          : { ...(await resolveAccountTargetRef(host.homeDir, account)), confidence: 'high' as const }
+      const resolvedAccountRef = resolved.accountRef
       const api = deps.usage ? null : await resolveDelegationApi(host.homeDir)
       const usage = deps.usage ?? createUsageDependencies({ host, machineId: await machineId(host.homeDir),
         projects: api?.projects, organizationId: api?.organizationId })
-      if (parsed.class === 'quota') await usage.ledger.record([{
-        harnessKey: harness, accountRef: account, bucket: parsed.bucket!, windowKind: parsed.windowKind ?? 'unknown',
+      if (parsed.class === 'quota') await usage.ledger.record([normalizeLedgerRow({
+        harnessKey: harness, accountRef: resolvedAccountRef, bucket: parsed.bucket!, windowKind: parsed.windowKind ?? 'unknown',
         windowMinutes: parsed.windowInferred ? null : (usage.buckets ?? createBucketMap()).windowsOf(harness, parsed.bucket!).find((window) => window.kind === parsed.windowKind)?.minutes ?? null,
-        scopeModel: null, state: 'exhausted', provenance: 'error', usedPercent: null,
+        scope: 'account', rawId: null, scopeModel: null, unit: null, used: null, limit: null,
+        state: 'exhausted', provenance: 'error', confidence: resolved.confidence, usedPercent: null,
         resetsAt: parsed.resetsAt ?? null, observedAt: now,
-      }])
+      })])
       else {
-        const scopeKey = buildRouteHealthScopeKey({ harnessKey: harness, account, model: null })
-        await usage.ledger.recordRoute({ id: `local:${scopeKey}`, scopeKey, harnessKey: harness, account,
+        const scopeKey = buildRouteHealthScopeKey({ harnessKey: harness, accountRef: resolvedAccountRef, model: null })
+        await usage.ledger.recordRoute({ id: `local:${scopeKey}`, scopeKey, harnessKey: harness, accountRef: resolvedAccountRef,
           model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null,
           detail: parsed.evidence, observedAt: now, observedByExecutionId: null, createdAt: now, updatedAt: now })
       }

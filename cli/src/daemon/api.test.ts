@@ -106,4 +106,41 @@ describe('createDaemonApi deliver', () => {
       expect.anything()
     )
   })
+
+  it('upserts accounts and account instances via daemon HTTP endpoints', async () => {
+    const postMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: { accountRef: 'ref_1', providerKey: 'anthropic', label: 'Claude 2', kind: 'subscription' },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { id: 'inst_1', accountRef: 'ref_1', machineId: 'm_1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
+        error: null,
+      })
+    const fakeHttp: DaemonHttpApi = {
+      session: vi.fn(),
+      reports: vi.fn(),
+      brief: vi.fn(),
+      get: vi.fn(),
+      post: postMock,
+    }
+    const api = createDaemonApi(fakeHttp)
+    const account = await api.upsertAccount!({
+      accountRef: 'ref_1',
+      providerKey: 'anthropic',
+      label: 'Claude 2',
+      kind: 'subscription',
+    })
+    const instance = await api.upsertAccountInstance!({
+      accountRef: 'ref_1',
+      machineId: 'm_1',
+      harnessKey: 'claude',
+      configLocation: '~/.claude-account2',
+    })
+    expect(account).toMatchObject({ accountRef: 'ref_1', providerKey: 'anthropic' })
+    expect(instance).toMatchObject({ id: 'inst_1', machineId: 'm_1' })
+    expect(postMock).toHaveBeenNthCalledWith(1, '/delivery/accounts', expect.objectContaining({ accountRef: 'ref_1' }), expect.anything())
+    expect(postMock).toHaveBeenNthCalledWith(2, '/delivery/account-instances', expect.objectContaining({ machineId: 'm_1' }), expect.anything())
+  })
 })

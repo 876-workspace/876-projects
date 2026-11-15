@@ -1,0 +1,1035 @@
+import { chmod, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
+import { z } from 'zod'
+import {
+  ACCOUNT_KINDS,
+  ACCOUNT_STATUSES,
+  ACCOUNT_VISIBILITIES,
+  type Account,
+  type AccountInstance,
+  type AccountKind,
+  type AccountStatus,
+  type AccountVisibility,
+  type UpsertAccountInput,
+  type UpsertAccountInstanceInput,
+} from '@876/projects/accounts'
+import {
+  computeAccountRef,
+  computeInstallAccountRef,
+} from '@876/projects/agent-daemon'
+import {
+  LIMIT_CONFIDENCES,
+  type LimitConfidence,
+} from '@876/projects/usage-ledger'
+import type { HostEnvironment } from '../env.js'
+import { readMachineCredential } from './machine-monitor.js'
+import { accountInstance } from './observer.js'
+import {
+  checkSecretLookingEnv,
+  readProfilesConfig,
+  type LaunchProfileEntry,
+  type LaunchProfilesConfig,
+} from './profiles.js'
+
+const SAFE_ENV_VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
+const RAW_SECRET_TEXT_RE =
+  /(?:^|[\s=:])(?:sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._-]{10,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{20,}|xox[baprs]-[0-9A-Za-z-]{10,})/i
+
+export const localAccountEntrySchema = z.strictObject({
+  accountKey: z.string().min(1).max(200),
+  label: z.string().min(1).max(200),
+  providerKey: z.string().min(1).max(100),
+  kind: z.enum(ACCOUNT_KINDS),
+  visibility: z.enum(ACCOUNT_VISIBILITIES).optional(),
+  status: z.enum(ACCOUNT_STATUSES).optional(),
+  providerAccountId: z.string().min(1).max(200).nullable().optional(),
+  accountRef: z.string().min(1).max(200).nullable().optional(),
+  planId: z.string().min(1).max(200).nullable().optional(),
+  planLabel: z.string().min(1).max(200).nullable().optional(),
+  renew: z.string().min(1).max(60).nullable().optional(),
+  renewsAt: z.number().int().nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+})
+export type LocalAccountEntry = z.infer<typeof localAccountEntrySchema>
+
+export const localInstanceEntrySchema = z.strictObject({
+  id: z.string().min(1).max(200),
+  harness: z.string().min(1).max(100),
+  accountKey: z.string().min(1).max(200),
+  configDir: z.string().min(1).max(500).nullable().optional(),
+  env: z.record(z.string(), z.string()).optional(),
+  apiKeyEnv: z.string().min(1).max(120).nullable().optional(),
+  t3InstanceId: z.string().min(1).max(200).nullable().optional(),
+  confidence: z.enum(LIMIT_CONFIDENCES).optional(),
+})
+export type LocalInstanceEntry = z.infer<typeof localInstanceEntrySchema>
+
+export const accountsConfigSchema = z.strictObject({
+  accounts: z.record(z.string(), localAccountEntrySchema).default({}),
+  instances: z.record(z.string(), localInstanceEntrySchema).default({}),
+})
+export type AccountsConfig = z.infer<typeof accountsConfigSchema>
+
+export function accountsConfigPath(homeDir: string): string {
+  return join(homeDir, '.876', 'accounts.json')
+}
+
+export function assertNoSecretText(field: string, value: string): void {
+  const envWarnings = checkSecretLookingEnv({ [field]: value })
+  if (envWarnings.length > 0 || RAW_SECRET_TEXT_RE.test(value)) {
+    throw new Error(
+      `Refusing secret-looking value in ${field}; store only env variable names or non-secret identifiers in ~/.876/accounts.json.`
+    )
+  }
+}
+
+export function assertSafeEnvVarName(field: string, name: string): void {
+  if (!SAFE_ENV_VAR_NAME_RE.test(name) || RAW_SECRET_TEXT_RE.test(name)) {
+    throw new Error(
+      `Invalid env variable name in ${field}: pass only an env variable name such as OPENROUTER_API_KEY, never an assignment or secret value.`
+    )
+  }
+  assertNoSecretText('envVarName', name)
+}
+
+export function assertSafeEnvMap(
+  field: string,
+  envMap: Record<string, string> | undefined
+): void {
+  if (!envMap) return
+  const warnings = checkSecretLookingEnv(envMap)
+  if (warnings.length > 0) {
+    throw new Error(
+      `Refusing secret-looking env configuration in ${field}: ${warnings.join(' ')}`
+    )
+  }
+}
+
+export function validateAccountsConfigNoSecrets(config: AccountsConfig): void {
+  for (const [key, account] of Object.entries(config.accounts)) {
+    assertNoSecretText('accountKey', key)
+    assertNoSecretText('accountKey', account.accountKey)
+    assertNoSecretText('label', account.label)
+    assertNoSecretText('providerKey', account.providerKey)
+    if (account.providerAccountId) {
+      assertNoSecretText('providerAccountId', account.providerAccountId)
+    }
+    if (account.accountRef) assertNoSecretText('accountRef', account.accountRef)
+    if (account.planId) assertNoSecretText('planId', account.planId)
+    if (account.planLabel) assertNoSecretText('planLabel', account.planLabel)
+    if (account.notes) assertNoSecretText('notes', account.notes)
+  }
+  for (const [key, instance] of Object.entries(config.instances)) {
+    assertNoSecretText('instanceId', key)
+    assertNoSecretText('instanceId', instance.id)
+    assertNoSecretText('harness', instance.harness)
+    assertNoSecretText('accountKey', instance.accountKey)
+    if (instance.configDir) assertNoSecretText('configDir', instance.configDir)
+    if (instance.t3InstanceId) {
+      assertNoSecretText('t3InstanceId', instance.t3InstanceId)
+    }
+    if (instance.apiKeyEnv) {
+      assertSafeEnvVarName('apiKeyEnv', instance.apiKeyEnv)
+    }
+    assertSafeEnvMap(`instance.${key}.env`, instance.env)
+  }
+}
+
+function emptyAccountsConfig(): AccountsConfig {
+  return { accounts: {}, instances: {} }
+}
+
+function lookupRecord<T>(
+  record: Record<string, T>,
+  key: string | undefined
+): T | undefined {
+  if (key === undefined || !Object.hasOwn(record, key)) return undefined
+  return record[key]
+}
+
+export async function readAccountsConfig(
+  homeDir: string
+): Promise<AccountsConfig> {
+  try {
+    const raw = await readFile(accountsConfigPath(homeDir), 'utf8')
+    const parsed = accountsConfigSchema.parse(JSON.parse(raw))
+    validateAccountsConfigNoSecrets(parsed)
+    return parsed
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return emptyAccountsConfig()
+    }
+    throw error
+  }
+}
+
+export async function writeAccountsConfig(
+  homeDir: string,
+  config: AccountsConfig
+): Promise<void> {
+  const parsed = accountsConfigSchema.parse(config)
+  validateAccountsConfigNoSecrets(parsed)
+  const file = accountsConfigPath(homeDir)
+  await mkdir(dirname(file), { recursive: true, mode: 0o700 })
+  await writeFile(file, `${JSON.stringify(parsed, null, 2)}\n`, {
+    mode: 0o600,
+  })
+  await chmod(file, 0o600)
+}
+
+export function normalizeConfigLocation(
+  configDir: string,
+  homeDir: string
+): string {
+  const trimmedHome = homeDir.replace(/\/+$/, '')
+  const trimmedPath = configDir.replace(/\/+$/, '') || '/'
+  if (trimmedPath === trimmedHome) return '~'
+  if (trimmedPath.startsWith(`${trimmedHome}/`)) {
+    return `~/${trimmedPath.slice(trimmedHome.length + 1)}`
+  }
+  return trimmedPath
+}
+
+export function expandConfigLocation(
+  configLocation: string,
+  homeDir: string
+): string {
+  if (configLocation === '~') return homeDir
+  if (configLocation.startsWith('~/')) {
+    return join(homeDir, configLocation.slice(2))
+  }
+  return configLocation
+}
+
+export function defaultProviderForHarness(harness: string): string {
+  switch (harness) {
+    case 'claude':
+    case 'claude-code':
+      return 'anthropic'
+    case 'codex':
+    case 'codex-cli':
+    case 'codex-app':
+      return 'openai'
+    case 'agy':
+    case 'antigravity':
+    case 'gemini':
+      return 'google'
+    case 'opencode':
+      return 'opencode'
+    case 'openrouter':
+      return 'openrouter'
+    default:
+      return harness
+  }
+}
+
+export type ProviderAccountMetadata = {
+  providerKey: string
+  kind: AccountKind
+  /** Non-secret persisted provider id when safe to write into accounts.json. */
+  providerAccountId: string | null
+  /** Transient identity string used to derive `accountRef` when present. */
+  hashIdentity: string | null
+  confidence: LimitConfidence
+}
+
+async function readJsonRecord(
+  filePath: string
+): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = JSON.parse(await readFile(filePath, 'utf8'))
+    return raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : null
+  } catch {
+    return null
+  }
+}
+
+function nonEmptyString(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0
+    ? value.trim()
+    : null
+}
+
+function pickSafeId(
+  candidate: string | null,
+  field: string
+): string | null {
+  if (!candidate) return null
+  if (RAW_SECRET_TEXT_RE.test(candidate)) return null
+  if (checkSecretLookingEnv({ [field]: candidate }).length > 0) return null
+  return candidate
+}
+
+/**
+ * Reads only non-secret account identifiers from harness metadata directories.
+ * Never reads token files such as `.credentials.json` or `oauth_creds.json`.
+ */
+export async function readProviderAccountMetadata(input: {
+  harness: string
+  configDir: string
+  homeDir: string
+}): Promise<ProviderAccountMetadata> {
+  const providerKey = defaultProviderForHarness(input.harness)
+  if (input.harness === 'opencode') {
+    return {
+      providerKey: 'opencode',
+      kind: 'install',
+      providerAccountId: null,
+      hashIdentity: null,
+      confidence: 'high',
+    }
+  }
+
+  const resolvedDir = expandConfigLocation(input.configDir, input.homeDir)
+
+  if (input.harness === 'codex' || providerKey === 'openai') {
+    const auth = await readJsonRecord(join(resolvedDir, 'auth.json'))
+    const tokens =
+      auth?.tokens && typeof auth.tokens === 'object'
+        ? (auth.tokens as Record<string, unknown>)
+        : null
+    const id = pickSafeId(
+      nonEmptyString(tokens?.account_id) ??
+        nonEmptyString(tokens?.accountId) ??
+        nonEmptyString(auth?.account_id) ??
+        nonEmptyString(auth?.accountId) ??
+        nonEmptyString(auth?.chatgpt_account_id),
+      'providerAccountId'
+    )
+    return {
+      providerKey,
+      kind: 'subscription',
+      providerAccountId: id,
+      hashIdentity: id,
+      confidence: id ? 'high' : 'low',
+    }
+  }
+
+  if (input.harness === 'claude' || providerKey === 'anthropic') {
+    const candidates = [join(resolvedDir, '.claude.json')]
+    if (basename(resolvedDir) === '.claude') {
+      candidates.push(join(dirname(resolvedDir), '.claude.json'))
+    }
+    candidates.push(
+      join(resolvedDir, 'config.json'),
+      join(resolvedDir, 'settings.json'),
+      join(resolvedDir, 'account.json')
+    )
+    for (const file of candidates) {
+      const record = await readJsonRecord(file)
+      if (!record) continue
+      const oauth =
+        record.oauthAccount && typeof record.oauthAccount === 'object'
+          ? (record.oauthAccount as Record<string, unknown>)
+          : null
+      const id = pickSafeId(
+        nonEmptyString(oauth?.accountUuid) ??
+          nonEmptyString(record.accountUuid) ??
+          nonEmptyString(record.account_uuid) ??
+          nonEmptyString(oauth?.organizationUuid) ??
+          nonEmptyString(record.organizationUuid) ??
+          nonEmptyString(record.userID) ??
+          nonEmptyString(record.accountId),
+        'providerAccountId'
+      )
+      if (id) {
+        return {
+          providerKey,
+          kind: 'subscription',
+          providerAccountId: id,
+          hashIdentity: id,
+          confidence: 'high',
+        }
+      }
+    }
+    return {
+      providerKey,
+      kind: 'subscription',
+      providerAccountId: null,
+      hashIdentity: null,
+      confidence: 'low',
+    }
+  }
+
+  if (input.harness === 'agy' || providerKey === 'google') {
+    const candidates = [
+      join(resolvedDir, 'google_accounts.json'),
+      join(resolvedDir, 'account.json'),
+      join(resolvedDir, 'settings.json'),
+      join(resolvedDir, 'antigravity.json'),
+    ]
+    for (const file of candidates) {
+      const record = await readJsonRecord(file)
+      if (!record) continue
+      const opaqueId = pickSafeId(
+        nonEmptyString(record.googleAccountId) ??
+          nonEmptyString(record.accountId) ??
+          nonEmptyString(record.userId) ??
+          nonEmptyString(record.sub) ??
+          nonEmptyString(record.id),
+        'providerAccountId'
+      )
+      if (opaqueId) {
+        return {
+          providerKey,
+          kind: 'subscription',
+          providerAccountId: opaqueId,
+          hashIdentity: opaqueId,
+          confidence: 'high',
+        }
+      }
+      const active = pickSafeId(
+        nonEmptyString(record.active),
+        'providerAccountId'
+      )
+      if (active) {
+        const looksLikeEmail = active.includes('@')
+        return {
+          providerKey,
+          kind: 'subscription',
+          providerAccountId: looksLikeEmail ? null : active,
+          hashIdentity: active,
+          confidence: 'high',
+        }
+      }
+    }
+    return {
+      providerKey,
+      kind: 'subscription',
+      providerAccountId: null,
+      hashIdentity: null,
+      confidence: 'low',
+    }
+  }
+
+  return {
+    providerKey,
+    kind: 'subscription',
+    providerAccountId: null,
+    hashIdentity: null,
+    confidence: 'low',
+  }
+}
+
+export function resolveAccountRefFromParts(input: {
+  salt: string | null | undefined
+  machineId: string | null | undefined
+  providerKey: string
+  kind: AccountKind
+  providerAccountId?: string | null
+  hashIdentity?: string | null
+  explicitAccountRef?: string | null
+  configLocation?: string | null
+  accountKey: string
+  confidence?: LimitConfidence
+}): { accountRef: string | null; confidence: LimitConfidence } {
+  if (input.explicitAccountRef) {
+    return {
+      accountRef: input.explicitAccountRef,
+      confidence: input.confidence ?? 'high',
+    }
+  }
+  if (!input.salt) {
+    return {
+      accountRef: null,
+      confidence: input.confidence ?? 'low',
+    }
+  }
+  const location = input.configLocation ?? input.accountKey
+  const identity = input.hashIdentity ?? input.providerAccountId ?? null
+  if (input.kind === 'install') {
+    if (!input.machineId) {
+      return { accountRef: null, confidence: 'low' }
+    }
+    return {
+      accountRef: computeInstallAccountRef({
+        salt: input.salt,
+        providerKey: input.providerKey,
+        machineId: input.machineId,
+        configLocation: location,
+      }),
+      confidence: input.confidence ?? 'high',
+    }
+  }
+  if (identity) {
+    return {
+      accountRef: computeAccountRef({
+        salt: input.salt,
+        providerKey: input.providerKey,
+        identity,
+      }),
+      confidence: input.confidence ?? 'high',
+    }
+  }
+  if (!input.machineId) {
+    return { accountRef: null, confidence: 'low' }
+  }
+  return {
+    accountRef: computeInstallAccountRef({
+      salt: input.salt,
+      providerKey: input.providerKey,
+      machineId: input.machineId,
+      configLocation: location,
+    }),
+    confidence: 'low',
+  }
+}
+
+export type DetectedAccountProposal = {
+  id: string
+  accountKey: string
+  label: string
+  harness: string
+  providerKey: string
+  kind: AccountKind
+  configLocation: string
+  providerAccountId: string | null
+  accountRef: string | null
+  confidence: LimitConfidence
+  hashIdentity: string | null
+}
+
+async function isDirectory(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+function claudeVariantId(dirName: string): string {
+  if (dirName === '.claude') return 'claude'
+  const raw = dirName.replace(/^\.claude-/, '')
+  const accountMatch = /^account(\d+)$/.exec(raw)
+  if (accountMatch) return `claude${accountMatch[1]}`
+  if (/^\d+$/.test(raw)) return `claude${raw}`
+  return `claude-${raw}`
+}
+
+function codexVariantId(dirName: string): string {
+  if (dirName === '.codex') return 'codex'
+  const raw = dirName.replace(/^\.codex-/, '')
+  const accountMatch = /^account(\d+)$/.exec(raw)
+  if (accountMatch) return `codex${accountMatch[1]}`
+  if (/^\d+$/.test(raw)) return `codex${raw}`
+  return `codex-${raw}`
+}
+
+function agyVariantLabel(id: string): string {
+  const suffix = id.replace(/^agy/, '')
+  return suffix ? `Antigravity ${suffix.replace(/^-/, '')}` : 'Antigravity'
+}
+
+export async function detectAccounts(
+  host: HostEnvironment,
+  options: {
+    machineId?: string | null
+    salt?: string | null
+  } = {}
+): Promise<DetectedAccountProposal[]> {
+  const cred =
+    options.salt && options.machineId
+      ? null
+      : await readMachineCredential(host.homeDir)
+  const salt = options.salt ?? cred?.accountRefSalt ?? null
+  const machineIdValue = options.machineId ?? cred?.machineId ?? null
+
+  const candidates: Array<{
+    id: string
+    label: string
+    harness: string
+    configDir: string
+    apiKeyEnv?: string | null
+  }> = []
+
+  const seenDirs = new Set<string>()
+  const pushCandidate = (candidate: {
+    id: string
+    label: string
+    harness: string
+    configDir: string
+    apiKeyEnv?: string | null
+  }) => {
+    const loc = normalizeConfigLocation(candidate.configDir, host.homeDir)
+    const dedupeKey = `${candidate.harness}:${loc}`
+    if (seenDirs.has(dedupeKey)) return
+    seenDirs.add(dedupeKey)
+    candidates.push({ ...candidate, configDir: loc })
+  }
+
+  let homeEntries: string[] = []
+  try {
+    homeEntries = (await readdir(host.homeDir)).sort()
+  } catch {
+    homeEntries = []
+  }
+
+  // Claude: ~/.claude first, then ~/.claude-* variants (e.g. ~/.claude-account2)
+  const claudeDirs = homeEntries
+    .filter((name) => name === '.claude' || name.startsWith('.claude-'))
+    .sort((a, b) => (a === '.claude' ? -1 : b === '.claude' ? 1 : a.localeCompare(b)))
+  for (const dirName of claudeDirs) {
+    const full = join(host.homeDir, dirName)
+    if (!(await isDirectory(full))) continue
+    const id = claudeVariantId(dirName)
+    const suffix = id === 'claude' ? '' : ` ${id.replace(/^claude-?/, '')}`
+    pushCandidate({
+      id,
+      label: `Claude${suffix}`,
+      harness: 'claude',
+      configDir: full,
+    })
+  }
+
+  // Codex: ~/.codex first, then ~/.codex-* variants
+  const codexDirs = homeEntries
+    .filter((name) => name === '.codex' || name.startsWith('.codex-'))
+    .sort((a, b) => (a === '.codex' ? -1 : b === '.codex' ? 1 : a.localeCompare(b)))
+  for (const dirName of codexDirs) {
+    const full = join(host.homeDir, dirName)
+    if (!(await isDirectory(full))) continue
+    const id = codexVariantId(dirName)
+    const suffix = id === 'codex' ? '' : ` ${id.replace(/^codex-?/, '')}`
+    pushCandidate({
+      id,
+      label: `Codex${suffix}`,
+      harness: 'codex',
+      configDir: full,
+    })
+  }
+
+  // Antigravity: ~/.gemini, ~/agy-home/.gemini, ~/agy2-home/.gemini, ~/agy3-home/.gemini
+  if (await isDirectory(join(host.homeDir, '.gemini'))) {
+    pushCandidate({
+      id: 'agy',
+      label: 'Antigravity',
+      harness: 'agy',
+      configDir: join(host.homeDir, '.gemini'),
+    })
+  }
+  const agyHomes = homeEntries
+    .filter((name) => /^agy\d*-home$/.test(name))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+  for (const dirName of agyHomes) {
+    const fullHome = join(host.homeDir, dirName)
+    if (!(await isDirectory(fullHome))) continue
+    const geminiDir = join(fullHome, '.gemini')
+    const configDir = (await isDirectory(geminiDir)) ? geminiDir : fullHome
+    const num = /^agy(\d*)-home$/.exec(dirName)?.[1] ?? ''
+    const id = num ? `agy${num}` : 'agy'
+    pushCandidate({
+      id,
+      label: agyVariantLabel(id),
+      harness: 'agy',
+      configDir,
+    })
+  }
+
+  // OpenCode: ~/.local/share/opencode (or ~/.config/opencode fallback)
+  const openCodeData = join(host.homeDir, '.local', 'share', 'opencode')
+  const openCodeConfig = join(host.homeDir, '.config', 'opencode')
+  if (await isDirectory(openCodeData)) {
+    pushCandidate({
+      id: 'opencode',
+      label: 'OpenCode',
+      harness: 'opencode',
+      configDir: openCodeData,
+    })
+  } else if (await isDirectory(openCodeConfig)) {
+    pushCandidate({
+      id: 'opencode',
+      label: 'OpenCode',
+      harness: 'opencode',
+      configDir: openCodeConfig,
+    })
+  }
+
+  // Also include distinct config dirs defined in ~/.876/profiles.json
+  const profilesConfig = await readProfilesConfig(host).catch(
+    (): LaunchProfilesConfig => ({
+      profiles: {},
+    })
+  )
+  for (const [profileName, profile] of Object.entries(profilesConfig.profiles)) {
+    if (!profile.env) continue
+    const loc = accountInstance(profile.harness, profile.env, host.homeDir)
+    if (!loc) continue
+    const id = profile.account?.trim() || profileName
+    pushCandidate({
+      id,
+      label: id,
+      harness: profile.harness,
+      configDir: loc,
+    })
+  }
+
+  const results: DetectedAccountProposal[] = []
+  for (const candidate of candidates) {
+    const metadata = await readProviderAccountMetadata({
+      harness: candidate.harness,
+      configDir: candidate.configDir,
+      homeDir: host.homeDir,
+    })
+    const resolved = resolveAccountRefFromParts({
+      salt,
+      machineId: machineIdValue,
+      providerKey: metadata.providerKey,
+      kind: metadata.kind,
+      providerAccountId: metadata.providerAccountId,
+      hashIdentity: metadata.hashIdentity,
+      configLocation: candidate.configDir,
+      accountKey: candidate.id,
+      confidence: metadata.confidence,
+    })
+    results.push({
+      id: candidate.id,
+      accountKey: candidate.id,
+      label: candidate.label,
+      harness: candidate.harness,
+      providerKey: metadata.providerKey,
+      kind: metadata.kind,
+      configLocation: candidate.configDir,
+      providerAccountId: metadata.providerAccountId,
+      accountRef: resolved.accountRef,
+      confidence: resolved.confidence,
+      hashIdentity: metadata.hashIdentity,
+    })
+  }
+  return results
+}
+
+export async function upsertLocalAccount(
+  host: HostEnvironment,
+  input: LocalAccountEntry
+): Promise<AccountsConfig> {
+  const config = await readAccountsConfig(host.homeDir)
+  config.accounts[input.accountKey] = localAccountEntrySchema.parse(input)
+  await writeAccountsConfig(host.homeDir, config)
+  return config
+}
+
+export async function mapLocalInstance(
+  host: HostEnvironment,
+  input: LocalInstanceEntry
+): Promise<AccountsConfig> {
+  const config = await readAccountsConfig(host.homeDir)
+  if (!lookupRecord(config.accounts, input.accountKey)) {
+    throw new Error(
+      `Unknown account "${input.accountKey}". Add it first with eight76 accounts add or pass --provider.`
+    )
+  }
+  config.instances[input.id] = localInstanceEntrySchema.parse(input)
+  await writeAccountsConfig(host.homeDir, config)
+  return config
+}
+
+export type ResolvedAccountInfo = {
+  /** Human-facing display label (`profile.account ?? account.label ?? profile.harness`). */
+  label: string
+  /** Canonical salted accountRef when enrolled/configured, else fallback label. */
+  accountRef: string
+  confidence: LimitConfidence
+  account?: LocalAccountEntry
+  instance?: LocalInstanceEntry
+}
+
+export async function resolveAccountEntryRef(input: {
+  homeDir: string
+  account: LocalAccountEntry
+  instance?: LocalInstanceEntry
+  salt?: string | null
+  machineId?: string | null
+}): Promise<{ accountRef: string | null; confidence: LimitConfidence }> {
+  const cred =
+    input.salt && input.machineId
+      ? null
+      : await readMachineCredential(input.homeDir)
+  const salt = input.salt ?? cred?.accountRefSalt ?? null
+  const machineIdValue = input.machineId ?? cred?.machineId ?? null
+
+  let metadata: ProviderAccountMetadata | null = null
+  if (input.instance?.configDir) {
+    metadata = await readProviderAccountMetadata({
+      harness: input.instance.harness,
+      configDir: input.instance.configDir,
+      homeDir: input.homeDir,
+    })
+  }
+  const providerAccountId =
+    input.account.providerAccountId ?? metadata?.providerAccountId ?? null
+  const hashIdentity =
+    metadata?.hashIdentity ?? input.account.providerAccountId ?? null
+  const confidence =
+    input.instance?.confidence ??
+    (providerAccountId || hashIdentity || input.account.kind === 'install'
+      ? 'high'
+      : 'low')
+
+  const configLocation = input.instance?.configDir
+    ? normalizeConfigLocation(input.instance.configDir, input.homeDir)
+    : input.instance?.apiKeyEnv
+      ? `env:${input.instance.apiKeyEnv}`
+      : input.instance?.id ?? input.account.accountKey
+
+  return resolveAccountRefFromParts({
+    salt,
+    machineId: machineIdValue,
+    providerKey: input.account.providerKey,
+    kind: input.account.kind,
+    providerAccountId,
+    hashIdentity,
+    explicitAccountRef: input.account.accountRef ?? null,
+    configLocation,
+    accountKey: input.account.accountKey,
+    confidence,
+  })
+}
+
+/**
+ * Resolves a LaunchProfileEntry into its human display label AND canonical
+ * `accountRef`. Falls back to the profile's display label when the machine is
+ * un-enrolled and no explicit `accountRef` is stored.
+ */
+export async function resolveProfileAccount(
+  host: HostEnvironment,
+  profile: LaunchProfileEntry,
+  options: {
+    env?: Record<string, string | undefined>
+    salt?: string | null
+    machineId?: string | null
+  } = {}
+): Promise<ResolvedAccountInfo> {
+  const fallbackLabel = profile.account ?? profile.harness
+  const config = await readAccountsConfig(host.homeDir).catch(
+    emptyAccountsConfig
+  )
+  const mergedEnv = { ...(options.env ?? {}), ...(profile.env ?? {}) }
+  const dirFromEnv = accountInstance(profile.harness, mergedEnv, host.homeDir)
+
+  const instance = Object.values(config.instances).find((entry) => {
+    if (entry.harness !== profile.harness) return false
+    if (profile.account && (entry.id === profile.account || entry.accountKey === profile.account)) {
+      return true
+    }
+    if (dirFromEnv && entry.configDir) {
+      return (
+        normalizeConfigLocation(entry.configDir, host.homeDir) ===
+        normalizeConfigLocation(dirFromEnv, host.homeDir)
+      )
+    }
+    return !profile.account && entry.id === profile.harness
+  })
+
+  const account =
+    (instance ? lookupRecord(config.accounts, instance.accountKey) : undefined) ??
+    (profile.account ? lookupRecord(config.accounts, profile.account) : undefined) ??
+    (profile.account
+      ? Object.values(config.accounts).find(
+          (entry) =>
+            entry.accountRef === profile.account ||
+            entry.label === profile.account
+        )
+      : undefined)
+
+  if (account) {
+    const resolved = await resolveAccountEntryRef({
+      homeDir: host.homeDir,
+      account,
+      instance,
+      salt: options.salt,
+      machineId: options.machineId,
+    })
+    return {
+      label: profile.account ?? account.label,
+      accountRef: resolved.accountRef ?? account.accountRef ?? fallbackLabel,
+      confidence: resolved.confidence,
+      account,
+      instance,
+    }
+  }
+
+  const cred =
+    options.salt && options.machineId
+      ? null
+      : await readMachineCredential(host.homeDir)
+  const salt = options.salt ?? cred?.accountRefSalt ?? null
+  const machineIdValue = options.machineId ?? cred?.machineId ?? null
+
+  if (salt && dirFromEnv) {
+    const metadata = await readProviderAccountMetadata({
+      harness: profile.harness,
+      configDir: dirFromEnv,
+      homeDir: host.homeDir,
+    })
+    const resolved = resolveAccountRefFromParts({
+      salt,
+      machineId: machineIdValue,
+      providerKey: metadata.providerKey,
+      kind: metadata.kind,
+      providerAccountId: metadata.providerAccountId,
+      hashIdentity: metadata.hashIdentity,
+      configLocation: normalizeConfigLocation(dirFromEnv, host.homeDir),
+      accountKey: fallbackLabel,
+      confidence: metadata.confidence,
+    })
+    if (resolved.accountRef) {
+      return {
+        label: fallbackLabel,
+        accountRef: resolved.accountRef,
+        confidence: resolved.confidence,
+      }
+    }
+  }
+
+  return {
+    label: fallbackLabel,
+    accountRef: fallbackLabel,
+    confidence: 'low',
+  }
+}
+
+export async function resolveAccountTargetRef(
+  homeDir: string,
+  target: string,
+  options: { salt?: string | null; machineId?: string | null } = {}
+): Promise<{ accountRef: string; label: string }> {
+  const config = await readAccountsConfig(homeDir).catch(emptyAccountsConfig)
+  const byAccount =
+    lookupRecord(config.accounts, target) ??
+    Object.values(config.accounts).find(
+      (entry) => entry.accountRef === target || entry.label === target
+    )
+  if (byAccount) {
+    const instance = Object.values(config.instances).find(
+      (entry) => entry.accountKey === byAccount.accountKey
+    )
+    const resolved = await resolveAccountEntryRef({
+      homeDir,
+      account: byAccount,
+      instance,
+      salt: options.salt,
+      machineId: options.machineId,
+    })
+    return {
+      accountRef: resolved.accountRef ?? byAccount.accountRef ?? target,
+      label: byAccount.label,
+    }
+  }
+  const byInstance = lookupRecord(config.instances, target)
+  const account = byInstance
+    ? lookupRecord(config.accounts, byInstance.accountKey)
+    : undefined
+  if (byInstance && account) {
+    const resolved = await resolveAccountEntryRef({
+      homeDir,
+      account,
+      instance: byInstance,
+      salt: options.salt,
+      machineId: options.machineId,
+    })
+    return {
+      accountRef: resolved.accountRef ?? account.accountRef ?? target,
+      label: account.label,
+    }
+  }
+  return { accountRef: target, label: target }
+}
+
+export async function syncAccountsToApi(options: {
+  homeDir: string
+  machineId: string
+  salt: string | null
+  upsertAccount: (input: UpsertAccountInput) => Promise<Account | null>
+  upsertInstance: (
+    input: UpsertAccountInstanceInput
+  ) => Promise<AccountInstance | null>
+  now?: number
+}): Promise<{ accounts: number; instances: number; skipped: number }> {
+  const config = await readAccountsConfig(options.homeDir)
+  const resolvedRefs = new Map<string, string>()
+  let accountsCount = 0
+  let instancesCount = 0
+  let skipped = 0
+
+  for (const account of Object.values(config.accounts)) {
+    const firstInstance = Object.values(config.instances).find(
+      (inst) => inst.accountKey === account.accountKey
+    )
+    const resolved = await resolveAccountEntryRef({
+      homeDir: options.homeDir,
+      account,
+      instance: firstInstance,
+      salt: options.salt,
+      machineId: options.machineId,
+    })
+    const accountRef = resolved.accountRef
+    if (!accountRef) {
+      skipped += 1
+      continue
+    }
+    const result = await options.upsertAccount({
+      accountRef,
+      providerKey: account.providerKey,
+      label: account.label,
+      kind: account.kind,
+      ...(account.visibility ? { visibility: account.visibility } : {}),
+      ...(account.status ? { status: account.status } : {}),
+      ...(account.planId !== undefined ? { planId: account.planId } : {}),
+      ...(account.planLabel !== undefined
+        ? { planLabel: account.planLabel }
+        : {}),
+      ...(account.renew !== undefined ? { renew: account.renew } : {}),
+      ...(account.renewsAt !== undefined
+        ? { renewsAt: account.renewsAt }
+        : {}),
+      ...(account.notes !== undefined ? { notes: account.notes } : {}),
+    })
+    if (result) {
+      resolvedRefs.set(account.accountKey, result.accountRef)
+      accountsCount += 1
+    }
+  }
+
+  for (const instance of Object.values(config.instances)) {
+    const account = lookupRecord(config.accounts, instance.accountKey)
+    if (!account) {
+      skipped += 1
+      continue
+    }
+    const accountRef =
+      resolvedRefs.get(instance.accountKey) ??
+      (
+        await resolveAccountEntryRef({
+          homeDir: options.homeDir,
+          account,
+          instance,
+          salt: options.salt,
+          machineId: options.machineId,
+        })
+      ).accountRef
+    if (!accountRef) {
+      skipped += 1
+      continue
+    }
+    const location = instance.configDir
+      ? normalizeConfigLocation(instance.configDir, options.homeDir)
+      : instance.apiKeyEnv
+        ? `env:${instance.apiKeyEnv}`
+        : instance.id
+    const upserted = await options.upsertInstance({
+      accountRef,
+      machineId: options.machineId,
+      harnessKey: instance.harness,
+      configLocation: location,
+      ...(instance.t3InstanceId !== undefined
+        ? { t3InstanceId: instance.t3InstanceId }
+        : {}),
+      ...(options.now !== undefined ? { lastSeenAt: options.now } : {}),
+    })
+    if (upserted) instancesCount += 1
+  }
+
+  return { accounts: accountsCount, instances: instancesCount, skipped }
+}

@@ -502,7 +502,7 @@ describe('incident replay', () => {
       expect(fake.upserts).toHaveLength(1)
       expect(fake.upserts[0]).toMatchObject({
         harnessKey: 'codex',
-        account: 'codex-a',
+        accountRef: 'codex-a',
         model: null,
         bucket: 'codex',
         status: 'suspended',

@@ -445,6 +445,7 @@ export class Engine {
         model: params.model ?? null,
         account: params.account ?? null,
         usageAccount: params.usageAccount ?? null,
+        accountRef: params.accountRef ?? null,
         reportPath: params.reportPath ?? null,
         goalRequested: params.goalRequested ?? false,
       },
@@ -1282,12 +1283,14 @@ export class Engine {
       let limits: LimitInput[] = []
 
       if (isCodex) {
-        // Limits belong to an account: the label the launch's profile names.
         const parsed = readCodexRollout(content, {
           sessionId: identity.nativeSessionId,
           fallbackModel: session.identity.model.value ?? undefined,
           machineId: this.options.machineId,
-          accountRef: entry.launch?.usageAccount ?? 'codex',
+          accountRef:
+            entry.launch?.accountRef ??
+            entry.launch?.usageAccount ??
+            'codex',
           fingerprint,
           harnessKey: 'codex',
         })

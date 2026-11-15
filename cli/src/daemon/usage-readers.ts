@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto'
 
 import { createBucketMap, windowKindFromMinutes, type BucketMap } from './buckets.js'
 import { parseQuotaReset } from './quota.js'
+import type { LimitConfidence } from '@876/projects/usage-ledger'
 import type { LedgerRow } from './usage-ledger.js'
+import {
+  readT3UsageWindows,
+  type T3UsageWindowSource,
+} from './t3-usage-source.js'
 
 export type HistoryUsageObservation = {
   source: 'history-scan'
@@ -72,11 +77,12 @@ export function readCodexRollout(
     sessionId: string
     fallbackModel?: string
     machineId: string
-    /** The account's instance label; limits belong to an account. */
+    /** Canonical account ref; limits belong to an account. */
     accountRef: string
     fingerprint: string
     harnessKey?: string
     buckets?: BucketMap
+    confidence?: LimitConfidence
   }
 ): { observations: HistoryUsageObservation[]; limits: LimitInput[] } {
   const observations: HistoryUsageObservation[] = []
@@ -193,6 +199,7 @@ export function readCodexRollout(
         typeof window.resets_at === 'number' && Number.isInteger(window.resets_at)
           ? window.resets_at
           : null
+      const rawLimitId = (lastRateLimits as { limit_id?: unknown }).limit_id
       limits.push({
         observedOnMachineId: ctx.machineId,
         harnessKey,
@@ -200,12 +207,19 @@ export function readCodexRollout(
         bucket: buckets.bucketOf(harnessKey, null),
         windowKind,
         windowMinutes: minutes,
+        scope: 'account',
+        rawId:
+          typeof rawLimitId === 'string' && rawLimitId ? rawLimitId : null,
         scopeModel: null,
+        unit: 'percent',
+        used: usedPercent,
+        limit: 100,
         state:
           usedPercent >= 100 && (resetsAt === null || resetsAt > lastRateLimitsObservedAt)
             ? 'exhausted'
             : 'available',
         provenance: 'reported',
+        confidence: ctx.confidence ?? 'high',
         usedPercent,
         resetsAt,
         observedAt: lastRateLimitsObservedAt,
@@ -316,7 +330,12 @@ function agyWindowMinutes(window: string): number | null {
  */
 export function readAgyUsage(
   output: string,
-  ctx: { account: string; buckets?: BucketMap; observedAt: number }
+  ctx: {
+    accountRef: string
+    buckets?: BucketMap
+    observedAt: number
+    confidence?: LimitConfidence
+  }
 ): LedgerRow[] {
   let parsed: unknown
   try {
@@ -357,17 +376,28 @@ export function readAgyUsage(
           : null
       const description =
         typeof entry.description === 'string' ? entry.description : ''
+      const usedPercent =
+        Math.round(Math.min(1, Math.max(0, 1 - fraction)) * 1000) / 10
       rows.push({
         harnessKey: 'agy',
-        accountRef: ctx.account,
+        accountRef: ctx.accountRef,
         bucket,
         windowKind:
           minutes !== null ? windowKindFromMinutes(minutes) : entry.window,
         windowMinutes: minutes,
+        scope: 'model_family',
+        rawId: typeof entry.id === 'string' && entry.id ? entry.id : null,
         scopeModel: null,
-        state: fraction <= 0 || /hit your/i.test(description) ? 'exhausted' : 'available',
+        unit: 'percent',
+        used: usedPercent,
+        limit: 100,
+        state:
+          fraction <= 0 || /hit your/i.test(description)
+            ? 'exhausted'
+            : 'available',
         provenance: 'reported',
-        usedPercent: Math.round(Math.min(1, Math.max(0, 1 - fraction)) * 1000) / 10,
+        confidence: ctx.confidence ?? 'high',
+        usedPercent,
         resetsAt: resetsAt !== null && Number.isFinite(resetsAt) ? resetsAt : null,
         observedAt: ctx.observedAt,
       })
@@ -384,7 +414,12 @@ export function readAgyUsage(
  */
 export function readClaudeUsage(
   text: string,
-  ctx: { account: string; buckets?: BucketMap; observedAt: number }
+  ctx: {
+    accountRef: string
+    buckets?: BucketMap
+    observedAt: number
+    confidence?: LimitConfidence
+  }
 ): LedgerRow[] {
   const bucket = (ctx.buckets ?? createBucketMap()).bucketOf('claude', null)
   const rows: LedgerRow[] = []
@@ -397,16 +432,26 @@ export function readClaudeUsage(
     const used = Number(match[3])
     const resetsAt = parseQuotaReset(match[4] ?? '', ctx.observedAt)
     const session = match[1]!.toLowerCase() === 'session'
-    const scope = match[2]?.trim()
+    const scopeLabel = match[2]?.trim()
+    const scopeModel =
+      !session && scopeLabel && !/^all models$/i.test(scopeLabel)
+        ? scopeLabel.toLowerCase()
+        : null
     rows.push({
       harnessKey: 'claude',
-      accountRef: ctx.account,
+      accountRef: ctx.accountRef,
       bucket,
       windowKind: session ? 'five_hour' : 'weekly',
       windowMinutes: session ? 300 : 10080,
-      scopeModel: !session && scope && !/^all models$/i.test(scope) ? scope.toLowerCase() : null,
+      scope: scopeModel ? 'model_family' : 'account',
+      rawId: null,
+      scopeModel,
+      unit: 'percent',
+      used,
+      limit: 100,
       state: used >= 100 ? 'exhausted' : 'available',
       provenance: 'reported',
+      confidence: ctx.confidence ?? 'high',
       usedPercent: used,
       resetsAt,
       observedAt: ctx.observedAt,
@@ -414,3 +459,303 @@ export function readClaudeUsage(
   }
   return rows
 }
+
+export type OpenRouterKeyResponse = {
+  data?: {
+    id?: string
+    name?: string
+    label?: string
+    limit?: number | null
+    limit_remaining?: number | null
+    limit_reset?: string | null
+    usage?: number
+    usage_daily?: number
+    usage_weekly?: number
+    usage_monthly?: number
+    is_free_tier?: boolean
+    free_model_daily_requests?: {
+      limit?: number
+      used?: number
+      remaining?: number
+    } | null
+  }
+}
+
+export type OpenRouterCreditsResponse = {
+  data?: {
+    total_credits?: number
+    total_usage?: number
+  }
+}
+
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
+
+function openRouterResetSeconds(
+  value: string | null | undefined,
+  observedAt = Math.floor(Date.now() / 1000)
+): number | null {
+  if (!value) return null
+  const normalized = value.trim().toLowerCase()
+  if (normalized === 'daily' || normalized === 'weekly' || normalized === 'monthly') {
+    const nowDate = new Date(observedAt * 1000)
+    if (normalized === 'daily') {
+      return Math.floor(
+        Date.UTC(
+          nowDate.getUTCFullYear(),
+          nowDate.getUTCMonth(),
+          nowDate.getUTCDate() + 1
+        ) / 1000
+      )
+    }
+    if (normalized === 'weekly') {
+      const day = nowDate.getUTCDay()
+      const daysUntilMonday = day === 0 ? 1 : 8 - day
+      return Math.floor(
+        Date.UTC(
+          nowDate.getUTCFullYear(),
+          nowDate.getUTCMonth(),
+          nowDate.getUTCDate() + daysUntilMonday
+        ) / 1000
+      )
+    }
+    return Math.floor(
+      Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth() + 1, 1) / 1000
+    )
+  }
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? Math.floor(ms / 1000) : null
+}
+
+function openRouterWindowKind(limitReset: string | null | undefined): {
+  windowKind: string
+  windowMinutes: number | null
+} {
+  switch (limitReset?.toLowerCase()) {
+    case 'daily':
+      return { windowKind: 'daily', windowMinutes: 1440 }
+    case 'weekly':
+      return { windowKind: 'weekly', windowMinutes: 10080 }
+    case 'monthly':
+      return { windowKind: 'monthly', windowMinutes: 43200 }
+    default:
+      return { windowKind: 'balance', windowMinutes: null }
+  }
+}
+
+function percentFromAmounts(used: number | null, limit: number | null): number | null {
+  if (used === null || limit === null || limit <= 0) return null
+  return Math.round(Math.min(100, Math.max(0, (used / limit) * 100)) * 10) / 10
+}
+
+/**
+ * Reads OpenRouter key budget, free-tier daily quota, and account credits from
+ * the official OpenRouter API using the key in `env[input.apiKeyEnv]`. Never
+ * persists or logs the API key.
+ */
+export async function readOpenRouterUsage(input: {
+  machineId: string
+  accountRef: string
+  apiKeyEnv: string
+  harnessKey?: string
+  bucket?: string
+  env?: Record<string, string | undefined>
+  observedAt?: number
+  confidence?: LimitConfidence
+  fetch?: typeof fetch
+  baseUrl?: string
+}): Promise<LimitInput[]> {
+  const apiKey = (input.env ?? process.env)[input.apiKeyEnv]?.trim()
+  if (!apiKey) return []
+  const fetcher = input.fetch ?? globalThis.fetch
+  const baseUrl = (input.baseUrl ?? OPENROUTER_BASE_URL).replace(/\/+$/, '')
+  const observedAt = input.observedAt ?? Math.floor(Date.now() / 1000)
+  const harnessKey = input.harnessKey ?? 'openrouter'
+  const bucket = input.bucket ?? 'openrouter'
+  const confidence = input.confidence ?? 'high'
+  const headers = {
+    authorization: `Bearer ${apiKey}`,
+    accept: 'application/json',
+  }
+
+  const limits: LimitInput[] = []
+
+  const keyRes = await fetcher(`${baseUrl}/key`, { headers }).catch(() => null)
+  if (keyRes?.ok) {
+    const body = (await keyRes.json().catch(() => null)) as OpenRouterKeyResponse | null
+    const data = body?.data
+    if (data && typeof data === 'object') {
+      const limit =
+        typeof data.limit === 'number' && Number.isFinite(data.limit)
+          ? data.limit
+          : null
+      const remaining =
+        typeof data.limit_remaining === 'number' &&
+        Number.isFinite(data.limit_remaining)
+          ? data.limit_remaining
+          : null
+      const usage =
+        typeof data.usage === 'number' && Number.isFinite(data.usage)
+          ? data.usage
+          : limit !== null && remaining !== null
+            ? Math.max(0, limit - remaining)
+            : null
+      if (limit !== null || remaining !== null) {
+        const { windowKind, windowMinutes } = openRouterWindowKind(
+          data.limit_reset
+        )
+        const resetsAt = openRouterResetSeconds(data.limit_reset, observedAt)
+        const exhausted =
+          (remaining !== null && remaining <= 0) ||
+          (limit !== null && usage !== null && usage >= limit)
+        limits.push({
+          observedOnMachineId: input.machineId,
+          harnessKey,
+          accountRef: input.accountRef,
+          bucket,
+          windowKind,
+          windowMinutes,
+          scope: 'account',
+          rawId: 'openrouter:key',
+          scopeModel: null,
+          unit: 'usd',
+          used: usage,
+          limit,
+          usedPercent: percentFromAmounts(usage, limit),
+          state: exhausted ? 'exhausted' : 'available',
+          provenance: 'reader',
+          confidence,
+          resetsAt,
+          observedAt,
+        })
+      }
+
+      const freeDaily = data.free_model_daily_requests
+      if (freeDaily && typeof freeDaily === 'object') {
+        const freeLimit =
+          typeof freeDaily.limit === 'number' && Number.isFinite(freeDaily.limit)
+            ? freeDaily.limit
+            : null
+        const freeRemaining =
+          typeof freeDaily.remaining === 'number' &&
+          Number.isFinite(freeDaily.remaining)
+            ? freeDaily.remaining
+            : null
+        const freeUsed =
+          typeof freeDaily.used === 'number' && Number.isFinite(freeDaily.used)
+            ? freeDaily.used
+            : freeLimit !== null && freeRemaining !== null
+              ? Math.max(0, freeLimit - freeRemaining)
+              : null
+        if (freeLimit !== null || freeUsed !== null) {
+          const exhausted =
+            (freeRemaining !== null && freeRemaining <= 0) ||
+            (freeLimit !== null && freeUsed !== null && freeUsed >= freeLimit)
+          limits.push({
+            observedOnMachineId: input.machineId,
+            harnessKey,
+            accountRef: input.accountRef,
+            bucket: `${bucket}:free`,
+            windowKind: 'daily',
+            windowMinutes: 1440,
+            scope: 'model_family',
+            rawId: 'openrouter:free_daily',
+            scopeModel: ':free',
+            unit: 'requests',
+            used: freeUsed,
+            limit: freeLimit,
+            usedPercent: percentFromAmounts(freeUsed, freeLimit),
+            state: exhausted ? 'exhausted' : 'available',
+            provenance: 'reader',
+            confidence,
+            resetsAt: null,
+            observedAt,
+          })
+        }
+      }
+    }
+  }
+
+  const creditsRes = await fetcher(`${baseUrl}/credits`, { headers }).catch(
+    () => null
+  )
+  if (creditsRes?.ok) {
+    const body = (await creditsRes
+      .json()
+      .catch(() => null)) as OpenRouterCreditsResponse | null
+    const totalCredits = body?.data?.total_credits
+    const totalUsage = body?.data?.total_usage
+    if (
+      typeof totalCredits === 'number' &&
+      Number.isFinite(totalCredits) &&
+      typeof totalUsage === 'number' &&
+      Number.isFinite(totalUsage)
+    ) {
+      limits.push({
+        observedOnMachineId: input.machineId,
+        harnessKey,
+        accountRef: input.accountRef,
+        bucket,
+        windowKind: 'credits',
+        windowMinutes: null,
+        scope: 'account',
+        rawId: 'openrouter:credits',
+        scopeModel: null,
+        unit: 'usd',
+        used: totalUsage,
+        limit: totalCredits,
+        usedPercent: percentFromAmounts(totalUsage, totalCredits),
+        state: totalCredits > 0 && totalUsage >= totalCredits ? 'exhausted' : 'available',
+        provenance: 'reader',
+        confidence,
+        resetsAt: null,
+        observedAt,
+      })
+    }
+  }
+
+  return limits
+}
+
+/** Optional reader pipeline entry uniting external T3 sources and API key readers. */
+export async function readOptionalAccountUsage(input: {
+  machineId: string
+  accountRef: string
+  harnessKey: string
+  confidence?: LimitConfidence
+  apiKeyEnv?: string | null
+  t3InstanceId?: string | null
+  t3Source?: T3UsageWindowSource
+  env?: Record<string, string | undefined>
+  observedAt?: number
+  fetch?: typeof fetch
+}): Promise<LimitInput[]> {
+  const readings: LimitInput[] = []
+  if (input.t3InstanceId && input.t3Source) {
+    readings.push(
+      ...(await readT3UsageWindows(input.t3Source, {
+        machineId: input.machineId,
+        accountRef: input.accountRef,
+        harnessKey: input.harnessKey,
+        t3InstanceId: input.t3InstanceId,
+        confidence: input.confidence,
+      }))
+    )
+  }
+  if (input.apiKeyEnv && input.harnessKey === 'openrouter') {
+    readings.push(
+      ...(await readOpenRouterUsage({
+        machineId: input.machineId,
+        accountRef: input.accountRef,
+        apiKeyEnv: input.apiKeyEnv,
+        harnessKey: input.harnessKey,
+        env: input.env,
+        observedAt: input.observedAt,
+        confidence: input.confidence,
+        fetch: input.fetch,
+      }))
+    )
+  }
+  return readings
+}
+
+export type { T3UsageWindowSource, T3UsageWindow } from './t3-usage-source.js'

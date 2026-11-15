@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { daemonPaths, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
+import { syncAccountsToApi } from './accounts.js'
 import { machineId, machineConfig } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
 import { ProcessObserver } from './observer.js'
@@ -101,7 +102,23 @@ export async function runDaemon(
     options.homeDir,
     id,
     api,
-    observer
+    observer,
+    async (enrolled) => {
+      const client = api()
+      if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+      await syncAccountsToApi({
+        homeDir: options.homeDir,
+        machineId: enrolled.machineId,
+        salt: enrolled.accountRefSalt,
+        now: Math.floor(Date.now() / 1000),
+        upsertAccount: (input) => client.upsertAccount!(input),
+        upsertInstance: (input) => client.upsertAccountInstance!(input),
+      }).catch((err) => {
+        void log(
+          `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
+        )
+      })
+    }
   )
   const costs = new Costs(join(paths.dir, 'costs.json'))
   await costs.load()

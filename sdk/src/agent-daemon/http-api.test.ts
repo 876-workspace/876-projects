@@ -44,6 +44,13 @@ describe('DAEMON_ENDPOINTS', () => {
       '/delivery/executions/agex%2Fspecial%3A123/usage'
     )
     expect(DAEMON_ENDPOINTS.limits()).toBe('/delivery/limit-snapshots')
+    expect(DAEMON_ENDPOINTS.accounts()).toBe('/delivery/accounts')
+    expect(DAEMON_ENDPOINTS.account('ref/special:1')).toBe(
+      '/delivery/accounts/ref%2Fspecial%3A1'
+    )
+    expect(DAEMON_ENDPOINTS.accountInstances()).toBe(
+      '/delivery/account-instances'
+    )
   })
 
   it('preserves existing endpoints', () => {

@@ -3,6 +3,12 @@ import {
   DAEMON_ENDPOINTS,
   type DaemonHttpApi,
 } from '@876/projects/agent-daemon'
+import type {
+  Account,
+  AccountInstance,
+  UpsertAccountInput,
+  UpsertAccountInstanceInput,
+} from '@876/projects/accounts'
 import {
   createProjectsServiceCredential,
   type AgentSession,
@@ -77,6 +83,10 @@ export type DaemonApi = {
   ): Promise<Array<{ key: string; value: unknown }> | null>
   /** The effective `usage.tracking` for the person running the daemon; false when unknown. */
   usageTrackingEnabled?(projectId: string): Promise<boolean>
+  upsertAccount?(input: UpsertAccountInput): Promise<Account | null>
+  upsertAccountInstance?(
+    input: UpsertAccountInstanceInput
+  ): Promise<AccountInstance | null>
 }
 
 /** `userId` is the person this daemon runs for; their personal setting applies. */
@@ -233,6 +243,22 @@ export function createDaemonApi(
         retry: TRANSIENT.test(result.error.code),
         message: `${result.error.code}: ${result.error.message}`,
       }
+    },
+    async upsertAccount(input) {
+      const result = await http.post<Account>(
+        DAEMON_ENDPOINTS.accounts(),
+        input,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      return result.error ? null : result.data
+    },
+    async upsertAccountInstance(input) {
+      const result = await http.post<AccountInstance>(
+        DAEMON_ENDPOINTS.accountInstances(),
+        input,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      return result.error ? null : result.data
     },
   }
 }

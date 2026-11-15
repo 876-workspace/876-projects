@@ -160,4 +160,31 @@ describe('machine monitor heartbeat integration', () => {
     await engine.admitQueued()
     expect(engine.processes()).toEqual([])
   })
+
+  it('persists accountRefSalt from enrollment and notifies onEnrolled', async () => {
+    const dir = await home()
+    const onEnrolled = vi.fn()
+    const enrollMachine = vi.fn(async (_input, credential) => ({
+      machineId: 'machine',
+      credential,
+      accountRefSalt: 'tenant_salt_synthetic_123',
+    }))
+    const api = {
+      enrollMachine,
+      machineHeartbeat: vi.fn().mockResolvedValue({ draining: false, repositories: [] }),
+    } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, onEnrolled)
+    await monitor.tick()
+    expect(monitor.accountRefSalt).toBe('tenant_salt_synthetic_123')
+    expect(onEnrolled).toHaveBeenCalledWith(
+      expect.objectContaining({
+        machineId: 'machine',
+        accountRefSalt: 'tenant_salt_synthetic_123',
+      })
+    )
+    const saved = JSON.parse(
+      await readFile(join(dir, '.876/machine-credential.json'), 'utf8')
+    )
+    expect(saved.accountRefSalt).toBe('tenant_salt_synthetic_123')
+  })
 })

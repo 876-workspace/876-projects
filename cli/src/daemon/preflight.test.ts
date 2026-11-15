@@ -100,7 +100,7 @@ describe('runPreflight', () => {
         id: 'arth_1',
         scopeKey: 'agy|*|gemini-3.8-flash-high',
         harnessKey: 'agy',
-        account: null,
+        accountRef: null,
         model: 'gemini-3.8-flash-high',
         bucket: 'gemini',
         status: 'suspended',

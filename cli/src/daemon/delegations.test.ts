@@ -395,7 +395,7 @@ console.log('ran ' + args.join(' '))
     expect(fake.upserts[0]).toMatchObject({
       harnessKey: 'codex',
       model: null,
-      bucket: 'codex', account: 'codex-a',
+      bucket: 'codex', accountRef: 'codex-a',
       status: 'suspended',
       reason: 'quota',
       observedByExecutionId: 'exec_initial',
@@ -457,7 +457,7 @@ if (args.includes('gpt-5.4')) {
     await client.call('events.next', { executionId: 'exec_initial', timeoutMs: 5000 })
     await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
     expect(fake.upserts).toHaveLength(1)
-    expect(fake.upserts[0]).toMatchObject({ reason, account: 'codex-a', model: null,
+    expect(fake.upserts[0]).toMatchObject({ reason, accountRef: 'codex-a', model: null,
       bucket: reason === 'quota' ? 'codex' : null,
       resetAt: reason === 'quota' ? expect.any(Number) : null })
     expect(fake.created).toEqual([])

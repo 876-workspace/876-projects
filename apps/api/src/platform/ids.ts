@@ -153,6 +153,8 @@ export const ENTITY_PREFIXES = {
   agentTranscriptSegment: 'atseg_',
   agentTraceArtifact: 'atrace_',
   agentRouteHealth: 'arth_',
+  account: 'acct_',
+  accountInstance: 'acinst_',
   executionNotice: 'exntc_',
   aiProvider: 'aipvd_',
   aiModel: 'aimod_',

@@ -1,7 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import type { LimitProvenance, LimitState } from '@876/projects'
+import type {
+  LimitConfidence,
+  LimitProvenance,
+  LimitState,
+} from '@876/projects'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 
 /** A reading older than this is stale: it no longer tells whether quota is left. */
@@ -12,7 +16,6 @@ export const LEDGER_FRESH_SECONDS = 10 * 60
 export const LEDGER_API_CACHE_MS = 30_000
 const PENDING_MAX = 500
 
-/** One account, bucket and window. `accountRef` is the instance label. */
 export type LedgerRow = {
   harnessKey: string
   accountRef: string
@@ -20,13 +23,43 @@ export type LedgerRow = {
   windowKind: string
   /** Null when the window was inferred from a reset time, not reported. */
   windowMinutes: number | null
+  scope: string
+  rawId: string | null
   /** A model inside the bucket this window covers (`fable`), when it is per model. */
   scopeModel: string | null
+  unit: string | null
+  used: number | null
+  limit: number | null
   state: LimitState
   provenance: LimitProvenance
+  confidence: LimitConfidence
   usedPercent: number | null
   resetsAt: number | null
   observedAt: number
+}
+
+export type LedgerRowInput = Omit<
+  LedgerRow,
+  'scope' | 'rawId' | 'unit' | 'used' | 'limit' | 'confidence'
+> & {
+  scope?: string
+  rawId?: string | null
+  unit?: string | null
+  used?: number | null
+  limit?: number | null
+  confidence?: LimitConfidence
+}
+
+export function normalizeLedgerRow(row: LedgerRowInput): LedgerRow {
+  return {
+    ...row,
+    scope: row.scope ?? 'account',
+    rawId: row.rawId ?? null,
+    unit: row.unit ?? null,
+    used: row.used ?? null,
+    limit: row.limit ?? null,
+    confidence: row.confidence ?? 'medium',
+  }
 }
 
 export const rowKey = (row: LedgerRow): string =>
@@ -85,7 +118,7 @@ export function bucketStatus(
   rows: readonly LedgerRow[],
   scope: {
     harnessKey: string
-    account: string
+    accountRef: string
     bucket: string
     model?: string | null
   },
@@ -95,7 +128,7 @@ export function bucketStatus(
   const relevant = rows.filter(
     (row) =>
       row.harnessKey === scope.harnessKey &&
-      row.accountRef === scope.account &&
+      row.accountRef === scope.accountRef &&
       row.bucket === scope.bucket &&
       (row.scopeModel === null || model.includes(row.scopeModel.toLowerCase()))
   )
@@ -187,8 +220,8 @@ export class UsageLedger {
     try {
       const parsed = JSON.parse(await readFile(this.file, 'utf8')) as Partial<CacheFile>
       return {
-        rows: Array.isArray(parsed.rows) ? parsed.rows : [],
-        pending: Array.isArray(parsed.pending) ? parsed.pending : [],
+        rows: Array.isArray(parsed.rows) ? parsed.rows.map(normalizeLedgerRow) : [],
+        pending: Array.isArray(parsed.pending) ? parsed.pending.map(normalizeLedgerRow) : [],
         routes: Array.isArray(parsed.routes) ? parsed.routes : [],
         routePending: Array.isArray(parsed.routePending) ? parsed.routePending : [],
         remoteReadAt: typeof parsed.remoteReadAt === 'number' ? parsed.remoteReadAt : null,
@@ -235,7 +268,8 @@ export class UsageLedger {
       let cache = await this.load()
       if (this.options.readRemote && (refresh || cache.remoteReadAt === null || this.now() - cache.remoteReadAt >= LEDGER_API_CACHE_MS)) {
         const remote = await this.options.readRemote().catch(() => null)
-        cache = { ...cache, rows: mergeRows(cache.rows, remote ?? []), remoteReadAt: this.now(), remoteAvailable: remote !== null }
+        const normalizedRemote = (remote ?? []).map(normalizeLedgerRow)
+        cache = { ...cache, rows: mergeRows(cache.rows, normalizedRemote), remoteReadAt: this.now(), remoteAvailable: remote !== null }
       }
       this.remoteAvailable = !!this.options.readRemote && cache.remoteAvailable
       cache = await this.flush(cache)
@@ -246,14 +280,15 @@ export class UsageLedger {
   }
 
   /** Records readings locally at once and queues them for the shared ledger. */
-  async record(rows: readonly LedgerRow[]): Promise<void> {
+  async record(rows: readonly LedgerRowInput[]): Promise<void> {
     if (!rows.length) return
+    const normalized = rows.map(normalizeLedgerRow)
     await this.serialized(async () => {
       const cache = await this.load()
-      const pending = mergeRows(cache.pending, rows).slice(-PENDING_MAX)
+      const pending = mergeRows(cache.pending, normalized).slice(-PENDING_MAX)
       const flushed = await this.flush({
         ...cache,
-        rows: mergeRows(cache.rows, rows),
+        rows: mergeRows(cache.rows, normalized),
         pending,
       })
       await this.save(flushed)

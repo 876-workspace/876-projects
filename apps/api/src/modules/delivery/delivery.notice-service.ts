@@ -643,7 +643,7 @@ export async function produceRouteHealthNotices(params: {
   tenantId: string
   scopeKey: string
   harnessKey: string
-  account?: string | null
+  accountRef?: string | null
   model?: string | null
   status: 'suspended' | 'healthy'
   reason?: string | null
@@ -690,7 +690,7 @@ export async function produceRouteHealthNotices(params: {
       payload: {
         scopeKey: params.scopeKey,
         harnessKey: params.harnessKey,
-        account: params.account ?? null,
+        accountRef: params.accountRef ?? null,
         model: params.model ?? null,
         status: params.status,
         reason: params.reason ?? null,

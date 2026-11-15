@@ -50,6 +50,10 @@ export const DAEMON_ENDPOINTS = {
   usage: (executionId: string) =>
     `/delivery/executions/${encodeURIComponent(executionId)}/usage`,
   limits: () => `/delivery/limit-snapshots`,
+  accounts: () => `/delivery/accounts`,
+  account: (accountRef: string) =>
+    `/delivery/accounts/${encodeURIComponent(accountRef)}`,
+  accountInstances: () => `/delivery/account-instances`,
 }
 
 const OFFLINE = { code: 'network/offline', message: 'Projects is unreachable.' }

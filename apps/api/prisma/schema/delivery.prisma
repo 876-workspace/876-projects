@@ -816,25 +816,87 @@ model UsageObservation {
   @@map("projects_usage_observations")
 }
 
+/// A logical provider account shared across machines and harness installs.
+model Account {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  accountRef  String  @map("account_ref")
+  ownerUserId String? @map("owner_user_id")
+  /// `private` or `organization`.
+  visibility  String  @default("private")
+  providerKey String  @map("provider_key")
+  label       String
+  /// `subscription`, `api`, or `install`.
+  kind        String
+  planId      String? @map("plan_id")
+  planLabel   String? @map("plan_label")
+  /// `active`, `exhausted`, `suspended`, or `disabled`.
+  status      String  @default("active")
+  renewsAt    BigInt? @map("renews_at")
+  renew       String?
+  notes       String?
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  instances AccountInstance[]
+
+  @@unique([tenantId, accountRef])
+  @@index([tenantId, providerKey])
+  @@index([tenantId, ownerUserId])
+  @@map("projects_accounts")
+}
+
+/// A machine-local harness credential/config binding to a logical Account.
+model AccountInstance {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  accountId      String  @map("account_id")
+  machineId      String  @map("machine_id")
+  harnessKey     String  @map("harness_key")
+  configLocation String  @map("config_location")
+  t3InstanceId   String? @map("t3_instance_id")
+  lastSeenAt     BigInt? @map("last_seen_at")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "projects_account_instances_machine_fkey")
+
+  @@unique([tenantId, machineId, harnessKey, configLocation], map: "projects_account_instances_machine_harness_config_key")
+  @@index([tenantId, accountId])
+  @@index([tenantId, machineId])
+  @@map("projects_account_instances")
+}
+
 /// A subscription limit reading shared by every machine using an account.
 model AgentLimitSnapshot {
   id          String  @id
   tenantId            String  @map("tenant_id")
   observedOnMachineId String  @map("observed_on_machine_id")
   harnessKey          String  @map("harness_key")
-  /// Until accounts are modelled, the instance label (`agy2`), never a hash of a credential.
+  /// Opaque salted per-tenant account reference hash; never a raw credential or email.
   accountRef          String  @map("account_ref")
   /// The quota a set of models shares on this harness (`claude`, `argon`); an open string.
   bucket              String
-  /// An open string: `five_hour`, `weekly`, otherwise `<n>m`.
+  /// An open string: `five_hour`, `daily`, `weekly`, `weekly_model`, `monthly`, `credits`, `balance`, etc.
   windowKind          String  @map("window_kind")
   windowMinutes       Int?    @map("window_minutes")
+  /// Open limit scope: `account`, `model`, `model_family`, `tool`, `pool`, etc.
+  scope               String  @default("account")
   scopeModel          String? @map("scope_model")
+  rawId               String? @map("raw_id")
+  unit                String?
+  used                Float?
+  limit               Float?
   /// `available` or `exhausted`; `presumed-available` is derived when a reset time passes.
   state               String  @default("available")
-  /// `reported`, `probed`, `error`, `inferred` or `manual`.
+  /// `t3`, `reader`, `reported`, `probed`, `error`, `inferred`, or `manual`.
   provenance          String  @default("reported")
   usedPercent         Float?  @map("used_percent")
+  /// `high`, `medium`, or `low`.
+  confidence          String  @default("medium")
   resetsAt            BigInt? @map("resets_at")
   observedAt          BigInt  @map("observed_at")
 
@@ -843,6 +905,7 @@ model AgentLimitSnapshot {
 
   @@unique([tenantId, harnessKey, accountRef, bucket, windowKind, scopeModel], map: "projects_agent_limit_snapshots_account_bucket_window_key")
   @@index([tenantId, harnessKey, observedAt])
+  @@index([tenantId, accountRef])
   @@map("projects_agent_limit_snapshots")
 }
 
@@ -1183,7 +1246,7 @@ model AgentRouteHealth {
   tenantId              String  @map("tenant_id")
   scopeKey              String  @map("scope_key")
   harnessKey            String  @map("harness_key")
-  account               String?
+  accountRef            String? @map("account_ref")
   model                 String?
   /// The quota bucket a suspension covers: every model in it is suspended together.
   bucket                String?
@@ -1202,6 +1265,7 @@ model AgentRouteHealth {
   @@unique([tenantId, scopeKey])
   @@index([tenantId, status, resetAt])
   @@index([tenantId, harnessKey])
+  @@index([tenantId, harnessKey, accountRef, bucket], map: "projects_agent_route_health_account_bucket_idx")
   @@index([observedByExecutionId])
   @@map("projects_agent_route_health")
 }

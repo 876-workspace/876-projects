@@ -1,0 +1,791 @@
+import express from 'express'
+import request from 'supertest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  computeAccountRef,
+  computeInstallAccountRef,
+} from '@876/projects/agent-daemon'
+import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
+import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
+import {
+  createFakeServiceAuthenticator,
+  fakePrincipal,
+} from '../../../test/fake-service-auth.js'
+import { Prisma } from '../../../db/generated/prisma/client.js'
+
+const store = vi.hoisted(() => ({
+  salt: null as string | null,
+  machines: new Map<
+    string,
+    {
+      id: string
+      tenantId: string
+      label: string
+      role: string
+      osFingerprint: string
+      facts: Record<string, unknown>
+      inventories: Record<string, unknown> | null
+      draining: boolean
+      sampledAt: bigint | null
+      lastHeartbeatAt: bigint | null
+      snapshot: unknown
+      observedProcesses: unknown
+      createdAt: bigint
+      updatedAt: bigint
+    }
+  >(),
+  accounts: new Map<
+    string,
+    {
+      id: string
+      tenantId: string
+      accountRef: string
+      ownerUserId: string | null
+      visibility: string
+      providerKey: string
+      label: string
+      kind: string
+      planId: string | null
+      planLabel: string | null
+      status: string
+      renewsAt: bigint | null
+      renew: string | null
+      notes: string | null
+      createdAt: bigint
+      updatedAt: bigint
+    }
+  >(),
+  instances: new Map<
+    string,
+    {
+      id: string
+      tenantId: string
+      accountId: string
+      machineId: string
+      harnessKey: string
+      configLocation: string
+      t3InstanceId: string | null
+      lastSeenAt: bigint | null
+      createdAt: bigint
+      updatedAt: bigint
+    }
+  >(),
+  snapshots: new Map<
+    string,
+    {
+      id: string
+      tenantId: string
+      observedOnMachineId: string
+      harnessKey: string
+      accountRef: string
+      bucket: string
+      windowKind: string
+      windowMinutes: number | null
+      scope: string
+      rawId: string | null
+      scopeModel: string | null
+      unit: string | null
+      used: number | null
+      limit: number | null
+      usedPercent: number | null
+      state: string
+      provenance: string
+      confidence: string
+      resetsAt: bigint | null
+      observedAt: bigint
+    }
+  >(),
+  routeHealth: new Map<
+    string,
+    {
+      id: string
+      tenantId: string
+      scopeKey: string
+      harnessKey: string
+      accountRef: string | null
+      model: string | null
+      bucket: string | null
+      status: string
+      reason: string | null
+      resetAt: bigint | null
+      detail: string | null
+      observedAt: bigint
+      observedByExecutionId: string | null
+      createdAt: bigint
+      updatedAt: bigint
+    }
+  >(),
+}))
+
+const snapKey = (k: {
+  tenantId: string
+  harnessKey: string
+  accountRef: string
+  bucket: string
+  windowKind: string
+  scopeModel: string | null
+}) =>
+  `${k.tenantId}\0${k.harnessKey}\0${k.accountRef}\0${k.bucket}\0${k.windowKind}\0${k.scopeModel ?? ''}`
+
+const instKey = (k: {
+  tenantId: string
+  machineId: string
+  harnessKey: string
+  configLocation: string
+}) => `${k.tenantId}\0${k.machineId}\0${k.harnessKey}\0${k.configLocation}`
+
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    tenant: {
+      findUnique: vi.fn(async ({ where }: { where: { organizationId?: string } }) =>
+        where.organizationId === 'org_1'
+          ? { id: 'tnt_1', organizationId: 'org_1', accountRefSalt: store.salt }
+          : null
+      ),
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: { id: string; accountRefSalt: null }
+          data: { accountRefSalt: string }
+        }) => {
+          if (where.id === 'tnt_1' && store.salt === null) {
+            store.salt = data.accountRefSalt
+            return { count: 1 }
+          }
+          return { count: 0 }
+        }
+      ),
+      findUniqueOrThrow: vi.fn(async () => ({ accountRefSalt: store.salt })),
+    },
+    organizationModule: {
+      findFirst: vi.fn(async () => ({ isEnabled: true })),
+      findUnique: vi.fn(async () => ({ isEnabled: true })),
+    },
+    machine: {
+      findUnique: vi.fn(
+        async ({ where }: { where: { tenantId_id: { tenantId: string; id: string } } }) =>
+          store.machines.get(
+            `${where.tenantId_id.tenantId}\0${where.tenantId_id.id}`
+          ) ?? null
+      ),
+      findMany: vi.fn(async ({ where }: { where: { tenantId: string } }) =>
+        [...store.machines.values()].filter((m) => m.tenantId === where.tenantId)
+      ),
+    },
+    executionRuntimeBinding: {
+      findMany: vi.fn(async () => []),
+    },
+    account: {
+      upsert: vi.fn(async ({ where, create, update }) => {
+        const key = `${where.tenantId_accountRef.tenantId}\0${where.tenantId_accountRef.accountRef}`
+        const existing = store.accounts.get(key)
+        if (!existing) {
+          store.accounts.set(key, create)
+          return create
+        }
+        const merged = { ...existing, ...update }
+        store.accounts.set(key, merged)
+        return merged
+      }),
+      findMany: vi.fn(async ({ where, include }) => {
+        const rows = [...store.accounts.values()].filter((a) => {
+          if (a.tenantId !== where.tenantId) return false
+          if (where.providerKey && a.providerKey !== where.providerKey)
+            return false
+          if (where.kind && a.kind !== where.kind) return false
+          if (where.visibility && a.visibility !== where.visibility)
+            return false
+          if (where.status && a.status !== where.status) return false
+          if (where.accountRef?.in && !where.accountRef.in.includes(a.accountRef))
+            return false
+          return true
+        })
+        if (!include?.instances) return rows
+        return rows.map((a) => ({
+          ...a,
+          instances: [...store.instances.values()].filter(
+            (inst) => inst.accountId === a.id
+          ),
+        }))
+      }),
+      findUnique: vi.fn(async ({ where, include }) => {
+        const key = `${where.tenantId_accountRef.tenantId}\0${where.tenantId_accountRef.accountRef}`
+        const row = store.accounts.get(key)
+        if (!row) return null
+        if (!include?.instances) return row
+        return {
+          ...row,
+          instances: [...store.instances.values()].filter(
+            (inst) => inst.accountId === row.id
+          ),
+        }
+      }),
+      update: vi.fn(async ({ where, data }) => {
+        for (const [k, v] of store.accounts.entries()) {
+          if (v.id === where.id) {
+            const updated = { ...v, ...data }
+            store.accounts.set(k, updated)
+            return updated
+          }
+        }
+        throw new Error('Account not found')
+      }),
+    },
+    accountInstance: {
+      upsert: vi.fn(async ({ where, create, update }) => {
+        const key = instKey(where.tenantId_machineId_harnessKey_configLocation)
+        const existing = store.instances.get(key)
+        if (!existing) {
+          store.instances.set(key, create)
+          return create
+        }
+        const updated = { ...existing, ...update }
+        store.instances.set(key, updated)
+        return updated
+      }),
+    },
+    agentLimitSnapshot: {
+      findFirst: vi.fn(async ({ where }) => {
+        const row = store.snapshots.get(snapKey(where))
+        return row ? { id: row.id, observedAt: row.observedAt } : null
+      }),
+      create: vi.fn(async ({ data }) => {
+        const key = snapKey(data)
+        if (store.snapshots.has(key)) {
+          throw new Prisma.PrismaClientKnownRequestError('dup', {
+            code: 'P2002',
+            clientVersion: '7.0.0',
+          })
+        }
+        store.snapshots.set(key, data)
+        return data
+      }),
+      updateMany: vi.fn(async ({ where, data }) => {
+        for (const [k, row] of store.snapshots.entries()) {
+          const matchesId = where.id ? row.id === where.id : k === snapKey(where)
+          if (matchesId && row.observedAt <= where.observedAt.lte) {
+            store.snapshots.set(k, { ...row, ...data })
+            return { count: 1 }
+          }
+        }
+        return { count: 0 }
+      }),
+      findMany: vi.fn(async ({ where }) =>
+        [...store.snapshots.values()].filter((s) => s.tenantId === where.tenantId)
+      ),
+    },
+    agentRouteHealth: {
+      findUnique: vi.fn(async ({ where }) =>
+        store.routeHealth.get(
+          `${where.tenantId_scopeKey.tenantId}\0${where.tenantId_scopeKey.scopeKey}`
+        ) ?? null
+      ),
+      upsert: vi.fn(async ({ where, create, update }) => {
+        const key = `${where.tenantId_scopeKey.tenantId}\0${where.tenantId_scopeKey.scopeKey}`
+        const existing = store.routeHealth.get(key)
+        if (!existing) {
+          store.routeHealth.set(key, create)
+          return create
+        }
+        const merged = { ...existing, ...update }
+        store.routeHealth.set(key, merged)
+        return merged
+      }),
+      updateMany: vi.fn(async ({ where, data }) => {
+        let count = 0
+        for (const [k, row] of store.routeHealth.entries()) {
+          if (
+            row.tenantId === where.tenantId &&
+            row.harnessKey === where.harnessKey &&
+            row.accountRef === where.accountRef &&
+            row.bucket === where.bucket &&
+            row.status === where.status &&
+            (!where.reason || row.reason === where.reason) &&
+            (!where.scopeKey?.not || row.scopeKey !== where.scopeKey.not) &&
+            (!where.observedAt?.lte || row.observedAt <= where.observedAt.lte)
+          ) {
+            store.routeHealth.set(k, { ...row, ...data })
+            count += 1
+          }
+        }
+        return { count }
+      }),
+      findMany: vi.fn(async ({ where }) =>
+        [...store.routeHealth.values()].filter((row) => {
+          if (row.tenantId !== where.tenantId) return false
+          if (where.harnessKey && row.harnessKey !== where.harnessKey)
+            return false
+          if (!where.OR) return true
+          return (
+            row.status === 'suspended' &&
+            (row.resetAt === null || row.resetAt > where.OR[0].OR[1].resetAt.gt)
+          )
+        })
+      ),
+    },
+    usageObservation: {
+      findMany: vi.fn(async () => []),
+    },
+    execution: {
+      findMany: vi.fn(async () => []),
+    },
+    executionNotice: {
+      create: vi.fn(async () => null),
+    },
+  },
+}))
+
+vi.mock('../delivery.machine-repository.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../delivery.machine-repository.js')>()
+  return {
+    ...actual,
+    enrollMachine: vi.fn(async ({ tenantId, enrollment, now }) => {
+      store.machines.set(`${tenantId}\0${enrollment.machineId}`, {
+        id: enrollment.machineId,
+        tenantId,
+        label: enrollment.label,
+        role: enrollment.role,
+        osFingerprint: enrollment.facts.osFingerprint,
+        facts: enrollment.facts,
+        inventories: null,
+        draining: false,
+        sampledAt: now,
+        lastHeartbeatAt: now,
+        snapshot: null,
+        observedProcesses: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      return 'enrolled' as const
+    }),
+  }
+})
+
+import { createDeliveryRouter } from '../delivery.routes.js'
+import { enrollMachine, fleetStatus } from '../delivery.machine-service.js'
+import {
+  listAccounts,
+  retrieveAccount,
+  updateAccount,
+  upsertAccount,
+  upsertAccountInstance,
+} from '../delivery.accounts-service.js'
+import { upsertRouteHealth } from '../delivery.route-health-service.js'
+import { recordLimitSnapshots, usageSummary } from '../delivery.usage.js'
+
+const base = '/v1/organizations/org_1/delivery'
+
+function createTestApp() {
+  const instance = express()
+  instance.use(express.json())
+  instance.use('/v1/organizations/:organizationId', createDeliveryRouter())
+  instance.use(notFoundHandler)
+  instance.use(errorHandler)
+  return instance
+}
+
+const makeEnrollment = (machineId: string, label: string) => ({
+  machineId,
+  label,
+  role: 'agents' as const,
+  facts: {
+    os: 'linux',
+    arch: 'x64',
+    kernel: '6.8.0',
+    cpuModel: 'AMD EPYC',
+    cpuCount: 8,
+    totalMemoryBytes: 16_000_000_000,
+    diskTotalBytes: 100_000_000_000,
+    diskFreeBytes: 50_000_000_000,
+    osFingerprint: Buffer.from(machineId)
+      .toString('hex')
+      .padEnd(64, '0')
+      .slice(0, 64),
+  },
+})
+
+describe('Accounts, AccountInstances, and cross-machine convergence', () => {
+  beforeEach(() => {
+    store.salt = null
+    store.machines.clear()
+    store.accounts.clear()
+    store.instances.clear()
+    store.snapshots.clear()
+    store.routeHealth.clear()
+    setServiceAuthenticatorForTests(
+      createFakeServiceAuthenticator({
+        platform: fakePrincipal({ scopes: ['projects.platform.manage'] }),
+      })
+    )
+  })
+
+  afterEach(() => {
+    setServiceAuthenticatorForTests(null)
+  })
+
+  it('converges two machines sharing one subscription account into 1 Account, 1 window set, and 2 AccountInstances', async () => {
+    const enroll1 = await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
+    const enroll2 = await enrollMachine('org_1', makeEnrollment('mach_2', 'box-b'), null)
+    expect(enroll1.error).toBeNull()
+    expect(enroll2.error).toBeNull()
+    expect(enroll1.data!.accountRefSalt).toBe(enroll2.data!.accountRefSalt)
+    const salt = enroll1.data!.accountRefSalt
+
+    const sharedRef = computeAccountRef({
+      salt,
+      providerKey: 'openai',
+      identity: 'org_openai_acct_42',
+    })
+
+    // Machine 1 and Machine 2 both upsert the same logical Account and register local instances.
+    const a1 = await upsertAccount('org_1', {
+      accountRef: sharedRef,
+      providerKey: 'openai',
+      label: 'Codex Team',
+      kind: 'subscription',
+      planLabel: 'Pro',
+    })
+    const a2 = await upsertAccount('org_1', {
+      accountRef: sharedRef,
+      providerKey: 'openai',
+      label: 'Codex Team',
+      kind: 'subscription',
+    })
+    expect(a1.error).toBeNull()
+    expect(a2.error).toBeNull()
+    expect(a2.data!.id).toBe(a1.data!.id)
+    expect(a2.data!.planLabel).toBe('Pro')
+    expect(a2.data!.visibility).toBe('private')
+
+    const inst1 = await upsertAccountInstance('org_1', {
+      accountRef: sharedRef,
+      machineId: 'mach_1',
+      harnessKey: 'codex',
+      configLocation: '~/.codex/auth.json',
+      lastSeenAt: 1000,
+    })
+    const inst2 = await upsertAccountInstance('org_1', {
+      accountRef: sharedRef,
+      machineId: 'mach_2',
+      harnessKey: 'codex',
+      configLocation: '/home/ci/.codex/auth.json',
+      lastSeenAt: 1100,
+    })
+    expect(inst1.error).toBeNull()
+    expect(inst2.error).toBeNull()
+    expect(inst1.data!.accountId).toBe(a1.data!.id)
+    expect(inst2.data!.accountId).toBe(a1.data!.id)
+
+    // Both machines report readings for the same five_hour window; newer reading from mach_2 wins.
+    await recordLimitSnapshots('org_1', {
+      snapshots: [
+        {
+          observedOnMachineId: 'mach_1',
+          harnessKey: 'codex',
+          accountRef: sharedRef,
+          bucket: 'codex',
+          windowKind: 'five_hour',
+          windowMinutes: 300,
+          scope: 'account',
+          rawId: 'primary',
+          scopeModel: null,
+          unit: 'percent',
+          used: 60,
+          limit: 100,
+          usedPercent: 60,
+          state: 'available',
+          provenance: 'reader',
+          confidence: 'high',
+          resetsAt: 5000,
+          observedAt: 1000,
+        },
+      ],
+    })
+    await recordLimitSnapshots('org_1', {
+      snapshots: [
+        {
+          observedOnMachineId: 'mach_2',
+          harnessKey: 'codex',
+          accountRef: sharedRef,
+          bucket: 'codex',
+          windowKind: 'five_hour',
+          windowMinutes: 300,
+          scope: 'account',
+          rawId: 'primary',
+          scopeModel: null,
+          unit: 'percent',
+          used: 90,
+          limit: 100,
+          usedPercent: 90,
+          state: 'available',
+          provenance: 't3',
+          confidence: 'high',
+          resetsAt: 5000,
+          observedAt: 1100,
+        },
+        {
+          observedOnMachineId: 'mach_2',
+          harnessKey: 'codex',
+          accountRef: sharedRef,
+          bucket: 'codex',
+          windowKind: 'weekly',
+          windowMinutes: 10080,
+          scope: 'account',
+          rawId: 'secondary',
+          scopeModel: null,
+          unit: 'percent',
+          used: 25,
+          limit: 100,
+          usedPercent: 25,
+          state: 'available',
+          provenance: 'reader',
+          confidence: 'high',
+          resetsAt: 90000,
+          observedAt: 1100,
+        },
+      ],
+    })
+
+    // Storage has 1 Account, 2 AccountInstances, and 1 converged window set (2 rows total).
+    expect(store.accounts.size).toBe(1)
+    expect(store.instances.size).toBe(2)
+    expect(store.snapshots.size).toBe(2)
+
+    const listed = await listAccounts('org_1')
+    expect(listed.error).toBeNull()
+    expect(listed.data!.accounts).toHaveLength(1)
+    expect(listed.data!.accounts[0]!.instances.map((i) => i.machineId)).toEqual([
+      'mach_1',
+      'mach_2',
+    ])
+
+    // Bucket-scoped suspension keyed by accountRef reflects on fleetStatus, then clears on available snapshot.
+    await upsertRouteHealth(
+      'org_1',
+      {
+        harnessKey: 'codex',
+        accountRef: sharedRef,
+        model: 'gpt-5.4',
+        bucket: 'codex',
+        status: 'suspended',
+        reason: 'quota',
+        resetAt: 5000,
+      },
+      null,
+      1150
+    )
+
+    const fleetSuspended = await fleetStatus('org_1', undefined, 1200)
+    expect(fleetSuspended.error).toBeNull()
+    expect(fleetSuspended.data!.accounts).toEqual([
+      expect.objectContaining({
+        accountRef: sharedRef,
+        label: 'Codex Team',
+        providerKey: 'openai',
+        kind: 'subscription',
+        status: 'suspended',
+        machines: ['mach_1', 'mach_2'],
+        suspendedModels: ['gpt-5.4'],
+        stale: false,
+        nextAvailableAt: 5000,
+        tightestWindow: expect.objectContaining({
+          windowKind: 'five_hour',
+          usedPercent: 90,
+          provenance: 't3',
+          resetsIn: 3800,
+        }),
+      }),
+    ])
+    expect(fleetSuspended.data!.accounts[0]!.windows).toHaveLength(2)
+
+    // Recording an available snapshot at t=1300 clears the quota-reason bucket suspension.
+    await recordLimitSnapshots('org_1', {
+      snapshots: [
+        {
+          observedOnMachineId: 'mach_1',
+          harnessKey: 'codex',
+          accountRef: sharedRef,
+          bucket: 'codex',
+          windowKind: 'five_hour',
+          windowMinutes: 300,
+          scope: 'account',
+          rawId: 'primary',
+          scopeModel: null,
+          unit: 'percent',
+          used: 5,
+          limit: 100,
+          usedPercent: 5,
+          state: 'available',
+          provenance: 'reader',
+          confidence: 'high',
+          resetsAt: 19300,
+          observedAt: 1300,
+        },
+      ],
+    })
+
+    const fleetCleared = await fleetStatus('org_1', undefined, 1300)
+    expect(fleetCleared.data!.suspendedRoutes).toEqual([])
+    expect(fleetCleared.data!.accounts[0]).toMatchObject({
+      status: 'active',
+      suspendedModels: [],
+      nextAvailableAt: null,
+    })
+
+    const summary = await usageSummary('org_1', {
+      since: '2026-11-14',
+      until: '2026-11-15',
+      groupBy: 'model',
+    })
+    expect(summary.error).toBeNull()
+    expect(summary.data!.limits).toHaveLength(1)
+    expect(summary.data!.limits[0]).toMatchObject({
+      accountRef: sharedRef,
+      label: 'Codex Team',
+      providerKey: 'openai',
+      kind: 'subscription',
+      status: 'active',
+    })
+    expect(summary.data!.limits[0]!.windows).toHaveLength(2)
+  })
+
+  it('keeps per-machine OpenCode install accounts separate per machine', async () => {
+    const enroll1 = await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
+    const salt = enroll1.data!.accountRefSalt
+    await enrollMachine('org_1', makeEnrollment('mach_2', 'box-b'), null)
+
+    const ref1 = computeInstallAccountRef({
+      salt,
+      providerKey: 'opencode',
+      machineId: 'mach_1',
+      configLocation: '~/.local/share/opencode/auth.json',
+    })
+    const ref2 = computeInstallAccountRef({
+      salt,
+      providerKey: 'opencode',
+      machineId: 'mach_2',
+      configLocation: '~/.local/share/opencode/auth.json',
+    })
+    expect(ref1).not.toBe(ref2)
+
+    await upsertAccount('org_1', {
+      accountRef: ref1,
+      providerKey: 'opencode',
+      label: 'OpenCode (box-a)',
+      kind: 'install',
+    })
+    await upsertAccount('org_1', {
+      accountRef: ref2,
+      providerKey: 'opencode',
+      label: 'OpenCode (box-b)',
+      kind: 'install',
+    })
+    await upsertAccountInstance('org_1', {
+      accountRef: ref1,
+      machineId: 'mach_1',
+      harnessKey: 'opencode',
+      configLocation: '~/.local/share/opencode/auth.json',
+    })
+    await upsertAccountInstance('org_1', {
+      accountRef: ref2,
+      machineId: 'mach_2',
+      harnessKey: 'opencode',
+      configLocation: '~/.local/share/opencode/auth.json',
+    })
+
+    const res = await listAccounts('org_1', { kind: 'install' })
+    expect(res.error).toBeNull()
+    expect(res.data!.accounts).toHaveLength(2)
+    expect(res.data!.accounts[0]!.instances).toHaveLength(1)
+    expect(res.data!.accounts[1]!.instances).toHaveLength(1)
+  })
+
+  it('supports HTTP CRUD routes and rejects unknown accounts or machines cleanly', async () => {
+    await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
+    const app = createTestApp()
+    const hdr = { 'x-876-service-token': 'platform' }
+
+    const created = await request(app)
+      .post(`${base}/accounts`)
+      .set(hdr)
+      .send({
+        accountRef: 'ref_http_1',
+        providerKey: 'anthropic',
+        label: 'Work Claude',
+        kind: 'subscription',
+        visibility: 'organization',
+        renew: 'auto',
+      })
+    expect(created.status).toBe(200)
+    expect(created.body.data).toMatchObject({
+      accountRef: 'ref_http_1',
+      label: 'Work Claude',
+      visibility: 'organization',
+      status: 'active',
+      renew: 'auto',
+    })
+    expect(created.body.data).not.toHaveProperty('tenantId')
+
+    const inst = await request(app)
+      .post(`${base}/account-instances`)
+      .set(hdr)
+      .send({
+        accountRef: 'ref_http_1',
+        machineId: 'mach_1',
+        harnessKey: 'claude',
+        configLocation: '~/.claude',
+        t3InstanceId: 't3_1',
+      })
+    expect(inst.status).toBe(200)
+    expect(inst.body.data).toMatchObject({
+      accountRef: 'ref_http_1',
+      machineId: 'mach_1',
+      t3InstanceId: 't3_1',
+    })
+    expect(inst.body.data).not.toHaveProperty('tenantId')
+
+    const patched = await request(app)
+      .patch(`${base}/accounts/ref_http_1`)
+      .set(hdr)
+      .send({ label: 'Work Claude Max', planLabel: 'Max 20x', notes: 'Primary' })
+    expect(patched.status).toBe(200)
+    expect(patched.body.data).toMatchObject({
+      label: 'Work Claude Max',
+      planLabel: 'Max 20x',
+      notes: 'Primary',
+    })
+
+    const retrieved = await request(app)
+      .get(`${base}/accounts/ref_http_1`)
+      .set(hdr)
+    expect(retrieved.status).toBe(200)
+    expect(retrieved.body.data.instances).toHaveLength(1)
+
+    const missing = await retrieveAccount('org_1', 'ref_missing')
+    expect(missing.error?.code).toBe('projects/account-not-found')
+
+    const missingUpdate = await updateAccount('org_1', 'ref_missing', {
+      label: 'Nope',
+    })
+    expect(missingUpdate.error?.code).toBe('projects/account-not-found')
+
+    const missingMachine = await upsertAccountInstance('org_1', {
+      accountRef: 'ref_http_1',
+      machineId: 'mach_missing',
+      harnessKey: 'claude',
+      configLocation: '~/.claude',
+    })
+    expect(missingMachine.error?.code).toBe('projects/invalid-request')
+
+    const missingAccountInst = await upsertAccountInstance('org_1', {
+      accountRef: 'ref_missing',
+      machineId: 'mach_1',
+      harnessKey: 'claude',
+      configLocation: '~/.claude',
+    })
+    expect(missingAccountInst.error?.code).toBe('projects/account-not-found')
+  })
+})

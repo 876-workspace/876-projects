@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { accountKindSchema, accountStatusSchema } from './accounts.js'
 import { agentRouteHealthSchema } from './route-health.js'
-import { limitProvenanceSchema, limitStateSchema } from './usage-ledger.js'
+import { usageLimitReadingSchema } from './usage-ledger.js'
 
 const bytes = z.number().finite().nonnegative()
 export const machineFactsSchema = z
@@ -136,8 +137,8 @@ export const machineHeartbeatSchema = z
 export const fleetAgentSchema = z.object({
   provenance: z.enum(['managed', 'reported', 'observed']),
   harness: z.string().nullable(),
-  /** The raw account instance id (a config directory) until accounts are modelled. */
-  account: z.string().nullable(),
+  accountRef: z.string().nullable(),
+  accountLabel: z.string().nullable(),
   model: z.string().nullable(),
   runId: z.string().nullable(),
   executionId: z.string().nullable(),
@@ -163,20 +164,19 @@ export const machineSchema = z.object({
   learnedLimits: z.array(z.string()),
   agents: z.array(fleetAgentSchema),
 })
-/** One account, bucket and window of the usage ledger, shared by every machine. */
+/** Aggregated account state, enrolled machines, tightest window, suspensions, and bucket readings. */
 export const fleetAccountSchema = z.object({
-  harness: z.string(),
-  account: z.string(),
-  bucket: z.string(),
-  windowKind: z.string(),
-  windowMinutes: z.number().int().nullable(),
-  /** A model inside the bucket this window covers, when it is per model. */
-  scopeModel: z.string().nullable(),
-  state: limitStateSchema,
-  provenance: limitProvenanceSchema,
-  usedPercent: z.number().nullable(),
-  resetsAt: z.number().int().nullable(),
-  observedAt: z.number().int(),
+  accountRef: z.string(),
+  label: z.string(),
+  providerKey: z.string(),
+  kind: accountKindSchema,
+  status: accountStatusSchema,
+  machines: z.array(z.string()),
+  tightestWindow: usageLimitReadingSchema.nullable(),
+  suspendedModels: z.array(z.string()),
+  stale: z.boolean(),
+  nextAvailableAt: z.number().int().nullable(),
+  windows: z.array(usageLimitReadingSchema),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
@@ -187,6 +187,7 @@ export const fleetStatusSchema = z.object({
 export const machineEnrollmentSchema = z.object({
   machineId: z.string(),
   credential: z.string(),
+  accountRefSalt: z.string(),
 })
 export type MachineFacts = z.infer<typeof machineFactsSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
@@ -230,7 +231,7 @@ const age = (seconds: number) =>
 export function agentLine(agent: FleetAgent, nowSeconds: number): string {
   const parts = [
     agent.harness ?? 'unknown harness',
-    agent.account ?? 'unknown account',
+    agent.accountLabel ?? agent.accountRef ?? 'unknown account',
     agent.model ?? 'unknown model',
     agent.runId ? `run ${agent.runId}` : 'no run',
     agent.state,
