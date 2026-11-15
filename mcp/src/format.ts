@@ -8,6 +8,13 @@ import {
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import type { CompletionBlocker } from '@876/projects/contracts'
 import { planImportResultSchema } from '@876/projects'
+import {
+  releaseReadinessSchema,
+  releaseImpactSchema,
+  coordinatedGoalSchema,
+  releaseCompareSchema,
+  shippedReportSchema,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 import type {
@@ -57,7 +64,20 @@ import type {
   WorkReport,
   WorkflowStateList,
   WorkItemTypeList,
+  Release,
+  ReleaseDetail,
+  ReleaseUnitList,
+  ReleaseUnitStatus,
+  ChangeEntry,
+  Deployment,
+  RollbackResult,
 } from '@876/projects/contracts'
+
+type ReleaseReadiness = z.infer<typeof releaseReadinessSchema>
+type ReleaseImpact = z.infer<typeof releaseImpactSchema>
+type CoordinatedGoal = z.infer<typeof coordinatedGoalSchema>
+type ReleaseCompare = z.infer<typeof releaseCompareSchema>
+type ShippedReport = z.infer<typeof shippedReportSchema>
 import {
   delimitUntrustedExternal,
   formatAttachmentSize,
@@ -1291,5 +1311,163 @@ export function formatAttributionByExecution(
     )
   }
 
+  return lines.join('\n')
+}
+
+function formatReadinessLines(readiness?: ReleaseReadiness | null): string[] {
+  if (!readiness) return []
+  const lines = [`Readiness: ${readiness.state}`]
+  for (const item of readiness.items) {
+    const detail = item.detail ? ` — ${item.detail}` : ''
+    lines.push(`  [${item.state}] ${item.label}${detail}`)
+  }
+  return lines
+}
+
+export function formatReleaseUnitList(list: ReleaseUnitList): string {
+  if (list.items.length === 0) return '0 release units configured.'
+  const lines = [`${list.items.length} release unit${list.items.length === 1 ? '' : 's'}:`]
+  for (const unit of list.items) {
+    const name = unit.packageName ?? unit.tagPrefix
+    const path = unit.sourcePath ? ` (${unit.sourcePath})` : ''
+    lines.push(`${unit.tagPrefix}  ${name}  [${unit.distribution}]${path} (ID: ${unit.id})`)
+  }
+  return lines.join('\n')
+}
+
+export function formatReleaseUnitStatus(status: ReleaseUnitStatus): string {
+  const unitName = status.unit.packageName ?? status.unit.tagPrefix
+  const lines = [
+    `${unitName} (${status.unit.tagPrefix}) — next: ${status.proposedVersion ?? 'none'}`,
+    ...formatReadinessLines(status.readiness),
+  ]
+  lines.push(`Unreleased changes: ${status.pending.length}`)
+  for (const entry of status.pending) {
+    lines.push(`  - [${entry.bump}/${entry.category}] ${entry.summary}`)
+  }
+  for (const current of status.current) {
+    lines.push(
+      `Current (${current.environment}/${current.edition}): ${current.version} [${current.deployment.status}]${current.deployment.url ? ` ${current.deployment.url}` : ''}`
+    )
+  }
+  if (status.consumers.length > 0) {
+    lines.push(`Consumers behind (${status.consumers.length}):`)
+    for (const consumer of status.consumers) {
+      const consumerLabel = consumer.unit.packageName ?? consumer.unit.tagPrefix
+      lines.push(
+        `  - ${consumerLabel}: production ${consumer.installedVersion ?? 'none'} (behind by ${consumer.behind ?? 'unknown'})`
+      )
+    }
+  }
+  return lines.join('\n')
+}
+
+export function formatRelease(release: Release): string {
+  const lines = [
+    `${release.name} ${release.version} [${release.status}] (${release.channel}, rev ${release.revision}) (ID: ${release.id})`,
+  ]
+  if (release.tag) lines.push(`Tag: ${release.tag}`)
+  if (release.commitSha) lines.push(`Commit: ${release.commitSha}`)
+  return lines.join('\n')
+}
+
+export function formatReleaseDetail(detail: ReleaseDetail): string {
+  const lines = [formatRelease(detail), ...formatReadinessLines(detail.readiness)]
+  if (detail.changeEntries.length > 0) {
+    lines.push(`Change entries (${detail.changeEntries.length}):`)
+    for (const entry of detail.changeEntries) {
+      lines.push(`  - [${entry.bump}/${entry.category}] ${entry.summary}`)
+    }
+  }
+  if (Array.isArray(detail.billOfMaterials) && detail.billOfMaterials.length > 0) {
+    lines.push(`Bill of materials: ${detail.billOfMaterials.length} entries`)
+  }
+  if (detail.deployments.length > 0) {
+    lines.push(`Deployments (${detail.deployments.length}):`)
+    for (const dep of detail.deployments) {
+      lines.push(
+        `  - ${dep.environment} [${dep.status}] ${dep.provider} (ID: ${dep.id})`
+      )
+    }
+  }
+  return lines.join('\n')
+}
+
+export function formatChangeEntry(entry: ChangeEntry): string {
+  return `[${entry.bump}/${entry.category}] ${entry.summary}${entry.breaking ? ' (breaking)' : ''} (ID: ${entry.id})`
+}
+
+export function formatDeployment(deployment: Deployment): string {
+  return `Deployment ${deployment.environment} [${deployment.status}] (${deployment.edition}/${deployment.provider})${deployment.url ? ` ${deployment.url}` : ''} (ID: ${deployment.id})`
+}
+
+export function formatRollbackResult(result: RollbackResult): string {
+  const lines = [
+    `Rolled back ${result.deployment.environment} ${result.fromVersion} -> ${result.toVersion} (replaced ${result.rolledBackDeploymentId}): ${formatDeployment(result.deployment)}`,
+  ]
+  if (result.withdrawn) {
+    lines.push('Current release marked withdrawn.')
+  }
+  return lines.join('\n')
+}
+
+export function formatReleaseImpact(
+  impact: Partial<ReleaseImpact & CoordinatedGoal>
+): string {
+  const lines: string[] = []
+  if (impact.unit) {
+    const count = impact.consumers?.length ?? 0
+    lines.push(`${impact.unit}: ${count} consumer${count === 1 ? '' : 's'}`)
+    for (const c of impact.consumers ?? []) {
+      lines.push(
+        `  - ${c.unit} (${c.projectName}, depth ${c.depth}): production ${c.productionVersion ?? 'none'}${c.source ? ` [${c.source}]` : ''}`
+      )
+    }
+  }
+  if (impact.goalId) {
+    lines.push(`Coordinated Goal ${impact.goalId}: ${(impact.issues ?? []).length} issue(s)`)
+    for (const issue of impact.issues ?? []) {
+      lines.push(`  ${issue.step}/${issue.of} ${issue.identifier} (${issue.unit})`)
+    }
+  }
+  return lines.join('\n') || '0 consumers affected.'
+}
+
+export function formatReleaseCompare(compare: ReleaseCompare): string {
+  const lines = [
+    `${compare.unit}: ${compare.from} -> ${compare.to}`,
+    `Entries: ${compare.entries.length} (${compare.breaking.length} breaking)`,
+  ]
+  for (const entry of compare.entries) {
+    lines.push(`  - ${entry.version} [${entry.category}] ${entry.summary}`)
+  }
+  if (compare.migrations.length > 0) {
+    lines.push('Migrations:')
+    for (const migration of compare.migrations) lines.push(`  - ${migration}`)
+  }
+  if (compare.billOfMaterials.length > 0) {
+    lines.push('Bill of materials diff:')
+    for (const diff of compare.billOfMaterials) {
+      lines.push(
+        `  - ${diff.package}: ${diff.change} (${diff.from ?? 'none'} -> ${diff.to ?? 'none'})`
+      )
+    }
+  }
+  return lines.join('\n')
+}
+
+export function formatShippedReport(report: ShippedReport): string {
+  if (report.projects.length === 0) return 'No production releases in window.'
+  const lines: string[] = []
+  for (const project of report.projects) {
+    lines.push(`${project.projectName} (${project.releases.length} releases):`)
+    for (const rel of project.releases) {
+      lines.push(`  ${rel.unit} ${rel.version} [${rel.edition}]`)
+      if (rel.highlight) lines.push(`    Highlight: ${rel.highlight}`)
+      for (const entry of rel.entries) {
+        lines.push(`    - [${entry.category}] ${entry.summary}`)
+      }
+    }
+  }
   return lines.join('\n')
 }

@@ -187,6 +187,28 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     lastActivityAt: z.string().nullable(),
     endedAt: z.string().nullable(),
     changedPaths: z.array(z.string()).optional(),
+    releaseNotices: z
+      .array(
+        z.object({
+          releaseUnitId: z.string(),
+          unit: z.string(),
+          fileCount: z.number().int().nonnegative(),
+          required: z.boolean(),
+          message: z.string(),
+        })
+      )
+      .optional(),
+    warnings: z
+      .array(
+        z.object({
+          code: z.string(),
+          message: z.string(),
+          required: z.boolean(),
+          unit: z.string().optional(),
+          fileCount: z.number().int().nonnegative().optional(),
+        })
+      )
+      .optional(),
     children: z.array(sessionSchema).optional(),
   })
 )

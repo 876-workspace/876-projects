@@ -515,8 +515,22 @@ export function registerAgentSessionTools(
           name === 'session_end'
             ? await docsRequirementLine(client, config, r.data.runId)
             : ''
+        const releaseWarning =
+          name === 'session_end'
+            ? r.data.warnings?.length
+              ? r.data.warnings
+                  .map((w) =>
+                    w.required
+                      ? `\nWarning (required): ${w.message}`
+                      : `\nWarning: ${w.message}`
+                  )
+                  .join('')
+              : r.data.releaseNotices?.length
+                ? r.data.releaseNotices.map((n) => `\n${n.message}`).join('')
+                : ''
+            : ''
         return toolSuccess(
-          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${guidance}${docsLine}`,
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${guidance}${docsLine}${releaseWarning}`,
           { ...r.data, sessionId: id }
         )
       })

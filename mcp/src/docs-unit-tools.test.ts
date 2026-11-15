@@ -300,6 +300,7 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     rejected: [],
     decisions: [],
     staleFromDecisions: [],
+    releaseNotices: [],
   }
   const check = vi
     .spyOn(client.docs, 'checkUnits')
@@ -587,6 +588,7 @@ it('formats missing fields and D34 warnings in docs_write and incomplete require
     rejected: [],
     decisions: [],
     staleFromDecisions: [],
+    releaseNotices: [],
   })
   expect(checkText).toContain(
     '[behaviour] Feature delivered (incomplete: missing behaviour, limits) → feature:apps/api/checkout (apps/api/src/checkout.ts)'
@@ -690,4 +692,24 @@ it('records the Execution on docs_write and ends with the requirement line', asy
   })
   expect(write.mock.calls[0]?.[2].executionId).toBe('agex_1')
   expect(result.content[0].text.endsWith(`\n${requirementLine}`)).toBe(true)
+})
+
+it('appends release changeset notices in formatDocsCheck (I41)', () => {
+  const msg =
+    'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect.'
+  const text = formatDocsCheck({
+    ...checkState,
+    depth: 'standard' as const,
+    gate: 'off' as const,
+    releaseNotices: [
+      {
+        releaseUnitId: 'runit_1',
+        unit: '@876/billing',
+        fileCount: 2,
+        required: false,
+        message: msg,
+      },
+    ],
+  })
+  expect(text).toContain(msg)
 })

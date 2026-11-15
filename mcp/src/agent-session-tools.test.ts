@@ -913,12 +913,12 @@ describe('agent sessions', () => {
 })
 
 describe('agent surface budgets', () => {
-  it('ships 57 tools with compact schemas, safe text and matching resources', async () => {
+  it('ships 59 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
       const tools = (await s.client.listTools()).tools
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(57)
+      expect(tools).toHaveLength(59)
       const chars = tools.reduce(
         (n, t) =>
           n +
@@ -1049,6 +1049,80 @@ describe('agent surface budgets', () => {
       setCurrentPidEntry(null)
       setCurrentSession(undefined)
       rmSync(homeDir, { recursive: true, force: true })
+      await s.close()
+    }
+  })
+
+  it('formats session_end missing-changeset notices and required warnings (I41)', async () => {
+    const noticeMsg =
+      'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect.'
+    const baseEnded = {
+      id: 'root',
+      runId: 'imprun_1',
+      issueKey: 'PRJ-1',
+      issueId: 'iss_1',
+      stage: 'implementing',
+      state: 'ended',
+      outcome: 'completed',
+    }
+    const s = await setup()
+    try {
+      s.end.mockResolvedValueOnce({
+        data: {
+          ...baseEnded,
+          releaseNotices: [
+            {
+              releaseUnitId: 'runit_1',
+              unit: '@876/billing',
+              fileCount: 2,
+              required: false,
+              message: noticeMsg,
+            },
+          ],
+        } as never,
+        error: null,
+      })
+      const advisory = await s.client.callTool({
+        name: 'session_end',
+        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      })
+      expect((advisory.content[0] as { text: string }).text).toContain(noticeMsg)
+      expect((advisory.content[0] as { text: string }).text).not.toContain(
+        'Warning (required):'
+      )
+
+      s.end.mockResolvedValueOnce({
+        data: {
+          ...baseEnded,
+          releaseNotices: [
+            {
+              releaseUnitId: 'runit_1',
+              unit: '@876/billing',
+              fileCount: 2,
+              required: true,
+              message: noticeMsg,
+            },
+          ],
+          warnings: [
+            {
+              code: 'RELEASE_CHANGESET_MISSING',
+              required: true,
+              unit: '@876/billing',
+              fileCount: 2,
+              message: noticeMsg,
+            },
+          ],
+        } as never,
+        error: null,
+      })
+      const requiredRes = await s.client.callTool({
+        name: 'session_end',
+        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      })
+      expect((requiredRes.content[0] as { text: string }).text).toContain(
+        `Warning (required): ${noticeMsg}`
+      )
+    } finally {
       await s.close()
     }
   })

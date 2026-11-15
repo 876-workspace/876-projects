@@ -67,6 +67,19 @@ import {
   aiHarnessSchema,
   resolvedAiAttributionSchema,
   verificationToolchainSchema,
+  releaseChannelSchema,
+  releaseStatusSchema,
+  releaseSchema,
+  releaseUnitListSchema,
+  releaseUnitStatusSchema,
+  changeEntrySchema,
+  deploymentSchema,
+  releaseImpactSchema,
+  coordinatedGoalSchema,
+  releaseCompareSchema,
+  shippedReportSchema,
+  releaseDetailSchema,
+  rollbackResultSchema,
 } from '@876/projects/contracts'
 import {
   activityItemSchema,
@@ -3879,3 +3892,335 @@ export type AcceptanceCriteriaDeleteArgs = z.infer<
   typeof acceptanceCriteriaDeleteSchema
 >
 export type CodeAttributionGetArgs = z.infer<typeof codeAttributionGetSchema>
+
+// ============================================================================
+// Releases & Deployments Schemas
+// ============================================================================
+
+const releaseProjectIdField = z
+  .string()
+  .trim()
+  .min(1)
+  .describe('Project ID or key.')
+
+const releaseUnitRefField = z
+  .string()
+  .trim()
+  .min(1)
+  .describe(
+    'Release unit key or package name, for example `@876/billing` or `invoice`.'
+  )
+
+const billOfMaterialsEntrySchema = z.object({
+  package: z.string().trim().min(1).describe('Dependency package name.'),
+  version: z.string().trim().min(1).describe('Resolved dependency version.'),
+  source: z
+    .enum(['workspace', 'registry'])
+    .describe('Dependency resolution source.'),
+  commit: z.string().trim().min(1).nullable().optional().describe('Optional commit SHA.'),
+})
+
+const releaseArtifactInputSchema = z.object({
+  kind: z.enum(['build', 'tarball', 'commit']),
+  location: z.string().trim().min(1),
+  sha256: z.string().trim().min(1),
+  builtAt: z.number().int().nonnegative(),
+  builder: z.object({
+    machine: z.string().trim().min(1),
+    actor: z.string().trim().min(1),
+  }),
+  migrations: z.array(z.string()).optional(),
+})
+
+const deploymentEnvironmentEnum = z.enum(['preview', 'staging', 'production'])
+const deploymentEditionEnum = z.enum(['community', 'cloud', 'none'])
+const deploymentProviderEnum = z.enum(['netlify', 'vercel', 'other'])
+const deploymentStatusEnum = z.enum([
+  'started',
+  'succeeded',
+  'failed',
+  'rolled-back',
+])
+
+export const releaseUnitsListSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+  })
+  .strict()
+
+export const releaseStatusInputSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+    unit: releaseUnitRefField,
+  })
+  .strict()
+
+export const releasePrepareSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+    unit: releaseUnitRefField,
+    version: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional explicit version, `0.x.y` or `0.x.y-alpha.n`. Omit to accept the proposal.'
+      ),
+    channel: releaseChannelSchema
+      .optional()
+      .describe(
+        'alpha, beta or stable. Defaults to stable for a version without a prerelease part.'
+      ),
+    goalId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional Goal that groups this release with others in a coordinated change.'
+      ),
+  })
+  .strict()
+
+export const releaseGetSchema = z
+  .object({
+    releaseId: z.string().trim().min(1).describe('Release ID.'),
+    projectId: releaseProjectIdField.optional(),
+  })
+  .strict()
+
+export const releaseUpdateSchema = z
+  .object({
+    releaseId: z.string().trim().min(1).describe('Release ID.'),
+    projectId: releaseProjectIdField.optional(),
+    expectedRevision: z
+      .number()
+      .int()
+      .min(0)
+      .describe('Revision you read; a stale value is rejected.'),
+    status: releaseStatusSchema
+      .optional()
+      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+    commitSha: z
+      .string()
+      .trim()
+      .min(7)
+      .max(64)
+      .optional()
+      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+    tag: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+    artifact: releaseArtifactInputSchema
+      .optional()
+      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+    billOfMaterials: z
+      .array(billOfMaterialsEntrySchema)
+      .optional()
+      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+    standardsSnapshot: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+  })
+  .strict()
+
+export const deploymentRecordSchema = z
+  .object({
+    releaseId: z.string().trim().min(1).describe('Release ID.'),
+    projectId: releaseProjectIdField.optional(),
+    environment: deploymentEnvironmentEnum.describe(
+      'Target environment: preview, staging or production.'
+    ),
+    edition: deploymentEditionEnum.describe(
+      'Edition deployed: community, cloud or none.'
+    ),
+    provider: deploymentProviderEnum.describe(
+      'Hosting provider: netlify, vercel or other.'
+    ),
+    providerDeployId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Provider deployment identifier.'),
+    url: z.string().trim().url().optional().describe('Deployed URL.'),
+    status: deploymentStatusEnum.describe(
+      'Deployment state: started, succeeded, failed or rolled-back.'
+    ),
+    replacesDeploymentId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Earlier deployment ID superseded by this deployment.'),
+  })
+  .strict()
+
+export const changeEntryCreateSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+    unit: releaseUnitRefField,
+    summary: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('One line describing the effect for a user of this unit.'),
+    bump: z
+      .enum(['patch', 'minor'])
+      .describe('patch, or minor for a breaking change.'),
+    category: z
+      .enum([
+        'added',
+        'changed',
+        'deprecated',
+        'removed',
+        'fixed',
+        'security',
+      ])
+      .describe('added, changed, deprecated, removed, fixed or security.'),
+    userVisible: z
+      .boolean()
+      .optional()
+      .describe('True when people using the product would notice it.'),
+    breaking: z
+      .boolean()
+      .optional()
+      .describe('For a breaking change, what users must do.'),
+    migration: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('For a breaking change, what users must do.'),
+    issueId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Links to the work that made the change.'),
+    executionId: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe('Links to the work that made the change.'),
+    pullRequestUrl: z
+      .string()
+      .trim()
+      .url()
+      .optional()
+      .describe('Links to the work that made the change.'),
+  })
+  .strict()
+
+export const deploymentRollbackSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+    unit: releaseUnitRefField,
+    environment: z
+      .enum(['staging', 'production'])
+      .describe('Environment to roll back: staging or production.'),
+    toVersion: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Optional earlier released version; defaults to the one before the current.'
+      ),
+    reason: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Why you are rolling back; recorded on the deployment.'),
+    withdraw: z
+      .boolean()
+      .optional()
+      .describe('True to also mark the current release withdrawn.'),
+  })
+  .strict()
+
+export const releaseImpactInputSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+    unit: releaseUnitRefField,
+    createGoal: z
+      .boolean()
+      .optional()
+      .describe(
+        'Create the coordinated Goal and consumer Issues. Requires releases.manage.'
+      ),
+  })
+  .strict()
+
+export const releaseCompareInputSchema = z
+  .object({
+    projectId: releaseProjectIdField,
+    unit: releaseUnitRefField,
+    from: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Versions, or environment names (staging, production).'),
+    to: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Versions, or environment names (staging, production).'),
+  })
+  .strict()
+
+export const reportShippedInputSchema = z
+  .object({
+    from: requiredTimestampSchema.describe(
+      'Report window start as Unix timestamp in seconds or ISO-8601 date string.'
+    ),
+    to: requiredTimestampSchema.describe(
+      'Report window end as Unix timestamp in seconds or ISO-8601 date string.'
+    ),
+    projectIds: z
+      .array(z.string().trim().min(1))
+      .optional()
+      .describe('Optional list of Project IDs or keys to filter.'),
+    edition: deploymentEditionEnum
+      .optional()
+      .describe('Optional edition filter: community, cloud or none.'),
+  })
+  .strict()
+
+export const releaseImpactOutputSchema = z.object({
+  unitId: z.string().optional(),
+  unit: z.string().optional(),
+  consumers: releaseImpactSchema.shape.consumers.optional(),
+  goalId: z.string().optional(),
+  issues: coordinatedGoalSchema.shape.issues.optional(),
+})
+
+export {
+  releaseUnitListSchema as releaseUnitsListOutputSchema,
+  releaseUnitStatusSchema as releaseStatusOutputSchema,
+  releaseSchema as releaseOutputSchema,
+  releaseDetailSchema as releaseDetailOutputSchema,
+  changeEntrySchema as changeEntryOutputSchema,
+  deploymentSchema as deploymentOutputSchema,
+  rollbackResultSchema as deploymentRollbackOutputSchema,
+  releaseCompareSchema as releaseCompareOutputSchema,
+  shippedReportSchema as reportShippedOutputSchema,
+}
+
+export type ReleaseUnitsListArgs = z.infer<typeof releaseUnitsListSchema>
+export type ReleaseStatusArgs = z.infer<typeof releaseStatusInputSchema>
+export type ReleasePrepareArgs = z.infer<typeof releasePrepareSchema>
+export type ReleaseGetArgs = z.infer<typeof releaseGetSchema>
+export type ReleaseUpdateArgs = z.infer<typeof releaseUpdateSchema>
+export type DeploymentRecordArgs = z.infer<typeof deploymentRecordSchema>
+export type ChangeEntryCreateArgs = z.infer<typeof changeEntryCreateSchema>
+export type DeploymentRollbackArgs = z.infer<typeof deploymentRollbackSchema>
+export type ReleaseImpactArgs = z.infer<typeof releaseImpactInputSchema>
+export type ReleaseCompareArgs = z.infer<typeof releaseCompareInputSchema>
+export type ReportShippedArgs = z.infer<typeof reportShippedInputSchema>

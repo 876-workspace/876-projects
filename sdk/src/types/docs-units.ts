@@ -58,6 +58,7 @@ export const docsCheckUnitsInputSchema = z.strictObject({
     .max(200),
   profile: docsProjectProfileSchema.optional(),
   runId: z.string().min(1).max(200).optional(),
+  executionId: z.string().min(1).max(200).optional(),
   repositoryId: z.string().min(1).max(200).optional(),
   noImpact: z
     .array(
@@ -176,6 +177,17 @@ export const docsCheckUnitsResultSchema = z.object({
         title: z.string(),
         decisionIds: z.array(z.string()),
         labels: z.array(z.string()).default([]),
+      })
+    )
+    .default([]),
+  releaseNotices: z
+    .array(
+      z.object({
+        releaseUnitId: z.string(),
+        unit: z.string(),
+        fileCount: z.number().int().nonnegative(),
+        required: z.boolean().default(false),
+        message: z.string(),
       })
     )
     .default([]),

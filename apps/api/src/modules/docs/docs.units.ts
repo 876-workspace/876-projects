@@ -27,6 +27,7 @@ import { prisma } from '../../db/index.js'
 import { resolveChangeRepository } from '../delivery/delivery.attribution.js'
 import { listForTarget } from '../delivery/delivery.decision-references.js'
 import { findEntityById, findEntityByKey } from '../software/index.js'
+import { missingChangesetNotices } from '../releases/index.js'
 import { computeDocsGaps } from './docs.gaps.js'
 
 function parseDocsDepth(value: unknown): DocsDepth | null {
@@ -297,11 +298,13 @@ export async function checkUnits(
   let staleFromDecisions: z.infer<
     typeof docsCheckUnitsResultSchema
   >['staleFromDecisions'] = []
+  let resolvedRepositoryId: string | undefined = input.repositoryId
   try {
     const repo = await resolveChangeRepository(tenantId, projectId, {
       repositoryId: input.repositoryId,
     })
     if (repo) {
+      resolvedRepositoryId = repo.id
       for (const p of input.paths) {
         if (decisions.length >= 20) break
         const targetRes = await listForTarget(organizationId, {
@@ -454,6 +457,15 @@ export async function checkUnits(
     staleFromDecisions = []
   }
 
+  const { notices: releaseNotices } = await missingChangesetNotices({
+    organizationId,
+    tenantId,
+    projectId,
+    repositoryId: resolvedRepositoryId,
+    executionId: input.executionId,
+    changedPaths: pathStrings,
+  })
+
   return {
     data: docsCheckUnitsResultSchema.parse({
       depth,
@@ -468,6 +480,7 @@ export async function checkUnits(
       rejected,
       decisions,
       staleFromDecisions,
+      releaseNotices,
     }),
     error: null,
   }

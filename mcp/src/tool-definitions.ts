@@ -24,6 +24,19 @@ import { registerRuntimeTimelineTools } from './runtime-timeline-tools.js'
 import { registerSoftwareTools } from './software-tools.js'
 import { registerDocsCollectorTools } from './docs-collector-tools.js'
 import { registerExtensionToolPacks } from './extensions/register.js'
+import {
+  handleChangeEntryCreate,
+  handleDeploymentRecord,
+  handleDeploymentRollback,
+  handleReleaseCompare,
+  handleReleaseGet,
+  handleReleaseImpact,
+  handleReleasePrepare,
+  handleReleaseStatus,
+  handleReleaseUnitsList,
+  handleReleaseUpdate,
+  handleReportShipped,
+} from './handlers.releases.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { McpServer } from '@modelcontextprotocol/server'
 
@@ -330,6 +343,27 @@ import {
   workspaceGetSchema,
   codeAttributionGetSchema,
   codeAttributionGetOutputSchema,
+  changeEntryCreateSchema,
+  changeEntryOutputSchema,
+  deploymentOutputSchema,
+  deploymentRecordSchema,
+  deploymentRollbackOutputSchema,
+  deploymentRollbackSchema,
+  releaseCompareInputSchema,
+  releaseCompareOutputSchema,
+  releaseDetailOutputSchema,
+  releaseGetSchema,
+  releaseImpactInputSchema,
+  releaseImpactOutputSchema,
+  releaseOutputSchema,
+  releasePrepareSchema,
+  releaseStatusOutputSchema,
+  releaseStatusInputSchema,
+  releaseUnitsListOutputSchema,
+  releaseUnitsListSchema,
+  releaseUpdateSchema,
+  reportShippedInputSchema,
+  reportShippedOutputSchema,
 } from './schemas.js'
 
 const READ_ONLY_ANNOTATIONS = {
@@ -1829,4 +1863,145 @@ export function registerProjectTools(
   )
 
   registerReviewTools(server, client, config)
+
+  // Releases & Deployments tools (06c)
+  server.registerTool(
+    'release_units_list',
+    {
+      description:
+        'List the release units of a Project: the applications, services and packages that ship on their own, with their latest released version, version in production and pending changes.',
+      inputSchema: releaseUnitsListSchema,
+      outputSchema: releaseUnitsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleReleaseUnitsList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'release_status',
+    {
+      description:
+        'Show what is waiting to ship for one release unit: unreleased change entries, the proposed next version, consumers that are behind, and the latest release and production deployment.',
+      inputSchema: releaseStatusInputSchema,
+      outputSchema: releaseStatusOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReleaseStatus(client, config, args))
+  )
+
+  server.registerTool(
+    'release_prepare',
+    {
+      description:
+        'Create a draft Release for one unit from its unreleased change entries. Proposes the version from the entries (patch, or minor when an entry is breaking). Does not tag, publish or deploy. Requires releases.manage.',
+      inputSchema: releasePrepareSchema,
+      outputSchema: releaseOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReleasePrepare(client, config, args))
+  )
+
+  server.registerTool(
+    'release_get',
+    {
+      description:
+        'Read one Release: version, status, commit, tag, change entries, bill of materials, notes, approvals and deployments.',
+      inputSchema: releaseGetSchema,
+      outputSchema: releaseDetailOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReleaseGet(client, config, args))
+  )
+
+  server.registerTool(
+    'release_update',
+    {
+      description:
+        'Move a Release through draft, candidate, released or withdrawn, or record its commit, tag, artifact and bill of materials. The CLI calls this; agents rarely need it. Publishing (released) requires releases.publish.',
+      inputSchema: releaseUpdateSchema,
+      outputSchema: releaseOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReleaseUpdate(client, config, args))
+  )
+
+  server.registerTool(
+    'deployment_record',
+    {
+      description:
+        'Record a deployment of a Release to an environment, or its result. The eight76 deploy command calls this for you. Production needs deployments.promote.',
+      inputSchema: deploymentRecordSchema,
+      outputSchema: deploymentOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDeploymentRecord(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'change_entry_create',
+    {
+      description:
+        'Record one change for a release unit when you changed its shipped behaviour and cannot add a changeset file (for example, working without a checkout). One line a user of that unit would understand; no Issue keys or paths.',
+      inputSchema: changeEntryCreateSchema,
+      outputSchema: changeEntryOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleChangeEntryCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'deployment_rollback',
+    {
+      description:
+        "Roll an environment back to the previous released version of a unit by redeploying that release's artifact. Records a new deployment, marks the current one rolled back, and never rebuilds. The eight76 deploy rollback command calls this. Requires deployments.promote.",
+      inputSchema: deploymentRollbackSchema,
+      outputSchema: deploymentRollbackOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleDeploymentRollback(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'release_impact',
+    {
+      description:
+        'Who is affected if this unit changes: direct and transitive consumers, the version each runs in production, and whether each builds from workspace source or a pinned version. Use before a breaking change; set createGoal to open a coordinated Goal with one Issue per consumer, producer first.',
+      inputSchema: releaseImpactInputSchema,
+      outputSchema: releaseImpactOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReleaseImpact(client, config, args))
+  )
+
+  server.registerTool(
+    'release_compare',
+    {
+      description:
+        'What differs between two releases of a unit, or between the versions in two environments: change entries, breaking changes, migrations and package versions.',
+      inputSchema: releaseCompareInputSchema,
+      outputSchema: releaseCompareOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReleaseCompare(client, config, args))
+  )
+
+  server.registerTool(
+    'report_shipped',
+    {
+      description:
+        "What reached production in a date range across Projects: releases with their user-visible changes and approved public highlights. Use for 'what did customers get this month'.",
+      inputSchema: reportShippedInputSchema,
+      outputSchema: reportShippedOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleReportShipped(client, config, args))
+  )
 }

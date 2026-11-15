@@ -213,8 +213,9 @@ export function registerGuidanceTools(
         })
         .join('\n')
       const line = settingsLine(result.preferences ?? [], getFeatures())
+      const releaseLine = result.releaseState ?? ''
       return toolSuccess(
-        [line, cardLines, ...targetLines(result.targets)]
+        [line, releaseLine, cardLines, ...targetLines(result.targets)]
           .filter(Boolean)
           .join('\n'),
         result

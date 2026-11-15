@@ -139,6 +139,20 @@ export interface AgentSession {
   lastActivityAt: string | null // ISO
   endedAt: string | null // ISO
   changedPaths?: string[]
+  releaseNotices?: {
+    releaseUnitId: string
+    unit: string
+    fileCount: number
+    required: boolean
+    message: string
+  }[]
+  warnings?: {
+    code: string
+    message: string
+    required: boolean
+    unit?: string
+    fileCount?: number
+  }[]
   /** Latest written Execution Report; null when none was filed. */
   report?: AgentSessionReport | null
   children?: AgentSession[]

@@ -21,6 +21,7 @@ export interface Config {
   organizationId: string
   defaultUserId?: string
   scopes?: string[]
+  permissions?: string[]
   profile?: 'agent' | 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
   /**
    * Server-verified delegation principal, refreshed before every tool call.

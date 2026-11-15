@@ -153,6 +153,7 @@ describe('PREFERENCE_CATALOG', () => {
       'releases.adoptionIssues',
       'releases.issueStateOnProduction',
       'releases.deployFreeze',
+      'releases.requireChangesetOnExecution',
       'liveView.include',
       'guidance.ruleSizeWarning',
       'agents.feature.codex-goals',

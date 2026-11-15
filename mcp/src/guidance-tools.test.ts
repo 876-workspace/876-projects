@@ -801,6 +801,61 @@ describe('guidance protocol and populated contracts', () => {
       await server.close()
     }
   })
+
+  it('includes releaseState line in guidance_resolve text output (I42)', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-release-line', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+    fetchMock.mockImplementation(async (url) => {
+      if (String(url).includes('/guidance/version')) {
+        return new Response(
+          JSON.stringify({
+            data: { object: 'guidance-version', channel: 'stable', version: 1 },
+            error: null,
+          }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      }
+      return new Response(
+        JSON.stringify({
+          data: {
+            compliance: { tasks: 'unknown', evidence: 'unknown', docs: 'not-required' },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [],
+            optional: [],
+            preferences: [],
+            releaseState:
+              'Releases: @876/api 0.4.0 is a candidate awaiting publish; adopt @876/core 0.2.0 (PRJ-42).',
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    })
+    try {
+      const res = await client.callTool({
+        name: 'guidance_resolve',
+        arguments: { mode: 'catalog' },
+      })
+      expect(res.isError).not.toBe(true)
+      expect((res.content[0] as { text: string }).text).toContain(
+        'Releases: @876/api 0.4.0 is a candidate awaiting publish; adopt @876/core 0.2.0 (PRJ-42).'
+      )
+    } finally {
+      await client.close()
+      await server.close()
+    }
+  })
 })
 
 describe('targetLines', () => {

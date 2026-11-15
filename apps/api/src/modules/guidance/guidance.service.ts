@@ -40,6 +40,7 @@ import { providers } from '../../providers/index.js'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import * as repository from './guidance.repository.js'
 import * as preferences from '../preferences/index.js'
+import { releaseStateLine } from '../releases/index.js'
 import { sourcedGuidance } from './guidance.sources.js'
 
 const log = getLogger('guidance')
@@ -481,6 +482,10 @@ export async function resolve(
       input.boundary,
       input.harnessKey
     )
+  }
+  if (projectId) {
+    const line = await releaseStateLine(organizationId, tenant.data.id, projectId)
+    if (line) result.releaseState = line
   }
   return result
 }

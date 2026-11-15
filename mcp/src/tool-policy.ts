@@ -463,6 +463,44 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'software.manage',
     'args.seed.application.key identifies the seeded application anchor'
   ),
+  // Release & Deployment tools (06c): `release_status` and `release_get` are on `agent`;
+  // the remaining tools are exposed on the `full` profile only.
+  release_units_list: read('projects.read', []),
+  release_status: read('projects.read', ['agent']),
+  release_prepare: {
+    access: 'write',
+    capability: 'software.manage',
+    profiles: [],
+    resource: 'args.projectId + args.unit identify the prepared release unit',
+  },
+  release_get: read('projects.read', ['agent']),
+  release_update: {
+    access: 'write',
+    capability: 'software.manage',
+    profiles: [],
+    resource: 'args.releaseId identifies the updated release',
+  },
+  deployment_record: {
+    access: 'write',
+    capability: 'software.manage',
+    profiles: [],
+    resource: 'args.releaseId identifies the deployed release',
+  },
+  change_entry_create: {
+    access: 'write',
+    capability: 'software.manage',
+    profiles: [],
+    resource: 'args.projectId + args.unit identify the release unit',
+  },
+  deployment_rollback: {
+    access: 'write',
+    capability: 'software.manage',
+    profiles: [],
+    resource: 'args.projectId + args.unit + args.environment identify the rollback target',
+  },
+  release_impact: read('projects.read', []),
+  release_compare: read('projects.read', []),
+  report_shipped: read('projects.read', []),
 }
 
 /** Tools presented on the worker surface, derived from the registry. */

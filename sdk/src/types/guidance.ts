@@ -481,6 +481,7 @@ export const guidanceResolveResultSchema = z
     model: guidanceResolvedModelSchema.nullable().optional(),
     targets: z.array(guidanceTargetResultSchema).default([]),
     stats: guidanceStatsSchema.optional(),
+    releaseState: z.string().nullable().optional(),
   })
   .loose()
 export type GuidanceArtifact = z.infer<typeof guidanceArtifactSchema>

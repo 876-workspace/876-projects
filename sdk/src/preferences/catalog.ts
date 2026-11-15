@@ -474,6 +474,18 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: false,
   }),
   definePreference({
+    key: 'releases.requireChangesetOnExecution',
+    group: 'releases',
+    // TODO(guidance): label and description for releases.requireChangesetOnExecution
+    label: 'TODO(guidance): require changeset on execution label',
+    description: 'TODO(guidance): require changeset on execution description',
+    scopes: ['organization', 'project'],
+    schema: z.boolean(),
+    default: false,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
     key: 'liveView.include',
     group: 'live-view',
     label: 'Live view shows',

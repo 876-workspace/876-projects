@@ -77,7 +77,19 @@ describe('MCP_TOOL_POLICY structure', () => {
         entry.capability
       )
       if (entry.profiles.length === 0) {
-        expect(['preferences_resolve', 'decision_history']).toContain(tool)
+        expect([
+          'preferences_resolve',
+          'decision_history',
+          'release_units_list',
+          'release_prepare',
+          'release_update',
+          'deployment_record',
+          'change_entry_create',
+          'deployment_rollback',
+          'release_impact',
+          'release_compare',
+          'report_shipped',
+        ]).toContain(tool)
         continue
       }
       expect(entry.profiles.length).toBeGreaterThan(0)

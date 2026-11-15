@@ -27,7 +27,7 @@ import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
 import { getCurrentSession } from './agent-session-tools.js'
 import { docsRequirementLine } from './docs-requirement-line.js'
 
-type CheckData = z.infer<typeof docsCheckUnitsResultSchema>
+type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
 
 export function formatDocsGaps(data: DocsGapsResponse): string {
@@ -59,16 +59,17 @@ export function formatDocsGaps(data: DocsGapsResponse): string {
 /** Compact, actionable text: counts, open requirements, rejections, then each needed template once. */
 export function formatDocsCheck(data: CheckData): string {
   const depth = data.depth ?? 'standard'
+  const requirements = data.requirements ?? []
+  const rejected = data.rejected ?? []
   const tiers = ['contract', 'behaviour', 'informational'] as const
   const count = (tier: string, status: string) =>
-    data.requirements.filter((r) => r.tier === tier && r.status === status)
-      .length
-  const open = data.requirements.filter((r) => r.status === 'open')
+    requirements.filter((r) => r.tier === tier && r.status === status).length
+  const open = requirements.filter((r) => r.status === 'open')
   const header = `docs: ${tiers
     .map((t) => `${t} ${count(t, 'open')} open`)
     .join(
       ', '
-    )}; ${data.requirements.filter((r) => r.status === 'satisfied').length} satisfied, ${data.requirements.filter((r) => r.status === 'no-impact').length} no-impact; repoWrites=${data.repoWrites}`
+    )}; ${requirements.filter((r) => r.status === 'satisfied').length} satisfied, ${requirements.filter((r) => r.status === 'no-impact').length} no-impact; repoWrites=${data.repoWrites}`
   const templateKinds = new Set(open.map((r) => r.kind))
   const templates = Object.entries(data.templates)
     .filter(
@@ -90,7 +91,7 @@ export function formatDocsCheck(data: CheckData): string {
   const staleLines: string[] = []
   for (const stale of data.staleFromDecisions ?? []) {
     staleLines.push(
-      `Possibly stale because a Decision changed: ${stale.title} (${stale.pageId}). Review it against ${stale.labels.join(', ')}.`
+      `Possibly stale because a Decision changed: ${stale.title} (${stale.pageId}). Review it against ${(stale.labels ?? []).join(', ')}.`
     )
   }
   return [
@@ -105,10 +106,11 @@ export function formatDocsCheck(data: CheckData): string {
           : ''
       return `[${r.tier}] ${r.label}${stateSuffix} → ${r.suggestedUnitKey} (${r.paths.join(', ')})\n  ${r.requires}`
     }),
-    ...data.rejected.map((r) => `rejected ${r.path}: ${r.message}`),
+    ...rejected.map((r) => `rejected ${r.path}: ${r.message}`),
     ...templates,
     ...decisionLines,
     ...staleLines,
+    ...(data.releaseNotices ?? []).map((n) => n.message),
   ].join('\n')
 }
 
@@ -411,8 +413,10 @@ export function registerDocsUnitTools(
         )
       }
       const runId = await resolveRunId(client, config, args.run)
+      const executionId = currentExecutionId(config)
       const extra = {
         ...(runId ? { runId } : {}),
+        ...(executionId ? { executionId } : {}),
         ...(args.noImpact?.length ? { noImpact: args.noImpact } : {}),
       }
       let result = await client.docs.checkUnits(config.organizationId, ref, {

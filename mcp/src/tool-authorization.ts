@@ -23,6 +23,80 @@ const STARTUP_OR_REPLAY_TOOLS = new Set([
   'runs_complete',
 ])
 
+export type ReleasePermission =
+  | 'projects.view'
+  | 'projects.edit'
+  | 'releases.manage'
+  | 'releases.publish'
+  | 'deployments.record'
+  | 'deployments.promote'
+
+/**
+ * Resolves the 06b API permission required for a release MCP tool invocation,
+ * or `null` for non-release tools.
+ */
+export function requiredReleasePermission(
+  name: string,
+  input: unknown
+): ReleasePermission | null {
+  const args =
+    input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+  switch (name) {
+    case 'release_units_list':
+    case 'release_status':
+    case 'release_get':
+    case 'release_compare':
+    case 'report_shipped':
+      return 'projects.view'
+    case 'change_entry_create':
+      return 'projects.edit'
+    case 'release_prepare':
+      return 'releases.manage'
+    case 'release_update':
+      return args.status === 'released' || args.status === 'withdrawn'
+        ? 'releases.publish'
+        : 'releases.manage'
+    case 'deployment_record':
+      return args.environment === 'production'
+        ? 'deployments.promote'
+        : 'deployments.record'
+    case 'deployment_rollback':
+      return 'deployments.promote'
+    case 'release_impact':
+      return args.createGoal === true ? 'releases.manage' : 'projects.view'
+    default:
+      return null
+  }
+}
+
+/**
+ * Enforces conditional write capability (`release_impact` with `createGoal`) and
+ * optional explicit 06b permissions (`config.permissions`) on release MCP tools.
+ */
+export function authorizeReleaseTool(
+  config: Config,
+  name: string,
+  input: unknown
+): ToolResult | null {
+  const requiredPermission = requiredReleasePermission(name, input)
+  if (!requiredPermission) return null
+
+  const args =
+    input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
+  if (name === 'release_impact' && args.createGoal === true) {
+    const writeDenied = requireToolCapability(config, 'goal.manage', 'write')
+    if (writeDenied) return writeDenied
+  }
+
+  if (config.permissions && !config.permissions.includes(requiredPermission)) {
+    return toolError({
+      code: 'projects/forbidden',
+      message: `Missing required permission '${requiredPermission}' for ${name}.`,
+    })
+  }
+  return null
+}
+
 /** Enforce authority on every invocation, including tools on the full surface. */
 export function withToolAuthorization(
   server: McpServer,
@@ -224,6 +298,8 @@ export function withToolAuthorization(
                         'Start a new Run/Execution to continue implementation. The bound Execution is terminal.',
                     })
                 }
+                const releaseDenied = authorizeReleaseTool(config, name, args[0])
+                if (releaseDenied) return explainDenial(releaseDenied)
                 const workDenied = await authorizeWorkMutation(
                   client,
                   config,

@@ -33,6 +33,7 @@ import {
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { recordEndCheckpointSafely } from '../plans/index.js'
+import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import * as repository from './agent-session.repository.js'
 import {
@@ -1378,7 +1379,39 @@ export async function end(
       })
     return mapped(tx, tenantId, id, row.runId)
   })
-  if (result.error === null) await checkpointEnded(ownerTenantId, [id])
+  if (result.error === null) {
+    await checkpointEnded(ownerTenantId, [id])
+    const changedPaths = result.data.changedPaths ?? input.changedPaths ?? []
+    if (changedPaths.length > 0 && ownerTenantId) {
+      const { notices, required } = await missingChangesetNotices({
+        organizationId,
+        tenantId: ownerTenantId,
+        projectId: result.data.projectId,
+        executionId: id,
+        changedPaths,
+      })
+      if (notices.length > 0) {
+        return {
+          error: null,
+          data: {
+            ...result.data,
+            releaseNotices: notices,
+            ...(required
+              ? {
+                  warnings: notices.map((notice) => ({
+                    code: 'RELEASE_CHANGESET_MISSING',
+                    message: notice.message,
+                    required: true,
+                    unit: notice.unit,
+                    fileCount: notice.fileCount,
+                  })),
+                }
+              : {}),
+          },
+        }
+      }
+    }
+  }
   return result
 }
 export async function list(
