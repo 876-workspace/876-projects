@@ -100,6 +100,7 @@ it('does not create a configuration on a read without profile', async () => {
     title: true,
     unitStatus: true,
     sourceAnchors: true,
+    entityId: true,
     sections: {
       where: { key: 'fields' },
       select: { bodyMarkdown: true },

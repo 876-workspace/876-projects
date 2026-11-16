@@ -69,6 +69,7 @@ export async function checkState(
         title: true,
         unitStatus: true,
         sourceAnchors: true,
+        entityId: true,
         sections: {
           where: { key: 'fields' },
           select: { bodyMarkdown: true },

@@ -166,13 +166,19 @@ describe('resolveDocsRequirements', () => {
       'src/lib/late-fees.ts',
     ]
 
+    // D11: invoices are money, a risk area, so their rule page is owed at
+    // every depth; the two invoice files owe one page.
+    const money = [
+      'business-rule',
+      ['src/app/invoices/page.tsx', 'src/server/routes/invoices.ts'],
+    ]
     expect(
       resolveDocsRequirements({
         paths,
         profile: webProfile as never,
         depth: 'basic',
-      })
-    ).toEqual([])
+      }).map((r) => [r.kind, r.paths])
+    ).toEqual([money])
 
     const standardReqs = resolveDocsRequirements({
       paths,
@@ -180,6 +186,7 @@ describe('resolveDocsRequirements', () => {
       depth: 'standard',
     })
     expect(standardReqs.map((r) => [r.kind, r.paths])).toEqual([
+      money,
       ['endpoint', ['src/server/routes/invoices.ts']],
       ['business-rule', ['src/lib/late-fees.ts']],
     ])
@@ -191,25 +198,121 @@ describe('resolveDocsRequirements', () => {
       depth: 'extensive',
     })
     expect(extensiveReqs.map((r) => [r.kind, r.paths])).toEqual([
+      money,
       ['ui-surface', ['src/app/invoices/page.tsx']],
       ['endpoint', ['src/server/routes/invoices.ts']],
       ['business-rule', ['src/lib/late-fees.ts']],
     ])
   })
 
-  it('gives a permissions requirement at extensive and no requirement at standard for permissions.ts', () => {
-    expect(one('apps/api/src/permissions.ts', { depth: 'standard' })).toEqual(
-      []
+  it.each(['basic', 'standard', 'extensive'] as const)(
+    'owes a permissions page for a changed permissions.ts at %s depth (D11)',
+    (depth) => {
+      expect(one('apps/api/src/permissions.ts', { depth })).toEqual([
+        expect.objectContaining({
+          rule: 'permissions',
+          kind: 'permissions',
+          tier: 'behaviour',
+          suggestedUnitKey: 'permissions:apps/api/permissions',
+        }),
+      ])
+    }
+  )
+
+  it('owes both the endpoint and the sign-in page for a route that handles sign-in', () => {
+    const reqs = one('apps/api/src/modules/host-services/auth.routes.ts', {
+      depth: 'basic',
+    })
+    expect(reqs.map((r) => [r.rule, r.kind])).toEqual([
+      ['authentication', 'workflow'],
+    ])
+    const standard = one('apps/api/src/modules/host-services/auth.routes.ts')
+    expect(standard.map((r) => [r.rule, r.kind, r.suggestedUnitKey])).toEqual([
+      ['http-route', 'endpoint', 'endpoint:apps/api/auth'],
+      ['authentication', 'workflow', 'workflow:apps/api/auth'],
+    ])
+  })
+
+  it('owes both the endpoint and the permissions page for a route that checks permissions', () => {
+    expect(
+      one('apps/api/src/modules/teams/permissions.routes.ts').map((r) => r.kind)
+    ).toEqual(['endpoint', 'permissions'])
+  })
+
+  it('owes one page when two files are bound to one entity', () => {
+    const reqs = resolveDocsRequirements({
+      paths: [
+        'apps/api/src/modules/billing/invoice.service.ts',
+        'apps/api/src/modules/billing/invoice.repository.ts',
+      ],
+      profile: profile as never,
+      owners: {
+        'apps/api/src/modules/billing/invoice.service.ts': 'invoicing',
+        'apps/api/src/modules/billing/invoice.repository.ts': 'invoicing',
+      },
+    })
+    expect(reqs).toHaveLength(1)
+    expect(reqs[0]).toMatchObject({
+      kind: 'business-rule',
+      entityKey: 'invoicing',
+      suggestedUnitKey: 'business-rule:apps/api/invoicing',
+      paths: [
+        'apps/api/src/modules/billing/invoice.service.ts',
+        'apps/api/src/modules/billing/invoice.repository.ts',
+      ],
+    })
+  })
+
+  it("points at the owning entity's existing page instead of a new one", () => {
+    const [req] = resolveDocsRequirements({
+      paths: ['apps/api/src/modules/billing/refunds.ts'],
+      profile: profile as never,
+      owners: { 'apps/api/src/modules/billing/refunds.ts': 'refunds' },
+      pages: [
+        {
+          unitKey: 'business-rule:apps/api/how-refunds-work',
+          unitKind: 'business-rule',
+          unitStatus: 'verified',
+          entityKey: 'refunds',
+        },
+      ],
+    })
+    expect(req?.suggestedUnitKey).toBe(
+      'business-rule:apps/api/how-refunds-work'
     )
-    const [extensiveReq] = one('apps/api/src/permissions.ts', {
-      depth: 'extensive',
-    })
-    expect(extensiveReq).toMatchObject({
-      rule: 'permissions',
-      kind: 'permissions',
-      tier: 'behaviour',
-      suggestedUnitKey: 'permissions:apps/api/permissions',
-    })
+  })
+
+  it('owes a message page for an email template', () => {
+    expect(
+      one('apps/api/src/modules/invoices/email-templates/reminder.tsx', {
+        depth: 'basic',
+      }).map((r) => [r.kind, r.suggestedUnitKey])
+    ).toEqual([
+      ['business-rule', 'business-rule:apps/api/invoices'],
+      ['message', 'message:apps/api/email-templates'],
+    ])
+  })
+
+  it.each([
+    ['apps/api/src/providers/identity/oidc.ts', 'authentication'],
+    ['apps/console/src/vault/secrets.ts', 'secrets'],
+    ['apps/billing-api/src/tax-rates/rates.ts', 'money'],
+    [
+      'apps/api/src/modules/webhooks/webhooks.service.ts',
+      'external-integration',
+    ],
+    ['packages/notifications/src/send.ts', 'messages'],
+  ])('applies the risk rule for %s at basic depth', (path, rule) => {
+    expect(one(path, { depth: 'basic' }).map((r) => r.rule)).toContain(rule)
+  })
+
+  it.each([
+    'apps/invoice/src/app/layout.tsx',
+    'apps/api/src/modules/delivery/agent-sessions.ts',
+    'src/features/templates/template-list.tsx',
+    'apps/api/src/modules/docs/authoring.ts',
+  ])('does not treat %s as a risk area', (path) => {
+    expect(one(path, { depth: 'basic' })).toEqual([])
   })
 
   it('falls through to the next matching path rule when a higher-depth rule is skipped', () => {

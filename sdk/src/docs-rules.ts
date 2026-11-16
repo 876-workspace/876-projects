@@ -38,7 +38,65 @@ export interface DocsRule {
   paths?: readonly RegExp[]
   /** Restrict to containers of these project types. */
   containerTypes?: readonly DocsProjectType[]
+  /**
+   * Risk rules (D11): matched at every depth. `segment` matches one path
+   * segment's stem (the text before its first dot) and names the page when
+   * no Software owner is known.
+   */
+  risk?: { segment: RegExp }
 }
+
+/** The stem of a path segment: `auth.routes.ts` → `auth`. */
+export function docsSegmentStem(segment: string): string {
+  return segment.replace(/\..*$/, '')
+}
+
+/**
+ * A risk rule's segment matcher. `anywhere` terms may follow a prefix
+ * (`scoped-auth`, `api-credentials`); `leading` terms must start the segment,
+ * so `agent-sessions` is not a sign-in session.
+ */
+function riskSegment(anywhere: string, leading?: string): RegExp {
+  const alternatives = [`(?:[^/]*[-_])?(?:${anywhere})`]
+  if (leading) alternatives.push(`(?:${leading})`)
+  return new RegExp(`^(?:${alternatives.join('|')})(?:[-_][^/]*)?$`, 'i')
+}
+
+/**
+ * Path patterns for a risk rule: any segment whose stem matches. With
+ * `skipContainerRoot`, the folder directly under apps/, packages/ or
+ * services/ does not count, so `apps/invoice/**` is not all money.
+ */
+function riskPaths(
+  segment: RegExp,
+  { skipContainerRoot = false }: { skipContainerRoot?: boolean } = {}
+): readonly RegExp[] {
+  const body = segment.source.replace(/^\^/, '').replace(/\$$/, '')
+  const guard = skipContainerRoot
+    ? '(?<!(?:^|/)(?:apps|packages|services))'
+    : ''
+  return [new RegExp(`${guard}(?:^|/)${body}(?:\\.[^/]*)?(?:/|$)`, 'i')]
+}
+
+const AUTH_SEGMENT = riskSegment(
+  'auth|authn|authentication|oidc|oauth2?|sso|saml|login|logout|sign-?in|sign-?out|sign-?up|passkeys?|mfa|session-cookies?|service-tokens?|api-tokens?|access-tokens?|refresh-tokens?',
+  'sessions?|tokens?'
+)
+const SECRETS_SEGMENT = riskSegment(
+  'secrets?|vaults?|credentials?|key-?management|kms'
+)
+const MONEY_SEGMENT = riskSegment(
+  'invoices?|payments?|tax(?:es)?|tax-rates?|currenc(?:y|ies)|amounts?|prices?|pricing|price-lists?|billing|refunds?'
+)
+const MESSAGES_SEGMENT = riskSegment(
+  'emails?|mail|mailers?|sms|notifications?|reminders?|(?:email|mail|sms|message|notification)s?-templates?'
+)
+const INTEGRATIONS_SEGMENT = riskSegment(
+  'webhooks?|oauth2?|google|providers?|connectors?|integrations?|workos|stripe|twilio|resend|postmark|sendgrid'
+)
+const PERMISSIONS_SEGMENT = riskSegment(
+  'permissions?|roles?|access|access-polic(?:y|ies)|authoriz\\w*|guards?|rbac|acl'
+)
 
 const TEST_PATH =
   /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|tests?|fixtures|e2e|stories)\/|\.(?:test|spec|stories)\.[cm]?[jt]sx?$|\.snap$/
@@ -58,8 +116,10 @@ export function isDocsExemptPath(path: string): boolean {
 }
 
 /**
- * Ordered: the first matching rule wins for a path. Container rules
- * (`containerTypes`) are listed before generic ones.
+ * A path collects every rule that matches it (D11); requirements are then
+ * de-duplicated by the page they point to. A rule without `paths` is a
+ * fallback, used only when no path rule matched. Risk rules (`risk`) apply at
+ * every depth.
  */
 export const DOCS_RULES: readonly DocsRule[] = [
   {
@@ -157,13 +217,70 @@ export const DOCS_RULES: readonly DocsRule[] = [
     id: 'permissions',
     tier: 'behaviour',
     kind: 'permissions',
-    minDepth: 'extensive',
+    minDepth: 'basic',
     label: 'Permissions',
     requires:
       'Publish or update the permissions page for what this code protects: the roles, each permission and what it allows, which records each role can reach, and every place a permission is checked.',
     paths: [
       /(?:^|\/|[-_.])(?:permissions?|roles?|access|authoriz\w*|guards?)(?:[-_.][^/]*)?\.[cm]?[jt]sx?$/,
+      ...riskPaths(PERMISSIONS_SEGMENT),
     ],
+    risk: { segment: PERMISSIONS_SEGMENT },
+  },
+  {
+    id: 'authentication',
+    tier: 'behaviour',
+    kind: 'workflow',
+    minDepth: 'basic',
+    label: 'Sign-in and sessions',
+    requires:
+      'Publish or update the workflow page for how people and clients sign in: each sign-in method, what starts and ends a session, how long it lasts, what is stored and where, and what happens when sign-in fails.',
+    paths: riskPaths(AUTH_SEGMENT),
+    risk: { segment: AUTH_SEGMENT },
+  },
+  {
+    id: 'secrets',
+    tier: 'behaviour',
+    kind: 'integration',
+    minDepth: 'basic',
+    label: 'Secrets and credentials',
+    requires:
+      'Publish or update the integration page for the credentials this code handles: what is stored, where, how it is protected, who can read it and how long it is kept (dataHandling). Never include a value.',
+    paths: riskPaths(SECRETS_SEGMENT),
+    risk: { segment: SECRETS_SEGMENT },
+  },
+  {
+    id: 'money',
+    tier: 'behaviour',
+    kind: 'business-rule',
+    minDepth: 'basic',
+    label: 'Money',
+    requires:
+      'Publish or update the business-rule page for each amount this code calculates or moves: the rule in one sentence, a worked example in money, every case and its outcome, rounding and currency, which countries it applies in, and what can go wrong.',
+    paths: riskPaths(MONEY_SEGMENT, { skipContainerRoot: true }),
+    risk: { segment: MONEY_SEGMENT },
+  },
+  {
+    id: 'messages',
+    tier: 'behaviour',
+    kind: 'message',
+    minDepth: 'basic',
+    label: 'Customer emails and messages',
+    requires:
+      'Publish or update a message page for each email, SMS or notification this code sends: when it is sent, who receives it, its contents and variables, how to turn it off, delivery statuses, what happens when delivery fails and how a retry avoids a duplicate.',
+    paths: riskPaths(MESSAGES_SEGMENT),
+    risk: { segment: MESSAGES_SEGMENT },
+  },
+  {
+    id: 'external-integration',
+    tier: 'behaviour',
+    kind: 'integration',
+    minDepth: 'basic',
+    label: 'Connection to another service',
+    requires:
+      'Publish or update the integration page for this connection: what connecting does, limits, the permissions asked for and why, what is stored, what disconnecting stops, and each way the connection breaks with what the system does and what the user sees.',
+    paths: riskPaths(INTEGRATIONS_SEGMENT),
+    risk: { segment: INTEGRATIONS_SEGMENT },
   },
   {
     id: 'business-rule',

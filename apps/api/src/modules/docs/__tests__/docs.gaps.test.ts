@@ -393,7 +393,7 @@ describe('docs.gaps', () => {
       tenantId,
       projectId,
       appEntity.id,
-      'apps/billing/src/invoices.routes.ts'
+      'apps/billing/src/customers.routes.ts'
     )
 
     const atStandard = await computeDocsGaps({
