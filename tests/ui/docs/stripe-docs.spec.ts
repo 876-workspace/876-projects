@@ -124,6 +124,16 @@ test('Open Docs from the Project tabs: Project frame, name and docs summary, no 
     .not.toContainText(DOCS_E2E_PROJECT_DESCRIPTION)
 })
 
+test('Open Docs directly: the Docs landing page never shows the work description', async ({
+  browser,
+}) => {
+  const page = await as(browser, 'reader')
+  const response = await open(page, `/projects/${DOCS_E2E.projectId}/docs`)
+  expect(response?.status()).toBe(200)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.content()).not.toContain(DOCS_E2E_PROJECT_DESCRIPTION)
+})
+
 test('Open API reference: reader mode with one header, set switcher and three panes', async ({
   browser,
 }) => {
@@ -172,11 +182,20 @@ test('F1 fleet: in For maintainers › Web app routes; route on the page and in 
   await expect(visibleTestId(page, 'docs-code-request')).toContainText(
     '/api/delivery/fleet'
   )
-  const article = page.locator('article')
+  // The reader tier is the article without the closed How it's built block
+  // (D05 keeps code-level text there, for everyone, collapsed).
+  const readerText = await page.locator('article').evaluate((article) => {
+    const copy = article.cloneNode(true) as HTMLElement
+    copy
+      .querySelectorAll('[data-testid="docs-how-its-built"]')
+      .forEach((el) => el.remove())
+    return copy.textContent ?? ''
+  })
   for (const text of F1_FLEET.readerMustNotShow)
-    await expect
-      .soft(article, `reader article shows ${text}`)
-      .not.toContainText(text)
+    expect.soft(readerText, `reader article shows ${text}`).not.toContain(text)
+  await expect
+    .soft(page.getByTestId('docs-how-its-built').first())
+    .not.toHaveAttribute('open', /.*/)
 })
 
 test('F2 sign-in: one menu item per operation, each linking to an anchor on the page', async ({
@@ -339,4 +358,44 @@ test('390 px: menu as a drawer, code under each operation, no page-level sideway
   const article = await page.locator('article').boundingBox()
   const code = await visibleTestId(page, 'docs-code-request').boundingBox()
   expect(code && article && code.y > article.y).toBe(true)
+})
+
+test('390 px: the phone "On this page" list matches the article the reader sees', async ({
+  browser,
+}) => {
+  const page = await as(browser, 'reader', 390)
+  await open(page, docsUrl(F3_RULE.key))
+  const phone = page.locator('details', {
+    has: page.locator('summary', { hasText: 'On this page' }),
+  })
+  await expect(phone).toBeVisible()
+  await phone.locator('summary').click()
+  const list = phone.getByRole('navigation', { name: 'On this page' })
+  await expect(list).toBeVisible()
+  const phoneIds = (await list
+    .locator('a')
+    .evaluateAll((links) =>
+      links.map((a) => (a.getAttribute('href') ?? '').replace(/^#/, ''))
+    )) as string[]
+  // Sections of the reading flow: anchored h2 sections outside How it's built.
+  const articleIds = await page
+    .locator('article')
+    .evaluate((article) =>
+      [...article.querySelectorAll('section[id]')]
+        .filter(
+          (s) =>
+            !s.closest('[data-testid="docs-how-its-built"]') &&
+            !s.closest('details:not([open])') &&
+            s.querySelector(':scope > h2, :scope h2')
+        )
+        .map((s) => s.id)
+    )
+  expect(phoneIds.length).toBeGreaterThan(0)
+  expect.soft(phoneIds).toEqual(articleIds)
+  expect.soft(phoneIds).not.toContain('how-it-s-built')
+  for (const id of phoneIds)
+    await expect
+      .soft(page.locator(`[id="${id}"]`), `target #${id}`)
+      .toBeVisible()
+  await noPageSideScroll(page)
 })
