@@ -43,7 +43,12 @@ import { DocsProjectBlock } from './docs-project-block.js'
 import { DocsFields } from './docs-fields.js'
 import { DocsFeatureLinks } from './docs-feature-links.js'
 import { DocsSectionBody } from './docs-section-body.js'
-import { DocsReference } from './docs-reference.js'
+import {
+  DocsEndpointAuth,
+  DocsEndpointCall,
+  DocsReference,
+  DocsReferenceFields,
+} from './docs-reference.js'
 import { DocsStatusDot } from './docs-trust-line.js'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
@@ -333,7 +338,10 @@ export function DocsDetail({
           </p>
         ) : null}
         <div className="mt-1 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <DocsTitle detail={detail} unit={unit} canMaintain={canMaintain} />
+          <div className="min-w-0">
+            <DocsTitle detail={detail} unit={unit} canMaintain={canMaintain} />
+            <DocsEndpointCall lede={view.lede} />
+          </div>
           <DocsPageActions
             markdown={docsPageMarkdown(detail, unit)}
             markdownHref={docsPageHref(
@@ -350,6 +358,7 @@ export function DocsDetail({
             {detail.page.summary}
           </p>
         ) : null}
+        <DocsEndpointAuth lede={view.lede} />
       </header>
       <div className="mt-6 flex flex-col gap-10">
         {view.blocks.map((block) => (
@@ -387,7 +396,7 @@ export function DocsDetail({
                   (kind !== 'feature' ||
                     (name !== 'businessRules' && name !== 'dependsOn'))
               ) ? (
-                <DocsFields
+                <DocsReferenceFields
                   fields={block.fields}
                   kind={kind}
                   omit={[
@@ -432,7 +441,15 @@ export function DocsDetail({
         ))}
       </div>
       <DocsHowItsBuilt
-        blocks={view.built}
+        blocks={[
+          ...view.built,
+          ...view.superseded.map((section) => ({
+            id: section.key,
+            title: section.title,
+            fields: {},
+            prose: section,
+          })),
+        ]}
         kind={kind}
         base={base}
         projectId={projectId}
