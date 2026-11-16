@@ -55,6 +55,12 @@ import { commandFleet } from './daemon/fleet-command.js'
 import { commandHeavy } from './heavy.js'
 import { commandRelease } from './release.js'
 import { commandDeploy } from './deploy.js'
+import {
+  commandOperator,
+  guardDeployRollback,
+  isOperatorGroup,
+  OPERATOR_USAGE,
+} from './operator/index.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -337,7 +343,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -434,8 +440,9 @@ function usage(out: CliOutput): number {
     '       deploy record                          Record a deployment made another way (--release, --env, --provider, --url, --status)'
   )
   out.log(
-    '       deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw]'
+    '       deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw] --yes'
   )
+  for (const line of OPERATOR_USAGE) out.log(line)
   return 2
 }
 
@@ -1036,7 +1043,22 @@ export async function runCli(
       [command, ...rest].filter((arg): arg is string => arg !== undefined)
     )
   }
+  if (isOperatorGroup(group)) {
+    return commandOperator(
+      env,
+      out,
+      group as string,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
+  }
   if (group === 'deploy') {
+    if (command === 'rollback') {
+      const stopped = guardDeployRollback(
+        [command, ...rest].filter((arg): arg is string => arg !== undefined),
+        out
+      )
+      if (stopped !== null) return stopped
+    }
     return commandDeploy(
       env,
       out,
