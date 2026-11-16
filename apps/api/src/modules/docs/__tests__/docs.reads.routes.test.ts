@@ -391,3 +391,219 @@ it('requires the internal key for catalog reads', async () => {
   const result = await get('catalog')
   expect(result.status).not.toBe(200)
 })
+
+// ---------------------------------------------------------------------------
+// Tiers (D04, D05): who receives which fields of a page detail
+
+const RULE_FIELDS = {
+  purpose: 'Adds a late fee to an overdue invoice.',
+  rule: 'A 5 percent fee is added after 30 days.',
+  status: 'observed',
+  openQuestions: ['Is the fee taxed?'],
+  enforcedAt: ['apps/api/src/billing/late-fees.ts#applyLateFee'],
+  inputs: [{ name: 'dueDate', type: 'date', source: 'invoice.dueDate' }],
+  sidebarLabel: 'Late fees',
+}
+
+function publishedRule() {
+  const base = page()
+  const section = (
+    key: string,
+    title: string,
+    bodyMarkdown: string,
+    extra = {}
+  ) => ({
+    id: `sec_${key}`,
+    tenantId: 'tenant',
+    projectId: 'project',
+    pageId: 'page',
+    key,
+    title,
+    order: 0,
+    owner: 'authored',
+    bodyMarkdown,
+    visibility: 'internal',
+    sourceFingerprint: 'fingerprint',
+    verifiedRevision: 'abc1234',
+    verifiedAt: 1_700_000_000n,
+    possiblyStale: true,
+    provenance: {
+      origin: 'agent-inferred',
+      trust: 'agent-attested',
+      sources: [{ path: 'apps/api/src/billing/late-fees.ts' }],
+      verifiedAt: 1_700_000_000,
+    },
+    version: 1,
+    createdAt: 100n,
+    updatedAt: 100n,
+    ...extra,
+  })
+  return {
+    ...base,
+    unitKind: 'business-rule',
+    unitKey: 'business-rule:apps/api/late-fees',
+    unitStatus: 'stale',
+    publishedRevisionId: 'published',
+    entity: { docDepth: 'outline' },
+    sections: [
+      section(
+        'fields',
+        'Structured fields',
+        `\`\`\`json\n${JSON.stringify(RULE_FIELDS)}\n\`\`\``
+      ),
+      section('rule', 'Rule', 'A 5 percent fee is added after 30 days.'),
+      section('open-questions', 'Open questions', 'Is the fee taxed?'),
+    ],
+  }
+}
+
+function detailOf(body: { data: unknown }) {
+  return docsPageDetailSchema.parse(body.data)
+}
+
+function storedFields(detail: ReturnType<typeof detailOf>) {
+  const body = detail.sections.find((s) => s.key === 'fields')!.bodyMarkdown!
+  return JSON.parse(body.replace(/^```json\n|\n```$/g, '')) as Record<
+    string,
+    unknown
+  >
+}
+
+const MAINTAINER_VALUES = [
+  'openQuestions',
+  'Is the fee taxed?',
+  '"status"',
+  'sidebarLabel',
+]
+
+it('sends a reader no maintainer field and no readiness, approval, evidence or open-question value', async () => {
+  mocks.reader.mockResolvedValue(publishedRule())
+  mocks.access.mockResolvedValue({
+    status: 'ok',
+    access: {
+      userId: 'user',
+      organizationId: 'org',
+      permissions: ['docs.view'],
+      modules: ['documentation'],
+    },
+  })
+  const result = await get('pages/page')
+  expect(result.status).toBe(200)
+  const detail = detailOf(result.body)
+  const fields = storedFields(detail)
+  expect(fields).toEqual({
+    purpose: RULE_FIELDS.purpose,
+    rule: RULE_FIELDS.rule,
+    enforcedAt: RULE_FIELDS.enforcedAt,
+    inputs: RULE_FIELDS.inputs,
+  })
+  expect(detail.sections.map((s) => s.title)).toEqual([
+    'Structured fields',
+    'Rule',
+  ])
+  expect(detail.approval).toEqual({
+    awaiting: false,
+    since: null,
+    approvedBy: null,
+    approvedAt: null,
+  })
+  expect(detail.publication).toEqual({
+    boundary: null,
+    revision: null,
+    evidence: null,
+  })
+  expect(detail.incomplete).toBeUndefined()
+  expect(detail.page.unitStatus).toBeNull()
+  for (const section of detail.sections) {
+    expect(section).not.toHaveProperty('possiblyStale')
+    expect(section).not.toHaveProperty('provenance')
+    expect(section.sourceFingerprint).toBeNull()
+    expect(section.verifiedRevision).toBeNull()
+  }
+  const json = JSON.stringify(result.body.data)
+  for (const value of MAINTAINER_VALUES) expect(json).not.toContain(value)
+})
+
+it('sends a verified maintainer every tier', async () => {
+  mocks.reader.mockResolvedValue(publishedRule())
+  const result = await get('pages/page')
+  const detail = detailOf(result.body)
+  expect(storedFields(detail)).toEqual(RULE_FIELDS)
+  expect(detail.sections.map((s) => s.title)).toContain('Open questions')
+  expect(detail.page.unitStatus).toBe('stale')
+  expect(detail.incomplete).toBe(true)
+  expect(detail.sections[0]).toMatchObject({ possiblyStale: true })
+})
+
+it('keeps every tier for a service credential with no person behind it (MCP and agents)', async () => {
+  mocks.reader.mockResolvedValue(publishedRule())
+  const result = await get('pages/by-key?key=module%2Fapi', SERVICE)
+  expect(result.status).toBe(200)
+  const detail = detailOf(result.body)
+  expect(storedFields(detail)).toEqual(RULE_FIELDS)
+  expect(detail.page.unitStatus).toBe('stale')
+  expect(mocks.people).not.toHaveBeenCalled()
+})
+
+it('keeps every tier for an agent caller even when a person is attested', async () => {
+  mocks.reader.mockResolvedValue(publishedRule())
+  const result = await get('pages/page', {
+    ...SERVICE,
+    'x-876-agent-session': 'session',
+    'x-actor-membership-id': 'reader-membership',
+  })
+  expect(storedFields(detailOf(result.body))).toEqual(RULE_FIELDS)
+})
+
+it.each([
+  ['a member without docs.maintain', ['docs.view']],
+  ['a member who cannot be resolved', null],
+])(
+  'strips a service read attested for %s (the web app)',
+  async (_name, permissions) => {
+    mocks.reader.mockResolvedValue(publishedRule())
+    mocks.people.mockResolvedValue(
+      permissions
+        ? [
+            {
+              userId: 'reader',
+              membershipId: 'reader-membership',
+              status: 'active',
+              projectsAccess: true,
+              permissions,
+            },
+          ]
+        : []
+    )
+    const result = await get('pages/page', {
+      ...SERVICE,
+      'x-actor-membership-id': 'reader-membership',
+    })
+    const detail = detailOf(result.body)
+    expect(storedFields(detail)).not.toHaveProperty('openQuestions')
+    expect(storedFields(detail)).not.toHaveProperty('status')
+    expect(detail.page.unitStatus).toBeNull()
+  }
+)
+
+it('keeps every tier for a service read attested for a maintainer (the web app)', async () => {
+  mocks.reader.mockResolvedValue(publishedRule())
+  const result = await get('pages/page', {
+    ...SERVICE,
+    'x-actor-membership-id': 'membership',
+  })
+  expect(storedFields(detailOf(result.body))).toEqual(RULE_FIELDS)
+})
+
+it('strips a service read when the person directory is unavailable', async () => {
+  mocks.reader.mockResolvedValue(publishedRule())
+  mocks.people.mockRejectedValue(new SessionIdentityUnavailable())
+  const result = await get('pages/page', {
+    ...SERVICE,
+    'x-actor-membership-id': 'membership',
+  })
+  expect(result.status).toBe(200)
+  expect(storedFields(detailOf(result.body))).not.toHaveProperty(
+    'openQuestions'
+  )
+})

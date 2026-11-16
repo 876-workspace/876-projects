@@ -208,10 +208,11 @@ describe('Feature-first reader', () => {
     )
       .getAllByRole('row')
       .slice(1)
+    // Code locations are for How it's built, not the reading flow (D05).
     expect(entryRows.map((row) => row.textContent)).toEqual([
-      'screenNew invoicesrc/invoices.tsx',
-      'screenDuplicate invoicesrc/duplicate.tsx',
-      'endpointPOST /invoicessrc/invoices.ts',
+      'screenNew invoice',
+      'screenDuplicate invoice',
+      'endpointPOST /invoices',
     ])
     const rules = screen
       .getByRole('heading', { name: 'The rules it follows' })
@@ -223,10 +224,8 @@ describe('Feature-first reader', () => {
     expect(
       within(rules).getByText('Totals are rounded to two decimal places.')
     ).toBeInTheDocument()
-    for (const status of ['specified', 'observed'])
-      expect(within(rules).getByText(status).parentElement).toHaveClass(
-        'projects-status-pill'
-      )
+    // No rule status for readers (D04).
+    expect(rules).not.toHaveTextContent(/specified|observed/)
     expect(
       within(rules).getByRole('link', { name: 'At least one line' })
     ).toHaveAttribute('href', '/projects/prj/docs/rules/line')
@@ -269,7 +268,7 @@ describe('Feature-first reader', () => {
     ).toEqual(['In plain words', 'How to use it', 'How it works'])
   })
 
-  it('shows the key and missing documentation message for a missing rule and never links a stub', async () => {
+  it('names a missing rule in words, never as its key, and never links a stub', async () => {
     mocks.pages.mockResolvedValue({
       data: [
         detailOf({}, 'business-rule', {
@@ -286,13 +285,15 @@ describe('Feature-first reader', () => {
         businessRules: ['business-rule:missing', 'business-rule:stub'],
       })
     )
-    expect(screen.getByText('business-rule:missing')).toBeInTheDocument()
-    expect(screen.getByText('business-rule:stub')).toBeInTheDocument()
-    expect(screen.getAllByText('Not documented yet')).toHaveLength(2)
+    expect(screen.getByText('Missing')).toBeInTheDocument()
+    expect(screen.getByText('Stub')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/business-rule:/)
+    expect(screen.queryByText('Not documented yet')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Stub' })).toBeNull()
     expect(mocks.pageByKey).not.toHaveBeenCalled()
   })
 
-  it('renders an undecided rule status badge', async () => {
+  it('shows a reader no rule status chip, even for an undecided rule', async () => {
     mocks.pageByKey.mockResolvedValue({
       data: detailOf(
         { rule: 'The invoice date defaults to today.', status: 'undefined' },
@@ -302,14 +303,11 @@ describe('Feature-first reader', () => {
       error: null,
     })
     await renderFeature(detailOf({ businessRules: ['business-rule:line'] }))
-    expect(screen.getByText('undefined').parentElement).toHaveClass(
-      'projects-status-pill'
-    )
     expect(
-      screen
-        .getByText('undefined')
-        .parentElement?.querySelector('[aria-hidden]')
-    ).toHaveClass('bg-bad')
+      screen.getByText('The invoice date defaults to today.')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('undefined')).toBeNull()
+    expect(document.querySelector('.projects-status-pill')).toBeNull()
   })
 
   it.each([
@@ -371,7 +369,7 @@ describe('Feature-first reader', () => {
     expect(screen.getByText('Billing service')).toBeInTheDocument()
     expect(screen.getByText('Service')).toBeInTheDocument()
     expect(screen.getByText('Entity summary.')).toBeInTheDocument()
-    expect(screen.getByText('Not documented yet')).toBeInTheDocument()
+    expect(screen.queryByText('Not documented yet')).toBeNull()
     expect(screen.queryByRole('link', { name: 'Billing service' })).toBeNull()
   })
 

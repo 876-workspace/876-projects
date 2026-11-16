@@ -1,11 +1,11 @@
 import Link from 'next/link'
 
-import { StatusChip } from '@/design-system/data/status-dot'
 import type {
   DocsFeatureLinkField,
   DocsFeatureReferences,
 } from '../docs-feature-data.js'
 import { docsPageHref } from '../docs-tree.js'
+import { docsKeyName } from '../docs-units.js'
 
 export function DocsFeatureLinks({
   name,
@@ -33,21 +33,10 @@ export function DocsFeatureLinks({
                   {reference.title}
                 </Link>
               ) : (
-                <span className="font-medium">{reference?.title ?? key}</span>
+                <span className="font-medium">
+                  {reference?.title ?? docsKeyName(key)}
+                </span>
               )}
-              {name === 'businessRules' && reference?.status ? (
-                <StatusChip
-                  tone={
-                    reference.status === 'specified'
-                      ? 'positive'
-                      : reference.status === 'observed'
-                        ? 'warning'
-                        : 'negative'
-                  }
-                >
-                  {reference.status}
-                </StatusChip>
-              ) : null}
               {name === 'dependsOn' && reference?.kindLabel ? (
                 <span className="text-fg-muted text-caption">
                   {reference.kindLabel}
@@ -59,9 +48,6 @@ export function DocsFeatureLinks({
             ) : null}
             {name === 'dependsOn' && reference?.summary ? (
               <p>{reference.summary}</p>
-            ) : null}
-            {!reference?.pageKey ? (
-              <p className="text-fg-muted text-small">Not documented yet</p>
             ) : null}
           </li>
         )

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useSyncExternalStore } from 'react'
 import type { DocsUnitKind } from '@876/projects/contracts'
 import {
@@ -9,7 +10,13 @@ import {
   type DocsUnitStatus,
 } from '@876/projects/docs-vocabulary'
 
+import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
 import { formatDate } from '@/features/projects/format-date'
+import {
+  DOCS_INFERRED_PHRASE,
+  DOCS_STATUS_PHRASES,
+  DOCS_UNDECIDED_PHRASE,
+} from '../docs-trust-text.js'
 
 const subscribe = () => () => {}
 
@@ -40,7 +47,7 @@ export function DocsInferredLabel() {
       title={docsConfidenceVocabulary.inferred.definition}
       className="text-fg-muted text-small font-normal"
     >
-      Written from indirect evidence
+      {DOCS_INFERRED_PHRASE}
     </span>
   )
 }
@@ -63,17 +70,13 @@ export function DocsTrustLine({
   return (
     <p className="text-fg-muted text-small mt-2" data-testid="docs-trust-line">
       <span title={docsUnitStatusVocabulary[status].definition}>
-        {status === 'stale' ? (
-          'The code changed after this page was checked'
-        ) : status === 'verified' ? (
+        {status === 'verified' ? (
           <>
-            Checked against the code on{' '}
+            {DOCS_STATUS_PHRASES.verified}{' '}
             <DocsVerificationDate verifiedAt={verifiedAt} />
           </>
-        ) : status === 'draft' ? (
-          'Not yet checked against the code'
         ) : (
-          'Not documented yet'
+          DOCS_STATUS_PHRASES[status]
         )}
       </span>
       {confidence === 'inferred' ? (
@@ -86,10 +89,39 @@ export function DocsTrustLine({
         <>
           {' · '}
           <span title={docsRuleStatusVocabulary.undefined.definition}>
-            Nobody decided this
+            {DOCS_UNDECIDED_PHRASE}
           </span>
         </>
       ) : null}
     </p>
+  )
+}
+
+/**
+ * The maintainer's status dot beside the page title (D04): green when the page
+ * is current, amber when it is out of date, not yet checked or incomplete, grey
+ * while it awaits approval. The tooltip is the trust-line text; the dot links
+ * to the page in Maintain. Readers never receive it.
+ */
+export function DocsStatusDot({
+  tone,
+  text,
+  href,
+}: {
+  tone: Extract<StatusTone, 'positive' | 'warning' | 'neutral'>
+  text: string
+  href: string
+}) {
+  return (
+    <Link
+      href={href}
+      title={text}
+      aria-label={`${text}. Open this page in Maintain`}
+      data-testid="docs-status-dot"
+      data-tone={tone}
+      className="focus-visible:outline-info inline-flex items-center rounded-full p-1 align-middle focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      <StatusDot tone={tone} className="size-2.5" />
+    </Link>
   )
 }

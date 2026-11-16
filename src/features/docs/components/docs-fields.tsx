@@ -5,18 +5,44 @@ import { DOCS_TEMPLATES } from '@876/projects/contracts'
 
 import { docsPageHref } from '../docs-tree.js'
 import {
-  BUSINESS_RULE_STATUS,
+  docsFieldLabel,
+  docsFieldTier,
+  docsKeyName,
   humanizeFieldName,
   inferUnitKind,
+  isDocsUnitKey,
   templateColumns,
   templateFieldType,
+  type DocsKeyReferences,
 } from '../docs-units.js'
 
-const TONE_CLASSES = {
-  good: 'border-good/30 bg-good-soft text-fg',
-  warn: 'border-warn/30 bg-warn-soft text-fg',
-  bad: 'border-bad/30 bg-bad-soft text-fg',
-} as const
+/**
+ * How keys are shown. In the reader tier a unit key or an entity key is a
+ * link to its page or the page's name, never the raw key (D05). The detail
+ * tier (How it's built) shows keys as written.
+ */
+type KeyContext = { base: string; references?: DocsKeyReferences } | null
+
+function KeyName({
+  value,
+  keys,
+}: {
+  value: string
+  keys: NonNullable<KeyContext>
+}) {
+  const reference = keys.references?.get(value)
+  const title = reference?.title ?? docsKeyName(value)
+  return reference?.pageKey ? (
+    <Link
+      href={docsPageHref(keys.base, reference.pageKey)}
+      className="focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+    >
+      {title}
+    </Link>
+  ) : (
+    <>{title}</>
+  )
+}
 
 const MONO_COLUMNS = new Set(['type', 'in', 'source', 'code', 'status'])
 
@@ -41,10 +67,32 @@ function Code({ children }: { children: ReactNode }) {
   )
 }
 
-function renderCell(value: unknown, column: string): ReactNode {
+function renderCell(
+  value: unknown,
+  column: string,
+  keys: KeyContext,
+  row: Record<string, unknown>
+): ReactNode {
   if (value === null || value === undefined || value === '')
     return <span className="text-fg-muted">—</span>
   if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (keys && typeof value === 'string') {
+    if (column === 'entityKey' || isDocsUnitKey(value))
+      return <KeyName value={value} keys={keys} />
+    const linked =
+      column === 'name' && typeof row.entityKey === 'string'
+        ? keys.references?.get(row.entityKey)
+        : undefined
+    if (linked?.pageKey)
+      return (
+        <Link
+          href={docsPageHref(keys.base, linked.pageKey)}
+          className="focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          {value}
+        </Link>
+      )
+  }
   if (typeof value === 'string' || typeof value === 'number') {
     return MONO_COLUMNS.has(column) ? (
       <Code>{String(value)}</Code>
@@ -57,11 +105,18 @@ function renderCell(value: unknown, column: string): ReactNode {
 
 function FieldTable({
   rows,
-  columns,
+  columns: declared,
+  keys,
 }: {
   rows: Record<string, unknown>[]
   columns: string[]
+  keys: KeyContext
 }) {
+  // The entity key repeats the name beside it; readers get the name.
+  const columns =
+    keys && declared.includes('name')
+      ? declared.filter((column) => column !== 'entityKey')
+      : declared
   return (
     <div className="border-line my-2 overflow-x-auto rounded-md border">
       <table className="text-small w-full text-left">
@@ -79,7 +134,7 @@ function FieldTable({
             <tr key={index} className="border-line border-t align-top">
               {columns.map((column) => (
                 <td key={column} className="px-3 py-2 break-words">
-                  {renderCell(row[column], column)}
+                  {renderCell(row[column], column, keys, row)}
                 </td>
               ))}
             </tr>
@@ -202,8 +257,9 @@ function methodHref(base: string, raw: string): string {
   return docsPageHref(base, cleaned)
 }
 
-function ScalarText({ value }: { value: unknown }) {
+function ScalarText({ value, keys }: { value: unknown; keys: KeyContext }) {
   if (typeof value === 'boolean') return <>{value ? 'Yes' : 'No'}</>
+  if (keys && isDocsUnitKey(value)) return <KeyName value={value} keys={keys} />
   return <>{String(value)}</>
 }
 
@@ -212,11 +268,16 @@ function FieldValue({
   value,
   type,
   base = '/docs',
+  keys,
+  showSources,
 }: {
   name: string
   value: unknown
   type: string | undefined
   base?: string
+  keys: KeyContext
+  /** Whether entry points show their code location (How it's built only). */
+  showSources: boolean
 }) {
   if (name === 'methods' && Array.isArray(value)) {
     return (
@@ -226,10 +287,16 @@ function FieldValue({
             return (
               <li key={index} className="my-0.5">
                 <Link
-                  href={methodHref(base, item)}
+                  href={
+                    keys?.references?.get(item)?.pageKey
+                      ? docsPageHref(base, keys.references.get(item)!.pageKey!)
+                      : methodHref(base, item)
+                  }
                   className="underline underline-offset-4"
                 >
-                  {item}
+                  {keys
+                    ? (keys.references?.get(item)?.title ?? docsKeyName(item))
+                    : item}
                 </Link>
               </li>
             )
@@ -267,11 +334,18 @@ function FieldValue({
       const rows = value.map((item): Record<string, unknown> =>
         isRecord(item) ? item : { label: String(item ?? '') }
       )
-      const declared = templateColumns(type) ?? ENTRY_POINT_COLUMNS
+      const declared = (templateColumns(type) ?? ENTRY_POINT_COLUMNS).filter(
+        (column) => showSources || column !== 'source'
+      )
       const extra: string[] = []
       for (const row of rows)
         for (const key of Object.keys(row))
-          if (!declared.includes(key) && !extra.includes(key)) extra.push(key)
+          if (
+            !declared.includes(key) &&
+            !extra.includes(key) &&
+            (showSources || key !== 'source')
+          )
+            extra.push(key)
       const groups = new Map<unknown, Record<string, unknown>[]>()
       for (const row of rows) {
         const group = groups.get(row.type) ?? []
@@ -282,6 +356,7 @@ function FieldValue({
         <FieldTable
           rows={[...groups.values()].flat()}
           columns={[...declared, ...extra]}
+          keys={keys}
         />
       )
     }
@@ -289,7 +364,11 @@ function FieldValue({
       <ul className="my-2 list-disc pl-5">
         {value.map((item, index) => (
           <li key={index} className="my-0.5">
-            {String(item)}
+            {keys && isDocsUnitKey(item) ? (
+              <KeyName value={item} keys={keys} />
+            ) : (
+              String(item)
+            )}
           </li>
         ))}
       </ul>
@@ -309,6 +388,7 @@ function FieldValue({
         <FieldTable
           rows={value as Record<string, unknown>[]}
           columns={[...declared, ...extra]}
+          keys={keys}
         />
       )
     }
@@ -316,7 +396,9 @@ function FieldValue({
       <ul className="my-2 list-disc pl-5">
         {value.map((item, index) => (
           <li key={index} className="my-0.5">
-            {typeof item === 'string' || typeof item === 'number' ? (
+            {keys && isDocsUnitKey(item) ? (
+              <KeyName value={item} keys={keys} />
+            ) : typeof item === 'string' || typeof item === 'number' ? (
               String(item)
             ) : (
               <Code>{JSON.stringify(item)}</Code>
@@ -366,7 +448,7 @@ function FieldValue({
                   {JSON.stringify(entry, null, 2)}
                 </pre>
               ) : (
-                <ScalarText value={entry} />
+                <ScalarText value={entry} keys={keys} />
               )}
             </dd>
           </div>
@@ -376,7 +458,7 @@ function FieldValue({
   }
   return (
     <p className="my-2" data-field={name}>
-      <ScalarText value={value} />
+      <ScalarText value={value} keys={keys} />
     </p>
   )
 }
@@ -384,7 +466,8 @@ function FieldValue({
 /**
  * Structured fields of a documentation unit, rendered from the template for
  * its kind: object arrays as tables, string arrays as lists, scalars as a
- * definition list.
+ * definition list. Labels come from the template (D05). Maintainer-tier
+ * fields are never rendered here.
  */
 export function DocsFields({
   fields: storedFields,
@@ -393,6 +476,8 @@ export function DocsFields({
   only,
   base = '/docs',
   sectionTitle,
+  tier = 'reader',
+  references,
 }: {
   fields: Record<string, unknown>
   kind: DocsUnitKind | null
@@ -404,8 +489,16 @@ export function DocsFields({
   base?: string
   /** Surrounding block heading title, to avoid repeating an identical h3. */
   sectionTitle?: string
+  /**
+   * `reader` resolves keys to names and links and hides code locations.
+   * `detail` is the "How it's built" block, which shows them as written.
+   */
+  tier?: 'reader' | 'detail'
+  /** Page titles by unit key, to link keys to pages (D05). */
+  references?: DocsKeyReferences
 }) {
   const kind = declaredKind ?? inferUnitKind(storedFields)
+  const keys: KeyContext = tier === 'reader' ? { base, references } : null
   const fields = { ...storedFields }
   if (kind === 'endpoint' && 'scopes' in fields) {
     if (!('permissions' in fields)) fields.permissions = fields.scopes
@@ -421,62 +514,31 @@ export function DocsFields({
     ...Object.keys(fields).filter((name) => !order.includes(name)),
   ].filter(
     (name) =>
-      !omit.includes(name) && (only === undefined || only.includes(name))
+      !omit.includes(name) &&
+      (only === undefined || only.includes(name)) &&
+      docsFieldTier(kind, name) !== 'maintainer'
   )
-
-  const ruleStatus =
-    kind === 'business-rule' && typeof fields.status === 'string'
-      ? (
-          BUSINESS_RULE_STATUS as Record<
-            string,
-            { label: string; tone: keyof typeof TONE_CLASSES }
-          >
-        )[fields.status]
-      : undefined
-  const questions =
-    kind === 'business-rule' && Array.isArray(fields.openQuestions)
-      ? fields.openQuestions.filter(
-          (q): q is string => typeof q === 'string' && q.trim() !== ''
-        )
-      : []
-
-  const handled = new Set<string>()
-  if (ruleStatus) handled.add('status')
-  if (kind === 'business-rule' && Array.isArray(fields.openQuestions))
-    handled.add('openQuestions')
 
   const scalars = names.filter(
     (name) =>
       kind !== 'feature' &&
-      !handled.has(name) &&
       !isEmpty(fields[name]) &&
       !Array.isArray(fields[name]) &&
       !isRecord(fields[name]) &&
       (String(fields[name]).length < 80 || name === 'path' || name === 'method')
   )
   const blocks = names.filter(
-    (name) =>
-      !handled.has(name) && !scalars.includes(name) && !isEmpty(fields[name])
+    (name) => !scalars.includes(name) && !isEmpty(fields[name])
   )
 
   return (
     <div className="mt-3 flex flex-col gap-4" data-testid="docs-fields">
-      {ruleStatus ? (
-        <p>
-          <span
-            className={`text-small inline-block rounded-full border px-2.5 py-0.5 font-medium ${TONE_CLASSES[ruleStatus.tone]}`}
-            data-tone={ruleStatus.tone}
-          >
-            {ruleStatus.label}
-          </span>
-        </p>
-      ) : null}
       {scalars.length > 0 ? (
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-6 gap-y-1.5">
           {scalars.map((name) => (
             <div key={name} className="contents">
               <dt className="text-fg-muted text-small">
-                {humanizeFieldName(name)}
+                {docsFieldLabel(kind, name)}
               </dt>
               <dd className="min-w-0 break-words">
                 {name === 'signature' ||
@@ -484,7 +546,7 @@ export function DocsFields({
                 name === 'method' ? (
                   <Code>{String(fields[name])}</Code>
                 ) : (
-                  <ScalarText value={fields[name]} />
+                  <ScalarText value={fields[name]} keys={keys} />
                 )}
               </dd>
             </div>
@@ -492,7 +554,7 @@ export function DocsFields({
         </dl>
       ) : null}
       {blocks.map((name) => {
-        const heading = humanizeFieldName(name)
+        const heading = docsFieldLabel(kind, name)
         const showHeading =
           !sectionTitle ||
           heading.toLowerCase() !== sectionTitle.trim().toLowerCase()
@@ -506,23 +568,12 @@ export function DocsFields({
               value={fields[name]}
               type={templateFieldType(kind, name)}
               base={base}
+              keys={keys}
+              showSources={tier === 'detail'}
             />
           </div>
         )
       })}
-      {questions.length > 0 ? (
-        <div
-          role="note"
-          className="border-warn/30 bg-warn-soft rounded-md border px-3 py-2.5"
-        >
-          <p className="text-small font-medium">Open questions</p>
-          <ul className="text-small mt-1 list-disc pl-5">
-            {questions.map((question, index) => (
-              <li key={index}>{question}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
     </div>
   )
 }

@@ -77,28 +77,86 @@ describe('DocsFields', () => {
     expect(screen.getByText('The id')).toBeInTheDocument()
     expect(screen.getByText('list(id: string)')).toBeInTheDocument()
   })
-  it('renders business-rule status and open questions', () => {
-    const { rerender } = render(
+  it('never renders maintainer-tier fields such as rule status and open questions', () => {
+    render(
       <DocsFields
         kind="business-rule"
         fields={{
           rule: 'Pay on time',
           status: 'observed',
           openQuestions: ['Grace period?'],
+          sidebarLabel: 'Paying on time',
         }}
       />
     )
-    expect(screen.getByText('Observed in code')).toBeInTheDocument()
-    expect(screen.getByText('Open questions')).toBeInTheDocument()
-    expect(screen.getByText('Grace period?')).toBeInTheDocument()
-    rerender(
-      <DocsFields kind="business-rule" fields={{ status: 'specified' }} />
+    expect(screen.getByText('Pay on time')).toBeInTheDocument()
+    for (const text of [
+      'Observed in code',
+      'observed',
+      'Open questions',
+      'Grace period?',
+      'Rule status',
+      'Paying on time',
+    ])
+      expect(screen.queryByText(text)).toBeNull()
+  })
+  it('labels fields from the template and humanizes only unlabelled custom fields', () => {
+    render(
+      <DocsFields
+        kind="business-rule"
+        tier="detail"
+        fields={{
+          enforcedAt: ['apps/billing-api/src/late-fees.ts#applyLateFee'],
+          graceNote: ['Seven days.'],
+        }}
+      />
     )
-    expect(screen.getByText('Specified')).toBeInTheDocument()
-    rerender(
-      <DocsFields kind="business-rule" fields={{ status: 'undefined' }} />
+    expect(screen.getByText("Where it's checked")).toBeInTheDocument()
+    expect(screen.queryByText('Enforced at')).toBeNull()
+    expect(screen.getByText('Grace note')).toBeInTheDocument()
+  })
+  it('shows a reader names for unit and entity keys, and the detail tier the keys', () => {
+    const references = new Map([
+      [
+        'feature:./send-invoice',
+        { title: 'Send an invoice', pageKey: 'features/send' },
+      ],
+    ])
+    const { rerender } = render(
+      <DocsFields
+        kind="feature"
+        base="/projects/prj/docs"
+        references={references}
+        fields={{
+          related: ['feature:./send-invoice', 'feature:./void-invoice'],
+        }}
+      />
     )
-    expect(screen.getByText('Undecided')).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Send an invoice' })
+    ).toHaveAttribute('href', '/projects/prj/docs/features/send')
+    expect(screen.getByText('Void invoice')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('feature:')
+    rerender(
+      <DocsFields
+        kind="architecture"
+        fields={{
+          containers: [
+            {
+              name: 'Billing API',
+              kind: 'service',
+              entityKey: 'module:apps/billing-api',
+              responsibility: 'Invoices.',
+            },
+          ],
+        }}
+      />
+    )
+    expect(screen.getByText('Billing API')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('module:apps/billing-api')
+    expect(
+      screen.queryByRole('columnheader', { name: 'Entity key' })
+    ).toBeNull()
   })
   it('renders a feature page with string entryPoints and with {type,label,source} object entryPoints', () => {
     const featureUnit = {
@@ -124,7 +182,7 @@ describe('DocsFields', () => {
       screen.getByRole('heading', { name: 'How to use it' })
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('heading', { name: 'Entry points' })
+      screen.getByRole('heading', { name: 'Where to find it' })
     ).toBeInTheDocument()
     expect(screen.getByText('POST /v1/invoices')).toBeInTheDocument()
     expect(
@@ -159,15 +217,36 @@ describe('DocsFields', () => {
     expect(
       screen.getByRole('columnheader', { name: 'Label' })
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('columnheader', { name: 'Source' })
-    ).toBeInTheDocument()
+    // Code locations are not part of the reading flow (D05).
+    expect(screen.queryByRole('columnheader', { name: 'Source' })).toBeNull()
     expect(screen.getByText('screen').tagName).toBe('CODE')
     expect(screen.getByText('New invoice dialog')).toBeInTheDocument()
     expect(
+      screen.queryByText('src/features/invoices/create-invoice.tsx')
+    ).toBeNull()
+    expect(screen.getByText('POST /v1/invoices')).toBeInTheDocument()
+
+    rerender(
+      <DocsFields
+        kind="feature"
+        tier="detail"
+        fields={{
+          entryPoints: [
+            {
+              type: 'screen',
+              label: 'New invoice dialog',
+              source: 'src/features/invoices/create-invoice.tsx',
+            },
+          ],
+        }}
+      />
+    )
+    expect(
+      screen.getByRole('columnheader', { name: 'Source' })
+    ).toBeInTheDocument()
+    expect(
       screen.getByText('src/features/invoices/create-invoice.tsx').tagName
     ).toBe('CODE')
-    expect(screen.getByText('POST /v1/invoices')).toBeInTheDocument()
   })
 })
 
@@ -470,9 +549,10 @@ describe('Stripe-style reference layouts (16c)', () => {
       '2'
     )
     expect(screen.getByText('Unique identifier.')).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'sdk-method:sdk/issues/create' })
-    ).toHaveAttribute('href', '/projects/prj/docs/sdk/issues/create')
+    expect(screen.getByRole('link', { name: 'Create' })).toHaveAttribute(
+      'href',
+      '/projects/prj/docs/sdk/issues/create'
+    )
     const desktopRight = container.querySelector(
       '.xl\\:block[data-column="right"]'
     )!

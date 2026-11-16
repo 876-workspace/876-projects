@@ -169,159 +169,191 @@ function provenance(
   }
 }
 
-describe('DocsDetail trust', () => {
-  it('reads stored unit status and places one trust line directly below the title, above plain words', () => {
+const TRUST_TEXT =
+  /checked against the code|indirect evidence|Nobody decided|Needs attention|Incomplete|Undecided|Observed in code|Not documented yet/i
+
+const rulePage = {
+  unitKind: 'business-rule',
+  unitKey: 'business-rule:apps/billing-api/late-fees',
+  unitStatus: 'draft',
+  summary: 'Overdue invoices gain a late fee.',
+}
+
+const ruleFields = {
+  purpose: 'Adds a fee to invoices paid late.',
+  rule: 'A 5 percent fee is added 30 days after the due date.',
+  status: 'observed',
+  enforcedAt: ['apps/billing-api/src/late-fees.ts#applyLateFee'],
+  inputs: [{ name: 'dueDate', type: 'date', source: 'invoice.dueDate' }],
+  openQuestions: ['Is the fee taxed?'],
+}
+
+describe('DocsDetail tiers (D04, D05)', () => {
+  it('shows a reader no trust, status, evidence or open-question text and no status dot', () => {
+    const fields = fieldsSection(ruleFields)
+    fields.provenance = provenance('agent-inferred')
     const { container } = render(
       <DocsDetail
-        detail={detailOf([fieldsSection({ purpose: 'Charge customers.' })], {
-          unitKind: 'overview',
-          unitKey: 'overview:./billing',
-          unitStatus: 'draft',
+        detail={detailOf(
+          [
+            fields,
+            section('Rule', 'Applied nightly.', {
+              possiblyStale: true,
+              provenance: provenance('agent-inferred'),
+            }),
+            section('Open questions', 'Is the fee taxed?'),
+          ],
+          { ...rulePage, unitStatus: 'stale' }
+        )}
+      />
+    )
+    const article = container.querySelector('article')!
+    expect(article).not.toHaveTextContent(TRUST_TEXT)
+    expect(article).not.toHaveTextContent('Is the fee taxed?')
+    expect(article).not.toHaveTextContent('Open questions')
+    expect(screen.queryByTestId('docs-trust-line')).toBeNull()
+    expect(screen.queryByTestId('docs-status-dot')).toBeNull()
+  })
+
+  it('renders the business-rule fixture with nothing about the code outside How it is built', () => {
+    const { container } = render(
+      <DocsDetail
+        detail={detailOf([fieldsSection(ruleFields)], rulePage)}
+        canMaintain
+      />
+    )
+    const built = screen.getByTestId('docs-how-its-built')
+    expect(built.tagName).toBe('DETAILS')
+    expect(built).not.toHaveAttribute('open')
+    expect(within(built).getByText("Where it's checked")).toBeInTheDocument()
+    expect(
+      within(built).getByText('apps/billing-api/src/late-fees.ts#applyLateFee')
+    ).toBeInTheDocument()
+    expect(within(built).getByText('Values it reads')).toBeInTheDocument()
+    built.remove()
+    const article = container.querySelector('article')!
+    expect(article).not.toHaveTextContent(
+      /Rule observed in code|Observed in code|Where it is enforced|Where it's checked|Enforced at|late-fees\.ts|Rule status/
+    )
+    // The maintainer gets the dot, and the same article otherwise.
+    expect(article).not.toHaveTextContent('Is the fee taxed?')
+    expect(screen.getByText(ruleFields.rule)).toBeInTheDocument()
+  })
+
+  it('renders the summary once, as the subtitle under the title, even when there is a purpose', () => {
+    const { container } = render(
+      <DocsDetail
+        detail={detailOf(
+          [
+            fieldsSection({
+              purpose: 'Overdue invoices gain a late fee.',
+              rule: ruleFields.rule,
+            }),
+          ],
+          rulePage
+        )}
+      />
+    )
+    const subtitle = screen.getByTestId('docs-summary')
+    expect(subtitle).toHaveTextContent(rulePage.summary)
+    expect(subtitle.parentElement?.querySelector('h1')).not.toBeNull()
+    expect(
+      container.textContent?.split('Overdue invoices gain a late fee.')
+    ).toHaveLength(2)
+  })
+
+  it('keeps a purpose that says more than the summary as the body opening', () => {
+    render(
+      <DocsDetail detail={detailOf([fieldsSection(ruleFields)], rulePage)} />
+    )
+    expect(screen.getByTestId('docs-summary')).toHaveTextContent(
+      rulePage.summary
+    )
+    expect(screen.getByText(ruleFields.purpose)).toBeInTheDocument()
+  })
+
+  it('labels reader fields from the template', () => {
+    render(
+      <DocsDetail
+        detail={detailOf(
+          [
+            fieldsSection({
+              ...ruleFields,
+              workedExample: 'An invoice due on 1 May gains a fee on 31 May.',
+            }),
+          ],
+          rulePage
+        )}
+      />
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Worked example' })
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['verified', {}, 'positive', /Checked against the code on/],
+    ['stale', {}, 'warning', /The code changed after this page was checked/],
+    ['draft', {}, 'warning', /Not yet checked against the code/],
+    ['verified', { incomplete: true }, 'warning', /Incomplete/],
+    [
+      'verified',
+      {
+        approval: {
+          awaiting: true,
+          since: 1,
+          approvedBy: null,
+          approvedAt: null,
+        },
+      },
+      'neutral',
+      /Awaiting approval/,
+    ],
+  ] as const)(
+    'gives a maintainer a %s page a dot (%o) with the trust line and a Maintain link',
+    (status, over, tone, text) => {
+      const detail = {
+        ...detailOf(
+          [section('Rule', 'Applied nightly.', { verifiedAt: 1_700_000_000 })],
+          {
+            ...rulePage,
+            unitStatus: status,
+          }
+        ),
+        ...over,
+      } as DocsPageDetail
+      render(<DocsDetail detail={detail} canMaintain />)
+      const dot = screen.getByTestId('docs-status-dot')
+      expect(dot).toHaveAttribute('data-tone', tone)
+      expect(dot.getAttribute('title')).toMatch(text)
+      expect(dot).toHaveAttribute(
+        'href',
+        '/projects/prj/docs/maintain/pages/billing/overview'
+      )
+      expect(dot.closest('h1')).not.toBeNull()
+      expect(screen.queryByTestId('docs-trust-line')).toBeNull()
+    }
+  )
+
+  it('shows everyone a neutral Deprecated notice', () => {
+    render(
+      <DocsDetail
+        detail={detailOf([fieldsSection(ruleFields)], {
+          ...rulePage,
+          lifecycle: 'deprecated',
         })}
       />
     )
-    const line = screen.getByTestId('docs-trust-line')
-    expect(line).toHaveTextContent('Not yet checked against the code')
-    expect(
-      container.querySelector('h1')?.parentElement?.nextElementSibling
-    ).toBe(line)
-    expect(
-      line.compareDocumentPosition(screen.getByText('Charge customers.'))
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('note')).toHaveTextContent(/^Deprecated$/)
   })
 
-  it('uses the last verification evidence, never page updates or provenance creation time', () => {
-    const detail = detailOf(
-      [
-        section('In plain words', 'Charge customers.', {
-          provenance: provenance('code-derived'),
-          verifiedAt: 1_600_000_000,
-        }),
-      ],
-      { updatedAt: 1_800_000_000 }
-    )
-    detail.publication = {
-      boundary: 'provider-merge',
-      revision: 'checked-revision',
-      evidence: { boundary: 'provider-merge', observedAt: 1_700_000_000 },
-    }
-    const { container, rerender } = render(
-      <DocsDetail detail={detail} unit={{ ...overview, status: 'verified' }} />
-    )
-    expect(container.querySelector('time')).toHaveAttribute(
-      'dateTime',
-      new Date(1_700_000_000 * 1000).toISOString()
-    )
-    detail.sections[0]!.verifiedAt = 1_750_000_000
-    rerender(
-      <DocsDetail detail={detail} unit={{ ...overview, status: 'verified' }} />
-    )
-    expect(container.querySelector('time')).toHaveAttribute(
-      'dateTime',
-      new Date(1_750_000_000 * 1000).toISOString()
-    )
-    expect(screen.queryByText('Written from indirect evidence')).toBeNull()
-  })
-
-  it('replaces the older freshness warning on a stale unit page', () => {
-    render(
-      <DocsDetail
-        unit={{ ...overview, status: 'stale' }}
-        detail={detailOf([
-          section('In plain words', 'Charge customers.', {
-            possiblyStale: true,
-          }),
-        ])}
-      />
-    )
-    expect(
-      screen.getAllByText('The code changed after this page was checked')
-    ).toHaveLength(1)
-    expect(screen.queryByText('Needs attention')).toBeNull()
-    expect(
-      screen.queryByText(
-        'The software has changed since this documentation was verified.'
-      )
-    ).toBeNull()
-  })
-
-  it('marks inferred template prose and extra sections beside their headings, leaving observed sections unmarked', () => {
-    render(
-      <DocsDetail
-        unit={overview}
-        detail={detailOf([
-          section('In plain words', 'Charge customers.', {
-            provenance: provenance('agent-inferred'),
-          }),
-          section('Glossary', 'Terms used here.', {
-            provenance: provenance('agent-inferred'),
-          }),
-          section('Quickstart', 'Details.', {
-            provenance: provenance('code-derived'),
-          }),
-        ])}
-      />
-    )
-    expect(
-      within(screen.getByTestId('docs-trust-line')).getByText(
-        'Written from indirect evidence'
-      )
-    ).toBeInTheDocument()
-    for (const name of ['In plain words', 'Glossary']) {
-      const heading = screen.getByRole('heading', {
-        name: `${name} · Written from indirect evidence`,
-      })
-      expect(
-        within(heading).getByText('Written from indirect evidence')
-      ).toBeInTheDocument()
-    }
-    expect(
-      screen.getByRole('heading', { name: 'Quickstart' })
-    ).not.toHaveTextContent('Written from indirect evidence')
-  })
-
-  it('marks every rendered group of inferred structured fields at its local heading', () => {
-    const fields = fieldsSection({
-      purpose: 'Charge customers.',
-      capabilities: ['Invoice', 'Refund'],
-    })
-    fields.provenance = provenance('agent-inferred')
-    render(<DocsDetail unit={overview} detail={detailOf([fields])} />)
-    for (const name of ['In plain words', 'What it does']) {
-      expect(
-        screen.getByRole('heading', {
-          name: `${name} · Written from indirect evidence`,
-        })
-      ).toBeInTheDocument()
-    }
-  })
-
-  it('reads the undefined rule status from the structured fields', () => {
-    render(
-      <DocsDetail
-        unit={{ ...overview, kind: 'business-rule' }}
-        detail={detailOf([
-          fieldsSection({ purpose: 'Charge customers.', status: 'undefined' }),
-        ])}
-      />
-    )
-    expect(
-      within(screen.getByTestId('docs-trust-line')).getByText(
-        'Nobody decided this'
-      )
-    ).toBeInTheDocument()
-  })
-
-  it('keeps the trust line directly under the title on archived unit pages', () => {
-    const { container } = render(
-      <DocsDetail
-        unit={overview}
-        detail={detailOf([], { lifecycle: 'archived' })}
-      />
-    )
-    expect(container.querySelector('h1')?.nextElementSibling).toBe(
-      screen.getByTestId('docs-trust-line')
-    )
+  it('gives an archived page the dot only for maintainers', () => {
+    const detail = detailOf([], { ...rulePage, lifecycle: 'archived' })
+    const { rerender } = render(<DocsDetail detail={detail} />)
+    expect(screen.queryByTestId('docs-status-dot')).toBeNull()
+    expect(screen.queryByText(TRUST_TEXT)).toBeNull()
+    rerender(<DocsDetail detail={detail} canMaintain />)
+    expect(screen.getByTestId('docs-status-dot')).toBeInTheDocument()
   })
 })
 
@@ -478,14 +510,35 @@ describe('About this page', () => {
     expect(within(block).getByText('About this page')).toBeInTheDocument()
     expect(within(block).getByText('Why panel')).toBeInTheDocument()
     expect(within(block).getByText(/Orientation/)).toBeInTheDocument()
-    expect(
-      within(block).getByText(/Unknown verification state/)
-    ).toBeInTheDocument()
+    // A reader's read carries no publication, so no label is guessed.
+    expect(block).not.toHaveTextContent(/verification state/)
     expect(
       within(block).getByRole('link', { name: 'Revision history' })
     ).toBeInTheDocument()
     const article = container.querySelector('article')!
     expect(article).not.toHaveTextContent(/Orientation|Not committed|Why panel/)
+  })
+})
+
+describe('About this page in words', () => {
+  it('shows the last check date in words and each source once', () => {
+    const sources = [
+      { path: 'apps/billing-api/src/late-fees.ts', symbol: 'applyLateFee' },
+      { path: 'apps/billing-api/src/late-fees.ts', symbol: 'applyLateFee' },
+    ]
+    const detail = detailOf([
+      section('Rule', 'Applied nightly.', {
+        verifiedAt: Date.UTC(2026, 10, 3, 12) / 1000,
+        provenance: { ...provenance('code-derived'), sources },
+      }),
+    ])
+    render(<DocsAboutPage detail={detail} base="/projects/prj/docs" />)
+    expect(
+      screen.getByText('Checked against the code on 3 November 2026')
+    ).toBeInTheDocument()
+    expect(
+      screen.getAllByText('apps/billing-api/src/late-fees.ts · applyLateFee')
+    ).toHaveLength(1)
   })
 })
 
