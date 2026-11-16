@@ -31,6 +31,11 @@ import {
   withNoticeAppender,
   type NoticeAppenderOptions,
 } from './notice-appender.js'
+import {
+  createOperationRegistrar,
+  createOperationRegistry,
+  type OperationRegistry,
+} from './operations/index.js'
 import { createFeatureCache } from './feature-cache.js'
 import {
   DEFAULT_FEATURES,
@@ -94,6 +99,13 @@ export function buildCaptureProjectsOperatorClient(
 }
 
 export function buildProjectsMcpServer(
+  ...args: Parameters<typeof buildProjectsMcpServerWithRegistry>
+): McpServer {
+  return buildProjectsMcpServerWithRegistry(...args).server
+}
+
+/** Builds the server and the operation registry that captures every tool. */
+export function buildProjectsMcpServerWithRegistry(
   config: Config,
   customClient?: ProjectsOperatorClient,
   featureOptions?: {
@@ -102,7 +114,7 @@ export function buildProjectsMcpServer(
   },
   delegateOptions?: DelegateToolsOptions,
   noticeOptions?: NoticeAppenderOptions
-): McpServer {
+): { server: McpServer; registry: OperationRegistry } {
   const client = customClient ?? buildProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
   const initialProfile =
@@ -131,22 +143,28 @@ export function buildProjectsMcpServer(
   }
 
   let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
+  const registry = createOperationRegistry({ features: () => features })
   const tools = withNoticeAppender(
     withLiveGuidance(
       withCardDelivery(
         withToolAuthorization(
           withForgivingInput(
-            forToolProfile(withConformingOutput(server), initialProfile, {
-              onChange: (update) => {
-                updateProfile = update
-              },
-              features: featureOptions?.initial,
-              onFeatures: (update) =>
-                featureOptions?.onChange((next) => {
-                  features = next
-                  update(next)
+            withConformingOutput(
+              createOperationRegistrar({
+                registry,
+                tee: forToolProfile(server, initialProfile, {
+                  onChange: (update) => {
+                    updateProfile = update
+                  },
+                  features: featureOptions?.initial,
+                  onFeatures: (update) =>
+                    featureOptions?.onChange((next) => {
+                      features = next
+                      update(next)
+                    }),
                 }),
-            })
+              })
+            )
           ),
           client,
           config
@@ -180,7 +198,7 @@ export function buildProjectsMcpServer(
   registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
 
-  return server
+  return { server, registry }
 }
 
 /** Resolve configuration before discovery, then refresh it for this connection. */

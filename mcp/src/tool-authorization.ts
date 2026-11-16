@@ -100,6 +100,43 @@ export function authorizeReleaseTool(
   return null
 }
 
+/** Tool-level authority denial for a tool name, or null when allowed. */
+export function toolPolicyDenial(
+  config: Config,
+  name: string
+): ToolResult | null {
+  const policy = MCP_TOOL_POLICY[name]
+  if (!policy)
+    return effectiveAuthorityRole(config) !== 'orchestrator'
+      ? toolError({
+          code: 'auth/forbidden-capability',
+          message: 'This tool has no delegated authority policy.',
+        })
+      : null
+  if (
+    Boolean(config.principal) &&
+    ['access_request', 'access_request_get'].includes(name)
+  )
+    return null
+  return requireToolCapability(config, policy.capability, policy.access)
+}
+
+/**
+ * Whether the principal could call the tool, by the same tool-level check the
+ * wrapped handler runs, without resolving a target resource.
+ */
+export function policyPreview(
+  name: string,
+  config: Config
+): { allowed: boolean; reason?: string } {
+  const denied = toolPolicyDenial(config, name)
+  if (!denied) return { allowed: true }
+  const error = (
+    denied.structuredContent as { error?: { message?: string } } | undefined
+  )?.error
+  return { allowed: false, reason: error?.message }
+}
+
 /** Enforce authority on every invocation, including tools on the full surface. */
 export function withToolAuthorization(
   server: McpServer,
@@ -209,65 +246,45 @@ export function withToolAuthorization(
                       'Call access_request with the associated issue and continue independent work.',
                   })
                 }
-                if (
-                  !policy &&
-                  effectiveAuthorityRole(config) !== 'orchestrator'
-                )
+                const denied = toolPolicyDenial(config, name)
+                if (denied) {
+                  if (!policy || !config.principal) return denied
+                  const denial = (
+                    denied.structuredContent as
+                      | { error?: { code?: string; message?: string } }
+                      | undefined
+                  )?.error
+                  if (denial?.code !== 'auth/forbidden-capability')
+                    return denied
+                  const input =
+                    args[0] && typeof args[0] === 'object'
+                      ? (args[0] as Record<string, unknown>)
+                      : {}
                   return toolError({
                     code: 'auth/forbidden-capability',
-                    message: 'This tool has no delegated authority policy.',
-                  })
-                if (
-                  policy &&
-                  !(
-                    Boolean(config.principal) &&
-                    ['access_request', 'access_request_get'].includes(name)
-                  )
-                ) {
-                  const denied = requireToolCapability(
-                    config,
-                    policy.capability,
-                    policy.access
-                  )
-                  if (denied) {
-                    if (!config.principal) return denied
-                    const denial = (
-                      denied.structuredContent as
-                        | { error?: { code?: string; message?: string } }
-                        | undefined
-                    )?.error
-                    if (denial?.code !== 'auth/forbidden-capability')
-                      return denied
-                    const input =
-                      args[0] && typeof args[0] === 'object'
-                        ? (args[0] as Record<string, unknown>)
-                        : {}
-                    return toolError({
-                      code: 'auth/forbidden-capability',
-                      message: `The delegated credential cannot perform ${name}: ${denial.message ?? 'outside the delegated subset'}.`,
-                      details: {
-                        operation: name,
-                        resource:
-                          input.issue ??
-                          input.ref ??
-                          input.execution ??
-                          input.finding ??
-                          input.run ??
-                          name,
-                        missingScope: policy.capability,
-                        currentScope: {
-                          ...config.principal.grant,
-                          readIssueIds: config.principal.readIssueIds ?? [],
-                          extraIssueGrants:
-                            config.principal.extraIssueGrants ?? [],
-                          capabilities: config.principal.capabilities,
-                          role: config.principal.role,
-                        },
+                    message: `The delegated credential cannot perform ${name}: ${denial.message ?? 'outside the delegated subset'}.`,
+                    details: {
+                      operation: name,
+                      resource:
+                        input.issue ??
+                        input.ref ??
+                        input.execution ??
+                        input.finding ??
+                        input.run ??
+                        name,
+                      missingScope: policy.capability,
+                      currentScope: {
+                        ...config.principal.grant,
+                        readIssueIds: config.principal.readIssueIds ?? [],
+                        extraIssueGrants:
+                          config.principal.extraIssueGrants ?? [],
+                        capabilities: config.principal.capabilities,
+                        role: config.principal.role,
                       },
-                      nextAction:
-                        'Call access_request with the associated issue and continue independent work.',
-                    })
-                  }
+                    },
+                    nextAction:
+                      'Call access_request with the associated issue and continue independent work.',
+                  })
                 }
                 const boundExecutionId =
                   config.principal?.grant.executionId ?? callerExecutionId()
@@ -301,7 +318,11 @@ export function withToolAuthorization(
                         'Start a new Run/Execution to continue implementation. The bound Execution is terminal.',
                     })
                 }
-                const releaseDenied = authorizeReleaseTool(config, name, args[0])
+                const releaseDenied = authorizeReleaseTool(
+                  config,
+                  name,
+                  args[0]
+                )
                 if (releaseDenied) return explainDenial(releaseDenied)
                 const workDenied = await authorizeWorkMutation(
                   client,
