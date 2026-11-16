@@ -12,6 +12,14 @@ import {
   type CatalogMenuPage,
   type CatalogPage,
 } from '../docs.catalog.js'
+import {
+  article,
+  endpointOperations,
+  endpointPlacement,
+  operationKey,
+  passesTitleRules,
+  singular,
+} from '../docs.catalog-labels.js'
 
 const PROJECT = {
   id: 'prj_1',
@@ -515,10 +523,12 @@ describe('api reference menu', () => {
     })
     const loose = endpoint('loose', 'GET', '/v1/{id}')
     const result = menu('api-reference', [errors, loose, openapi])
+    // D06: an operation with no reader label (`GET /v1/{id}`) goes to
+    // Other operations, flagged for review.
     expect(result.groups.map((group) => group.title)).toEqual([
       'Basics',
       'Goals',
-      'General',
+      'Other operations',
       'Errors',
     ])
     expect(result.groups[0]?.items.at(-1)).toMatchObject({
@@ -839,5 +849,405 @@ describe('selecting pages', () => {
         (entry) => entry.id
       )
     ).toEqual(['a'])
+  })
+})
+
+// ---------------------------------------------------------------------------
+// Stripe-style navigation (D06, D07), over the owner's screenshot fixtures
+// (plans/stripe-style-documentation/fixtures/screenshot-fixtures.md).
+
+const ALL_CAPS = /^[^a-z]*[A-Z]{2,}[^a-z]*$/
+
+/** F1: the fleet page, a Next.js route only the web app calls. */
+const FLEET_FIELDS = {
+  method: 'GET',
+  path: '/api/delivery/fleet',
+  auth: 'Authenticated Next.js API session verified via requireApiAccess in src/lib/auth/api-permission.ts.',
+  permissions: [
+    'module:delivery',
+    'permission:delivery.view',
+    'feature:projects-agents',
+  ],
+}
+const fleetPage = (overrides: Partial<CatalogMenuPage> = {}) =>
+  page('unit-6e24e2705d950fc7', {
+    title: 'GET /api/delivery/fleet',
+    summary:
+      'Next.js BFF endpoint returning organization fleet machine status.',
+    entityId: 'projects-api',
+    unitKind: 'endpoint',
+    fields: FLEET_FIELDS,
+    endpoint: endpointPlacement({
+      fields: FLEET_FIELDS,
+      sourceAnchors: [{ path: 'src/app/api/delivery/fleet/route.ts' }],
+      openApi: null,
+    }),
+    ...overrides,
+  })
+
+/** F2: one written page that covers three operations. */
+const SIGN_IN_FIELDS = {
+  operations: [
+    { method: 'GET', path: '/v1/auth/methods' },
+    { method: 'POST', path: '/v1/auth/oidc/begin' },
+    { method: 'POST', path: '/v1/auth/oidc/complete' },
+  ],
+}
+const signInPage = page('sign-in', {
+  title: 'Sign-in methods and OIDC sign-in endpoints',
+  entityId: 'projects-api',
+  unitKind: 'endpoint',
+  fields: SIGN_IN_FIELDS,
+  endpoint: endpointPlacement({
+    fields: SIGN_IN_FIELDS,
+    sourceAnchors: [],
+    openApi: null,
+  }),
+})
+
+/** F4: the rest of today's API reference set. */
+const GUIDANCE_FIELDS = {
+  method: 'GET',
+  path: '/v1/organizations/{organizationId}/guidance/version',
+}
+const guidancePage = page('guidance-version', {
+  title: 'GET guidance version',
+  entityId: 'projects-api',
+  unitKind: 'endpoint',
+  fields: GUIDANCE_FIELDS,
+  endpoint: endpointPlacement({
+    fields: GUIDANCE_FIELDS,
+    sourceAnchors: [],
+    openApi: null,
+  }),
+})
+const MCP_FIELDS = { method: 'MCP TOOLS/CALL', path: '/mcp' }
+const mcpPage = page('mcp-handler', {
+  title: 'MCP tools/call (JSON-RPC tool handler)',
+  entityId: 'projects-api',
+  unitKind: 'endpoint',
+  fields: MCP_FIELDS,
+  endpoint: endpointPlacement({
+    fields: MCP_FIELDS,
+    sourceAnchors: [{ path: 'apps/api/src/mcp/handler.ts' }],
+    openApi: null,
+  }),
+})
+const routerPage = page('delivery-router', {
+  title: 'Delivery HTTP Router and Controller',
+  entityId: 'projects-api',
+  unitKind: 'endpoint',
+  fields: {
+    method: 'GET, POST, PATCH, DELETE',
+    path: '/v1/organizations/{organizationId}/delivery',
+  },
+  endpoint: endpointPlacement({
+    fields: {
+      method: 'GET, POST, PATCH, DELETE',
+      path: '/v1/organizations/{organizationId}/delivery',
+    },
+    sourceAnchors: [],
+    openApi: null,
+  }),
+})
+const integrationOpenApi = page('api/reference', {
+  entityId: 'projects-api',
+  generator: 'openapi',
+  snapshot: {
+    openapi: [
+      {
+        operationId: 'integration.listProjects',
+        method: 'get',
+        path: '/v1/integration/projects',
+        summary: 'List projects visible to the integration client.',
+      },
+      {
+        operationId: 'integration.createProject',
+        method: 'post',
+        path: '/v1/integration/projects',
+        summary: 'Create a project.',
+      },
+      {
+        operationId: 'integration.getProject',
+        method: 'get',
+        path: '/v1/integration/projects/{projectId}',
+        summary: 'Retrieve a project.',
+      },
+      {
+        operationId: 'integration.createWebhookEndpoint',
+        method: 'post',
+        path: '/v1/integration/webhook-endpoints',
+        summary: 'Register a webhook endpoint.',
+      },
+      {
+        operationId: 'integration.sendTestEvent',
+        method: 'post',
+        path: '/v1/integration/webhook-endpoints/{endpointId}/test',
+        summary: 'Send a test event to a webhook endpoint.',
+      },
+    ],
+  },
+})
+
+describe('reference navigation (D06, D07)', () => {
+  const f4 = [fleetPage(), signInPage, guidancePage, mcpPage, routerPage]
+
+  it('places the fleet route in For maintainers › Web app routes, never the API reference (F1)', () => {
+    const placer = createPlacer(ENTITIES)
+    expect(placer.place(fleetPage()).setKey).toBe('internals')
+    const api = menu('api-reference', f4)
+    expect(
+      api.groups.flatMap((group) => group.items.map((entry) => entry.pageId))
+    ).not.toContain('unit-6e24e2705d950fc7')
+    const internals = menu('internals', f4)
+    const routes = internals.groups.find(
+      (group) => group.title === 'Web app routes'
+    )
+    expect(routes?.items).toEqual([
+      expect.objectContaining({
+        pageId: 'unit-6e24e2705d950fc7',
+        label: 'Retrieve the delivery fleet',
+        method: 'GET',
+        audience: 'internal',
+      }),
+    ])
+  })
+
+  it('keeps a stored audience and an MCP transport page out of the API reference', () => {
+    const placer = createPlacer(ENTITIES)
+    expect(placer.place(mcpPage).setKey).toBe('internals')
+    expect(
+      menu('internals', f4).groups.find(
+        (group) => group.title === 'Internal routes'
+      )?.items[0]?.pageId
+    ).toBe('mcp-handler')
+    const stored = fleetPage({
+      endpoint: endpointPlacement({
+        fields: { ...FLEET_FIELDS, audience: 'public' },
+        sourceAnchors: [],
+        openApi: null,
+      }),
+    })
+    expect(placer.place(stored).setKey).toBe('api-reference')
+  })
+
+  it('shows one item per operation of a page that covers several, each with an anchor (F2)', () => {
+    const items = menu('api-reference', f4).groups.flatMap((group) =>
+      group.items.filter((entry) => entry.pageId === 'sign-in')
+    )
+    expect(items.map((entry) => entry.anchor)).toEqual([
+      'op-get-v1-auth-methods',
+      'op-post-v1-auth-oidc-begin',
+      'op-post-v1-auth-oidc-complete',
+    ])
+    expect(items[0]).toMatchObject({ label: 'List all auth methods' })
+    expect(
+      items.every((entry) => entry.label && !/GET|POST/.test(entry.label))
+    ).toBe(true)
+  })
+
+  it('labels a GET on a named part of a resource and keeps it in its resource (F4)', () => {
+    const api = menu('api-reference', f4)
+    const guidance = api.groups.find((group) => group.title === 'Guidance')
+    expect(guidance?.items[0]).toMatchObject({
+      label: 'Retrieve the guidance version',
+      title: 'GET guidance version',
+    })
+  })
+
+  it('puts operations with no reader label in Other operations, flagged (F2, F4)', () => {
+    const other = menu('api-reference', f4).groups.find(
+      (group) => group.key === 'other-operations'
+    )
+    // No rule names the OIDC begin and complete steps, so they wait for a
+    // sidebarLabel or a page of their own; the router page has no single
+    // operation at all.
+    expect(
+      other?.items.map((entry) => [entry.pageId, entry.label, entry.review])
+    ).toEqual([
+      ['sign-in', 'Auth oidc begin', 'label'],
+      ['sign-in', 'Auth oidc complete', 'label'],
+      ['delivery-router', 'Delivery HTTP Router and Controller', 'label'],
+    ])
+  })
+
+  it('never titles a group in capitals, never "Api", "Auth" or "Internal" (F4)', () => {
+    for (const setKey of ['api-reference', 'internals'] as const)
+      for (const group of menu(setKey, [...f4, integrationOpenApi]).groups) {
+        expect(group.title).not.toMatch(ALL_CAPS)
+        expect([
+          'Api',
+          'API',
+          'Auth',
+          'AUTH',
+          'Internal',
+          'INTERNAL',
+        ]).not.toContain(group.title)
+      }
+    expect(
+      menu('api-reference', f4).groups.map((group) => group.title)
+    ).toContain('Sign-in')
+  })
+
+  it('computes the five standard labels before the OpenAPI summary, and uses the summary otherwise', () => {
+    const api = menu('api-reference', [integrationOpenApi])
+    const projects = api.groups.find((group) => group.title === 'Projects')
+    expect(projects?.items.map((entry) => entry.label)).toEqual([
+      'Create a project',
+      'Retrieve a project',
+      'List all projects',
+    ])
+    const webhooks = api.groups.find(
+      (group) => group.title === 'Webhook Endpoints'
+    )
+    expect(webhooks?.items.map((entry) => entry.label)).toEqual([
+      'Create a webhook endpoint',
+      'Send a test event to a webhook endpoint',
+    ])
+    expect(
+      api.groups.flatMap((group) => group.items).every((entry) => entry.label)
+    ).toBe(true)
+  })
+
+  it('uses a stored sidebarLabel before any computed label', () => {
+    const api = menu('api-reference', [
+      page('send', {
+        title: 'Send an invoice to the customer by email',
+        entityId: 'projects-api',
+        unitKind: 'endpoint',
+        fields: {
+          method: 'POST',
+          path: '/v1/invoices/{id}/send',
+          sidebarLabel: 'Send an invoice',
+        },
+      }),
+    ])
+    expect(api.groups[0]?.items[0]?.label).toBe('Send an invoice')
+  })
+
+  it('labels the resource operations of an api-resource entity with its noun', () => {
+    const entities = [
+      ...ENTITIES,
+      entity('billing-area', 'area', 'projects-api', { name: 'Billing' }),
+      entity('invoices-resource', 'api-resource', 'billing-area', {
+        name: 'Invoices',
+      }),
+      entity('invoice-model', 'module', 'invoices-resource'),
+    ]
+    const placer = createPlacer(entities)
+    const result = buildSetMenu({
+      entities,
+      product: placer.byId.get('projects-api') ?? null,
+      setKey: 'api-reference',
+      pages: [
+        endpoint('c', 'POST', '/v1/invoices', 'invoice-model'),
+        endpoint('l', 'GET', '/v1/invoices', 'invoice-model'),
+      ],
+      categoryGroups: [],
+    })
+    expect(result.groups[0]).toMatchObject({
+      title: 'Invoices',
+      category: 'Billing',
+    })
+    expect(result.groups[0]?.items.map((entry) => entry.label)).toEqual([
+      'Create an invoice',
+      'List all invoices',
+    ])
+  })
+
+  it('labels MCP tools and errors in words and keeps the raw name as the anchor', () => {
+    const tools = menu(
+      'mcp-tools',
+      [
+        page('mcp/tools', {
+          entityId: 'mcp-server',
+          generator: 'mcp-tool-registry',
+          snapshot: {
+            mcpTools: [
+              {
+                name: 'code_attribution_get',
+                description:
+                  'Show file or session attribution (harness, model, Brief, Run, commits). Pass repository with path for a file.',
+              },
+              {
+                name: 'goal_create',
+                description:
+                  'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues.',
+              },
+            ],
+          },
+        }),
+      ],
+      { productId: 'mcp-server' }
+    )
+    const items = tools.groups.flatMap((group) => group.items)
+    expect(items.map((entry) => [entry.anchor, entry.label])).toEqual(
+      expect.arrayContaining([
+        ['code_attribution_get', 'Show file or session attribution'],
+        ['goal_create', 'Goal create'],
+      ])
+    )
+    const errors = menu('api-reference', [
+      integrationOpenApi,
+      page('api/errors', {
+        entityId: 'projects-api',
+        generator: 'error-catalog',
+        snapshot: {
+          errors: [{ code: 'projects/rate-limit-exceeded', message: null }],
+        },
+      }),
+    ]).groups.find((group) => group.key === 'errors')
+    expect(errors?.items[0]).toMatchObject({
+      label: 'Rate limit exceeded',
+      anchor: 'projects/rate-limit-exceeded',
+    })
+  })
+})
+
+describe('menu labels', () => {
+  it('chooses a or an by sound and singular nouns by their ending', () => {
+    expect(article('invoice')).toBe('an')
+    expect(article('user')).toBe('a')
+    expect(article('hour')).toBe('an')
+    expect(singular('statuses')).toBe('status')
+    expect(singular('activities')).toBe('activity')
+    expect(singular('releases')).toBe('release')
+    expect(singular('guidance')).toBe('guidance')
+  })
+
+  it('applies the title rules', () => {
+    expect(passesTitleRules('Send invoice reminders')).toBe(true)
+    expect(passesTitleRules('GET guidance version')).toBe(false)
+    expect(passesTitleRules('Execution rule evaluator')).toBe(false)
+    expect(passesTitleRules('registerExtensionResources')).toBe(false)
+    expect(passesTitleRules('Read /v1/projects')).toBe(false)
+    expect(passesTitleRules('x'.repeat(66))).toBe(false)
+  })
+
+  it('pairs several methods and paths, and audiences operations by the OpenAPI document', () => {
+    expect(
+      endpointOperations({
+        method: 'GET, POST',
+        path: '/v1/a\n/v1/b',
+      })
+    ).toEqual([
+      { method: 'GET', path: '/v1/a' },
+      { method: 'POST', path: '/v1/b' },
+    ])
+    const openApi = new Set([operationKey('get', '/v1/projects/{projectId}')])
+    expect(
+      endpointPlacement({
+        fields: { method: 'GET', path: '/v1/projects/:id' },
+        sourceAnchors: [],
+        openApi,
+      })
+    ).toEqual({ audience: 'public', group: null, review: false })
+    expect(
+      endpointPlacement({
+        fields: { method: 'POST', path: '/v1/extensions/jobs' },
+        sourceAnchors: [],
+        openApi,
+      })
+    ).toEqual({ audience: 'internal', group: 'Internal routes', review: true })
   })
 })

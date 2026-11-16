@@ -48,6 +48,10 @@ export const DOCS_MENU_OPERATIONS = [
 export const docsMenuOperationSchema = z.enum(DOCS_MENU_OPERATIONS)
 export type DocsMenuOperation = z.infer<typeof docsMenuOperationSchema>
 
+export const DOCS_ENDPOINT_AUDIENCES = ['public', 'internal'] as const
+export const docsEndpointAudienceSchema = z.enum(DOCS_ENDPOINT_AUDIENCES)
+export type DocsEndpointAudience = z.infer<typeof docsEndpointAudienceSchema>
+
 /** The menu of one doc set: its groups and items, in reading order. */
 export const docsSetMenuSchema = z.object({
   object: z.literal('projects.docs-set'),
@@ -63,20 +67,32 @@ export const docsSetMenuSchema = z.object({
   groups: z.array(
     z.object({
       key: z.string(),
+      /** Title Case, never all capitals (D06). */
       title: z.string(),
+      /** The Product Area above the resource, shown as a heading over its groups (D06). */
+      category: z.string().nullable().optional(),
       items: z.array(
         z.object({
           pageId: z.string(),
           pageKey: z.string(),
           title: z.string(),
+          /** What the menu shows (D06): sidebarLabel, a computed operation label, or the title. */
+          label: z.string().optional(),
           summary: z.string().nullable(),
-          /** Generated operation id, error code or tool name. */
+          /**
+           * Generated operation id, error code or tool name; for one of several
+           * operations on a written page, `op-<method>-<path slug>` (D07).
+           */
           anchor: z.string().nullable(),
           operation: docsMenuOperationSchema.nullable(),
-          /** HTTP method of an API reference item. */
+          /** HTTP method of an API reference item; shown on the page, never in the menu. */
           method: z.string().nullable(),
           /** 0 at the top; hand-written child pages indent under their parent. */
           depth: z.number().int(),
+          /** Who can call an endpoint (D07): computed when the page does not say. */
+          audience: docsEndpointAudienceSchema.nullable().optional(),
+          /** Why Maintain should look at this item: no reader label, or a guessed audience. */
+          review: z.enum(['label', 'audience']).nullable().optional(),
         })
       ),
     })

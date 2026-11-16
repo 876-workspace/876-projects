@@ -485,8 +485,21 @@ export async function retrieveDetail(
   const placer = createPlacer(
     await catalogRepository.listCatalogEntities(tenant.id, project.id)
   )
+  // The same audience the menu computes, so the page's doc set agrees (D07).
+  const endpoint =
+    full.unitKind === 'endpoint' && !generatorForSections(full.sections)
+      ? ((
+          await catalogRepository.endpointPlacements(
+            tenant.id,
+            project.id,
+            [{ id: full.id, sourceAnchors: full.sourceAnchors }],
+            await catalogRepository.openApiPageIds(tenant.id, project.id)
+          )
+        ).get(full.id) ?? null)
+      : null
   const placement = toPlacement(
     placer.place({
+      endpoint,
       id: full.id,
       key: full.key,
       title: full.title,

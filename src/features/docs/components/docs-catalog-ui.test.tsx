@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   apiSet,
@@ -148,7 +148,7 @@ describe('DocsProductTabs', () => {
 })
 
 describe('DocsSetMenuNav', () => {
-  it('shows groups then items, an anchor link, a method badge and the selected page', () => {
+  it('shows groups then items by label, an anchor link and the selected page, with no method badge (D06)', () => {
     render(
       <DocsSetMenuNav
         menu={menuFixture()}
@@ -161,11 +161,11 @@ describe('DocsSetMenuNav', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent)
-    ).toEqual(['The Issue object', 'POSTCreate an Issue', 'The Goal object'])
+    ).toEqual(['The Issue object', 'Create an Issue', 'The Goal object'])
     expect(
       within(nav).getByRole('link', { name: /Create an Issue/ })
     ).toHaveAttribute('href', `${base}/projects-api/issues#issues-create`)
-    expect(within(nav).getByText('POST')).toBeInTheDocument()
+    expect(within(nav).queryByText('POST')).not.toBeInTheDocument()
     expect(within(nav).getByText('Issues')).toBeInTheDocument()
     expect(
       within(nav).getByRole('link', { name: 'The Issue object' })
@@ -173,6 +173,51 @@ describe('DocsSetMenuNav', () => {
     expect(
       within(nav).getByRole('link', { name: 'The Goal object' })
     ).not.toHaveAttribute('aria-current')
+  })
+
+  it('renders the computed label, clamps it to two lines with the full text as a tooltip, and never scrolls sideways', () => {
+    const fixture = menuFixture()
+    const long =
+      'Retrieve the guidance version that applies to this organization right now'
+    fixture.groups[0]!.items[1] = {
+      ...fixture.groups[0]!.items[1]!,
+      title: 'POST /v1/issues',
+      label: long,
+    }
+    render(<DocsSetMenuNav menu={fixture} base={base} />)
+    const nav = screen.getByRole('navigation', { name: 'API reference pages' })
+    expect(nav.className).toContain('overflow-x-hidden')
+    const link = within(nav).getByRole('link', { name: long })
+    expect(link).toHaveAttribute('title', long)
+    expect(within(link).getByText(long).className).toContain('line-clamp-2')
+    expect(within(nav).queryByText('POST /v1/issues')).not.toBeInTheDocument()
+  })
+
+  it('shows group titles in Title Case at normal weight, never uppercase, under their category', () => {
+    const fixture = menuFixture()
+    fixture.groups = fixture.groups.map((group) => ({
+      ...group,
+      category: 'Core resources',
+    }))
+    render(<DocsSetMenuNav menu={fixture} base={base} />)
+    const nav = screen.getByRole('navigation', { name: 'API reference pages' })
+    const heading = within(nav).getByText('Issues')
+    expect(heading.className).not.toContain('uppercase')
+    expect(heading.className).toContain('font-normal')
+    expect(within(nav).getAllByText('Core resources')).toHaveLength(1)
+  })
+
+  it('scrolls the active item into view on load', () => {
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    render(
+      <DocsSetMenuNav
+        menu={menuFixture()}
+        base={base}
+        activePageId="pg_goals"
+      />
+    )
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
   })
 
   it('marks the anchored item when the anchor is selected', () => {
