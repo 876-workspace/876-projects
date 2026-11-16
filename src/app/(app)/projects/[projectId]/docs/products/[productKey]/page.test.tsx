@@ -99,12 +99,13 @@ afterEach(() => {
 })
 
 describe('Product page', () => {
-  it('renders the overview page in place with the tabs, Overview first and current', async () => {
+  it('renders the overview page in place under the reader header, Overview first and current (D03)', async () => {
     render(await render_())
     expect(
       screen.getByRole('heading', { level: 1, name: 'Projects API' })
     ).toBeInTheDocument()
-    const tabs = screen.getByRole('navigation', { name: 'Doc sets' })
+    const location = screen.getByRole('navigation', { name: 'Docs location' })
+    const tabs = within(location).getByRole('list', { name: 'Doc sets' })
     expect(
       within(tabs)
         .getAllByRole('link')
@@ -130,13 +131,15 @@ describe('Product page', () => {
       within(article).getByText('Reads and writes Issues.')
     ).toBeInTheDocument()
     expect(
-      within(
-        screen.getByRole('navigation', { name: 'Breadcrumb' })
-      ).getAllByRole('listitem')
-    ).toHaveLength(3)
+      within(location)
+        .getAllByRole('link')
+        .slice(0, 2)
+        .map((link) => link.textContent)
+    ).toEqual(['Docs', 'Projects API'])
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
   })
 
-  it('lists the product sets with page counts when there is no overview page', async () => {
+  it('lists the product sets without page counts when there is no overview page', async () => {
     const base = catalogFixture()
     mocks.catalog.mockResolvedValue({
       data: catalogFixture({
@@ -159,7 +162,7 @@ describe('Product page', () => {
       within(list)
         .getAllByRole('listitem')
         .map((item) => item.textContent)
-    ).toEqual(['Guides3 pages', 'API reference4 pages'])
+    ).toEqual(['Guides', 'API reference'])
     expect(
       within(list).getByRole('link', { name: 'API reference' })
     ).toHaveAttribute(

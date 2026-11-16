@@ -238,7 +238,9 @@ describe('typed Docs reference', () => {
     expect(screen.getByText('POST')).toBeTruthy()
     expect(screen.getByText('/projects')).toBeTruthy()
     expect(screen.getByText('organization')).toBeTruthy()
-    expect(screen.getByText('403')).toBeTruthy()
+    // Once in the article's Errors, once among the code panel's statuses.
+    expect(screen.getAllByText('403')).toHaveLength(2)
+    expect(screen.getByText('No example response yet')).toBeTruthy()
     expect(screen.getByText('Access denied')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Errors' })).toBeTruthy()
     expect(screen.getByText('bearer (scopes: projects:write)')).toBeTruthy()

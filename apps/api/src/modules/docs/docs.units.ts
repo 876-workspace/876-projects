@@ -188,7 +188,14 @@ export async function checkUnits(
     profile: state.profile,
     owners: Object.fromEntries(owners.map((o) => [o.path, o.entityKey])),
     documentedContainers,
-    pages: state.pages,
+    // Each page's owning entity, so a requirement updates the entity's
+    // existing page instead of owing a new one (D11).
+    pages: state.pages.map((page) => ({
+      ...page,
+      entityKey:
+        owners.find((owner) => owner.entityId === page.entityId)?.entityKey ??
+        null,
+    })),
     featureIssue,
   })
   const hashes = new Map(input.paths.map((p) => [p.path, p.hash]))

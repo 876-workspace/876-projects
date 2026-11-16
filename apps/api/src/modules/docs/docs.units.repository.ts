@@ -13,6 +13,7 @@ import {
   type DocsWriteUnitsInput,
   type DocsCheckUnitsInput,
   type DocsApplyPatchInput,
+  type DocsUnitFinding,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
@@ -23,13 +24,79 @@ import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { resolveForProject } from '../preferences/index.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
-import { lintUnitWarnings } from './docs.content-contracts.js'
+import {
+  DOCS_UNIT_ESCALATION_LINE,
+  lintDocsUnit,
+} from './docs.content-contracts.js'
 
 function parseDocsDepth(value: unknown): DocsDepth {
   return typeof value === 'string' &&
     (DOCS_DEPTHS as readonly string[]).includes(value)
     ? (value as DocsDepth)
     : 'standard'
+}
+
+/** Activity on the Execution that counts a unit's refused writes (D09). */
+const REFUSED_EVENT = 'docs.unit-refused'
+const ESCALATED_EVENT = 'docs.unit-escalated'
+
+/**
+ * Records a refused unit on the writing Execution and returns the escalation
+ * line from the second refusal of the same unit in that Execution on (D09).
+ * Without a known Execution nothing is counted.
+ */
+async function recordRefusal(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectId: string,
+  executionId: string | undefined,
+  unitKey: string,
+  findings: DocsUnitFinding[]
+): Promise<string | undefined> {
+  if (!executionId) return undefined
+  const execution = await tx.execution.findFirst({
+    where: { id: executionId, tenantId },
+    select: { id: true },
+  })
+  if (!execution) return undefined
+  const where = {
+    tenantId,
+    entityType: 'execution',
+    entityId: execution.id,
+    eventType: REFUSED_EVENT,
+    metadata: { path: ['unitKey'], equals: unitKey },
+  }
+  const earlier = await tx.activityEvent.count({ where })
+  const event = (eventType: string, metadata: Prisma.InputJsonObject) =>
+    tx.activityEvent.create({
+      data: {
+        id: generateId('activityEvent'),
+        tenantId,
+        actorType: 'execution',
+        actorId: execution.id,
+        entityType: 'execution',
+        entityId: execution.id,
+        eventType,
+        metadata,
+        createdAt: BigInt(Math.floor(Date.now() / 1000)),
+      },
+    })
+  await event(REFUSED_EVENT, {
+    projectId,
+    unitKey,
+    ruleIds: [
+      ...new Set(
+        findings.filter((f) => f.severity === 'error').map((f) => f.ruleId)
+      ),
+    ],
+  })
+  if (earlier < 1) return undefined
+  await event(ESCALATED_EVENT, {
+    projectId,
+    unitKey,
+    refusals: earlier + 1,
+  })
+  return DOCS_UNIT_ESCALATION_LINE
 }
 
 const key = (value: string) =>
@@ -69,6 +136,7 @@ export async function checkState(
         title: true,
         unitStatus: true,
         sourceAnchors: true,
+        entityId: true,
         sections: {
           where: { key: 'fields' },
           select: { bodyMarkdown: true },
@@ -135,11 +203,14 @@ export async function writeBatch(
     observedAt: now,
   }
   const accepted: DocsWriteUnitsInput['units'] = []
+  const findingsByUnit = new Map<string, DocsUnitFinding[]>()
   const errors: Array<{
     unitKey: string
     code: string
     message: string
     httpStatus: number
+    findings?: DocsUnitFinding[]
+    escalation?: string
   }> = []
   const result = await publishBatch(
     organizationId,
@@ -181,6 +252,32 @@ export async function writeBatch(
             Number(a.kind === 'sdk-resource')
         )
         for (const unit of orderedUnits) {
+          // D09: a unit with an error is not stored; the others still are.
+          const findings = lintDocsUnit(unit, DOCS_TEMPLATES[unit.kind], depth)
+          if (findings.some((finding) => finding.severity === 'error')) {
+            const refused = getError('projects/invalid-request', {
+              message:
+                'The page failed the documentation checks and was not stored.',
+            })
+            const escalation = await recordRefusal(
+              tx,
+              tenantId,
+              projectId,
+              input.executionId,
+              unit.unitKey,
+              findings
+            )
+            errors.push({
+              unitKey: unit.unitKey,
+              code: refused.code,
+              message: refused.message,
+              httpStatus: refused.httpStatus,
+              findings,
+              ...(escalation ? { escalation } : {}),
+            })
+            continue
+          }
+          findingsByUnit.set(unit.unitKey, findings)
           const identity = unit.unitKey.slice(unit.kind.length + 1)
           const container = unitContainerPath(identity, profile)
           const containerKey = `module:${container}/index`
@@ -338,7 +435,7 @@ export async function writeBatch(
             pageId: page.id,
             status: approvalEnabled ? 'awaiting-approval' : 'draft',
             missingFields: missingDocsFields(unit.kind, unit.fields, depth),
-            warnings: lintUnitWarnings(unit),
+            findings: findingsByUnit.get(unit.unitKey) ?? [],
           })
         }
         return {

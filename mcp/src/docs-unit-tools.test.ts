@@ -366,7 +366,7 @@ it('publishes stable batches and rejects more than eight units at the tool bound
           pageId: 'page',
           status: 'awaiting-approval',
           missingFields: [],
-          warnings: [],
+          findings: [],
         },
       ],
       errors: [],
@@ -521,20 +521,48 @@ it('formats governing decisions and stale pages according to §13', () => {
   )
 })
 
-it('formats missing fields and D34 warnings in docs_write and incomplete requirements in docs_check', () => {
+const finding = (
+  unitKey: string,
+  ruleId: 'DW-03' | 'DW-04' | 'DW-05' | 'DW-06e' | 'DW-10',
+  severity: 'error' | 'warning',
+  section: string
+) => ({
+  unitKey,
+  ruleId,
+  section,
+  severity,
+  match: section,
+  message: `${ruleId} message.`,
+  fixHint: `${ruleId} fix.`,
+})
+
+it('formats findings under each unit, errors first, with the escalation line, and incomplete requirements in docs_check', () => {
   const writeText = formatDocsWrite({
     depth: 'standard',
     replayed: false,
-    errors: [],
+    errors: [
+      {
+        unitKey: 'endpoint:apps/api/fleet',
+        code: 'projects/invalid-request',
+        message: 'The page failed the documentation checks and was not stored.',
+        httpStatus: 400,
+        findings: [
+          finding('endpoint:apps/api/fleet', 'DW-05', 'warning', 'Returns'),
+          finding('endpoint:apps/api/fleet', 'DW-06e', 'error', 'title'),
+        ],
+        escalation:
+          'This page failed the documentation checks twice. Fix what you can, keep the page as written, and ask your orchestrator to review it in your report.',
+      },
+    ],
     published: [
       {
         unitKey: 'endpoint:apps/api/users',
         pageId: 'page_1',
         status: 'draft',
         missingFields: ['auth', 'permissions'],
-        warnings: [
-          { section: 'Parameters', kind: 'placeholder' },
-          { section: 'Request', kind: 'change-note', phrase: 'as before' },
+        findings: [
+          finding('endpoint:apps/api/users', 'DW-03', 'warning', 'fields'),
+          finding('endpoint:apps/api/users', 'DW-04', 'warning', 'Parameters'),
         ],
       },
       {
@@ -542,23 +570,22 @@ it('formats missing fields and D34 warnings in docs_write and incomplete require
         pageId: 'page_2',
         status: 'draft',
         missingFields: [],
-        warnings: [{ section: 'Quickstart', kind: 'thin-quickstart' }],
+        findings: [],
       },
     ],
   })
-  expect(writeText).toContain('Published 2 pages.')
-  expect(writeText).toContain(
-    'endpoint:apps/api/users: missing fields required at depth standard: auth, permissions. The requirement stays open until they are filled.'
-  )
-  expect(writeText).toContain(
-    'endpoint:apps/api/users Parameters: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.'
-  )
-  expect(writeText).toContain(
-    'endpoint:apps/api/users Request: this reads like a note about a change ("as before"). Describe what the software does now; the change belongs in the Report.'
-  )
-  expect(writeText).toContain(
-    'quickstart:apps/api/getting-started: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.'
-  )
+  expect(writeText.split('\n')).toEqual([
+    'Published 2 pages.',
+    'endpoint:apps/api/users draft',
+    'quickstart:apps/api/getting-started draft',
+    'endpoint:apps/api/fleet: projects/invalid-request — The page failed the documentation checks and was not stored.',
+    '  error DW-06e title: DW-06e message. Fix: DW-06e fix.',
+    '  warning DW-05 Returns: DW-05 message. Fix: DW-05 fix.',
+    'This page failed the documentation checks twice. Fix what you can, keep the page as written, and ask your orchestrator to review it in your report.',
+    'endpoint:apps/api/users: missing fields required at depth standard: auth, permissions. The requirement stays open until they are filled.',
+    'endpoint:apps/api/users:',
+    '  warning DW-04 Parameters: DW-04 message. Fix: DW-04 fix.',
+  ])
 
   const checkText = formatDocsCheck({
     depth: 'standard',
@@ -712,4 +739,31 @@ it('appends release changeset notices in formatDocsCheck (I41)', () => {
     ],
   })
   expect(text).toContain(msg)
+})
+
+it('prints the shared checklist once across the templates in docs_check', () => {
+  const checklist = 'Before you call docs_write, check each page:\n1. A rule.'
+  const requirement = (kind: 'feature' | 'endpoint') => ({
+    id: `r:${kind}`,
+    rule: 'r',
+    tier: 'behaviour' as const,
+    kind,
+    label: kind,
+    requires: 'Publish it.',
+    paths: ['a.ts'],
+    suggestedUnitKey: `${kind}:apps/a`,
+    entityKey: null,
+    status: 'open' as const,
+  })
+  const text = formatDocsCheck({
+    ...checkState,
+    templates: {
+      feature: `FEATURE SHAPE\n\n${checklist}\n\nfeature fields`,
+      endpoint: `ENDPOINT SHAPE\n\n${checklist}\n\nendpoint fields`,
+    },
+    requirements: [requirement('feature'), requirement('endpoint')],
+  } as never)
+  expect(text.split('Before you call docs_write').length).toBe(2)
+  expect(text).toContain('ENDPOINT SHAPE')
+  expect(text).toContain('endpoint fields')
 })

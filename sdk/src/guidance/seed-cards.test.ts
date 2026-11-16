@@ -89,6 +89,32 @@ describe('contextual guidance seed', () => {
     expect(entry?.revision.bodyMarkdown).toContain('## Documentation Runs')
     expect(entry?.revision.bodyMarkdown).not.toContain('## Starting a project')
   })
+  it('installs titles, writing for readers and where a page lives in projects/progressive-docs, after What counts as a feature', () => {
+    const body = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/progressive-docs'
+    )!.revision.bodyMarkdown
+    const order = [
+      '## What counts as a feature',
+      '## Titles and menu labels',
+      '## Writing for readers',
+      '## Where a page lives',
+      '## What it does, the rules it follows, how it is built',
+    ].map((heading) => body.indexOf(heading))
+    expect(order.every((index) => index >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    expect(body).toContain(
+      '- Keep titles under 65 characters. If the title is longer than four words, also set sidebarLabel: 1 to 4 words, at most 35 characters ("API quickstart" for "Create and send your first invoice").'
+    )
+    expect(body).toContain(
+      '  Wrong: "GET /api/delivery/fleet"              Right: "Retrieve fleet status"'
+    )
+    expect(body).toContain(
+      '- If the code does something nobody decided, describe what it does and add an open question. Do not invent a reason.'
+    )
+    expect(body).toContain(
+      "An API reference lists only what callers outside the app can call. Routes that only the app's own pages call are documented under For maintainers, with audience: internal."
+    )
+  })
   it('contains harnesses/codex/goal with kind harness-guide and codex applicability', () => {
     const entry = systemGuidanceSeed.find(
       (e) => e.artifact.slug === 'harnesses/codex/goal'

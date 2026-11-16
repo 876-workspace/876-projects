@@ -71,11 +71,22 @@ export function formatDocsCheck(data: CheckData): string {
       ', '
     )}; ${requirements.filter((r) => r.status === 'satisfied').length} satisfied, ${requirements.filter((r) => r.status === 'no-impact').length} no-impact; repoWrites=${data.repoWrites}`
   const templateKinds = new Set(open.map((r) => r.kind))
+  // Each template carries the shared checklist; print every block once (D09).
+  const seenBlocks = new Set<string>()
   const templates = Object.entries(data.templates)
     .filter(
       ([kind]) => templateKinds.size === 0 || templateKinds.has(kind as never)
     )
-    .map(([, text]) => text)
+    .map(([, text]) =>
+      (text ?? '')
+        .split('\n\n')
+        .filter((block) => {
+          if (seenBlocks.has(block)) return false
+          seenBlocks.add(block)
+          return true
+        })
+        .join('\n\n')
+    )
   const decisionLines: string[] = []
   for (const entry of data.decisions ?? []) {
     if (entry.decisions && entry.decisions.length > 0) {
@@ -114,6 +125,23 @@ export function formatDocsCheck(data: CheckData): string {
   ].join('\n')
 }
 
+type WriteFinding = NonNullable<
+  WriteData['published'][number]['findings']
+>[number]
+
+/** One finding per line under its unit: severity, rule, section, message and fix (D09). */
+function findingLines(findings: readonly WriteFinding[] | undefined): string[] {
+  return [...(findings ?? [])]
+    .filter((finding) => finding.ruleId !== 'DW-03')
+    .sort(
+      (a, b) => Number(a.severity !== 'error') - Number(b.severity !== 'error')
+    )
+    .map(
+      (finding) =>
+        `  ${finding.severity} ${finding.ruleId} ${finding.section}: ${finding.message} Fix: ${finding.fixHint}`
+    )
+}
+
 export function formatDocsWrite(data: WriteData): string {
   const depth = data.depth ?? 'standard'
   const approval =
@@ -125,30 +153,19 @@ export function formatDocsWrite(data: WriteData): string {
       : `Published ${data.published.length} pages.`,
     ...data.published.map((u) => `${u.unitKey} ${u.status}`),
   ]
+  for (const error of data.errors ?? []) {
+    lines.push(`${error.unitKey}: ${error.code} — ${error.message}`)
+    lines.push(...findingLines(error.findings))
+    if (error.escalation) lines.push(error.escalation)
+  }
   for (const u of data.published) {
     if (u.missingFields && u.missingFields.length > 0) {
       lines.push(
         `${u.unitKey}: missing fields required at depth ${depth}: ${u.missingFields.join(', ')}. The requirement stays open until they are filled.`
       )
     }
-    for (const warning of u.warnings ?? []) {
-      if (warning.kind === 'placeholder') {
-        lines.push(
-          `${u.unitKey} ${warning.section}: this section is a placeholder. Write what it says, or leave the field empty so it is not shown.`
-        )
-      } else if (warning.kind === 'change-note') {
-        lines.push(
-          `${u.unitKey} ${warning.section}: this reads like a note about a change ("${warning.phrase ?? ''}"). Describe what the software does now; the change belongs in the Report.`
-        )
-      } else if (warning.kind === 'thin-quickstart') {
-        lines.push(
-          `${u.unitKey}: the quickstart has fewer than two steps or no expected result. Write the steps a newcomer follows and what they see when it works.`
-        )
-      }
-    }
-  }
-  for (const error of data.errors ?? []) {
-    lines.push(`${error.unitKey}: ${error.code} — ${error.message}`)
+    const warnings = findingLines(u.findings)
+    if (warnings.length > 0) lines.push(`${u.unitKey}:`, ...warnings)
   }
   return lines.join('\n')
 }

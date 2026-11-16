@@ -1,6 +1,7 @@
 import {
   DOCS_TEMPLATES,
   DOCS_UNIT_KINDS,
+  type DocsFieldTier,
   type DocsUnitKind,
 } from '@876/projects/contracts'
 
@@ -115,11 +116,86 @@ export function humanizeFieldName(name: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
-export const BUSINESS_RULE_STATUS = {
-  specified: { label: 'Specified', tone: 'good' },
-  observed: { label: 'Observed in code', tone: 'warn' },
-  undefined: { label: 'Undecided', tone: 'bad' },
-} as const
+/**
+ * The tier of a field (D05): where the article shows it. A field the template
+ * does not name (a custom field) is a reader field.
+ */
+export function docsFieldTier(
+  kind: DocsUnitKind | null,
+  name: string
+): DocsFieldTier {
+  return (
+    (kind
+      ? DOCS_TEMPLATES[kind].fields.find((field) => field.name === name)?.tier
+      : undefined) ?? 'reader'
+  )
+}
+
+/**
+ * What a reader calls a field: the template's `label` (D05). Only a custom
+ * field with no label falls back to the mechanical splitting of its name.
+ */
+export function docsFieldLabel(
+  kind: DocsUnitKind | null,
+  name: string
+): string {
+  const label = kind
+    ? DOCS_TEMPLATES[kind].fields.find((field) => field.name === name)?.label
+    : undefined
+  return label ?? humanizeFieldName(name)
+}
+
+// ---------------------------------------------------------------------------
+// Keys shown as names (D05: never a raw key in the reader tier)
+
+const UNIT_KEY = /^([a-z][a-z0-9-]*):(\S+)$/
+
+/** A documentation unit key such as `business-rule:apps/billing-api/late-fees`. */
+export function isDocsUnitKey(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  const match = UNIT_KEY.exec(value)
+  return !!match && isDocsUnitKind(match[1])
+}
+
+/**
+ * A readable name for a unit key or an entity key: the last part of it, in
+ * sentence case ("late-fees" is "Late fees"). Used only when no page title or
+ * entity name is known.
+ */
+export function docsKeyName(key: string): string {
+  const match = UNIT_KEY.exec(key)
+  const path = match && isDocsUnitKind(match[1]) ? (match[2] ?? key) : key
+  const last =
+    path
+      .split(/[\\/]/)
+      .filter((part) => part !== '' && part !== '.' && part !== '..')
+      .pop() ?? key
+  return humanizeFieldName(last.replace(/\.[a-z]+$/, '').replace(/[:]/g, ' '))
+}
+
+/** Where a key leads: the page title, and the page when it is readable. */
+export type DocsKeyReference = { title: string; pageKey: string | null }
+export type DocsKeyReferences = ReadonlyMap<string, DocsKeyReference>
+
+/** References for the unit keys of the project's readable pages. */
+export function docsKeyReferencesFromPages(
+  pages: readonly {
+    key: string
+    title: string
+    unitKey?: string | null
+    unitStatus?: string | null
+    lifecycle?: string | null
+  }[]
+): DocsKeyReferences {
+  const references = new Map<string, DocsKeyReference>()
+  for (const page of pages) {
+    if (page.unitStatus === 'stub' || page.lifecycle === 'archived') continue
+    const reference = { title: page.title, pageKey: page.key }
+    references.set(page.key, reference)
+    if (page.unitKey) references.set(page.unitKey, reference)
+  }
+  return references
+}
 
 // ---------------------------------------------------------------------------
 // Reference unit classifications & code panel
@@ -140,8 +216,7 @@ export const REFERENCE_UNIT_KINDS = [
 
 export function isCallableUnitKind(kind: DocsUnitKind | null): boolean {
   return (
-    kind !== null &&
-    (CALLABLE_UNIT_KINDS as readonly string[]).includes(kind)
+    kind !== null && (CALLABLE_UNIT_KINDS as readonly string[]).includes(kind)
   )
 }
 
@@ -181,7 +256,9 @@ function formatExampleValue(value: unknown): string | undefined {
   return String(value)
 }
 
-function extractFieldResponse(fields: Record<string, unknown>): string | undefined {
+function extractFieldResponse(
+  fields: Record<string, unknown>
+): string | undefined {
   const direct =
     formatExampleValue(fields.response) ??
     formatExampleValue(fields.responseExample)
@@ -299,8 +376,7 @@ export function codeExamplesFromFields(
   }
 
   if (kind === 'sdk-method' || kind === 'symbol' || kind === 'cli-command') {
-    const rawCall =
-      kind === 'cli-command' ? fields.usage : fields.signature
+    const rawCall = kind === 'cli-command' ? fields.usage : fields.signature
     const call =
       typeof rawCall === 'string' && rawCall.trim() ? rawCall.trim() : undefined
     const fallbackResponse = extractFieldResponse(fields)

@@ -16,6 +16,17 @@ import {
   type DocsSetMenu,
   type DocsUnitKind,
 } from '@876/projects/contracts'
+import {
+  INTERNAL_ROUTES,
+  apiGroupTitle,
+  apiOperationLabel,
+  apiPathParts,
+  endpointOperations,
+  errorLabel,
+  mcpToolLabel,
+  operationAnchor,
+  type EndpointPlacement,
+} from './docs.catalog-labels.js'
 
 /**
  * Pure catalog computation (D27, D28): products, placement, doc set menus.
@@ -45,6 +56,8 @@ export type CatalogPage = {
   navigationOrder: number | null
   /** Unit unitKey, for the operation name of an SDK method. */
   unitKey?: string | null
+  /** Who can call an endpoint page (D07); null or absent for other pages. */
+  endpoint?: EndpointPlacement | null
 }
 
 /** What a set menu needs from one page beyond its listing row. */
@@ -219,11 +232,17 @@ export function createPlacer(entities: readonly CatalogEntity[]): Placer {
           break
         }
       }
-      const setKey =
+      const bySet =
         docsSetForPage({
           unitKind: isUnitKind(page.unitKind) ? page.unitKind : null,
           generator: page.generator,
         }) ?? 'guides'
+      // An endpoint only this app's own pages call is documented for
+      // maintainers, never in the API reference (D07).
+      const setKey =
+        bySet === 'api-reference' && page.endpoint?.audience === 'internal'
+          ? 'internals'
+          : bySet
       return { product, setKey }
     },
   }
@@ -384,7 +403,11 @@ function text(fields: Record<string, unknown>, name: string): string | null {
 // ---------------------------------------------------------------------------
 // Menus
 
-type GroupRef = { key: string; title: string }
+type GroupRef = { key: string; title: string; category?: string | null }
+const OTHER_OPERATIONS: GroupRef = {
+  key: 'other-operations',
+  title: 'Other operations',
+}
 
 function slug(value: string): string {
   return (
@@ -413,21 +436,14 @@ export function mcpToolGroupFromName(name: string): GroupRef {
 }
 
 /**
- * The resource of an API path: its first segment after the organization (and
- * Project) prefix, title-cased. Also strips a leading `/v1` and the
- * `integration` prefix of the integration API.
+ * The resource of an API path: its first segment after the mount prefixes
+ * (`/v1`, `/api`, the organization and Project, `integration`), in Title Case
+ * with reader words for mount names (D06).
  */
 export function apiResourceFromPath(path: string | null): GroupRef | null {
-  if (!path) return null
-  const rest = path
-    .replace(/^\/+/, '')
-    .replace(/^v\d+\//, '')
-    .replace(/^organizations\/\{[^}/]+\}\/?/, '')
-    .replace(/^projects\/\{[^}/]+\}\/(?=.)/, '')
-    .replace(/^integration\/(?=.)/, '')
-  const segment = rest.split('/')[0] ?? ''
-  if (!segment || segment.startsWith('{')) return null
-  const title = titleCase(segment.replace(/\.[a-z]+$/, ''))
+  const parts = apiPathParts(path)
+  if (!parts) return null
+  const title = apiGroupTitle(parts.resource)
   return title ? groupRef(title) : null
 }
 
@@ -503,10 +519,15 @@ function isHandWritten(page: CatalogPage): boolean {
 }
 
 function item(page: CatalogPage, extra: Partial<MenuItem> = {}): MenuItem {
+  const sidebarLabel =
+    'fields' in page
+      ? text((page as CatalogMenuPage).fields, 'sidebarLabel')
+      : null
   return {
     pageId: page.id,
     pageKey: page.key,
     title: page.title,
+    label: sidebarLabel ?? page.title,
     summary: page.summary,
     anchor: null,
     operation: null,
@@ -515,6 +536,8 @@ function item(page: CatalogPage, extra: Partial<MenuItem> = {}): MenuItem {
     ...extra,
   }
 }
+
+const labelOf = (entry: MenuItem) => entry.label ?? entry.title
 
 export function buildSetMenu(input: {
   entities: readonly CatalogEntity[]
@@ -539,6 +562,61 @@ export function buildSetMenu(input: {
     for (const entity of walkUp(placer.byId, start, productId))
       if (entity.kind === kind) return groupRef(entity.name)
     return null
+  }
+  /** The Product Area above an api-resource group, as its category (D06). */
+  const categoryOf = (page: CatalogPage): string | null => {
+    const start = placer.byId.get(page.entityId ?? '')?.parentEntityId ?? null
+    let resourceSeen = false
+    for (const entity of walkUp(placer.byId, start, productId)) {
+      if (entity.kind === 'api-resource') resourceSeen = true
+      else if (resourceSeen && entity.kind === 'area') return entity.name
+    }
+    return null
+  }
+  /**
+   * One menu item per operation of an endpoint page (D07): several when its
+   * fields list several method and path pairs, each with its own anchor.
+   */
+  const endpointEntries = (
+    page: CatalogMenuPage,
+    groupFor: (path: string | null) => GroupRef,
+    resourceName: string | null
+  ): [GroupRef, MenuItem][] => {
+    const operations = endpointOperations(page.fields)
+    const virtual = operations.length > 1
+    const list = operations.length
+      ? operations
+      : [
+          {
+            method: text(page.fields, 'method')?.toUpperCase() ?? '',
+            path: text(page.fields, 'path') ?? '',
+          },
+        ]
+    return list.map(({ method, path }) => {
+      const operation = apiOperation(method || null, path || null)
+      const { label, review } = apiOperationLabel({
+        sidebarLabel: text(page.fields, 'sidebarLabel'),
+        method: method || null,
+        path: path || null,
+        operation,
+        summary: null,
+        title: page.title,
+        virtual,
+        resourceName,
+      })
+      const needsAudience = page.endpoint?.review ?? false
+      return [
+        review && set.reference ? OTHER_OPERATIONS : groupFor(path || null),
+        item(page, {
+          label,
+          method: method || null,
+          operation,
+          anchor: virtual ? operationAnchor(method, path) : null,
+          audience: page.endpoint?.audience ?? null,
+          review: review ? 'label' : needsAudience ? 'audience' : null,
+        }),
+      ]
+    })
   }
   const pagesById = new Map(input.pages.map((page) => [page.id, page]))
   const resourcePages = input.pages.filter(
@@ -567,10 +645,10 @@ export function buildSetMenu(input: {
       case 'api-resource': {
         const method = text(page.fields, 'method')?.toUpperCase() ?? null
         const path = text(page.fields, 'path')
-        const group =
-          entityGroup(page, 'api-resource', false) ??
-          apiResourceFromPath(path) ??
-          GENERAL
+        const entityRef = entityGroup(page, 'api-resource', false)
+        const group = entityRef
+          ? { ...entityRef, category: categoryOf(page) }
+          : (apiResourceFromPath(path) ?? GENERAL)
         const object = page.unitKind === 'data-model'
         return [
           group,
@@ -608,20 +686,37 @@ export function buildSetMenu(input: {
 
   for (const page of input.pages) {
     if (page.generator === 'openapi' && page.snapshot?.openapi) {
-      for (const operation of page.snapshot.openapi)
+      for (const operation of page.snapshot.openapi) {
+        const kind = apiOperation(operation.method, operation.path)
+        const title =
+          operation.summary?.trim() ||
+          `${operation.method.toUpperCase()} ${operation.path}`
+        const { label, review } = apiOperationLabel({
+          sidebarLabel: null,
+          method: operation.method,
+          path: operation.path,
+          operation: kind,
+          summary: operation.summary,
+          title,
+          virtual: false,
+        })
         push(
-          apiResourceFromPath(operation.path) ?? GENERAL,
+          review
+            ? OTHER_OPERATIONS
+            : (apiResourceFromPath(operation.path) ?? GENERAL),
           item(page, {
-            title:
-              operation.summary?.trim() ||
-              `${operation.method.toUpperCase()} ${operation.path}`,
+            title,
+            label,
             summary: null,
             anchor: operation.operationId,
             method: operation.method.toUpperCase(),
-            operation: apiOperation(operation.method, operation.path),
+            operation: kind,
+            audience: 'public',
+            review: review ? 'label' : null,
           }),
           page
         )
+      }
       continue
     }
     if (page.generator === 'error-catalog' && page.snapshot?.errors) {
@@ -630,6 +725,7 @@ export function buildSetMenu(input: {
           { key: 'errors', title: 'Errors' },
           item(page, {
             title: error.code,
+            label: errorLabel(error.code),
             summary: error.message,
             anchor: error.code,
           }),
@@ -643,11 +739,31 @@ export function buildSetMenu(input: {
           mcpToolGroupFromName(tool.name),
           item(page, {
             title: tool.name,
+            label: mcpToolLabel(tool.name, tool.description),
             summary: tool.description,
             anchor: tool.name,
           }),
           page
         )
+      continue
+    }
+    if (page.unitKind === 'endpoint' && set.key === 'api-reference') {
+      const entityRef = entityGroup(page, 'api-resource', false)
+      for (const [group, entry] of endpointEntries(
+        page,
+        (path) =>
+          entityRef
+            ? { ...entityRef, category: categoryOf(page) }
+            : (apiResourceFromPath(path) ?? GENERAL),
+        entityRef?.title ?? null
+      ))
+        push(group, entry, page)
+      continue
+    }
+    if (page.unitKind === 'endpoint' && set.key === 'internals') {
+      const group = groupRef(page.endpoint?.group ?? INTERNAL_ROUTES)
+      for (const [, entry] of endpointEntries(page, () => group, null))
+        push(group, entry, page)
       continue
     }
     push(...menuEntry(page), page)
@@ -687,7 +803,7 @@ export function buildSetMenu(input: {
     if (!isHandWritten(draft.page)) return Number.MAX_SAFE_INTEGER
     const index = input.categoryGroups.findIndex(
       (title) =>
-        title.trim().toLowerCase() === draft.item.title.trim().toLowerCase()
+        title.trim().toLowerCase() === labelOf(draft.item).trim().toLowerCase()
     )
     return index < 0 ? Number.MAX_SAFE_INTEGER : index
   }
@@ -697,7 +813,7 @@ export function buildSetMenu(input: {
     if (set.reference)
       return (
         operationRank(a.item) - operationRank(b.item) ||
-        compareName(a.item.title, b.item.title)
+        compareName(labelOf(a.item), labelOf(b.item))
       )
     return (
       categoryRank(a) - categoryRank(b) ||
@@ -705,7 +821,7 @@ export function buildSetMenu(input: {
         a.page?.navigationOrder ?? null,
         b.page?.navigationOrder ?? null
       ) ||
-      compareName(a.item.title, b.item.title)
+      compareName(labelOf(a.item), labelOf(b.item))
     )
   }
 
@@ -724,7 +840,10 @@ export function buildSetMenu(input: {
       .sort(
         (a, b) =>
           compareOrder(a.navigationOrder, b.navigationOrder) ||
-          compareName(a.title, b.title)
+          compareName(
+            text(a.fields, 'sidebarLabel') ?? a.title,
+            text(b.fields, 'sidebarLabel') ?? b.title
+          )
       )
       .flatMap((child) => [
         { ...(draftOf.get(child.id)?.item ?? item(child)), depth },
@@ -735,6 +854,7 @@ export function buildSetMenu(input: {
     .map(({ ref, drafts: members }) => ({
       key: ref.key,
       title: ref.title,
+      ...(ref.category ? { category: ref.category } : {}),
       items: [...members]
         .sort(compareDraft)
         .flatMap((draft) => [
@@ -745,11 +865,21 @@ export function buildSetMenu(input: {
     .sort((a, b) => {
       const rank = (group: { key: string }) =>
         group.key === 'errors' && set.key === 'api-reference'
-          ? 2
-          : group.key === GENERAL.key
-            ? 1
-            : 0
-      return rank(a) - rank(b) || compareName(a.title, b.title)
+          ? 3
+          : group.key === OTHER_OPERATIONS.key
+            ? 2
+            : group.key === GENERAL.key
+              ? 1
+              : 0
+      // Categories (Product Areas) keep their resources together; resources
+      // without one come first.
+      const category = (group: { category?: string | null }) =>
+        group.category ?? ''
+      return (
+        rank(a) - rank(b) ||
+        compareName(category(a), category(b)) ||
+        compareName(a.title, b.title)
+      )
     })
 
   if (set.key === 'api-reference') {
@@ -787,16 +917,25 @@ function basicsGroup(
     items: [
       item(openapi, {
         title: 'Introduction',
+        label: 'Introduction',
         summary: null,
         anchor: 'introduction',
       }),
       item(openapi, {
         title: 'Authentication',
+        label: 'Authentication',
         summary: null,
         anchor: 'authentication',
       }),
       ...(errors
-        ? [item(errors, { title: 'Errors', summary: null, anchor: 'errors' })]
+        ? [
+            item(errors, {
+              title: 'Errors',
+              label: 'Errors',
+              summary: null,
+              anchor: 'errors',
+            }),
+          ]
         : []),
     ],
   }

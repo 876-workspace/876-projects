@@ -123,15 +123,15 @@ it('returns capability-shaped requirements, owners and verbatim rule text', asyn
   vi.mocked(repository.checkState).mockResolvedValue(emptyState)
   vi.mocked(requirementsRepository.ownersForPaths).mockResolvedValue([
     {
-      path: 'apps/billing-api/src/invoices.routes.ts',
-      entityKey: 'invoicing',
+      path: 'apps/billing-api/src/customers.routes.ts',
+      entityKey: 'customers',
       entityKind: 'capability',
       entityName: 'Invoicing',
     },
   ])
   const result = await checkUnits('o', 'p', {
     paths: [
-      { path: 'apps/billing-api/src/invoices.routes.ts' },
+      { path: 'apps/billing-api/src/customers.routes.ts' },
       { path: 'apps/billing-api/src/services/late-fees.ts' },
     ],
   })
@@ -141,8 +141,8 @@ it('returns capability-shaped requirements, owners and verbatim rule text', asyn
       rule: 'http-route',
       tier: 'contract',
       status: 'open',
-      suggestedUnitKey: 'endpoint:apps/billing-api/invoicing',
-      entityKey: 'invoicing',
+      suggestedUnitKey: 'endpoint:apps/billing-api/customers',
+      entityKey: 'customers',
     },
     { rule: 'business-rule', tier: 'behaviour', status: 'open' },
   ])
@@ -184,7 +184,7 @@ it('marks a requirement satisfied by a page with its unit key', async () => {
 it('rejects generic and contract no-impact verbatim and persists specific ones only with a run', async () => {
   vi.mocked(repository.checkState).mockResolvedValue(emptyState)
   const paths = [
-    { path: 'apps/billing-api/src/invoices.routes.ts' },
+    { path: 'apps/billing-api/src/customers.routes.ts' },
     { path: 'apps/billing-api/src/services/late-fees.ts' },
   ]
   const generic = await checkUnits('o', 'p', {
@@ -443,8 +443,8 @@ it('returns depth basic and no path requirement when project docs.depth is basic
 
   const result = await checkUnits('o', 'p', {
     paths: [
-      { path: 'src/app/invoices/page.tsx' },
-      { path: 'src/server/routes/invoices.ts' },
+      { path: 'src/app/customers/page.tsx' },
+      { path: 'src/server/routes/customers.ts' },
       { path: 'src/lib/late-fees.ts' },
     ],
   })
@@ -570,3 +570,50 @@ it('evaluates feature required fields across basic, standard, and extensive dept
   })
 })
 
+it("owes one update of the owning entity's existing page for two of its files (D11)", async () => {
+  vi.mocked(repository.checkState).mockResolvedValue({
+    ...emptyState,
+    pages: [
+      {
+        unitKey: 'business-rule:apps/billing-api/how-refunds-work',
+        unitKind: 'business-rule',
+        title: 'How refunds work',
+        unitStatus: 'verified',
+        sourceAnchors: [],
+        entityId: 'ent_refunds',
+        fields: {},
+      },
+    ],
+  } as never)
+  vi.mocked(requirementsRepository.ownersForPaths).mockResolvedValue([
+    {
+      entityId: 'ent_refunds',
+      path: 'apps/billing-api/src/refunds/refund.service.ts',
+      entityKey: 'refunds',
+      entityKind: 'capability',
+      entityName: 'Refunds',
+    },
+    {
+      entityId: 'ent_refunds',
+      path: 'apps/billing-api/src/refunds/refund.repository.ts',
+      entityKey: 'refunds',
+      entityKind: 'capability',
+      entityName: 'Refunds',
+    },
+  ])
+  const result = await checkUnits('o', 'p', {
+    paths: [
+      { path: 'apps/billing-api/src/refunds/refund.service.ts' },
+      { path: 'apps/billing-api/src/refunds/refund.repository.ts' },
+    ],
+  })
+  const rules = result.data!.requirements.filter(
+    (r) => r.kind === 'business-rule'
+  )
+  expect(rules).toHaveLength(1)
+  expect(rules[0]).toMatchObject({
+    rule: 'money',
+    suggestedUnitKey: 'business-rule:apps/billing-api/how-refunds-work',
+    entityKey: 'refunds',
+  })
+})

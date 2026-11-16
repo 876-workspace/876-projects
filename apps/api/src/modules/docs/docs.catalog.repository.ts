@@ -11,6 +11,11 @@ import {
   type CatalogPage,
 } from './docs.catalog.js'
 import { READER_PAGE, STUB_UNIT_PAGE } from './docs.reads.repository.js'
+import {
+  endpointPlacement,
+  operationKey,
+  type EndpointPlacement,
+} from './docs.catalog-labels.js'
 
 /** Entities and pages a Project can have; the catalog reads them whole. */
 const CATALOG_LIMIT = 5000
@@ -59,6 +64,7 @@ export async function listCatalogPages(
       unitKey: true,
       parentPageId: true,
       navigationOrder: true,
+      sourceAnchors: true,
       sections: {
         where: { visibility: 'internal', owner: { not: 'authored' } },
         select: {
@@ -70,10 +76,79 @@ export async function listCatalogPages(
     orderBy: [{ navigationOrder: 'asc' }, { key: 'asc' }],
     take: CATALOG_LIMIT,
   })
-  return rows.map(({ sections, ...page }) => ({
+  const pages = rows.map(({ sections, sourceAnchors, ...page }) => ({
     ...page,
+    sourceAnchors,
     generator: generatorForSections(sections),
   }))
+  const placements = await endpointPlacements(
+    tenantId,
+    projectId,
+    pages.filter((page) => page.unitKind === 'endpoint' && !page.generator),
+    pages.filter((page) => page.generator === 'openapi').map((page) => page.id)
+  )
+  return pages.map(({ sourceAnchors: _anchors, ...page }) => ({
+    ...page,
+    endpoint: placements.get(page.id) ?? null,
+  }))
+}
+
+/**
+ * Who can call each written endpoint page (D07), from its fields and source
+ * anchors and the operations of the Project's generated OpenAPI pages.
+ */
+export async function endpointPlacements(
+  tenantId: string,
+  projectId: string,
+  endpoints: readonly { id: string; sourceAnchors: unknown }[],
+  openApiPageIds: readonly string[]
+): Promise<Map<string, EndpointPlacement>> {
+  const out = new Map<string, EndpointPlacement>()
+  if (endpoints.length === 0) return out
+  const [fieldSections, openApiSections] = await Promise.all([
+    prisma.docsSection.findMany({
+      where: {
+        tenantId,
+        projectId,
+        pageId: { in: endpoints.map((page) => page.id) },
+        key: 'fields',
+      },
+      select: { pageId: true, bodyMarkdown: true },
+    }),
+    openApiPageIds.length
+      ? prisma.docsSection.findMany({
+          where: {
+            tenantId,
+            projectId,
+            pageId: { in: [...openApiPageIds] },
+            generatedSource: { rendererKey: 'openapi' },
+          },
+          select: { generatedSource: { select: { snapshotJson: true } } },
+        })
+      : Promise.resolve([]),
+  ])
+  const operations = openApiSections.flatMap(
+    (section) =>
+      openApiOperationsFrom(section.generatedSource?.snapshotJson) ?? []
+  )
+  const openApi = operations.length
+    ? new Set(
+        operations.map((operation) =>
+          operationKey(operation.method, operation.path)
+        )
+      )
+    : null
+  for (const page of endpoints) {
+    const fields = parseFieldsMarkdown(
+      fieldSections.find((section) => section.pageId === page.id)
+        ?.bodyMarkdown ?? null
+    )
+    out.set(
+      page.id,
+      endpointPlacement({ fields, sourceAnchors: page.sourceAnchors, openApi })
+    )
+  }
+  return out
 }
 
 /** The fields and generated snapshots a menu reads from its pages. */
@@ -135,4 +210,23 @@ export async function loadMenuPages(
       snapshot,
     }
   })
+}
+
+/** Ids of the Project's pages written by the OpenAPI generator. */
+export async function openApiPageIds(
+  tenantId: string,
+  projectId: string
+): Promise<string[]> {
+  const sections = await prisma.docsSection.findMany({
+    where: {
+      tenantId,
+      projectId,
+      generatedSource: { rendererKey: 'openapi' },
+      page: { AND: [READER_PAGE, { NOT: STUB_UNIT_PAGE }] },
+    },
+    select: { pageId: true },
+    distinct: ['pageId'],
+    take: CATALOG_LIMIT,
+  })
+  return sections.map((section) => section.pageId)
 }

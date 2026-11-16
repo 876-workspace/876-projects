@@ -83,7 +83,7 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Docs', 'Documentation impact'],
         use: 'recommended',
         purpose:
-          'The Software Entities this delivery changes, the pages each phase creates or updates, and each undecided question it settles, by Decision.',
+          'Decide the pages before the code. List each page the work will add or change: | Page title | Kind | Menu label | Doc set | Group | New or update |. Also each undecided question it settles, by Decision.',
       },
       {
         key: 'failure',
@@ -352,11 +352,11 @@ export const DOCUMENT_TEMPLATES = [
       },
       {
         key: 'docs',
-        heading: 'Docs you must publish',
-        synonyms: ['Docs to publish', 'Documentation'],
+        heading: 'Pages you write',
+        synonyms: ['Docs you must publish', 'Docs to publish', 'Documentation'],
         use: 'recommended',
         purpose:
-          'The pages this worker must publish or update, by kind and unit key, and the Decisions that govern its code.',
+          "The rows of the Plan's Documentation table this worker owns: | Page title | Kind | Menu label | Doc set | Group | New or update |. The worker writes those pages after its code works, then runs docs_check. Also the Decisions that govern its code.",
       },
       {
         key: 'verification',
@@ -453,11 +453,11 @@ export const DOCUMENT_TEMPLATES = [
       },
       {
         key: 'docs',
-        heading: 'Docs you must publish',
-        synonyms: ['Docs to publish', 'Documentation'],
+        heading: 'Pages you write',
+        synonyms: ['Docs you must publish', 'Docs to publish', 'Documentation'],
         use: 'recommended',
         purpose:
-          'The pages this worker must publish or update, by kind and unit key, and the Decisions that govern its code.',
+          "The rows of the Plan's Documentation table this worker owns: | Page title | Kind | Menu label | Doc set | Group | New or update |. The worker writes those pages after its code works, then runs docs_check. Also the Decisions that govern its code.",
       },
       {
         key: 'not-in-this-brief',

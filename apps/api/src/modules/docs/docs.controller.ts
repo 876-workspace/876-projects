@@ -28,6 +28,7 @@ import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
 import * as reads from './docs.reads.js'
+import { resolveDocsReadScope } from './docs.reads.scope.js'
 import * as revisions from './docs.revisions.js'
 import {
   getSessionPrincipal,
@@ -261,6 +262,7 @@ export async function retrieveByKey(req: Request, res: Response) {
       {
         includePending: query.includePending,
         verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
     )
   )
@@ -278,6 +280,7 @@ export async function retrieve(req: Request, res: Response) {
       {
         includePending: query.includePending,
         verifiedUserId: getSessionPrincipal(res)?.userId ?? null,
+        scope: () => resolveDocsReadScope(req, res, params.organizationId),
       }
     )
   )

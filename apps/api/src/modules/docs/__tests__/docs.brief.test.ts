@@ -91,8 +91,8 @@ it('uses the effective docs.depth preference for the project', async () => {
     { key: 'docs.depth', value: 'basic' },
   ])
   const basic = await briefDocsRequirements('t', 'p', 'r', [
-    'src/app/invoices/page.tsx',
-    'src/server/routes/invoices.ts',
+    'src/app/customers/page.tsx',
+    'src/server/routes/customers.ts',
   ])
   expect(basic.requirements).toEqual([])
 
@@ -100,9 +100,9 @@ it('uses the effective docs.depth preference for the project', async () => {
     { key: 'docs.depth', value: 'extensive' },
   ])
   const extensive = await briefDocsRequirements('t', 'p', 'r', [
-    'src/app/invoices/page.tsx',
+    'src/app/customers/page.tsx',
   ])
   expect(extensive.requirements.map((r) => r.suggestedUnitKey)).toContain(
-    'ui-surface:./invoices'
+    'ui-surface:./customers'
   )
 })

@@ -4,6 +4,7 @@ import {
   DOCS_NO_IMPACT_MIN_LENGTH,
   DOCS_RULES,
   DOCS_STATE_RULES,
+  docsSegmentStem,
   isDocsExemptPath,
   type DocsRequirementTier,
   type DocsRule,
@@ -39,6 +40,8 @@ export interface DocsExistingPage {
   unitStatus?: string | null
   status?: string | null
   container?: string | null
+  /** Key of the Software entity the page documents. */
+  entityKey?: string | null
 }
 
 export interface ResolveDocsRequirementsInput {
@@ -118,7 +121,22 @@ function defaultName(rule: DocsRule, path: string, container: string): string {
     const name = stem(file)
     return /^(?:page|index)$/.test(name) && parent ? parent : name || 'root'
   }
+  if (rule.risk) {
+    // Name the page after the folder or file that made it risky, so the
+    // files of one area owe one page (D11): auth.routes.ts and
+    // auth.service.ts both owe the "auth" page.
+    const named = parts
+      .map(docsSegmentStem)
+      .find((segment) => rule.risk!.segment.test(segment))
+    if (named) return named
+  }
   return stem(file)
+}
+
+const TIER_STRENGTH: Record<DocsRequirementTier, number> = {
+  contract: 2,
+  behaviour: 1,
+  informational: 0,
 }
 
 function pageMatchesContainerKind(
@@ -142,12 +160,19 @@ function pageMatchesContainerKind(
   return pageKind === kind && containerPath === '.'
 }
 
-function ruleFor(
+/**
+ * Every rule that applies to a path at `depth` (D11). Risk rules apply at every
+ * depth. A rule without paths is a fallback: it applies only when no path rule
+ * matched, and not when a path rule matched but sits above the chosen depth,
+ * so a deeper rule never lets the generic fallback through.
+ */
+function rulesFor(
   path: string,
   containerType: string | undefined,
   depth: DocsDepth
-): DocsRule | null {
+): DocsRule[] {
   const rank = docsDepthRank(depth)
+  const matched: DocsRule[] = []
   let skippedHigherDepth = false
   for (const rule of DOCS_RULES) {
     if (
@@ -156,15 +181,23 @@ function ruleFor(
         !(rule.containerTypes as readonly string[]).includes(containerType))
     )
       continue
-    if (rule.paths && !rule.paths.some((p) => p.test(path))) continue
-    if (docsDepthRank(rule.minDepth) > rank) {
+    if (!rule.paths) {
+      if (
+        !matched.length &&
+        !skippedHigherDepth &&
+        docsDepthRank(rule.minDepth) <= rank
+      )
+        matched.push(rule)
+      continue
+    }
+    if (!rule.paths.some((p) => p.test(path))) continue
+    if (!rule.risk && docsDepthRank(rule.minDepth) > rank) {
       skippedHigherDepth = true
       continue
     }
-    if (!rule.paths && skippedHigherDepth) continue
-    return rule
+    matched.push(rule)
   }
-  return null
+  return matched
 }
 
 export function resolveDocsRequirements(
@@ -172,15 +205,37 @@ export function resolveDocsRequirements(
 ): DocsRequirement[] {
   const depth: DocsDepth = input.depth ?? 'standard'
   const rank = docsDepthRank(depth)
+  // Keyed by the page a requirement points to, so one page is never owed
+  // twice; the strongest tier wins (D11).
   const out = new Map<string, DocsRequirement>()
   const touched = new Map<string, Set<string>>()
   const add = (req: Omit<DocsRequirement, 'id' | 'paths'>, path?: string) => {
-    const id = `${req.rule}:${req.suggestedUnitKey}`
-    const existing = out.get(id)
-    if (!existing) out.set(id, { ...req, id, paths: [] })
-    const target = out.get(id)!
+    const page = req.suggestedUnitKey
+    const existing = out.get(page)
+    if (!existing)
+      out.set(page, { ...req, id: `${req.rule}:${page}`, paths: [] })
+    else if (TIER_STRENGTH[req.tier] > TIER_STRENGTH[existing.tier])
+      out.set(page, {
+        ...req,
+        id: `${req.rule}:${page}`,
+        paths: existing.paths,
+        entityKey: existing.entityKey ?? req.entityKey,
+      })
+    const target = out.get(page)!
     if (path && !target.paths.includes(path)) target.paths.push(path)
   }
+  // The owning entity's existing page of a kind, which is updated rather
+  // than a new page created (D11).
+  const entityPage = (entityKey: string | null, kind: DocsUnitKind) =>
+    entityKey
+      ? (input.pages?.find(
+          (page) =>
+            page.entityKey === entityKey &&
+            (page.unitKind ?? page.kind) === kind &&
+            (page.unitStatus ?? page.status) !== 'stub' &&
+            Boolean(page.unitKey)
+        )?.unitKey ?? null)
+      : null
   const ownerFor = (path: string) => input.owners?.[path] ?? null
   const owned = new Map<string, { container: string; paths: string[] }>()
   for (const raw of input.paths) {
@@ -199,22 +254,24 @@ export function resolveDocsRequirements(
       entry.paths.push(path)
       owned.set(entityKey, entry)
     }
-    const rule = ruleFor(path, container?.type, depth)
-    if (!rule) continue
-    const name = entityKey ?? defaultName(rule, path, containerPath)
-    add(
-      {
-        rule: rule.id,
-        tier: rule.tier,
-        kind: rule.kind,
-        label: rule.label,
-        requires: rule.requires,
-        container: containerPath,
-        suggestedUnitKey: docsUnitKey(rule.kind, containerPath, name),
-        entityKey,
-      },
-      path
-    )
+    for (const rule of rulesFor(path, container?.type, depth)) {
+      const name = entityKey ?? defaultName(rule, path, containerPath)
+      add(
+        {
+          rule: rule.id,
+          tier: rule.tier,
+          kind: rule.kind,
+          label: rule.label,
+          requires: rule.requires,
+          container: containerPath,
+          suggestedUnitKey:
+            entityPage(entityKey, rule.kind) ??
+            docsUnitKey(rule.kind, containerPath, name),
+          entityKey,
+        },
+        path
+      )
+    }
   }
   if (
     input.documentedContainers &&

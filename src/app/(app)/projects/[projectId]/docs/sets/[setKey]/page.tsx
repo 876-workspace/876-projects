@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { docsSetKeySchema } from '@876/projects/contracts'
 
+import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -13,8 +14,6 @@ import {
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../../../_components/project-tabs.js'
 
 type Params = Promise<{ projectId: string; setKey: string }>
 
@@ -39,7 +38,10 @@ export default async function DocsProjectSetPage({
 }: {
   params: Params
 }) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { projectId, setKey: rawSet } = await params
   const setKey = docsSetKeySchema.safeParse(decodeSegment(rawSet))
@@ -49,7 +51,6 @@ export default async function DocsProjectSetPage({
   if (catalog.error || !catalog.data)
     return (
       <div className="projects-page">
-        <ProjectTabs projectId={projectId} />
         <ProjectsNotice
           title="Docs are unavailable"
           description={catalog.error?.message ?? 'Please try again.'}
@@ -63,7 +64,6 @@ export default async function DocsProjectSetPage({
   if (menu.error || !menu.data)
     return (
       <div className="projects-page">
-        <ProjectTabs projectId={projectId} />
         <ProjectsNotice
           title="Docs are unavailable"
           description={menu.error?.message ?? 'Please try again.'}
@@ -72,12 +72,11 @@ export default async function DocsProjectSetPage({
     )
   return (
     <div className="projects-page">
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <DocsSetView
         catalog={catalog.data}
         menu={menu.data}
         base={projectDocsBase(projectId)}
+        canMaintain={canAccess(access, 'docs.maintain')}
       />
     </div>
   )

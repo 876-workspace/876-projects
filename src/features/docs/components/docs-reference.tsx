@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import {
   referenceSnapshotSchema,
   type DocsSection,
@@ -6,6 +6,18 @@ import {
 } from '@876/projects/contracts'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { DocsCodeExample } from '../docs-units.js'
+import {
+  docsErrorRows,
+  docsParameterGroups,
+  docsParameterRows,
+  docsResponseRows,
+  isEmptyDocsValue,
+  isLocalDevelopmentUrl,
+  type DocsEndpointLede,
+  type DocsPanelExample,
+  type DocsParameterRow,
+} from '../docs-page-view.js'
+import { DocsFields } from './docs-fields.js'
 import { DocsApiExplorer } from './docs-api-explorer.js'
 import { DocsCodePanel } from './docs-code-panel.js'
 import { DocsSectionBody } from './docs-section-body.js'
@@ -369,8 +381,7 @@ function extractRequestBodyExample(
   const content = record(resolved.content)
   if (!content) return undefined
   const preferred =
-    record(content['application/json']) ??
-    record(Object.values(content)[0])
+    record(content['application/json']) ?? record(Object.values(content)[0])
   return extractMediaExample(preferred, document)
 }
 
@@ -400,18 +411,44 @@ function extractFirstResponseExample(
   return undefined
 }
 
+/**
+ * The base URL for generated requests (D08): the first documented server
+ * that is not a developer's machine; a local server only when its
+ * description labels it Local development. Null when there is neither, so
+ * requests show the path alone.
+ */
+export function openApiBaseUrl(
+  document: Record<string, unknown> | undefined
+): { url: string; local: boolean } | null {
+  const servers = (Array.isArray(document?.servers) ? document.servers : [])
+    .map((server) => record(server))
+    .flatMap((server) =>
+      server && typeof server.url === 'string' && server.url.trim()
+        ? [
+            {
+              url: server.url.trim().replace(/\/+$/, ''),
+              description:
+                typeof server.description === 'string'
+                  ? server.description
+                  : '',
+            },
+          ]
+        : []
+    )
+  const remote = servers.find((server) => !isLocalDevelopmentUrl(server.url))
+  if (remote) return { url: remote.url, local: false }
+  const local = servers.find((server) =>
+    /\blocal development\b/i.test(server.description)
+  )
+  return local ? { url: local.url, local: true } : null
+}
+
 function buildOpenApiCurl(
   operation: OpenApiOperationSnapshot,
   document: Record<string, unknown> | undefined
 ): string {
   const method = operation.method.toUpperCase()
-  const servers = Array.isArray(document?.servers) ? document.servers : []
-  const firstServerUrl = record(servers[0])?.url
-  const baseUrl = (
-    typeof firstServerUrl === 'string' && firstServerUrl.trim()
-      ? firstServerUrl.trim()
-      : 'https://api.example.com'
-  ).replace(/\/+$/, '')
+  const baseUrl = openApiBaseUrl(document)?.url ?? ''
   const pathWithBraces = operation.path.replace(/:([A-Za-z0-9_]+)/g, '{$1}')
   const queryParts: string[] = []
   if (Array.isArray(operation.parameters)) {
@@ -426,8 +463,7 @@ function buildOpenApiCurl(
         (Array.isArray(param.examples) ? param.examples[0] : undefined) ??
         schema?.example ??
         (Array.isArray(schema?.examples) ? schema.examples[0] : undefined)
-      const val =
-        ex !== undefined && ex !== null ? String(ex) : `<${name}>`
+      const val = ex !== undefined && ex !== null ? String(ex) : `<${name}>`
       queryParts.push(`${name}=${val}`)
     }
   }
@@ -461,7 +497,10 @@ function parametersToSchema(
     const descriptionParts: string[] = []
     if (typeof item.description === 'string' && item.description.trim())
       descriptionParts.push(item.description.trim())
-    else if (typeof schema.description === 'string' && schema.description.trim())
+    else if (
+      typeof schema.description === 'string' &&
+      schema.description.trim()
+    )
       descriptionParts.push(schema.description.trim())
     if (typeof item.in === 'string' && item.in.trim())
       descriptionParts.push(`Location: ${item.in.trim()}.`)
@@ -703,11 +742,16 @@ export function DocsReference({
             : null
         const serverUrls = Array.isArray(doc?.servers)
           ? doc.servers
-              .map((server) => record(server)?.url)
+              .map((server) => record(server))
               .filter(
-                (url): url is string =>
-                  typeof url === 'string' && url.trim() !== ''
+                (server) =>
+                  typeof server?.url === 'string' &&
+                  server.url.trim() !== '' &&
+                  (!isLocalDevelopmentUrl(server.url) ||
+                    (typeof server.description === 'string' &&
+                      /\blocal development\b/i.test(server.description)))
               )
+              .map((server) => String(server!.url))
           : []
         const showIntroduction =
           infoDescription !== null || serverUrls.length > 0
@@ -818,12 +862,10 @@ export function DocsReference({
                 {scopeOperations.size > 0 ? (
                   <ReferenceTable
                     headings={['Scope', 'Operations']}
-                    rows={[...scopeOperations.entries()].map(
-                      ([scope, ops]) => [
-                        <code key="scope">{scope}</code>,
-                        ops.join(', '),
-                      ]
-                    )}
+                    rows={[...scopeOperations.entries()].map(([scope, ops]) => [
+                      <code key="scope">{scope}</code>,
+                      ops.join(', '),
+                    ])}
                   />
                 ) : null}
               </section>
@@ -931,10 +973,13 @@ export function DocsReference({
                     response: ex.response ?? firstResponseExample,
                   }))
                 )
-              const operationExamples: DocsCodeExample[] = [
+              const statuses = responses.map(([status]) => status)
+              const operationExamples: DocsPanelExample[] = [
                 {
                   language: 'curl',
-                  title: 'Request',
+                  title: openApiBaseUrl(doc)?.local
+                    ? 'Local development'
+                    : 'Request',
                   code: curlCode,
                   method: methodUpper,
                   path: operation.path,
@@ -943,7 +988,9 @@ export function DocsReference({
                     : {}),
                 },
                 ...matchedSdkExamples,
-              ]
+              ].map((example) =>
+                statuses.length ? { ...example, statuses } : example
+              )
 
               return (
                 <section
@@ -1225,5 +1272,291 @@ export function DocsReference({
   }
   return (
     <div data-renderer-version={DOCS_REFERENCE_RENDERER_VERSION}>{content}</div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Authored reference pages: the endpoint and object article (D10)
+
+function InlineCode({ children }: { children: ReactNode }) {
+  return (
+    <code className="bg-fg/[0.06] rounded px-1.5 py-0.5 font-mono text-[0.85em] break-words">
+      {children}
+    </code>
+  )
+}
+
+/**
+ * Stripe's parameter list: one row per parameter or attribute with its name,
+ * type, "Required" or "Optional" (parameters) or flags (attributes), the
+ * description, the default, and each allowed value with its meaning.
+ * Children are indented under their parent. It wraps; it never scrolls
+ * sideways.
+ */
+export function DocsParameterList({
+  rows,
+  variant = 'parameter',
+}: {
+  rows: readonly DocsParameterRow[]
+  variant?: 'parameter' | 'attribute'
+}) {
+  if (rows.length === 0) return null
+  return (
+    <ul
+      className="border-line divide-line my-2 min-w-0 divide-y border-y"
+      data-testid="docs-parameter-list"
+    >
+      {rows.map((row, index) => {
+        const flags = [
+          row.nullable ? 'Nullable' : null,
+          row.expandable ? 'Expandable' : null,
+        ].filter((flag): flag is string => flag !== null)
+        return (
+          <li
+            key={`${row.name}-${index}`}
+            data-depth={row.depth}
+            data-parameter={row.name}
+            style={
+              row.depth > 0
+                ? { paddingLeft: `${row.depth * 1.25}rem` }
+                : undefined
+            }
+            className="min-w-0 py-3"
+          >
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <code className="text-fg text-small font-mono font-semibold break-all">
+                {row.name}
+              </code>
+              {row.type ? (
+                <span className="text-fg-muted text-caption font-mono break-all">
+                  {row.type}
+                </span>
+              ) : null}
+              {variant === 'parameter' ? (
+                <span
+                  className={`text-caption ${row.required ? 'text-fg font-medium' : 'text-fg-muted'}`}
+                >
+                  {row.required ? 'Required' : 'Optional'}
+                </span>
+              ) : null}
+              {flags.map((flag) => (
+                <span key={flag} className="text-fg-muted text-caption">
+                  {flag}
+                </span>
+              ))}
+            </p>
+            {row.description ? (
+              <p className="text-small mt-1 leading-relaxed">
+                {row.description}
+              </p>
+            ) : null}
+            {row.defaultValue !== null ? (
+              <p className="text-fg-muted text-caption mt-1">
+                Default: <InlineCode>{row.defaultValue}</InlineCode>
+              </p>
+            ) : null}
+            {row.values.length > 0 ? (
+              <div className="mt-2">
+                <p className="text-fg-muted text-caption">Possible values</p>
+                <ul className="text-small mt-1 flex flex-col gap-1">
+                  {row.values.map((value) => (
+                    <li key={value.value}>
+                      <InlineCode>{value.value}</InlineCode>
+                      {value.meaning ? (
+                        <span className="text-fg-muted"> {value.meaning}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/**
+ * The small method and path line under an endpoint page's title (never the
+ * title). A page with several operations lists each, with the menu's anchor.
+ */
+export function DocsEndpointCall({ lede }: { lede: DocsEndpointLede | null }) {
+  if (!lede?.operations.length) return null
+  return (
+    <ul
+      className="text-small mt-2 flex min-w-0 flex-col gap-0.5 font-mono"
+      data-testid="docs-endpoint-call"
+    >
+      {lede.operations.map((operation) => (
+        <li
+          key={operation.anchor}
+          id={operation.anchor}
+          className="min-w-0 scroll-mt-24 break-all"
+        >
+          <span className="text-fg-muted mr-2 font-semibold uppercase">
+            {operation.method}
+          </span>
+          {operation.path}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Who can call an endpoint and which records it reaches, as stored. */
+export function DocsEndpointAuth({ lede }: { lede: DocsEndpointLede | null }) {
+  if (!lede?.auth && !lede?.dataScope) return null
+  return (
+    <div className="mt-3 max-w-[68ch]" data-testid="docs-endpoint-auth">
+      {lede.auth ? (
+        <p className="text-body leading-relaxed">{lede.auth}</p>
+      ) : null}
+      {lede.dataScope ? (
+        <p className="text-fg-muted text-small mt-1 leading-relaxed">
+          {lede.dataScope}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
+function SubHeading({ children }: { children: ReactNode }) {
+  return <h3 className="text-fg text-body mt-4 font-semibold">{children}</h3>
+}
+
+/**
+ * A reader block's fields on an endpoint or object page (D10): parameters
+ * grouped Path, Query, Header, Body; Returns per status; Errors with when
+ * each happens; Side effects; an object's attributes. Anything else is
+ * rendered by `DocsFields` as before.
+ */
+export function DocsReferenceFields(props: ComponentProps<typeof DocsFields>) {
+  const { fields, kind, omit = [], only } = props
+  const included = (name: string) =>
+    name in fields &&
+    !isEmptyDocsValue(fields[name]) &&
+    !omit.includes(name) &&
+    (only === undefined || only.includes(name))
+  const handled = new Set<string>()
+  const parts: ReactNode[] = []
+  if (kind === 'endpoint') {
+    if (included('params') || included('requestBody')) {
+      const { groups, bodyText } = docsParameterGroups({
+        params: included('params') ? fields.params : undefined,
+        requestBody: included('requestBody') ? fields.requestBody : undefined,
+      })
+      if (groups.length > 0 || bodyText) {
+        handled.add('params')
+        handled.add('requestBody')
+        parts.push(
+          <div key="parameters" data-testid="docs-parameters">
+            {groups.map((group) => (
+              <div key={group.location}>
+                {group.title ? <SubHeading>{group.title}</SubHeading> : null}
+                <DocsParameterList rows={group.rows} />
+              </div>
+            ))}
+            {bodyText ? (
+              <>
+                <SubHeading>Body</SubHeading>
+                <p className="text-small mt-2 leading-relaxed">{bodyText}</p>
+              </>
+            ) : null}
+          </div>
+        )
+      }
+    }
+    if (included('responses')) {
+      const responses = docsResponseRows(fields.responses)
+      if (responses.length > 0) {
+        handled.add('responses')
+        parts.push(
+          <ul
+            key="responses"
+            className="mt-3 flex flex-col gap-4"
+            data-testid="docs-returns"
+          >
+            {responses.map((response) => (
+              <li key={response.status} className="min-w-0">
+                <p className="text-small">
+                  <span className="bg-fg/[0.06] text-caption mr-2 rounded px-1.5 py-0.5 font-mono">
+                    {response.status}
+                  </span>
+                  {response.description}
+                </p>
+                <DocsParameterList rows={response.rows} variant="attribute" />
+              </li>
+            ))}
+          </ul>
+        )
+      }
+    }
+    if (included('errors')) {
+      const errors = docsErrorRows(fields.errors)
+      if (errors.length > 0) {
+        handled.add('errors')
+        parts.push(
+          <ul
+            key="errors"
+            className="text-small mt-3 flex flex-col gap-2"
+            data-testid="docs-errors"
+          >
+            {errors.map((error, index) =>
+              error.code ? (
+                <li key={index} className="min-w-0">
+                  <InlineCode>{error.code}</InlineCode>
+                  {error.when ? (
+                    <span className="ml-2">{error.when}</span>
+                  ) : null}
+                </li>
+              ) : (
+                <li key={index} className="min-w-0">
+                  {error.when}
+                </li>
+              )
+            )}
+          </ul>
+        )
+      }
+    }
+    if (included('sideEffects') && Array.isArray(fields.sideEffects)) {
+      handled.add('sideEffects')
+      parts.push(
+        <ul
+          key="side-effects"
+          className="text-small mt-3 list-disc pl-5"
+          data-testid="docs-side-effects"
+        >
+          {fields.sideEffects.map((effect, index) => (
+            <li key={index} className="my-0.5">
+              {typeof effect === 'string' ? effect : JSON.stringify(effect)}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  }
+  if (kind === 'data-model' && included('fields')) {
+    const rows = docsParameterRows(fields.fields)
+    if (rows.length > 0) {
+      handled.add('fields')
+      parts.push(
+        <div key="attributes" data-testid="docs-attributes">
+          <DocsParameterList rows={rows} variant="attribute" />
+        </div>
+      )
+    }
+  }
+  const rest = Object.keys(fields).filter(
+    (name) => !handled.has(name) && (only === undefined || only.includes(name))
+  )
+  return (
+    <>
+      {parts.length > 0 ? <div className="mt-3">{parts}</div> : null}
+      {rest.some((name) => !omit.includes(name)) ? (
+        <DocsFields {...props} only={rest} />
+      ) : null}
+    </>
   )
 }

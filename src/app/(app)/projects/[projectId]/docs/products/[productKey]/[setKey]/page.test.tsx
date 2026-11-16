@@ -63,13 +63,13 @@ describe('Doc set page', () => {
       '/projects/prj_1/docs/projects-api/issues#issues-create'
     )
     expect(
-      within(screen.getByRole('navigation', { name: 'Doc sets' })).getByRole(
-        'link',
-        {
-          name: 'API reference',
-        }
-      )
+      within(screen.getByRole('list', { name: 'Doc sets' })).getByRole('link', {
+        name: 'API reference',
+      })
     ).toHaveAttribute('aria-current', 'page')
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Projects API' })
+    ).toBeNull()
   })
 
   it('is not found for an unknown product, an unknown set or a set the product lacks', async () => {

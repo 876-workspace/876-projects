@@ -15,6 +15,8 @@ const tx = vi.hoisted(() => ({
     create: vi.fn(),
     update: vi.fn(),
   },
+  execution: { findFirst: vi.fn() },
+  activityEvent: { count: vi.fn(), create: vi.fn() },
 }))
 const resolveForProject = vi.hoisted(() => vi.fn(async () => []))
 vi.mock('../../../db/index.js', () => ({
@@ -100,6 +102,7 @@ it('does not create a configuration on a read without profile', async () => {
     title: true,
     unitStatus: true,
     sourceAnchors: true,
+    entityId: true,
     sections: {
       where: { key: 'fields' },
       select: { bodyMarkdown: true },
@@ -118,7 +121,7 @@ it('does not create a configuration on a read without profile', async () => {
   })
 })
 
-it('publishes units while returning missingFields and D34 warnings without rejecting', async () => {
+it('publishes units while returning missingFields and warning findings without rejecting', async () => {
   tx.docsProjectConfig.findFirst.mockResolvedValue(null)
   tx.docsPage.findFirst.mockResolvedValue(null)
   tx.docsPage.create.mockResolvedValue({ id: 'parent_1' })
@@ -188,17 +191,138 @@ it('publishes units while returning missingFields and D34 warnings without rejec
       'errors',
       'sideEffects',
     ],
-    warnings: [
-      { section: 'Parameters', kind: 'placeholder' },
-      { section: 'Request', kind: 'change-note', phrase: 'as before' },
-    ],
   })
+  expect(result.published[0]!.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        unitKey: 'endpoint:apps/api/users',
+        ruleId: 'DW-04',
+        section: 'Parameters',
+        severity: 'warning',
+      }),
+      expect.objectContaining({
+        ruleId: 'DW-05',
+        section: 'Request',
+        match: 'as before',
+      }),
+    ])
+  )
+  expect(
+    result.published[0]!.findings.every((f) => f.severity === 'warning')
+  ).toBe(true)
   expect(result.published[1]).toMatchObject({
     unitKey: 'quickstart:apps/api/getting-started',
     pageId: 'page_2',
     status: 'draft',
     missingFields: [],
-    warnings: [{ section: 'Quickstart', kind: 'thin-quickstart' }],
   })
+  expect(result.published[1]!.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ ruleId: 'DW-10', section: 'Quickstart' }),
+    ])
+  )
+})
+
+function stubPages() {
+  tx.docsProjectConfig.findFirst.mockResolvedValue(null)
+  tx.docsPage.findFirst.mockResolvedValue(null)
+  tx.docsPage.create.mockResolvedValue({ id: 'parent_1' })
+  tx.docsPage.findFirstOrThrow.mockImplementation(async ({ where }) => ({
+    id: `page_for_${where.OR[0].unitKey}`,
+  }))
+  tx.docsPage.update.mockImplementation(async ({ where, data }) => ({
+    id: where.id,
+    ...data,
+  }))
+}
+
+const goodUnit = {
+  unitKey: 'concept:apps/api/reminders',
+  kind: 'concept' as const,
+  title: 'How invoice reminders work',
+  summary: 'Explains when a customer receives an invoice reminder.',
+  fields: {},
+  sections: [
+    {
+      heading: 'Definition',
+      markdown:
+        'A reminder is an email that tells a customer an invoice is overdue.',
+    },
+  ],
+  sources: [{ path: 'apps/api/src/reminders.ts', hash: 'abc' }],
+  confidence: 'observed' as const,
+}
+const badUnit = {
+  ...goodUnit,
+  unitKey: 'endpoint:apps/api/fleet',
+  kind: 'endpoint' as const,
+  title: 'GET /api/delivery/fleet',
+  summary: 'Returns fleet status.',
+  fields: { method: 'GET', path: '/api/delivery/fleet' },
+  sections: [{ heading: 'Returns', markdown: 'The status of each machine.' }],
+}
+
+it('refuses a unit with an error and still stores the other units in the batch', async () => {
+  stubPages()
+  const result = await writeBatch('org_1', 'tenant_1', 'proj_1', {
+    batchId: 'batch_mixed',
+    units: [badUnit, goodUnit],
+  })
+  expect(result.published.map((u) => u.unitKey)).toEqual([
+    'concept:apps/api/reminders',
+  ])
+  expect(result.errors).toHaveLength(1)
+  expect(result.errors[0]).toMatchObject({
+    unitKey: 'endpoint:apps/api/fleet',
+    code: 'projects/invalid-request',
+    httpStatus: 400,
+  })
+  expect(result.errors[0]!.findings?.[0]).toMatchObject({
+    ruleId: 'DW-06e',
+    severity: 'error',
+    section: 'title',
+    match: 'GET',
+  })
+  expect(result.errors[0]!.escalation).toBeUndefined()
+  // The refused unit never reaches the page store.
+  expect(
+    tx.docsPage.findFirst.mock.calls.some(
+      ([args]) => args.where.unitKey === 'endpoint:apps/api/fleet'
+    )
+  ).toBe(false)
+  expect(tx.activityEvent.create).not.toHaveBeenCalled()
+})
+
+it('records each refusal on the Execution and escalates on the second', async () => {
+  stubPages()
+  tx.execution.findFirst.mockResolvedValue({ id: 'exec_1' })
+  tx.activityEvent.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1)
+  const first = await writeBatch('org_1', 'tenant_1', 'proj_1', {
+    batchId: 'batch_first',
+    executionId: 'exec_1',
+    units: [badUnit],
+  })
+  expect(first.errors[0]!.escalation).toBeUndefined()
+  const second = await writeBatch('org_1', 'tenant_1', 'proj_1', {
+    batchId: 'batch_second',
+    executionId: 'exec_1',
+    units: [badUnit],
+  })
+  expect(second.errors[0]!.escalation).toBe(
+    'This page failed the documentation checks twice. Fix what you can, keep the page as written, and ask your orchestrator to review it in your report.'
+  )
+  expect(tx.execution.findFirst).toHaveBeenCalledWith({
+    where: { id: 'exec_1', tenantId: 'tenant_1' },
+    select: { id: true },
+  })
+  expect(tx.activityEvent.count.mock.calls[0]?.[0].where).toMatchObject({
+    entityType: 'execution',
+    entityId: 'exec_1',
+    eventType: 'docs.unit-refused',
+    metadata: { path: ['unitKey'], equals: 'endpoint:apps/api/fleet' },
+  })
+  expect(
+    tx.activityEvent.create.mock.calls.map(([args]) => args.data.eventType)
+  ).toEqual(['docs.unit-refused', 'docs.unit-refused', 'docs.unit-escalated'])
 })
 

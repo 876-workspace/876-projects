@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
     listCatalogEntities: vi.fn(),
     listCatalogPages: vi.fn(),
     loadMenuPages: vi.fn(),
+    endpointPlacements: vi.fn(async () => new Map()),
+    openApiPageIds: vi.fn(async () => []),
   },
   config: { getProjectConfig: vi.fn() },
 }))

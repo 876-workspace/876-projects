@@ -433,6 +433,39 @@ Final section.
     )
   })
 
+  it('asks the plan and brief documentation sections for the page table', () => {
+    const columns =
+      '| Page title | Kind | Menu label | Doc set | Group | New or update |'
+    const planDocs = findTemplate('plan')!.sections.find(
+      (s) => s.key === 'documentation'
+    )!
+    expect(planDocs.heading).toBe('Documentation')
+    expect(planDocs.purpose).toContain(columns)
+    for (const key of ['brief', 'brief-small']) {
+      const docs = findTemplate(key)!.sections.find((s) => s.key === 'docs')!
+      expect(docs.heading).toBe('Pages you write')
+      expect(docs.synonyms).toContain('Docs you must publish')
+      expect(docs.purpose).toContain(columns)
+    }
+  })
+
+  it('installs Planning the pages in projects/process', () => {
+    const body = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/process'
+    )!.revision.bodyMarkdown
+    expect(body).toContain(`## Documentation
+
+Decide the pages before the code. In the plan's Documentation section, list each page the work will add or change:
+
+| Page title | Kind | Menu label | Doc set | Group | New or update |`)
+    expect(body).toContain(
+      'Authentication, permissions, secrets, money, customer emails and messages, and connections to other services: the orchestrator writes or reviews the "How it works", rule and integration pages for these after reading the code.'
+    )
+    expect(body.indexOf('## Documentation\n')).toBeLessThan(
+      body.indexOf('## Documentation, when it is on: read, write, check')
+    )
+  })
+
   it('places recommended documentation sections in plan, brief, brief-small and report-implementation withoutcompleteness findings when absent', () => {
     const plan = findTemplate('plan')!
     const planKeys = plan.sections.map((s) => s.key)

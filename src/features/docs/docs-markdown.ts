@@ -108,12 +108,22 @@ export function docsPageMarkdown(
   const view = buildDocsPageView(detail, unit)
   const parts = [`# ${detail.page.title}`]
   if (detail.page.summary) parts.push(detail.page.summary)
+  if (view.lede) {
+    const lede = [
+      ...view.lede.operations.map(
+        (operation) => `\`${operation.method} ${operation.path}\``
+      ),
+      view.lede.auth,
+      view.lede.dataScope,
+    ].filter((line): line is string => !!line)
+    if (lede.length) parts.push(lede.join('\n\n'))
+  }
   for (const block of view.blocks) {
     parts.push(`## ${block.title}`)
     parts.push(...blockFieldsMarkdown(block, view.kind))
     if (block.prose?.bodyMarkdown) parts.push(block.prose.bodyMarkdown.trim())
   }
-  for (const section of view.extras) {
+  for (const section of [...view.extras, ...view.superseded]) {
     if (!section.bodyMarkdown) continue
     parts.push(`## ${section.title}`, section.bodyMarkdown.trim())
   }

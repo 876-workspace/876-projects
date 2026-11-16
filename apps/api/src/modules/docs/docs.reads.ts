@@ -40,6 +40,7 @@ import {
 } from './docs.catalog.js'
 import { getProjectConfig } from './docs.project-config.js'
 import { approvalDetail } from './docs.approval-detail.js'
+import { scopedPageDetail, type DocsReadScope } from './docs.reads.tiers.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import { resolveApprovalActor } from './docs.approval-actor.js'
 
@@ -372,7 +373,15 @@ export async function retrieveDetail(
   organizationId: string,
   projectRef: string,
   pageRef: string,
-  options: DocsPageReadOptions & { verifiedUserId?: string | null } = {}
+  options: DocsPageReadOptions & {
+    verifiedUserId?: string | null
+    /**
+     * Who the read is for, or how to find out once the page is known to be
+     * readable. Omitted by in-process callers, which receive every tier; the
+     * HTTP controller always passes one (D04, D05).
+     */
+    scope?: DocsReadScope | (() => Promise<DocsReadScope>)
+  } = {}
 ): Promise<ServiceResult<DocsPageDetail>> {
   if (options.includePending) {
     const actor = await resolveApprovalActor(
@@ -441,15 +450,26 @@ export async function retrieveDetail(
         full.publishedRevisionId
       )
     : null
-  let approval: DocsPageDetail['approval']
+  const readScope =
+    typeof options.scope === 'function'
+      ? await options.scope()
+      : (options.scope ?? 'maintainer')
+  // A reader's approval block is blank (D04), so nothing is looked up for them.
+  let approval: DocsPageDetail['approval'] = {
+    awaiting: false,
+    since: null,
+    approvedBy: null,
+    approvedAt: null,
+  }
   try {
-    approval = await approvalDetail(
-      organizationId,
-      tenant.id,
-      project.id,
-      full.id,
-      published
-    )
+    if (readScope !== 'reader')
+      approval = await approvalDetail(
+        organizationId,
+        tenant.id,
+        project.id,
+        full.id,
+        published
+      )
   } catch (error) {
     if (error instanceof SessionIdentityUnavailable)
       return { data: null, error: getError('projects/identity-unavailable') }
@@ -485,8 +505,21 @@ export async function retrieveDetail(
   const placer = createPlacer(
     await catalogRepository.listCatalogEntities(tenant.id, project.id)
   )
+  // The same audience the menu computes, so the page's doc set agrees (D07).
+  const endpoint =
+    full.unitKind === 'endpoint' && !generatorForSections(full.sections)
+      ? ((
+          await catalogRepository.endpointPlacements(
+            tenant.id,
+            project.id,
+            [{ id: full.id, sourceAnchors: full.sourceAnchors }],
+            await catalogRepository.openApiPageIds(tenant.id, project.id)
+          )
+        ).get(full.id) ?? null)
+      : null
   const placement = toPlacement(
     placer.place({
+      endpoint,
       id: full.id,
       key: full.key,
       title: full.title,
@@ -498,28 +531,29 @@ export async function retrieveDetail(
       navigationOrder: full.navigationOrder,
     })
   )
-  return {
-    data: {
-      object: 'projects.docs-page-detail',
-      placement,
-      approval: pending
-        ? { ...approval, awaiting: true, since: Number(pending.createdAt) }
-        : approval,
-      publication: {
-        boundary: published?.publicationBoundary
-          ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
-          : null,
-        revision:
-          published?.publicationRevision ?? published?.mergeRevision ?? null,
-        evidence: published?.publicationEvidence
-          ? docsPublicationEvidenceSchema.parse(published.publicationEvidence)
-          : null,
-      },
-      incomplete: full.entity?.docDepth === 'outline',
-      page: toPage(full),
-      sections,
-      parents,
+  const detail: DocsPageDetail = {
+    object: 'projects.docs-page-detail',
+    placement,
+    approval: pending
+      ? { ...approval, awaiting: true, since: Number(pending.createdAt) }
+      : approval,
+    publication: {
+      boundary: published?.publicationBoundary
+        ? docsPublicationBoundarySchema.parse(published.publicationBoundary)
+        : null,
+      revision:
+        published?.publicationRevision ?? published?.mergeRevision ?? null,
+      evidence: published?.publicationEvidence
+        ? docsPublicationEvidenceSchema.parse(published.publicationEvidence)
+        : null,
     },
+    incomplete: full.entity?.docDepth === 'outline',
+    page: toPage(full),
+    sections,
+    parents,
+  }
+  return {
+    data: scopedPageDetail(detail, readScope),
     error: null,
   }
 }

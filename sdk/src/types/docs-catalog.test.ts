@@ -97,4 +97,56 @@ describe('docs catalog contracts', () => {
       })?.set.key
     ).toBe('guides')
   })
+  it('accepts the Stripe-style menu fields and an older menu without them (D06, D07)', () => {
+    const base = {
+      object: 'projects.docs-set',
+      product: null,
+      set: { key: 'api-reference', label: 'API reference', reference: true },
+    }
+    const entry = {
+      pageId: 'pg',
+      pageKey: 'k',
+      title: 'GET /api/delivery/fleet',
+      summary: null,
+      anchor: 'op-get-api-delivery-fleet',
+      operation: 'retrieve',
+      method: 'GET',
+      depth: 0,
+    }
+    const parsed = docsSetMenuSchema.parse({
+      ...base,
+      groups: [
+        {
+          key: 'invoices',
+          title: 'Invoices',
+          category: 'Billing',
+          items: [
+            {
+              ...entry,
+              label: 'Retrieve the delivery fleet',
+              audience: 'internal',
+              review: 'audience',
+            },
+          ],
+        },
+      ],
+    })
+    expect(parsed.groups[0]?.items[0]?.label).toBe(
+      'Retrieve the delivery fleet'
+    )
+    expect(
+      docsSetMenuSchema.safeParse({
+        ...base,
+        groups: [{ key: 'g', title: 'G', items: [entry] }],
+      }).success
+    ).toBe(true)
+    expect(
+      docsSetMenuSchema.safeParse({
+        ...base,
+        groups: [
+          { key: 'g', title: 'G', items: [{ ...entry, audience: 'everyone' }] },
+        ],
+      }).success
+    ).toBe(false)
+  })
 })

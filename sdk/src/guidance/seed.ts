@@ -227,7 +227,7 @@ Source is Markdown with JSON in typed fences, for example:
     slug: 'projects/progressive-docs',
     name: 'Progressive Docs',
     changeSummary:
-      'Add depth levels, what counts as a feature, the first map and documentation Runs',
+      'Add titles and menu labels, writing for readers, and where a page lives',
     summary:
       'How to document what you change: docs_check requirements, page kinds, tiers, who writes what, and docs_init.',
     body: `# Progressive Docs
@@ -299,6 +299,50 @@ Then place what you found:
 - The screen it lives on is a **UI Surface** page.
 
 One page per feature. Never one page per function, per file or per button.
+
+## Titles and menu labels
+
+Write titles the way Stripe does. A reader scans the menu to find a task or a thing, never a file.
+
+- Guides start with a verb, in sentence case: "Send invoice reminders", "Connect your Google account", "Add your logo to invoices".
+- A page that explains how something behaves is "How <things> work" or a plain noun: "How invoice reminders work", "Execution rules".
+- An API or SDK object is "The <Name> object": "The Invoice object".
+- An API operation is "<Verb> a/an <noun>": "Create an invoice", "Retrieve an invoice", "List all invoices", "Send an invoice", "Void an invoice".
+- An SDK method is "<Verb> <what>": "Create a client", "Update the customer's email address". Put the code name on the page, not in the title.
+- Never put these in a title: an HTTP method (GET, POST), a path (/v1/…), a file or folder name, a code identifier, a word in capitals, or the words endpoint, route, router, controller, handler, service, evaluator, BFF, module or helper.
+- Keep titles under 65 characters. If the title is longer than four words, also set sidebarLabel: 1 to 4 words, at most 35 characters ("API quickstart" for "Create and send your first invoice").
+- One page per operation. If a page would cover several operations, write one page for each.
+
+Examples:
+  Wrong: "GET /api/delivery/fleet"              Right: "Retrieve fleet status"
+  Wrong: "Execution rule evaluator"             Right: "How execution rules work"
+  Wrong: "Sign-in methods and OIDC endpoints"   Right: "List sign-in methods", "Start an OIDC sign-in"
+  Wrong: "Invoice reminder service"             Right: "Send invoice reminders" (guide), "How invoice reminders work" (rule)
+
+## Writing for readers
+
+The reader may not read code. Write so they understand what the software does without opening it.
+
+- Start every page with one sentence that says what it does or what the reader will do. Put it in summary. Do not repeat it in the body.
+- Explain a term the first time you use it, in plain words.
+- Say what happens, then why, then how. How it is built goes last, in the How it's built fields.
+- Use present tense and "you". Describe the software as it is now, never what changed or which task changed it.
+- Use real-looking values in examples: an invoice for JMD 25,000 due 1 March, not "amount: number".
+- File paths, function names, schema code and permission keys go only in How it's built fields (sources, enforcedAt, thrownBy, formula, permission keys). Never put them in title, summary, purpose, rule or steps.
+- Say which countries a rule applies to when it does not apply everywhere (regions).
+- Never write a secret, token, password, real customer value or identifier. Use <YOUR_API_KEY> and example.com.
+- If the code does something nobody decided, describe what it does and add an open question. Do not invent a reason.
+
+## Where a page lives
+
+A page lives in the Project whose repository holds its code.
+- An app, service or library that deploys or publishes on its own has its own Project. An SDK lives in the Project of the service it calls.
+- A feature, screen, email, reminder or rule is a page in its owner's Project, never a new Project.
+- Sending email and SMS belongs to 876 Communications; generating PDFs to 876 Documents; files and logos to 876 Storage. 876 Invoice's pages link to those pages instead of explaining them again.
+- Work that spans several Projects is one Goal with an Issue in each Project.
+- Never create a Project. If you find a new app or service that ships on its own, say so in your report.
+
+An API reference lists only what callers outside the app can call. Routes that only the app's own pages call are documented under For maintainers, with audience: internal.
 
 ## What it does, the rules it follows, how it is built
 
@@ -444,7 +488,7 @@ Decisions stay linked to the software they govern. Research a Decision cites is 
     name: 'A common shape for a delivery',
     summary:
       'Where each record goes when a delivery makes one, for one agent or an orchestrator with workers, and how documentation fits in.',
-    changeSummary: 'Add a common shape for a delivery',
+    changeSummary: 'Add planning the pages in a Documentation section',
     body: `# A common shape for a delivery
 
 876 records the work; it does not prescribe how to do it. Follow the user's instructions and the repository's own process first. Use this shape when they give none, and use it to find where a record goes when you make one. Every record here is optional.
@@ -461,6 +505,16 @@ Decisions stay linked to the software they govern. Research a Decision cites is 
 | 8. Close | Complete the Issue, then session_end. | Same. | none |
 
 A typo or a one-line fix is stages 1, 5 and 8. A team that plans in its own tool, or not at all, skips stage 3 here. Nothing in this table blocks work.
+
+## Documentation
+
+Decide the pages before the code. In the plan's Documentation section, list each page the work will add or change:
+
+| Page title | Kind | Menu label | Doc set | Group | New or update |
+
+Use "Titles and menu labels" for the title. Put each page in the Project whose code it describes, and link to pages in other Projects instead of copying them. Copy the rows a worker owns into its Brief. The worker writes those pages after its code works, then runs docs_check.
+
+Authentication, permissions, secrets, money, customer emails and messages, and connections to other services: the orchestrator writes or reviews the "How it works", rule and integration pages for these after reading the code.
 
 ## Documentation, when it is on: read, write, check
 
