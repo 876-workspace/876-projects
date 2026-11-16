@@ -2,7 +2,7 @@
 
 |                   |                                                                                                                         |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Status            | Proposed (2026-11-16). Awaiting user approval before any worker starts. Orchestration: [runbook.md](runbook.md).        |
+| Status            | Approved (user, 2026-11-16: "yes all decisions accepted"). Orchestration: [runbook.md](runbook.md).                     |
 | Repository / tree | `/root/projects/876-projects` (Projects Community), main worktree. No worktrees.                                        |
 | Branch            | `feature/mcp-tool-surface`, cut from `main` once the current `feature/stripe-style-documentation` tree is clean.        |
 | Compatibility     | None. Everything is v0 and in development: clean cut, no legacy mode, no aliases, no deprecation window, no "v2" names. |

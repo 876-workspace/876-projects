@@ -1,15 +1,15 @@
 ---
 id: D06
-status: proposed
+status: accepted
 date: 2026-11-16
-decided-by: orchestrator (awaiting user)
+decided-by: user
 ---
 
 # D06: Operator operations move to the CLI
 
 ## Status
 
-Proposed (2026-11-16). Becomes accepted when the user approves the plan.
+Accepted (user, 2026-11-16: "yes all decisions accepted").
 
 ## Context
 

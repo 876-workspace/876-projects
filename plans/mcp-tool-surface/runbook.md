@@ -13,8 +13,8 @@ For the orchestrator, whether that's this session or a follow-up. Planning was d
 
 ## 2. Before anything
 
-1. **Approval.** The user approves the plan and D01–D08. Record their exact words with `authorization_record` (implement, fix, verify, document; prohibitions: no deploy, no migrations, no guidance publish without asking, no PR until every phase is done).
-2. **Clean tree.** `/root/projects/876-projects` is on `feature/stripe-style-documentation` with uncommitted work (`docs/architecture/editions-feature-map.md`, `plans/releases-and-shared-rules/reports/16-cloud-report.md`). It isn't ours. Ask the user whether to commit it on that branch or leave it. Never stash or discard it.
+1. **Approval.** Given 2026-11-16: "yes all decisions accepted" (plan and D01–D08). Record these exact words with `authorization_record` (implement, fix, verify, document; prohibitions: no deploy, no migrations, no guidance publish without asking, no PR until every phase is done).
+2. **Clean tree.** Done: the leftover release files went to `main` in PR #137 (2026-11-16).
 3. **Branch.** `git fetch origin main && git switch -c feature/mcp-tool-surface origin/main`. The untracked `plans/mcp-tool-surface/` folder comes along. Commit it first: `docs(plans): plan the MCP tool surface run (phase 00)`.
 4. **Fresh agent tools.** `eight76` currently warns its build is stale. Run `pnpm agent-tools:build` once on the new branch, before the first launch. It's the last build until Phase 6 (§9).
 5. **Fleet check.** `eight76 fleet`: note what else is running, and keep the total at ≤ 3 workers on this host.
