@@ -1,0 +1,387 @@
+[
+  {
+    "name": "projects_context",
+    "description": "Start here. One call returns what applies to you now: your session and role, your assignment (Brief, Issues, scope, verification, report contract), the project and run, the guidance that applies, and the docs pages for paths you pass. Passing a Brief joins it as an attempt.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "string",
+          "description": "Brief ID from your prompt or PROJECTS_BRIEF_ID."
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "description": "Files or folders you will change; returns their docs pages, owners and Decisions."
+        },
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "assignment",
+              "project",
+              "run",
+              "guidance",
+              "docs",
+              "handoff"
+            ]
+          },
+          "description": "Sections to return. Default: every section that applies."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "detail"
+          ],
+          "description": "Default summary."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "projects_read",
+    "description": "Read 876 records of any kind. Pass refs to get several at once, or a filter to list or search. projects_describe lists resources, actions and filters.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "type": "string",
+          "description": "Record kind, e.g. issue, goal, plan, decision, run, brief, execution_report, guidance, release."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "get",
+            "list",
+            "search",
+            "history"
+          ],
+          "description": "Default get."
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 25,
+          "description": "Keys, IDs or slugs, e.g. PROJ-12, iss_..., projects/process."
+        },
+        "filter": {
+          "type": "object",
+          "description": "List or search filters; see projects_describe."
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Return only these fields."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "summary",
+            "detail"
+          ],
+          "description": "Default summary."
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Default 10."
+        }
+      },
+      "required": [
+        "resource"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "projects_write",
+    "description": "Create, update, link or delete 876 records. Send up to 25 items of one resource and action; each is checked and reported on its own. Get the input shape from projects_describe. Deletes and other irreversible actions need confirm: true.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "type": "string",
+          "description": "Record kind, e.g. issue, issue_comment, decision, run_step, brief, verification."
+        },
+        "action": {
+          "type": "string",
+          "description": "e.g. create, update, link, unlink, delete; see projects_describe."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 25,
+          "items": {
+            "type": "object",
+            "properties": {
+              "ref": {
+                "type": "string",
+                "description": "Target key or ID; omit for create."
+              },
+              "input": {
+                "type": "object",
+                "description": "Fields for this action."
+              },
+              "expectedRevision": {
+                "type": "integer",
+                "description": "Fail if the record changed since this revision."
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "description": "Repeat with the same key to retry without writing twice."
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "Validate and show the result without writing."
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Required for irreversible actions."
+        }
+      },
+      "required": [
+        "resource",
+        "action",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "projects_describe",
+    "description": "List the resources, actions and workflows you may use, or pass a resource and action to get its input schema and an example. Describing grants no permission.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "type": "string",
+          "description": "Omit to list every resource; use workflow for workflows."
+        },
+        "action": {
+          "type": "string",
+          "description": "With resource: returns that action's input schema."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "projects_workflow",
+    "description": "Run a named multi-step operation, e.g. delegate.start, docs.check, docs.write, execution.report, plan.import. projects_describe(resource: \"workflow\") lists them. dryRun previews what would change.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Workflow name."
+        },
+        "input": {
+          "type": "object",
+          "description": "Workflow input; see projects_describe."
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "Preview without changing anything."
+        },
+        "idempotencyKey": {
+          "type": "string"
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "Required for irreversible workflows."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "projects_session",
+    "description": "Start, update or end your work session. Launchers and hooks usually start and end it for you. Update at meaningful progress, not as a heartbeat; end with outcome, summary and changed paths.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "start",
+            "update",
+            "end"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "description": "Short description of the work, without issue keys."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "agent",
+            "orchestrator"
+          ],
+          "description": "On start."
+        },
+        "issue": {
+          "type": "string",
+          "description": "On start: the Issue you work on."
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "planning",
+            "implementing",
+            "verifying",
+            "reviewing",
+            "blocked",
+            "waiting"
+          ]
+        },
+        "tasks": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Your whole plan with current statuses; keep one in_progress.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in_progress",
+                  "done",
+                  "skipped"
+                ]
+              },
+              "issueId": {
+                "type": "string"
+              },
+              "workerExecutionIds": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Child executions doing this task."
+              }
+            },
+            "required": [
+              "title",
+              "status"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "note": {
+          "type": "string",
+          "description": "Work state only; never quota or provider notices."
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "completed",
+            "failed",
+            "cancelled",
+            "handed_off"
+          ],
+          "description": "On end."
+        },
+        "summary": {
+          "type": "string",
+          "description": "On end."
+        },
+        "changedPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "On end."
+        },
+        "acknowledgements": {
+          "type": "array",
+          "description": "On end: why each unfinished child is acceptable.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "childId": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "childId",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false
+    }
+  }
+]
