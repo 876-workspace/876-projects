@@ -131,7 +131,7 @@ Example:
 
 ### 5.1 First line of every result (display rule)
 
-Harnesses show the six tools by title ("876 Write"), so the operation must be visible in the result itself. Every gateway tool result, success or error, starts with one line naming what ran:
+Harnesses show the six tools by title ("Change records"), so the operation must be visible in the result itself. Every gateway tool result, success or error, starts with one line naming what ran:
 
 | Tool                | First line                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------ |
