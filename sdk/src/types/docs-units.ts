@@ -25,6 +25,30 @@ export const docsUnitSourceSchema = z.strictObject({
   symbol: z.string().max(300).optional(),
   hash: z.string().max(200).optional(),
 })
+/**
+ * Page metadata stored with the page's fields (D06, D07, D15): the short menu
+ * label, the countries a page applies in, and an endpoint's audience. They
+ * are optional on every write and validated here.
+ */
+export const docsUnitMetaFieldSchemas = {
+  sidebarLabel: z
+    .string()
+    .trim()
+    .min(1)
+    .max(35, 'sidebarLabel is at most 35 characters.'),
+  regions: z
+    .array(
+      z
+        .string()
+        .regex(
+          /^(?:[A-Z]{2}|all)$/,
+          'regions holds ISO country codes such as JM, or "all".'
+        )
+    )
+    .min(1)
+    .max(60),
+  audience: z.enum(['public', 'internal']),
+} as const
 export const docsUnitInputSchema = z
   .strictObject({
     unitKey: z.string().min(1).max(1200),
@@ -48,6 +72,26 @@ export const docsUnitInputSchema = z
     (u) => u.unitKey.startsWith(`${u.kind}:`) && /^.+:.+\/.+$/.test(u.unitKey),
     'Unit key must be kind:container/name'
   )
+  .superRefine((unit, ctx) => {
+    for (const [name, schema] of Object.entries(docsUnitMetaFieldSchemas)) {
+      if (!(name in unit.fields)) continue
+      if (name === 'audience' && unit.kind !== 'endpoint') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['fields', name],
+          message: 'audience is set only on endpoint pages.',
+        })
+        continue
+      }
+      const parsed = schema.safeParse(unit.fields[name])
+      for (const issue of parsed.error?.issues ?? [])
+        ctx.addIssue({
+          code: 'custom',
+          path: ['fields', name, ...issue.path],
+          message: issue.message,
+        })
+    }
+  })
 export const docsCheckUnitsInputSchema = z.strictObject({
   paths: z
     .array(

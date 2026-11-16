@@ -7,6 +7,8 @@ import {
   DOCS_INTERFACE_KINDS,
   SOFTWARE_CONTAINER_SHAPE,
   compactDocsTemplate,
+  compactDocsTemplateFields,
+  DOCS_FIELD_TIERS,
   defineDocsTemplate,
   docsUnitKey,
   DOCS_SETS,
@@ -20,7 +22,15 @@ import {
 } from './docs-templates.js'
 import { DOC_GENERATOR_NAMES } from './doc-generator-contracts.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
-import { docsWriteUnitsInputSchema } from './types/docs-units.js'
+import {
+  docsUnitInputSchema,
+  docsWriteUnitsInputSchema,
+} from './types/docs-units.js'
+import {
+  DOCS_PAGE_EXAMPLES,
+  DOCS_PAGE_SHAPES,
+  DOCS_WRITE_CHECKLIST,
+} from './docs-page-shapes.js'
 
 describe('documentation unit templates', () => {
   it('assigns explicit and default field depths', () => {
@@ -36,11 +46,13 @@ describe('documentation unit templates', () => {
       ['basic', 'ordinary', 'example']
     )
     expect(
-      template.fields.map(({ name, level, description }) => ({
-        name,
-        level,
-        description,
-      }))
+      template.fields
+        .filter((field) => !field.optional)
+        .map(({ name, level, description }) => ({
+          name,
+          level,
+          description,
+        }))
     ).toEqual([
       { name: 'basic', level: 'basic', description: 'A basic field' },
       { name: 'ordinary', level: 'standard', description: 'An ordinary field' },
@@ -69,11 +81,13 @@ describe('documentation unit templates', () => {
   })
   it('maps fields without a same-named section to their listed section', () => {
     const endpoint = DOCS_TEMPLATES.endpoint.fields
+    // D10: auth renders as one sentence under the lede, so it and the
+    // permission keys sit with the request, not under their own heading.
     expect(endpoint.find((f) => f.name === 'permissions')?.section).toBe(
-      'Authentication'
+      'Request'
     )
     expect(endpoint.find((f) => f.name === 'responses')?.section).toBe(
-      'Responses'
+      'Returns'
     )
   })
   it('describes endpoint permissions and record reach separately', () => {
@@ -108,9 +122,11 @@ describe('documentation unit templates', () => {
     'defines the %s reference contract without creating an entity',
     (kind, names) => {
       expect(DOCS_TEMPLATES[kind].mode).toBe('reference')
-      expect(DOCS_TEMPLATES[kind].fields.map((field) => field.name)).toEqual(
-        names
-      )
+      expect(
+        DOCS_TEMPLATES[kind].fields
+          .filter((field) => !field.optional)
+          .map((field) => field.name)
+      ).toEqual(names)
       expect(DOCS_UNIT_ENTITY_SHAPE[kind]).toEqual({ attachesTo: 'owner' })
       expect(docsUnitKey(kind, 'apps/api', 'billing.sales')).toBe(
         `${kind}:apps/api/billing.sales`
@@ -166,21 +182,23 @@ describe('documentation unit templates', () => {
       const described = t.fields.some(
         (f) => !f.description.endsWith('state unknowns explicitly.')
       )
-      expect(compactDocsTemplate(kind).length).toBeLessThanOrEqual(
+      // Phase 0: the budget holds the field list only; the verbatim shape,
+      // example and checklist are added outside it.
+      expect(compactDocsTemplateFields(kind).length).toBeLessThanOrEqual(
         described ? 2400 : 700
       )
     }
   )
   it('defines the sixteen-field feature template and filters compact templates by depth', () => {
     const feature = DOCS_TEMPLATES.feature
-    expect(feature.fields).toHaveLength(16)
+    expect(feature.fields.filter((f) => !f.optional)).toHaveLength(16)
     expect(
       feature.fields.filter((f) => f.level === 'basic').map((f) => f.name)
     ).toEqual(['purpose', 'actors', 'entryPoints', 'behaviour'])
     expect(feature.fields.find((f) => f.name === 'checkItWorks')?.level).toBe(
       'extensive'
     )
-    const compactBasic = compactDocsTemplate('feature', 'basic')
+    const compactBasic = compactDocsTemplateFields('feature', 'basic')
     const listedFields = compactBasic
       .split('\n')
       .filter((line) => line.startsWith('- '))
@@ -239,6 +257,255 @@ describe('documentation unit templates', () => {
         batchId: 'b',
         units: [{ ...unit, unitKey: 'endpoint:./test' }],
       }).success
+    ).toBe(false)
+  })
+})
+
+describe('field tiers and labels (D05)', () => {
+  it.each(DOCS_UNIT_KINDS)('%s: every field has a tier and a label', (kind) => {
+    for (const field of DOCS_TEMPLATES[kind].fields) {
+      expect(DOCS_FIELD_TIERS).toContain(field.tier)
+      expect(field.label?.trim()).toBeTruthy()
+    }
+  })
+  it('keeps code facts out of the reader tier and quality facts for maintainers', () => {
+    const tierOf = (kind: keyof typeof DOCS_TEMPLATES, name: string) =>
+      DOCS_TEMPLATES[kind].fields.find((f) => f.name === name)?.tier
+    expect(tierOf('business-rule', 'enforcedAt')).toBe('detail')
+    expect(tierOf('business-rule', 'formula')).toBe('detail')
+    expect(tierOf('error', 'thrownBy')).toBe('detail')
+    expect(tierOf('endpoint', 'permissions')).toBe('detail')
+    expect(tierOf('architecture', 'dataFlow')).toBe('detail')
+    expect(tierOf('business-rule', 'openQuestions')).toBe('maintainer')
+    expect(tierOf('business-rule', 'status')).toBe('maintainer')
+    expect(tierOf('permissions', 'notEnforced')).toBe('maintainer')
+    expect(tierOf('business-rule', 'rule')).toBe('reader')
+    expect(
+      DOCS_TEMPLATES['business-rule'].fields.find(
+        (f) => f.name === 'enforcedAt'
+      )?.label
+    ).toBe("Where it's checked")
+  })
+})
+
+describe('page shapes (D10)', () => {
+  it('follows the D10 reader sections for the amended kinds', () => {
+    expect(DOCS_TEMPLATES['business-rule'].sections).toEqual([
+      'In plain words',
+      'Rule',
+      'When it applies',
+      'Worked example',
+      'Cases and outcomes',
+      'What the user sees',
+      'What can go wrong',
+      "How it's built",
+      'Open questions',
+    ])
+    expect(DOCS_TEMPLATES.integration.sections.slice(0, 2)).toEqual([
+      'What connecting does',
+      'Limits',
+    ])
+    expect(DOCS_TEMPLATES['how-to'].sections).toContain(
+      'When something goes wrong'
+    )
+    expect(DOCS_TEMPLATES.permissions.sections[0]).toBe('What each role can do')
+  })
+  it('adds the new fields with levels, keeping every existing key', () => {
+    const names = (kind: keyof typeof DOCS_TEMPLATES) =>
+      DOCS_TEMPLATES[kind].fields.map((f) => f.name)
+    expect(names('business-rule')).toEqual(
+      expect.arrayContaining([
+        'purpose',
+        'rule',
+        'status',
+        'inputs',
+        'outcome',
+        'formula',
+        'triggers',
+        'enforcedAt',
+        'edgeCases',
+        'openQuestions',
+        'workedExample',
+        'cases',
+        'userExperience',
+        'regions',
+      ])
+    )
+    expect(names('integration')).toEqual(
+      expect.arrayContaining([
+        'limits',
+        'failures',
+        'dataHandling',
+        'disconnect',
+      ])
+    )
+    expect(names('how-to')).toEqual(
+      expect.arrayContaining(['failures', 'testIt'])
+    )
+    expect(names('workflow')).toEqual(
+      expect.arrayContaining(['notAllowed', 'badges', 'regions'])
+    )
+    expect(names('endpoint')).toEqual(
+      expect.arrayContaining(['audience', 'sideEffects', 'sidebarLabel'])
+    )
+    expect(names('permissions')).toEqual(
+      expect.arrayContaining(['grid', 'invariants', 'dataHandling'])
+    )
+    expect(
+      DOCS_TEMPLATES['how-to'].fields.find((f) => f.name === 'failures')?.level
+    ).toBe('standard')
+  })
+  it('keeps an old business-rule page with only the old fields complete and placed', () => {
+    const old = {
+      purpose: 'Decides when an overdue invoice gets a reminder.',
+      rule: 'An unpaid invoice three days past due gets a reminder.',
+      status: 'observed',
+      inputs: [{ name: 'dueDate', type: 'date', source: 'invoice' }],
+      outcome: 'A reminder email.',
+      formula: 'none',
+      triggers: ['Daily at 08:00'],
+      enforcedAt: ['apps/api/src/reminders.ts#evaluate'],
+      openQuestions: ['Should weekends count?'],
+    }
+    expect(missingDocsFields('business-rule', old, 'standard')).toEqual([])
+    const sections = new Set(DOCS_TEMPLATES['business-rule'].sections)
+    for (const field of DOCS_TEMPLATES['business-rule'].fields)
+      expect(sections.has(field.section)).toBe(true)
+  })
+  it('never counts the optional page metadata as missing', () => {
+    expect(
+      missingDocsFields('endpoint', {}, 'extensive').some((name) =>
+        ['sidebarLabel', 'audience'].includes(name)
+      )
+    ).toBe(false)
+    expect(missingDocsFields('business-rule', {}, 'extensive')).not.toContain(
+      'regions'
+    )
+  })
+  it('defines the message kind in Knowledge base under Emails and messages', () => {
+    const message = DOCS_TEMPLATES.message
+    expect(message.fields.map((f) => f.name)).toEqual(
+      expect.arrayContaining([
+        'channel',
+        'trigger',
+        'recipients',
+        'contents',
+        'variables',
+        'attachments',
+        'toggle',
+        'deliveryStatuses',
+        'failures',
+        'duplicates',
+        'example',
+        'regions',
+      ])
+    )
+    expect(docsSetForPage({ unitKind: 'message', generator: null })).toBe(
+      'knowledge-base'
+    )
+    expect(
+      DOCS_SETS.find((set) => set.key === 'knowledge-base')?.kindGroups
+    ).toEqual({ message: 'Emails and messages' })
+    expect(DOCS_UNIT_ENTITY_SHAPE.message).toEqual({ attachesTo: 'owner' })
+  })
+  it('validates a message page', () => {
+    expect(
+      docsUnitInputSchema.safeParse({
+        unitKey: 'message:apps/invoice/invoice-reminder-email',
+        kind: 'message',
+        title: 'Invoice reminder email',
+        summary: 'Reminds a customer that an invoice is overdue.',
+        fields: {
+          channel: 'Email, sent through 876 Communications.',
+          trigger: 'An open invoice is unpaid three days after its due date.',
+          recipients: 'The billing contact on the customer record.',
+          regions: ['JM'],
+        },
+        sections: [{ heading: 'When it is sent', markdown: 'Daily.' }],
+        sources: [{ path: 'apps/invoice/src/reminders.ts' }],
+        confidence: 'observed',
+      }).success
+    ).toBe(true)
+  })
+  it('returns the verbatim shape, example and checklist before the field list', () => {
+    const text = compactDocsTemplate('business-rule', 'standard')
+    expect(text).toContain(DOCS_PAGE_SHAPES['business-rule']!)
+    expect(text).toContain(DOCS_PAGE_EXAMPLES['business-rule']!)
+    expect(text).toContain(DOCS_WRITE_CHECKLIST)
+    expect(text).toContain('Shape of a business-rule page:')
+    expect(text).toContain('Good business-rule page:')
+    expect(text).toContain('Bad business-rule page (do not write like this):')
+    expect(text).toContain('Before you call docs_write, check each page:')
+    expect(
+      text.endsWith(compactDocsTemplateFields('business-rule', 'standard'))
+    ).toBe(true)
+    expect(text.indexOf('Shape of')).toBeLessThan(
+      text.indexOf('Good business-rule')
+    )
+    expect(text.indexOf('Good business-rule')).toBeLessThan(
+      text.indexOf('Before you call docs_write')
+    )
+  })
+  it('returns the checklist but no example for kinds without one', () => {
+    const text = compactDocsTemplate('integration')
+    expect(text).toContain(DOCS_PAGE_SHAPES.integration!)
+    expect(text).toContain(DOCS_WRITE_CHECKLIST)
+    expect(text).not.toContain('Good ')
+    expect(compactDocsTemplate('feature')).toContain(DOCS_WRITE_CHECKLIST)
+  })
+})
+
+describe('page metadata in fields (D06, D07, D15)', () => {
+  const unit = (kind: string, fields: Record<string, unknown>) => ({
+    unitKey: `${kind}:apps/api/thing`,
+    kind,
+    title: 'Retrieve fleet status',
+    summary: 'Returns the status of every agent machine.',
+    fields,
+    sections: [{ heading: 'Request', markdown: 'x' }],
+    sources: [{ path: 'apps/api/src/thing.ts' }],
+    confidence: 'observed',
+  })
+  it('accepts a sidebarLabel up to 35 characters and refuses a longer one', () => {
+    expect(
+      docsUnitInputSchema.safeParse(
+        unit('endpoint', { sidebarLabel: 'x'.repeat(35) })
+      ).success
+    ).toBe(true)
+    const result = docsUnitInputSchema.safeParse(
+      unit('endpoint', { sidebarLabel: 'x'.repeat(36) })
+    )
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.path).toEqual(['fields', 'sidebarLabel'])
+  })
+  it('accepts ISO country codes or all for regions', () => {
+    expect(
+      docsUnitInputSchema.safeParse(
+        unit('business-rule', { regions: ['JM', 'TT'] })
+      ).success
+    ).toBe(true)
+    expect(
+      docsUnitInputSchema.safeParse(unit('business-rule', { regions: ['all'] }))
+        .success
+    ).toBe(true)
+    expect(
+      docsUnitInputSchema.safeParse(
+        unit('business-rule', { regions: ['Jamaica'] })
+      ).success
+    ).toBe(false)
+  })
+  it('accepts audience only on endpoint pages', () => {
+    expect(
+      docsUnitInputSchema.safeParse(unit('endpoint', { audience: 'internal' }))
+        .success
+    ).toBe(true)
+    expect(
+      docsUnitInputSchema.safeParse(unit('endpoint', { audience: 'everyone' }))
+        .success
+    ).toBe(false)
+    expect(
+      docsUnitInputSchema.safeParse(unit('workflow', { audience: 'public' }))
+        .success
     ).toBe(false)
   })
 })
@@ -391,4 +658,3 @@ describe('missingDocsFields', () => {
     )
   })
 })
-

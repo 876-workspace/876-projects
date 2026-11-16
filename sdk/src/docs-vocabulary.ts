@@ -136,4 +136,5 @@ export const DOCS_KIND_LABELS: Record<DocsUnitKind, string> = {
   permissions: 'Permissions',
   runbook: 'Runbook',
   quickstart: 'Quickstart',
+  message: 'Email or message',
 }
