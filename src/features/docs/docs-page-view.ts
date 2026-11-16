@@ -334,8 +334,10 @@ export function docsPageTocEntries(
 
 /**
  * A page is hidden from readers when it is a stub, has no published revision,
- * is archived, or the reader view of it is empty. A page without a unit keeps
- * its summary as content.
+ * is archived, or the reader view of it is empty. The summary and an
+ * endpoint's lede (its operations, which carry the menu's `op-…` anchors, and
+ * its auth and data scope sentences) are content: a page whose content is its
+ * operations is shown.
  */
 export function isDocsPageHidden(
   detail: DocsPageDetail,
@@ -345,13 +347,16 @@ export function isDocsPageHidden(
     return true
   if (!detail.page.publishedRevisionId) return true
   const view = buildDocsPageView(detail, unit)
-  if (
+  const { lede } = view
+  return !(
     view.blocks.length > 0 ||
     view.extras.length > 0 ||
-    view.examples.length > 0
+    view.examples.length > 0 ||
+    !!lede?.operations.length ||
+    !!lede?.auth ||
+    !!lede?.dataScope ||
+    !!detail.page.summary?.trim()
   )
-    return false
-  return unit ? true : !detail.page.summary
 }
 
 // ---------------------------------------------------------------------------

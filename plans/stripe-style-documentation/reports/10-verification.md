@@ -206,3 +206,38 @@ Defects 1 and 2 from the unit half still stand. The browser run adds:
 - **Processes:** the dev API, Next and every headless Chromium I started are stopped, and nothing listens on `:3008` or `:45491`.
 - **Files deleted:** `.next`, `~/.cache/ms-playwright`, and the scratch database `docs_e2e_test`.
 - **Kept outside the repository:** temporary scripts and logs under `/tmp/docs-e2e`, which I am deleting now.
+
+## Fixes for defects 3-5
+
+Uncommitted. No stored prose, guidance or live data was touched (D02).
+
+### What changed
+
+3. **Maintainer status dot.** `src/app/(app)/projects/[projectId]/docs/[...key]/page.tsx` passes `canMaintain={canMaintain}` to `<DocsDetail>`. Maintainers now see the dot beside the title (D04). Readers still see no dot.
+4. **F2 page hidden.** `isDocsPageHidden` in `src/features/docs/docs-page-view.ts` now treats an endpoint's lede (its operations, `auth` and `dataScope`) and a non-empty page summary as content. A page whose content is its operations is shown. The `op-…` anchors were already rendered as ids on the lede's operation list (`DocsEndpointCall`, one entry per operation). They were missing only because the page was hidden, so the menu anchors now resolve. The anchors are on list entries, not `h2`/`h3` headings. Turning them into headings would mean changing `src/features/docs/components/docs-reference.tsx`, which this fix does not own.
+5. **F1 reader tier.** `buildDocsTieredView` in `src/features/docs/docs-tiers.ts` now moves code-level text out of the reading flow into the closed How it's built block (D05). Code-level text means Zod calls, raw `module:`/`permission:`/`feature:` keys, and source file paths; fenced code examples are not counted. What moves:
+   - reader prose (F1's Request prose) moves whole, into `request-built`;
+   - sections the template does not name move whole, into `<key>-built`;
+   - the endpoint's `auth` or `dataScope` sentence moves into the Request block of How it's built.
+
+   Text is moved whole and never edited (D02). Structured fields keep their template tier: `permissions` was already `detail`. F1's `dataScope` ("… (auth.orgId) …") holds none of those patterns, so it stays in the reader.
+
+Two existing tests in `docs-reference-article.test.tsx` asserted the old behaviour, with Zod prose in `section#request` and the source-path `auth` in the header. I updated them to expect the same stored text in How it's built. The route test fixture gained the contract's `approval` field, because the dot reads it.
+
+### Checks
+
+| Command | Result | Observed |
+| ------- | ------ | -------- |
+| `pnpm exec vitest run --maxWorkers=2 src/features/docs "src/app/(app)/projects/[projectId]/docs"` | 35 files, 221 tests passed | observed |
+| The same route test with the `canMaintain` line temporarily removed from `page.tsx` (then restored) | "shows the status dot beside the title to maintainers only (D04)" failed, so the test catches defect 3 | observed |
+| `pnpm exec eslint` on the 7 changed files | exit 0, no findings | observed |
+| `pnpm exec prettier --check` on the 7 changed files | all formatted (after `--write`) | observed |
+| New tests: `src/features/docs/docs-page-view.test.tsx` (F2 shown; summary and auth count; empty and stub still hidden; the three `op-…` ids exist outside How it's built) and `src/features/docs/docs-tiers.test.tsx` (code-level detection; F1 view; unnamed section moved; rendered reader article has no `z.strictObject`, raw keys, source path or `localhost`, and How it's built is closed and holds them) | pass | observed |
+| Browser rerun of F1, F2 and Maintainer | — | not run (no browser or dev server on this host for this fix) |
+| Typecheck | — | not run (host memory; MCP-only tsc fits) |
+
+### Left
+
+- **needs `tests/ui/docs/stripe-docs.spec.ts`:** the F1 spec checks `page.locator('article')`, and that locator contains the closed How it's built `<details>`. Playwright's `toContainText` reads `textContent`, which includes closed content. Under D05 the permission keys live in How it's built, inside the article, so the spec will still report `module:delivery`. Scope the check to the article without `[data-testid="docs-how-its-built"]`.
+- The F2 anchors are operation list entries in the lede, not headings (see 4).
+- Defects 1 and 2 are unchanged.

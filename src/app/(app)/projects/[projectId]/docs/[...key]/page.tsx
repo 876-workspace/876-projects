@@ -156,6 +156,7 @@ export default async function DocsPageDetailPage({
             <DocsDetail
               detail={detail}
               unit={unit}
+              canMaintain={canMaintain}
               linkedFields={
                 featureReferences
                   ? Object.fromEntries(

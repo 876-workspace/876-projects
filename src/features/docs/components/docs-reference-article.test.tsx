@@ -154,20 +154,23 @@ describe('endpoint article (D10)', () => {
     for (const node of flow) expect(node.textContent).not.toContain('z.')
   })
 
-  it('renders the fleet page’s stored prose unchanged when it has no structured params', () => {
+  it('keeps the fleet page’s stored Zod prose unchanged, closed in How it’s built, when it has no structured params (D02, D05)', () => {
     const { container } = render(
       <DocsDetail detail={fleet()} unit={FLEET_UNIT} />
     )
     const article = container.querySelector('article')!
     expect(within(article).queryByTestId('docs-parameters')).toBeNull()
-    const request = article.querySelector<HTMLElement>('section#request')!
+    expect(article.querySelector('section#request')).toBeNull()
+    const built = within(article).getByTestId('docs-how-its-built')
+    expect(built).not.toHaveAttribute('open')
+    const request = built.querySelector<HTMLElement>('section#request-built')!
     expect(
       within(request).getByRole('heading', { name: 'Request' })
     ).toBeInTheDocument()
     expect(request).toHaveTextContent('z.strictObject({ machine:')
   })
 
-  it('puts method and path in a small line under the title, then the summary and the auth sentence', () => {
+  it('puts method and path in a small line under the title, then the summary and the data scope; an auth sentence naming a source file moves to How it’s built', () => {
     const { container } = render(
       <DocsDetail detail={fleet()} unit={FLEET_UNIT} />
     )
@@ -176,8 +179,11 @@ describe('endpoint article (D10)', () => {
     expect(call).toHaveTextContent('GET/api/delivery/fleet')
     expect(call.tagName).not.toMatch(/^H/)
     const auth = within(header).getByTestId('docs-endpoint-auth')
-    expect(auth).toHaveTextContent(FLEET_FIELDS.auth)
+    expect(auth).not.toHaveTextContent(FLEET_FIELDS.auth)
     expect(auth).toHaveTextContent(FLEET_FIELDS.dataScope)
+    expect(
+      within(container).getByTestId('docs-how-its-built')
+    ).toHaveTextContent(FLEET_FIELDS.auth)
     // Not repeated as fields further down.
     const body = container.querySelector('article > div')!
     expect(body).not.toHaveTextContent('Who can call it')

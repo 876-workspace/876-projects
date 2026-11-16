@@ -105,6 +105,12 @@ function detail(page: Record<string, unknown> = {}) {
   return {
     object: 'projects.docs-page-detail',
     placement: placementFixture(),
+    approval: {
+      awaiting: false,
+      since: null,
+      approvedBy: null,
+      approvedAt: null,
+    },
     publication: {
       boundary: 'run-completion',
       revision: null,
@@ -268,7 +274,8 @@ describe('Docs page route', () => {
     })
     await renderPage()
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Billing guide' })
+      // A maintainer sees the status dot inside the title (D04).
+      screen.getByRole('heading', { level: 1, name: /^Billing guide/ })
     ).toBeInTheDocument()
     expect(
       screen.getByText(
@@ -333,6 +340,20 @@ describe('Docs page route', () => {
     mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
     await renderPage()
     expect(screen.queryByRole('link', { name: 'Maintain' })).toBeNull()
+  })
+
+  it('shows the status dot beside the title to maintainers only (D04)', async () => {
+    mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
+    await renderPage()
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(
+      within(title).getByTestId('docs-status-dot').getAttribute('href')
+    ).toMatch(/^\/projects\/prj_1\/docs\/maintain/)
+    cleanup()
+
+    mocks.canAccess.mockReturnValue(false)
+    await renderPage()
+    expect(screen.queryByTestId('docs-status-dot')).toBeNull()
   })
 
   it('uses three panes for a reference set', async () => {

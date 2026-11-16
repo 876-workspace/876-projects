@@ -19,6 +19,25 @@ export type DocsTieredView = ReturnType<typeof buildDocsPageView> & {
   built: DocsViewBlock[]
 }
 
+/**
+ * Prose that is code rather than reading: Zod schemas, raw access keys
+ * (`module:`, `permission:`, `feature:`) and source file paths. Fenced code
+ * blocks are examples and do not count. Such stored text is never rewritten
+ * (D02); the section or sentence that holds it moves, whole, into How it's
+ * built (D05). Structured fields keep their template tier.
+ */
+const CODE_LEVEL_TEXT = [
+  /\bz\.[a-zA-Z]+\(/,
+  /\b(?:module|permission|feature):[a-z]/i,
+  /(?:^|[\s`(])[\w@.-]*\/[\w./@-]*\.(?:ts|tsx|js|jsx|mjs|cjs|prisma)\b/,
+]
+
+/** Whether stored prose reads as code and belongs in How it's built. */
+export function isCodeLevelText(text: string | null | undefined): boolean {
+  const prose = (text ?? '').replace(/```[\s\S]*?```/g, '')
+  return CODE_LEVEL_TEXT.some((pattern) => pattern.test(prose))
+}
+
 function normalize(text: string): string {
   return text
     .toLowerCase()
@@ -77,17 +96,54 @@ export function buildDocsTieredView(
         built.push({ ...block, fields: detailFields })
       continue
     }
-    if (Object.keys(reader).length > 0 || block.prose)
-      blocks.push({ ...block, fields: reader })
-    if (Object.keys(detailFields).length > 0)
+    // Reader prose that is code moves, whole, to How it's built.
+    const builtProse =
+      block.prose && isCodeLevelText(block.prose.bodyMarkdown)
+        ? block.prose
+        : null
+    const readerProse = builtProse ? null : block.prose
+    if (Object.keys(reader).length > 0 || readerProse)
+      blocks.push({ ...block, fields: reader, prose: readerProse })
+    if (Object.keys(detailFields).length > 0 || builtProse)
       built.push({
         id: `${block.id}-built`,
         title: block.title,
         fields: detailFields,
+        prose: builtProse,
+      })
+  }
+  const extras = view.extras.filter((section) => {
+    if (!isCodeLevelText(section.bodyMarkdown)) return true
+    built.push({
+      id: `${section.key}-built`,
+      title: section.title,
+      fields: {},
+      prose: section,
+    })
+    return false
+  })
+  // The endpoint's lede sentences, when they are code, move the same way.
+  let lede = view.lede
+  if (lede && (isCodeLevelText(lede.auth) || isCodeLevelText(lede.dataScope))) {
+    const moved: Record<string, unknown> = {}
+    if (isCodeLevelText(lede.auth)) moved.auth = lede.auth
+    if (isCodeLevelText(lede.dataScope)) moved.dataScope = lede.dataScope
+    lede = {
+      ...lede,
+      auth: 'auth' in moved ? null : lede.auth,
+      dataScope: 'dataScope' in moved ? null : lede.dataScope,
+    }
+    const request = built.find((block) => block.id === 'request-built')
+    if (request) request.fields = { ...moved, ...request.fields }
+    else
+      built.unshift({
+        id: 'request-built',
+        title: 'Request',
+        fields: moved,
         prose: null,
       })
   }
-  return { ...view, blocks, built }
+  return { ...view, lede, blocks, extras, built }
 }
 
 /** "On this page": reader blocks and extra sections, in article order. */
