@@ -200,6 +200,62 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
       'The MCP tools doc set generated from the server registry (collector mcp-tools).',
   },
   {
+    key: 'release-units',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/releases',
+    summary:
+      'Deployable software release units tied to a Project, repository, tag prefix and software entity.',
+  },
+  {
+    key: 'releases',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/releases',
+    summary:
+      'Versioned releases (Release) with readiness checks, bill of materials, comparison and shipped feeds.',
+  },
+  {
+    key: 'change-entries',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/releases',
+    summary:
+      'Change entries parsed from commits, PRs or changesets and linked to Releases.',
+  },
+  {
+    key: 'deployments',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/releases',
+    summary:
+      'Environment deployments, pre-deploy checks, production promotion and rollback tracking.',
+  },
+  {
+    key: 'release-notes',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/releases',
+    summary:
+      'Internal, customer and public release notes, approval, upgrade notes and opt-in public changelogs.',
+  },
+  {
+    key: 'shared-rule-applicability',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/guidance',
+    summary:
+      'Targeted shared rules filtered by repository, language, framework, hosting and delivery metadata.',
+  },
+  {
+    key: 'guidance-sync',
+    availability: 'shared',
+    gate: { kind: 'none' },
+    owner: 'apps/api/src/modules/guidance',
+    summary:
+      'Local rule sync, diff, check, lock file (876-rules.lock) and standards compliance reporting.',
+  },
+  {
     key: 'model-guidance',
     availability: 'cloud-only',
     gate: { kind: 'capability', capability: 'modelGuidance' },
@@ -259,6 +315,22 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
     gate: { kind: 'provider', provider: 'identity', value: '876' },
     owner: '876 monorepo (apps/console)',
     summary: 'Console app administration, including Server Guidance.',
+  },
+  {
+    key: 'managed-provider-tokens',
+    availability: 'cloud-only',
+    gate: { kind: 'provider', provider: 'identity', value: '876' },
+    owner: '876 monorepo',
+    summary:
+      '876-managed provider tokens for hosted deployments and integrations instead of local env credentials.',
+  },
+  {
+    key: 'console-links',
+    availability: 'cloud-only',
+    gate: { kind: 'provider', provider: 'identity', value: '876' },
+    owner: '876 monorepo (apps/console)',
+    summary:
+      'Console links from each app record to its Releases page in Projects Cloud.',
   },
   {
     key: 'labs',
