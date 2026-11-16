@@ -241,3 +241,13 @@ Two existing tests in `docs-reference-article.test.tsx` asserted the old behavio
 - **needs `tests/ui/docs/stripe-docs.spec.ts`:** the F1 spec checks `page.locator('article')`, and that locator contains the closed How it's built `<details>`. Playwright's `toContainText` reads `textContent`, which includes closed content. Under D05 the permission keys live in How it's built, inside the article, so the spec will still report `module:delivery`. Scope the check to the article without `[data-testid="docs-how-its-built"]`.
 - The F2 anchors are operation list entries in the lede, not headings (see 4).
 - Defects 1 and 2 are unchanged.
+
+## Known limits at handoff
+
+2026-11-16 · orchestrator. The owner chose to wrap up and deploy; these are not closed.
+
+- **Browser rerun not completed.** The rerun after the defect 3-5 fixes was stopped by the owner mid-suite. The specs added in `71ab3355` (Open Docs without the work description, the phone "On this page" list at 390 px, F1 reader text scoped outside How it's built) have **not run**. The 40 screenshots are from the earlier run. Status: not-run.
+- **Defect 2 is open.** The API page JSON for a reader still carries `enforcedAt` (D05 versus plan §8). Needs an owner decision.
+- **Docs Postgres suite not run.** `docs_test` is not migrated on this host.
+- **Typecheck not run on the full web app** (host memory).
+- **Live PROJ revision counts** are checked at deploy, not before. Phase 9 (PROJ adoption) is not done and needs the owner's manifest approval.
