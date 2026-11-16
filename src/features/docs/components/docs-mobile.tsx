@@ -1,6 +1,6 @@
 import type { DocsPageDetail } from '@876/projects/contracts'
 
-import { docsPageTocEntries } from '../docs-page-view.js'
+import { docsTieredTocEntries } from '../docs-tiers.js'
 import type { DocsUnitMeta } from '../docs-units.js'
 
 /**
@@ -17,7 +17,7 @@ export function DocsMobileSections({
   detail: DocsPageDetail
   unit: DocsUnitMeta | null
 }) {
-  const entries = docsPageTocEntries(detail, unit)
+  const entries = docsTieredTocEntries(detail, unit)
   if (entries.length === 0) return null
   return (
     <details className="group mb-6 xl:hidden">
