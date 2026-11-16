@@ -269,7 +269,7 @@ The code map may move a file between phases. Phase 0 corrects this table, not th
 | Generated OpenAPI operation | Label from `summary`; under its tag; request in curl; response example when present |
 | Long label | Wraps to at most two lines; no clipping; no sideways scroll at 280 px |
 | MCP tools | Only in MCP tools; human labels; tool name on the page |
-| Reader without `docs.maintain` | No trust, readiness, approval, evidence, open questions, `enforcedAt` or permission keys in HTML or JSON; How it's built and About this page collapsed |
+| Reader without `docs.maintain` | No trust, readiness, approval, evidence or open-question text in HTML or JSON; How it's built (detail tier, D05) and About this page are collapsed and shown to everyone |
 | Maintainer | Status dot with tooltip; Maintain link; same article |
 | Deprecated page | Neutral "Deprecated" notice for everyone |
 | Code example without a documented response | "No example response yet"; nothing invented |
