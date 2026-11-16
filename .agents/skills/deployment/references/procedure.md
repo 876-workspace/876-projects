@@ -45,6 +45,12 @@ deploy another service as a side effect of a Projects change.
 Deploy release units with `eight76 deploy`; it runs the Vercel deployment and
 records it (see `.agents/rules/releases.md`).
 
+The Vercel account is on the free (Hobby) plan, which refuses a deployment whose
+git commits have authors outside the account. Always deploy without git
+metadata: deploy from an export of the commit (`git archive <sha> | tar -x -C
+<dir>`, then deploy from `<dir>`), never from a checkout with `.git`. Record the
+deployed commit SHA yourself, because Vercel will not show one.
+
 For schema changes, inspect `apps/api/prisma/` and the package's
 migration commands. Verify production migration status against the intended
 database before shipping code that needs new columns. Run `pnpm db:migrate:deploy`
