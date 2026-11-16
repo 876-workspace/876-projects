@@ -1,7 +1,14 @@
 import {
   DOCS_CHANGE_NOTE_PHRASES,
+  DOCS_TEMPLATES,
+  DOCS_UNIT_KINDS,
   isDocsPlaceholder,
-  type DocsUnitWarning,
+  missingDocsFields,
+  type DocsDepth,
+  type DocsTemplate,
+  type DocsUnitCheckId,
+  type DocsUnitFinding,
+  type DocsUnitKind,
   type SoftwareProfile,
 } from '@876/projects/contracts'
 
@@ -627,106 +634,995 @@ function hasQuickstartResultText(markdown: string): boolean {
   )
 }
 
-export type UnitWarningInput = {
+type LintSection = {
+  key?: string
+  heading?: string
+  title?: string
+  markdown?: string | null
+  bodyMarkdown?: string | null
+}
+
+/** What `lintDocsUnit` reads: a `docs_write` unit, or a stored page in readiness. */
+export type DocsUnitLintInput = {
+  unitKey?: string
   kind?: string | null
+  title?: string
+  summary?: string
   fields?: Record<string, unknown>
-  sections: ReadonlyArray<{
-    key?: string
-    heading?: string
-    title?: string
-    markdown?: string | null
-    bodyMarkdown?: string | null
-  }>
+  sections: ReadonlyArray<LintSection>
+}
+
+/** Returned once a unit is refused for the second time in one Execution (D09). */
+export const DOCS_UNIT_ESCALATION_LINE =
+  'This page failed the documentation checks twice. Fix what you can, keep the page as written, and ask your orchestrator to review it in your report.'
+
+/** Kinds written for maintainers, whose titles and prose name code (D07). */
+const MAINTAINER_KINDS = new Set<string>(['module', 'symbol', 'runbook'])
+
+/** Headings every kind may add for its `detail` and `maintainer` fields (D05). */
+const DETAIL_HEADINGS = [
+  "how it's built",
+  'how it is built',
+  'maintainer details',
+]
+
+const PLACEHOLDER_TEXT =
+  /^(?:tbd|todo|n\/?a|coming soon|to be documented|\.{3,})\.?$/i
+
+const HTTP_METHOD = /\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/
+const URL_PATH = /(?:^|[\s("'])(\/[\w{}:.-]+(?:\/[\w{}:.-]*)*)/
+
+const BANNED_TITLE_WORDS =
+  /\b(?:endpoints?|routes?|routers?|controllers?|handlers?|services?|evaluators?|BFF|modules?|helpers?)\b/i
+
+/** Capitalized words a reader knows, allowed in titles (D06 bans other all-caps words). */
+const TITLE_ACRONYMS = new Set([
+  'AI',
+  'API',
+  'CLI',
+  'CSV',
+  'DNS',
+  'EU',
+  'FAQ',
+  'GCT',
+  'HTML',
+  'HTTPS',
+  'IBAN',
+  'ID',
+  'IP',
+  'JMD',
+  'JSON',
+  'MCP',
+  'MFA',
+  'OIDC',
+  'OTP',
+  'PDF',
+  'PIN',
+  'QR',
+  'SAML',
+  'SDK',
+  'SMS',
+  'SSO',
+  'TLS',
+  'TRN',
+  'UI',
+  'UK',
+  'URL',
+  'US',
+  'USD',
+  'VAT',
+])
+
+/** First words of Stripe-style operation labels ("Create an invoice"). */
+const OPERATION_VERBS = new Set(
+  (
+    'accept add apply approve archive assign attach calculate cancel capture check claim close complete confirm ' +
+    'connect count create decline delete detach disable disconnect download duplicate enable end estimate export ' +
+    'finalize generate grant import invite issue link list lock mark merge move open pause pay preview publish ' +
+    'record refresh refund register reject release remove rename reorder replay report request reset resolve ' +
+    'restore resume retrieve retry return revoke rotate run schedule search send set start stop submit subscribe ' +
+    'sync test unlink unlock unsubscribe update upload validate verify void'
+  ).split(' ')
+)
+
+/** Title rules and examples, quoted from guidance §1 "Titles and menu labels" (D06). */
+const TITLE_RULE = {
+  guide: 'Guides start with a verb, in sentence case.',
+  explains:
+    'A page that explains how something behaves is "How <things> work" or a plain noun.',
+  object: 'An API or SDK object is "The <Name> object".',
+  operation: 'An API operation is "<Verb> a/an <noun>".',
+  method: 'An SDK method is "<Verb> <what>".',
+  never:
+    'Never put these in a title: an HTTP method (GET, POST), a path (/v1/…), a file or folder name, a code identifier, a word in capitals, or the words endpoint, route, router, controller, handler, service, evaluator, BFF, module or helper.',
+  length: 'Keep titles under 65 characters.',
+} as const
+
+type TitleShape = {
+  rule: string
+  example: string
+  fits: (title: string) => boolean
+}
+
+const startsLikeGuide = (title: string) =>
+  !/^(?:A|An|The|How)\b/.test(title) && !/^[A-Za-z]{3,}ing\b/.test(title)
+
+const GUIDE: TitleShape = {
+  rule: TITLE_RULE.guide,
+  example: 'Send invoice reminders',
+  fits: startsLikeGuide,
+}
+const EXPLAINS: TitleShape = {
+  rule: TITLE_RULE.explains,
+  example: 'How invoice reminders work',
+  fits: (title) => !/^How to\b/i.test(title),
+}
+const TITLE_SHAPES: Partial<Record<DocsUnitKind, TitleShape>> = {
+  'how-to': GUIDE,
+  quickstart: { ...GUIDE, example: 'Create and send your first invoice' },
+  concept: EXPLAINS,
+  workflow: EXPLAINS,
+  'business-rule': EXPLAINS,
+  'data-model': {
+    rule: TITLE_RULE.object,
+    example: 'The Invoice object',
+    fits: (title) => /^The .+ object$/.test(title),
+  },
+  endpoint: {
+    rule: TITLE_RULE.operation,
+    example: 'Create an invoice',
+    fits: (title) => OPERATION_VERBS.has(title.split(/\s+/)[0]!.toLowerCase()),
+  },
+  'sdk-method': {
+    rule: TITLE_RULE.method,
+    example: 'Create a client',
+    fits: startsLikeGuide,
+  },
+}
+const DEFAULT_TITLE_EXAMPLE = 'How execution rules work'
+
+/** File paths, file names, symbols and schema code in reader text (DW-08). */
+const CODE_REFERENCES: RegExp[] = [
+  /(?<![\w/])(?:apps|packages|src|mcp|sdk|cli)(?:\/[\w.@-]*[\w@-])+/,
+  /\b[\w-]+(?:\.[\w-]+)*\.(?:tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|sql|prisma|ya?ml)\b/,
+  /(?<=\w)#[A-Za-z_]\w*(?:\(\))?/,
+  /\bline \d+\b/i,
+  /\bz\.[a-z]+\(/,
+  /\b[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+\([^)\n]*\)|\b[a-z][a-z0-9]*[A-Z][\w$]*\([^)\n]*\)|\b[A-Za-z_$][\w$]*\(\)/,
+  /[=!]==|=>|&&/,
+]
+const KNOWN_DOTTED_NAMES =
+  /^(?:next|node|nuxt|vue|deno|bun|three|express|chart|d3)\.js$/i
+
+/** Fields that hold code or values by design; DW-08 never reads them. */
+const CODE_VALUED_KEYS = new Set([
+  'args',
+  'code',
+  'default',
+  'enforcedAt',
+  'env',
+  'example',
+  'examples',
+  'flags',
+  'import',
+  'key',
+  'method',
+  'name',
+  'package',
+  'path',
+  'payload',
+  'requestBody',
+  'responses',
+  'route',
+  'signature',
+  'sources',
+  'thrownBy',
+  'type',
+  'usage',
+  'value',
+])
+
+const SECRET_PATTERNS: RegExp[] = [
+  /\b(?:sk|rk|pk)_live_[A-Za-z0-9]*/,
+  /\bghp_[A-Za-z0-9]{20,}/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bBearer\s+(?!<|YOUR_|EXAMPLE)[A-Za-z0-9._-]{20,}/i,
+]
+
+/** Acronym-number names that are not ticket references (DW-05). */
+const NOT_TICKETS =
+  /^(?:UTF|SHA|ISO|RFC|HTTP|TLS|AES|RSA|MD|ES|HS|RS|PS|IPV|ECMA|COVID)-/i
+
+const STRUCTURED_LIST_FIELDS = [
+  'params',
+  'parameters',
+  'object',
+  'props',
+  'fields',
+  'inputs',
+  'keys',
+  'columns',
+  'filters',
+  'args',
+  'flags',
+]
+
+function clip(text: string, max = 80): string {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat
+}
+
+function normalizeHeading(heading: string): string {
+  return heading.trim().toLowerCase().replace(/[’`]/g, "'")
+}
+
+function normalizeProse(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[`*_>#|[\]().,;:!?'"’-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Prose outside fences, without inline code spans and link targets. */
+function readerProse(markdown: string, keepInlineCode = true): string {
+  const prose = proseOutsideFences(markdown).replace(/\]\([^)\n]*\)/g, ']')
+  return keepInlineCode ? prose : prose.replace(/`[^`\n]*`/g, '')
+}
+
+function sentencesOf(text: string): string[] {
+  return text
+    .split('\n')
+    .filter((line) => !/^\s*(?:\||#)/.test(line))
+    .join(' ')
+    .split(/[.!?]+(?:\s|$)/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => /\w/.test(sentence))
+}
+
+function wordsIn(text: string): number {
+  return text.split(/\s+/).filter((word) => /\w/.test(word)).length
+}
+
+function firstMatch(patterns: RegExp[], text: string): string | null {
+  for (const pattern of patterns) {
+    const found = text.match(pattern)
+    if (!found) continue
+    if (KNOWN_DOTTED_NAMES.test(found[0])) continue
+    return found[0]
+  }
+  return null
+}
+
+/** Every string inside a field value, with the key it sits under. */
+function stringsIn(
+  value: unknown,
+  key: string,
+  out: Array<{ key: string; text: string }> = []
+): Array<{ key: string; text: string }> {
+  if (typeof value === 'string') out.push({ key, text: value })
+  else if (Array.isArray(value))
+    for (const item of value) stringsIn(item, key, out)
+  else if (value && typeof value === 'object')
+    for (const [child, item] of Object.entries(value))
+      stringsIn(item, child, out)
+  return out
+}
+
+function sectionHeading(section: LintSection): string {
+  return (section.heading ?? section.title ?? '').trim() || 'Section'
+}
+
+function sectionBody(section: LintSection): string {
+  return section.markdown ?? section.bodyMarkdown ?? ''
+}
+
+/** Headings whose fields are all `detail` or `maintainer` (D05): no reader prose checks. */
+function nonReaderHeadings(template: DocsTemplate | undefined): Set<string> {
+  const headings = new Set([...DETAIL_HEADINGS, 'open questions'])
+  if (!template) return headings
+  const hasReader = new Map<string, boolean>()
+  for (const field of template.fields) {
+    const heading = normalizeHeading(field.section)
+    hasReader.set(
+      heading,
+      (hasReader.get(heading) ?? false) || field.tier === 'reader'
+    )
+  }
+  for (const [heading, reader] of hasReader) if (!reader) headings.add(heading)
+  return headings
+}
+
+function isKnownKind(kind: string | null | undefined): kind is DocsUnitKind {
+  return !!kind && (DOCS_UNIT_KINDS as readonly string[]).includes(kind)
 }
 
 /**
- * Deterministic D34 section warnings for unit writes and readiness checks.
- * Never blocks publication; surfaces placeholders, change-note phrasing, and
- * thin quickstarts.
+ * The write-time checks (D09): DW-01..DW-14 for one unit, each finding with
+ * its section, the matched text, a message and a fix hint. Pure; it runs on
+ * every `docs_write` unit and on stored pages in readiness. Errors (DW-01,
+ * DW-02, DW-06e, DW-08 in title, summary, purpose or rule, DW-11) refuse the
+ * unit; everything else is a warning. Fenced code is never read as prose.
  */
-export function lintUnitWarnings(input: UnitWarningInput): DocsUnitWarning[] {
-  const warnings: DocsUnitWarning[] = []
-  const authored = input.sections.filter(
-    (s) =>
-      s.key !== 'fields' && (s.heading ?? s.title ?? '') !== 'Structured fields'
+export function lintDocsUnit(
+  input: DocsUnitLintInput,
+  template: DocsTemplate | undefined,
+  depth: DocsDepth
+): DocsUnitFinding[] {
+  const unitKey = input.unitKey ?? ''
+  const kind = isKnownKind(input.kind) ? input.kind : null
+  const fields = input.fields ?? {}
+  const findings: DocsUnitFinding[] = []
+  const add = (
+    ruleId: DocsUnitCheckId,
+    severity: DocsUnitFinding['severity'],
+    section: string,
+    match: string,
+    message: string,
+    fixHint: string
+  ) =>
+    findings.push({
+      unitKey,
+      ruleId,
+      section,
+      severity,
+      match: clip(match),
+      message,
+      fixHint,
+    })
+  const sections = input.sections
+    .filter((section) => section.key !== 'fields')
+    .map((section) => ({
+      heading: sectionHeading(section),
+      body: sectionBody(section),
+    }))
+  const hidden = nonReaderHeadings(template)
+  const readerSections = sections.filter(
+    (section) => !hidden.has(normalizeHeading(section.heading))
   )
+  const fieldTier = new Map(
+    (template?.fields ?? []).map((field) => [field.name, field.tier])
+  )
+  const titleExample =
+    (kind && TITLE_SHAPES[kind]?.example) ?? DEFAULT_TITLE_EXAMPLE
 
-  for (const section of authored) {
-    const title = (section.heading ?? section.title ?? '').trim() || 'Section'
-    const body = section.markdown ?? section.bodyMarkdown ?? ''
+  // DW-01: work artifacts. The same patterns and changelog exemption as the
+  // patch lint, so a unit that passes here never fails the batch later.
+  for (const { heading, body } of sections) {
+    const text = `${heading}\n${proseOutsideFences(body)}`
+    const historical =
+      /\b(?:changelog|change log|migration|release[- ]notes)\b/i.test(heading)
+    for (const pattern of HARD_PATTERNS) {
+      if (pattern.code === 'report-heading' && historical) continue
+      const found = text.match(pattern.test)
+      if (found)
+        add(
+          'DW-01',
+          'error',
+          heading,
+          found[0],
+          `Rejecting write: work-artifact structure "${clip(found[0])}" belongs in a Plan or execution Report, not Docs. Remove the checklist/heading and describe current software behavior.`,
+          `Delete "${clip(found[0])}" and describe what the software does now.`
+        )
+    }
+  }
 
-    if (isDocsPlaceholder(body)) {
-      warnings.push({ section: title, kind: 'placeholder' })
+  // DW-02: credentials, anywhere, fenced code included.
+  const secretTexts = [
+    { section: 'title', text: input.title ?? '' },
+    { section: 'summary', text: input.summary ?? '' },
+    ...Object.entries(fields).flatMap(([name, value]) =>
+      stringsIn(value, name).map(({ text }) => ({ section: name, text }))
+    ),
+    ...sections.map(({ heading, body }) => ({ section: heading, text: body })),
+  ]
+  for (const { section, text } of secretTexts) {
+    const found = firstMatch(SECRET_PATTERNS, text)
+    if (!found) continue
+    const prefix = found.slice(0, 8)
+    add(
+      'DW-02',
+      'error',
+      section,
+      `${prefix}…`,
+      `This looks like a secret ("${prefix}…"). Replace it with a placeholder such as <YOUR_API_KEY>. Never write real credentials in documentation.`,
+      `Replace "${prefix}…" with <YOUR_API_KEY>.`
+    )
+  }
+  if (Array.isArray(fields.keys))
+    for (const entry of fields.keys) {
+      if (!entry || typeof entry !== 'object') continue
+      const setting = entry as Record<string, unknown>
+      const value = [
+        setting.value,
+        setting.secret === true ? setting.default : undefined,
+      ].find(
+        (candidate) => typeof candidate === 'string' && candidate.trim() !== ''
+      ) as string | undefined
+      if (!value) continue
+      const prefix = value.slice(0, 4)
+      add(
+        'DW-02',
+        'error',
+        'keys',
+        `${prefix}…`,
+        `This looks like a secret ("${prefix}…"). Replace it with a placeholder such as <YOUR_API_KEY>. Never write real credentials in documentation.`,
+        'Keep the setting name and type, and leave its value out.'
+      )
     }
 
-    const prose = `${title}\n${proseOutsideFences(body)}`
-    for (const phrase of findDocsChangeNotePhrases(prose)) {
-      warnings.push({ section: title, kind: 'change-note', phrase })
-    }
+  // DW-03: fields required at this depth (PD-D07).
+  const missing = kind ? missingDocsFields(kind, fields, depth) : []
+  if (missing.length)
+    add(
+      'DW-03',
+      'warning',
+      'fields',
+      missing.join(', '),
+      `Missing or invalid fields for depth "${depth}": ${missing.join(', ')}. Provide concrete values from code; for a list with zero items pass [].`,
+      `Add ${missing.map((name) => `"${name}"`).join(', ')} to fields. The requirement stays open until they are filled.`
+    )
 
+  // DW-04: placeholders.
+  const placeholder = (text: string) => {
+    const trimmed = text.trim()
+    return isDocsPlaceholder(trimmed) || PLACEHOLDER_TEXT.test(trimmed)
+  }
+  const placeholderFinding = (section: string, match: string) =>
+    add(
+      'DW-04',
+      'warning',
+      section,
+      match,
+      `Placeholder text ("${clip(match) || 'empty'}") is not allowed. Write what the software does today, or omit optional empty sections so nothing empty renders.`,
+      `Replace "${clip(match) || 'the empty text'}" with what the software does, or leave it out.`
+    )
+  if (input.summary !== undefined && placeholder(input.summary))
+    placeholderFinding('summary', input.summary)
+  for (const { heading, body } of sections)
+    if (placeholder(proseOutsideFences(body)) && !/```|~~~/.test(body))
+      placeholderFinding(heading, body)
+  for (const [name, value] of Object.entries(fields))
     if (
-      input.kind !== 'quickstart' &&
-      /^quickstart$/i.test(title) &&
-      !isDocsPlaceholder(body) &&
-      !/^\s*quickstart:[a-z0-9._/-]+\s*$/i.test(body)
-    ) {
-      const steps = countMarkdownSteps(body)
-      if (steps < 2 || !hasQuickstartResultText(body)) {
-        warnings.push({ section: title, kind: 'thin-quickstart' })
+      typeof value === 'string' &&
+      value.trim() !== '' &&
+      !missing.includes(name) &&
+      placeholder(value)
+    )
+      placeholderFinding(name, value)
+
+  // DW-05: change notes and ticket references (not on decision records).
+  if (kind !== 'decision') {
+    const changeTexts = [
+      ...(input.summary ? [{ section: 'summary', text: input.summary }] : []),
+      ...sections.map(({ heading, body }) => ({
+        section: heading,
+        text: `${heading}\n${proseOutsideFences(body)}`,
+      })),
+    ]
+    for (const { section, text } of changeTexts) {
+      const matches = new Set<string>(findDocsChangeNotePhrases(text))
+      for (const pattern of SOFT_PATTERNS) {
+        if (
+          ![
+            'delivery-deixis',
+            'change-narration',
+            'issue-ref',
+            'time-relative',
+          ].includes(pattern.code)
+        )
+          continue
+        const found = text.match(pattern.test)
+        if (!found) continue
+        if (pattern.code === 'issue-ref' && NOT_TICKETS.test(found[0])) continue
+        if (
+          [...matches].some((phrase) =>
+            phrase.toLowerCase().includes(found[0].toLowerCase())
+          )
+        )
+          continue
+        matches.add(found[0])
+      }
+      for (const match of matches)
+        add(
+          'DW-05',
+          'warning',
+          section,
+          match,
+          `Phrase "${clip(match)}" reads like a change note or ticket reference. Rewrite in present tense describing what the software does now (e.g., replace "was added" with "supports").`,
+          `Rewrite the sentence with "${clip(match)}" to say what the software does now.`
+        )
+    }
+  }
+
+  // DW-06e and DW-06: titles and menu labels (D06).
+  const titles = [
+    ...(input.title !== undefined
+      ? [{ section: 'title', text: input.title }]
+      : []),
+    ...(typeof fields.sidebarLabel === 'string'
+      ? [{ section: 'sidebarLabel', text: fields.sidebarLabel }]
+      : []),
+  ]
+  for (const { section, text } of titles) {
+    const method = text.match(HTTP_METHOD)?.[0]
+    const path = text.match(URL_PATH)?.[1]
+    if (method || path)
+      add(
+        'DW-06e',
+        'error',
+        section,
+        method ?? path!,
+        `Title "${text}" names an HTTP method or path. Title the page by what it does, for example "Retrieve fleet status", and keep the method and path in the method and path fields.`,
+        `Retitle it like "${titleExample}" and keep "${method ?? path}" in the method and path fields.`
+      )
+  }
+  if (input.title !== undefined) {
+    const title = input.title.trim()
+    const titleFinding = (rule: string, match: string, fixHint: string) =>
+      add(
+        'DW-06',
+        'warning',
+        'title',
+        match,
+        `Title "${title}" does not match the shape for a ${kind ?? 'documentation'} page. ${rule} For example: "${titleExample}".`,
+        fixHint
+      )
+    const shape = kind ? TITLE_SHAPES[kind] : undefined
+    if (shape && !shape.fits(title))
+      titleFinding(shape.rule, title, `Retitle it like "${shape.example}".`)
+    if (!kind || !MAINTAINER_KINDS.has(kind)) {
+      const banned = title.match(BANNED_TITLE_WORDS)?.[0]
+      if (banned)
+        titleFinding(
+          TITLE_RULE.never,
+          banned,
+          `Remove "${banned}" and name what the page lets the reader do or know.`
+        )
+      const identifier = title.match(
+        /\b[a-z]{2,}[A-Z]\w*\b|\b[a-z0-9]+_[a-z0-9_]+\b|\b\w+\(\)/
+      )?.[0]
+      if (identifier && identifier !== 'macOS')
+        titleFinding(
+          TITLE_RULE.never,
+          identifier,
+          `Remove "${identifier}" from the title and put it in sources.`
+        )
+    }
+    const capitals = (title.match(/\b[A-Z]{2,}\b/g) ?? []).find(
+      (word) => !TITLE_ACRONYMS.has(word) && !HTTP_METHOD.test(word)
+    )
+    if (capitals)
+      titleFinding(
+        TITLE_RULE.never,
+        capitals,
+        `Write "${capitals}" as "${capitals[0]}${capitals.slice(1).toLowerCase()}".`
+      )
+    if (title.length > 65)
+      titleFinding(
+        TITLE_RULE.length,
+        title,
+        'Shorten the title to 65 characters and set sidebarLabel to 1 to 4 words.'
+      )
+  }
+
+  // DW-07: lede and rule length.
+  const ledes: Array<{
+    section: string
+    text: string
+    sentences: number
+    words: number
+  }> = []
+  if (typeof fields.rule === 'string')
+    ledes.push({ section: 'rule', text: fields.rule, sentences: 2, words: 45 })
+  if (typeof fields.purpose === 'string')
+    ledes.push({
+      section: 'purpose',
+      text: fields.purpose,
+      sentences: 5,
+      words: 110,
+    })
+  if (
+    typeof fields.description === 'string' &&
+    (kind === 'endpoint' || kind === 'sdk-resource')
+  )
+    ledes.push({
+      section: 'description',
+      text: fields.description,
+      sentences: 2,
+      words: 45,
+    })
+  for (const { heading, body } of sections) {
+    const name = normalizeHeading(heading)
+    if (name === 'rule')
+      ledes.push({ section: heading, text: body, sentences: 2, words: 45 })
+    else if (name === 'in plain words' || name === 'overview')
+      ledes.push({ section: heading, text: body, sentences: 5, words: 110 })
+  }
+  for (const lede of ledes) {
+    const prose = readerProse(lede.text)
+    const sentenceCount = sentencesOf(prose).length
+    const wordCount = wordsIn(prose)
+    if (sentenceCount > lede.sentences || wordCount > lede.words)
+      add(
+        'DW-07',
+        'warning',
+        lede.section,
+        prose.split(/[.!?](?:\s|$)/)[0] ?? '',
+        `Lede is ${sentenceCount} sentences (${wordCount} words), exceeding the limit (${lede.sentences} sentences, ${lede.words} words). Tighten to plain summary sentences and move details below.`,
+        `Keep ${lede.sentences} sentences of at most ${lede.words} words in ${lede.section}; move the rest to a later section.`
+      )
+  }
+
+  // DW-08: code in reader text. Detail and maintainer fields, fenced code and
+  // the maintainer kinds are exempt (D05).
+  if (!kind || !MAINTAINER_KINDS.has(kind)) {
+    const keepInlineCode = kind !== 'cli-command' && kind !== 'quickstart'
+    const codeFinding = (section: string, text: string, strict: boolean) => {
+      const found = firstMatch(
+        CODE_REFERENCES,
+        readerProse(text, keepInlineCode)
+      )
+      if (!found) return
+      add(
+        'DW-08',
+        strict ? 'error' : 'warning',
+        section,
+        found,
+        `${section} contains code or a file reference ("${clip(found)}"). Readers may not read code. Describe what it does in words, and put "${clip(found)}" in sources, enforcedAt or thrownBy.`,
+        `Remove "${clip(found)}" from ${section}, say in words what it does, and add it to sources.`
+      )
+    }
+    if (input.title !== undefined) codeFinding('title', input.title, true)
+    if (input.summary !== undefined) codeFinding('summary', input.summary, true)
+    for (const [name, value] of Object.entries(fields)) {
+      if (CODE_VALUED_KEYS.has(name)) continue
+      if ((fieldTier.get(name) ?? 'reader') !== 'reader') continue
+      const strict = name === 'purpose' || name === 'rule'
+      const texts = stringsIn(value, name).filter(
+        ({ key }) => !CODE_VALUED_KEYS.has(key)
+      )
+      for (const { text } of texts) {
+        const before = findings.length
+        codeFinding(name, text, strict)
+        if (findings.length > before) break
       }
     }
+    for (const { heading, body } of readerSections)
+      codeFinding(heading, body, false)
   }
 
-  if (input.kind === 'quickstart') {
-    const fields = input.fields ?? {}
-    const stepsSection = authored.find((s) =>
-      /^(?:steps|quickstart)$/i.test((s.heading ?? s.title ?? '').trim())
-    )
-    const resultSection = authored.find((s) =>
-      /^(?:result|expected result|output|verify|what you see|check it works)$/i.test(
-        (s.heading ?? s.title ?? '').trim()
+  // DW-09: every parameter, attribute and setting has a type and a sentence.
+  if (template)
+    for (const name of STRUCTURED_LIST_FIELDS) {
+      const field = template.fields.find((candidate) => candidate.name === name)
+      const value = fields[name]
+      if (!field || !Array.isArray(value)) continue
+      const wantsType = /\btype\b/.test(field.type)
+      const wantsDescription = /\bdescription\b/.test(field.type)
+      if (!wantsType && !wantsDescription) continue
+      value.forEach((entry, index) => {
+        if (!entry || typeof entry !== 'object') return
+        const item = entry as Record<string, unknown>
+        const label = String(
+          item.name ?? item.key ?? item.flag ?? `#${index + 1}`
+        )
+        const type = typeof item.type === 'string' ? item.type.trim() : ''
+        const description =
+          typeof item.description === 'string' ? item.description.trim() : ''
+        const tautology = normalizeProse(description) === normalizeProse(label)
+        if (
+          (wantsType && !type) ||
+          (wantsDescription &&
+            (wordsIn(description) < 4 || placeholder(description) || tautology))
+        )
+          add(
+            'DW-09',
+            'warning',
+            name,
+            label,
+            `Field/parameter "${label}" needs both an explicit type and a one-sentence plain-language purpose (at least 4 words, not just repeating "${label}").`,
+            `Give "${label}" a type such as "string" and a description such as "The ID of the invoice to send."`
+          )
+      })
+    }
+
+  // DW-10: concrete examples, and quickstarts that a newcomer can follow.
+  const exampleMessage =
+    'Missing concrete example: add a fenced code block with a language tag (e.g., ```bash or ```ts) showing a real request/command and its output (or a numeric scenario for business-rule).'
+  if (depth !== 'basic' && kind) {
+    const codeKinds = new Set<string>(['quickstart', 'sdk-method', 'symbol'])
+    if (depth === 'extensive') codeKinds.add('endpoint')
+    if (codeKinds.has(kind)) {
+      const allBodies = sections.map(({ body }) => body).join('\n')
+      const tagged = /^ {0,3}(?:`{3,}|~{3,})[a-z0-9_+-]+/im.test(allBodies)
+      const bare = /^ {0,3}(?:`{3,}|~{3,})\s*$/m.test(
+        allBodies.replace(
+          /^ {0,3}(?:`{3,}|~{3,})[a-z0-9_+-]+[^\n]*\n[\s\S]*?^ {0,3}(?:`{3,}|~{3,})\s*$/gim,
+          ''
+        )
       )
+      const fieldExample = [fields.example, fields.examples].some(
+        (value) =>
+          (typeof value === 'string' && value.trim() !== '') ||
+          (Array.isArray(value) && value.length > 0) ||
+          (!!value &&
+            typeof value === 'object' &&
+            !Array.isArray(value) &&
+            Object.keys(value).length > 0)
+      )
+      if ((!tagged && !fieldExample) || bare)
+        add(
+          'DW-10',
+          'warning',
+          'Example',
+          bare ? '```' : '',
+          exampleMessage,
+          'Add a block that starts with ```bash or ```ts and shows a real call and its result.'
+        )
+    }
+    if (kind === 'business-rule') {
+      const workedSection = sections.find(
+        ({ heading }) => normalizeHeading(heading) === 'worked example'
+      )
+      const worked = [
+        typeof fields.workedExample === 'string' ? fields.workedExample : '',
+        workedSection?.body ?? '',
+      ].join('\n')
+      if (!/\d/.test(worked))
+        add(
+          'DW-10',
+          'warning',
+          'Worked example',
+          clip(worked),
+          exampleMessage,
+          'Write one case with real values, for example "Invoice INV-0042 for JMD 25,000 is due 1 March."'
+        )
+    }
+  }
+  const thinQuickstart = () =>
+    add(
+      'DW-10',
+      'warning',
+      'Quickstart',
+      '',
+      'The quickstart has fewer than two steps or no expected result.',
+      'Write the steps a newcomer follows and what they see when it works.'
     )
-    const stepsMarkdown =
-      stepsSection !== undefined
-        ? (stepsSection.markdown ?? stepsSection.bodyMarkdown ?? '')
-        : authored.map((s) => s.markdown ?? s.bodyMarkdown ?? '').join('\n')
+  for (const { heading, body } of sections)
+    if (
+      kind !== 'quickstart' &&
+      /^quickstart$/i.test(heading) &&
+      !isDocsPlaceholder(body) &&
+      !/^\s*quickstart:[a-z0-9._/-]+\s*$/i.test(body) &&
+      (countMarkdownSteps(body) < 2 || !hasQuickstartResultText(body))
+    )
+      thinQuickstart()
+  if (kind === 'quickstart' && quickstartIsThin(fields, sections))
+    thinQuickstart()
 
-    const hasExplicitStepsArray = Array.isArray(fields.steps)
-    const fieldStepCount = hasExplicitStepsArray
-      ? (fields.steps as unknown[]).filter(
-          (item) =>
-            item !== null &&
-            item !== undefined &&
-            (typeof item !== 'string' ||
-              (item.trim() !== '' && !isDocsPlaceholder(item)))
-        ).length
-      : 0
-    const markdownStepCount = countMarkdownSteps(stepsMarkdown)
-    const stepCount = hasExplicitStepsArray
-      ? fieldStepCount
-      : markdownStepCount
-
-    const fieldResult =
-      typeof fields.result === 'string' ? fields.result.trim() : ''
-    const hasFieldResult =
-      fieldResult !== '' &&
-      !isDocsPlaceholder(fieldResult) &&
-      !/^(?:unknown|n\/?a|tbd|todo)\.?$/i.test(fieldResult)
-    const resultMarkdown =
-      resultSection?.markdown ?? resultSection?.bodyMarkdown ?? ''
-    const hasSectionResult =
-      resultMarkdown.trim() !== '' && !isDocsPlaceholder(resultMarkdown)
-    const hasExpectedResult =
-      fields.result !== undefined
-        ? hasFieldResult
-        : hasSectionResult || hasQuickstartResultText(stepsMarkdown)
-
-    if (stepCount < 2 || !hasExpectedResult) {
-      warnings.push({ section: 'Quickstart', kind: 'thin-quickstart' })
+  // DW-11: headings from the kind's template only. DW-12: order and structure.
+  if (template) {
+    const allowed = template.sections.map(normalizeHeading)
+    let lastIndex = -1
+    const ordered = new Set<string>()
+    for (const { heading } of sections) {
+      const name = normalizeHeading(heading)
+      // A repeated heading is reported once, as MD024 below.
+      if (ordered.has(name)) continue
+      ordered.add(name)
+      const index = allowed.indexOf(name)
+      const permitted =
+        index >= 0 ||
+        DETAIL_HEADINGS.includes(name) ||
+        (kind === 'integration' && /^connect\b/.test(name)) ||
+        kind === 'workflow'
+      if (!permitted) {
+        add(
+          'DW-11',
+          'error',
+          heading,
+          heading,
+          `Heading "${heading}" is not one of this page kind's headings: ${template.sections.join(', ')}. Move the text under the closest of them.`,
+          `Rename "${heading}" to one of: ${template.sections.join(', ')}.`
+        )
+        continue
+      }
+      if (index < 0) continue
+      if (index < lastIndex)
+        add(
+          'DW-12',
+          'warning',
+          heading,
+          heading,
+          `Heading structure error (order): "${heading}" comes after "${template.sections[lastIndex]}". Use ## for top-level sections and ### for subsections without skipping levels.`,
+          `Put the sections in this order: ${template.sections.join(', ')}.`
+        )
+      lastIndex = Math.max(lastIndex, index)
+    }
+  }
+  const seenHeadings = new Set<string>()
+  for (const { heading, body } of sections) {
+    const name = normalizeHeading(heading)
+    if (seenHeadings.has(name))
+      add(
+        'DW-12',
+        'warning',
+        heading,
+        heading,
+        `Heading structure error (MD024): "${heading}" appears twice. Use ## for top-level sections and ### for subsections without skipping levels.`,
+        `Merge the two "${heading}" sections into one.`
+      )
+    seenHeadings.add(name)
+    let level = 2
+    for (const line of proseOutsideFences(body).split('\n')) {
+      const marker = line.match(/^(#{1,6})\s+\S/)
+      if (!marker) continue
+      const next = marker[1]!.length
+      if (next === 1)
+        add(
+          'DW-12',
+          'warning',
+          heading,
+          line,
+          `Heading structure error (MD025): "${clip(line)}" is a page title inside a section. Use ## for top-level sections and ### for subsections without skipping levels.`,
+          `Change "${clip(line)}" to a ### heading or remove it; the page title is the title field.`
+        )
+      else if (next > level + 1)
+        add(
+          'DW-12',
+          'warning',
+          heading,
+          line,
+          `Heading structure error (MD001): "${clip(line)}" skips from level ${level} to level ${next}. Use ## for top-level sections and ### for subsections without skipping levels.`,
+          `Change "${clip(line)}" to level ${level + 1}.`
+        )
+      if (next > 1) level = next
     }
   }
 
-  return warnings
+  // DW-13: prose that repeats the summary or a field shown in the same section.
+  const summaryText = normalizeProse(input.summary ?? '')
+  for (const { heading, body } of sections) {
+    const prose = normalizeProse(proseOutsideFences(body))
+    if (prose.length < 20) continue
+    const sameSection = (template?.fields ?? [])
+      .filter(
+        (field) => normalizeHeading(field.section) === normalizeHeading(heading)
+      )
+      .map((field) => ({ name: field.name, value: fields[field.name] }))
+      .filter(
+        (entry): entry is { name: string; value: string } =>
+          typeof entry.value === 'string'
+      )
+    const repeated = [
+      ...(summaryText ? [{ name: 'summary', value: summaryText }] : []),
+      ...sameSection.map(({ name, value }) => ({
+        name,
+        value: normalizeProse(value),
+      })),
+    ].find(({ value }) => value !== '' && value.includes(prose))
+    if (repeated)
+      add(
+        'DW-13',
+        'warning',
+        heading,
+        repeated.name,
+        `Section prose repeats structured field "${repeated.name}" verbatim. Leave the prose section empty (D32 renders the field automatically) or add distinct clarifying context.`,
+        `Remove the repeated text from "${heading}"; ${repeated.name} already shows it.`
+      )
+  }
+
+  // DW-14: "we", future tense, filler and long sentences in reader prose.
+  const styleTexts = [
+    ...(input.summary
+      ? [{ section: 'summary', text: input.summary, long: 35 }]
+      : []),
+    ...(['purpose', 'rule'] as const).flatMap((name) =>
+      typeof fields[name] === 'string'
+        ? [{ section: name, text: fields[name] as string, long: 45 }]
+        : []
+    ),
+    ...readerSections.map(({ heading, body }) => ({
+      section: heading,
+      text: body,
+      long: ['rule', 'in plain words'].includes(normalizeHeading(heading))
+        ? 45
+        : 35,
+    })),
+  ]
+  for (const { section, text, long } of styleTexts) {
+    const prose = readerProse(text, false)
+    const checks: Array<[string, string | undefined, string]> = [
+      [
+        'we',
+        prose.match(/\b(?:we|we're|we've|our|ours|let's)\b/i)?.[0] ??
+          prose.match(/\bus\b/)?.[0],
+        'Name who acts: "876 Invoice sends…" or "You send…".',
+      ],
+      [
+        'will',
+        kind === 'how-to' ? undefined : prose.match(/\bwill\b/i)?.[0],
+        'Use the present tense: "sends", not "will send".',
+      ],
+      [
+        'filler',
+        prose.match(/\b(?:obviously|basically|simply|easily)\b/i)?.[0],
+        'Delete the word; the sentence reads the same without it.',
+      ],
+      [
+        'sentence-length',
+        sentencesOf(prose).find((sentence) => wordsIn(sentence) > long),
+        `Split the sentence into sentences of at most ${long} words.`,
+      ],
+    ]
+    for (const [code, match, fixHint] of checks)
+      if (match)
+        add(
+          'DW-14',
+          'warning',
+          section,
+          match,
+          `Style warning (${code}): found "${clip(match)}". Use present tense and direct third/second person (for example, "The server returns..." instead of "We will return...").`,
+          fixHint
+        )
+  }
+
+  return [
+    ...findings.filter((finding) => finding.severity === 'error'),
+    ...findings.filter((finding) => finding.severity === 'warning'),
+  ]
 }
 
+/** D34: a quickstart page needs two steps and an expected result. */
+function quickstartIsThin(
+  fields: Record<string, unknown>,
+  sections: Array<{ heading: string; body: string }>
+): boolean {
+  const stepsSection = sections.find(({ heading }) =>
+    /^(?:steps|quickstart)$/i.test(heading)
+  )
+  const resultSection = sections.find(({ heading }) =>
+    /^(?:result|expected result|output|verify|what you see|check it works)$/i.test(
+      heading
+    )
+  )
+  const stepsMarkdown =
+    stepsSection?.body ?? sections.map(({ body }) => body).join('\n')
+  const stepCount = Array.isArray(fields.steps)
+    ? (fields.steps as unknown[]).filter(
+        (item) =>
+          item !== null &&
+          item !== undefined &&
+          (typeof item !== 'string' ||
+            (item.trim() !== '' && !isDocsPlaceholder(item)))
+      ).length
+    : countMarkdownSteps(stepsMarkdown)
+  const fieldResult =
+    typeof fields.result === 'string' ? fields.result.trim() : ''
+  const hasExpectedResult =
+    fields.result !== undefined
+      ? fieldResult !== '' &&
+        !isDocsPlaceholder(fieldResult) &&
+        !/^(?:unknown|n\/?a|tbd|todo)\.?$/i.test(fieldResult)
+      : (resultSection !== undefined &&
+          resultSection.body.trim() !== '' &&
+          !isDocsPlaceholder(resultSection.body)) ||
+        hasQuickstartResultText(stepsMarkdown)
+  return stepCount < 2 || !hasExpectedResult
+}
+
+/**
+ * Readiness (Maintain's "Needs rewriting"): the findings `lintDocsUnit`
+ * returns for a stored page, except missing fields, which readiness already
+ * reports as incomplete.
+ */
+export function lintUnitWarnings(input: DocsUnitLintInput): DocsUnitFinding[] {
+  const template = isKnownKind(input.kind)
+    ? DOCS_TEMPLATES[input.kind]
+    : undefined
+  return lintDocsUnit(input, template, 'standard').filter(
+    (finding) => finding.ruleId !== 'DW-03'
+  )
+}

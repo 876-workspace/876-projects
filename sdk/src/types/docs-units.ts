@@ -131,12 +131,36 @@ export const docsUnitStatusSchema = z.enum([
   'verified',
   'stale',
 ])
-export const docsUnitWarningSchema = z.object({
+/** Write-time check ids (D09): DW-01..DW-14, plus DW-06e for methods and paths in titles. */
+export const DOCS_UNIT_CHECK_IDS = [
+  'DW-01',
+  'DW-02',
+  'DW-03',
+  'DW-04',
+  'DW-05',
+  'DW-06',
+  'DW-06e',
+  'DW-07',
+  'DW-08',
+  'DW-09',
+  'DW-10',
+  'DW-11',
+  'DW-12',
+  'DW-13',
+  'DW-14',
+] as const
+export type DocsUnitCheckId = (typeof DOCS_UNIT_CHECK_IDS)[number]
+/** One write-time check result (D09). An error refuses the unit; a warning is saved. */
+export const docsUnitFindingSchema = z.object({
+  unitKey: z.string(),
+  ruleId: z.enum(DOCS_UNIT_CHECK_IDS),
   section: z.string(),
-  kind: z.enum(['placeholder', 'change-note', 'thin-quickstart']),
-  phrase: z.string().optional(),
+  severity: z.enum(['error', 'warning']),
+  match: z.string(),
+  message: z.string(),
+  fixHint: z.string(),
 })
-export type DocsUnitWarning = z.infer<typeof docsUnitWarningSchema>
+export type DocsUnitFinding = z.infer<typeof docsUnitFindingSchema>
 export const docsCheckUnitsResultSchema = z.object({
   depth: z.enum(DOCS_DEPTHS).default('standard'),
   gate: z.enum(DOCS_GATES).default('off'),
@@ -246,6 +270,10 @@ export const docsWriteUnitsResultSchema = z.object({
         code: z.string(),
         message: z.string(),
         httpStatus: z.number(),
+        /** The checks that refused the unit, errors first (D09). */
+        findings: z.array(docsUnitFindingSchema).optional(),
+        /** Set on the second refused write of this unit in one Execution (D09). */
+        escalation: z.string().optional(),
       })
     )
     .default([]),
@@ -259,7 +287,7 @@ export const docsWriteUnitsResultSchema = z.object({
         z.literal('incomplete'),
       ]),
       missingFields: z.array(z.string()).default([]),
-      warnings: z.array(docsUnitWarningSchema).default([]),
+      findings: z.array(docsUnitFindingSchema).default([]),
     })
   ),
   replayed: z.boolean(),
