@@ -11,7 +11,14 @@ Docs read like a documentation site, not a Project tab:
 - two panes for guides and three for references;
 - hub cards with a one-line description.
 
-## Confirm first (Phase 0 answers these; check the answers)
+## Phase 0 findings
+
+- No shared layout exists: each page under `src/app/(app)/projects/[projectId]/` renders `ProjectBreadcrumb` and `ProjectTabs` itself (`_components/project-breadcrumb.tsx`, `_components/project-tabs.tsx`).
+- Reader routes to change: `docs/sets/[setKey]/page.tsx`, `docs/[...key]/page.tsx`, `docs/products/[productKey]/page.tsx`, `docs/products/[productKey]/[setKey]/page.tsx`, `docs/changes/page.tsx`, `docs/undecided/page.tsx`.
+- Keep the Project frame on: `docs/page.tsx` (Project Docs home), `docs/maintain/**`, `docs/revisions/**`, and the org hub `src/app/(app)/docs/**`.
+- `integration.json` has no `servers` (affects Phase 4, not you).
+
+## Confirm first (check these yourself)
 
 - Which route files and layouts render `ProjectBreadcrumb`, `ProjectTabs`, `DocsBreadcrumb` and `DocsProductTabs` (code map §1).
 - Whether a docs summary exists for a Project or product (code map §2). If none exists, the Project Docs home shows the name only. Do not add a field in this phase. Report that one is needed.

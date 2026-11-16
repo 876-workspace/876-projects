@@ -16,12 +16,14 @@ PROJ's API reference menu shows uppercase groups from URL segments (API, AUTH, I
 ### Computed by the API (`docs.catalog.ts`), for existing and new pages alike
 
 - **Operation label**, in this order of preference:
-  1. the OpenAPI operation `summary` (for generated items);
-  2. the page's `sidebarLabel`;
-  3. computed from the operation and the resource's singular noun: create → "Create a/an <noun>", retrieve → "Retrieve a/an <noun>", update → "Update a/an <noun>", list → "List all <plural>", delete → "Delete a/an <noun>";
+  1. the page's `sidebarLabel`;
+  2. for the five standard operations, computed from the operation and the resource's singular noun: create → "Create a/an <noun>", retrieve → "Retrieve a/an <noun>", update → "Update a/an <noun>", list → "List all <plural>", delete → "Delete a/an <noun>";
+  3. for other operations, the OpenAPI `summary` without its trailing full stop, cut at its first comma or "visible to"/"for the" clause when longer than six words;
   4. the page title, if it passes the title rules;
   5. otherwise the page title in a group named **Other operations**, flagged in Maintain.
-- **Group (resource)**, in this order of preference: the OpenAPI tag; the nearest `api-resource` entity's name; the path segment title-cased as a plural noun. Group headings render in Title Case, never all caps, never "API" or "Internal".
+
+  (Amended in Phase 0, 2026-11-16: `integration.json`'s 22 operations all have summaries, but they are sentences such as "List projects visible to the integration client." Stripe's labels for standard operations are the computed form, "List all projects", so the computed label comes before the summary.)
+- **Group (resource)**, in this order of preference: the OpenAPI tag (none exist in `integration.json` today, Phase 0); the nearest `api-resource` entity's name; the path segment title-cased as a plural noun. Group headings render in Title Case, never all caps, never "API" or "Internal".
 - **Categories above resources** (Stripe's "Core Resources", "Billing") come from the Product Area of the resource entity, when one exists.
 - **No method badge in the menu.** The method and path appear on the page beside the operation title and in the code panel.
 - **MCP tools** are labelled with the tool's human title, or its description's first clause, with the tool name shown on the page. **Errors** are labelled with a human title, and the code is shown on the page.

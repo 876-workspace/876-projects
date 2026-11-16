@@ -9,8 +9,8 @@ Every template field has a `tier` and, where readers see it, a `label`. The `bus
 ## Confirm first
 
 - `defineDocsTemplate`, `FIELD_SECTIONS` and the field level shape (code map §15). Add `tier` and `label` next to `level`. Do not invent a second structure.
-- `compactDocsTemplate()`'s size budget and its test (code map §15). If the shape, example and checklist exceed it, report the overflow with numbers. Do not shorten the installed text.
-- Every importer of `DOCS_ARCHETYPES` (code map §16). If nothing drives navigation from it, remove it and its importers' uses. If something does, remove only the "Live" entry and report.
+- `compactDocsTemplate()` (`sdk/src/docs-templates.ts:1503`) is tested in `sdk/src/docs-templates.test.ts` (~line 169) with a budget of 2400 characters (700 for undescribed kinds). **Phase 0 decision:** that budget applies to the field-list part only. The verbatim shape, example and checklist are appended outside it. Change the test to measure the field-list part, and add a test that the guidance parts are present verbatim.
+- `DOCS_ARCHETYPES` (`sdk/src/docs-archetypes.ts`) **still drives** `categoryGroups` (`docs-category-settings.tsx`, `apps/api/src/modules/docs/docs.project-config*.ts`, `docs.reads.ts:365`), which order hand-written pages (PD-D27). **Do not retire it.** Remove only the retired `'Live'` group (line ~58) from `DEFAULT_ARCHETYPE_GROUPS['projects-app']`, and update its tests.
 - Whether page metadata can hold `sidebarLabel`, `regions` and `audience` without a migration (code map §17). If not, write one migration (not applied) adding nullable columns, named per the repository's migration naming.
 
 ## Owns
@@ -41,7 +41,7 @@ Every template field has a `tier` and, where readers see it, a `label`. The `bus
    - then the checklist from §5.
    - Verbatim. Respect depth filtering for fields.
 7. Add `sidebarLabel` (≤ 35 characters) and `regions` (ISO codes or `all`) to the unit input schema as optional fields, and `audience` for `endpoint` pages. Length validation is a schema error. Title rules are Phase 6's checks.
-8. `DOCS_ARCHETYPES`: per Confirm first.
+8. `DOCS_ARCHETYPES`: remove the 'Live' group only (Confirm first).
 
 ## Tests
 

@@ -8,7 +8,7 @@ Risky changes owe documentation at every depth. A changed path collects every ma
 
 ## Confirm first
 
-- `ruleFor()` returns the first match (code map §19). Its callers and their tests.
+- Phase 0 confirmed: `ruleFor()` (`sdk/src/docs-requirements.ts:145`) returns the first match. Its only caller is `resolveDocsRequirements` at line ~202. Preserve one subtlety: a rule with no `paths` (a fallback) is skipped when a path rule matched but was above the chosen depth (`skippedHigherDepth`). `rulesFor` must keep that, so a deeper rule does not let a generic fallback through.
 - How requirement names are formed today and whether an existing page of the owning entity is looked up.
 
 ## Owns

@@ -15,7 +15,7 @@ The API, SDK, CLI and MCP menus read like Stripe's:
 ## Confirm first
 
 - The menu contract and every fallback in `docs.catalog.ts` (code map §8–9).
-- Whether `integration.json` operations have `summary`, `operationId` and `tags` (code map §10). If summaries are missing, add them in `buildIntegrationOpenApi()` only if your Brief's scope lists that file (Phase 0 decides). Otherwise use the computed label.
+- Phase 0 found: `integration.json` has 22 operations, each with `summary` and `operationId`, **no `tags`** and **no `servers`**. Groups therefore come from the path (for example `/v1/integration/projects/{projectId}` → "Projects"). Do not edit `buildIntegrationOpenApi()`.
 - Tool and error titles (code map §11–12).
 - How an `endpoint` page's path and source distinguish web app routes from the Express API (code map §13).
 
@@ -25,10 +25,10 @@ The API, SDK, CLI and MCP menus read like Stripe's:
 
 ## Steps
 
-1. **Label (API).** Compute `label` for every menu item, in D06's order:
-   1. OpenAPI `summary`;
-   2. `sidebarLabel`;
-   3. computed "Create a/an <noun>", "Retrieve a/an <noun>", "Update a/an <noun>", "List all <plural>", "Delete a/an <noun>", using the resource's singular noun with a/an by its first sound (a small exceptions list: "an hour", "a user");
+1. **Label (API).** Compute `label` for every menu item, in D06's order (as amended in Phase 0):
+   1. `sidebarLabel`;
+   2. for create, retrieve, update, list and delete: computed "Create a/an <noun>", "Retrieve a/an <noun>", "Update a/an <noun>", "List all <plural>", "Delete a/an <noun>", using the resource's singular noun with a/an by its first sound (a small exceptions list: "an hour", "a user");
+   3. other operations: the OpenAPI `summary` without its trailing full stop (all 22 `integration.json` operations have one; for example "Create a project.");
    4. the page title if it contains no HTTP method, no `/` path and no banned word (D06 rule 5);
    5. otherwise the title, placed in the group **Other operations** and flagged as a Maintain finding.
 2. **Group (API).** In D06's order: OpenAPI tag, then nearest `api-resource` entity name, then path segment as a Title Case plural. Add `category` from the resource's Product Area when one exists. Group titles never come out as "Api", "Auth" or "Internal".
