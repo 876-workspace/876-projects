@@ -21,7 +21,7 @@ import {
   workflowUnknown,
 } from './messages.js'
 import { withFirstLine } from './projection.js'
-import { gatewayError, toolFor } from './resolve.js'
+import { credentialRefusal, gatewayError, toolFor } from './resolve.js'
 import { operationSummary, resourceSummary } from './summaries.js'
 import {
   registerGatewayTool,
@@ -79,6 +79,12 @@ export async function handleDescribe(
   args: DescribeArgs,
   extra: ServerContext
 ): Promise<CallToolResult> {
+  const refused = await credentialRefusal(
+    deps,
+    'describe',
+    args.resource ?? 'operations'
+  )
+  if (refused) return fail(refused, args.resource, args.action)
   const { registry, config } = deps
   const allowed = registry.allowedFor(config, deps.getFeatures())
   const toolNames = registry.list().map((op) => op.registeredName)

@@ -21,7 +21,10 @@ import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
 import { withConformingOutput } from './tool-output.js'
-import { withToolAuthorization } from './tool-authorization.js'
+import {
+  credentialDenial,
+  withToolAuthorization,
+} from './tool-authorization.js'
 import { withForgivingInput } from './tool-input.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { withCardDelivery } from './card-delivery.js'
@@ -137,7 +140,11 @@ export function buildProjectsMcpServerWithRegistry(
     )
   }
 
-  const registry = createOperationRegistry({ features: () => features })
+  const registry = createOperationRegistry({
+    features: () => features,
+    config,
+    authenticate: () => credentialDenial(client, config),
+  })
   const tools = withNoticeAppender(
     withLiveGuidance(
       withCardDelivery(

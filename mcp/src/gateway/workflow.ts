@@ -17,7 +17,7 @@ import {
   workflowUnknown,
 } from './messages.js'
 import { withFirstLine } from './projection.js'
-import { errorMessage, gatewayError } from './resolve.js'
+import { errorMessage, gatewayError, withNotAuthorizedText } from './resolve.js'
 import {
   looseObject,
   registerGatewayTool,
@@ -144,10 +144,15 @@ export async function handleWorkflow(
           workflowFirstLine(name, 'failed')
         )
   } else {
-    const result = await deps.registry.dispatch(
-      op.id,
-      dryRun && native ? { ...input, [native]: true } : input,
-      extra
+    const [resource, ...action] = name.split('.')
+    const result = withNotAuthorizedText(
+      await deps.registry.dispatch(
+        op.id,
+        dryRun && native ? { ...input, [native]: true } : input,
+        extra
+      ),
+      action.join('.'),
+      resource!
     )
     const state = result.isError
       ? 'failed'

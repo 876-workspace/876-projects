@@ -28,7 +28,7 @@ import {
 } from './context-sections.js'
 import { contextFirstLine } from './messages.js'
 import { projectResult, withFirstLine, appendedContent } from './projection.js'
-import { errorMessage } from './resolve.js'
+import { credentialRefusal, errorMessage } from './resolve.js'
 import { getReportedSessionRole } from './session.js'
 import { registerGatewayTool, type GatewayDeps } from './tool-definition.js'
 
@@ -163,6 +163,8 @@ export async function handleContext(
   args: ContextArgs,
   extra: ServerContext
 ): Promise<CallToolResult> {
+  const refused = await credentialRefusal(deps, 'get', 'context')
+  if (refused) return withFirstLine(refused, contextFirstLine([]))
   const detail = args.view === 'detail'
   const role = roleOf(deps)
   const briefId = args.brief ?? process.env.PROJECTS_BRIEF_ID

@@ -9,7 +9,7 @@ import type { Config } from '../config.js'
 import { TOOL_FEATURES, toolFeatureEnabled } from '../feature-policy.js'
 import { toolError } from '../format.js'
 import { deferredInputError } from '../lenient.js'
-import { policyPreview } from '../tool-authorization.js'
+import { policyPreview, toolPolicyDenial } from '../tool-authorization.js'
 import type { Operation } from './types.js'
 
 export type OperationRegistry = {
@@ -22,6 +22,11 @@ export type OperationRegistry = {
   byResource(resource: string): Operation[]
   /** The operation registered under this tool name. */
   byRegisteredName(name: string): Operation | undefined
+  /**
+   * Check that the caller's credential is still good (a delegation token can
+   * be revoked after startup). Null means it is; otherwise the refusal.
+   */
+  authenticate(): Promise<CallToolResult | null>
   /** Operations whose feature is on and whose tool-level authority allows the principal. */
   allowedFor(config: Config, features: AgentFeatures): Operation[]
   /**
@@ -55,6 +60,10 @@ export type OperationRegistry = {
 export type OperationRegistryOptions = {
   /** Current feature flags; defaults to every feature the tool policy leaves on. */
   features?: () => AgentFeatures
+  /** The caller's configuration, so a refused caller is refused before input is validated. */
+  config?: Config
+  /** Re-verifies the caller's credential; null when it is still good. */
+  authenticate?: () => Promise<CallToolResult | null>
 }
 
 const byIdThenName = (a: Operation, b: Operation) =>
@@ -152,6 +161,7 @@ export function createOperationRegistry(
     list: () => [...operations].sort(byIdThenName),
     byResource: (resource) =>
       operations.filter((op) => op.resource === resource).sort(byIdThenName),
+    authenticate: async () => (await options.authenticate?.()) ?? null,
     allowedFor(config, features) {
       return registry
         .list()
@@ -200,6 +210,11 @@ export function createOperationRegistry(
             `${label(op)} is turned off for this organization (${feature}).`
           )
       }
+      // Authorize before validating: a caller refused here must not learn the
+      // input schema of an operation it may not use. The wrapped handler
+      // runs the same check first and builds the refusal.
+      if (options.config && toolPolicyDenial(options.config, op.registeredName))
+        return op.handler(args, extra)
       const checked = await validateOperation(op, args)
       if (!checked.ok) return checked.result
       return op.handler(checked.value, extra)

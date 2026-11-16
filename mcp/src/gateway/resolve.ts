@@ -78,6 +78,20 @@ export function withNotAuthorizedText(
   }
 }
 
+/**
+ * The Not authorized refusal when the caller's credential is no longer good
+ * (a revoked token), or null. Tools that answer without dispatching an
+ * operation check this first.
+ */
+export async function credentialRefusal(
+  deps: GatewayDeps,
+  action: string,
+  resource: string
+): Promise<CallToolResult | null> {
+  const denied = await deps.registry.authenticate()
+  return denied ? withNotAuthorizedText(denied, action, resource) : null
+}
+
 /** Actions the caller may use on a resource through one tool, in §4 order. */
 export function allowedActions(
   deps: GatewayDeps,

@@ -116,6 +116,12 @@ export function toolPolicyDenial(
     ['access_request.create', 'access_request.get'].includes(name)
   )
     return null
+  const role = effectiveAuthorityRole(config)
+  if (policy.roles && !policy.roles.includes(role))
+    return toolError({
+      code: 'auth/forbidden-capability',
+      message: `role '${role}' may not call '${name}'`,
+    })
   return requireToolCapability(config, policy.capability, policy.access)
 }
 
@@ -133,6 +139,40 @@ export function policyPreview(
     denied.structuredContent as { error?: { message?: string } } | undefined
   )?.error
   return { allowed: false, reason: error?.message }
+}
+
+/**
+ * Revocation, rotation, and execution termination invalidate a token before
+ * its expiry; startup verification cannot enforce that. Verifies the token
+ * again, refreshes the principal and refuses an expired credential. Null
+ * means the credential is still good.
+ */
+export async function credentialDenial(
+  client: ProjectsOperatorClient,
+  config: Config
+): Promise<ToolResult | null> {
+  if (config.delegationToken) {
+    try {
+      const principal = await resolveDelegationPrincipal(client, config)
+      if (!principal) throw new DelegationError('Missing delegation token')
+      config.principal = principal
+    } catch (error) {
+      if (!(error instanceof DelegationError)) throw error
+      return toolError({
+        code: 'auth/credential-rejected',
+        message: 'The delegation credential is no longer valid.',
+      })
+    }
+  }
+  if (
+    config.principal &&
+    Math.floor(Date.now() / 1000) >= config.principal.expiresAt
+  )
+    return toolError({
+      code: 'auth/credential-expired',
+      message: 'The delegation credential has expired.',
+    })
+  return null
 }
 
 /** Enforce authority on every invocation, including tools on the full surface. */
@@ -161,34 +201,9 @@ export function withToolAuthorization(
             args[1],
             () =>
               withToolErrorBoundary(async (): Promise<ToolResult> => {
-                // Revocation, rotation, and execution termination invalidate a token
-                // before its expiry; startup verification cannot enforce that.
-                if (config.delegationToken) {
-                  try {
-                    const principal = await resolveDelegationPrincipal(
-                      client,
-                      config
-                    )
-                    if (!principal)
-                      throw new DelegationError('Missing delegation token')
-                    config.principal = principal
-                  } catch (error) {
-                    if (!(error instanceof DelegationError)) throw error
-                    return toolError({
-                      code: 'auth/credential-rejected',
-                      message: 'The delegation credential is no longer valid.',
-                    })
-                  }
-                }
+                const credentialDenied = await credentialDenial(client, config)
+                if (credentialDenied) return credentialDenied
                 const policy = MCP_TOOL_POLICY[name]
-                if (
-                  config.principal &&
-                  Math.floor(Date.now() / 1000) >= config.principal.expiresAt
-                )
-                  return toolError({
-                    code: 'auth/credential-expired',
-                    message: 'The delegation credential has expired.',
-                  })
                 const explainDenial = (result: ToolResult): ToolResult => {
                   const principal = config.principal
                   const denial = (

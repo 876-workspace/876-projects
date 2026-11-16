@@ -45,13 +45,17 @@ describe('vocabulary resource (agents-docs v2)', () => {
         (entry) => entry.artifact.slug === 'projects/planning-folder'
       )
     ).toBe(true)
-    expect(workflow).toContain('guidance_get("projects/planning-folder")')
+    expect(workflow).toContain(
+      'the guidance projects/planning-folder (projects_read resource guidance)'
+    )
 
     expect(workflow).toContain('delegate')
-    expect(workflow).toContain('docs_check')
-    expect(workflow).toContain('docs_write')
-    expect(workflow).toContain('execution_report_submit')
-    expect(workflow).toContain('guidance_get("projects/delegation")')
+    expect(workflow).toContain('docs.check')
+    expect(workflow).toContain('docs.write')
+    expect(workflow).toContain('execution.report')
+    expect(workflow).toContain(
+      'the guidance `projects/delegation` (projects_read resource guidance)'
+    )
     expect(workflow).not.toContain('eight76 agent run')
     expect(workflow).not.toContain('successor Brief')
   })

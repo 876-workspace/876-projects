@@ -1,4 +1,7 @@
-import type { AgentCapability } from '@876/projects/agent-authority'
+import type {
+  AgentAuthorityRole,
+  AgentCapability,
+} from '@876/projects/agent-authority'
 
 /**
  * Canonical MCP authorization policy registry (single source of truth).
@@ -20,6 +23,13 @@ import type { AgentCapability } from '@876/projects/agent-authority'
 export interface McpToolPolicyEntry {
   access: 'read' | 'write'
   capability: AgentCapability
+  /**
+   * Principal roles that may call the operation. Absent means every role whose
+   * capability matrix holds `capability`; present narrows it further. The
+   * removed profiles used to hide these operations from delegated callers, so
+   * the boundary is enforced here per operation instead.
+   */
+  roles?: readonly AgentAuthorityRole[]
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-callable write legitimately has no target. */
@@ -44,7 +54,13 @@ function workerWriteUnscoped(
   return { access: 'write', capability, unscoped }
 }
 
-function orchestratorWrite(
+/** Only the orchestrator role, and the service key, may call the operation. */
+function orchestratorOnly(entry: McpToolPolicyEntry): McpToolPolicyEntry {
+  return { ...entry, roles: ['orchestrator'] }
+}
+
+/** A write whose capability alone decides which roles may call it. */
+function agentWrite(
   capability: AgentCapability,
   resource?: string
 ): McpToolPolicyEntry {
@@ -55,8 +71,15 @@ function orchestratorWrite(
   }
 }
 
+function orchestratorWrite(
+  capability: AgentCapability,
+  resource?: string
+): McpToolPolicyEntry {
+  return orchestratorOnly(agentWrite(capability, resource))
+}
+
 function orchestratorRead(capability: AgentCapability): McpToolPolicyEntry {
-  return read(capability)
+  return orchestratorOnly(read(capability))
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
@@ -158,7 +181,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'ai_catalog_harness.get': read('projects.read'),
   'ai_catalog_runtime_options.get': read('projects.read'),
   'ai_catalog_attribution.resolve': read('projects.read'),
-  'preference.get': read('projects.read'),
+  'preference.get': orchestratorOnly(read('projects.read')),
   'software_entity.list': read('software.read'),
   'software_entity.get': read('software.read'),
   'context.docs': read('software.read'),
@@ -221,8 +244,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'workspace.get': orchestratorRead('projects.read'),
   'project.list': orchestratorRead('projects.read'),
   'project.get': orchestratorRead('projects.read'),
-  'context.project': orchestratorRead('projects.read'),
-  'issue.list': orchestratorRead('issue.read'),
+  'context.project': read('projects.read'),
+  'issue.list': read('issue.read'),
   'issue_dependency.list': orchestratorRead('issue.read'),
   'plan.list': orchestratorRead('documentation.read'),
   'plan.get': orchestratorRead('documentation.read'),
@@ -238,15 +261,15 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'phase_note.list': read('run.read'),
   // Computed draft for docs; stores nothing.
   'docs.draft': read('run.read'),
-  'context.work': orchestratorRead('run.read'),
+  'context.work': read('run.read'),
   'run.list': orchestratorRead('run.read'),
   'issue.get_delivery': read('issue.read'),
   'run.get': orchestratorRead('run.read'),
-  'brief.list': orchestratorRead('run.read'),
-  'brief.get': orchestratorRead('run.read'),
+  'brief.list': read('run.read'),
+  'brief.get': read('run.read'),
   'decision.get': orchestratorRead('run.read'),
-  'decision_reference.list': orchestratorRead('run.read'),
-  'decision.history': read('run.read'),
+  'decision_reference.list': read('run.read'),
+  'decision.history': orchestratorOnly(read('run.read')),
   'decision_impact.get': orchestratorRead('run.read'),
   'review_finding.list': orchestratorRead('delivery.review'),
   'review_quality.get': orchestratorRead('delivery.review'),
@@ -261,7 +284,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'usage.summary': orchestratorRead('projects.read'),
 
   // ---- Orchestrator writes ----
-  'issue.create': orchestratorWrite('issue.create'),
+  'issue.create': agentWrite('issue.create'),
   'issue.update': workerWrite(
     'issue.transition.assigned',
     'resolved assigned issue'
@@ -309,18 +332,18 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'goal.manage',
     'Project named by args.project'
   ),
-  'goal.create': orchestratorWrite('goal.manage'),
-  'goal.update': orchestratorWrite('goal.manage'),
-  'plan.create': orchestratorWrite(
+  'goal.create': agentWrite('goal.manage'),
+  'goal.update': agentWrite('goal.manage'),
+  'plan.create': agentWrite(
     'documentation.manage',
     'draft planning documents live over plans, not runs'
   ),
-  'plan.update': orchestratorWrite('documentation.manage'),
+  'plan.update': agentWrite('documentation.manage'),
   'plan_artifact.create': orchestratorWrite('documentation.manage'),
   'plan_artifact.upload': orchestratorWrite('documentation.manage'),
   'plan_artifact.publish': orchestratorWrite('documentation.manage'),
   'plan.link': orchestratorWrite('documentation.manage'),
-  'plan_phase.create': orchestratorWrite('documentation.manage'),
+  'plan_phase.create': agentWrite('documentation.manage'),
   'plan_phase.update': orchestratorWrite('documentation.manage'),
   'plan.coordinator_claim': orchestratorWrite(
     'documentation.manage',
@@ -329,29 +352,26 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'plan.supersede': orchestratorWrite('documentation.manage'),
   'plan.import': orchestratorWrite('documentation.manage'),
 
-  'run.create': orchestratorWrite('run.create'),
-  'run.update': orchestratorWrite(
-    'run.update',
-    'args.run identifies the mutated run'
-  ),
+  'run.create': agentWrite('run.create'),
+  'run.update': agentWrite('run.update', 'args.run identifies the mutated run'),
   'run.complete': orchestratorWrite(
     'run.complete',
     'args.run identifies the completed run'
   ),
-  'issue_plan.update': orchestratorWrite('run.update'),
-  'run_step.create': orchestratorWrite('run.update'),
-  'brief.create': orchestratorWrite(
+  'issue_plan.update': agentWrite('run.update'),
+  'run_step.create': agentWrite('run.update'),
+  'brief.create': agentWrite(
     'execution.delegate',
     'briefs stage delegated work'
   ),
-  'brief.update': orchestratorWrite('execution.delegate'),
+  'brief.update': agentWrite('execution.delegate'),
   'run.workflow_apply': orchestratorWrite('execution.delegate'),
   'execution.report_promote': orchestratorWrite('documentation.manage'),
-  'decision.update': orchestratorWrite(
+  'decision.update': agentWrite(
     'decision.manage',
     'args.decision identifies the mutated decision'
   ),
-  'decision_reference.update': orchestratorWrite(
+  'decision_reference.update': agentWrite(
     'decision.manage',
     'args.decision identifies the mutated decision'
   ),
@@ -387,43 +407,43 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'args.seed.application.key identifies the seeded application anchor'
   ),
   // Release & Deployment tools (06c).
-  'release_unit.list': read('projects.read'),
+  'release_unit.list': orchestratorOnly(read('projects.read')),
   'release.get_status': read('projects.read'),
-  'release.prepare': {
+  'release.prepare': orchestratorOnly({
     access: 'write',
     capability: 'software.manage',
     resource: 'args.projectId + args.unit identify the prepared release unit',
-  },
+  }),
   'release.get': read('projects.read'),
-  'release.update': {
+  'release.update': orchestratorOnly({
     access: 'write',
     capability: 'software.manage',
     resource: 'args.releaseId identifies the updated release',
-  },
-  'deployment.create': {
+  }),
+  'deployment.create': orchestratorOnly({
     access: 'write',
     capability: 'software.manage',
     resource: 'args.releaseId identifies the deployed release',
-  },
-  'change_entry.create': {
+  }),
+  'change_entry.create': orchestratorOnly({
     access: 'write',
     capability: 'software.manage',
     resource: 'args.projectId + args.unit identify the release unit',
-  },
+  }),
   'deployment.rollback': {
     access: 'write',
     capability: 'software.manage',
     resource:
       'args.projectId + args.unit + args.environment identify the rollback target',
   },
-  'release.assess_impact': read('projects.read'),
-  'release.compare': read('projects.read'),
-  'report.get_shipped': read('projects.read'),
-  'release_notes.get': read('projects.read'),
-  'release_notes.update': {
+  'release.assess_impact': orchestratorOnly(read('projects.read')),
+  'release.compare': orchestratorOnly(read('projects.read')),
+  'report.get_shipped': orchestratorOnly(read('projects.read')),
+  'release_notes.get': orchestratorOnly(read('projects.read')),
+  'release_notes.update': orchestratorOnly({
     access: 'write',
     capability: 'software.manage',
     resource: 'args.releaseId identifies the release whose notes are updated',
-  },
-  'report.get_delivery': read('projects.read'),
+  }),
+  'report.get_delivery': orchestratorOnly(read('projects.read')),
 }

@@ -194,7 +194,7 @@ describe('MCP delegate tools', () => {
       expect(content.text).toContain('PROJECTS_PARENT_SESSION=agex_parent_123')
       // A headless command with the worker preamble as its prompt, not a bare binary.
       expect(content.text).toMatch(/ codex exec .*--model gpt-5 /)
-      expect(content.text).toContain('brief_context')
+      expect(content.text).toContain('projects_context')
       expect(content.text).toContain('brief_unreachable')
 
       const structured = result.structuredContent as DelegationStatus

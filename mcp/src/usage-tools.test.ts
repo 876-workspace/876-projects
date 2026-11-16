@@ -226,6 +226,7 @@ describe('usage.summary tool', () => {
     expect(MCP_TOOL_POLICY[USAGE_SUMMARY_TOOL_NAME]).toEqual({
       access: 'read',
       capability: 'projects.read',
+      roles: ['orchestrator'],
     })
   })
 })

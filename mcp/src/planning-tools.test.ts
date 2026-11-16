@@ -246,7 +246,7 @@ describe('planning tools', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
-  it('exposes exhibit descriptions to workers and artifacts to orchestrators', () => {
+  it('leaves exhibit descriptions to workers and limits plan artifacts to the orchestrator role', () => {
     expect(MCP_TOOL_POLICY['plan_exhibit.get']).toEqual({
       access: 'read',
       capability: 'projects.read',
@@ -259,6 +259,7 @@ describe('planning tools', () => {
       expect(MCP_TOOL_POLICY[name]).toEqual({
         access: 'write',
         capability: 'documentation.manage',
+        roles: ['orchestrator'],
       })
     }
     for (const name of [
@@ -269,6 +270,7 @@ describe('planning tools', () => {
       expect(MCP_TOOL_POLICY[name]).toEqual({
         access: 'read',
         capability: 'documentation.read',
+        roles: ['orchestrator'],
       })
     }
   })

@@ -66,7 +66,7 @@ describe('handlers', () => {
       expect(create).toHaveBeenCalledWith(config.organizationId, input)
       expect(textOf(result)).toContain('Warning [ISSUE_LOOKS_LIKE_RUN_REPORT]')
       expect(textOf(result)).toContain(
-        'execution_report_submit(execution=session id'
+        'execution.report workflow (execution=session id'
       )
       expect(result.structuredContent).toHaveProperty('issue.id', issue.id)
     }
@@ -375,7 +375,7 @@ describe('handlers', () => {
     expect(textOf(result)).toContain(
       '- shot.png — image/png, 2 KB — file `file_1`'
     )
-    expect(textOf(result)).toContain('record_attachment_get')
+    expect(textOf(result)).toContain('projects_read resource record_attachment')
   })
 
   it('issue.get_brief degrades when a sub-fetch fails', async () => {
