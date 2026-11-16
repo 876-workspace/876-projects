@@ -7,8 +7,10 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { DocsUndecidedData } from '@/features/docs/components/docs-undecided-data'
-import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../../_components/project-tabs.js'
+import { canAccess } from '@/lib/auth/access-context'
+import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
+import { projectDocsBase } from '@/features/docs/docs-catalog'
+import { loadDocsCatalog } from '@/features/docs/docs-unit-data'
 
 export async function generateMetadata({
   params,
@@ -25,23 +27,25 @@ export default async function DocsUndecidedPage({
   params: Promise<{ projectId: string }>
   searchParams: Promise<{ starting_after?: string }>
 }) {
-  await requireAppAccess({
+  const access = await requireAppAccess({
     module: 'projects',
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
   const { starting_after: startingAfter } = await searchParams
+  const base = projectDocsBase(projectId)
+  const catalog = await loadDocsCatalog(orgId, projectId)
   return (
     <div className="projects-page">
-      <ProjectBreadcrumb
-        projectId={projectId}
-        section={{
-          label: 'Docs',
-          href: `/projects/${encodeURIComponent(projectId)}/docs`,
-        }}
+      <DocsReaderHeader
+        base={base}
+        projectName={catalog.data?.project.name ?? 'Project'}
+        product={null}
+        current={{ key: 'undecided', label: 'Undecided' }}
+        sets={[]}
+        canMaintain={canAccess(access, 'docs.maintain')}
       />
-      <ProjectTabs projectId={projectId} />
       <h1 className="text-fg text-[22px] font-semibold tracking-tight">
         Undecided
       </h1>

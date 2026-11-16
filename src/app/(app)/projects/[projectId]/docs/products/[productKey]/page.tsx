@@ -3,17 +3,12 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { DocsBreadcrumb } from '@/features/docs/components/docs-breadcrumb'
 import { DocsDetail, DocsToc } from '@/features/docs/components/docs-data'
-import { DocsProductTabs } from '@/features/docs/components/docs-product-tabs'
+import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
 import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
-import {
-  DocsSearchForm,
-  DocsShell,
-} from '@/features/docs/components/docs-shell'
+import { DocsShell } from '@/features/docs/components/docs-shell'
 import {
   decodeSegment,
-  docsBreadcrumb,
   docsProductSetHref,
   findCatalogProduct,
   productTabs,
@@ -26,12 +21,11 @@ import {
   loadDocsSetMenu,
 } from '@/features/docs/docs-unit-data'
 import { projects } from '@/lib/clients/projects'
+import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../../../_components/project-tabs.js'
 
 type Params = Promise<{ projectId: string; productKey: string }>
 
@@ -50,7 +44,10 @@ export async function generateMetadata({
 }
 
 export default async function DocsProductPage({ params }: { params: Params }) {
-  await requireAppAccess({ module: 'projects', permission: 'projects.view' })
+  const access = await requireAppAccess({
+    module: 'projects',
+    permission: 'projects.view',
+  })
   const { orgId } = await requireProjectsContext()
   const { projectId, productKey: rawProduct } = await params
   const productKey = decodeSegment(rawProduct)
@@ -60,7 +57,6 @@ export default async function DocsProductPage({ params }: { params: Params }) {
   if (catalog.error || !catalog.data)
     return (
       <div className="projects-page">
-        <ProjectTabs projectId={projectId} />
         <ProjectsNotice
           title="Docs are unavailable"
           description={catalog.error?.message ?? 'Please try again.'}
@@ -85,20 +81,19 @@ export default async function DocsProductPage({ params }: { params: Params }) {
 
   return (
     <div className="projects-page">
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <DocsBreadcrumb
-          crumbs={docsBreadcrumb({
-            base,
-            projectName: catalog.data.project.name,
-            product,
-            set: null,
-          })}
-          currentLast
-        />
-        <DocsSearchForm base={base} query="" />
-      </div>
+      <DocsReaderHeader
+        base={base}
+        projectName={catalog.data.project.name}
+        product={product}
+        current={{
+          key: 'overview',
+          label:
+            product.sets.find((set) => set.key === 'overview')?.label ??
+            'Overview',
+        }}
+        sets={productTabs(base, product)}
+        canMaintain={canAccess(access, 'docs.maintain')}
+      />
       <header>
         <h1 className="text-fg text-[22px] font-semibold tracking-tight">
           {product.name}
@@ -109,7 +104,6 @@ export default async function DocsProductPage({ params }: { params: Params }) {
           </p>
         ) : null}
       </header>
-      <DocsProductTabs tabs={productTabs(base, product)} activeKey="overview" />
       <DocsShell
         nav={
           overviewMenu?.data ? (
@@ -147,9 +141,6 @@ export default async function DocsProductPage({ params }: { params: Params }) {
                     >
                       {set.label}
                     </Link>
-                    <span className="text-fg-muted text-small ml-2">
-                      {set.pageCount} {set.pageCount === 1 ? 'page' : 'pages'}
-                    </span>
                   </li>
                 ))}
               </ul>

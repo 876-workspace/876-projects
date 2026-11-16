@@ -71,23 +71,27 @@ afterEach(() => {
 })
 
 describe("Project's own doc set page", () => {
-  it('lists the Project sets as tabs and indents children under their parent', async () => {
+  it('shows the reader header with the one Project set as a plain label and indents children under their parent (D03)', async () => {
     render(
       await Page({
         params: Promise.resolve({ projectId: 'prj_1', setKey: 'guides' }),
       })
     )
     expect(mocks.setMenu).toHaveBeenCalledWith('org_1', 'prj_1', 'guides', {})
+    const location = screen.getByRole('navigation', { name: 'Docs location' })
     expect(
-      within(screen.getByRole('navigation', { name: 'Doc sets' })).getAllByRole(
-        'link'
-      )
-    ).toHaveLength(1)
+      within(location).queryByRole('list', { name: 'Doc sets' })
+    ).toBeNull()
     expect(
-      within(
-        screen.getByRole('navigation', { name: 'Breadcrumb' })
-      ).getAllByRole('listitem')
-    ).toHaveLength(3)
+      within(location)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['Docs', 'PROJ'])
+    expect(within(location).getByText('Guides')).toHaveAttribute(
+      'aria-current',
+      'page'
+    )
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
     const depthOf = (title: string) =>
       screen
         .getAllByRole('link', { name: title })

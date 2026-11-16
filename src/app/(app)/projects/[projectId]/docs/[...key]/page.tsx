@@ -7,20 +7,14 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../../_components/project-tabs.js'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import {
-  DocsShell,
-  DocsSearchForm,
-} from '@/features/docs/components/docs-shell'
+import { DocsShell } from '@/features/docs/components/docs-shell'
+import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
 import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
 import { DocsAboutPage } from '@/features/docs/components/docs-about-page'
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { DocsWhyData } from '@/features/docs/components/docs-why-data'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { DocsBreadcrumb } from '@/features/docs/components/docs-breadcrumb'
-import { DocsProductTabs } from '@/features/docs/components/docs-product-tabs'
 import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
 import {
   DocsDetail,
@@ -30,11 +24,7 @@ import {
   DocsToc,
   docsCodeExamples,
 } from '@/features/docs/components/docs-data'
-import {
-  docsBreadcrumb,
-  placementTabs,
-  projectDocsBase,
-} from '@/features/docs/docs-catalog'
+import { placementTabs, projectDocsBase } from '@/features/docs/docs-catalog'
 import {
   loadDocsCatalog,
   loadDocsSetMenu,
@@ -85,7 +75,6 @@ export default async function DocsPageDetailPage({
   if (result.error)
     return (
       <div className="projects-page">
-        <ProjectTabs projectId={projectId} />
         <ProjectsNotice
           title="Docs page unavailable"
           description={result.error.message}
@@ -116,27 +105,23 @@ export default async function DocsPageDetailPage({
     : [null, null]
   const catalogData = catalog?.data ?? null
   const menuData = menu?.data ?? null
-  const crumbs = docsBreadcrumb({
-    base,
-    projectName: catalogData?.project.name ?? 'Project',
-    product: placement?.product ?? null,
-    set: placement?.set ?? null,
-  })
+  const canMaintain = canAccess(access, 'docs.maintain')
   return (
     <div className="projects-page">
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <DocsBreadcrumb crumbs={crumbs} />
-        <DocsSearchForm base={base} query="" />
-      </div>
-      {placement && catalogData ? (
-        <DocsProductTabs
-          tabs={placementTabs(base, catalogData, placement)}
-          activeKey={placement.set.key}
-        />
-      ) : null}
+      <DocsReaderHeader
+        base={base}
+        projectName={catalogData?.project.name ?? 'Project'}
+        product={placement?.product ?? null}
+        current={placement?.set ?? null}
+        sets={
+          placement && catalogData
+            ? placementTabs(base, catalogData, placement)
+            : []
+        }
+        canMaintain={canMaintain}
+      />
       <DocsShell
+        reference={placement?.set.reference ?? false}
         nav={
           menuData ? (
             <DocsSetMenuNav
@@ -197,13 +182,13 @@ export default async function DocsPageDetailPage({
               orgId={orgId}
               projectId={projectId}
               entityId={detail.page.entityId}
-              canMaintain={canAccess(access, 'docs.maintain')}
+              canMaintain={canMaintain}
             />
           </Suspense>
         ) : null}
         {archived || hidden ? null : (
           <DocsAboutPage detail={detail} base={base}>
-            {canAccess(access, 'docs.maintain') ? (
+            {canMaintain ? (
               <Suspense fallback={null}>
                 <DocsSources orgId={orgId} projectId={projectId} />
               </Suspense>

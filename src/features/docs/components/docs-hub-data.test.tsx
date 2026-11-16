@@ -45,7 +45,7 @@ describe('DocsHubData', () => {
     )
     expect(screen.queryByText('Empty one')).toBeNull()
     expect(
-      screen.getByRole('link', { name: /API reference · Projects API/ })
+      screen.getByRole('link', { name: /^API reference\s*Projects API$/ })
     ).toBeInTheDocument()
     expect(mocks.list).toHaveBeenCalledWith('org_1', { limit: 25 })
     // Search is per Project: no box with two Projects.

@@ -38,10 +38,8 @@ export function DocsSetMenuNav({
 }) {
   const selected = selectedMenuItem(menu, activePageId, activeAnchor)
   const isSelected = (item: DocsMenuItem) => item === selected
-  const navId = `docs-menu-${menu.set.key}`
   return (
     <nav
-      id={navId}
       aria-label={`${menu.set.label} pages`}
       className="min-w-0 overflow-x-hidden"
     >
@@ -101,7 +99,7 @@ export function DocsSetMenuNav({
           })}
         </div>
       )}
-      {selected ? <DocsMenuActiveScroll navId={navId} /> : null}
+      {selected ? <DocsMenuActiveScroll /> : null}
     </nav>
   )
 }

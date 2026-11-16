@@ -21,7 +21,7 @@ afterEach(cleanup)
 const base = '/projects/prj_1/docs'
 
 describe('DocsProjectBlock', () => {
-  it('shows products with their sets and a Reference row titled set · product', () => {
+  it('shows products with their sets and a Reference row titled by set with the product under it, no counts and no Project description (D03)', () => {
     render(<DocsProjectBlock catalog={catalogFixture()} base={base} />)
     expect(
       screen.getByRole('heading', { level: 2, name: 'PROJ' })
@@ -31,11 +31,14 @@ describe('DocsProjectBlock', () => {
     const reference = screen
       .getByRole('heading', { name: 'Reference' })
       .closest('div')!
-    expect(
-      within(reference).getByRole('link', {
-        name: /API reference · Projects API/,
-      })
-    ).toHaveAttribute('href', `${base}/products/projects-api/api-reference`)
+    const card = within(reference).getByRole('link', { name: /API reference/ })
+    expect(card).toHaveAttribute(
+      'href',
+      `${base}/products/projects-api/api-reference`
+    )
+    expect(card.textContent).toBe('API referenceProjects API')
+    expect(screen.queryByText('The Projects product.')).toBeNull()
+    expect(screen.queryByText(/\d+ pages?$/)).toBeNull()
   })
 
   it("links a product's overview to the product page and its other sets to the set page", () => {
@@ -105,7 +108,7 @@ describe('DocsProjectBlock', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('lists a Project reference set under Reference with the Project name', () => {
+  it('lists a Project reference set under Reference by its set name alone', () => {
     render(
       <DocsProjectBlock
         catalog={catalogFixture({
@@ -115,9 +118,10 @@ describe('DocsProjectBlock', () => {
         base={base}
       />
     )
-    expect(
-      screen.getByRole('link', { name: /API reference · PROJ/ })
-    ).toHaveAttribute('href', `${base}/sets/api-reference`)
+    expect(screen.getByRole('link', { name: 'API reference' })).toHaveAttribute(
+      'href',
+      `${base}/sets/api-reference`
+    )
   })
 })
 
@@ -210,6 +214,10 @@ describe('DocsSetMenuNav', () => {
   it('scrolls the active item into view on load', () => {
     const scrollIntoView = vi.fn()
     Element.prototype.scrollIntoView = scrollIntoView
+    // jsdom lays nothing out; a visible menu has client rects.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+      {},
+    ] as unknown as DOMRectList)
     render(
       <DocsSetMenuNav
         menu={menuFixture()}
@@ -261,28 +269,38 @@ describe('DocsBreadcrumb', () => {
 })
 
 describe('DocsSetView', () => {
-  it('lists groups and items in menu order, with the set tab current and anchors kept', () => {
-    render(
+  it('reads in reader mode: one header with the switcher, no Project title, description or tabs, three panes (D03)', () => {
+    const { container } = render(
       <DocsSetView
         catalog={catalogFixture()}
         menu={menuFixture()}
         base={base}
+        canMaintain={false}
       />
     )
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Projects API' })
+      screen.queryByRole('heading', { level: 1, name: 'Projects API' })
+    ).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'API reference' })
     ).toBeInTheDocument()
+    expect(screen.queryByText('The Projects product.')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Doc sets' })).toBeNull()
     expect(
-      within(
-        screen.getByRole('navigation', { name: 'Breadcrumb' })
-      ).getAllByRole('listitem')
-    ).toHaveLength(4)
+      container.querySelectorAll('[data-docs-reader-header]')
+    ).toHaveLength(1)
     expect(
-      within(screen.getByRole('navigation', { name: 'Doc sets' })).getByRole(
-        'link',
-        { name: 'API reference' }
-      )
+      within(screen.getByRole('list', { name: 'Doc sets' })).getByRole('link', {
+        name: 'API reference',
+      })
     ).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('link', { name: 'Maintain' })).toBeNull()
+    expect(
+      container
+        .querySelector('[data-docs-shell]')
+        ?.getAttribute('data-docs-shell')
+    ).toBe('reference')
     const headings = screen
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent)
@@ -340,19 +358,20 @@ describe('DocsSetView', () => {
         catalog={catalogFixture({ products: [], projectSets: [guidesSet] })}
         menu={menu}
         base={base}
+        canMaintain
       />
     )
-    // The Project's own tab bar and a three-part breadcrumb.
+    // The Project's own set: a plain label in the header, two panes.
+    expect(screen.queryByRole('list', { name: 'Doc sets' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Maintain' })).toHaveAttribute(
+      'href',
+      `${base}/maintain`
+    )
     expect(
-      within(screen.getByRole('navigation', { name: 'Doc sets' })).getAllByRole(
-        'link'
-      )
-    ).toHaveLength(1)
-    expect(
-      within(
-        screen.getByRole('navigation', { name: 'Breadcrumb' })
-      ).getAllByRole('listitem')
-    ).toHaveLength(3)
+      container
+        .querySelector('[data-docs-shell]')
+        ?.getAttribute('data-docs-shell')
+    ).toBe('guide')
     const depths = [...container.querySelectorAll('li[data-depth]')].map(
       (item) => [item.textContent, item.getAttribute('data-depth')]
     )

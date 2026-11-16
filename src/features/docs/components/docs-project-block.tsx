@@ -6,17 +6,12 @@ import {
   docsProductHref,
   docsProductSetHref,
   docsProjectSetHref,
-  docsReferenceTitle,
   productHasPages,
 } from '../docs-catalog.js'
 import { docsPageHref } from '../docs-tree.js'
 
 const cardClass =
   'border-line hover:bg-fg/[0.03] focus-visible:outline-info block rounded-lg border p-4 focus-visible:outline-2'
-
-function pagesLabel(count: number): string {
-  return `${count} ${count === 1 ? 'page' : 'pages'}`
-}
 
 type Card = {
   key: string
@@ -42,22 +37,26 @@ function startHereCards(catalog: DocsCatalog, base: string): Card[] {
     cards.push({
       key: set.key,
       title: set.label,
-      subtitle: pagesLabel(set.pageCount),
+      subtitle: null,
       href: docsProjectSetHref(base, set.key),
     })
   }
   return cards
 }
 
-/** One card per reference set, across the Project's products. */
+/**
+ * One card per reference set, across the Project's products (D03). The block
+ * already names the Project, so its own sets show only the set; a product's
+ * set names the product once, under the set.
+ */
 function referenceCards(catalog: DocsCatalog, base: string): Card[] {
   return [
     ...catalog.projectSets
       .filter((set) => set.reference)
       .map((set) => ({
         key: `project:${set.key}`,
-        title: docsReferenceTitle(set.label, catalog.project.name),
-        subtitle: pagesLabel(set.pageCount),
+        title: set.label,
+        subtitle: null,
         href: docsProjectSetHref(base, set.key),
       })),
     ...catalog.products.flatMap((product) =>
@@ -65,8 +64,8 @@ function referenceCards(catalog: DocsCatalog, base: string): Card[] {
         .filter((set) => set.reference)
         .map((set) => ({
           key: `${product.key}:${set.key}`,
-          title: docsReferenceTitle(set.label, product.name),
-          subtitle: pagesLabel(set.pageCount),
+          title: set.label,
+          subtitle: product.name,
           href: docsProductSetHref(base, product.key, set.key),
         }))
     ),
@@ -95,9 +94,10 @@ function CardGrid({ cards }: { cards: readonly Card[] }) {
 }
 
 /**
- * One Project's block of the Docs catalog (D27): its name and description, a
- * Start here row, a card per product and a Reference row. Renders nothing for
- * a Project with no visible pages.
+ * One Project's block of the Docs catalog (D27): its name, a Start here row, a
+ * card per product and a Reference row. Never the Project's work-tracking
+ * description (D03), and no page counts. Renders nothing for a Project with no
+ * visible pages.
  *
  * `base` is the Project's docs base (`/projects/{id}/docs`).
  */
@@ -131,11 +131,6 @@ export function DocsProjectBlock({
             catalog.project.name
           )}
         </h2>
-        {catalog.project.description ? (
-          <p className="text-fg-muted text-small mt-1 max-w-[68ch]">
-            {catalog.project.description}
-          </p>
-        ) : null}
       </header>
       {start.length > 0 ? (
         <div>

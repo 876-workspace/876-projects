@@ -29,11 +29,23 @@ vi.mock('@/lib/clients/projects', () => ({
   },
 }))
 vi.mock('../../_components/project-breadcrumb.js', () => ({
-  ProjectBreadcrumb: () => null,
+  ProjectBreadcrumb: () => <p>Project breadcrumb marker</p>,
 }))
 vi.mock('../../_components/project-tabs.js', () => ({
-  ProjectTabs: () => null,
+  ProjectTabs: () => <p>Project tabs marker</p>,
 }))
+
+/** The reader header's location links and set switcher (D03). */
+function readerHeader() {
+  const location = screen.getByRole('navigation', { name: 'Docs location' })
+  return {
+    location,
+    links: within(location)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+    sets: within(location).queryByRole('list', { name: 'Doc sets' }),
+  }
+}
 // Async server components that read other services are replaced by markers;
 // everything else on the page is the real component.
 vi.mock('@/features/docs/components/docs-why-data', () => ({
@@ -225,7 +237,7 @@ describe('Docs page route', () => {
     const article = screen.getByRole('article')
     const outside = [
       article,
-      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+      screen.getByRole('navigation', { name: 'Docs location' }),
     ]
     for (const element of outside)
       expect(element).not.toHaveTextContent(
@@ -282,7 +294,7 @@ describe('Docs page route', () => {
       expect(screen.queryByText(text)).toBeNull()
   })
 
-  it('shows the four-part breadcrumb, the set tab as current and the menu item as current', async () => {
+  it('reads in reader mode: one header with the set switcher, no Project frame, and the menu item current (D03)', async () => {
     mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
     await renderPage()
     expect(mocks.setMenu).toHaveBeenCalledWith(
@@ -291,22 +303,22 @@ describe('Docs page route', () => {
       'api-reference',
       { product: 'projects-api' }
     )
-    const crumbs = within(
-      screen.getByRole('navigation', { name: 'Breadcrumb' })
-    ).getAllByRole('listitem')
-    expect(crumbs.map((item) => item.textContent?.replace('▸', ''))).toEqual([
-      'Docs',
-      'PROJ',
-      'Projects API',
-      'API reference',
-    ])
-    const tabs = screen.getByRole('navigation', { name: 'Doc sets' })
+    expect(screen.queryByText('Project tabs marker')).toBeNull()
+    expect(screen.queryByText('Project breadcrumb marker')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull()
+    const header = readerHeader()
+    expect(header.links.slice(0, 2)).toEqual(['Docs', 'Projects API'])
+    expect(header.sets).not.toBeNull()
     expect(
-      within(tabs).getByRole('link', { name: 'API reference' })
+      within(header.sets!).getByRole('link', { name: 'API reference' })
     ).toHaveAttribute('aria-current', 'page')
     expect(
-      within(tabs).getByRole('link', { name: 'Overview' })
+      within(header.sets!).getByRole('link', { name: 'Overview' })
     ).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Maintain' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/docs/maintain'
+    )
     const menus = screen.getAllByRole('navigation', {
       name: 'API reference pages',
     })
@@ -314,6 +326,30 @@ describe('Docs page route', () => {
       expect(
         within(menu).getByRole('link', { name: 'The Issue object' })
       ).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('shows Maintain in the header only to maintainers (D04)', async () => {
+    mocks.canAccess.mockReturnValue(false)
+    mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
+    await renderPage()
+    expect(screen.queryByRole('link', { name: 'Maintain' })).toBeNull()
+  })
+
+  it('uses three panes for a reference set', async () => {
+    mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
+    const { container } = render(
+      await Page({
+        params: Promise.resolve({
+          projectId: 'prj_1',
+          key: ['projects-api', 'issues'],
+        }),
+      })
+    )
+    expect(
+      container
+        .querySelector('[data-docs-shell]')
+        ?.getAttribute('data-docs-shell')
+    ).toBe('reference')
   })
 
   it('follows the set menu for previous and next', async () => {
@@ -375,20 +411,20 @@ describe('Docs page route', () => {
       })
     )
     expect(mocks.setMenu).toHaveBeenCalledWith('org_1', 'prj_1', 'guides', {})
-    const crumbs = within(
-      screen.getByRole('navigation', { name: 'Breadcrumb' })
-    ).getAllByRole('listitem')
-    expect(crumbs.map((item) => item.textContent?.replace('▸', ''))).toEqual([
-      'Docs',
-      'PROJ',
-      'Guides',
-    ])
-    const tabs = screen.getByRole('navigation', { name: 'Doc sets' })
-    expect(within(tabs).getAllByRole('link')).toHaveLength(1)
-    expect(within(tabs).getByRole('link', { name: 'Guides' })).toHaveAttribute(
+    const header = readerHeader()
+    expect(header.links).toEqual(['Docs', 'PROJ'])
+    // One set: a plain label, no switcher.
+    expect(header.sets).toBeNull()
+    expect(within(header.location).getByText('Guides')).toHaveAttribute(
       'aria-current',
       'page'
     )
+    expect(
+      screen
+        .getAllByRole('navigation', { name: 'Guides pages' })[0]
+        ?.closest('[data-docs-shell]')
+        ?.getAttribute('data-docs-shell')
+    ).toBe('guide')
   })
 
   it('keeps its own menu and asks for related entities when the page relates to another product', async () => {
@@ -421,11 +457,8 @@ describe('Docs page route', () => {
     })
     await renderPage()
     expect(mocks.setMenu).not.toHaveBeenCalled()
-    expect(screen.queryByRole('navigation', { name: 'Doc sets' })).toBeNull()
-    expect(
-      within(
-        screen.getByRole('navigation', { name: 'Breadcrumb' })
-      ).getAllByRole('listitem')
-    ).toHaveLength(2)
+    const header = readerHeader()
+    expect(header.sets).toBeNull()
+    expect(header.links).toEqual(['Docs', 'Project'])
   })
 })

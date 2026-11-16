@@ -59,11 +59,6 @@ export function docsMenuItemHref(base: string, item: DocsMenuItem): string {
   return item.anchor ? `${href}#${encodeURIComponent(item.anchor)}` : href
 }
 
-/** Reference set card title: `{set label} · {product name}` (§6.1). */
-export function docsReferenceTitle(setLabel: string, owner: string): string {
-  return `${setLabel} · ${owner}`
-}
-
 /** Whether a product has anything a reader can open. */
 export function productHasPages(product: CatalogProduct): boolean {
   return product.overviewPageKey !== null || product.sets.length > 0
