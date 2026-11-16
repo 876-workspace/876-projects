@@ -62,7 +62,7 @@ export async function exportToolRegistry(): Promise<ToolRegistryExport> {
     .sort((a, b) => a.id.localeCompare(b.id))
   const snapshot = await collectMcpToolSnapshot(server)
   snapshot.tools.sort((a, b) => a.name.localeCompare(b.name))
-  return { snapshot, operations: catalog }
+  return { snapshot: { ...snapshot, operations: catalog }, operations: catalog }
 }
 
 if (
