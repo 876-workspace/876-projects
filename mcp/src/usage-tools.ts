@@ -12,7 +12,7 @@ import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { resolveProjectId } from './handlers.js'
 
-export const USAGE_SUMMARY_TOOL_NAME = 'usage_summary'
+export const USAGE_SUMMARY_TOOL_NAME = 'usage.summary'
 export const USAGE_SUMMARY_DESCRIPTION =
   'Show token use and estimated cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Estimates use public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
 
@@ -90,8 +90,7 @@ export function formatUsageSummary(summary: UsageSummaryOutput): string {
         `- ${account.label} (${account.providerKey}, ${account.kind}, ${account.status}${tightestPart}):`
       )
       for (const limit of account.windows) {
-        const scopePart =
-          limit.scope !== 'account' ? ` [${limit.scope}]` : ''
+        const scopePart = limit.scope !== 'account' ? ` [${limit.scope}]` : ''
         const modelPart = limit.scopeModel ? ` (${limit.scopeModel})` : ''
         const resetPart =
           limit.resetsAt !== null

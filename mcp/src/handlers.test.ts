@@ -72,7 +72,7 @@ describe('handlers', () => {
     }
   )
 
-  it('issues_list forwards tenant-configured workflow-state keys', async () => {
+  it('issue.list forwards tenant-configured workflow-state keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({
       data: {
         object: 'list',
@@ -96,7 +96,7 @@ describe('handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('issues_list converts ISO updatedSince to seconds and rejects unknown keys', async () => {
+  it('issue.list converts ISO updatedSince to seconds and rejects unknown keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -120,7 +120,7 @@ describe('handlers', () => {
     expect(invalid.isError).toBe(true)
   })
 
-  it('issue_get includes comments by default and can skip them', async () => {
+  it('issue.get includes comments by default and can skip them', async () => {
     const retrieveSpy = vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -151,7 +151,7 @@ describe('handlers', () => {
     expect(textOf(withoutComments)).toContain('CONSOLE-12')
   })
 
-  it('issue_get warns when the thread exceeds the intake cap', async () => {
+  it('issue.get warns when the thread exceeds the intake cap', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -190,7 +190,7 @@ describe('handlers', () => {
     })
   })
 
-  it('goal_get returns member issues and record attachments', async () => {
+  it('goal.get returns member issues and record attachments', async () => {
     const goal = {
       object: 'projects.goal' as const,
       id: 'ms_v1',
@@ -266,7 +266,7 @@ describe('handlers', () => {
     })
   })
 
-  it('issue_brief returns the shared formatted brief for a fixture issue', async () => {
+  it('issue.get_brief returns the shared formatted brief for a fixture issue', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: {
         ...mockIssue,
@@ -378,7 +378,7 @@ describe('handlers', () => {
     expect(textOf(result)).toContain('record_attachment_get')
   })
 
-  it('issue_brief degrades when a sub-fetch fails', async () => {
+  it('issue.get_brief degrades when a sub-fetch fails', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -449,7 +449,7 @@ describe('handlers', () => {
     expect(textOf(result)).toContain('> Note: Sub-issues could not be loaded.')
   })
 
-  it('issue_brief returns the standard not-found error for an unknown ref', async () => {
+  it('issue.get_brief returns the standard not-found error for an unknown ref', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: null,
       error: { code: 'projects/issue-not-found', message: 'Issue not found' },
@@ -461,7 +461,7 @@ describe('handlers', () => {
     expect(textOf(result)).toContain('projects/issue-not-found')
   })
 
-  it('issue_create forwards configured type, goal, custom fields and creator', async () => {
+  it('issue.create forwards configured type, goal, custom fields and creator', async () => {
     const createSpy = vi.spyOn(client.issues, 'create').mockResolvedValueOnce({
       data: mockIssue,
       error: null,
@@ -493,7 +493,7 @@ describe('handlers', () => {
     })
   })
 
-  it('issue_create and issue_update forward workKind', async () => {
+  it('issue.create and issue.update forward workKind', async () => {
     const createSpy = vi.spyOn(client.issues, 'create').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -614,7 +614,7 @@ describe('handlers', () => {
     )
   })
 
-  it('issues_list forwards the workKind filter', async () => {
+  it('issue.list forwards the workKind filter', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -633,7 +633,7 @@ describe('handlers', () => {
     })
   })
 
-  it('issue_update forwards configured structure changes', async () => {
+  it('issue.update forwards configured structure changes', async () => {
     const updated = {
       ...mockIssue,
       status: 'ready-for-qa',
@@ -818,7 +818,7 @@ describe('handlers', () => {
     expect(commentSpy).not.toHaveBeenCalled()
   })
 
-  it('issue_comments preserves thread order and validates limits', async () => {
+  it('issue_comment.list preserves thread order and validates limits', async () => {
     const older = { ...mockComment, id: 'cmt_old', body: 'First thought' }
     const newer = { ...mockComment, id: 'cmt_new', body: 'Second thought' }
     const listSpy = vi.spyOn(client.comments, 'list').mockResolvedValueOnce({
@@ -858,7 +858,7 @@ describe('handlers', () => {
     expect(invalid.isError).toBe(true)
   })
 
-  it('issue_comments names the resumed window honestly when more remain', async () => {
+  it('issue_comment.list names the resumed window honestly when more remain', async () => {
     vi.spyOn(client.comments, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -887,7 +887,7 @@ describe('handlers', () => {
     })
   })
 
-  it('issue_comments shows no continuation once a resumed window completes', async () => {
+  it('issue_comment.list shows no continuation once a resumed window completes', async () => {
     vi.spyOn(client.comments, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -914,7 +914,7 @@ describe('handlers', () => {
     })
   })
 
-  it('goal_get continues member issues through an explicit cursor', async () => {
+  it('goal.get continues member issues through an explicit cursor', async () => {
     vi.spyOn(client.goals, 'retrieve').mockResolvedValue({
       data: {
         object: 'projects.goal' as const,
@@ -1013,7 +1013,7 @@ describe('handlers', () => {
     )
   })
 
-  it('goal_get continues truncated attachments with the exact cursor', async () => {
+  it('goal.get continues truncated attachments with the exact cursor', async () => {
     vi.spyOn(client.goals, 'retrieve').mockResolvedValue({
       data: {
         object: 'projects.goal' as const,
@@ -1061,14 +1061,14 @@ describe('handlers', () => {
       goal: 'ms_v1',
     })
 
-    expect(textOf(result)).toContain('record_attachments_list {')
+    expect(textOf(result)).toContain('record_attachment.list {')
     expect(textOf(result)).toContain('cursor: "cursor_ms"')
     expect(result.structuredContent).toMatchObject({
       attachmentNotice: 'Attachment list truncated (entry limit).',
     })
   })
 
-  it('goal_get reports an attachment failure as unreviewed evidence', async () => {
+  it('goal.get reports an attachment failure as unreviewed evidence', async () => {
     vi.spyOn(client.goals, 'retrieve').mockResolvedValue({
       data: {
         object: 'projects.goal' as const,
@@ -1119,7 +1119,7 @@ describe('handlers', () => {
     )
   })
 
-  it('issue_brief carries the exact comment continuation call', async () => {
+  it('issue.get_brief carries the exact comment continuation call', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -1200,7 +1200,7 @@ describe('handlers', () => {
     expect(textOf(result)).toContain('startingAfter: "cmt_10_99"')
   })
 
-  it('issue_brief reports an attachment failure as unreviewed evidence', async () => {
+  it('issue.get_brief reports an attachment failure as unreviewed evidence', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -1275,7 +1275,7 @@ describe('handlers', () => {
     )
   })
 
-  it('issue_brief carries truncated evidence continuations with cursors', async () => {
+  it('issue.get_brief carries truncated evidence continuations with cursors', async () => {
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -1371,12 +1371,12 @@ describe('handlers', () => {
     expect(text).toContain('Attachment list truncated (entry limit).')
     expect(text).toContain('2 attachments unavailable.')
     expect(text).toContain('[unsupported-type]')
-    expect(text).toContain('record_attachments_list {')
+    expect(text).toContain('record_attachment.list {')
     expect(text).toContain('cursor: "cursor_brief"')
     expect(text).toContain('includeComments: true,')
   })
 
-  it('workspace_get derives open issue filters from configured state categories', async () => {
+  it('workspace.get derives open issue filters from configured state categories', async () => {
     vi.spyOn(client.tenants, 'retrieve').mockResolvedValueOnce({
       data: mockTenant,
       error: null,
@@ -1443,7 +1443,7 @@ describe('handlers', () => {
     expect(textOf(result)).toContain('open-issues:5')
   })
 
-  it('project_create and project_update forward project default work item type', async () => {
+  it('project.create and project_update forward project default work item type', async () => {
     const createSpy = vi
       .spyOn(client.projects, 'create')
       .mockResolvedValueOnce({
@@ -1485,7 +1485,7 @@ describe('handlers', () => {
     })
   })
 
-  it('project_get resolves a project key before retrieval', async () => {
+  it('project.get resolves a project key before retrieval', async () => {
     vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
       data: {
         object: 'list',
@@ -1507,7 +1507,7 @@ describe('handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('project_overview_get resolves a key and returns the overview', async () => {
+  it('context.project resolves a key and returns the overview', async () => {
     vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
       data: {
         object: 'list',
@@ -1553,7 +1553,15 @@ describe('handlers', () => {
       initiatives: [],
       blockers: [],
       recentActivity: [],
-      totals: { teams: 0, members: 0, collaborators: 0, labels: 0, initiatives: 0, blockedIssues: 0, blockers: 0 },
+      totals: {
+        teams: 0,
+        members: 0,
+        collaborators: 0,
+        labels: 0,
+        initiatives: 0,
+        blockedIssues: 0,
+        blockers: 0,
+      },
     }
     const overviewSpy = vi
       .spyOn(client.projects, 'overview')
@@ -1571,7 +1579,7 @@ describe('handlers', () => {
     })
   })
 
-  it('projects_list forwards project filters', async () => {
+  it('project.list forwards project filters', async () => {
     const listSpy = vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
       data: {
         object: 'list',

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setCurrentSession } from '../agent-session-tools.js'
+import { callOperation } from '../test-support/operations.js'
 import { createIdempotencyStore } from './idempotency.js'
 import { handleWorkflow } from './workflow.js'
 import { connectedGateway, depsOf, extra, textOf } from './test-support.js'
@@ -38,7 +39,7 @@ const body = (result: { content?: unknown }) =>
     .join('\n')
 
 describe('projects_workflow', () => {
-  it('runs docs.check with the legacy docs_check result', async () => {
+  it('runs docs.check with the docs.check operation result', async () => {
     const g = await gateway()
     dir = await mkdtemp(join(tmpdir(), 'gateway-docs-'))
     await writeFile(join(dir, 'file.ts'), 'hello')
@@ -66,18 +67,15 @@ describe('projects_workflow', () => {
       error: null,
     } as never)
     const input = { project: 'prj_1', paths: ['file.ts'] }
-    const legacy = await g.client.callTool({
-      name: 'docs_check',
-      arguments: input,
-    })
+    const direct = await callOperation(g.registry, 'docs.check', input)
     const viaWorkflow = await run(g, { name: 'docs.check', input })
-    expect(legacy.isError).not.toBe(true)
+    expect(direct.isError).not.toBe(true)
     expect(textOf(viaWorkflow).split('\n')[0]).toBe('docs.check: done')
-    expect(body(viaWorkflow)).toBe(textOf(legacy))
-    expect(viaWorkflow.structuredContent).toEqual(legacy.structuredContent)
+    expect(body(viaWorkflow)).toBe(textOf(direct))
+    expect(viaWorkflow.structuredContent).toEqual(direct.structuredContent)
   })
 
-  it('runs execution.report with the legacy execution_report_submit result', async () => {
+  it('runs execution.report with the execution.report operation result', async () => {
     const g = await gateway()
     const report = {
       object: 'projects.execution-report',
@@ -113,15 +111,12 @@ describe('projects_workflow', () => {
       status: 'final',
       result: 'completed',
     }
-    const legacy = await g.client.callTool({
-      name: 'execution_report_submit',
-      arguments: input,
-    })
+    const direct = await callOperation(g.registry, 'execution.report', input)
     const viaWorkflow = await run(g, { name: 'execution.report', input })
     expect(create).toHaveBeenCalledTimes(2)
-    expect(legacy.isError).not.toBe(true)
+    expect(direct.isError).not.toBe(true)
     expect(textOf(viaWorkflow).split('\n')[0]).toBe('execution.report: done')
-    expect(body(viaWorkflow)).toBe(textOf(legacy))
+    expect(body(viaWorkflow)).toBe(textOf(direct))
   })
 
   it('answers an unknown workflow with the allowed names', async () => {

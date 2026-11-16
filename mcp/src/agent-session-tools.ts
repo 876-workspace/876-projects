@@ -27,13 +27,6 @@ import {
   withSessionStateLock,
 } from '@876/projects/agent-session-state'
 import { nativeWorkSessionKey } from './work-session.js'
-import { instructionsForProfile } from './agent-instructions.js'
-import type { ProjectsMcpProfile } from './tool-profile.js'
-import type { AgentFeatures } from '@876/projects/agent-configuration'
-import {
-  DEFAULT_FEATURES,
-  filterFeatureInstructions,
-} from './feature-policy.js'
 
 const requestSession = new AsyncLocalStorage<string>()
 export const getRequestSession = () =>
@@ -116,7 +109,7 @@ const stage = z.enum([
   'waiting',
 ])
 export const sessionSchemas = {
-  session_start: z.object({
+  'session.start': z.object({
     title: text.max(200),
     plan: z.array(text.max(300)).max(50).optional(),
     stage: z.enum(['planning', 'implementing']).optional(),
@@ -129,7 +122,7 @@ export const sessionSchemas = {
     role: text.optional(),
     harness: text.optional(),
   }),
-  session_update: z.object({
+  'session.update': z.object({
     session: text.optional(),
     title: text.max(200).optional(),
     role: text.optional(),
@@ -155,7 +148,7 @@ export const sessionSchemas = {
       .max(50)
       .optional(),
   }),
-  session_end: z.object({
+  'session.end': z.object({
     session: text.optional(),
     outcome: z.enum(['completed', 'failed', 'cancelled', 'handed_off']),
     summary: text.max(2000),
@@ -167,7 +160,7 @@ export const sessionSchemas = {
       .max(500)
       .optional(),
   }),
-  sessions_list: z.object({
+  'session.list': z.object({
     root: text.optional(),
     project: text.optional(),
     state: z.enum(['live', 'ended', 'all']).optional(),
@@ -179,15 +172,8 @@ export function registerAgentSessionTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config,
-  identity: () => { name: string; version: string } | undefined,
-  onRole?: (role: string) => ProjectsMcpProfile,
-  getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
+  identity: () => { name: string; version: string } | undefined
 ) {
-  const roleGuidance = (role?: string) => {
-    if (!role) return ''
-    const profile = onRole?.(role) ?? config.profile ?? 'agent'
-    return `\n${filterFeatureInstructions(instructionsForProfile(profile), getFeatures())}`
-  }
   const descriptions: Record<string, string> = {
     title: 'Work title.',
     plan: 'Implementation steps.',
@@ -215,7 +201,7 @@ export function registerAgentSessionTools(
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
   }
-  let workerSession =
+  const workerSession =
     config.principal?.grant.executionId ??
     process.env.PROJECTS_EXECUTION_ID ??
     process.env.PROJECTS_CALLER_EXECUTION_ID
@@ -228,12 +214,12 @@ export function registerAgentSessionTools(
       name,
       {
         description: {
-          session_start:
-            'Start tracked work when you have no session yet. Hooks, launchers and brief_context usually create it for you; use the session id you were given instead of starting another.',
-          session_update: 'Update session stage, note or plan progress.',
-          session_end:
-            'Finish a session with outcome and changed paths. For delegated work, submit execution_report_submit first; this summary alone is not its written report.',
-          sessions_list: 'List current session activity as a compact tree.',
+          'session.start':
+            'Start tracked work when you have no session yet. Hooks, launchers and projects_context usually create it for you; use the session id you were given instead of starting another.',
+          'session.update': 'Update session stage, note or plan progress.',
+          'session.end':
+            'Finish a session with outcome and changed paths. For delegated work, submit the execution.report workflow first; this summary alone is not its written report.',
+          'session.list': 'List current session activity as a compact tree.',
         }[name],
         inputSchema: lenientSchema(
           z.object(
@@ -249,19 +235,19 @@ export function registerAgentSessionTools(
         ),
         outputSchema: z.object({}).passthrough(),
         annotations: {
-          readOnlyHint: name === 'sessions_list',
+          readOnlyHint: name === 'session.list',
           destructiveHint: false,
-          idempotentHint: name !== 'session_start',
+          idempotentHint: name !== 'session.start',
           openWorldHint: false,
         },
       },
       withToolErrorBoundary(async (raw: unknown) => {
         // Registration combines heterogeneous schemas; each branch uses its own validated shape.
-        const a = raw as z.infer<typeof sessionSchemas.session_start> &
-          z.infer<typeof sessionSchemas.session_update> &
-          z.infer<typeof sessionSchemas.session_end> &
-          z.infer<typeof sessionSchemas.sessions_list>
-        if (name === 'session_start') {
+        const a = raw as z.infer<(typeof sessionSchemas)['session.start']> &
+          z.infer<(typeof sessionSchemas)['session.update']> &
+          z.infer<(typeof sessionSchemas)['session.end']> &
+          z.infer<(typeof sessionSchemas)['session.list']>
+        if (name === 'session.start') {
           if (
             config.principal &&
             a.parent !== config.principal.grant.executionId
@@ -295,11 +281,8 @@ export function registerAgentSessionTools(
               )
               if (updated.error) return toolError(updated.error)
               setCurrentSession(bound.data.id)
-              const guidance = roleGuidance(
-                a.role ?? bound.data.identity?.role ?? undefined
-              )
               return toolSuccess(
-                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.${guidance}\n${await fleetSummary(client, org)}`,
+                `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.\n${await fleetSummary(client, org)}`,
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
@@ -367,7 +350,6 @@ export function registerAgentSessionTools(
             const brief =
               (result.data as unknown as { workerBrief?: string })
                 .workerBrief ?? ''
-            const guidance = !a.parent ? roleGuidance(a.role) : ''
             return toolSuccess(
               [
                 `session: ${session.id}`,
@@ -378,9 +360,9 @@ export function registerAgentSessionTools(
                 await fleetSummary(client, org),
                 a.parent
                   ? brief
-                  : 'To give another agent work, use delegate or launch it with the Brief id in its prompt.',
+                  : 'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
                 ...(identityWarning ? [identityWarning] : []),
-                `next: keep using your own todo tool; send plan progress with session_update${guidance}`,
+                `next: keep using your own todo tool; send plan progress with projects_session update`,
               ].join('\n'),
               { ...result.data, sessionId: session.id }
             )
@@ -389,12 +371,9 @@ export function registerAgentSessionTools(
             ? withSessionStateLock(homedir(), nativeId, start)
             : start()
         }
-        if (name === 'sessions_list') {
-          const root =
-            config.profile === 'worker' || config.principal
-              ? (workerSession ?? a.root)
-              : a.root
-          if ((config.profile === 'worker' || config.principal) && !root)
+        if (name === 'session.list') {
+          const root = config.principal ? (workerSession ?? a.root) : a.root
+          if (config.principal && !root)
             return toolError(
               'projects/invalid-request',
               'root: supply a bound worker session'
@@ -448,7 +427,7 @@ export function registerAgentSessionTools(
         if (!id)
           return toolError(
             'projects/invalid-request',
-            'session: supply a session id or call session_start'
+            'session: supply a session id or call projects_session start'
           )
         if (config.principal || process.env.PROJECTS_CALLER_EXECUTION_ID) {
           const denial = requireWriteCapability(
@@ -458,16 +437,8 @@ export function registerAgentSessionTools(
           )
           if (denial) return denial
         }
-        if (config.profile === 'worker') {
-          if (workerSession && id !== workerSession)
-            return toolError(
-              'auth/forbidden-capability',
-              'session: use your bound worker session'
-            )
-          workerSession = id
-        }
         const r =
-          name === 'session_update'
+          name === 'session.update'
             ? await withSessionActivity(id, () =>
                 client.agentSessions.update(org, id, {
                   title: a.title,
@@ -494,29 +465,23 @@ export function registerAgentSessionTools(
                 })
               )
         if (r.error) return toolError(r.error)
-        if (name === 'session_update' && !getCurrentSession())
+        if (name === 'session.update' && !getCurrentSession())
           setCurrentSession(id)
-        const guidance =
-          name === 'session_update' && id === getCurrentSession()
-            ? roleGuidance(a.role ?? r.data.identity?.role ?? undefined)
-            : ''
         const unfinished =
-          name === 'session_update' && r.data.identity?.role === 'orchestrator'
+          name === 'session.update' && r.data.identity?.role === 'orchestrator'
             ? unfinishedChildren(r.data)
             : []
         const warning = unfinished.length
           ? `\nWarning: unfinished children: ${unfinished.map((child) => child.id).join(', ')}`
           : ''
-        if (name === 'session_end' && id === getCurrentSession()) {
+        if (name === 'session.end' && id === getCurrentSession())
           setCurrentSession()
-          onRole?.('implementer')
-        }
         const docsLine =
-          name === 'session_end'
+          name === 'session.end'
             ? await docsRequirementLine(client, config, r.data.runId)
             : ''
         const releaseWarning =
-          name === 'session_end'
+          name === 'session.end'
             ? r.data.warnings?.length
               ? r.data.warnings
                   .map((w) =>
@@ -530,7 +495,7 @@ export function registerAgentSessionTools(
                 : ''
             : ''
         return toolSuccess(
-          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${guidance}${docsLine}${releaseWarning}`,
+          `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${docsLine}${releaseWarning}`,
           { ...r.data, sessionId: id }
         )
       })

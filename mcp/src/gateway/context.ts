@@ -79,14 +79,14 @@ const ROLE_DEFAULTS: Record<Role, { slug: string; bundled: string }> = {
 }
 
 /** Text for a section that needs an input the caller did not give. */
-const PROJECT_UNKNOWN = 'The project for this work is unknown. Pass project, or an issue that belongs to one.'
+const PROJECT_UNKNOWN =
+  'The project for this work is unknown. Pass project, or an issue that belongs to one.'
 
 /** Orchestrator by session or principal role, worker by delegation grant, else agent. */
 export function roleOf(deps: GatewayDeps): Role {
   const { config } = deps
   if (
     config.principal?.role === 'orchestrator' ||
-    config.profile === 'orchestrator' ||
     getReportedSessionRole() === 'orchestrator'
   )
     return 'orchestrator'
@@ -178,7 +178,7 @@ export async function handleContext(
     assignment = await run(
       deps,
       extra,
-      briefId ? 'brief_context' : 'execution_context',
+      briefId ? 'context.assignment' : 'context.execution',
       briefId ? { brief: briefId } : {}
     )
   const assignmentData = assignment?.isError
@@ -199,14 +199,14 @@ export async function handleContext(
         const result = await run(
           deps,
           extra,
-          'work_context_get',
+          'context.work',
           phaseId ? { phase: phaseId } : { plan: planId }
         )
         if (result && !result.isError) return built(result, detail)
       }
       if (!issueProject) return undefined
       return fromResult(
-        await run(deps, extra, 'project_overview_get', {
+        await run(deps, extra, 'context.project', {
           project: issueProject,
         }),
         detail
@@ -215,14 +215,14 @@ export async function handleContext(
     run: async () =>
       runId
         ? fromResult(
-            await run(deps, extra, 'run_context', { run: runId }),
+            await run(deps, extra, 'context.run', { run: runId }),
             detail
           )
         : undefined,
     guidance: async () => {
-      const resolved = await run(deps, extra, 'guidance_resolve', {})
+      const resolved = await run(deps, extra, 'context.guidance', {})
       const defaults = ROLE_DEFAULTS[role]
-      const live = await run(deps, extra, 'guidance_get', {
+      const live = await run(deps, extra, 'guidance.get', {
         slug: defaults.slug,
       })
       const body =
@@ -247,7 +247,7 @@ export async function handleContext(
       const results: CallToolResult[] = []
       for (const path of args.paths)
         results.push(
-          (await run(deps, extra, 'software_context', {
+          (await run(deps, extra, 'context.docs', {
             projectId: issueProject,
             path,
           }))!
@@ -263,7 +263,7 @@ export async function handleContext(
     handoff: async () =>
       runId
         ? fromResult(
-            await run(deps, extra, 'run_handoff', { run: runId }),
+            await run(deps, extra, 'context.handoff', { run: runId }),
             detail
           )
         : undefined,

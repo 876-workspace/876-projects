@@ -117,7 +117,7 @@ export function formatAttachmentContinuation(
     totalCount: null,
     stoppedBy,
     continuation: { hasMore: true, next: envelope.nextCursor },
-    tool: 'record_attachments_list',
+    tool: 'record_attachment.list',
     args,
     cursorParam: 'cursor',
   })

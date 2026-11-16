@@ -1,9 +1,8 @@
-import { Client } from '@modelcontextprotocol/client'
-import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { machinesSummary, type FleetStatus, type Machine } from '@876/projects'
 import { config, createClient } from './handlers.test-fixtures.js'
-import { buildProjectsMcpServer } from './server.js'
+import { buildProjectsMcpServerWithRegistry } from './server.js'
+import { callOperatorHandler } from './test-support/operations.js'
 import { fleetSummary, formatFleet } from './fleet.js'
 
 afterEach(() => {
@@ -462,38 +461,21 @@ describe('fleet status', () => {
     const retrieve = vi
       .spyOn(operator.delivery.fleet, 'retrieve')
       .mockResolvedValue({ data: fixture, error: null })
-    const server = buildProjectsMcpServer(config, operator)
-    const [a, b] = InMemoryTransport.createLinkedPair()
-    await server.connect(b)
-    const client = new Client({ name: 'fleet-test', version: '1.0.0' })
-    await client.connect(a)
-    try {
-      const tools = await client.listTools()
-      expect(tools.tools.map((tool) => tool.name)).toContain('fleet_status')
-      expect(tools.tools.map((tool) => tool.name)).not.toContain(
-        'route_health_list'
-      )
-      const result = await client.callTool({
-        name: 'fleet_status',
-        arguments: {},
-      })
-      expect(result.content[0]).toEqual(
-        expect.objectContaining({ type: 'text', text: expected })
-      )
-      await client.callTool({
-        name: 'fleet_status',
-        arguments: { machine: 'main' },
-      })
-      expect(retrieve).toHaveBeenLastCalledWith(config.organizationId, {
-        machine: 'main',
-      })
-      expect(await fleetSummary(operator, config.organizationId)).toBe(
-        machinesSummary(fixture)
-      )
-    } finally {
-      await client.close()
-      await server.close()
-    }
+    const { registry } = buildProjectsMcpServerWithRegistry(config, operator)
+    const names = registry.list().map((operation) => operation.registeredName)
+    expect(names).toContain('fleet.status')
+    expect(names).not.toContain('route_health.list')
+    const result = await callOperatorHandler(registry, 'fleet.status', {})
+    expect(result.content[0]).toEqual(
+      expect.objectContaining({ type: 'text', text: expected })
+    )
+    await callOperatorHandler(registry, 'fleet.status', { machine: 'main' })
+    expect(retrieve).toHaveBeenLastCalledWith(config.organizationId, {
+      machine: 'main',
+    })
+    expect(await fleetSummary(operator, config.organizationId)).toBe(
+      machinesSummary(fixture)
+    )
   }, 20_000)
   it('reports an unavailable fleet without blocking session work', async () => {
     const { client } = createClient()
@@ -505,7 +487,7 @@ describe('fleet status', () => {
       'Machines: unavailable'
     )
   })
-  it('renders and returns the heavy block in formatFleet, machinesSummary, and fleet_status', async () => {
+  it('renders and returns the heavy block in formatFleet, machinesSummary, and fleet.status', async () => {
     const baseMachine = machine('main', 'hz-main', 2.4, 7.6)
     const heavySnapshot = {
       ...baseMachine.snapshot!,
@@ -563,10 +545,7 @@ describe('fleet status', () => {
     }
     const heavyFleet: FleetStatus = {
       object: 'fleet',
-      machines: [
-        { ...baseMachine, snapshot: heavySnapshot },
-        idleWithHeavy,
-      ],
+      machines: [{ ...baseMachine, snapshot: heavySnapshot }, idleWithHeavy],
       protectedRules: ['sshd', 'opencode serve'],
       suspendedRoutes: [],
       accounts: [],
@@ -594,27 +573,15 @@ describe('fleet status', () => {
       data: heavyFleet,
       error: null,
     })
-    const server = buildProjectsMcpServer(config, operator)
-    const [a, b] = InMemoryTransport.createLinkedPair()
-    await server.connect(b)
-    const client = new Client({ name: 'fleet-heavy-test', version: '1.0.0' })
-    await client.connect(a)
-    try {
-      const result = await client.callTool({
-        name: 'fleet_status',
-        arguments: {},
+    const { registry } = buildProjectsMcpServerWithRegistry(config, operator)
+    const result = await callOperatorHandler(registry, 'fleet.status', {})
+    expect(result.structuredContent).toEqual(heavyFleet)
+    expect(result.content[0]).toEqual(
+      expect.objectContaining({
+        type: 'text',
+        text: expectedHeavyText,
       })
-      expect(result.structuredContent).toEqual(heavyFleet)
-      expect(result.content[0]).toEqual(
-        expect.objectContaining({
-          type: 'text',
-          text: expectedHeavyText,
-        })
-      )
-    } finally {
-      await client.close()
-      await server.close()
-    }
+    )
   }, 20_000)
 
   it('formats T3 environment, linked environments, and T3 thread refs when present', () => {

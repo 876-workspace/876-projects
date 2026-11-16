@@ -36,10 +36,10 @@ function setup(config: Record<string, unknown> = {}) {
   return { handlers, client }
 }
 
-describe('goal_create', () => {
+describe('goal.create', () => {
   it('creates a goal in the organization', async () => {
     const { handlers, client } = setup()
-    const result = await handlers.get('goal_create')!({
+    const result = await handlers.get('goal.create')!({
       projectId: 'prj_1',
       key: 'ship-login',
       name: 'Users can sign in with SSO',
@@ -55,7 +55,7 @@ describe('goal_create', () => {
 
   it('rejects phase-like names unless overridden', async () => {
     const { handlers, client } = setup()
-    const result = await handlers.get('goal_create')!({
+    const result = await handlers.get('goal.create')!({
       projectId: 'prj_1',
       key: 'phase-1',
       name: 'Phase 1',
@@ -66,7 +66,7 @@ describe('goal_create', () => {
 
   it('requires the write scope', async () => {
     const { handlers, client } = setup({ scopes: ['projects:read'] })
-    const result = await handlers.get('goal_create')!({
+    const result = await handlers.get('goal.create')!({
       projectId: 'prj_1',
       key: 'a',
       name: 'Real outcome',
@@ -76,10 +76,10 @@ describe('goal_create', () => {
   })
 })
 
-describe('goal_update', () => {
+describe('goal.update', () => {
   it('updates a goal by id', async () => {
     const { handlers, client } = setup()
-    const result = await handlers.get('goal_update')!({
+    const result = await handlers.get('goal.update')!({
       goal: 'ms_1',
       targetDate: 1800000000,
       titleSource: 'user',
@@ -96,27 +96,23 @@ describe('goal_update', () => {
       data: null,
       error: { code: 'projects/not-found', message: 'missing' },
     } as never)
-    const result = await handlers.get('goal_update')!({ goal: 'nope' })
+    const result = await handlers.get('goal.update')!({ goal: 'nope' })
     expect(result.isError).toBe(true)
   })
 })
 
 describe('goal tool policy', () => {
   it('lets agents read and write goals alongside the orchestrator', () => {
-    for (const name of ['goal_get', 'goals_list']) {
+    for (const name of ['goal.get', 'goal.list']) {
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'read',
         capability: 'projects.read',
       })
-      expect(MCP_TOOL_POLICY[name]!.profiles).toEqual(
-        expect.arrayContaining(['agent', 'orchestrator'])
-      )
     }
-    for (const name of ['goal_create', 'goal_update']) {
+    for (const name of ['goal.create', 'goal.update']) {
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'write',
         capability: 'goal.manage',
-        profiles: ['agent', 'orchestrator'],
       })
       expect(TOOL_FEATURES[name]).toBe('goals')
     }

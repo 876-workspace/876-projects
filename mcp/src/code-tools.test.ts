@@ -130,7 +130,7 @@ beforeEach(() => {
 })
 
 describe('MCP Code tools', () => {
-  it('code_pull_request_get retrieves PRs for an issue', async () => {
+  it('code_pull_request.get retrieves PRs for an issue', async () => {
     const res = await handlers.handleCodePullRequestGet(client, config, {
       issueId: 'PROJ-1',
     })
@@ -145,7 +145,7 @@ describe('MCP Code tools', () => {
     expect(text).toContain('Readiness: ready')
   })
 
-  it('code_pull_request_get filters by PR number when supplied', async () => {
+  it('code_pull_request.get filters by PR number when supplied', async () => {
     const res = await handlers.handleCodePullRequestGet(client, config, {
       issueId: 'PROJ-1',
       number: 99,
@@ -155,7 +155,7 @@ describe('MCP Code tools', () => {
     expect(text).toBe('No pull requests linked.')
   })
 
-  it('code_pull_request_get by repository serves stored data without reconciling', async () => {
+  it('code_pull_request.get by repository serves stored data without reconciling', async () => {
     const res = await handlers.handleCodePullRequestGet(client, config, {
       repositoryId: 'repo_1',
       number: 42,
@@ -165,7 +165,7 @@ describe('MCP Code tools', () => {
     expect(operations.reconcilePullRequest).not.toHaveBeenCalled()
   })
 
-  it('code_branch_name_get computes branch name for an issue', async () => {
+  it('code_branch.get_name computes branch name for an issue', async () => {
     const res = await handlers.handleCodeBranchNameGet(client, config, {
       issueId: 'PROJ-1',
     })
@@ -175,7 +175,7 @@ describe('MCP Code tools', () => {
     expect(text).toBe('proj-1-add-feature')
   })
 
-  it('code_branch_create creates branch and requires write scope', async () => {
+  it('code_branch.create creates branch and requires write scope', async () => {
     const denied = await handlers.handleCodeBranchCreate(
       client,
       { ...config, scopes: ['projects:read'] },
@@ -195,7 +195,7 @@ describe('MCP Code tools', () => {
     expect(text).toContain('Created branch proj-1-add-feature')
   })
 
-  it('code_reconcile reconciles PR and requires write scope', async () => {
+  it('code.reconcile reconciles PR and requires write scope', async () => {
     const denied = await handlers.handleCodeReconcile(
       client,
       { ...config, scopes: ['projects:read'] },
@@ -218,7 +218,7 @@ describe('MCP Code tools', () => {
     expect(text).toContain('Reconciled PR #42')
   })
 
-  it('github_repositories_list lists repositories', async () => {
+  it('github_repository.list lists repositories', async () => {
     const res = await handlers.handleGitHubRepositoriesList(client, config, {})
     expect(res.isError).toBeFalsy()
     expect(operations.listRepositories).toHaveBeenCalledWith('org1')
@@ -234,15 +234,19 @@ describe('MCP Code tools', () => {
 
   it('declares correct MCP_TOOL_POLICY entries according to spec', async () => {
     const { MCP_TOOL_POLICY } = await import('./tool-policy.js')
-    expect(MCP_TOOL_POLICY.code_pull_request_get?.profiles).toContain('agent')
-    expect(MCP_TOOL_POLICY.code_branch_name_get?.profiles).toContain('agent')
-    expect(MCP_TOOL_POLICY.github_repositories_list?.profiles).toContain(
-      'agent'
+    expect(MCP_TOOL_POLICY['code_pull_request.get']?.capability).toBe(
+      'issue.read'
     )
-    expect(MCP_TOOL_POLICY.code_branch_create?.profiles).toEqual([
-      'orchestrator',
-    ])
-    expect(MCP_TOOL_POLICY.code_reconcile?.profiles).toEqual(['orchestrator'])
+    expect(MCP_TOOL_POLICY['code_branch.get_name']?.capability).toBe(
+      'issue.read'
+    )
+    expect(MCP_TOOL_POLICY['github_repository.list']?.capability).toBe(
+      'projects.read'
+    )
+    expect(MCP_TOOL_POLICY['code_branch.create']?.capability).toBe(
+      'issue.update'
+    )
+    expect(MCP_TOOL_POLICY['code.reconcile']?.capability).toBe('run.update')
     expect(MCP_TOOL_POLICY.code_merge).toBeUndefined()
     expect(MCP_TOOL_POLICY.pull_request_merge).toBeUndefined()
   })

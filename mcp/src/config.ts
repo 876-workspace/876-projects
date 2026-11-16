@@ -22,7 +22,6 @@ export interface Config {
   defaultUserId?: string
   scopes?: string[]
   permissions?: string[]
-  profile?: 'agent' | 'full' | 'worker' | 'orchestrator' | 'minimal' | 'reader'
   /**
    * Server-verified delegation principal, refreshed before every tool call.
    * Caps authority at worker and supersedes
@@ -98,17 +97,6 @@ export function validateConfig(
       'Use shadow or canary for controlled guidance evaluation.'
     )
   const scopes = parseScopes(env.PROJECTS_SCOPES?.trim() || undefined)
-  const rawProfile = env.PROJECTS_MCP_PROFILE?.trim()
-  if (
-    rawProfile &&
-    !['agent', 'full', 'worker', 'orchestrator', 'minimal', 'reader'].includes(
-      rawProfile
-    )
-  )
-    throw new ConfigError(
-      'PROJECTS_MCP_PROFILE',
-      'Use agent, full, worker, orchestrator, minimal, or reader.'
-    )
 
   return {
     apiUrl,
@@ -121,7 +109,6 @@ export function validateConfig(
     defaultUserId,
     ...(delegationToken ? { delegationToken } : {}),
     ...(scopes !== undefined ? { scopes } : {}),
-    profile: (rawProfile as Config['profile']) || 'agent',
   }
 }
 

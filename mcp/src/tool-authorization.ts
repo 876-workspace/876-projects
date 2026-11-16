@@ -1,4 +1,3 @@
-import { getCurrentSession } from './agent-session-tools.js'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 
@@ -11,16 +10,15 @@ import { toolError, withToolErrorBoundary, type ToolResult } from './format.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { documentWritingWarnings } from '@876/projects/document-quality'
-import { agentTrackingResult } from './tracking-reminders.js'
 import { issueTargetDefinition, normalizeIssueTarget } from './issue-targets.js'
 import { callerExecutionId } from './authorization.js'
 import { authorizeWorkMutation } from './work-authorization.js'
 import { withWorkSession } from './work-session.js'
 
 const STARTUP_OR_REPLAY_TOOLS = new Set([
-  'runs_create',
-  'execution_create',
-  'runs_complete',
+  'run.create',
+  'execution.create',
+  'run.complete',
 ])
 
 export type ReleasePermission =
@@ -42,30 +40,30 @@ export function requiredReleasePermission(
   const args =
     input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
   switch (name) {
-    case 'release_units_list':
-    case 'release_status':
-    case 'release_get':
-    case 'release_compare':
-    case 'report_shipped':
-    case 'release_notes_context':
-    case 'report_delivery':
+    case 'release_unit.list':
+    case 'release.get_status':
+    case 'release.get':
+    case 'release.compare':
+    case 'report.get_shipped':
+    case 'release_notes.get':
+    case 'report.get_delivery':
       return 'projects.view'
-    case 'change_entry_create':
+    case 'change_entry.create':
       return 'projects.edit'
-    case 'release_prepare':
-    case 'release_notes_update':
+    case 'release.prepare':
+    case 'release_notes.update':
       return 'releases.manage'
-    case 'release_update':
+    case 'release.update':
       return args.status === 'released' || args.status === 'withdrawn'
         ? 'releases.publish'
         : 'releases.manage'
-    case 'deployment_record':
+    case 'deployment.create':
       return args.environment === 'production'
         ? 'deployments.promote'
         : 'deployments.record'
-    case 'deployment_rollback':
+    case 'deployment.rollback':
       return 'deployments.promote'
-    case 'release_impact':
+    case 'release.assess_impact':
       return args.createGoal === true ? 'releases.manage' : 'projects.view'
     default:
       return null
@@ -73,7 +71,7 @@ export function requiredReleasePermission(
 }
 
 /**
- * Enforces conditional write capability (`release_impact` with `createGoal`) and
+ * Enforces conditional write capability (`release.assess_impact` with `createGoal`) and
  * optional explicit 06b permissions (`config.permissions`) on release MCP tools.
  */
 export function authorizeReleaseTool(
@@ -86,7 +84,7 @@ export function authorizeReleaseTool(
 
   const args =
     input && typeof input === 'object' ? (input as Record<string, unknown>) : {}
-  if (name === 'release_impact' && args.createGoal === true) {
+  if (name === 'release.assess_impact' && args.createGoal === true) {
     const writeDenied = requireToolCapability(config, 'goal.manage', 'write')
     if (writeDenied) return writeDenied
   }
@@ -115,7 +113,7 @@ export function toolPolicyDenial(
       : null
   if (
     Boolean(config.principal) &&
-    ['access_request', 'access_request_get'].includes(name)
+    ['access_request.create', 'access_request.get'].includes(name)
   )
     return null
   return requireToolCapability(config, policy.capability, policy.access)
@@ -289,7 +287,7 @@ export function withToolAuthorization(
                 const boundExecutionId =
                   config.principal?.grant.executionId ?? callerExecutionId()
                 const legacyCompletion =
-                  name === 'execution_update' &&
+                  name === 'execution.update' &&
                   args[0] &&
                   typeof args[0] === 'object' &&
                   (args[0] as Record<string, unknown>).status === 'completed' &&
@@ -299,9 +297,7 @@ export function withToolAuthorization(
                   boundExecutionId &&
                   policy?.access === 'write' &&
                   !STARTUP_OR_REPLAY_TOOLS.has(name) &&
-                  !name.startsWith('session_') &&
-                  (config.profile ?? 'agent') !== 'agent' &&
-                  config.profile !== 'worker' &&
+                  !name.startsWith('session.') &&
                   !legacyCompletion
                 ) {
                   const execution = await client.delivery.executions.retrieve(
@@ -332,31 +328,6 @@ export function withToolAuthorization(
                 )
                 if (workDenied) return explainDenial(workDenied)
                 const result = explainDenial(await handler(...args))
-                if (
-                  (config.profile ?? 'agent') === 'agent' ||
-                  config.profile === 'worker' ||
-                  name.startsWith('session_') ||
-                  name === 'sessions_list'
-                ) {
-                  const write =
-                    (
-                      definition as {
-                        annotations?: { readOnlyHint?: boolean }
-                      }
-                    ).annotations?.readOnlyHint !== true
-                  return agentTrackingResult(
-                    result,
-                    write &&
-                      !getCurrentSession() &&
-                      !config.principal?.grant.executionId &&
-                      !callerExecutionId() &&
-                      ![
-                        'session_update',
-                        'session_end',
-                        'execution_report_submit',
-                      ].includes(name)
-                  )
-                }
                 const root = (
                   args[0] && typeof args[0] === 'object' ? args[0] : {}
                 ) as Record<string, unknown>

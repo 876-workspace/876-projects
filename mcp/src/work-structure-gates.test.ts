@@ -9,7 +9,7 @@ describe('declared-permission gates', () => {
     const verdict = checkAuthorizationGate(
       { authorizedActions: ['record'], prohibitions: [] },
       { anyOf: ['implement', 'fix'] },
-      'runs_create'
+      'run.create'
     )
     expect(verdict.allowed).toBe(false)
     if (!verdict.allowed) {
@@ -23,7 +23,7 @@ describe('declared-permission gates', () => {
       checkAuthorizationGate(
         { authorizedActions: ['fix'], prohibitions: [] },
         { anyOf: ['implement', 'fix'] },
-        'runs_create'
+        'run.create'
       )
     ).toEqual({ allowed: true })
   })
@@ -41,7 +41,7 @@ describe('declared-permission gates', () => {
     const verdict = checkAuthorizationGate(
       null,
       { action: 'implement' },
-      'runs_create'
+      'run.create'
     )
     expect(verdict.allowed).toBe(false)
     if (!verdict.allowed)

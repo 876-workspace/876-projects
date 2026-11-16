@@ -7,11 +7,19 @@ import { TRIMMED_SUFFIX } from './context-sections.js'
 import { connectedGateway, depsOf, extra, textOf } from './test-support.js'
 
 const worker = {
-  profile: 'worker' as const,
   principal: {
     role: 'worker' as const,
     grant: { executionId: 'exec_own' },
     capabilities: ['execution.self.read' as const],
+    expiresAt: 2_000_000_000,
+  },
+}
+
+const orchestrator = {
+  principal: {
+    role: 'orchestrator' as const,
+    grant: {},
+    capabilities: null,
     expiresAt: 2_000_000_000,
   },
 }
@@ -73,20 +81,20 @@ function stubAll(g: Awaited<ReturnType<typeof connectedGateway>>, size = 30) {
   return {
     brief: stub(
       g,
-      'brief_context',
+      'context.assignment',
       ok(lines('assignment', size), briefContext)
     ),
     execution: stub(
       g,
-      'execution_context',
+      'context.execution',
       ok(lines('assignment', size), briefContext)
     ),
-    overview: stub(g, 'project_overview_get', ok(lines('project', size))),
-    runContext: stub(g, 'run_context', ok(lines('run', size))),
-    resolve: stub(g, 'guidance_resolve', ok(lines('card', size))),
-    guidance: stub(g, 'guidance_get', ok(lines('defaults', size))),
-    software: stub(g, 'software_context', ok('docs page: docs/a.md')),
-    handoff: stub(g, 'run_handoff', ok(lines('handoff', size))),
+    overview: stub(g, 'context.project', ok(lines('project', size))),
+    runContext: stub(g, 'context.run', ok(lines('run', size))),
+    resolve: stub(g, 'context.guidance', ok(lines('card', size))),
+    guidance: stub(g, 'guidance.get', ok(lines('defaults', size))),
+    software: stub(g, 'context.docs', ok('docs page: docs/a.md')),
+    handoff: stub(g, 'context.handoff', ok(lines('handoff', size))),
   }
 }
 
@@ -129,7 +137,7 @@ describe('projects_context', () => {
   })
 
   it('serves an orchestrator without a Brief its role defaults and the project it names', async () => {
-    const g = await connectedGateway({ profile: 'orchestrator' })
+    const g = await connectedGateway(orchestrator)
     close = g.close
     vi.stubEnv('PROJECTS_PROJECT_ID', 'PROJ')
     const stubs = stubAll(g, 3)
@@ -147,10 +155,10 @@ describe('projects_context', () => {
   })
 
   it('falls back to the bundled role default when the live artifact is unavailable', async () => {
-    const g = await connectedGateway({ profile: 'orchestrator' })
+    const g = await connectedGateway(orchestrator)
     close = g.close
     stubAll(g, 3)
-    stub(g, 'guidance_get', {
+    stub(g, 'guidance.get', {
       isError: true,
       content: [{ type: 'text', text: 'offline' }],
     })
@@ -185,7 +193,7 @@ describe('projects_context', () => {
     const g = await connectedGateway(worker)
     close = g.close
     stubAll(g, 3)
-    stub(g, 'run_context', {
+    stub(g, 'context.run', {
       isError: true,
       structuredContent: {
         error: { code: 'projects/unavailable', message: 'Run service is down' },
@@ -207,7 +215,7 @@ describe('projects_context', () => {
     expect(text).toContain('## Assignment')
     expect(text).toContain('## Guidance')
     // A handler that throws is isolated the same way.
-    stub(g, 'project_overview_get', () => {
+    stub(g, 'context.project', () => {
       throw new Error('boom')
     })
     const thrown = await g.client.callTool({
@@ -274,7 +282,7 @@ describe('projects_context', () => {
     const g = await connectedGateway(worker)
     close = g.close
     const stubs = stubAll(g, 3)
-    stub(g, 'run_context', {
+    stub(g, 'context.run', {
       content: [
         { type: 'text', text: 'run text' },
         { type: 'text', text: 'Guidance updated: projects/process.' },

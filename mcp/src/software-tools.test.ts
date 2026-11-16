@@ -26,7 +26,7 @@ describe('software relation tool input', () => {
       client,
       config
     )
-    const tool = tools.get('software_entity_upsert')!
+    const tool = tools.get('software_entity.update')!
     expect(JSON.stringify(z.toJSONSchema(tool.inputSchema))).toContain(
       'Project ID or key that owns the target entity, when it is not this Project. You must be able to read that Project.'
     )

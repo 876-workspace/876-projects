@@ -28,7 +28,7 @@ export function registerDelegationAccessTools(
     'Specific capability requested within the existing scope.'
   )
   server.registerTool(
-    'access_request',
+    'access_request.create',
     {
       description:
         'Ask the parent for an issue operation or capability within your existing scope; keep working while the request is pending.',
@@ -64,7 +64,7 @@ export function registerDelegationAccessTools(
     )
   )
   server.registerTool(
-    'access_request_get',
+    'access_request.get',
     {
       description:
         'Read the status of your own or your direct child’s access request.',
@@ -85,7 +85,7 @@ export function registerDelegationAccessTools(
     })
   )
   server.registerTool(
-    'access_grant',
+    'access_request.grant',
     {
       description:
         'Approve or deny a direct child’s access request within your own scope.',

@@ -47,15 +47,15 @@ describe('notice-appender', () => {
   describe('shouldForceNoticeCheck', () => {
     it('forces check for delegate*, delegation_*, and session*', () => {
       expect(shouldForceNoticeCheck('delegate')).toBe(true)
-      expect(shouldForceNoticeCheck('delegation_status')).toBe(true)
-      expect(shouldForceNoticeCheck('delegation_wait')).toBe(true)
-      expect(shouldForceNoticeCheck('session_start')).toBe(true)
-      expect(shouldForceNoticeCheck('session_update')).toBe(true)
-      expect(shouldForceNoticeCheck('session_end')).toBe(true)
-      expect(shouldForceNoticeCheck('sessions_list')).toBe(true)
+      expect(shouldForceNoticeCheck('delegation.get')).toBe(true)
+      expect(shouldForceNoticeCheck('delegate.wait')).toBe(true)
+      expect(shouldForceNoticeCheck('session.start')).toBe(true)
+      expect(shouldForceNoticeCheck('session.update')).toBe(true)
+      expect(shouldForceNoticeCheck('session.end')).toBe(true)
+      expect(shouldForceNoticeCheck('session.list')).toBe(true)
 
-      expect(shouldForceNoticeCheck('issues_list')).toBe(false)
-      expect(shouldForceNoticeCheck('guidance_get')).toBe(false)
+      expect(shouldForceNoticeCheck('issue.list')).toBe(false)
+      expect(shouldForceNoticeCheck('guidance.get')).toBe(false)
     })
   })
 
@@ -94,7 +94,7 @@ describe('notice-appender', () => {
         content: [{ type: 'text', text: 'Original result' }],
       }
 
-      const decorated = await appender.decorate('issues_list', toolResult)
+      const decorated = await appender.decorate('issue.list', toolResult)
 
       expect(listNoticesMock).toHaveBeenCalledWith(
         'org_test',
@@ -151,10 +151,10 @@ describe('notice-appender', () => {
       const appender = createNoticeAppender(client, baseConfig, {
         now: () => 100_000,
       })
-      const first = await appender.decorate('delegation_status', {
+      const first = await appender.decorate('delegation.get', {
         content: [{ type: 'text', text: 'a' }],
       })
-      const second = await appender.decorate('delegation_status', {
+      const second = await appender.decorate('delegation.get', {
         content: [{ type: 'text', text: 'b' }],
       })
       expect(first.content).toHaveLength(2)
@@ -184,17 +184,17 @@ describe('notice-appender', () => {
       const appender = createNoticeAppender(client, baseConfig, { now })
 
       // Call 1: checks
-      await appender.decorate('issues_list', { content: [] })
+      await appender.decorate('issue.list', { content: [] })
       expect(listNoticesMock).toHaveBeenCalledTimes(1)
 
       // Call 2 at +5s: skipped because < 15s
       currentTime += 5_000
-      await appender.decorate('issues_list', { content: [] })
+      await appender.decorate('issue.list', { content: [] })
       expect(listNoticesMock).toHaveBeenCalledTimes(1)
 
       // Call 3 at +16s: checks because >= 15s
       currentTime += 11_000 // total +16s from first check
-      await appender.decorate('issues_list', { content: [] })
+      await appender.decorate('issue.list', { content: [] })
       expect(listNoticesMock).toHaveBeenCalledTimes(2)
     })
 
@@ -221,17 +221,17 @@ describe('notice-appender', () => {
       const appender = createNoticeAppender(client, baseConfig, { now })
 
       // Call 1
-      await appender.decorate('issues_list', { content: [] })
+      await appender.decorate('issue.list', { content: [] })
       expect(listNoticesMock).toHaveBeenCalledTimes(1)
 
-      // Call 2 after 1 second but with 'delegation_status' (forced)
+      // Call 2 after 1 second but with 'delegation.get' (forced)
       currentTime += 1_000
-      await appender.decorate('delegation_status', { content: [] })
+      await appender.decorate('delegation.get', { content: [] })
       expect(listNoticesMock).toHaveBeenCalledTimes(2)
 
-      // Call 3 after 1 second with 'session_update' (forced)
+      // Call 3 after 1 second with 'session.update' (forced)
       currentTime += 1_000
-      await appender.decorate('session_update', { content: [] })
+      await appender.decorate('session.update', { content: [] })
       expect(listNoticesMock).toHaveBeenCalledTimes(3)
     })
 
@@ -256,7 +256,7 @@ describe('notice-appender', () => {
         content: [{ type: 'text', text: 'Important output' }],
       }
 
-      const decorated = await appender.decorate('issues_list', originalResult)
+      const decorated = await appender.decorate('issue.list', originalResult)
       expect(decorated).toEqual(originalResult)
     })
 
@@ -290,7 +290,7 @@ describe('notice-appender', () => {
         structuredContent: { error: { code: 'projects/invalid-argument' } },
       }
 
-      const decorated = await appender.decorate('issues_list', errorResult)
+      const decorated = await appender.decorate('issue.list', errorResult)
       expect(decorated.isError).toBe(true)
       expect(decorated.structuredContent).toEqual({
         error: { code: 'projects/invalid-argument' },
@@ -322,7 +322,7 @@ describe('notice-appender', () => {
         executionId: () => undefined,
       })
 
-      const result = await appender.decorate('issues_list', { content: [] })
+      const result = await appender.decorate('issue.list', { content: [] })
       expect(listNoticesMock).not.toHaveBeenCalled()
       expect(result).toEqual({ content: [] })
     })

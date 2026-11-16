@@ -84,7 +84,7 @@ function entryFor(
   annotations: ToolAnnotations | undefined
 ): { entry: CatalogEntry; pack: boolean } {
   const known = OPERATION_CATALOG[name]
-  if (known) return { entry: known, pack: false }
+  if (known) return { entry: { ...known, id: name }, pack: false }
   const readOnly = annotations?.readOnlyHint === true
   console.error(
     `876 operation registry: "${name}" is not in the catalog; registered as a hosted pack operation.`
@@ -115,14 +115,13 @@ const stubTool = (): RegisteredTool =>
 /**
  * A server stand-in that captures every `registerTool` call as an Operation.
  * It sits inside the wrapper chain, so each captured handler is the fully
- * wrapped handler. With a `tee`, registrations are also forwarded to the real
- * server so legacy tools keep working (Phase 3a deletes the tee).
+ * wrapped handler. Registrations go to the registry only; the gateway tools
+ * are the only tools on the real server.
  */
 export function createOperationRegistrar(options: {
   registry: OperationRegistry
-  tee?: McpServer
 }): McpServer {
-  const { registry, tee } = options
+  const { registry } = options
 
   const registerTool = (
     name: string,
@@ -158,26 +157,15 @@ export function createOperationRegistrar(options: {
       ...(pack ? { pack: PACK_ID } : {}),
     }
     registry.add(operation)
-    return tee
-      ? (tee.registerTool as unknown as (...a: unknown[]) => RegisteredTool)(
-          name,
-          definition,
-          handler
-        )
-      : stubTool()
+    return stubTool()
   }
 
   return new Proxy({} as McpServer, {
     get(_target, property) {
       if (property === 'registerTool') return registerTool
-      if (!tee)
-        throw new Error(
-          `The operation registrar has no server; "${String(property)}" is unavailable.`
-        )
-      const value = Reflect.get(tee, property, tee) as unknown
-      return typeof value === 'function'
-        ? (value as (...a: unknown[]) => unknown).bind(tee)
-        : value
+      throw new Error(
+        `The operation registrar has no server; "${String(property)}" is unavailable.`
+      )
     },
   })
 }

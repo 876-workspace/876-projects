@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { setCurrentSession } from '../agent-session-tools.js'
+import { callOperation } from '../test-support/operations.js'
 import { connectedGateway, extra, textOf } from './test-support.js'
 import { handleSession, resetReportedSessionRole } from './session.js'
 import { depsOf } from './test-support.js'
@@ -125,14 +126,12 @@ describe('projects_session', () => {
     ] as const) {
       const result = await handleSession(depsOf(g), args as never, extra)
       expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain(
-        'Not used by this action; remove:'
-      )
+      expect(textOf(result)).toContain('Not used by this action; remove:')
     }
     for (const handler of handlers) expect(handler).not.toHaveBeenCalled()
   })
 
-  it('returns what the legacy session_end returns', async () => {
+  it('returns what the session.end operation returns', async () => {
     const g = await gateway()
     setCurrentSession('ses_1')
     const end = vi
@@ -147,10 +146,7 @@ describe('projects_session', () => {
       summary: 'Done',
       changedPaths: ['a.ts'],
     }
-    const legacy = await g.client.callTool({
-      name: 'session_end',
-      arguments: args,
-    })
+    const direct = await callOperation(g.registry, 'session.end', args)
     setCurrentSession('ses_1')
     const viaGateway = await g.client.callTool({
       name: 'projects_session',
@@ -162,8 +158,8 @@ describe('projects_session', () => {
         .split('\n')
         .slice(2)
         .join('\n')
-    expect(viaGateway.isError).toBe(legacy.isError)
-    expect(body(viaGateway)).toBe(textOf(legacy))
-    expect(viaGateway.structuredContent).toEqual(legacy.structuredContent)
+    expect(viaGateway.isError).toBe(direct.isError)
+    expect(body(viaGateway)).toBe(textOf(direct))
+    expect(viaGateway.structuredContent).toEqual(direct.structuredContent)
   })
 })

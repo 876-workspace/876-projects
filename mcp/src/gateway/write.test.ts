@@ -1,11 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  CALLER_EXECUTION_ENV,
-  WORKER_ISSUES_ENV,
-  WORKER_PROJECT_ENV,
-  WORKER_RUN_ENV,
-} from '../authorization.js'
 import { mockComment, mockIssue } from '../handlers.test-fixtures.js'
 import { createIdempotencyStore } from './idempotency.js'
 import { handleWrite } from './write.js'
@@ -91,11 +85,24 @@ describe('projects_write', () => {
   })
 
   it('lets one item fail authorization without blocking the others', async () => {
-    vi.stubEnv(CALLER_EXECUTION_ENV, 'exec_own')
-    vi.stubEnv(WORKER_PROJECT_ENV, 'prj_own')
-    vi.stubEnv(WORKER_RUN_ENV, 'run_own')
-    vi.stubEnv(WORKER_ISSUES_ENV, 'iss_123')
-    const g = await gateway({ profile: 'worker', defaultUserId: 'usr_worker' })
+    const g = await gateway({
+      defaultUserId: 'usr_worker',
+      principal: {
+        role: 'worker',
+        grant: {
+          executionId: 'exec_own',
+          projectId: 'prj_own',
+          runId: 'run_own',
+          issueIds: ['iss_123'],
+        },
+        capabilities: null,
+        expiresAt: 2_000_000_000,
+      },
+    })
+    vi.spyOn(g.operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
     const update = vi
       .spyOn(g.operator.issues, 'update')
       .mockResolvedValue({ data: mockIssue, error: null })

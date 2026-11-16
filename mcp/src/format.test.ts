@@ -569,7 +569,9 @@ describe('intake evidence formatters', () => {
     expect(output).toContain('- shot.png — image/png, 2 KB — file `file_1`')
     expect(output).toContain('[cmt_3]')
     expect(output).toContain('1 attachment unavailable.')
-    expect(output).toContain('record_attachment_get')
+    expect(output).toContain(
+      'projects_read resource record_attachment action get'
+    )
   })
 
   it('renders an empty attachment list without dropping the hint', () => {
@@ -579,7 +581,9 @@ describe('intake evidence formatters', () => {
       unavailableCount: 0,
     })
     expect(output).toContain('0 attachments recorded.')
-    expect(output).toContain('record_attachment_get')
+    expect(output).toContain(
+      'projects_read resource record_attachment action get'
+    )
   })
 
   it('formats verification checks with evidence metadata when present', () => {
@@ -588,6 +592,8 @@ describe('intake evidence formatters', () => {
       id: 'verchk_1',
       tenantId: 'tnt_123',
       runId: 'imprun_1',
+      subjectType: 'run',
+      subjectId: 'imprun_1',
       stepId: null,
       briefId: null,
       executionId: 'agex_1',

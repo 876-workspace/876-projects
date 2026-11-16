@@ -196,7 +196,7 @@ export async function handleRecordAttachmentGet(
       `  offset: ${nextOffset}`,
     ]
     return toolSuccess(
-      `${head}\n\n${windowText}\n\nMore text remains.\n\nContinue:\nrecord_attachment_get {\n${lines.join('\n')}\n}`,
+      `${head}\n\n${windowText}\n\nMore text remains.\n\nContinue:\nprojects_read resource record_attachment action get {\n${lines.join('\n')}\n}`,
       {
         fileId: parsed.data.fileId,
         status: 'inspected-partial' as const,
@@ -237,10 +237,10 @@ export function registerRecordAttachmentTools(
     openWorldHint: false,
   } as const
   server.registerTool(
-    'record_attachments_list',
+    'record_attachment.list',
     {
       description:
-        'List file attachments hanging off a record (issue, comment, goal, task list, or project) with authorized metadata. For issues, includeComments also lists comment attachments. When attachments remain, the response names the exact call and cursor to continue. Metadata is never inspected content; fetch bytes with record_attachment_get.',
+        'List file attachments hanging off a record (issue, comment, goal, task list, or project) with authorized metadata. For issues, includeComments also lists comment attachments. When attachments remain, the response names the exact call and cursor to continue. Metadata is never inspected content; fetch bytes with projects_read resource record_attachment action get.',
       inputSchema: recordAttachmentsListSchema,
       outputSchema: recordAttachmentsListOutputSchema,
       annotations: readOnly,
@@ -250,7 +250,7 @@ export function registerRecordAttachmentTools(
     )
   )
   server.registerTool(
-    'record_attachment_get',
+    'record_attachment.get',
     {
       description:
         'Fetch one attachment’s bytes on demand with a typed inspection outcome. Images return inline image content and text returns in bounded resumable windows; anything else reports why it was not inspected. Only inspected means the complete file was reviewed.',

@@ -37,10 +37,21 @@ import type { Config } from './config.js'
 
 const { client } = createClient()
 
-const workerConfig = {
+/** A delegated worker bound to the grant `grantEnv` describes. */
+const workerConfig: Config = {
   ...config,
-  profile: 'worker' as const,
   defaultUserId: 'usr_worker',
+  principal: {
+    role: 'worker',
+    grant: {
+      executionId: 'exec_own',
+      projectId: 'prj_own',
+      runId: 'run_own',
+      issueIds: ['iss_123'],
+    },
+    capabilities: null,
+    expiresAt: Math.floor(Date.now() / 1000) + 3600,
+  },
 }
 
 function grantEnv(overrides: Record<string, string> = {}) {
@@ -407,13 +418,22 @@ describe('worker resource scoping', () => {
   })
 
   it('denies execution writes for workers without caller identity', async () => {
-    vi.stubEnv(WORKER_RUN_ENV, 'run_own')
     const update = vi.spyOn(client.delivery.executions, 'update')
 
-    const denied = await handleExecutionUpdate(client, workerConfig, {
-      execution: 'exec_own',
-      status: 'running',
-    })
+    const denied = await handleExecutionUpdate(
+      client,
+      {
+        ...workerConfig,
+        principal: {
+          ...workerConfig.principal!,
+          grant: { runId: 'run_own' },
+        },
+      },
+      {
+        execution: 'exec_own',
+        status: 'running',
+      }
+    )
     expect(errorCode(denied)).toContain('auth/missing-caller-identity')
     expect(update).not.toHaveBeenCalled()
   })
@@ -460,7 +480,7 @@ describe('worker resource scoping', () => {
     const observe = vi.spyOn(client.software, 'observeSource')
     const docsCollect = vi.spyOn(client.docs, 'collect')
 
-    const reconcileHandler = handlers.get('development_reconcile')
+    const reconcileHandler = handlers.get('development.reconcile')
     expect(reconcileHandler).toBeDefined()
     const allowed = await reconcileHandler?.({
       projectId: 'prj_own',
@@ -478,7 +498,7 @@ describe('worker resource scoping', () => {
     expect(errorCode(denied)).toContain('auth/forbidden-capability')
     expect(reconcile).toHaveBeenCalledTimes(1)
 
-    const upsertHandler = handlers.get('software_entity_upsert')
+    const upsertHandler = handlers.get('software_entity.update')
     expect(upsertHandler).toBeDefined()
     const upsertDenied = await upsertHandler?.({
       projectId: 'prj_own',
@@ -487,7 +507,7 @@ describe('worker resource scoping', () => {
     expect(errorCode(upsertDenied)).toContain('auth/forbidden-capability')
     expect(upsert).not.toHaveBeenCalled()
 
-    const seedHandler = handlers.get('software_structural_seed')
+    const seedHandler = handlers.get('software.structural_seed')
     expect(seedHandler).toBeDefined()
     const seedDenied = await seedHandler?.({
       projectId: 'prj_own',
@@ -547,7 +567,6 @@ describe('worker resource scoping', () => {
       client,
       {
         ...config,
-        profile: 'full',
         principal: {
           role: 'worker',
           grant: { executionId: 'exec_own' },
@@ -576,7 +595,6 @@ describe('worker resource scoping', () => {
   it('keeps the orchestrator unrestricted on scoped tools', async () => {
     const orchestratorConfig = {
       ...config,
-      profile: 'orchestrator' as const,
       defaultUserId: 'usr_root',
     }
     vi.spyOn(client.issues, 'retrieve').mockResolvedValue({

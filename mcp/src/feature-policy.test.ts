@@ -10,8 +10,19 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+/** The resources projects_describe lists for the caller. */
+async function describedResources(client: Client): Promise<string> {
+  const result = await client.callTool({
+    name: 'projects_describe',
+    arguments: {},
+  })
+  return (result.content as { text?: string }[])
+    .map((block) => block.text ?? '')
+    .join('\n')
+}
+
 describe('connection feature configuration', () => {
-  it('hides disabled cycles and default transcript capture during discovery', async () => {
+  it('hides disabled cycles from describe and keeps the six tools', async () => {
     const { client: operator } = createClient()
     const retrieve = vi
       .spyOn(operator.agentConfiguration, 'retrieve')
@@ -30,13 +41,8 @@ describe('connection feature configuration', () => {
     const client = new Client({ name: 'feature-test', version: '1' })
     await client.connect(ct)
     const tools = (await client.listTools()).tools
-    expect(tools.map((tool) => tool.name)).not.toContain('cycle_get')
-    expect(tools.map((tool) => tool.name)).not.toContain('cycles_list')
-    expect(
-      JSON.stringify(
-        tools.filter((tool) => tool.name.startsWith('development_policy_'))
-      )
-    ).not.toMatch(/transcript|trace/i)
+    expect(tools).toHaveLength(6)
+    expect(await describedResources(client)).not.toMatch(/^cycle /m)
     expect(client.getInstructions()).not.toMatch(
       /\bcycles?\b|transcript|trace/i
     )
@@ -45,7 +51,7 @@ describe('connection feature configuration', () => {
     await server.close()
   })
 
-  it('refreshes changed features and sends a tools list notification', async () => {
+  it('refreshes changed features without sending a tools list notification', async () => {
     vi.useFakeTimers()
     const { client: operator } = createClient()
     const retrieve = vi.spyOn(operator.agentConfiguration, 'retrieve')
@@ -69,12 +75,13 @@ describe('connection feature configuration', () => {
     const changed = vi.fn()
     client.setNotificationHandler('notifications/tools/list_changed', changed)
     await client.connect(ct)
+    const before = (await client.listTools()).tools
+    expect(await describedResources(client)).toMatch(/^cycle /m)
     await vi.advanceTimersByTimeAsync(60_000)
-    expect(changed).toHaveBeenCalled()
-    expect(
-      (await client.listTools()).tools.map((tool) => tool.name)
-    ).not.toContain('cycle_get')
     expect(retrieve).toHaveBeenCalledTimes(2)
+    expect(changed).not.toHaveBeenCalled()
+    expect((await client.listTools()).tools).toEqual(before)
+    expect(await describedResources(client)).not.toMatch(/^cycle /m)
     await client.close()
     await server.close()
   })
@@ -91,9 +98,7 @@ describe('connection feature configuration', () => {
     await server.connect(st)
     const client = new Client({ name: 'feature-test', version: '1' })
     await client.connect(ct)
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toContain(
-      'cycle_get'
-    )
+    expect(await describedResources(client)).toMatch(/^cycle /m)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(log).toHaveBeenCalledTimes(1)
     await client.close()

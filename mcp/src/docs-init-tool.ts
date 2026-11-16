@@ -127,7 +127,7 @@ export function registerDocsInitTool(
   config: Config
 ) {
   server.registerTool(
-    'docs_init',
+    'docs.init',
     {
       outputSchema: docsInitResultSchema,
       description: DOCS_TOOL_TEXT.docsInit.description,
@@ -208,7 +208,7 @@ export function registerDocsInitTool(
       const made = data.entities.filter((e) => e.created).length
       return toolSuccess(
         [
-          `docs_init${data.dryRun ? ' (dry run)' : ''}: ${data.entities.length} entities (${made} new), ${data.stubs.filter((s) => s.created).length}/${data.stubs.length} stub pages new, ${data.skipped.length} skipped`,
+          `the docs.init workflow${data.dryRun ? ' (dry run)' : ''}: ${data.entities.length} entities (${made} new), ${data.stubs.filter((s) => s.created).length}/${data.stubs.length} stub pages new, ${data.skipped.length} skipped`,
           ...data.entities
             .slice(0, 10)
             .map((e) => `${e.entityKey} ${e.kind}/${e.profile} ${e.container}`),

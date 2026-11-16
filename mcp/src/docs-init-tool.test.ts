@@ -84,7 +84,7 @@ it('sends only names, manifests and profile to the API', async () => {
     error: null,
   })
   registerDocsInitTool(server, client, config)
-  const result = await tools.get('docs_init')!({
+  const result = await tools.get('docs.init')!({
     project: 'prj_1',
     dryRun: true,
     names: [
@@ -156,14 +156,14 @@ it('requires manage capability text and the shared description', async () => {
     ) => defs.set(name, d),
   } as unknown as McpServer
   registerDocsInitTool(server, client, config)
-  expect(defs.get('docs_init')!.description).toBe(
+  expect(defs.get('docs.init')!.description).toBe(
     DOCS_TOOL_TEXT.docsInit.description
   )
   expect(DOCS_TOOL_TEXT.docsInit.modules).toBe(
     'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.'
   )
   expect(
-    defs.get('docs_init')!.inputSchema.shape.names.unwrap().element.shape
+    defs.get('docs.init')!.inputSchema.shape.names.unwrap().element.shape
       .modules.description
   ).toBe(DOCS_TOOL_TEXT.docsInit.modules)
 })

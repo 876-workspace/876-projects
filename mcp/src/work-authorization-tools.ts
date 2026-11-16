@@ -15,7 +15,7 @@ export function registerWorkAuthorizationTools(
   config: Config
 ) {
   server.registerTool(
-    'authorization_record',
+    'authorization.create',
     {
       description:
         'Record explicit user authorization evidence for the bound native session and Issue. Grants accumulate; revocations and prohibition lifts must be explicit. Do not infer merge or documentation authorization from implementNow.',

@@ -8,7 +8,7 @@
 // instructions.
 //
 // Usage: node scripts/agent-tools/measure-mcp-surface.mjs
-//          [--profile <p>] [--json] [--top 25] [--source]
+//          [--json] [--top 25] [--source]
 //
 // Node built-ins only. Server stderr is ignored. Exits non-zero when the
 // server does not answer within 30 s.
@@ -22,21 +22,15 @@ const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoDir = join(scriptDir, '..', '..')
 
 function parseArgs(argv) {
-  const options = { profile: undefined, json: false, top: 25, source: false }
+  const options = { json: false, top: 25, source: false }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--json') options.json = true
     else if (arg === '--source') options.source = true
-    else if (arg === '--profile') options.profile = argv[++i]
-    else if (arg.startsWith('--profile='))
-      options.profile = arg.slice('--profile='.length)
     else if (arg === '--top') options.top = Number(argv[++i])
     else if (arg.startsWith('--top='))
       options.top = Number(arg.slice('--top='.length))
     else throw new Error(`Unknown argument: ${arg}`)
-  }
-  if (options.profile === undefined && argv.some((a) => a === '--profile')) {
-    throw new Error('--profile needs a value')
   }
   if (!Number.isInteger(options.top) || options.top < 0) {
     throw new Error('--top needs a non-negative integer')
@@ -49,7 +43,6 @@ function launch(options) {
     ...process.env,
     INIT_CWD: process.env.INIT_CWD ?? process.cwd(),
   }
-  if (options.profile) env.PROJECTS_MCP_PROFILE = options.profile
   const [command, args] = options.source
     ? ['pnpm', ['--dir', join(repoDir, 'mcp'), 'dev']]
     : [join(scriptDir, '876-projects-mcp'), []]
@@ -160,7 +153,6 @@ function summarize(tools, instructions, options) {
     .sort((a, b) => b.weight - a.weight || a.row.name.localeCompare(b.row.name))
     .slice(0, options.top)
   return {
-    profile: options.profile ?? null,
     source: options.source,
     toolCount: tools.length,
     nameChars: totals.name,
@@ -177,7 +169,6 @@ function summarize(tools, instructions, options) {
 
 function printText(result) {
   const lines = [
-    `profile            ${result.profile ?? '(server default)'}`,
     `tools              ${result.toolCount}`,
     `name chars         ${result.nameChars}`,
     `description chars  ${result.descriptionChars}`,

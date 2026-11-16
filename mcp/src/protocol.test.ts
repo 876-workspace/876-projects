@@ -17,8 +17,8 @@ import {
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures.js'
-import { instructionsForProfile } from './agent-instructions.js'
-const buildServerInstructions = () => instructionsForProfile('full')
+import { MCP_INSTRUCTIONS } from './agent-instructions.js'
+const buildServerInstructions = () => MCP_INSTRUCTIONS
 import { buildProjectsMcpServer } from './server.js'
 
 const mcpPackageVersion = (
@@ -138,37 +138,35 @@ describe('protocol era compatibility', () => {
     await client.close()
   })
 
-  it('returns structured tool output on a modern request', async () => {
+  it('returns gateway tool output on a modern request', async () => {
     const client = createProtocolClient({ pin: '2026-07-28' })
     await client.connect(createTransport())
 
     const result = await client.callTool({
-      name: 'workspace_get',
-      arguments: {},
+      name: 'projects_read',
+      arguments: { resource: 'workspace', action: 'get' },
     })
 
     expect(result.isError).toBeFalsy()
-    expect(result.structuredContent).toEqual({
-      tenant: mockTenant,
-      projects: [{ project: mockProject, openIssueCount: 1 }],
-    })
+    expect(
+      (result.content as { text?: string }[])[0]?.text?.split('\n')[0]
+    ).toMatch(/^workspace\.get: /)
+    expect(JSON.stringify(result)).toContain(mockTenant.id)
 
     await client.close()
   })
 
-  it('returns actionable validation errors for issue and session tools', async () => {
+  it('returns actionable validation errors for gateway tools', async () => {
     const client = createProtocolClient({ pin: '2026-07-28' })
     await client.connect(createTransport())
 
     for (const [name, args, field] of [
-      ['issue_get', { ref: 42 }, 'ref'],
-      ['session_update', { stage: 'unknown' }, 'stage'],
+      ['projects_read', { resource: 'issue', refs: 42 }, 'refs'],
+      ['projects_session', { action: 'update', stage: 'unknown' }, 'stage'],
     ] as const) {
       const result = await client.callTool({ name, arguments: args })
       expect(result.isError).toBe(true)
-      expect(JSON.stringify(result.content)).toMatch(
-        new RegExp(`${field}.*(expected|accepted values).*e\\.g\\.`)
-      )
+      expect(JSON.stringify(result.content)).toContain(field)
     }
     await client.close()
   })

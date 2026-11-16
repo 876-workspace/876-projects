@@ -11,7 +11,6 @@ afterEach(async () => {
 })
 
 const worker = {
-  profile: 'worker' as const,
   principal: {
     role: 'worker' as const,
     grant: { executionId: 'exec_own' },

@@ -82,10 +82,10 @@ export function registerGoalWriteTools(
   config: Config
 ) {
   server.registerTool(
-    'goal_create',
+    'goal.create',
     {
       description:
-        'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Goals. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
+        'Create a Goal after a bounded projects_read resource goal action list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. Plan headings, numbered waves, implementation layers, Steps and delegated Briefs are never Goals. Naming warnings suggest only and preserve submitted titles. Does not start execution.',
       inputSchema: goalCreateSchema,
       outputSchema: z.object({
         goal: goalDetailSchema,
@@ -120,10 +120,7 @@ export function registerGoalWriteTools(
           message:
             'Name the observable outcome; plan position belongs in the Issue Plan or Step metadata. Preserve exact user names with titleSource=user.',
         })
-      const result = await client.goals.create(
-        config.organizationId,
-        input
-      )
+      const result = await client.goals.create(config.organizationId, input)
       if (result.error) return toolError(result.error)
       const trackingWarnings =
         titleSource === 'user'
@@ -142,10 +139,10 @@ export function registerGoalWriteTools(
     })
   )
   server.registerTool(
-    'goal_update',
+    'goal.update',
     {
       description:
-        'Refine the name, dates or owner of an existing Goal. Issue membership uses issue_update.goalId; Goal completion is separate from Run completion.',
+        'Refine the name, dates or owner of an existing Goal. Issue membership uses projects_write resource issue action update.goalId; Goal completion is separate from Run completion.',
       inputSchema: goalUpdateSchema,
       outputSchema: z.object({
         goal: goalDetailSchema,

@@ -77,24 +77,24 @@ const texts = (result: { content?: { text?: string }[] }) =>
 describe('live guidance', () => {
   it('establishes a baseline on the first call and adds no notice', async () => {
     const { live } = setup()
-    expect(texts(await live.decorate('issue_get', ok))).toEqual(['done'])
+    expect(texts(await live.decorate('issue.get', ok))).toEqual(['done'])
   })
 
   it('shows one notice naming the changed guidance within a minute, without restart', async () => {
     const { live, state, advance } = setup()
-    await live.decorate('issue_get', ok)
+    await live.decorate('issue.get', ok)
     state.version = 2
     state.entries = [entry('projects/workflows', 'd2')]
     advance(CHECK_INTERVAL_MS + 1)
-    const changed = await live.decorate('issue_get', ok)
+    const changed = await live.decorate('issue.get', ok)
     expect(texts(changed)).toEqual([
       'done',
       updatedNotice(['projects/workflows']),
     ])
     // The notice is not repeated on later calls or later checks of the same version.
-    expect(texts(await live.decorate('issue_get', ok))).toEqual(['done'])
+    expect(texts(await live.decorate('issue.get', ok))).toEqual(['done'])
     advance(CHECK_INTERVAL_MS + 1)
-    expect(texts(await live.decorate('issue_get', ok))).toEqual(['done'])
+    expect(texts(await live.decorate('issue.get', ok))).toEqual(['done'])
   })
 
   it('does not call the server more than once per interval', async () => {
@@ -132,7 +132,7 @@ describe('live guidance', () => {
         error: { code: 'projects/invalid-request', message: 'bad' },
       },
     }
-    const first = await live.decorate('issue_update', failed)
+    const first = await live.decorate('issue.update', failed)
     expect(texts(first)).toEqual([
       'Error [projects/invalid-request]: bad',
       'Guidance: troubleshoot/issue-update summary Do it.',
@@ -146,13 +146,13 @@ describe('live guidance', () => {
       class: 'invalid-input',
       code: 'projects/invalid-request',
     })
-    const second = await live.decorate('issue_update', failed)
+    const second = await live.decorate('issue.update', failed)
     expect(texts(second)).toEqual(['Error [projects/invalid-request]: bad'])
   })
 
   it('looks up troubleshooting by tool name and error code', async () => {
     const { live, resolve } = setup()
-    await live.decorate('issue_update', {
+    await live.decorate('issue.update', {
       isError: true,
       structuredContent: {
         error: { code: 'projects/forbidden', message: 'x' },
@@ -161,7 +161,7 @@ describe('live guidance', () => {
     expect(resolve).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
-        toolName: 'issue_update',
+        toolName: 'issue.update',
         errorCode: 'projects/forbidden',
       }),
       expect.anything()
@@ -188,7 +188,7 @@ describe('live guidance', () => {
         error: { code: 'projects/not-found', message: 'gone' },
       },
     }
-    const result = await live.decorate('issue_get', failed)
+    const result = await live.decorate('issue.get', failed)
     expect(result.isError).toBe(true)
     expect(texts(result)[0]).toBe('Error [projects/not-found]: gone')
   })

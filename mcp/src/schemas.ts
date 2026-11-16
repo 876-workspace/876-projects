@@ -187,12 +187,19 @@ export const requiredTimestampSchema = z
 const trimmedString = z.string().trim().min(1)
 
 const stringOrArrayFilter = (description: string) =>
-  z.union([trimmedString, z.array(trimmedString)]).optional().describe(description)
+  z
+    .union([trimmedString, z.array(trimmedString)])
+    .optional()
+    .describe(description)
 
 const enumOrArrayFilter = <T extends z.ZodTypeAny>(
   schema: T,
   description: string
-) => z.union([schema, z.array(schema)]).optional().describe(description)
+) =>
+  z
+    .union([schema, z.array(schema)])
+    .optional()
+    .describe(description)
 
 const boundedLimit = (max: number, defaultValue: number, item = 'items') =>
   z
@@ -330,7 +337,7 @@ export const projectCreateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Optional configured work item type ID to use when an issue in this project omits typeKey. Use work_item_types_list to discover valid IDs.'
+        'Optional configured work item type ID to use when an issue in this project omits typeKey. Use projects_read resource work_item_type action list to discover valid IDs.'
       ),
   })
   .strict()
@@ -419,7 +426,7 @@ export const projectUpdateSchema = z
       .nullable()
       .optional()
       .describe(
-        'Configured work item type ID to make the project default. Pass null to clear it; use work_item_types_list to discover valid IDs.'
+        'Configured work item type ID to make the project default. Pass null to clear it; use projects_read resource work_item_type action list to discover valid IDs.'
       ),
   })
   .strict()
@@ -431,7 +438,7 @@ export const issuesListSchema = z
       .describe('Filter by project ID or key (e.g. CONSOLE).'),
     status: enumOrArrayFilter(
       workflowStateKeySchema,
-      'Filter by configured workflow-state key or array. Call workflow_states_list first.'
+      'Filter by configured workflow-state key or array. Call projects_read resource workflow_state action list first.'
     ),
     priority: enumOrArrayFilter(
       issuePrioritySchema,
@@ -578,18 +585,24 @@ export const issueCreateSchema = z
     description: z.string().trim().optional().describe('Markdown description.'),
     status: workflowStateKeySchema
       .optional()
-      .describe('Workflow-state key (see workflow_states_list); omit for default.'),
+      .describe(
+        'Workflow-state key (see projects_read resource workflow_state action list); omit for default.'
+      ),
     typeKey: trimmedString
       .optional()
       .describe(
-        'Work item type key (see work_item_types_list); omit for default.'
+        'Work item type key (see projects_read resource work_item_type action list); omit for default.'
       ),
     workKind: workKindSchema
       .optional()
-      .describe('Task/Subtask engineering intent; omit if uncertain, do not invent.'),
+      .describe(
+        'Task/Subtask engineering intent; omit if uncertain, do not invent.'
+      ),
     goalId: trimmedString
       .optional()
-      .describe('Goal ID in target project (see goals_list).'),
+      .describe(
+        'Goal ID in target project (see projects_read resource goal action list).'
+      ),
     customFields: z
       .array(customFieldValueArgsSchema)
       .optional()
@@ -629,10 +642,14 @@ export const issueUpdateSchema = z
       .describe('Updated Markdown description (null to clear).'),
     status: workflowStateKeySchema
       .optional()
-      .describe('Workflow-state key (see workflow_states_list).'),
+      .describe(
+        'Workflow-state key (see projects_read resource workflow_state action list).'
+      ),
     typeKey: trimmedString
       .optional()
-      .describe('Work item type key (see work_item_types_list).'),
+      .describe(
+        'Work item type key (see projects_read resource work_item_type action list).'
+      ),
     workKind: workKindSchema
       .nullable()
       .optional()
@@ -689,9 +706,7 @@ export const issueUpdateSchema = z
 
 export const issueCommentSchema = z
   .object({
-    issue: trimmedString.describe(
-      'Issue ID or identifier (e.g. CONSOLE-12).'
-    ),
+    issue: trimmedString.describe('Issue ID or identifier (e.g. CONSOLE-12).'),
     body: trimmedString.optional().describe('Markdown comment body.'),
     contentFormat: z
       .enum(['markdown', 'richdoc'])
@@ -1430,7 +1445,7 @@ export const issueGetOutputSchema = z.object({
     .nullable()
     .optional()
     .describe(
-      'Resume cursor for the remaining comments; pass as startingAfter to issue_comments.'
+      'Resume cursor for the remaining comments; pass as startingAfter to projects_read resource issue_comment action list.'
     ),
 })
 
@@ -1690,7 +1705,7 @@ export const discussionGetOutputSchema = z.object({
     .nullable()
     .optional()
     .describe(
-      'Resume cursor for the remaining replies; pass as startingAfter to discussion_posts_list.'
+      'Resume cursor for the remaining replies; pass as startingAfter to projects_read resource discussion_post action list.'
     ),
 })
 
@@ -2164,7 +2179,7 @@ export const runsUpdateSchema = z
     title: deliveryTitleField('Updated title.'),
     status: deliveryStatusField(
       deliveryRunStatuses,
-      'Updated status: proposed→planning→ready→implementing→verifying, then runs_complete. See runs_get allowedTransitions. Completed runs are immutable.'
+      'Updated status: proposed→planning→ready→implementing→verifying, then the run.complete workflow. See projects_read resource run action get allowedTransitions. Completed runs are immutable.'
     ),
     strategy: deliveryStatusField(deliveryRunStrategies, 'Execution strategy.'),
     baseBranch: deliveryNullableString(200, 'Base branch (null to clear).'),
@@ -2579,7 +2594,9 @@ export const issuePlansUpsertSchema = z
       .min(1)
       .max(100000)
       .optional()
-      .describe('Markdown with exhibit fences (see projects/planning-exhibits).'),
+      .describe(
+        'Markdown with exhibit fences (see projects/planning-exhibits).'
+      ),
     dryRun: z.boolean().optional().describe('Validate without saving.'),
     contentPatch: planContentPatchSchema
       .optional()
@@ -2587,7 +2604,7 @@ export const issuePlansUpsertSchema = z
     expectedRevisionId: trimmedString
       .optional()
       .describe(
-        'Current revision ID from issue_plan_get; omit on initial create.'
+        'Current revision ID from projects_read resource issue_plan action get; omit on initial create.'
       ),
     status: z
       .enum(['draft', 'active', 'superseded', 'completed'])
@@ -2798,9 +2815,7 @@ export const briefsGetSchema = z
   .strict()
 export const briefsUpdateSchema = z
   .object({
-    kind: briefKindSchema
-      .optional()
-      .describe('Updated kind (before start).'),
+    kind: briefKindSchema.optional().describe('Updated kind (before start).'),
     brief: deliveryRunRef('Brief ID.'),
     title: deliveryTitleField('Updated title.'),
     objective: deliveryNullableString(
@@ -2920,9 +2935,7 @@ export const decisionsListSchema = z
 
 export const decisionsCreateSchema = z
   .object({
-    run: deliveryRunRef(
-      'Run ID (omit for Plan/phase-scoped).'
-    ).optional(),
+    run: deliveryRunRef('Run ID (omit for Plan/phase-scoped).').optional(),
     title: trimmedString.max(300).describe('Decision title.'),
     kind: z
       .enum(['decision', 'deviation', 'constraint', 'assumption'])
@@ -2944,7 +2957,7 @@ export const decisionsCreateSchema = z
       .max(50)
       .optional()
       .describe(
-        'Records and code this Decision governs or relates to; see decision_references_update.'
+        'Records and code this Decision governs or relates to; see projects_write resource decision_reference action update.'
       ),
     stepId: deliveryStepIdField('Owning Step ID.'),
     plan: deliveryNullableRef('Plan ID (Plan-scoped when run is omitted).'),
@@ -3404,14 +3417,8 @@ export const executionReportsListSchema = z
       ])
       .optional()
       .describe('Report status filter.'),
-    result: deliveryStatusField(
-      deliveryReportResults,
-      'Report result filter.'
-    ),
-    q: trimmedString
-      .max(300)
-      .optional()
-      .describe('Search title and summary.'),
+    result: deliveryStatusField(deliveryReportResults, 'Report result filter.'),
+    q: trimmedString.max(300).optional().describe('Search title and summary.'),
     limit: z.number().int().min(1).max(100).optional().describe('Page size.'),
     startingAfter: trimmedString.optional().describe('Report ID cursor.'),
   })
@@ -3468,11 +3475,7 @@ export const verificationCreateSchema = z
     name: trimmedString.max(300).describe('Check name.'),
     kind: deliveryCheckKinds.describe('Check kind.'),
     level: deliveryStatusField(deliveryCheckLevels, 'Check runner level.'),
-    command: z
-      .string()
-      .max(2000)
-      .optional()
-      .describe('Reproducing command.'),
+    command: z.string().max(2000).optional().describe('Reproducing command.'),
     stepId: deliveryExecutionIdField('Verified Step ID.'),
     briefId: deliveryExecutionIdField('Verified Brief ID.'),
     executionId: deliveryExecutionIdField('Producing Execution ID.'),
@@ -3928,7 +3931,13 @@ const billOfMaterialsEntrySchema = z.object({
   source: z
     .enum(['workspace', 'registry'])
     .describe('Dependency resolution source.'),
-  commit: z.string().trim().min(1).nullable().optional().describe('Optional commit SHA.'),
+  commit: z
+    .string()
+    .trim()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Optional commit SHA.'),
 })
 
 const releaseArtifactInputSchema = z.object({
@@ -4012,31 +4021,43 @@ export const releaseUpdateSchema = z
       .describe('Revision you read; a stale value is rejected.'),
     status: releaseStatusSchema
       .optional()
-      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+      .describe(
+        'Fields to set. A released Release only accepts status withdrawn.'
+      ),
     commitSha: z
       .string()
       .trim()
       .min(7)
       .max(64)
       .optional()
-      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+      .describe(
+        'Fields to set. A released Release only accepts status withdrawn.'
+      ),
     tag: z
       .string()
       .trim()
       .min(1)
       .optional()
-      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+      .describe(
+        'Fields to set. A released Release only accepts status withdrawn.'
+      ),
     artifact: releaseArtifactInputSchema
       .optional()
-      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+      .describe(
+        'Fields to set. A released Release only accepts status withdrawn.'
+      ),
     billOfMaterials: z
       .array(billOfMaterialsEntrySchema)
       .optional()
-      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+      .describe(
+        'Fields to set. A released Release only accepts status withdrawn.'
+      ),
     standardsSnapshot: z
       .record(z.string(), z.unknown())
       .optional()
-      .describe('Fields to set. A released Release only accepts status withdrawn.'),
+      .describe(
+        'Fields to set. A released Release only accepts status withdrawn.'
+      ),
   })
   .strict()
 
@@ -4085,14 +4106,7 @@ export const changeEntryCreateSchema = z
       .enum(['patch', 'minor'])
       .describe('patch, or minor for a breaking change.'),
     category: z
-      .enum([
-        'added',
-        'changed',
-        'deprecated',
-        'removed',
-        'fixed',
-        'security',
-      ])
+      .enum(['added', 'changed', 'deprecated', 'removed', 'fixed', 'security'])
       .describe('added, changed, deprecated, removed, fixed or security.'),
     userVisible: z
       .boolean()

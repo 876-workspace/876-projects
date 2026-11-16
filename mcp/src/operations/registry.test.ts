@@ -45,11 +45,10 @@ const text = (result: { content?: unknown }) =>
 afterEach(() => vi.restoreAllMocks())
 
 describe('operation registry', () => {
-  it('captures every tool under the worker profile while tools/list stays bounded', async () => {
-    const { client, registry, close } = await connected({ profile: 'worker' })
+  it('captures every tool while tools/list stays at the six gateway tools', async () => {
+    const { client, registry, close } = await connected()
     try {
-      // 22 worker tools plus the six gateway tools (the legacy ones go in Phase 3a).
-      expect((await client.listTools()).tools).toHaveLength(22 + 6)
+      expect((await client.listTools()).tools).toHaveLength(6)
       expect(registry.list()).toHaveLength(legacyTools.length)
       expect(registry.list().filter((op) => op.pack)).toHaveLength(0)
     } finally {
@@ -62,9 +61,13 @@ describe('operation registry', () => {
     try {
       const registered = registry.list().map((op) => op.registeredName)
       expect([...registered].sort()).toEqual(Object.keys(OPERATION_CATALOG))
-      expect([...registered].sort()).toEqual([...legacyTools].sort())
+      expect(
+        Object.values(OPERATION_CATALOG)
+          .map((entry) => entry.legacy)
+          .sort()
+      ).toEqual([...legacyTools].sort())
       for (const op of registry.list()) {
-        expect(op.id).toBe(OPERATION_CATALOG[op.registeredName]!.id)
+        expect(op.id).toBe(op.registeredName)
         expect(op.route).toBe(OPERATION_CATALOG[op.registeredName]!.route)
       }
     } finally {
@@ -72,8 +75,8 @@ describe('operation registry', () => {
     }
   })
 
-  it('dispatches issue.get with the same content as a direct tool call', async () => {
-    const { operator, client, registry, close } = await connected()
+  it('dispatches issue.get and returns the issue', async () => {
+    const { operator, registry, close } = await connected()
     vi.spyOn(operator.issues, 'retrieve').mockResolvedValue({
       data: mockIssue,
       error: null,
@@ -89,29 +92,19 @@ describe('operation registry', () => {
       error: null,
     })
     try {
-      // The first reply on a connection carries one-time notices; skip them.
-      await client.callTool({
-        name: 'issue_get',
-        arguments: { issue: 'PROJ-1' },
-      })
-      const direct = await client.callTool({
-        name: 'issue_get',
-        arguments: { issue: 'PROJ-1' },
-      })
       const dispatched = await registry.dispatch(
         'issue.get',
         { issue: 'PROJ-1' },
         extra
       )
-      expect(direct.isError).not.toBe(true)
       expect(dispatched.isError).not.toBe(true)
-      expect(dispatched.content).toEqual(direct.content)
+      expect(text(dispatched)).toContain(mockIssue.title)
     } finally {
       await close()
     }
   })
 
-  it('returns the same authorization error a direct call gets for a worker-forbidden write', async () => {
+  it('returns the authorization error for a worker-forbidden write', async () => {
     const principal: NonNullable<Config['principal']> = {
       role: 'worker',
       grant: {
@@ -122,20 +115,14 @@ describe('operation registry', () => {
       capabilities: ['execution.self.read'],
       expiresAt: 2_000_000_000,
     }
-    const { operator, client, registry, close } = await connected({
+    const { operator, registry, close } = await connected({
       principal,
     })
     const update = vi.spyOn(operator.issues, 'update')
     try {
       const args = { issue: 'iss_123', priority: 'high' }
-      const direct = await client.callTool({
-        name: 'issue_update',
-        arguments: args,
-      })
       const dispatched = await registry.dispatch('issue.update', args, extra)
-      expect(direct.isError).toBe(true)
       expect(dispatched.isError).toBe(true)
-      expect(text(dispatched)).toBe(text(direct))
       expect(JSON.stringify(dispatched.structuredContent)).toContain(
         'auth/forbidden-capability'
       )
@@ -199,7 +186,6 @@ describe('operation registry', () => {
 
   it('previews authority and features in allowedFor', async () => {
     const { registry, close } = await connected({
-      profile: 'worker',
       principal: {
         role: 'worker',
         grant: { executionId: 'exec_own' },
@@ -222,8 +208,8 @@ describe('operation registry', () => {
           { ...DEFAULT_FEATURES, goals: false }
         )
         .map((op) => op.registeredName)
-      expect(names).not.toContain('goal_get')
-      expect(names).not.toContain('issue_update')
+      expect(names).not.toContain('goal.get')
+      expect(names).not.toContain('issue.update')
       expect(
         registry.allowedFor(config, DEFAULT_FEATURES).length
       ).toBeGreaterThan(names.length)
@@ -315,12 +301,12 @@ describe('registrar helpers', () => {
 })
 
 describe('dispatchOperation', () => {
-  it('runs the operation it is given when several share an id', async () => {
+  it('runs the operation it is given, not another context operation', async () => {
     const { registry, close } = await connected()
     try {
-      const brief = registry.byRegisteredName('brief_context')!
-      const execution = registry.byRegisteredName('execution_context')!
-      expect(brief.id).toBe(execution.id)
+      const brief = registry.byRegisteredName('context.assignment')!
+      const execution = registry.byRegisteredName('context.execution')!
+      expect(brief.id).not.toBe(execution.id)
       const first = vi
         .spyOn(brief, 'handler')
         .mockResolvedValue({ content: [{ type: 'text', text: 'brief' }] })

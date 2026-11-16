@@ -204,7 +204,7 @@ export function registerRuntimeTimelineTools(
   config: Config
 ) {
   server.registerTool(
-    'execution_timeline_get',
+    'execution_timeline.get',
     {
       description:
         'Read one execution flight-recorder timeline: runtime turns and items interleaved with semantic verification, report, and run entries. Narrow diagnostic read; supports turn/kind filters and cursor paging.',
@@ -217,7 +217,7 @@ export function registerRuntimeTimelineTools(
     )
   )
   server.registerTool(
-    'execution_turns_list',
+    'execution_turn.list',
     {
       description:
         'List runtime turn brackets for one execution: open and closed turns with stop reasons. Narrow diagnostic read.',
@@ -230,7 +230,7 @@ export function registerRuntimeTimelineTools(
     )
   )
   server.registerTool(
-    'execution_items_list',
+    'execution_item.list',
     {
       description:
         'List flight-recorder items for one execution: tool, model, approval, subagent, compaction, and error items with cursor paging and turn/kind filters.',
@@ -243,7 +243,7 @@ export function registerRuntimeTimelineTools(
     )
   )
   server.registerTool(
-    'execution_rollup_get',
+    'execution_rollup.get',
     {
       description:
         'Read derived per-task runtime rollups for the calling execution run: elapsed/model/tool/wait/quiet time, tool counts, edits, tokens, and cost. Rollups are derived, never authoritative.',

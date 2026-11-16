@@ -99,9 +99,8 @@ describe('settingsLine', () => {
   })
 })
 
-describe('preferences_resolve tool', () => {
+describe('preference.get tool', () => {
   const config: Config = {
-    profile: 'full',
     apiUrl: 'http://localhost:4030',
     secretKey: 'test-secret',
     organizationId: 'org_test',
@@ -150,7 +149,7 @@ describe('preferences_resolve tool', () => {
 
     try {
       const result = await mcpClient.callTool({
-        name: 'preferences_resolve',
+        name: 'preference.get',
         arguments: {
           project: 'prj_1',
           teamIds: ['team_1'],
@@ -229,7 +228,7 @@ describe('preferences_resolve tool', () => {
 
     try {
       const result = await mcpClient.callTool({
-        name: 'preferences_resolve',
+        name: 'preference.get',
         arguments: {
           project: 'test',
         },
@@ -288,7 +287,7 @@ describe('preferences_resolve tool', () => {
 
     try {
       const result = await mcpClient.callTool({
-        name: 'preferences_resolve',
+        name: 'preference.get',
         arguments: {},
       })
 
@@ -332,7 +331,7 @@ describe('preferences_resolve tool', () => {
 
     try {
       const result = await mcpClient.callTool({
-        name: 'preferences_resolve',
+        name: 'preference.get',
         arguments: { project: 'nonexistent' },
       })
 
@@ -371,7 +370,7 @@ describe('preferences_resolve tool', () => {
 
     try {
       const result = await mcpClient.callTool({
-        name: 'preferences_resolve',
+        name: 'preference.get',
         arguments: {},
       })
 

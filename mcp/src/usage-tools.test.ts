@@ -11,7 +11,7 @@ import {
   usageSummaryInputSchema,
 } from './usage-tools.js'
 
-describe('usage_summary tool', () => {
+describe('usage.summary tool', () => {
   it('has exact description and parameter descriptions from tools.md', () => {
     expect(USAGE_SUMMARY_DESCRIPTION).toBe(
       'Show token use and estimated cost, grouped by day, model, harness, project, user or Run, and the latest subscription limit readings per harness. Estimates use public model prices and are not your bill. Use it to plan how many workers to run and on which models.'
@@ -222,9 +222,8 @@ describe('usage_summary tool', () => {
     )
   })
 
-  it('has orchestrator plus full read policy in MCP_TOOL_POLICY', () => {
+  it('has the read policy in MCP_TOOL_POLICY', () => {
     expect(MCP_TOOL_POLICY[USAGE_SUMMARY_TOOL_NAME]).toEqual({
-      profiles: ['orchestrator'],
       access: 'read',
       capability: 'projects.read',
     })

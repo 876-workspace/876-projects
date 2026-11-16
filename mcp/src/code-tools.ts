@@ -129,7 +129,7 @@ export async function handleCodePullRequestGet(
     return toolSuccess(text, { pullRequests: list })
   }
   if (parsed.data.repositoryId && parsed.data.number) {
-    // Stored data only: this is an agent read. Refresh is `code_reconcile`.
+    // Stored data only: this is an agent read. Refresh is `code.reconcile`.
     const result = await client.code.pullRequest(
       config.organizationId,
       parsed.data.repositoryId,
@@ -289,7 +289,7 @@ export function registerCodeTools(
     }
 
   server.registerTool(
-    'code_pull_request_get',
+    'code_pull_request.get',
     {
       description:
         'Get pull request details, review state, checks rollup, and server-computed merge readiness for an Issue or repository/number. No token ever appears in output.',
@@ -301,7 +301,7 @@ export function registerCodeTools(
   )
 
   server.registerTool(
-    'code_branch_name_get',
+    'code_branch.get_name',
     {
       description:
         'Compute the standard git branch name for an Issue according to project format. Read-only.',
@@ -313,7 +313,7 @@ export function registerCodeTools(
   )
 
   server.registerTool(
-    'code_branch_create',
+    'code_branch.create',
     {
       description:
         'Create the Issue branch on GitHub from the repository default branch. Orchestrator only.',
@@ -325,7 +325,7 @@ export function registerCodeTools(
   )
 
   server.registerTool(
-    'code_reconcile',
+    'code.reconcile',
     {
       description:
         'Reconcile a GitHub pull request with current remote state, updating reviews and checks. Orchestrator only.',
@@ -337,7 +337,7 @@ export function registerCodeTools(
   )
 
   server.registerTool(
-    'github_repositories_list',
+    'github_repository.list',
     {
       description:
         'List connected GitHub repositories and their configuration status. Read-only.',

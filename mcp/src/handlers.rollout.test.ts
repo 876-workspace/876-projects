@@ -273,7 +273,7 @@ describe('rollout read handlers', () => {
     vi.restoreAllMocks()
   })
 
-  it('goals_list uses the project filter when provided', async () => {
+  it('goal.list uses the project filter when provided', async () => {
     const spy = vi.spyOn(client.goals, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -295,7 +295,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Version 1')
   })
 
-  it('goals_list falls back to organization listing without a project', async () => {
+  it('goal.list falls back to organization listing without a project', async () => {
     const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
       data: {
         object: 'list',
@@ -311,7 +311,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('1 goal')
   })
 
-  it('goals_list rejects an unknown status', async () => {
+  it('goal.list rejects an unknown status', async () => {
     const spy = vi.spyOn(client.goals, 'listAll')
     const result = await handleGoalsList(client, config, {
       status: 'bogus',
@@ -320,7 +320,7 @@ describe('rollout read handlers', () => {
     expect(result.isError).toBe(true)
   })
 
-  it('goal_get retrieves one goal and surfaces API errors', async () => {
+  it('goal.get retrieves one goal and surfaces API errors', async () => {
     const spy = vi
       .spyOn(client.goals, 'retrieve')
       .mockResolvedValue({ data: mockGoal, error: null })
@@ -362,7 +362,7 @@ describe('rollout read handlers', () => {
     expect(textOf(missing)).toContain('projects/goal-not-found')
   })
 
-  it('cycles_list forwards project and status filters', async () => {
+  it('cycle.list forwards project and status filters', async () => {
     const spy = vi.spyOn(client.cycles, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -384,7 +384,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Sprint 3')
   })
 
-  it('cycle_get retrieves one cycle', async () => {
+  it('cycle.get retrieves one cycle', async () => {
     const spy = vi
       .spyOn(client.cycles, 'retrieve')
       .mockResolvedValue({ data: mockCycle, error: null })
@@ -393,7 +393,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Sprint 3')
   })
 
-  it('task_lists_list requires a project and forwards archive flags', async () => {
+  it('task_list.list requires a project and forwards archive flags', async () => {
     const spy = vi.spyOn(client.taskLists, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -415,7 +415,7 @@ describe('rollout read handlers', () => {
     expect(textOf(rejected)).toContain('validation/invalid-arguments')
   })
 
-  it('time_entries_list forwards filters and converts ISO windows', async () => {
+  it('time_entry.list forwards filters and converts ISO windows', async () => {
     const spy = vi.spyOn(client.timeEntries, 'list').mockResolvedValue({
       data: {
         object: 'list',
@@ -464,7 +464,7 @@ describe('rollout read handlers', () => {
     expect(rejected.isError).toBe(true)
   })
 
-  it('report_work forwards the window and project', async () => {
+  it('report.get_work forwards the window and project', async () => {
     const spy = vi
       .spyOn(client.reports, 'work')
       .mockResolvedValue({ data: mockWorkReport, error: null })
@@ -481,7 +481,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Work report')
   })
 
-  it('report_health lists project health rows', async () => {
+  it('report.get_health lists project health rows', async () => {
     const spy = vi
       .spyOn(client.reports, 'health')
       .mockResolvedValue({ data: mockHealthReport, error: null })
@@ -490,7 +490,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Console')
   })
 
-  it('report_time forwards groupBy and window', async () => {
+  it('report.get_time forwards groupBy and window', async () => {
     const spy = vi
       .spyOn(client.reports, 'time')
       .mockResolvedValue({ data: mockTimeReport, error: null })
@@ -507,7 +507,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Time report by project')
   })
 
-  it('report_budget_variance forwards the window', async () => {
+  it('report.get_budget_variance forwards the window', async () => {
     const spy = vi
       .spyOn(client.reports, 'budgetVariance')
       .mockResolvedValue({ data: mockBudgetReport, error: null })
@@ -522,7 +522,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('Console')
   })
 
-  it('report_workload forwards the window and project', async () => {
+  it('report.get_workload forwards the window and project', async () => {
     const spy = vi
       .spyOn(client.reports, 'workload')
       .mockResolvedValue({ data: mockWorkloadReport, error: null })
@@ -537,7 +537,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('usr_1')
   })
 
-  it('templates_list and template_get read project templates', async () => {
+  it('template.list and template.get read project templates', async () => {
     const listSpy = vi
       .spyOn(client.projectTemplates, 'list')
       .mockResolvedValue({
@@ -613,7 +613,7 @@ describe('rollout read handlers', () => {
     expect(textOf(single)).toContain('Launch risk')
   })
 
-  it('activity_list requires a project and returns feed text', async () => {
+  it('activity.list requires a project and returns feed text', async () => {
     const spy = vi
       .spyOn(client.activity, 'listProjectActivity')
       .mockResolvedValue({ data: mockFeed, error: null })
@@ -630,7 +630,7 @@ describe('rollout read handlers', () => {
     expect(rejected.isError).toBe(true)
   })
 
-  it('time_entry_create falls back to the default user and forwards the entry', async () => {
+  it('time_entry.create falls back to the default user and forwards the entry', async () => {
     const spy = vi
       .spyOn(client.timeEntries, 'create')
       .mockResolvedValue({ data: mockTimeEntry, error: null })
@@ -652,7 +652,7 @@ describe('rollout read handlers', () => {
     expect(textOf(result)).toContain('tim_1')
   })
 
-  it('time_entry_create requires a user when no default is configured', async () => {
+  it('time_entry.create requires a user when no default is configured', async () => {
     const spy = vi.spyOn(client.timeEntries, 'create')
     const result = await handleTimeEntryCreate(client, config, {
       projectId: 'prj_console',

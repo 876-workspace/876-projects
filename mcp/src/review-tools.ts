@@ -610,7 +610,7 @@ export function registerReviewTools(
   config: Config
 ): void {
   server.registerTool(
-    'execution_review_submit',
+    'execution.review',
     {
       description:
         "Record your review of a worker's Execution: one verdict and every finding in a single call. Set execution to the reviewed session id. Use it after you read the report, the diff and the checks. Retrying the same sourceRef returns the existing review. Recording a review never launches a worker. Requires projects:write.",
@@ -624,7 +624,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'review_machine_scan',
+    'review.machine_scan',
     {
       description:
         "Check one Execution against recorded facts and add findings for what fails: failed verifications, and changed files outside the Brief's scope or inside its forbidden paths. No model is called. A failing check is a possible defect, not a confirmed one; confirm or dismiss it in your own review. Requires projects:write.",
@@ -638,7 +638,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'escaped_defect_record',
+    'escaped_defect.create',
     {
       description:
         'Record a defect found after the work was accepted: link the bug Issue to the Execution that introduced it. It adds one finding marked escaped to that Execution. Say unknown when you cannot tell which Execution introduced it. Requires projects:write.',
@@ -652,7 +652,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'review_findings_list',
+    'review_finding.list',
     {
       description:
         'List review findings with execution, brief, run, status, severity, category and model filters. Returns titles, severities, causes and statuses without descriptions.',
@@ -666,7 +666,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'review_quality',
+    'review_quality.get',
     {
       description:
         'Per model, effort and harness: reviewed work, first-pass acceptance, findings, rework, repair success and measured usage, with sample sizes. Unreviewed work is shown as unknown. Costs are estimates from the usage ledger, not bills.',
@@ -678,7 +678,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'review_patterns',
+    'review_pattern.list',
     {
       description:
         'Recurring confirmed finding categories by model family, with supporting finding ids and counts.',
@@ -690,7 +690,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'review_unreviewed',
+    'review_unreviewed.list',
     {
       description:
         'Finished Executions with a report and no review, so nothing is accepted by default.',
@@ -704,7 +704,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'finding_update',
+    'finding.update',
     {
       description:
         'Update one finding: mark it addressed with the Execution or Verification that corrected it, verified once you confirmed the fix, or dismissed with a reason. Verified needs a Verification record or your own note on what you ran. Requires projects:write.',
@@ -716,7 +716,7 @@ export function registerReviewTools(
   )
 
   server.registerTool(
-    'correction_create',
+    'correction.create',
     {
       description:
         "Create a Correction for one or more open findings of an Execution: the work a corrective attempt must do. Describe it using the sections in the Correction standard. Creating a Correction never launches a worker. To have a worker take it, put the Correction id in that worker's prompt next to the Brief id. Requires projects:write.",

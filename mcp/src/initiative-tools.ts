@@ -184,7 +184,7 @@ export function registerInitiativeTools(
   config: Config
 ) {
   server.registerTool(
-    'initiatives_list',
+    'initiative.list',
     {
       description:
         'List Initiatives (groups of Projects toward an outcome) with their derived rollups. Rollup percentage is null when nothing is measurable; it is never 0 for no data, and 100% never completes an Initiative. Read-only.',
@@ -226,7 +226,7 @@ export function registerInitiativeTools(
     })
   )
   server.registerTool(
-    'initiative_get',
+    'initiative.get',
     {
       description:
         'Retrieve one Initiative by ID or slug with its derived rollup, attached Projects, and latest Update summary. Read-only.',
@@ -272,7 +272,7 @@ export function registerInitiativeTools(
     })
   )
   server.registerTool(
-    'initiative_create',
+    'initiative.create',
     {
       description:
         'Create an Initiative (status defaults to proposed, health to no-signal). Health only changes by publishing an Update.',
@@ -294,7 +294,7 @@ export function registerInitiativeTools(
     })
   )
   server.registerTool(
-    'initiative_update',
+    'initiative.update',
     {
       description:
         'Update Initiative fields, or archive/restore it with archived. Pass expectedRevision to avoid overwriting a concurrent edit. Archiving never touches child Initiatives.',
@@ -319,7 +319,7 @@ export function registerInitiativeTools(
     })
   )
   server.registerTool(
-    'initiative_project_attach',
+    'initiative.link',
     {
       description:
         'Attach a Project to an Initiative. Attaching a Project that is already attached fails with a conflict.',
@@ -345,7 +345,7 @@ export function registerInitiativeTools(
     })
   )
   server.registerTool(
-    'initiative_project_detach',
+    'initiative.unlink',
     {
       description:
         'Detach a Project from an Initiative. The Project is not changed.',
@@ -366,7 +366,7 @@ export function registerInitiativeTools(
     })
   )
   server.registerTool(
-    'initiative_update_create',
+    'initiative_update.create',
     {
       description:
         'Create a draft status Update on an Initiative with your proposed health and assessment. It is an unpublished agent draft with your provenance: it does not change Initiative health and a person must publish it.',

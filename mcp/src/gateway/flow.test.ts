@@ -55,7 +55,7 @@ describe('gateway flow', () => {
         .spyOn(g.registry.byRegisteredName(name)!, 'handler')
         .mockResolvedValue(result)
     const brief = stub(
-      'brief_context',
+      'context.assignment',
       ok('Assignment for brf_1', {
         briefContext: {
           issue: { projectId: 'prj_1', projectKey: 'PROJ' },
@@ -64,10 +64,10 @@ describe('gateway flow', () => {
         },
       })
     )
-    stub('project_overview_get', ok('Project PROJ'))
-    stub('run_context', ok('Run 1'))
-    stub('guidance_resolve', ok('card: projects/process'))
-    stub('guidance_get', ok('Worker defaults'))
+    stub('context.project', ok('Project PROJ'))
+    stub('context.run', ok('Run 1'))
+    stub('context.guidance', ok('card: projects/process'))
+    stub('guidance.get', ok('Worker defaults'))
 
     const call = (name: string, args: Record<string, unknown>) =>
       g.client.callTool({ name, arguments: args })

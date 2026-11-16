@@ -1,18 +1,15 @@
-import { Client } from '@modelcontextprotocol/client'
-import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
+import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { config, createClient } from './handlers.test-fixtures.js'
 import { handleBriefContext } from './handlers.js'
 import { setCurrentSession } from './agent-session-tools.js'
-import { buildProjectsMcpServer } from './server.js'
-import {
-  MINIMAL_WORKER_TOOLS,
-  ORCHESTRATOR_EXTRAS,
-  WORKER_TOOLS,
-} from './tool-profile.js'
+import { OPERATION_CATALOG } from './operations/catalog.js'
+import { buildProjectsMcpServerWithRegistry } from './server.js'
+import { callOperation, listOperationTools } from './test-support/operations.js'
 
 const mockExecution = {
   id: 'exe_1',
@@ -20,38 +17,27 @@ const mockExecution = {
 }
 
 const REVIEW_TOOLS = [
-  'execution_review_submit',
-  'review_findings_list',
-  'finding_update',
-  'correction_create',
-  'review_machine_scan',
-  'escaped_defect_record',
-  'review_quality',
-  'review_unreviewed',
-  'review_patterns',
+  'execution.review',
+  'review_finding.list',
+  'finding.update',
+  'correction.create',
+  'review.machine_scan',
+  'escaped_defect.create',
+  'review_quality.get',
+  'review_unreviewed.list',
+  'review_pattern.list',
 ] as const
 
-async function connectTestMcp(
-  cfg = config,
-  clientOverride = createClient().client
-) {
-  const server = buildProjectsMcpServer(cfg, clientOverride)
-  const [clientTransport, serverTransport] =
-    InMemoryTransport.createLinkedPair()
-  await server.connect(serverTransport)
-  const mcpClient = new Client({ name: 'test-client', version: '1.0.0' })
-  await mcpClient.connect(clientTransport)
+function connectTestMcp(cfg = config, clientOverride = createClient().client) {
+  const { registry } = buildProjectsMcpServerWithRegistry(cfg, clientOverride)
   return {
-    mcpClient,
-    close: async () => {
-      await mcpClient.close()
-      await server.close()
-    },
+    registry,
+    close: async () => undefined,
   }
 }
 
 describe('review MCP tools (17d)', () => {
-  it('Test 5: execution_review_submit returns { reviewId, findingIds, verdict } and records reviewerExecutionId from caller session', async () => {
+  it('Test 5: execution.review returns { reviewId, findingIds, verdict } and records reviewerExecutionId from caller session', async () => {
     const { client: operatorClient } = createClient()
     const submitSpy = vi.fn().mockResolvedValue({
       data: {
@@ -110,7 +96,6 @@ describe('review MCP tools (17d)', () => {
 
     const orchestratorConfig = {
       ...config,
-      profile: 'orchestrator' as const,
       principal: {
         role: 'orchestrator' as const,
         grant: {
@@ -123,33 +108,30 @@ describe('review MCP tools (17d)', () => {
       },
     }
 
-    const { mcpClient, close } = await connectTestMcp(
+    const { registry, close } = connectTestMcp(
       orchestratorConfig,
       operatorClient
     )
     try {
-      const res = await mcpClient.callTool({
-        name: 'execution_review_submit',
-        arguments: {
-          execution: 'exe_target',
-          verdict: 'changes_requested',
-          summary: 'Needs validation fix.',
-          reviewedRevision: 'abc1234',
-          criteria: ['ac_1'],
-          verificationIds: ['chk_1'],
-          sourceRef: 'review-1',
-          findings: [
-            {
-              title: 'Missing validation',
-              description: 'Add schema parse.',
-              category: 'incorrect-implementation',
-              severity: 'major',
-              cause: 'brief_ambiguity',
-              attribution: 'confirmed',
-              evidence: [{ kind: 'file', path: 'src/index.ts', startLine: 10 }],
-            },
-          ],
-        },
+      const res = await callOperation(registry, 'execution.review', {
+        execution: 'exe_target',
+        verdict: 'changes_requested',
+        summary: 'Needs validation fix.',
+        reviewedRevision: 'abc1234',
+        criteria: ['ac_1'],
+        verificationIds: ['chk_1'],
+        sourceRef: 'review-1',
+        findings: [
+          {
+            title: 'Missing validation',
+            description: 'Add schema parse.',
+            category: 'incorrect-implementation',
+            severity: 'major',
+            cause: 'brief_ambiguity',
+            attribution: 'confirmed',
+            evidence: [{ kind: 'file', path: 'src/index.ts', startLine: 10 }],
+          },
+        ],
       })
 
       expect(res.structuredContent).toEqual({
@@ -172,7 +154,7 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('Test 6: review_findings_list returns compact rows with label F01 and omits description', async () => {
+  it('Test 6: review_finding.list returns compact rows with label F01 and omits description', async () => {
     const { client: operatorClient } = createClient()
     const listSpy = vi.fn().mockResolvedValue({
       data: [
@@ -232,11 +214,11 @@ describe('review MCP tools (17d)', () => {
     })
     operatorClient.reviews.findings.list = listSpy
 
-    const { mcpClient, close } = await connectTestMcp(config, operatorClient)
+    const { registry, close } = connectTestMcp(config, operatorClient)
     try {
-      const res = await mcpClient.callTool({
-        name: 'review_findings_list',
-        arguments: { execution: 'exe_1', status: 'open' },
+      const res = await callOperation(registry, 'review_finding.list', {
+        execution: 'exe_1',
+        status: 'open',
       })
 
       expect(res.structuredContent).toMatchObject({
@@ -287,7 +269,7 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('Test 7: finding_update transitions a finding and passes through service validation errors', async () => {
+  it('Test 7: finding.update transitions a finding and passes through service validation errors', async () => {
     const { client: operatorClient } = createClient()
     const updateSpy = vi
       .fn()
@@ -350,30 +332,28 @@ describe('review MCP tools (17d)', () => {
       })
     operatorClient.reviews.findings.update = updateSpy
 
-    const { mcpClient, close } = await connectTestMcp(config, operatorClient)
+    const { registry, close } = connectTestMcp(config, operatorClient)
     try {
-      const ok = await mcpClient.callTool({
-        name: 'finding_update',
-        arguments: {
-          finding: 'fnd_1',
-          status: 'verified',
-          verificationId: 'chk_1',
-          note: 'Verified by unit test.',
-        },
+      const ok = await callOperation(registry, 'finding.update', {
+        finding: 'fnd_1',
+        status: 'verified',
+        verificationId: 'chk_1',
+        note: 'Verified by unit test.',
       })
       expect(ok.isError).toBeFalsy()
       expect(
         (ok.structuredContent as { finding: { status: string } }).finding.status
       ).toBe('verified')
 
-      const invalidTransition = await mcpClient.callTool({
-        name: 'finding_update',
-        arguments: {
+      const invalidTransition = await callOperation(
+        registry,
+        'finding.update',
+        {
           finding: 'fnd_1',
           status: 'verified',
           note: 'Direct jump',
-        },
-      })
+        }
+      )
       expect(invalidTransition.isError).toBe(true)
       expect(invalidTransition.structuredContent).toMatchObject({
         error: {
@@ -381,13 +361,14 @@ describe('review MCP tools (17d)', () => {
         },
       })
 
-      const missingVerification = await mcpClient.callTool({
-        name: 'finding_update',
-        arguments: {
+      const missingVerification = await callOperation(
+        registry,
+        'finding.update',
+        {
           finding: 'fnd_1',
           status: 'verified',
-        },
-      })
+        }
+      )
       expect(missingVerification.isError).toBe(true)
       expect(missingVerification.structuredContent).toMatchObject({
         error: {
@@ -399,7 +380,7 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('correction_create creates a Correction task from open findings and returns taskId', async () => {
+  it('correction.create creates a Correction task from open findings and returns taskId', async () => {
     setCurrentSession(undefined)
     const { client: operatorClient } = createClient()
     const createSpy = vi.fn().mockResolvedValue({
@@ -441,18 +422,15 @@ describe('review MCP tools (17d)', () => {
     })
     operatorClient.reviews.corrections.create = createSpy
 
-    const { mcpClient, close } = await connectTestMcp(
+    const { registry, close } = connectTestMcp(
       { ...config, principal: undefined },
       operatorClient
     )
     try {
-      const res = await mcpClient.callTool({
-        name: 'correction_create',
-        arguments: {
-          findings: ['fnd_1'],
-          title: 'Fix missing validation',
-          description: 'Add validation and run vitest.',
-        },
+      const res = await callOperation(registry, 'correction.create', {
+        findings: ['fnd_1'],
+        title: 'Fix missing validation',
+        description: 'Add validation and run vitest.',
       })
       expect(res.isError).toBeFalsy()
       expect(createSpy).toHaveBeenCalledWith(
@@ -472,28 +450,15 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('Test 8: all four review MCP tools are withheld from the worker profile and rejected when called with a worker credential', async () => {
+  it('Test 8: all review MCP tools need capabilities a worker credential lacks and are rejected when called with one', async () => {
     for (const toolName of REVIEW_TOOLS) {
-      expect(WORKER_TOOLS.has(toolName)).toBe(false)
-      expect(MINIMAL_WORKER_TOOLS.has(toolName)).toBe(false)
-      expect(ORCHESTRATOR_EXTRAS.has(toolName)).toBe(true)
-    }
-
-    const { mcpClient: workerProfileClient, close: closeWorkerProfile } =
-      await connectTestMcp({ ...config, profile: 'worker' })
-    try {
-      const listed = await workerProfileClient.listTools()
-      const listedNames = new Set(listed.tools.map((t) => t.name))
-      for (const toolName of REVIEW_TOOLS) {
-        expect(listedNames.has(toolName)).toBe(false)
-      }
-    } finally {
-      await closeWorkerProfile()
+      expect(ROLE_CAPABILITIES.worker as readonly string[]).not.toContain(
+        MCP_TOOL_POLICY[toolName]!.capability
+      )
     }
 
     const workerConfig = {
       ...config,
-      profile: 'full' as const,
       principal: {
         role: 'worker' as const,
         grant: {
@@ -507,32 +472,25 @@ describe('review MCP tools (17d)', () => {
       },
     }
 
-    const { mcpClient, close } = await connectTestMcp(workerConfig)
+    const { registry, close } = connectTestMcp(workerConfig)
     try {
       const calls = [
-        mcpClient.callTool({
-          name: 'execution_review_submit',
-          arguments: { execution: 'exe_other', verdict: 'accepted' },
+        callOperation(registry, 'execution.review', {
+          execution: 'exe_other',
+          verdict: 'accepted',
         }),
-        mcpClient.callTool({
-          name: 'review_findings_list',
-          arguments: { execution: 'exe_other' },
+        callOperation(registry, 'review_finding.list', {
+          execution: 'exe_other',
         }),
-        mcpClient.callTool({
-          name: 'finding_update',
-          arguments: {
-            finding: 'fnd_1',
-            status: 'addressed',
-            executionId: 'exe_worker_1',
-          },
+        callOperation(registry, 'finding.update', {
+          finding: 'fnd_1',
+          status: 'addressed',
+          executionId: 'exe_worker_1',
         }),
-        mcpClient.callTool({
-          name: 'correction_create',
-          arguments: {
-            findings: ['fnd_1'],
-            title: 'Fix it',
-            description: 'Run test',
-          },
+        callOperation(registry, 'correction.create', {
+          findings: ['fnd_1'],
+          title: 'Fix it',
+          description: 'Run test',
         }),
       ]
       const results = await Promise.all(calls)
@@ -550,15 +508,15 @@ describe('review MCP tools (17d)', () => {
   })
 
   it('Test 11: exact-string assertions on tool descriptions and parameter descriptions', async () => {
-    const { mcpClient, close } = await connectTestMcp()
+    const { registry, close } = connectTestMcp()
     try {
-      const { tools } = await mcpClient.listTools()
+      const { tools } = listOperationTools(registry)
       const byName = new Map(tools.map((tool) => [tool.name, tool]))
 
-      const submitTool = byName.get('execution_review_submit')!
-      const listTool = byName.get('review_findings_list')!
-      const updateTool = byName.get('finding_update')!
-      const correctionTool = byName.get('correction_create')!
+      const submitTool = byName.get('execution.review')!
+      const listTool = byName.get('review_finding.list')!
+      const updateTool = byName.get('finding.update')!
+      const correctionTool = byName.get('correction.create')!
 
       expect(submitTool.description).toBe(
         "Record your review of a worker's Execution: one verdict and every finding in a single call. Set execution to the reviewed session id. Use it after you read the report, the diff and the checks. Retrying the same sourceRef returns the existing review. Recording a review never launches a worker. Requires projects:write."
@@ -656,7 +614,7 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('brief_context forwards correction on join and context and surfaces registry errors when rejected', async () => {
+  it('context.assignment forwards correction on join and context and surfaces registry errors when rejected', async () => {
     const { client: operatorClient } = createClient()
     const briefStub = { id: 'brf_1', key: 'brief-1', title: 'Brief 1' }
     const attemptSpy = vi.fn().mockResolvedValueOnce({
@@ -750,11 +708,13 @@ describe('review MCP tools (17d)', () => {
       ),
       'utf8'
     )
-    const { mcpClient, close } = await connectTestMcp()
+    const { registry, close } = connectTestMcp()
     try {
-      const listed = (await mcpClient.listTools()).tools
+      const listed = listOperationTools(registry).tools
       for (const name of REVIEW_TOOLS) {
-        const section = guidance.split(`## MCP tool: \`${name}\``)[1]
+        const section = guidance.split(
+          `## MCP tool: \`${OPERATION_CATALOG[name]!.legacy}\``
+        )[1]
         const expected = /Description:\n\n```text\n([\s\S]*?)\n```/.exec(
           section ?? ''
         )?.[1]
@@ -768,6 +728,7 @@ describe('review MCP tools (17d)', () => {
         ]
         for (const [, param, text] of rows) {
           const [top, nested] = param!.split('[].')
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const root = (tool?.inputSchema.properties as any)?.[top!]
           const prop = nested ? root?.items?.properties?.[nested] : root
           expect(prop?.description, `${name}.${param}`).toBe(text)
@@ -778,7 +739,7 @@ describe('review MCP tools (17d)', () => {
     }
   })
 
-  it('review_machine_scan calls reviews.machineScan once and returns the counts', async () => {
+  it('review.machine_scan calls reviews.machineScan once and returns the counts', async () => {
     const { client: operatorClient } = createClient()
     const scanSpy = vi.fn().mockResolvedValue({
       data: { created: 2, skipped: 1, reviewId: 'rev_9' },
@@ -791,7 +752,6 @@ describe('review MCP tools (17d)', () => {
     })
     const orchestratorConfig = {
       ...config,
-      profile: 'orchestrator' as const,
       principal: {
         role: 'orchestrator' as const,
         grant: {
@@ -803,20 +763,19 @@ describe('review MCP tools (17d)', () => {
         expiresAt: Math.floor(Date.now() / 1000) + 3600,
       },
     }
-    const { mcpClient, close } = await connectTestMcp(
+    const { registry, close } = connectTestMcp(
       orchestratorConfig,
       operatorClient
     )
     try {
-      const listed = (await mcpClient.listTools()).tools
+      const listed = listOperationTools(registry).tools
       expect(
-        listed.find((t) => t.name === 'review_machine_scan')?.description
+        listed.find((t) => t.name === 'review.machine_scan')?.description
       ).toBe(
         "Check one Execution against recorded facts and add findings for what fails: failed verifications, and changed files outside the Brief's scope or inside its forbidden paths. No model is called. A failing check is a possible defect, not a confirmed one; confirm or dismiss it in your own review. Requires projects:write."
       )
-      const res = await mcpClient.callTool({
-        name: 'review_machine_scan',
-        arguments: { execution: 'exe_target' },
+      const res = await callOperation(registry, 'review.machine_scan', {
+        execution: 'exe_target',
       })
       expect(res.structuredContent).toEqual({
         created: 2,
@@ -829,7 +788,7 @@ describe('review MCP tools (17d)', () => {
       await close()
     }
   })
-  it('escaped_defect_record calls reviews.escaped.record once and surfaces the registry error', async () => {
+  it('escaped_defect.create calls reviews.escaped.record once and surfaces the registry error', async () => {
     const { client: operatorClient } = createClient()
     const reason =
       'Name the Execution that introduced the defect; if you do not know it, say so in the Issue instead.'
@@ -858,7 +817,6 @@ describe('review MCP tools (17d)', () => {
     })
     const orchestratorConfig = {
       ...config,
-      profile: 'orchestrator' as const,
       principal: {
         role: 'orchestrator' as const,
         grant: {
@@ -870,20 +828,17 @@ describe('review MCP tools (17d)', () => {
         expiresAt: Math.floor(Date.now() / 1000) + 3600,
       },
     }
-    const { mcpClient, close } = await connectTestMcp(
+    const { registry, close } = connectTestMcp(
       orchestratorConfig,
       operatorClient
     )
     try {
-      const ok = await mcpClient.callTool({
-        name: 'escaped_defect_record',
-        arguments: {
-          issue: 'iss_1',
-          execution: 'exe_target',
-          title: 'Wrong total',
-          description: 'The total ignored discounts.',
-          introducedInReleaseId: 'rel_1',
-        },
+      const ok = await callOperation(registry, 'escaped_defect.create', {
+        issue: 'iss_1',
+        execution: 'exe_target',
+        title: 'Wrong total',
+        description: 'The total ignored discounts.',
+        introducedInReleaseId: 'rel_1',
       })
       expect(ok.isError).toBeFalsy()
       expect(recordSpy).toHaveBeenCalledTimes(1)
@@ -894,9 +849,10 @@ describe('review MCP tools (17d)', () => {
         description: 'The total ignored discounts.',
         introducedInReleaseId: 'rel_1',
       })
-      const failed = await mcpClient.callTool({
-        name: 'escaped_defect_record',
-        arguments: { issue: 'iss_1', title: 'Wrong total', description: 'x' },
+      const failed = await callOperation(registry, 'escaped_defect.create', {
+        issue: 'iss_1',
+        title: 'Wrong total',
+        description: 'x',
       })
       expect(failed.isError).toBe(true)
       expect(JSON.stringify(failed.structuredContent)).toContain(

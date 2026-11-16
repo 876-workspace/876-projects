@@ -156,7 +156,7 @@ export function registerGuidanceTools(
   getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ) {
   server.registerTool(
-    'guidance_resolve',
+    'context.guidance',
     {
       description:
         "Resolve the guidance and settings that apply to your work: call it at startup and at role, topology, resume, verification or reconciliation boundaries. Your Execution selects harness and model guidance; pass model if you have no Execution. When you plan delegation, pass targets (harness and model of each candidate worker) to get each one's guidance before you write its Brief. No guidance for a target is a normal empty result. Use mode catalog for published discovery; pass paths to narrow guidance to the files you touch and teamIds to add guidance from other teams. Guidance failures stay visibly degraded and never block authorized work.",
@@ -223,10 +223,10 @@ export function registerGuidanceTools(
     })
   )
   server.registerTool(
-    'guidance_get',
+    'guidance.get',
     {
       description:
-        'Read an exact published guidance body by slug and optional immutable revision. Pass projectId to get the artifact that wins for that project. Verify its digest against the resolved card; drafts are not runtime-readable. Use guidance_resolve mode catalog to discover artifacts.',
+        'Read an exact published guidance body by slug and optional immutable revision. Pass projectId to get the artifact that wins for that project. Verify its digest against the resolved card; drafts are not runtime-readable. Use projects_context mode catalog to discover artifacts.',
       inputSchema: z.object({
         slug: z.string().describe('Published artifact slug.'),
         revision: z
@@ -368,7 +368,7 @@ export function registerGuidanceResources(
       title: 'Immutable Projects guidance',
       mimeType: 'text/markdown',
       description:
-        'Published immutable revisions; use guidance_resolve to discover slugs and revision numbers.',
+        'Published immutable revisions; use projects_context to discover slugs and revision numbers.',
     },
     async (uri, variables) =>
       readGuidance(uri, {

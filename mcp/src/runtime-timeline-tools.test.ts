@@ -79,7 +79,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('execution_timeline_get', () => {
+describe('execution_timeline.get', () => {
   it('reads the timeline with filters for the target execution', async () => {
     vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
     const client = createClient()
@@ -107,7 +107,7 @@ describe('execution_timeline_get', () => {
   })
 })
 
-describe('execution_turns_list', () => {
+describe('execution_turn.list', () => {
   it('lists turns for the calling execution by default', async () => {
     vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
     const client = createClient({
@@ -121,7 +121,7 @@ describe('execution_turns_list', () => {
   })
 })
 
-describe('execution_items_list', () => {
+describe('execution_item.list', () => {
   it('passes turn and cursor filters through', async () => {
     vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
     const client = createClient()
@@ -138,7 +138,7 @@ describe('execution_items_list', () => {
   })
 })
 
-describe('execution_rollup_get', () => {
+describe('execution_rollup.get', () => {
   it('resolves the execution run before reading rollups', async () => {
     vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
     const client = createClient({

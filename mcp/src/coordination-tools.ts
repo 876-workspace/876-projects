@@ -152,7 +152,7 @@ export function registerCoordinationTools(
   config: Config
 ) {
   server.registerTool(
-    'project_update_list',
+    'project_update.list',
     {
       description:
         'List a Project’s status Updates newest first. Each Update is a point-in-time health assessment with an immutable progress snapshot. Read-only.',
@@ -188,7 +188,7 @@ export function registerCoordinationTools(
     })
   )
   server.registerTool(
-    'project_update_draft_context',
+    'project_update.get_draft',
     {
       description:
         'Gather evidence-backed context since a Project’s last published Update (or a custom Unix timestamp): status changes, date moves, health changes, completed/failed Runs, Verification results, merged pull requests, documentation obligations, and progress delta, each with record ID and link. Read-only.',
@@ -211,7 +211,7 @@ export function registerCoordinationTools(
     })
   )
   server.registerTool(
-    'project_update_create',
+    'project_update.create',
     {
       description:
         'Create a draft status Update on a Project with your proposed health and assessment. It is an unpublished agent draft with your provenance: it does not change Project health and a person must publish it.',
@@ -251,7 +251,7 @@ export function registerCoordinationTools(
     })
   )
   server.registerTool(
-    'project_resources_list',
+    'project_resource.list',
     {
       description:
         'List a Project’s pinned resources: curated links, internal Issue/Goal/Project pins, and the Project’s file links (read-only, kind attachment). Read-only.',
@@ -280,7 +280,7 @@ export function registerCoordinationTools(
     })
   )
   server.registerTool(
-    'project_resource_create',
+    'project_resource.create',
     {
       description:
         'Pin an http(s) link or an internal Issue, Goal or Project to a Project. Internal targets must belong to the same organization; Goals must belong to this Project.',

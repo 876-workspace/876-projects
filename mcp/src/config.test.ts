@@ -146,14 +146,6 @@ describe('config', () => {
     })
     expect(config.defaultUserId).toBe('usr_123')
   })
-
-  it('defaults PROJECTS_MCP_PROFILE to agent', () => {
-    const config = validateConfig({
-      API_876_SECRET_KEY: '876_sk_test_secret',
-      PROJECTS_ORGANIZATION_ID: 'org_test',
-    })
-    expect(config.profile).toBe('agent')
-  })
 })
 
 describe('credentials file', () => {

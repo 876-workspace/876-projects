@@ -75,16 +75,16 @@ function setup(config: Record<string, unknown> = {}) {
 describe('coordination tools', () => {
   it('lists updates and resources', async () => {
     const { handlers, client } = setup()
-    const updates = await handlers.get('project_update_list')!({
+    const updates = await handlers.get('project_update.list')!({
       project: 'CON',
     })
     expect(updates.structuredContent?.updates).toHaveLength(1)
     expect(client.statusUpdates.list).toHaveBeenCalledWith('org_1', 'CON', {})
-    const resources = await handlers.get('project_resources_list')!({
+    const resources = await handlers.get('project_resource.list')!({
       project: 'CON',
     })
     expect(resources.structuredContent?.resources).toHaveLength(1)
-    const draft = await handlers.get('project_update_draft_context')!({
+    const draft = await handlers.get('project_update.get_draft')!({
       project: 'CON',
       since: 100,
     })
@@ -138,9 +138,10 @@ describe('coordination tools', () => {
       },
       error: null,
     } as never)
-    const draft = await handlers.get('project_update_draft_context')!({
+    const draft = await handlers.get('project_update.get_draft')!({
       project: 'CON',
     })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const ctx = draft.structuredContent?.draftContext as any
     for (const text of [
       ctx.runs[0].title,
@@ -159,7 +160,7 @@ describe('coordination tools', () => {
 
   it('publishes an update as an agent draft', async () => {
     const { handlers, client } = setup({ defaultUserId: 'usr_1' })
-    const result = await handlers.get('project_update_create')!({
+    const result = await handlers.get('project_update.create')!({
       project: 'CON',
       health: 'at-risk',
       body: 'Slipping',
@@ -175,11 +176,11 @@ describe('coordination tools', () => {
 
   it('requires the write scope for writes', async () => {
     const { handlers, client } = setup({ scopes: ['projects:read'] })
-    const update = await handlers.get('project_update_create')!({
+    const update = await handlers.get('project_update.create')!({
       project: 'CON',
       health: 'on-track',
     })
-    const resource = await handlers.get('project_resource_create')!({
+    const resource = await handlers.get('project_resource.create')!({
       project: 'CON',
       kind: 'external-link',
       url: 'https://example.com',
@@ -192,11 +193,11 @@ describe('coordination tools', () => {
 
   it('validates resource arguments per kind', async () => {
     const { handlers, client } = setup()
-    const missingUrl = await handlers.get('project_resource_create')!({
+    const missingUrl = await handlers.get('project_resource.create')!({
       project: 'CON',
       kind: 'external-link',
     })
-    const missingTarget = await handlers.get('project_resource_create')!({
+    const missingTarget = await handlers.get('project_resource.create')!({
       project: 'CON',
       kind: 'internal',
       targetType: 'issue',
@@ -208,19 +209,18 @@ describe('coordination tools', () => {
 
   it('declares policy entries', () => {
     for (const name of [
-      'project_update_list',
-      'project_update_draft_context',
-      'project_resources_list',
+      'project_update.list',
+      'project_update.get_draft',
+      'project_resource.list',
     ])
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'read',
         capability: 'projects.read',
       })
-    for (const name of ['project_update_create', 'project_resource_create'])
+    for (const name of ['project_update.create', 'project_resource.create'])
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'write',
         capability: 'goal.manage',
-        profiles: ['orchestrator'],
       })
   })
 })

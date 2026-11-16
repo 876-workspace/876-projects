@@ -80,17 +80,17 @@ describe('production work mutation authorization', () => {
     ])
       vi.stubEnv(key, '')
     for (const [tool, input] of [
-      ['runs_create', { issue: mockIssue.id }],
-      ['runs_update', { run: 'run_1' }],
+      ['run.create', { issue: mockIssue.id }],
+      ['run.update', { run: 'run_1' }],
       [
-        'run_tasks_create',
+        'run_task.create',
         { issue: mockIssue.id, title: 'Ship lifecycle schema' },
       ],
       ['run_tasks_update', { run: 'run_1', task: 'tsk_1' }],
-      ['run_steps_create', { run: 'run_1', kind: 'plan' }],
-      ['run_steps_update', { step: 'stp_1', kind: 'implement' }],
-      ['execution_create', { run: 'run_1', role: 'worker' }],
-      ['execution_create', { run: 'run_1', role: 'verifier' }],
+      ['run_step.create', { run: 'run_1', kind: 'plan' }],
+      ['run_step.update', { step: 'stp_1', kind: 'implement' }],
+      ['execution.create', { run: 'run_1', role: 'worker' }],
+      ['execution.create', { run: 'run_1', role: 'verifier' }],
     ] as const) {
       const result = await authorizeWorkMutation(client, config, tool, input)
       expect(result).toBeNull()
@@ -98,11 +98,11 @@ describe('production work mutation authorization', () => {
     expect(client.delivery.sessions.currentAuthorization).not.toHaveBeenCalled()
   })
 
-  it('still validates semantic tasks on run_tasks_create', async () => {
+  it('still validates semantic tasks on run_task.create', async () => {
     const result = await authorizeWorkMutation(
       client,
       config,
-      'run_tasks_create',
+      'run_task.create',
       {
         issue: mockIssue.id,
         title: 'Phase 1',
@@ -126,7 +126,7 @@ describe('production work mutation authorization', () => {
     const result = await authorizeWorkMutation(
       client,
       config,
-      'verification_create',
+      'verification.create',
       {
         issue: mockIssue.id,
       }
@@ -137,11 +137,11 @@ describe('production work mutation authorization', () => {
   })
 
   it.each([
-    ['verification_create', { issue: mockIssue.id }],
-    ['verification_update', { issue: mockIssue.id }],
+    ['verification.create', { issue: mockIssue.id }],
+    ['verification.update', { issue: mockIssue.id }],
     ['github_merge', { issue: mockIssue.id }],
-    ['run_steps_create', { issue: mockIssue.id, kind: 'verify' }],
-    ['run_steps_update', { issue: mockIssue.id, kind: 'integrate' }],
+    ['run_step.create', { issue: mockIssue.id, kind: 'verify' }],
+    ['run_step.update', { issue: mockIssue.id, kind: 'integrate' }],
   ] as const)(
     'denies record-only %s before the handler writes',
     async (tool, input) => {
@@ -156,7 +156,7 @@ describe('production work mutation authorization', () => {
     const a = await authorizeWorkMutation(
       client,
       config,
-      'verification_create',
+      'verification.create',
       {
         issue: mockIssue.id,
       }
@@ -165,7 +165,7 @@ describe('production work mutation authorization', () => {
     const b = await authorizeWorkMutation(
       client,
       config,
-      'verification_create',
+      'verification.create',
       {
         issue: mockIssue.id,
       }
@@ -177,7 +177,7 @@ describe('production work mutation authorization', () => {
     const results = await Promise.all(
       ['native-a', 'native-b'].map((threadId) =>
         withWorkSession({ mcpReq: { _meta: { threadId } } }, () =>
-          authorizeWorkMutation(client, config, 'verification_create', {
+          authorizeWorkMutation(client, config, 'verification.create', {
             issue: mockIssue.id,
           })
         )
@@ -192,8 +192,8 @@ describe('production work mutation authorization', () => {
     )
   })
   it.each([
-    ['verification_create', { run: 'missing' }],
-    ['run_steps_create', { run: 'missing', kind: 'verify' }],
+    ['verification.create', { run: 'missing' }],
+    ['run_step.create', { run: 'missing', kind: 'verify' }],
   ] as const)(
     'fails closed when %s cannot resolve the Run',
     async (tool, input) => {

@@ -132,14 +132,14 @@ describe('Attribution formatters (runtime-text §11)', () => {
 })
 
 describe('Descriptions match tools.md §Phase 09', () => {
-  it('runs_create title description matches tools.md', () => {
+  it('run.create title description matches tools.md', () => {
     const titleProp = runsCreateSchema.shape.title
     expect(titleProp.description).toBe(
       'What the Run delivers, in plain words; shown wherever the Run appears.'
     )
   })
 
-  it('code_attribution_get schema parameters match tools.md', () => {
+  it('code_attribution.get schema parameters match tools.md', () => {
     const shape = (
       codeAttributionGetSchema as unknown as {
         shape: Record<string, { description?: string }>
@@ -156,11 +156,9 @@ describe('Descriptions match tools.md §Phase 09', () => {
   })
 
   it('tool policy matches requirements', () => {
-    expect(MCP_TOOL_POLICY.code_attribution_get?.profiles).toContain('agent')
-    expect(MCP_TOOL_POLICY.code_attribution_get?.profiles).toContain(
-      'orchestrator'
+    expect(MCP_TOOL_POLICY['code_attribution.get']?.capability).toBe(
+      'issue.read'
     )
-    expect(MCP_TOOL_POLICY.code_attribution_get?.capability).toBe('issue.read')
   })
 })
 

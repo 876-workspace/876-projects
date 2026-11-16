@@ -18,7 +18,7 @@ export function triggerFor(
 ): { trigger: GuidanceDeliveryTrigger; issueId?: string } | null {
   const input = (args ?? {}) as { role?: string }
   const issue = (result.structuredContent?.issue ?? {}) as { id?: string }
-  if (name === 'issue_create') {
+  if (name === 'issue.create') {
     const { goalId, parentIssue } = (args ?? {}) as Record<string, unknown>
     // Only ungrouped issues count toward the planning suggestion.
     return {
@@ -26,11 +26,11 @@ export function triggerFor(
       ...(issue.id && !goalId && !parentIssue ? { issueId: issue.id } : {}),
     }
   }
-  if (name === 'issue_comment') return { trigger: 'issue-commented' }
-  if (name === 'session_start' && input.role === 'orchestrator')
+  if (name === 'issue_comment.create') return { trigger: 'issue-commented' }
+  if (name === 'session.start' && input.role === 'orchestrator')
     return { trigger: 'session-started-orchestrator' }
-  if (name === 'session_end') return { trigger: 'session-ended' }
-  if (name === 'delegate') return { trigger: 'delegation-started' }
+  if (name === 'session.end') return { trigger: 'session-ended' }
+  if (name === 'delegate.start') return { trigger: 'delegation-started' }
   return null
 }
 
@@ -59,11 +59,11 @@ export function withCardDelivery(
       ) => {
         if (
           ![
-            'issue_create',
-            'issue_comment',
-            'session_start',
-            'session_end',
-            'delegate',
+            'issue.create',
+            'issue_comment.create',
+            'session.start',
+            'session.end',
+            'delegate.start',
           ].includes(name) ||
           typeof handler !== 'function'
         )

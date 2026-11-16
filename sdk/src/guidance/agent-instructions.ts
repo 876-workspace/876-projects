@@ -66,17 +66,3 @@ Review before accepting: read the Execution Report, read the diff, and run the v
 Workers document what they changed. You own the pages that span workers and the Decisions that change documented behaviour: run the docs.check workflow over the phase's changed paths and resolve what is left with the docs.write workflow, starting from the docs.draft workflow. If docs.check reports no profile or an empty map, run the docs.init workflow once for the repository.
 Record Verification with each check as command, result, and observed, not-run or could-not-run-here. Never report a delegation done while a child is unfinished. Submit a final Execution Report for the delivery.
 Then end with projects_session end. Keep session titles short and descriptive; projects_session update notes describe work state only, never provider, quota or usage notices.`
-
-function fallbackForProfile(profile: string): string {
-  if (profile === 'orchestrator') return ORCHESTRATOR_INSTRUCTIONS
-  if (profile === 'reader')
-    return 'Read Projects records and guidance. This profile exposes read-only tools; use a write-enabled profile to track work or submit Execution Reports.'
-  return profile === 'worker' || profile === 'minimal'
-    ? WORKER_INSTRUCTIONS
-    : AGENT_INSTRUCTIONS
-}
-
-/** Charter followed by the bundled fallback text for the profile. */
-export function instructionsForProfile(profile = 'agent'): string {
-  return `${MCP_CHARTER}\n\n${fallbackForProfile(profile)}`
-}

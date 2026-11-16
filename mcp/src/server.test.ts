@@ -10,29 +10,37 @@ import {
   mockTenant,
   mockWorkflowState,
 } from './handlers.test-fixtures.js'
-import { instructionsForProfile } from './agent-instructions.js'
-const buildServerInstructions = () => instructionsForProfile('full')
+import { MCP_INSTRUCTIONS } from './agent-instructions.js'
+const buildServerInstructions = () => MCP_INSTRUCTIONS
+import type { OperationRegistry } from './operations/index.js'
 import {
-  buildProjectsMcpServer,
+  buildProjectsMcpServerWithRegistry,
   buildProjectsOperatorClient,
 } from './server.js'
+import { callOperation } from './test-support/operations.js'
 
-/** The gateway tools sit next to the legacy ones until the cut-over. */
-const GATEWAY_TOOLS = new Set([
-  'projects_context',
-  'projects_read',
-  'projects_write',
-  'projects_describe',
-  'projects_workflow',
-  'projects_session',
-])
-
-const withoutGateway = <T extends { tools: { name: string }[] }>(
-  res: T
-): T => ({
-  ...res,
-  tools: res.tools.filter((tool) => !GATEWAY_TOOLS.has(tool.name)),
-})
+/**
+ * The operations behind the gateway, shaped like a `tools/list` result: the
+ * name, description, input schema and annotations each operation registers.
+ */
+function listOperations(registry: OperationRegistry) {
+  return {
+    tools: registry.list().map((op) => ({
+      name: op.registeredName,
+      description: op.description,
+      inputSchema: (
+        op.inputSchema['~standard'] as unknown as {
+          jsonSchema: { input(options: unknown): unknown }
+        }
+      ).jsonSchema.input({ target: 'draft-2020-12' }) as {
+        type: string
+        properties?: Record<string, unknown>
+        required?: string[]
+      },
+      annotations: op.annotations,
+    })),
+  }
+}
 
 describe('server', () => {
   const { client: operatorClient } = createClient()
@@ -42,18 +50,15 @@ describe('server', () => {
   })
 
   it('does not advertise archive settings in policy tools by default', async () => {
-    const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test-client', version: '1.0.0' })
-    await client.connect(clientTransport)
-    const tools = (await client.listTools()).tools.filter((tool) =>
-      tool.name.startsWith('development_policy_')
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operatorClient
     )
+    const tools = listOperations(registry).tools.filter((tool) =>
+      tool.name.startsWith('development_policy.')
+    )
+    expect(tools).not.toHaveLength(0)
     expect(JSON.stringify(tools)).not.toMatch(/transcript|trace/i)
-    await client.close()
-    await server.close()
   })
 
   it('attests agent identity for Issue mutations instead of impersonating the sponsoring human', async () => {
@@ -80,8 +85,11 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions and registers all 229 tools', async () => {
-    const server = buildProjectsMcpServer(config, operatorClient)
+  it('builds server with instructions, six gateway tools and all 229 operations', async () => {
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operatorClient
+    )
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
     await server.connect(serverTransport)
@@ -89,241 +97,250 @@ describe('server', () => {
     const client = new Client({ name: 'test-client', version: '1.0.0' })
     await client.connect(clientTransport)
 
-    const toolsRes = withoutGateway(await client.listTools())
-
     expect(client.getInstructions()).toBe(buildServerInstructions())
+    expect(
+      (await client.listTools()).tools.map((tool) => tool.name).sort()
+    ).toEqual([
+      'projects_context',
+      'projects_describe',
+      'projects_read',
+      'projects_session',
+      'projects_workflow',
+      'projects_write',
+    ])
+    const toolsRes = listOperations(registry)
     expect(toolsRes.tools.length).toBe(229)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
-        'runtime_capabilities_get',
-        'delegate',
-        'delegation_status',
-        'delegation_wait',
-        'delegation_cancel',
-        'access_request',
-        'access_request_get',
-        'access_grant',
-        'agent_routing_get',
-        'agent_routing_config',
-        'fleet_status',
-        'run_workflow_apply',
-        'execution_report_promote',
-        'execution_review_submit',
-        'review_machine_scan',
-        'escaped_defect_record',
-        'review_findings_list',
-        'review_quality',
-        'review_patterns',
-        'review_unreviewed',
-        'finding_update',
-        'correction_create',
-        'session_start',
-        'session_update',
-        'session_end',
-        'sessions_list',
-        'goal_get',
-        'goals_list',
-        'acceptance_criteria_create',
-        'acceptance_criteria_delete',
-        'acceptance_criteria_get',
-        'acceptance_criteria_list',
-        'acceptance_criteria_update',
-        'activity_list',
-        'execution_context',
-        'execution_items_list',
-        'execution_rollup_get',
-        'execution_timeline_get',
-        'execution_turns_list',
-        'execution_create',
-        'execution_report',
-        'execution_report_get',
-        'execution_report_submit',
-        'execution_reports_list',
-        'execution_update',
-        'ai_catalog_attribution_resolve',
-        'ai_catalog_harness_get',
-        'ai_catalog_harnesses_list',
-        'ai_catalog_model_get',
-        'ai_catalog_models_list',
-        'ai_catalog_runtime_options_get',
-        'capture_create',
-        'capture_develop_into_plan',
-        'capture_promote',
-        'captures_list',
-        'custom_modules_list',
-        'custom_record_get',
-        'custom_records_list',
-        'cycle_get',
-        'cycles_list',
-        'decision_history',
-        'decision_impact_get',
-        'decision_references_list',
-        'decision_references_update',
-        'change_tour_get',
-        'code_attribution_get',
-        'code_branch_create',
-        'code_branch_name_get',
-        'code_pull_request_get',
-        'code_reconcile',
-        'development_policy_get',
-        'development_policy_update',
-        'discussion_get',
-        'docs_check',
-        'docs_gaps',
-        'docs_write',
-        'docs_init',
-        'docs_collect_reference',
-        'docs_annotate_error',
-        'discussion_posts_list',
-        'discussions_list',
-        'initiative_create',
-        'initiative_get',
-        'initiative_project_attach',
-        'initiative_project_detach',
-        'initiative_update',
-        'initiative_update_create',
-        'initiatives_list',
-        'project_resource_create',
-        'project_resources_list',
-        'project_update_create',
-        'project_update_draft_context',
-        'project_update_list',
-        'github_issue_get',
-        'guidance_resolve',
-        'guidance_get',
-        'github_issue_link',
-        'github_issue_preview',
-        'github_issue_publish',
-        'github_issue_refresh',
-        'github_issue_unlink',
-        'github_issue_update',
-        'github_repositories_list',
-        'brief_context',
-        'briefs_create',
-        'briefs_delete',
-        'briefs_get',
-        'briefs_list',
-        'briefs_update',
-        'run_context',
-        'decisions_create',
-        'decisions_get',
-        'decisions_list',
-        'decisions_update',
-        'run_handoff',
-        'issue_plan_get',
-        'issue_plan_history',
-        'issue_plan_upsert',
-        'runs_complete',
-        'runs_create',
-        'runs_get',
-        'runs_list',
-        'runs_update',
-        'run_steps_create',
-        'run_steps_delete',
-        'run_steps_get',
-        'run_steps_list',
-        'run_steps_update',
-        'run_tasks_create',
-        'run_tasks_list',
-        'issue_brief',
-        'issue_comment',
-        'issue_comments',
-        'issue_create',
-        'issue_dependencies_list',
-        'issue_dependency_create',
-        'issue_dependency_delete',
-        'issue_relation_create',
-        'issue_relation_delete',
-        'issue_delivery_projection',
-        'issue_development_link',
-        'issue_development_links',
-        'issue_events',
-        'issue_get',
-        'issue_mark_duplicate',
-        'issue_update',
-        'issues_list',
-        'label_create',
-        'authorization_record',
-        'development_reconcile',
-        'development_reconciliation_candidates',
-        'goal_create',
-        'goal_update',
-        'labels_list',
-        'phase_note_add',
-        'phase_docs_draft',
-        'phase_notes_list',
-        'plan_artifact_create',
-        'plan_artifact_get',
-        'plan_artifact_publish',
-        'plan_artifact_resolve',
-        'plan_artifact_upload',
-        'plan_coordinator_claim',
-        'plan_create',
-        'plan_exhibit_describe',
-        'plan_export',
-        'plan_feedback_list',
-        'plan_get',
-        'plan_documents_list',
-        'plan_document_get',
-        'plan_history',
-        'plan_import',
-        'plan_links_update',
-        'plan_phase_create',
-        'plan_phase_update',
-        'plan_phases_list',
-        'plan_supersede',
-        'plan_update',
-        'planning_capabilities_get',
-        'plans_list',
-        'preferences_resolve',
-        'project_create',
-        'project_get',
-        'project_overview_get',
-        'project_update',
-        'projects_list',
-        'report_budget_variance',
-        'report_delivery',
-        'report_health',
-        'report_shipped',
-        'report_time',
-        'report_work',
-        'report_workload',
-        'release_compare',
-        'release_get',
-        'release_impact',
-        'release_notes_context',
-        'release_notes_update',
-        'release_prepare',
-        'release_status',
-        'release_units_list',
-        'release_update',
-        'change_entry_create',
-        'deployment_record',
-        'deployment_rollback',
-        'repositories_create',
-        'repositories_get',
-        'repositories_list',
-        'repositories_update',
-        'record_attachment_get',
-        'record_attachments_list',
-        'software_context',
-        'software_entities_list',
-        'software_entity_get',
-        'software_entity_upsert',
-        'software_structural_seed',
-        'task_lists_list',
-        'template_get',
-        'templates_list',
-        'time_entries_list',
-        'time_entry_create',
-        'time_summary',
-        'usage_summary',
-        'verification_create',
-        'verification_update',
-        'work_context_get',
-        'work_item_types_list',
-        'workflow_states_list',
-        'workspace_get',
+        'runtime_capabilities.get',
+        'delegate.start',
+        'delegation.get',
+        'delegate.wait',
+        'delegate.cancel',
+        'access_request.create',
+        'access_request.get',
+        'access_request.grant',
+        'agent_routing.get',
+        'agent_routing.config',
+        'fleet.status',
+        'run.workflow_apply',
+        'execution.report_promote',
+        'execution.review',
+        'review.machine_scan',
+        'escaped_defect.create',
+        'review_finding.list',
+        'review_quality.get',
+        'review_pattern.list',
+        'review_unreviewed.list',
+        'finding.update',
+        'correction.create',
+        'session.start',
+        'session.update',
+        'session.end',
+        'session.list',
+        'goal.get',
+        'goal.list',
+        'acceptance_criteria.create',
+        'acceptance_criteria.delete',
+        'acceptance_criteria.get',
+        'acceptance_criteria.list',
+        'acceptance_criteria.update',
+        'activity.list',
+        'context.execution',
+        'execution_item.list',
+        'execution_rollup.get',
+        'execution_timeline.get',
+        'execution_turn.list',
+        'execution.create',
+        'execution_report.create',
+        'execution_report.get',
+        'execution.report',
+        'execution_report.list',
+        'execution.update',
+        'ai_catalog_attribution.resolve',
+        'ai_catalog_harness.get',
+        'ai_catalog_harness.list',
+        'ai_catalog_model.get',
+        'ai_catalog_model.list',
+        'ai_catalog_runtime_options.get',
+        'capture.create',
+        'capture.develop_into_plan',
+        'capture.promote',
+        'capture.list',
+        'custom_module.list',
+        'custom_record.get',
+        'custom_record.list',
+        'cycle.get',
+        'cycle.list',
+        'decision.history',
+        'decision_impact.get',
+        'decision_reference.list',
+        'decision_reference.update',
+        'change_tour.get',
+        'code_attribution.get',
+        'code_branch.create',
+        'code_branch.get_name',
+        'code_pull_request.get',
+        'code.reconcile',
+        'development_policy.get',
+        'development_policy.update',
+        'discussion.get',
+        'docs.check',
+        'docs_gap.list',
+        'docs.write',
+        'docs.init',
+        'docs.collect_reference',
+        'docs.annotate_error',
+        'discussion_post.list',
+        'discussion.list',
+        'initiative.create',
+        'initiative.get',
+        'initiative.link',
+        'initiative.unlink',
+        'initiative.update',
+        'initiative_update.create',
+        'initiative.list',
+        'project_resource.create',
+        'project_resource.list',
+        'project_update.create',
+        'project_update.get_draft',
+        'project_update.list',
+        'github_issue.get',
+        'context.guidance',
+        'guidance.get',
+        'github_issue.link',
+        'github_issue.preview',
+        'github_issue.publish',
+        'github_issue.refresh',
+        'github_issue.unlink',
+        'github_issue.update',
+        'github_repository.list',
+        'context.assignment',
+        'brief.create',
+        'brief.delete',
+        'brief.get',
+        'brief.list',
+        'brief.update',
+        'context.run',
+        'decision.create',
+        'decision.get',
+        'decision.list',
+        'decision.update',
+        'context.handoff',
+        'issue_plan.get',
+        'issue_plan.history',
+        'issue_plan.update',
+        'run.complete',
+        'run.create',
+        'run.get',
+        'run.list',
+        'run.update',
+        'run_step.create',
+        'run_step.delete',
+        'run_step.get',
+        'run_step.list',
+        'run_step.update',
+        'run_task.create',
+        'run_task.list',
+        'issue.get_brief',
+        'issue_comment.create',
+        'issue_comment.list',
+        'issue.create',
+        'issue_dependency.list',
+        'issue_dependency.create',
+        'issue_dependency.delete',
+        'issue_relation.create',
+        'issue_relation.delete',
+        'issue.get_delivery',
+        'issue_development_link.create',
+        'issue_development_link.list',
+        'issue.history',
+        'issue.get',
+        'issue.mark_duplicate',
+        'issue.update',
+        'issue.list',
+        'label.create',
+        'authorization.create',
+        'development.reconcile',
+        'development_reconciliation_candidate.list',
+        'goal.create',
+        'goal.update',
+        'label.list',
+        'phase_note.create',
+        'docs.draft',
+        'phase_note.list',
+        'plan_artifact.create',
+        'plan_artifact.get',
+        'plan_artifact.publish',
+        'plan_artifact.resolve',
+        'plan_artifact.upload',
+        'plan.coordinator_claim',
+        'plan.create',
+        'plan_exhibit.get',
+        'plan.export',
+        'plan_feedback.list',
+        'plan.get',
+        'plan_document.list',
+        'plan_document.get',
+        'plan.history',
+        'plan.import',
+        'plan.link',
+        'plan_phase.create',
+        'plan_phase.update',
+        'plan_phase.list',
+        'plan.supersede',
+        'plan.update',
+        'planning_capability.get',
+        'plan.list',
+        'preference.get',
+        'project.create',
+        'project.get',
+        'context.project',
+        'project.update',
+        'project.list',
+        'report.get_budget_variance',
+        'report.get_delivery',
+        'report.get_health',
+        'report.get_shipped',
+        'report.get_time',
+        'report.get_work',
+        'report.get_workload',
+        'release.compare',
+        'release.get',
+        'release.assess_impact',
+        'release_notes.get',
+        'release_notes.update',
+        'release.prepare',
+        'release.get_status',
+        'release_unit.list',
+        'release.update',
+        'change_entry.create',
+        'deployment.create',
+        'deployment.rollback',
+        'repositories.create',
+        'repository.get',
+        'repository.list',
+        'repositories.update',
+        'record_attachment.get',
+        'record_attachment.list',
+        'context.docs',
+        'software_entity.list',
+        'software_entity.get',
+        'software_entity.update',
+        'software.structural_seed',
+        'task_list.list',
+        'template.get',
+        'template.list',
+        'time_entry.list',
+        'time_entry.create',
+        'time_summary.get',
+        'usage.summary',
+        'verification.create',
+        'verification.update',
+        'context.work',
+        'work_item_type.list',
+        'workflow_state.list',
+        'workspace.get',
       ].sort()
     )
 
@@ -331,111 +348,64 @@ describe('server', () => {
     await server.close()
   })
 
-  it('loads a bounded worker profile without administrative writes', async () => {
-    const server = buildProjectsMcpServer(
-      { ...config, profile: 'worker' },
+  it('registers accurate annotations on each operation', async () => {
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
       operatorClient
     )
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'worker-test', version: '1.0.0' })
-    await client.connect(clientTransport)
-    const names = withoutGateway(await client.listTools()).tools.map(
-      (tool) => tool.name
-    )
-    expect(names.sort()).toEqual([
-      'access_request',
-      'access_request_get',
-      'brief_context',
-      'delegate',
-      'delegation_cancel',
-      'delegation_status',
-      'delegation_wait',
-      'docs_check',
-      'docs_gaps',
-      'execution_report_get',
-      'execution_report_submit',
-      'execution_reports_list',
-      'guidance_get',
-      'guidance_resolve',
-      'issue_comments',
-      'issue_get',
-      'phase_docs_draft',
-      'phase_note_add',
-      'phase_notes_list',
-      'session_end',
-      'session_update',
-      'sessions_list',
-    ])
-    expect(names).not.toContain('issue_update')
-    expect(names).not.toContain('project_create')
-    await client.close()
-    await server.close()
-  })
-
-  it('advertises accurate annotations on each tool', async () => {
-    const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-
-    const client = new Client({ name: 'test-client', version: '1.0.0' })
-    await client.connect(clientTransport)
-
-    const toolsRes = await client.listTools()
+    const toolsRes = listOperations(registry)
     const toolMap = new Map(toolsRes.tools.map((tool) => [tool.name, tool]))
 
     const readOnlyTools = [
-      'github_issue_preview',
-      'github_issue_get',
-      'workspace_get',
-      'projects_list',
-      'project_get',
-      'project_overview_get',
-      'issues_list',
-      'issue_get',
-      'issue_dependencies_list',
-      'issue_brief',
-      'issue_development_links',
-      'issue_comments',
-      'issue_events',
-      'labels_list',
-      'work_item_types_list',
-      'workflow_states_list',
-      'goals_list',
-      'goals_list',
-      'goal_get',
-      'cycles_list',
-      'cycle_get',
-      'task_lists_list',
-      'time_entries_list',
-      'time_summary',
-      'report_work',
-      'report_health',
-      'report_time',
-      'report_budget_variance',
-      'report_workload',
-      'templates_list',
-      'template_get',
-      'custom_modules_list',
-      'custom_records_list',
-      'custom_record_get',
-      'activity_list',
-      'repositories_list',
-      'repositories_get',
-      'runs_list',
-      'runs_get',
-      'run_context',
-      'run_handoff',
-      'run_steps_list',
-      'run_steps_get',
-      'briefs_list',
-      'briefs_get',
-      'decisions_list',
-      'decisions_get',
-      'acceptance_criteria_list',
-      'acceptance_criteria_get',
+      'github_issue.preview',
+      'github_issue.get',
+      'workspace.get',
+      'project.list',
+      'project.get',
+      'context.project',
+      'issue.list',
+      'issue.get',
+      'issue_dependency.list',
+      'issue.get_brief',
+      'issue_development_link.list',
+      'issue_comment.list',
+      'issue.history',
+      'label.list',
+      'work_item_type.list',
+      'workflow_state.list',
+      'goal.list',
+      'goal.list',
+      'goal.get',
+      'cycle.list',
+      'cycle.get',
+      'task_list.list',
+      'time_entry.list',
+      'time_summary.get',
+      'report.get_work',
+      'report.get_health',
+      'report.get_time',
+      'report.get_budget_variance',
+      'report.get_workload',
+      'template.list',
+      'template.get',
+      'custom_module.list',
+      'custom_record.list',
+      'custom_record.get',
+      'activity.list',
+      'repository.list',
+      'repository.get',
+      'run.list',
+      'run.get',
+      'context.run',
+      'context.handoff',
+      'run_step.list',
+      'run_step.get',
+      'brief.list',
+      'brief.get',
+      'decision.list',
+      'decision.get',
+      'acceptance_criteria.list',
+      'acceptance_criteria.get',
     ]
 
     for (const name of readOnlyTools) {
@@ -454,7 +424,7 @@ describe('server', () => {
       )
     }
 
-    const briefContext = toolMap.get('brief_context')
+    const briefContext = toolMap.get('context.assignment')
     expect(briefContext?.annotations).toMatchObject({
       readOnlyHint: false,
       destructiveHint: false,
@@ -462,23 +432,23 @@ describe('server', () => {
     })
 
     const creationTools = [
-      'project_create',
-      'issue_create',
-      'issue_comment',
-      'label_create',
-      'capture_create',
-      'capture_promote',
-      'issue_development_link',
-      'time_entry_create',
-      'repositories_create',
-      'runs_create',
-      'run_steps_create',
-      'briefs_create',
-      'decisions_create',
-      'execution_create',
-      'execution_report_submit',
-      'verification_create',
-      'acceptance_criteria_create',
+      'project.create',
+      'issue.create',
+      'issue_comment.create',
+      'label.create',
+      'capture.create',
+      'capture.promote',
+      'issue_development_link.create',
+      'time_entry.create',
+      'repositories.create',
+      'run.create',
+      'run_step.create',
+      'brief.create',
+      'decision.create',
+      'execution.create',
+      'execution.report',
+      'verification.create',
+      'acceptance_criteria.create',
     ]
     for (const name of creationTools) {
       const tool = toolMap.get(name)
@@ -499,21 +469,21 @@ describe('server', () => {
     }
 
     const updateTools = [
-      'project_update',
-      'issue_update',
-      'repositories_update',
-      'runs_update',
-      'runs_complete',
-      'run_steps_update',
-      'run_steps_delete',
-      'briefs_update',
-      'briefs_delete',
-      'decisions_update',
-      'execution_update',
-      'execution_report',
-      'verification_update',
-      'acceptance_criteria_update',
-      'acceptance_criteria_delete',
+      'project.update',
+      'issue.update',
+      'repositories.update',
+      'run.update',
+      'run.complete',
+      'run_step.update',
+      'run_step.delete',
+      'brief.update',
+      'brief.delete',
+      'decision.update',
+      'execution.update',
+      'execution_report.create',
+      'verification.update',
+      'acceptance_criteria.update',
+      'acceptance_criteria.delete',
     ]
     for (const name of updateTools) {
       const tool = toolMap.get(name)
@@ -534,29 +504,23 @@ describe('server', () => {
     }
 
     for (const name of [
-      'github_issue_publish',
-      'github_issue_link',
-      'github_issue_refresh',
-      'github_issue_update',
-      'github_issue_unlink',
+      'github_issue.publish',
+      'github_issue.link',
+      'github_issue.refresh',
+      'github_issue.update',
+      'github_issue.unlink',
     ]) {
       expect(toolMap.get(name)?.annotations?.readOnlyHint).toBe(false)
       expect(toolMap.get(name)?.annotations?.openWorldHint).toBe(true)
     }
-    await client.close()
-    await server.close()
   })
 
-  it('advertises outputSchema and inputSchema for every tool with rich metadata', async () => {
-    const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-
-    const client = new Client({ name: 'test-client', version: '1.0.0' })
-    await client.connect(clientTransport)
-
-    const toolsRes = withoutGateway(await client.listTools())
+  it('registers an inputSchema for every operation with rich metadata', async () => {
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operatorClient
+    )
+    const toolsRes = listOperations(registry)
 
     expect(toolsRes.tools.length).toBe(229)
     expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(229)
@@ -564,10 +528,6 @@ describe('server', () => {
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
       expect(tool.inputSchema.type, `${tool.name} inputSchema.type`).toBe(
-        'object'
-      )
-      expect(tool.outputSchema, `${tool.name} outputSchema`).toBeDefined()
-      expect(tool.outputSchema?.type, `${tool.name} outputSchema.type`).toBe(
         'object'
       )
       expect(
@@ -600,7 +560,7 @@ describe('server', () => {
 
     const toolMap = new Map(toolsRes.tools.map((tool) => [tool.name, tool]))
 
-    const issuesList = toolMap.get('issues_list')
+    const issuesList = toolMap.get('issue.list')
     const issuesListProps = (issuesList?.inputSchema.properties ??
       {}) as Record<string, Record<string, unknown>>
     expect(issuesListProps.status?.enum).toBeUndefined()
@@ -608,10 +568,10 @@ describe('server', () => {
       'configured workflow-state key'
     )
     expect(issuesListProps.status?.description).toContain(
-      'workflow_states_list'
+      'resource workflow_state action list'
     )
 
-    const issueCreate = toolMap.get('issue_create')
+    const issueCreate = toolMap.get('issue.create')
     const issueCreateProps = (issueCreate?.inputSchema.properties ??
       {}) as Record<string, Record<string, unknown>>
     expect(issueCreateProps.priority?.enum).toEqual([
@@ -623,9 +583,9 @@ describe('server', () => {
     ])
     expect(issueCreate?.description).toContain('configured WorkItemTypes')
 
-    expect(buildServerInstructions()).toContain('876 never blocks your work')
+    expect(buildServerInstructions()).toContain('it never blocks your work')
 
-    for (const name of ['issue_create', 'issue_update']) {
+    for (const name of ['issue.create', 'issue.update']) {
       const tool = toolMap.get(name)
       const props = (tool?.inputSchema.properties ?? {}) as Record<
         string,
@@ -637,7 +597,7 @@ describe('server', () => {
       expect(props.customFields?.type).toBe('array')
     }
 
-    for (const name of ['project_create', 'project_update']) {
+    for (const name of ['project.create', 'project.update']) {
       const tool = toolMap.get(name)
       const props = (tool?.inputSchema.properties ?? {}) as Record<
         string,
@@ -645,35 +605,30 @@ describe('server', () => {
       >
       expect(props.defaultWorkItemTypeId).toBeDefined()
       expect(props.defaultWorkItemTypeId?.description).toContain(
-        'work_item_types_list'
+        'resource work_item_type action list'
       )
     }
 
-    const workItemTypes = toolMap.get('work_item_types_list')
-    const workflowStates = toolMap.get('workflow_states_list')
-    const goals = toolMap.get('goals_list')
+    const workItemTypes = toolMap.get('work_item_type.list')
+    const workflowStates = toolMap.get('workflow_state.list')
+    const goals = toolMap.get('goal.list')
     expect(workItemTypes?.inputSchema.properties).toEqual({})
     expect(workflowStates?.inputSchema.properties).toHaveProperty('teamId')
     expect(goals?.inputSchema.properties).toHaveProperty('projectId')
 
-    const issueComments = toolMap.get('issue_comments')
+    const issueComments = toolMap.get('issue_comment.list')
     expect(issueComments?.inputSchema.properties).toHaveProperty('issue')
-    expect(issueComments?.inputSchema.properties).toHaveProperty('ref')
     expect(issueComments?.description).toContain('oldest first')
 
-    const issueGet = toolMap.get('issue_get')
+    const issueGet = toolMap.get('issue.get')
     const issueGetProps = (issueGet?.inputSchema.properties ?? {}) as Record<
       string,
       Record<string, unknown>
     >
     expect(issueGet?.inputSchema.properties).toHaveProperty('issue')
-    expect(issueGet?.inputSchema.properties).toHaveProperty('ref')
     expect(issueGetProps.includeComments?.type).toBe('boolean')
     expect(issueGet?.description).toContain('configured workflow state')
     expect(issueGet?.description).toContain('custom-field values')
-
-    await client.close()
-    await server.close()
   })
 
   it('returns structured content alongside text for registered tools', async () => {
@@ -712,17 +667,12 @@ describe('server', () => {
       error: null,
     })
 
-    const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test-client', version: '1.0.0' })
-    await client.connect(clientTransport)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operatorClient
+    )
 
-    const result = await client.callTool({
-      name: 'workspace_get',
-      arguments: {},
-    })
+    const result = await callOperation(registry, 'workspace.get', {})
 
     expect(result.isError).toBeFalsy()
     expect(result.content[0]).toMatchObject({
@@ -733,9 +683,6 @@ describe('server', () => {
       tenant: mockTenant,
       projects: [{ project: mockProject, openIssueCount: 0 }],
     })
-
-    await client.close()
-    await server.close()
   })
 
   it('returns expected application errors without structured success data', async () => {
@@ -747,16 +694,13 @@ describe('server', () => {
       },
     })
 
-    const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test-client', version: '1.0.0' })
-    await client.connect(clientTransport)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operatorClient
+    )
 
-    const result = await client.callTool({
-      name: 'issue_get',
-      arguments: { issue: 'NOTFOUND-99' },
+    const result = await callOperation(registry, 'issue.get', {
+      issue: 'NOTFOUND-99',
     })
 
     expect(result.isError).toBe(true)
@@ -770,9 +714,6 @@ describe('server', () => {
       type: 'text',
       text: 'Error [projects/issue-not-found]: Issue not found: NOTFOUND-99',
     })
-
-    await client.close()
-    await server.close()
   })
 
   it('masks unexpected exceptions from MCP clients', async () => {
@@ -784,17 +725,12 @@ describe('server', () => {
       .spyOn(console, 'error')
       .mockImplementation(() => undefined)
 
-    const server = buildProjectsMcpServer(config, operatorClient)
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test-client', version: '1.0.0' })
-    await client.connect(clientTransport)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operatorClient
+    )
 
-    const result = await client.callTool({
-      name: 'projects_list',
-      arguments: {},
-    })
+    const result = await callOperation(registry, 'project.list', {})
 
     expect(result.isError).toBe(true)
     expect(result.structuredContent).toEqual({
@@ -813,8 +749,5 @@ describe('server', () => {
       '876 Projects MCP unexpected tool error:',
       privateDetail
     )
-
-    await client.close()
-    await server.close()
   })
 })

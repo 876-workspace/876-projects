@@ -97,11 +97,11 @@ const gapsData: DocsGapsResponse = {
   nextCursor: 'cursor',
 }
 
-it('registers docs_gaps with the exact guidance, read policy and bounded input', () => {
+it('registers docs_gap.list with the exact guidance, read policy and bounded input', () => {
   const { client } = createClient()
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, config)
-  const definition = tools.get('docs_gaps')!.definition
+  const definition = tools.get('docs_gap.list')!.definition
   expect(definition.description).toBe(DOCS_TOOL_TEXT.docsGaps.description)
   expect(definition.description).toBe(
     "List the documentation that is missing for one Software Entity and what is under it, or for a whole Project, at the organization's depth. For each page: its kind, its state (missing, stub, stale or incomplete), the fields still required, the compact template and the source paths it is bound to. Also returns totals by state. Read-only. Use it to plan a documentation Run and to report coverage."
@@ -121,10 +121,9 @@ it('registers docs_gaps with the exact guidance, read policy and bounded input',
     startingAfter: 'Pagination cursor from a previous page.',
   })
   expect(definition.annotations?.readOnlyHint).toBe(true)
-  expect(MCP_TOOL_POLICY.docs_gaps).toEqual({
+  expect(MCP_TOOL_POLICY['docs_gap.list']).toEqual({
     access: 'read',
     capability: 'documentation.read',
-    profiles: ['agent', 'worker', 'orchestrator'],
   })
   expect(input.safeParse({ projectId: 'project', limit: 50 }).success).toBe(
     true
@@ -148,7 +147,7 @@ it('reads gaps without write scope and formats gaps, missing fields, unbound ent
     ...config,
     scopes: ['projects:read'],
   })
-  const response = await tools.get('docs_gaps')!.handler({
+  const response = await tools.get('docs_gap.list')!.handler({
     projectId: 'project',
     entity: 'api',
     limit: 2,
@@ -193,7 +192,7 @@ it('returns just the totals for a complete project without templates or paginati
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, config)
   const response = await tools
-    .get('docs_gaps')!
+    .get('docs_gap.list')!
     .handler({ projectId: 'project' })
   expect(response.content[0].text).toBe(
     'Depth: standard. 0 missing, 0 stubs, 0 stale, 0 incomplete, 7 complete.'
@@ -209,24 +208,28 @@ it('returns API errors without formatting them as gaps', async () => {
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, config)
   const response = await tools
-    .get('docs_gaps')!
+    .get('docs_gap.list')!
     .handler({ projectId: 'missing' })
   expect(response.isError).toBe(true)
   expect(response.content[0].text).toContain('projects/project-not-found')
 })
 
 it('prevents a worker from reading gaps outside its project grant', async () => {
-  vi.stubEnv('PROJECTS_WORKER_PROJECT_ID', 'assigned-project')
   const { client } = createClient()
   const gaps = vi.spyOn(client.docs, 'gaps')
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, {
     ...config,
-    profile: 'worker',
+    principal: {
+      role: 'worker',
+      grant: { projectId: 'assigned-project', executionId: 'exec_own' },
+      capabilities: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
     scopes: ['projects:read'],
   })
   const response = await tools
-    .get('docs_gaps')!
+    .get('docs_gap.list')!
     .handler({ projectId: 'other-project' })
   expect(response.isError).toBe(true)
   expect(gaps).not.toHaveBeenCalled()
@@ -307,7 +310,7 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     .mockResolvedValueOnce({ data: state, error: null })
     .mockResolvedValue({ data: { ...state, profile }, error: null })
   registerDocsUnitTools(server, client, config)
-  const handler = tools.get('docs_check')!.handler
+  const handler = tools.get('docs.check')!.handler
   const result = await handler({ project: 'prj_1', paths: ['file.ts'] })
   expect(check.mock.calls[0]?.[2]).toEqual({
     paths: [{ path: 'file.ts', hash: '2cf24dba5fb0a30e' }],
@@ -342,7 +345,7 @@ it('publishes stable batches and rejects more than eight units at the tool bound
     sources: [{ path: 'thing.ts' }],
     confidence: 'observed',
   }
-  const tool = tools.get('docs_write')!
+  const tool = tools.get('docs.write')!
   expect(
     tool.definition.inputSchema.safeParse({
       project: 'prj_1',
@@ -400,7 +403,7 @@ it('returns a typed, actionable error for an unreadable workspace path', async (
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, config)
   const result = await tools
-    .get('docs_check')!
+    .get('docs.check')!
     .handler({ project: 'prj_1', paths: ['missing.ts'] })
   expect(result.isError).toBe(true)
   expect(result.content[0].text).toContain('projects/invalid-request')
@@ -450,7 +453,7 @@ it('passes noImpact and the explicit run, and renders open requirements compactl
     error: null,
   } as never)
   registerDocsUnitTools(server, client, config)
-  const result = await tools.get('docs_check')!.handler({
+  const result = await tools.get('docs.check')!.handler({
     project: 'prj_1',
     paths: ['file.ts'],
     noImpact: [{ path: 'file.ts', reason: 'Internal rename only' }],
@@ -536,7 +539,7 @@ const finding = (
   fixHint: `${ruleId} fix.`,
 })
 
-it('formats findings under each unit, errors first, with the escalation line, and incomplete requirements in docs_check', () => {
+it('formats findings under each unit, errors first, with the escalation line, and incomplete requirements in docs.check', () => {
   const writeText = formatDocsWrite({
     depth: 'standard',
     replayed: false,
@@ -623,7 +626,7 @@ it('formats findings under each unit, errors first, with the escalation line, an
 })
 
 const requirementLine =
-  'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+  'Docs: 1 pages required at depth standard. Next: docs.check with your changed paths.'
 function runContext(reason: string | undefined) {
   return {
     data: {
@@ -654,7 +657,7 @@ const checkState = {
   decisions: [],
   staleFromDecisions: [],
 }
-it('ends docs_check with the Documentation requirement line when the Run has one, and with nothing when the module is off', async () => {
+it('ends docs.check with the Documentation requirement line when the Run has one, and with nothing when the module is off', async () => {
   const dir = await directory()
   await writeFile(join(dir, 'file.ts'), 'hello')
   vi.stubEnv('INIT_CWD', dir)
@@ -669,7 +672,7 @@ it('ends docs_check with the Documentation requirement line when the Run has one
     .mockResolvedValueOnce(runContext(requirementLine))
     .mockResolvedValueOnce(runContext(undefined))
   registerDocsUnitTools(server, client, config)
-  const handler = tools.get('docs_check')!.handler as (
+  const handler = tools.get('docs.check')!.handler as (
     args: unknown
   ) => Promise<{ content: { text: string }[] }>
   const open = await handler({
@@ -686,7 +689,7 @@ it('ends docs_check with the Documentation requirement line when the Run has one
   })
   expect(off.content[0].text).not.toContain('Docs:')
 })
-it('records the Execution on docs_write and ends with the requirement line', async () => {
+it('records the Execution on docs.write and ends with the requirement line', async () => {
   const dir = await directory()
   await writeFile(join(dir, 'thing.ts'), 'worker checkout')
   vi.stubEnv('INIT_CWD', dir)
@@ -702,7 +705,7 @@ it('records the Execution on docs_write and ends with the requirement line', asy
     runContext(requirementLine)
   )
   registerDocsUnitTools(server, client, config)
-  const result = await tools.get('docs_write')!.handler({
+  const result = await tools.get('docs.write')!.handler({
     project: 'prj_1',
     units: [
       {
@@ -723,7 +726,7 @@ it('records the Execution on docs_write and ends with the requirement line', asy
 
 it('appends release changeset notices in formatDocsCheck (I41)', () => {
   const msg =
-    'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect.'
+    'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry.create. Skip this for tests, docs or refactors with no visible effect.'
   const text = formatDocsCheck({
     ...checkState,
     depth: 'standard' as const,
@@ -741,8 +744,8 @@ it('appends release changeset notices in formatDocsCheck (I41)', () => {
   expect(text).toContain(msg)
 })
 
-it('prints the shared checklist once across the templates in docs_check', () => {
-  const checklist = 'Before you call docs_write, check each page:\n1. A rule.'
+it('prints the shared checklist once across the templates in docs.check', () => {
+  const checklist = 'Before you call docs.write, check each page:\n1. A rule.'
   const requirement = (kind: 'feature' | 'endpoint') => ({
     id: `r:${kind}`,
     rule: 'r',
@@ -763,7 +766,7 @@ it('prints the shared checklist once across the templates in docs_check', () => 
     },
     requirements: [requirement('feature'), requirement('endpoint')],
   } as never)
-  expect(text.split('Before you call docs_write').length).toBe(2)
+  expect(text.split('Before you call docs.write').length).toBe(2)
   expect(text).toContain('ENDPOINT SHAPE')
   expect(text).toContain('endpoint fields')
 })

@@ -13,1213 +13,1219 @@ export type CatalogEntry = {
   refParam?: string
 }
 
-/** Legacy tool name -> operation, sorted by name. */
-export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
-  acceptance_criteria_create: {
-    id: 'acceptance_criteria.create',
+/** What the catalog stores per operation; the id is its key. */
+export type CatalogRecord = Omit<CatalogEntry, 'id'> & {
+  /** The tool's name before it was registered under its operation id. */
+  legacy: string
+}
+
+/** Operation id -> route, effect and CLI command, sorted by id. */
+export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
+  'acceptance_criteria.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'acceptance_criteria_create',
   },
-  acceptance_criteria_delete: {
-    id: 'acceptance_criteria.delete',
+  'acceptance_criteria.delete': {
     route: 'write',
     effect: 'destructive',
     refParam: 'criterion',
+    legacy: 'acceptance_criteria_delete',
   },
-  acceptance_criteria_get: {
-    id: 'acceptance_criteria.get',
+  'acceptance_criteria.get': {
     route: 'read',
     effect: 'read',
     refParam: 'criterion',
+    legacy: 'acceptance_criteria_get',
   },
-  acceptance_criteria_list: {
-    id: 'acceptance_criteria.list',
+  'acceptance_criteria.list': {
     route: 'read',
     effect: 'read',
     refParam: 'issue',
+    legacy: 'acceptance_criteria_list',
   },
-  acceptance_criteria_update: {
-    id: 'acceptance_criteria.update',
+  'acceptance_criteria.update': {
     route: 'write',
     effect: 'destructive',
     refParam: 'criterion',
+    legacy: 'acceptance_criteria_update',
   },
-  access_grant: {
-    id: 'access_request.grant',
+  'access_request.create': {
     route: 'write',
     effect: 'write',
-    refParam: 'requestId',
+    legacy: 'access_request',
   },
-  access_request: {
-    id: 'access_request.create',
-    route: 'write',
-    effect: 'write',
-  },
-  access_request_get: {
-    id: 'access_request.get',
+  'access_request.get': {
     route: 'read',
     effect: 'read',
     refParam: 'requestId',
+    legacy: 'access_request_get',
   },
-  activity_list: {
-    id: 'activity.list',
+  'access_request.grant': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'requestId',
+    legacy: 'access_grant',
+  },
+  'activity.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'activity_list',
   },
-  agent_routing_config: {
-    id: 'agent_routing.config',
+  'agent_routing.config': {
     route: 'cli',
     effect: 'write',
     cli: 'eight76 routing set',
+    legacy: 'agent_routing_config',
   },
-  agent_routing_get: {
-    id: 'agent_routing.get',
+  'agent_routing.get': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 routing show',
+    legacy: 'agent_routing_get',
   },
-  ai_catalog_attribution_resolve: {
-    id: 'ai_catalog_attribution.resolve',
+  'ai_catalog_attribution.resolve': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog attribution',
+    legacy: 'ai_catalog_attribution_resolve',
   },
-  ai_catalog_harness_get: {
-    id: 'ai_catalog_harness.get',
+  'ai_catalog_harness.get': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog harness',
     refParam: 'harness',
+    legacy: 'ai_catalog_harness_get',
   },
-  ai_catalog_harnesses_list: {
-    id: 'ai_catalog_harness.list',
+  'ai_catalog_harness.list': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog harnesses',
+    legacy: 'ai_catalog_harnesses_list',
   },
-  ai_catalog_model_get: {
-    id: 'ai_catalog_model.get',
+  'ai_catalog_model.get': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog model',
     refParam: 'model',
+    legacy: 'ai_catalog_model_get',
   },
-  ai_catalog_models_list: {
-    id: 'ai_catalog_model.list',
+  'ai_catalog_model.list': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog models',
+    legacy: 'ai_catalog_models_list',
   },
-  ai_catalog_runtime_options_get: {
-    id: 'ai_catalog_runtime_options.get',
+  'ai_catalog_runtime_options.get': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog runtime-options',
+    legacy: 'ai_catalog_runtime_options_get',
   },
-  authorization_record: {
-    id: 'authorization.create',
+  'authorization.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'authorization_record',
   },
-  brief_context: {
-    id: 'context.assignment',
-    route: 'context',
-    effect: 'write',
-  },
-  briefs_create: {
-    id: 'brief.create',
+  'brief.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'briefs_create',
   },
-  briefs_delete: {
-    id: 'brief.delete',
+  'brief.delete': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'briefs_delete',
   },
-  briefs_get: {
-    id: 'brief.get',
+  'brief.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'briefs_get',
   },
-  briefs_list: {
-    id: 'brief.list',
+  'brief.list': {
     route: 'read',
     effect: 'read',
     refParam: 'run',
+    legacy: 'briefs_list',
   },
-  briefs_update: {
-    id: 'brief.update',
+  'brief.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'briefs_update',
   },
-  capture_create: {
-    id: 'capture.create',
+  'capture.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'capture_create',
   },
-  capture_develop_into_plan: {
-    id: 'capture.develop_into_plan',
+  'capture.develop_into_plan': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'capture_develop_into_plan',
   },
-  capture_promote: {
-    id: 'capture.promote',
+  'capture.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'captures_list',
+  },
+  'capture.promote': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'capture_promote',
   },
-  captures_list: {
-    id: 'capture.list',
-    route: 'read',
-    effect: 'read',
-  },
-  change_entry_create: {
-    id: 'change_entry.create',
+  'change_entry.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'change_entry_create',
   },
-  change_tour_get: {
-    id: 'change_tour.get',
+  'change_tour.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'change_tour_get',
   },
-  code_attribution_get: {
-    id: 'code_attribution.get',
-    route: 'read',
-    effect: 'read',
-  },
-  code_branch_create: {
-    id: 'code_branch.create',
-    route: 'write',
-    effect: 'write',
-  },
-  code_branch_name_get: {
-    id: 'code_branch.get_name',
-    route: 'read',
-    effect: 'read',
-  },
-  code_pull_request_get: {
-    id: 'code_pull_request.get',
-    route: 'read',
-    effect: 'read',
-  },
-  code_reconcile: {
-    id: 'code.reconcile',
+  'code.reconcile': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'code_reconcile',
   },
-  correction_create: {
-    id: 'correction.create',
-    route: 'write',
-    effect: 'write',
-  },
-  custom_modules_list: {
-    id: 'custom_module.list',
+  'code_attribution.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'code_attribution_get',
   },
-  custom_record_get: {
-    id: 'custom_record.get',
+  'code_branch.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'code_branch_create',
+  },
+  'code_branch.get_name': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'code_branch_name_get',
+  },
+  'code_pull_request.get': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'code_pull_request_get',
+  },
+  'context.assignment': {
+    route: 'context',
+    effect: 'write',
+    legacy: 'brief_context',
+  },
+  'context.docs': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'software_context',
+  },
+  'context.execution': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'execution_context',
+  },
+  'context.guidance': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'guidance_resolve',
+  },
+  'context.handoff': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'run_handoff',
+  },
+  'context.project': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'project_overview_get',
+  },
+  'context.run': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'run_context',
+  },
+  'context.work': {
+    route: 'context',
+    effect: 'read',
+    legacy: 'work_context_get',
+  },
+  'correction.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'correction_create',
+  },
+  'custom_module.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'custom_modules_list',
+  },
+  'custom_record.get': {
     route: 'read',
     effect: 'read',
     refParam: 'record',
+    legacy: 'custom_record_get',
   },
-  custom_records_list: {
-    id: 'custom_record.list',
+  'custom_record.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'custom_records_list',
   },
-  cycle_get: {
-    id: 'cycle.get',
+  'cycle.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'cycle_get',
   },
-  cycles_list: {
-    id: 'cycle.list',
+  'cycle.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'cycles_list',
   },
-  decision_history: {
-    id: 'decision.history',
+  'decision.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'decisions_create',
+  },
+  'decision.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'decisions_get',
   },
-  decision_impact_get: {
-    id: 'decision_impact.get',
+  'decision.history': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'decision_history',
+  },
+  'decision.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'decisions_list',
+  },
+  'decision.update': {
+    route: 'write',
+    effect: 'destructive',
+    legacy: 'decisions_update',
+  },
+  'decision_impact.get': {
     route: 'read',
     effect: 'read',
     refParam: 'decision',
+    legacy: 'decision_impact_get',
   },
-  decision_references_list: {
-    id: 'decision_reference.list',
+  'decision_reference.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'decision_references_list',
   },
-  decision_references_update: {
-    id: 'decision_reference.update',
+  'decision_reference.update': {
     route: 'write',
     effect: 'destructive',
     refParam: 'decision',
+    legacy: 'decision_references_update',
   },
-  decisions_create: {
-    id: 'decision.create',
-    route: 'write',
-    effect: 'write',
-  },
-  decisions_get: {
-    id: 'decision.get',
-    route: 'read',
-    effect: 'read',
-  },
-  decisions_list: {
-    id: 'decision.list',
-    route: 'read',
-    effect: 'read',
-  },
-  decisions_update: {
-    id: 'decision.update',
-    route: 'write',
-    effect: 'destructive',
-  },
-  delegate: {
-    id: 'delegate.start',
-    route: 'workflow',
-    effect: 'write',
-  },
-  delegation_cancel: {
-    id: 'delegate.cancel',
+  'delegate.cancel': {
     route: 'workflow',
     effect: 'destructive',
+    legacy: 'delegation_cancel',
   },
-  delegation_status: {
-    id: 'delegation.get',
+  'delegate.start': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'delegate',
+  },
+  'delegate.wait': {
+    route: 'workflow',
+    effect: 'read',
+    legacy: 'delegation_wait',
+  },
+  'delegation.get': {
     route: 'read',
     effect: 'read',
     refParam: 'taskId',
+    legacy: 'delegation_status',
   },
-  delegation_wait: {
-    id: 'delegate.wait',
-    route: 'workflow',
-    effect: 'read',
-  },
-  deployment_record: {
-    id: 'deployment.create',
+  'deployment.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'deployment_record',
   },
-  deployment_rollback: {
-    id: 'deployment.rollback',
+  'deployment.rollback': {
     route: 'cli',
     effect: 'destructive',
     cli: 'eight76 deploy rollback',
+    legacy: 'deployment_rollback',
   },
-  development_policy_get: {
-    id: 'development_policy.get',
+  'development.reconcile': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'development_reconcile',
+  },
+  'development_policy.get': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 policy show',
     refParam: 'project',
+    legacy: 'development_policy_get',
   },
-  development_policy_update: {
-    id: 'development_policy.update',
+  'development_policy.update': {
     route: 'cli',
     effect: 'destructive',
     cli: 'eight76 policy set',
     refParam: 'project',
+    legacy: 'development_policy_update',
   },
-  development_reconcile: {
-    id: 'development.reconcile',
-    route: 'workflow',
-    effect: 'write',
-  },
-  development_reconciliation_candidates: {
-    id: 'development_reconciliation_candidate.list',
+  'development_reconciliation_candidate.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'development_reconciliation_candidates',
   },
-  discussion_get: {
-    id: 'discussion.get',
+  'discussion.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'discussion_get',
   },
-  discussion_posts_list: {
-    id: 'discussion_post.list',
+  'discussion.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'discussions_list',
   },
-  discussions_list: {
-    id: 'discussion.list',
+  'discussion_post.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'discussion_posts_list',
   },
-  docs_annotate_error: {
-    id: 'docs.annotate_error',
+  'docs.annotate_error': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'docs_annotate_error',
   },
-  docs_check: {
-    id: 'docs.check',
+  'docs.check': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'docs_check',
   },
-  docs_collect_reference: {
-    id: 'docs.collect_reference',
+  'docs.collect_reference': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'docs_collect_reference',
   },
-  docs_gaps: {
-    id: 'docs_gap.list',
+  'docs.draft': {
+    route: 'workflow',
+    effect: 'read',
+    legacy: 'phase_docs_draft',
+  },
+  'docs.init': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'docs_init',
+  },
+  'docs.write': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'docs_write',
+  },
+  'docs_gap.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'docs_gaps',
   },
-  docs_init: {
-    id: 'docs.init',
-    route: 'workflow',
-    effect: 'write',
-  },
-  docs_write: {
-    id: 'docs.write',
-    route: 'workflow',
-    effect: 'write',
-  },
-  escaped_defect_record: {
-    id: 'escaped_defect.create',
+  'escaped_defect.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'escaped_defect_record',
   },
-  execution_context: {
-    id: 'context.assignment',
-    route: 'context',
-    effect: 'read',
-  },
-  execution_create: {
-    id: 'execution.create',
+  'execution.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'execution_create',
   },
-  execution_items_list: {
-    id: 'execution_item.list',
-    route: 'read',
-    effect: 'read',
+  'execution.report': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'execution_report_submit',
   },
-  execution_report: {
-    id: 'execution_report.create',
+  'execution.report_promote': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'execution_report_promote',
+  },
+  'execution.review': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'execution_review_submit',
+  },
+  'execution.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'execution_update',
   },
-  execution_report_get: {
-    id: 'execution_report.get',
+  'execution_item.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'execution_items_list',
+  },
+  'execution_report.create': {
+    route: 'write',
+    effect: 'destructive',
+    legacy: 'execution_report',
+  },
+  'execution_report.get': {
     route: 'read',
     effect: 'read',
     refParam: 'report',
+    legacy: 'execution_report_get',
   },
-  execution_report_promote: {
-    id: 'execution.report_promote',
-    route: 'workflow',
-    effect: 'write',
-  },
-  execution_report_submit: {
-    id: 'execution.report',
-    route: 'workflow',
-    effect: 'write',
-  },
-  execution_reports_list: {
-    id: 'execution_report.list',
+  'execution_report.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'execution_reports_list',
   },
-  execution_review_submit: {
-    id: 'execution.review',
-    route: 'workflow',
-    effect: 'write',
-  },
-  execution_rollup_get: {
-    id: 'execution_rollup.get',
+  'execution_rollup.get': {
     route: 'read',
     effect: 'read',
     refParam: 'executionId',
+    legacy: 'execution_rollup_get',
   },
-  execution_timeline_get: {
-    id: 'execution_timeline.get',
+  'execution_timeline.get': {
     route: 'read',
     effect: 'read',
     refParam: 'executionId',
+    legacy: 'execution_timeline_get',
   },
-  execution_turns_list: {
-    id: 'execution_turn.list',
+  'execution_turn.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'execution_turns_list',
   },
-  execution_update: {
-    id: 'execution.update',
+  'finding.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'finding_update',
   },
-  finding_update: {
-    id: 'finding.update',
-    route: 'write',
-    effect: 'destructive',
-  },
-  fleet_status: {
-    id: 'fleet.status',
+  'fleet.status': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 fleet',
+    legacy: 'fleet_status',
   },
-  github_issue_get: {
-    id: 'github_issue.get',
+  'github_issue.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'github_issue_get',
   },
-  github_issue_link: {
-    id: 'github_issue.link',
+  'github_issue.link': {
     route: 'write',
     effect: 'write',
+    legacy: 'github_issue_link',
   },
-  github_issue_preview: {
-    id: 'github_issue.preview',
+  'github_issue.preview': {
     route: 'read',
     effect: 'read',
+    legacy: 'github_issue_preview',
   },
-  github_issue_publish: {
-    id: 'github_issue.publish',
+  'github_issue.publish': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'github_issue_publish',
   },
-  github_issue_refresh: {
-    id: 'github_issue.refresh',
+  'github_issue.refresh': {
     route: 'write',
     effect: 'write',
+    legacy: 'github_issue_refresh',
   },
-  github_issue_unlink: {
-    id: 'github_issue.unlink',
+  'github_issue.unlink': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'github_issue_unlink',
   },
-  github_issue_update: {
-    id: 'github_issue.update',
+  'github_issue.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'github_issue_update',
   },
-  github_repositories_list: {
-    id: 'github_repository.list',
+  'github_repository.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'github_repositories_list',
   },
-  goal_create: {
-    id: 'goal.create',
+  'goal.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'goal_create',
   },
-  goal_get: {
-    id: 'goal.get',
+  'goal.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'goal_get',
   },
-  goal_update: {
-    id: 'goal.update',
+  'goal.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'goals_list',
+  },
+  'goal.update': {
     route: 'write',
     effect: 'write',
+    legacy: 'goal_update',
   },
-  goals_list: {
-    id: 'goal.list',
+  'guidance.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'guidance_get',
   },
-  guidance_get: {
-    id: 'guidance.get',
-    route: 'read',
-    effect: 'read',
-  },
-  guidance_resolve: {
-    id: 'context.guidance',
-    route: 'context',
-    effect: 'read',
-  },
-  initiative_create: {
-    id: 'initiative.create',
+  'initiative.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'initiative_create',
   },
-  initiative_get: {
-    id: 'initiative.get',
+  'initiative.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'initiative_get',
   },
-  initiative_project_attach: {
-    id: 'initiative.link',
+  'initiative.link': {
     route: 'write',
     effect: 'write',
+    legacy: 'initiative_project_attach',
   },
-  initiative_project_detach: {
-    id: 'initiative.unlink',
+  'initiative.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'initiatives_list',
+  },
+  'initiative.unlink': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'initiative_project_detach',
   },
-  initiative_update: {
-    id: 'initiative.update',
+  'initiative.update': {
     route: 'write',
     effect: 'write',
+    legacy: 'initiative_update',
   },
-  initiative_update_create: {
-    id: 'initiative_update.create',
+  'initiative_update.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'initiative_update_create',
   },
-  initiatives_list: {
-    id: 'initiative.list',
-    route: 'read',
-    effect: 'read',
-  },
-  issue_brief: {
-    id: 'issue.get_brief',
-    route: 'read',
-    effect: 'read',
-    refParam: 'issue',
-  },
-  issue_comment: {
-    id: 'issue_comment.create',
+  'issue.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'issue_create',
   },
-  issue_comments: {
-    id: 'issue_comment.list',
+  'issue.get': {
     route: 'read',
     effect: 'read',
     refParam: 'issue',
+    legacy: 'issue_get',
   },
-  issue_create: {
-    id: 'issue.create',
-    route: 'write',
-    effect: 'write',
-  },
-  issue_delivery_projection: {
-    id: 'issue.get_delivery',
+  'issue.get_brief': {
     route: 'read',
     effect: 'read',
     refParam: 'issue',
+    legacy: 'issue_brief',
   },
-  issue_dependencies_list: {
-    id: 'issue_dependency.list',
+  'issue.get_delivery': {
     route: 'read',
     effect: 'read',
     refParam: 'issue',
+    legacy: 'issue_delivery_projection',
   },
-  issue_dependency_create: {
-    id: 'issue_dependency.create',
-    route: 'write',
-    effect: 'write',
-  },
-  issue_dependency_delete: {
-    id: 'issue_dependency.delete',
-    route: 'write',
-    effect: 'destructive',
-  },
-  issue_development_link: {
-    id: 'issue_development_link.create',
-    route: 'write',
-    effect: 'write',
-  },
-  issue_development_links: {
-    id: 'issue_development_link.list',
+  'issue.history': {
     route: 'read',
     effect: 'read',
     refParam: 'issue',
+    legacy: 'issue_events',
   },
-  issue_events: {
-    id: 'issue.history',
+  'issue.list': {
     route: 'read',
     effect: 'read',
-    refParam: 'issue',
+    legacy: 'issues_list',
   },
-  issue_get: {
-    id: 'issue.get',
-    route: 'read',
-    effect: 'read',
-    refParam: 'issue',
-  },
-  issue_mark_duplicate: {
-    id: 'issue.mark_duplicate',
+  'issue.mark_duplicate': {
     route: 'workflow',
     effect: 'destructive',
+    legacy: 'issue_mark_duplicate',
   },
-  issue_plan_get: {
-    id: 'issue_plan.get',
-    route: 'read',
-    effect: 'read',
-    refParam: 'issue',
-  },
-  issue_plan_history: {
-    id: 'issue_plan.history',
-    route: 'read',
-    effect: 'read',
-    refParam: 'issue',
-  },
-  issue_plan_upsert: {
-    id: 'issue_plan.update',
+  'issue.update': {
     route: 'write',
     effect: 'destructive',
     refParam: 'issue',
+    legacy: 'issue_update',
   },
-  issue_relation_create: {
-    id: 'issue_relation.create',
+  'issue_comment.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'issue_comment',
   },
-  issue_relation_delete: {
-    id: 'issue_relation.delete',
+  'issue_comment.list': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'issue',
+    legacy: 'issue_comments',
+  },
+  'issue_dependency.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'issue_dependency_create',
+  },
+  'issue_dependency.delete': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'issue_dependency_delete',
   },
-  issue_update: {
-    id: 'issue.update',
+  'issue_dependency.list': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'issue',
+    legacy: 'issue_dependencies_list',
+  },
+  'issue_development_link.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'issue_development_link',
+  },
+  'issue_development_link.list': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'issue',
+    legacy: 'issue_development_links',
+  },
+  'issue_plan.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'issue',
+    legacy: 'issue_plan_get',
+  },
+  'issue_plan.history': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'issue',
+    legacy: 'issue_plan_history',
+  },
+  'issue_plan.update': {
     route: 'write',
     effect: 'destructive',
     refParam: 'issue',
+    legacy: 'issue_plan_upsert',
   },
-  issues_list: {
-    id: 'issue.list',
-    route: 'read',
-    effect: 'read',
+  'issue_relation.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'issue_relation_create',
   },
-  label_create: {
-    id: 'label.create',
+  'issue_relation.delete': {
+    route: 'write',
+    effect: 'destructive',
+    legacy: 'issue_relation_delete',
+  },
+  'label.create': {
     route: 'cli',
     effect: 'write',
     cli: 'eight76 labels create',
+    legacy: 'label_create',
   },
-  labels_list: {
-    id: 'label.list',
+  'label.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'labels_list',
   },
-  phase_docs_draft: {
-    id: 'docs.draft',
+  'phase_note.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'phase_note_add',
+  },
+  'phase_note.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'phase_notes_list',
+  },
+  'plan.coordinator_claim': {
     route: 'workflow',
-    effect: 'read',
+    effect: 'write',
+    legacy: 'plan_coordinator_claim',
   },
-  phase_note_add: {
-    id: 'phase_note.create',
+  'plan.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'plan_create',
   },
-  phase_notes_list: {
-    id: 'phase_note.list',
+  'plan.export': {
     route: 'read',
     effect: 'read',
+    legacy: 'plan_export',
   },
-  plan_artifact_create: {
-    id: 'plan_artifact.create',
+  'plan.get': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'plan_get',
+  },
+  'plan.history': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'plan_history',
+  },
+  'plan.import': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'plan_import',
+  },
+  'plan.link': {
     route: 'write',
     effect: 'write',
+    legacy: 'plan_links_update',
   },
-  plan_artifact_get: {
-    id: 'plan_artifact.get',
+  'plan.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'plans_list',
+  },
+  'plan.supersede': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'plan_supersede',
+  },
+  'plan.update': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'plan_update',
+  },
+  'plan_artifact.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'plan_artifact_create',
+  },
+  'plan_artifact.get': {
     route: 'read',
     effect: 'read',
     refParam: 'artifactRef',
+    legacy: 'plan_artifact_get',
   },
-  plan_artifact_publish: {
-    id: 'plan_artifact.publish',
+  'plan_artifact.publish': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'plan_artifact_publish',
   },
-  plan_artifact_resolve: {
-    id: 'plan_artifact.resolve',
+  'plan_artifact.resolve': {
     route: 'read',
     effect: 'read',
+    legacy: 'plan_artifact_resolve',
   },
-  plan_artifact_upload: {
-    id: 'plan_artifact.upload',
+  'plan_artifact.upload': {
     route: 'write',
     effect: 'write',
+    legacy: 'plan_artifact_upload',
   },
-  plan_coordinator_claim: {
-    id: 'plan.coordinator_claim',
-    route: 'workflow',
-    effect: 'write',
-  },
-  plan_create: {
-    id: 'plan.create',
-    route: 'write',
-    effect: 'write',
-  },
-  plan_document_get: {
-    id: 'plan_document.get',
+  'plan_document.get': {
     route: 'read',
     effect: 'read',
     refParam: 'path',
+    legacy: 'plan_document_get',
   },
-  plan_documents_list: {
-    id: 'plan_document.list',
+  'plan_document.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'plan_documents_list',
   },
-  plan_exhibit_describe: {
-    id: 'plan_exhibit.get',
+  'plan_exhibit.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'plan_exhibit_describe',
   },
-  plan_export: {
-    id: 'plan.export',
+  'plan_feedback.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'plan_feedback_list',
   },
-  plan_feedback_list: {
-    id: 'plan_feedback.list',
-    route: 'read',
-    effect: 'read',
-  },
-  plan_get: {
-    id: 'plan.get',
-    route: 'read',
-    effect: 'read',
-  },
-  plan_history: {
-    id: 'plan.history',
-    route: 'read',
-    effect: 'read',
-  },
-  plan_import: {
-    id: 'plan.import',
-    route: 'workflow',
-    effect: 'write',
-  },
-  plan_links_update: {
-    id: 'plan.link',
+  'plan_phase.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'plan_phase_create',
   },
-  plan_phase_create: {
-    id: 'plan_phase.create',
-    route: 'write',
-    effect: 'write',
+  'plan_phase.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'plan_phases_list',
   },
-  plan_phase_update: {
-    id: 'plan_phase.update',
+  'plan_phase.update': {
     route: 'write',
     effect: 'write',
     refParam: 'phaseId',
+    legacy: 'plan_phase_update',
   },
-  plan_phases_list: {
-    id: 'plan_phase.list',
+  'planning_capability.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'planning_capabilities_get',
   },
-  plan_supersede: {
-    id: 'plan.supersede',
-    route: 'workflow',
-    effect: 'write',
-  },
-  plan_update: {
-    id: 'plan.update',
-    route: 'write',
-    effect: 'write',
-  },
-  planning_capabilities_get: {
-    id: 'planning_capability.get',
+  'preference.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'preferences_resolve',
   },
-  plans_list: {
-    id: 'plan.list',
-    route: 'read',
-    effect: 'read',
-  },
-  preferences_resolve: {
-    id: 'preference.get',
-    route: 'read',
-    effect: 'read',
-  },
-  project_create: {
-    id: 'project.create',
+  'project.create': {
     route: 'cli',
     effect: 'write',
     cli: 'eight76 projects create',
+    legacy: 'project_create',
   },
-  project_get: {
-    id: 'project.get',
+  'project.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'project_get',
   },
-  project_overview_get: {
-    id: 'context.project',
-    route: 'context',
-    effect: 'read',
-  },
-  project_resource_create: {
-    id: 'project_resource.create',
-    route: 'write',
-    effect: 'write',
-  },
-  project_resources_list: {
-    id: 'project_resource.list',
+  'project.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'projects_list',
   },
-  project_update: {
-    id: 'project.update',
+  'project.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'project_update',
   },
-  project_update_create: {
-    id: 'project_update.create',
+  'project_resource.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'project_resource_create',
   },
-  project_update_draft_context: {
-    id: 'project_update.get_draft',
+  'project_resource.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'project_resources_list',
   },
-  project_update_list: {
-    id: 'project_update.list',
+  'project_update.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'project_update_create',
+  },
+  'project_update.get_draft': {
     route: 'read',
     effect: 'read',
+    legacy: 'project_update_draft_context',
   },
-  projects_list: {
-    id: 'project.list',
+  'project_update.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'project_update_list',
   },
-  record_attachment_get: {
-    id: 'record_attachment.get',
+  'record_attachment.get': {
     route: 'read',
     effect: 'read',
     refParam: 'fileId',
+    legacy: 'record_attachment_get',
   },
-  record_attachments_list: {
-    id: 'record_attachment.list',
+  'record_attachment.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'record_attachments_list',
   },
-  release_compare: {
-    id: 'release.compare',
-    route: 'read',
-    effect: 'read',
-  },
-  release_get: {
-    id: 'release.get',
-    route: 'read',
-    effect: 'read',
-  },
-  release_impact: {
-    id: 'release.assess_impact',
+  'release.assess_impact': {
     route: 'write',
     effect: 'write',
+    legacy: 'release_impact',
   },
-  release_notes_context: {
-    id: 'release_notes.get',
+  'release.compare': {
     route: 'read',
     effect: 'read',
-    refParam: 'releaseId',
+    legacy: 'release_compare',
   },
-  release_notes_update: {
-    id: 'release_notes.update',
-    route: 'write',
-    effect: 'destructive',
-    refParam: 'releaseId',
+  'release.get': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'release_get',
   },
-  release_prepare: {
-    id: 'release.prepare',
+  'release.get_status': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'release_status',
+  },
+  'release.prepare': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'release_prepare',
   },
-  release_status: {
-    id: 'release.get_status',
-    route: 'read',
-    effect: 'read',
-  },
-  release_units_list: {
-    id: 'release_unit.list',
-    route: 'read',
-    effect: 'read',
-  },
-  release_update: {
-    id: 'release.update',
+  'release.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'release_update',
   },
-  report_budget_variance: {
-    id: 'report.get_budget_variance',
+  'release_notes.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'releaseId',
+    legacy: 'release_notes_context',
   },
-  report_delivery: {
-    id: 'report.get_delivery',
+  'release_notes.update': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'releaseId',
+    legacy: 'release_notes_update',
+  },
+  'release_unit.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'release_units_list',
   },
-  report_health: {
-    id: 'report.get_health',
+  'report.get_budget_variance': {
     route: 'read',
     effect: 'read',
+    legacy: 'report_budget_variance',
   },
-  report_shipped: {
-    id: 'report.get_shipped',
+  'report.get_delivery': {
     route: 'read',
     effect: 'read',
+    legacy: 'report_delivery',
   },
-  report_time: {
-    id: 'report.get_time',
+  'report.get_health': {
     route: 'read',
     effect: 'read',
+    legacy: 'report_health',
   },
-  report_work: {
-    id: 'report.get_work',
+  'report.get_shipped': {
     route: 'read',
     effect: 'read',
+    legacy: 'report_shipped',
   },
-  report_workload: {
-    id: 'report.get_workload',
+  'report.get_time': {
     route: 'read',
     effect: 'read',
+    legacy: 'report_time',
   },
-  repositories_create: {
-    id: 'repositories.create',
+  'report.get_work': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'report_work',
+  },
+  'report.get_workload': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'report_workload',
+  },
+  'repositories.create': {
     route: 'cli',
     effect: 'write',
     cli: 'eight76 repos add',
+    legacy: 'repositories_create',
   },
-  repositories_get: {
-    id: 'repository.get',
-    route: 'read',
-    effect: 'read',
-  },
-  repositories_list: {
-    id: 'repository.list',
-    route: 'read',
-    effect: 'read',
-  },
-  repositories_update: {
-    id: 'repositories.update',
+  'repositories.update': {
     route: 'cli',
     effect: 'destructive',
     cli: 'eight76 repos set',
     refParam: 'repository',
+    legacy: 'repositories_update',
   },
-  review_findings_list: {
-    id: 'review_finding.list',
+  'repository.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'repositories_get',
   },
-  review_machine_scan: {
-    id: 'review.machine_scan',
+  'repository.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'repositories_list',
+  },
+  'review.machine_scan': {
     route: 'workflow',
     effect: 'write',
+    legacy: 'review_machine_scan',
   },
-  review_patterns: {
-    id: 'review_pattern.list',
+  'review_finding.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'review_findings_list',
   },
-  review_quality: {
-    id: 'review_quality.get',
+  'review_pattern.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'review_patterns',
   },
-  review_unreviewed: {
-    id: 'review_unreviewed.list',
+  'review_quality.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'review_quality',
   },
-  run_context: {
-    id: 'context.run',
-    route: 'context',
-    effect: 'read',
-  },
-  run_handoff: {
-    id: 'context.handoff',
-    route: 'context',
-    effect: 'read',
-  },
-  run_steps_create: {
-    id: 'run_step.create',
-    route: 'write',
-    effect: 'write',
-  },
-  run_steps_delete: {
-    id: 'run_step.delete',
-    route: 'write',
-    effect: 'destructive',
-    refParam: 'step',
-  },
-  run_steps_get: {
-    id: 'run_step.get',
+  'review_unreviewed.list': {
     route: 'read',
     effect: 'read',
-    refParam: 'step',
+    legacy: 'review_unreviewed',
   },
-  run_steps_list: {
-    id: 'run_step.list',
-    route: 'read',
-    effect: 'read',
-    refParam: 'run',
-  },
-  run_steps_update: {
-    id: 'run_step.update',
-    route: 'write',
-    effect: 'destructive',
-    refParam: 'step',
-  },
-  run_tasks_create: {
-    id: 'run_task.create',
-    route: 'write',
-    effect: 'write',
-  },
-  run_tasks_list: {
-    id: 'run_task.list',
-    route: 'read',
-    effect: 'read',
-  },
-  run_workflow_apply: {
-    id: 'run.workflow_apply',
-    route: 'workflow',
-    effect: 'write',
-  },
-  runs_complete: {
-    id: 'run.complete',
+  'run.complete': {
     route: 'workflow',
     effect: 'destructive',
+    legacy: 'runs_complete',
   },
-  runs_create: {
-    id: 'run.create',
+  'run.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'runs_create',
   },
-  runs_get: {
-    id: 'run.get',
+  'run.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'runs_get',
   },
-  runs_list: {
-    id: 'run.list',
+  'run.list': {
     route: 'read',
     effect: 'read',
     refParam: 'issue',
+    legacy: 'runs_list',
   },
-  runs_update: {
-    id: 'run.update',
+  'run.update': {
     route: 'write',
     effect: 'destructive',
+    legacy: 'runs_update',
   },
-  runtime_capabilities_get: {
-    id: 'runtime_capabilities.get',
+  'run.workflow_apply': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'run_workflow_apply',
+  },
+  'run_step.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'run_steps_create',
+  },
+  'run_step.delete': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'step',
+    legacy: 'run_steps_delete',
+  },
+  'run_step.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'step',
+    legacy: 'run_steps_get',
+  },
+  'run_step.list': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'run',
+    legacy: 'run_steps_list',
+  },
+  'run_step.update': {
+    route: 'write',
+    effect: 'destructive',
+    refParam: 'step',
+    legacy: 'run_steps_update',
+  },
+  'run_task.create': {
+    route: 'write',
+    effect: 'write',
+    legacy: 'run_tasks_create',
+  },
+  'run_task.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'run_tasks_list',
+  },
+  'runtime_capabilities.get': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 doctor',
+    legacy: 'runtime_capabilities_get',
   },
-  session_end: {
-    id: 'session.end',
+  'session.end': {
     route: 'session',
     effect: 'write',
+    legacy: 'session_end',
   },
-  session_start: {
-    id: 'session.start',
+  'session.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'sessions_list',
+  },
+  'session.start': {
     route: 'session',
     effect: 'write',
+    legacy: 'session_start',
   },
-  session_update: {
-    id: 'session.update',
+  'session.update': {
     route: 'session',
     effect: 'write',
     refParam: 'session',
+    legacy: 'session_update',
   },
-  sessions_list: {
-    id: 'session.list',
-    route: 'read',
-    effect: 'read',
+  'software.structural_seed': {
+    route: 'workflow',
+    effect: 'write',
+    legacy: 'software_structural_seed',
   },
-  software_context: {
-    id: 'context.docs',
-    route: 'context',
-    effect: 'read',
-  },
-  software_entities_list: {
-    id: 'software_entity.list',
-    route: 'read',
-    effect: 'read',
-  },
-  software_entity_get: {
-    id: 'software_entity.get',
+  'software_entity.get': {
     route: 'read',
     effect: 'read',
     refParam: 'entityRef',
+    legacy: 'software_entity_get',
   },
-  software_entity_upsert: {
-    id: 'software_entity.update',
+  'software_entity.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'software_entities_list',
+  },
+  'software_entity.update': {
     route: 'write',
     effect: 'write',
+    legacy: 'software_entity_upsert',
   },
-  software_structural_seed: {
-    id: 'software.structural_seed',
-    route: 'workflow',
-    effect: 'write',
-  },
-  task_lists_list: {
-    id: 'task_list.list',
+  'task_list.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'task_lists_list',
   },
-  template_get: {
-    id: 'template.get',
+  'template.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'template_get',
   },
-  templates_list: {
-    id: 'template.list',
+  'template.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'templates_list',
   },
-  time_entries_list: {
-    id: 'time_entry.list',
-    route: 'read',
-    effect: 'read',
-  },
-  time_entry_create: {
-    id: 'time_entry.create',
+  'time_entry.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'time_entry_create',
   },
-  time_summary: {
-    id: 'time_summary.get',
+  'time_entry.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'time_entries_list',
   },
-  usage_summary: {
-    id: 'usage.summary',
+  'time_summary.get': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'time_summary',
+  },
+  'usage.summary': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 usage',
+    legacy: 'usage_summary',
   },
-  verification_create: {
-    id: 'verification.create',
+  'verification.create': {
     route: 'write',
     effect: 'write',
+    legacy: 'verification_create',
   },
-  verification_update: {
-    id: 'verification.update',
+  'verification.update': {
     route: 'write',
     effect: 'destructive',
     refParam: 'check',
+    legacy: 'verification_update',
   },
-  work_context_get: {
-    id: 'context.handoff',
-    route: 'context',
-    effect: 'read',
-  },
-  work_item_types_list: {
-    id: 'work_item_type.list',
+  'work_item_type.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'work_item_types_list',
   },
-  workflow_states_list: {
-    id: 'workflow_state.list',
+  'workflow_state.list': {
     route: 'read',
     effect: 'read',
+    legacy: 'workflow_states_list',
   },
-  workspace_get: {
-    id: 'workspace.get',
+  'workspace.get': {
     route: 'read',
     effect: 'read',
+    legacy: 'workspace_get',
   },
 }

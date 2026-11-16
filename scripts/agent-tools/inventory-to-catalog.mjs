@@ -4,7 +4,8 @@
 // Usage: node scripts/agent-tools/inventory-to-catalog.mjs [--check]
 //
 // Reads `legacy_tool, operation, route, effect` from every inventory row and
-// writes the legacy-tool-name -> CatalogEntry map the operation registry uses.
+// writes the operation-id -> catalog record map the operation registry uses
+// (`legacy` keeps the old tool name for the coverage test only).
 // Rows with route `cli` hold an `eight76 ...` command in the `operation`
 // column; their operation id is derived from the legacy name (`<noun>.<verb>`,
 // plural noun before `_list` made singular) and the command goes in `cli`.
@@ -73,6 +74,16 @@ const REF_PARAM_OVERRIDES = {
   'session.update': 'session',
   'software_entity.get': 'entityRef',
   'verification.update': 'check',
+}
+
+/**
+ * The inventory gives some `context` tools one shared id. Tools register under
+ * their operation id and the registry keys tools by that name, so each needs
+ * its own.
+ */
+const UNIQUE_CONTEXT_IDS = {
+  execution_context: 'context.execution',
+  work_context_get: 'context.work',
 }
 
 const ROUTES = ['read', 'write', 'workflow', 'context', 'session', 'cli']
@@ -150,14 +161,17 @@ function build() {
     if (!EFFECTS.includes(row[effect]))
       throw new Error(`${legacy}: unknown effect ${row[effect]}`)
     const isCli = row[route] === 'cli'
-    const id = isCli ? deriveId(legacy) : row[operation]
+    const id = isCli
+      ? deriveId(legacy)
+      : (UNIQUE_CONTEXT_IDS[legacy] ?? row[operation])
     if (!/^[a-z0-9_]+(\.[a-z0-9_]+)+$/.test(id) && !isCli)
       throw new Error(`${legacy}: invalid operation id ${id}`)
-    if (ids.has(id) && row[route] !== 'context')
+    if (ids.has(id))
       throw new Error(`${legacy}: id ${id} is also used by ${ids.get(id)}`)
     ids.set(id, legacy)
     entries.set(legacy, {
       id,
+      legacy,
       route: row[route],
       effect: row[effect],
       cli: isCli ? row[operation] : undefined,
@@ -167,18 +181,17 @@ function build() {
   for (const id of Object.keys(REF_PARAM_OVERRIDES))
     if (!ids.has(id)) throw new Error(`refParam override for unknown id ${id}`)
 
-  const body = [...entries.keys()]
-    .sort()
-    .map((legacy) => {
-      const entry = entries.get(legacy)
+  const body = [...entries.values()]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((entry) => {
       const lines = [
-        `    id: '${entry.id}',`,
         `    route: '${entry.route}',`,
         `    effect: '${entry.effect}',`,
       ]
       if (entry.cli) lines.push(`    cli: '${entry.cli}',`)
       if (entry.refParam) lines.push(`    refParam: '${entry.refParam}',`)
-      return `  ${legacy}: {\n${lines.join('\n')}\n  },`
+      lines.push(`    legacy: '${entry.legacy}',`)
+      return `  '${entry.id}': {\n${lines.join('\n')}\n  },`
     })
     .join('\n')
 
@@ -197,8 +210,14 @@ export type CatalogEntry = {
   refParam?: string
 }
 
-/** Legacy tool name -> operation, sorted by name. */
-export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
+/** What the catalog stores per operation; the id is its key. */
+export type CatalogRecord = Omit<CatalogEntry, 'id'> & {
+  /** The tool's name before it was registered under its operation id. */
+  legacy: string
+}
+
+/** Operation id -> route, effect and CLI command, sorted by id. */
+export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
 ${body}
 }
 `

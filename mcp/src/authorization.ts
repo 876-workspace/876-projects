@@ -1,6 +1,5 @@
 import {
   authorizeCapability,
-  mcpProfileToAuthorityRole,
   type AgentAuthorityRole,
   type AgentCapability,
   type AgentResourceRef,
@@ -127,17 +126,12 @@ function expiredCredentialError(): ToolResult {
 }
 
 /**
- * Effective authority: the credential intersects the profile. A delegation
- * principal caps authority at worker even on the full surface, so a broad
- * tool presentation can never escalate a scoped credential.
+ * Effective authority: a delegation principal's role, else the service key's
+ * orchestrator authority. The tool list is the same for every caller, so a
+ * principal's grant is the only thing that narrows what an operation may do.
  */
 export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
-  const profileRole = mcpProfileToAuthorityRole(
-    config.profile === 'agent' ? 'orchestrator' : config.profile
-  )
-  if (!config.principal) return profileRole
-  if (profileRole === 'orchestrator') return config.principal.role
-  return profileRole
+  return config.principal?.role ?? 'orchestrator'
 }
 
 /** Verified principal identity wins over the transitional env channel. */

@@ -6,7 +6,7 @@ import {
 import { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
-import { instructionsForProfile } from './agent-instructions.js'
+import { MCP_INSTRUCTIONS } from './agent-instructions.js'
 import {
   registerAgentSessionTools,
   getRequestSession,
@@ -20,7 +20,6 @@ import { mcpClientVersion, mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
-import { forToolProfile, type ProjectsMcpProfile } from './tool-profile.js'
 import { withConformingOutput } from './tool-output.js'
 import { withToolAuthorization } from './tool-authorization.js'
 import { withForgivingInput } from './tool-input.js'
@@ -118,11 +117,9 @@ export function buildProjectsMcpServerWithRegistry(
 ): { server: McpServer; registry: OperationRegistry } {
   const client = customClient ?? buildProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
-  const initialProfile =
-    (config.profile ?? 'agent') === 'agent' &&
-    config.principal?.role === 'orchestrator'
-      ? 'orchestrator'
-      : (config.profile ?? 'agent')
+  featureOptions?.onChange((next) => {
+    features = next
+  })
 
   const server = new McpServer(
     {
@@ -130,10 +127,7 @@ export function buildProjectsMcpServerWithRegistry(
       version: mcpClientVersion(),
     },
     {
-      instructions: filterFeatureInstructions(
-        instructionsForProfile(initialProfile),
-        features
-      ),
+      instructions: filterFeatureInstructions(MCP_INSTRUCTIONS, features),
     }
   )
 
@@ -143,29 +137,13 @@ export function buildProjectsMcpServerWithRegistry(
     )
   }
 
-  let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
   const registry = createOperationRegistry({ features: () => features })
   const tools = withNoticeAppender(
     withLiveGuidance(
       withCardDelivery(
         withToolAuthorization(
           withForgivingInput(
-            withConformingOutput(
-              createOperationRegistrar({
-                registry,
-                tee: forToolProfile(server, initialProfile, {
-                  onChange: (update) => {
-                    updateProfile = update
-                  },
-                  features: featureOptions?.initial,
-                  onFeatures: (update) =>
-                    featureOptions?.onChange((next) => {
-                      features = next
-                      update(next)
-                    }),
-                }),
-              })
-            )
+            withConformingOutput(createOperationRegistrar({ registry }))
           ),
           client,
           config
@@ -182,25 +160,13 @@ export function buildProjectsMcpServerWithRegistry(
     noticeOptions
   )
   registerProjectTools(tools, client, config, () => features)
-  registerAgentSessionTools(
-    tools,
-    client,
-    config,
-    () => server.server.getClientVersion(),
-    (role) => {
-      const base = config.profile ?? 'agent'
-      if (base !== 'agent') return base
-      const profile = role === 'orchestrator' ? 'orchestrator' : base
-      updateProfile(profile)
-      return profile
-    },
-    () => features
+  registerAgentSessionTools(tools, client, config, () =>
+    server.server.getClientVersion()
   )
   registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
-  // The gateway tools sit on the raw server: the operations they dispatch to
-  // are already wrapped. They are registered next to the legacy tools until
-  // Phase 3a.
+  // The gateway tools are the only tools on the server. They sit on the raw
+  // server: the operations they dispatch to are already wrapped.
   registerGatewayTools(server, registry, config, () => features)
 
   return { server, registry }
@@ -225,7 +191,6 @@ export async function createFeatureAwareMcpServer(
     if (JSON.stringify(next) !== JSON.stringify(current)) {
       current = next
       updateFeatures(next)
-      server.sendToolListChanged()
     }
   }, 60_000)
   timer.unref()

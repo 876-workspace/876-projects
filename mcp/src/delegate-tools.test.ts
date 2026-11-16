@@ -1,5 +1,3 @@
-import { Client } from '@modelcontextprotocol/client'
-import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +11,8 @@ import {
   mapDaemonPreflightCode,
   resolveCallerExecutionId,
 } from './delegate-tools.js'
-import { buildProjectsMcpServer } from './server.js'
+import { buildProjectsMcpServerWithRegistry } from './server.js'
+import { callOperation } from './test-support/operations.js'
 
 describe('MCP delegate tools', () => {
   let mockDaemon: DaemonClient
@@ -73,10 +72,13 @@ describe('MCP delegate tools', () => {
       throw new Error(`Unexpected daemon method: ${method}`)
     })
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -93,19 +95,10 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => mockDaemon }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegate',
-        arguments: {
-          task: 'Build the delegate tools for MCP.',
-          role: 'implementer',
-        },
+      const result = await callOperation(registry, 'delegate.start', {
+        task: 'Build the delegate tools for MCP.',
+        role: 'implementer',
       })
 
       expect(result.isError).toBeFalsy()
@@ -128,8 +121,6 @@ describe('MCP delegate tools', () => {
         })
       )
     } finally {
-      await client.close()
-      await server.close()
     }
   })
 
@@ -163,10 +154,13 @@ describe('MCP delegate tools', () => {
     // Daemon is down (ping rejects)
     daemonCallMock.mockRejectedValue(new Error('connect ECONNREFUSED'))
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -183,19 +177,10 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => null }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegate',
-        arguments: {
-          task: 'Fallback test task',
-          target: { harness: 'codex', model: 'gpt-5' },
-        },
+      const result = await callOperation(registry, 'delegate.start', {
+        task: 'Fallback test task',
+        target: { harness: 'codex', model: 'gpt-5' },
       })
 
       expect(result.isError).toBeFalsy()
@@ -218,8 +203,6 @@ describe('MCP delegate tools', () => {
         'PROJECTS_BRIEF_ID=brief_unreachable'
       )
     } finally {
-      await client.close()
-      await server.close()
     }
   })
 
@@ -264,10 +247,13 @@ describe('MCP delegate tools', () => {
       throw new Error(`Unexpected daemon method: ${method}`)
     })
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -284,16 +270,9 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => mockDaemon }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegate',
-        arguments: { task: 'Test preflight failure mapping' },
+      const result = await callOperation(registry, 'delegate.start', {
+        task: 'Test preflight failure mapping',
       })
 
       expect(result.isError).toBe(true)
@@ -301,12 +280,10 @@ describe('MCP delegate tools', () => {
       expect(errorJson).toContain('projects/workspace-not-installed')
       expect(errorJson).toContain('has a package.json but no node_modules')
     } finally {
-      await client.close()
-      await server.close()
     }
   })
 
-  it('delegation_status formats status lines according to runtime-text §4', async () => {
+  it('delegation.get formats status lines according to runtime-text §4', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -402,10 +379,13 @@ describe('MCP delegate tools', () => {
       error: null,
     } as never)
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -422,17 +402,8 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => mockDaemon }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegation_status',
-        arguments: {},
-      })
+      const result = await callOperation(registry, 'delegation.get', {})
 
       expect(result.isError).toBeFalsy()
       const content = result.content[0] as { type: 'text'; text: string }
@@ -464,12 +435,10 @@ describe('MCP delegate tools', () => {
       )
       expect(content.text.match(/goal: created/g)).toHaveLength(1)
     } finally {
-      await client.close()
-      await server.close()
     }
   })
 
-  it('delegation_wait timeout sets waitTimedOut and never cancels the child', async () => {
+  it('delegate.wait timeout sets waitTimedOut and never cancels the child', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -508,10 +477,13 @@ describe('MCP delegate tools', () => {
       throw new Error(`Unexpected daemon method: ${method}`)
     })
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -528,19 +500,10 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => mockDaemon }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegation_wait',
-        arguments: {
-          taskId: 'agex_child_wait',
-          timeoutMs: 50,
-        },
+      const result = await callOperation(registry, 'delegate.wait', {
+        taskId: 'agex_child_wait',
+        timeoutMs: 50,
       })
 
       expect(result.isError).toBeFalsy()
@@ -551,12 +514,10 @@ describe('MCP delegate tools', () => {
         expect.anything()
       )
     } finally {
-      await client.close()
-      await server.close()
     }
   })
 
-  it('delegation_cancel refuses non-owned processes with projects/not-process-owner', async () => {
+  it('delegate.cancel refuses non-owned processes with projects/not-process-owner', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -573,10 +534,13 @@ describe('MCP delegate tools', () => {
       error: null,
     } as never)
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -593,19 +557,10 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => mockDaemon }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegation_cancel',
-        arguments: {
-          taskId: 'agex_observed_worker',
-          reason: 'User stopped it',
-        },
+      const result = await callOperation(registry, 'delegate.cancel', {
+        taskId: 'agex_observed_worker',
+        reason: 'User stopped it',
       })
 
       expect(result.isError).toBe(true)
@@ -619,12 +574,10 @@ describe('MCP delegate tools', () => {
         expect.anything()
       )
     } finally {
-      await client.close()
-      await server.close()
     }
   })
 
-  it('delegation_cancel calls daemon cancel when authority is projects', async () => {
+  it('delegate.cancel calls daemon cancel when authority is projects', async () => {
     const { client: operator } = createClient()
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
@@ -647,10 +600,13 @@ describe('MCP delegate tools', () => {
       throw new Error(`Unexpected daemon method: ${method}`)
     })
 
-    const server = buildProjectsMcpServer(
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
       {
         ...config,
-        profile: 'agent',
         principal: {
           role: 'orchestrator',
           grant: {
@@ -667,19 +623,10 @@ describe('MCP delegate tools', () => {
       { getDaemonClient: async () => mockDaemon }
     )
 
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-
     try {
-      const result = await client.callTool({
-        name: 'delegation_cancel',
-        arguments: {
-          taskId: 'agex_managed_worker',
-          reason: 'Stop work',
-        },
+      const result = await callOperation(registry, 'delegate.cancel', {
+        taskId: 'agex_managed_worker',
+        reason: 'Stop work',
       })
 
       expect(result.isError).toBeFalsy()
@@ -690,13 +637,10 @@ describe('MCP delegate tools', () => {
         reason: 'Stop work',
       })
     } finally {
-      await client.close()
-      await server.close()
     }
   })
   const orchestrator = (executionId = 'agex_parent_123') => ({
     ...config,
-    profile: 'agent' as const,
     principal: {
       role: 'orchestrator' as const,
       grant: { executionId, runId: 'run_1', issueIds: [] },
@@ -719,24 +663,22 @@ describe('MCP delegate tools', () => {
     operator: ReturnType<typeof createClient>['client'],
     daemon: DaemonClient | null
   ) {
-    const server = buildProjectsMcpServer(orchestrator(), operator, undefined, {
-      getDaemonClient: async () => daemon,
-    })
-    const [clientTransport, serverTransport] =
-      InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const client = new Client({ name: 'test', version: '1' })
-    await client.connect(clientTransport)
-    return {
-      client,
-      close: async () => {
-        await client.close()
-        await server.close()
-      },
-    }
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      orchestrator(),
+      operator,
+      undefined,
+      {
+        getDaemonClient: async () => daemon,
+      }
+    )
+    return { registry, close: async () => undefined }
   }
 
-  it('delegation_wait any ignores children already terminal and returns the next one that finishes', async () => {
+  it('delegate.wait any ignores children already terminal and returns the next one that finishes', async () => {
     const { client: operator } = createClient()
     let finished = false
     vi.spyOn(operator.delivery.delegations, 'list').mockImplementation((async (
@@ -767,13 +709,13 @@ describe('MCP delegate tools', () => {
       throw new Error(`Unexpected daemon method: ${method}`)
     })
 
-    const { client, close } = await connectTools(operator, mockDaemon)
+    const { registry, close } = await connectTools(operator, mockDaemon)
     try {
       for (const args of [{ any: true }, {}]) {
         finished = false
-        const result = await client.callTool({
-          name: 'delegation_wait',
-          arguments: { ...args, timeoutMs: 2000 },
+        const result = await callOperation(registry, 'delegate.wait', {
+          ...args,
+          timeoutMs: 2000,
         })
         expect(result.isError).toBeFalsy()
         const structured = result.structuredContent as DelegationStatus
@@ -790,7 +732,7 @@ describe('MCP delegate tools', () => {
     }
   })
 
-  it('delegation_wait any returns at once when no child is running instead of reporting an old one', async () => {
+  it('delegate.wait any returns at once when no child is running instead of reporting an old one', async () => {
     const { client: operator } = createClient()
     vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
       data: {
@@ -802,11 +744,11 @@ describe('MCP delegate tools', () => {
       error: null,
     } as never)
 
-    const { client, close } = await connectTools(operator, mockDaemon)
+    const { registry, close } = await connectTools(operator, mockDaemon)
     try {
-      const result = await client.callTool({
-        name: 'delegation_wait',
-        arguments: { any: true, timeoutMs: 2000 },
+      const result = await callOperation(registry, 'delegate.wait', {
+        any: true,
+        timeoutMs: 2000,
       })
       expect(result.isError).toBeFalsy()
       const content = result.content[0] as { type: 'text'; text: string }
@@ -817,18 +759,18 @@ describe('MCP delegate tools', () => {
     }
   })
 
-  it('delegation_wait returns a tool error for an unknown task id instead of an invented status', async () => {
+  it('delegate.wait returns a tool error for an unknown task id instead of an invented status', async () => {
     const { client: operator } = createClient()
     vi.spyOn(operator.delivery.delegations, 'list').mockResolvedValue({
       data: { object: 'list', data: [], has_more: false, total_count: 0 },
       error: null,
     } as never)
 
-    const { client, close } = await connectTools(operator, mockDaemon)
+    const { registry, close } = await connectTools(operator, mockDaemon)
     try {
-      const result = await client.callTool({
-        name: 'delegation_wait',
-        arguments: { taskId: 'agex_missing', timeoutMs: 50 },
+      const result = await callOperation(registry, 'delegate.wait', {
+        taskId: 'agex_missing',
+        timeoutMs: 50,
       })
       expect(result.isError).toBe(true)
       expect(JSON.stringify(result.content)).toContain(
@@ -858,11 +800,10 @@ describe('MCP delegate tools', () => {
         error: null,
       } as never)
 
-      const { client, close } = await connectTools(operator, null)
+      const { registry, close } = await connectTools(operator, null)
       try {
-        const result = await client.callTool({
-          name: 'delegate',
-          arguments: { task: 'No profile anywhere' },
+        const result = await callOperation(registry, 'delegate.start', {
+          task: 'No profile anywhere',
         })
         expect(result.isError).toBe(true)
         expect(JSON.stringify(result.content)).toContain(
@@ -881,7 +822,6 @@ describe('MCP delegate tools', () => {
   describe('execution rules', () => {
     const orchestratorConfig = () => ({
       ...config,
-      profile: 'agent' as const,
       principal: {
         role: 'orchestrator' as const,
         grant: {
@@ -898,22 +838,19 @@ describe('MCP delegate tools', () => {
       operator: ReturnType<typeof createClient>['client'],
       args: Record<string, unknown>
     ) => {
-      const server = buildProjectsMcpServer(
+      vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+        data: { status: 'running' },
+        error: null,
+      } as never)
+      const { registry } = buildProjectsMcpServerWithRegistry(
         orchestratorConfig(),
         operator,
         undefined,
         { getDaemonClient: async () => mockDaemon }
       )
-      const [clientTransport, serverTransport] =
-        InMemoryTransport.createLinkedPair()
-      await server.connect(serverTransport)
-      const client = new Client({ name: 'test', version: '1' })
-      await client.connect(clientTransport)
       try {
-        return await client.callTool({ name: 'delegate', arguments: args })
+        return await callOperation(registry, 'delegate.start', args)
       } finally {
-        await client.close()
-        await server.close()
       }
     }
 
@@ -937,7 +874,13 @@ describe('MCP delegate tools', () => {
       daemonCallMock.mockImplementation(async (method: string) =>
         method === 'ping'
           ? { version: '0.1.0', pid: 1 }
-          : { ok: true, executionId: 'agex_child_1', profile: 'p', state: 'running', warnings: [] }
+          : {
+              ok: true,
+              executionId: 'agex_child_1',
+              profile: 'p',
+              state: 'running',
+              warnings: [],
+            }
       )
       await callDelegate(operator, {
         task: 'Rework invoice rounding.',

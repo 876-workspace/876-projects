@@ -9,9 +9,9 @@ describe('summaries', () => {
         {
           id: 'issue.get',
           description:
-            'Retrieve one Issue by key. Use issue_update to change it.',
+            'Retrieve one Issue by key. Use issue.update to change it.',
         },
-        ['issue_get', 'issue_update']
+        ['issue.get', 'issue.update']
       )
     ).toBe('Retrieve one Issue by key')
     expect(

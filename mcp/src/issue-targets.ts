@@ -11,7 +11,7 @@ export function normalizeIssueTarget(input: unknown, target: 'issue' | 'ref') {
 
 export function issueTargetDefinition(name: string, definition: unknown) {
   if (
-    !/^(issue_|run_tasks_|runs_|acceptance_criteria_)/.test(name) ||
+    !/^(issue[._]|run_task\.|run\.|acceptance_criteria\.)/.test(name) ||
     !definition ||
     typeof definition !== 'object' ||
     !('inputSchema' in definition) ||

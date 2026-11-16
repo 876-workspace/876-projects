@@ -22,33 +22,27 @@ import {
 } from './schemas.js'
 
 describe('rollout input schemas', () => {
-  it('goals_list accepts empty filters and rejects unknown status', () => {
+  it('goal.list accepts empty filters and rejects unknown status', () => {
     expect(goalsListSchema.safeParse({}).success).toBe(true)
     expect(
-      goalsListSchema.safeParse({ projectId: 'prj_1', status: 'open' })
-        .success
+      goalsListSchema.safeParse({ projectId: 'prj_1', status: 'open' }).success
     ).toBe(true)
-    expect(goalsListSchema.safeParse({ status: 'bogus' }).success).toBe(
-      false
-    )
+    expect(goalsListSchema.safeParse({ status: 'bogus' }).success).toBe(false)
     expect(
-      goalsListSchema.safeParse({ projectId: 'prj_1', extra: true })
-        .success
+      goalsListSchema.safeParse({ projectId: 'prj_1', extra: true }).success
     ).toBe(false)
   })
 
-  it('goal_get requires a goal identifier', () => {
-    expect(goalGetSchema.safeParse({ goal: 'ms_1' }).success).toBe(
-      true
-    )
+  it('goal.get requires a goal identifier', () => {
+    expect(goalGetSchema.safeParse({ goal: 'ms_1' }).success).toBe(true)
     expect(goalGetSchema.safeParse({}).success).toBe(false)
     expect(goalGetSchema.safeParse({ goal: '' }).success).toBe(false)
-    expect(
-      goalGetSchema.safeParse({ goal: 'ms_1', extra: true }).success
-    ).toBe(false)
+    expect(goalGetSchema.safeParse({ goal: 'ms_1', extra: true }).success).toBe(
+      false
+    )
   })
 
-  it('cycles_list accepts optional filters and rejects unknown status', () => {
+  it('cycle.list accepts optional filters and rejects unknown status', () => {
     expect(cyclesListSchema.safeParse({}).success).toBe(true)
     expect(
       cyclesListSchema.safeParse({ projectId: 'prj_1', status: 'active' })
@@ -61,7 +55,7 @@ describe('rollout input schemas', () => {
     expect(cyclesListSchema.safeParse({ extra: true }).success).toBe(false)
   })
 
-  it('cycle_get requires a cycle identifier', () => {
+  it('cycle.get requires a cycle identifier', () => {
     expect(cycleGetSchema.safeParse({ cycle: 'cyc_1' }).success).toBe(true)
     expect(cycleGetSchema.safeParse({}).success).toBe(false)
     expect(
@@ -69,7 +63,7 @@ describe('rollout input schemas', () => {
     ).toBe(false)
   })
 
-  it('task_lists_list requires a project', () => {
+  it('task_list.list requires a project', () => {
     expect(taskListsListSchema.safeParse({ projectId: 'prj_1' }).success).toBe(
       true
     )
@@ -79,7 +73,7 @@ describe('rollout input schemas', () => {
     ).toBe(false)
   })
 
-  it('time_entries_list accepts filters and converts ISO windows', () => {
+  it('time_entry.list accepts filters and converts ISO windows', () => {
     const parsed = timeEntriesListSchema.safeParse({
       projectId: 'prj_1',
       from: '2026-09-01T00:00:00.000Z',
@@ -158,7 +152,7 @@ describe('rollout input schemas', () => {
     ).toBe(true)
   })
 
-  it('templates_list and template_get validate identifiers', () => {
+  it('template.list and template.get validate identifiers', () => {
     expect(templatesListSchema.safeParse({}).success).toBe(true)
     expect(templatesListSchema.safeParse({ extra: true }).success).toBe(false)
     expect(templateGetSchema.safeParse({ template: 'tpl_1' }).success).toBe(
@@ -184,7 +178,7 @@ describe('rollout input schemas', () => {
     )
   })
 
-  it('activity_list requires a project and bounds limit', () => {
+  it('activity.list requires a project and bounds limit', () => {
     expect(activityListSchema.safeParse({ projectId: 'prj_1' }).success).toBe(
       true
     )
@@ -197,7 +191,7 @@ describe('rollout input schemas', () => {
     ).toBe(false)
   })
 
-  it('time_entry_create requires project and window', () => {
+  it('time_entry.create requires project and window', () => {
     expect(
       timeEntryCreateSchema.safeParse({
         projectId: 'prj_1',

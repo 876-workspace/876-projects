@@ -21,10 +21,10 @@ export const DEGRADED_NOTICE =
   'Guidance could not be verified; using bundled defaults.'
 export const updatedNotice = (slugs: string[]) =>
   slugs.length
-    ? `Guidance updated: ${slugs.join(', ')}. Call guidance_get(<slug>) to read.`
-    : 'Guidance updated. Call guidance_resolve to see what changed.'
+    ? `Guidance updated: ${slugs.join(', ')}. Call projects_read resource guidance(<slug>) to read.`
+    : 'Guidance updated. Call projects_context to see what changed.'
 export const SETTINGS_UPDATED_NOTICE =
-  'Settings updated: call guidance_resolve to read them.'
+  'Settings updated: call projects_context to read them.'
 
 type ToolResult = {
   isError?: boolean

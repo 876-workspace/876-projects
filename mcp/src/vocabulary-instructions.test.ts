@@ -4,7 +4,6 @@ import {
   AGENT_INSTRUCTIONS,
   ORCHESTRATOR_INSTRUCTIONS,
   WORKER_INSTRUCTIONS,
-  instructionsForProfile,
 } from './agent-instructions.js'
 import { systemGuidanceSeed } from '@876/projects/guidance'
 import {
@@ -81,9 +80,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(AGENT_INSTRUCTIONS).toContain(
       'the guidance projects/process and projects/progressive-docs'
     )
-    expect(instructionsForProfile()).toContain(
-      'Read: before you plan or change code'
-    )
+    expect(AGENT_INSTRUCTIONS).toContain('Read: before you plan or change code')
     expect(AGENT_INSTRUCTIONS).not.toContain('eight76 agent run')
     expect(AGENT_INSTRUCTIONS).not.toContain('successor Brief')
     expect(AGENT_INSTRUCTIONS).toContain(
