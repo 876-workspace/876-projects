@@ -112,3 +112,97 @@ The direct JSON assertion reads `<DOCS_E2E_API_DOCS_URL>/pages/by-key?key=…` (
 - The decision on defect 2.
 - The fix for defect 1.
 - Checking the live PROJ revision counts at deploy.
+
+## Browser results
+
+2026-11-16 · worker (Claude Opus), browser half of Phase 10. Nothing committed. The edits are limited to `tests/ui/docs/*` and `reports/screenshots/`.
+
+### Setup (all on this host, all removed afterwards)
+
+- **Database:** I created the scratch database `docs_e2e_test` on the test container `127.0.0.1:55438` and ran `prisma migrate deploy` against it, with both `PROJECTS_DATABASE_URL` and `PROJECTS_DIRECT_DATABASE_URL` set to it. All migrations applied. It has been dropped since.
+- **API:** `pnpm dev:api` in local mode (`IDENTITY_PROVIDER=local` and every provider local) on `:45491`. The organization is `org_docs_e2e`.
+- **Logins:**
+  - **Maintainer:** made with `pnpm local:seed-admin`. Role admin, every manifest permission including `docs.maintain`.
+  - **Reader:** a second local user, `member`, with the same permissions minus `docs.maintain`. Inserted directly.
+  - **Saved logins:** both signed in through the real `/login` form in Chromium, and the storage states were saved outside the repository.
+- **Fixture Project:** "Docs fixtures" (`DOCSFX`), created through the API. Its work description is set to `DOCS_E2E_PROJECT_DESCRIPTION`.
+- **Fixture pages:** F1, F2 and F3 were inserted exactly as stored in `tests/ui/docs/fixtures.ts`, as published pages: `projects_docs_pages` rows with a `published_revision_id` and an `authored` `fields` section.
+  - **F4's other four menu items** have only titles and badges in `fixtures/screenshot-fixtures.md`, so I gave them minimal endpoint fields: guidance version `GET /v1/organizations/{organizationId}/guidance/version`, extension mounts `POST /internal/extensions/jobs`, the MCP handler `MCP tools/call`, and the router `GET|POST|PATCH|DELETE …/delivery/machines…`. These paths are invented, so the menu labels they produce ("Delivery machines" ×3, "List all delivery machines") show how the label rules behave on invented data. They are not findings.
+- **Web:** `next dev --webpack --port 3008` with `NODE_OPTIONS=--max-old-space-size=2048`.
+- **Browser:** `pnpm exec playwright install --only-shell chromium` (Playwright 1.62.1), one worker, `--trace off`.
+- **Host limits:** Next restarted itself at its heap limit 11 times. It crashed twice with a V8 out-of-memory error, and the kernel OOM killer twice killed the headless Chromium. Every failure that came from this is marked "environment" below and was rerun.
+
+### Spec fixes (test files only)
+
+The specs had never run in a browser. In a real page, five selectors were wrong:
+
+1. **`open()` helper:** `page.goto` now retries when the dev server restarts (`ERR_EMPTY_RESPONSE`, `ERR_CONNECTION_REFUSED`).
+2. **Code panel:** it renders twice, inline below `xl` and in the right column at `xl` (`docs-data.tsx`), so `docs-code-request` and `docs-code-response` now match only the visible copy.
+3. **No Project frame:** the check matched `/Project/`, which hits the app sidebar ("Projects navigation"). It now asserts there is no `Breadcrumb` nav and no `Detail sections` tab strip.
+4. **Opening Docs:** the test clicked the first "Docs" link, which is the sidebar's global Docs. It now clicks the Docs tab in the Project tab strip and checks that the work description is absent.
+5. **Collapsed sections and F2 anchors:**
+   - `docs-how-its-built` does not exist. The test now checks the `<details>` whose summary is "How it's built" or "About this page".
+   - F2 anchor links are counted inside the pages menu only.
+6. **Soft assertions:** the access, F1, F2 and anchor tests now use `expect.soft`, so every assertion reports instead of stopping at the first.
+7. **`fixtures.ts`:** adds `DOCS_E2E_PROJECT_DESCRIPTION`.
+
+### Checks
+
+| Command | Result | Status |
+| ------- | ------ | ------ |
+| `pnpm exec playwright install --only-shell chromium` | headless shell installed (267 MB) | observed; cache deleted afterwards |
+| `pnpm exec prisma migrate deploy` (scratch `docs_e2e_test`) | all migrations applied | observed |
+| `pnpm exec playwright test -c tests/ui/docs/playwright.config.ts --trace off --timeout=240000` (run 1, original specs) | 41 passed, 11 failed | observed; it exposed the selector errors above |
+| same, run 4 (fixed specs, full) | 45 passed, 7 failed | observed. This is the run the results below come from |
+| same, `-g "Open Docs from\|Open API reference"` (runs 5 and 6, after the dev server restarted) | Open API reference passed. Open Docs failed twice: the server was down or restarting (`ERR_CONNECTION_REFUSED`, `chrome-error://`) | observed |
+| `pnpm exec playwright test … --list` | 52 tests | observed |
+| `pnpm exec prettier --write tests/ui/docs/*.ts`, `pnpm exec eslint tests/ui/docs` | clean | observed |
+
+### Acceptance rows in the browser
+
+Widths 1440, 1280, 1024, 768 and 390, light and dark. All 40 screenshot tests passed in run 4: each page loaded with no page-level sideways scroll. The files are `reports/screenshots/after-<page>-<width>-<theme>.png`.
+
+| Case | Browser result | Evidence |
+| ---- | -------------- | -------- |
+| Open Docs from the Project tabs | **Partly observed** | Run 4: the Docs tab in the Project tab strip leads to `/projects/<id>/docs`, and the tab strip and h1 are visible. The work-description check never completed: the selector was wrong in run 4, and the dev server was down in runs 5 and 6. Not observed |
+| Open API reference | **Pass** | Run 5: one `header`, "Docs location" nav, `Doc set:` switcher, no `Breadcrumb` nav and no Project tab strip. The fleet page shows the code panel |
+| F4 menu | **Pass** | Run 4: no API/AUTH/INTERNAL/MCP/ORGANIZATIONS group titles, no method badges, "Retrieve the guidance version" present, `GET /api/delivery/fleet` absent from API reference (`after-api-reference-*.png`) |
+| Fleet fixture F1 | **Fail** | It is placed correctly: For maintainers › Web app routes › "Retrieve the delivery fleet". The code panel shows `/api/delivery/fleet` with no `localhost`. **But the reader article shows `z.strictObject(…)` and `module:delivery`** (the Request prose and the permissions list). See `after-fleet-1440-light.png`. **needs `src/features/docs/docs-tiers.ts` (reader tier of endpoint pages): keep code-level schema text and raw permission keys (`module:`, `permission:`, `feature:`) out of the reader article, or move them into How it's built, as plan §8 F1 expects ("no Zod or paths in the reader tier")** |
+| OIDC fixture F2 | **Fail** | The menu has three items with the right anchors (Sign-in › "List all auth methods", and Other operations › "Auth oidc begin" and "Auth oidc complete"). **But the page renders "No documentation yet"**, so none of the three `id`s exist and the links lead to an empty page. See `after-sign-in-*.png`. The cause: `isDocsPageHidden` counts only blocks, extras and examples, never the endpoint lede where `operations` render, and returns `true` for any unit page without them. **needs `src/features/docs/docs-page-view.ts`: `isDocsPageHidden` must treat a lede with operations (and the page summary) as content, and the reference article must render one anchored heading per operation (`op-…`).** The OIDC labels still need a `sidebarLabel` (Phase 3 note) |
+| Long label at 280 px | **Pass** | Every label is at most two lines, there is no sideways scroll, and every clamped label carries its full text |
+| MCP tools | **Pass** | `tools/call` is not in the API reference menu, and the MCP tools set has no `snake_case` labels. The set is empty here: no generator pages were loaded |
+| Reader without `docs.maintain` | **Fail on one point, as expected (defect 2)** | Reader HTML has none of the trust, status or open-question text. The page's own JSON responses carry none of the forbidden keys. There is no status dot. How it's built and About this page exist and are closed. **The API's page JSON for the reader still carries `enforcedAt`** (`GET …/docs/pages/by-key` with the reader's bearer token). That is the D05 versus plan §8 contradiction already recorded; needs the same decision |
+| Maintainer | **Fail** | The Maintain link shows, and the article's h2 list is identical to the reader's. **There is no status dot.** In `src/app/(app)/projects/[projectId]/docs/[...key]/page.tsx`, `canMaintain` is computed and passed to the header and relations, but not to `<DocsDetail>`, whose prop defaults to `false`. **needs `src/app/(app)/projects/[projectId]/docs/[...key]/page.tsx`: pass `canMaintain={canMaintain}` to `<DocsDetail>`** |
+| Code example without a documented response | **Pass** | F1's visible code panel shows "No example response yet" and no `localhost` |
+| Old URL, anchor, Copy as Markdown | **Fail (the F2 defect)** | The old URL with `#op-post-v1-auth-oidc-begin` returns 200, and the Markdown route for F3 returns 200 with the title. The anchor element is missing because the F2 page is hidden. It is fixed by the F2 change |
+| 390 px | **Pass** | No page-level sideways scroll, the pages menu is out of the viewport (drawer), and the code panel sits inside the article, below its top |
+| Deprecated page, local example, stubs and empty fields, `docs_write` refusals, `permissions.ts` depth | not run in the browser | No browser spec; covered by the unit tests in the matrix above |
+| Phone "On this page" (defect 1) | not run in the browser | The 390 spec does not open the phone sections list. Defect 1 stands from the unit test |
+
+### Screenshots and before-and-after pairs
+
+- **After:** 40 screenshots, 4 pages × 5 widths × 2 themes, in `reports/screenshots/` (3.3 MB).
+  - Pages: `api-reference`, `fleet`, `sign-in` and `business-rule`. All were taken as the reader.
+  - The F3 reader view is correct: Rule, When it applies, Cases and outcomes and What can go wrong are shown, with How it's built closed and no trust text.
+- **Before-and-after pairs:** could not be made here. The four original screenshots are not in the repository; they exist only as descriptions in `fixtures/screenshot-fixtures.md`.
+
+### Defects added by the browser run
+
+Defects 1 and 2 from the unit half still stand. The browser run adds:
+
+3. **Maintainer status dot never renders** on the reader page. **needs `src/app/(app)/projects/[projectId]/docs/[...key]/page.tsx`:** pass `canMaintain` to `DocsDetail`.
+4. **An endpoint page whose content is its operations is hidden**, while the menu links to its anchors (F2). **needs `src/features/docs/docs-page-view.ts`:** count the lede (operations, summary) in `isDocsPageHidden` and render anchored operation headings.
+5. **F1's reader article shows Zod and raw permission keys.** **needs `src/features/docs/docs-tiers.ts`:** move code-level text and `module:`/`permission:`/`feature:` keys out of the reader tier.
+
+### Left
+
+- The Project-description assertion for "Open Docs" (not observed, because of host memory).
+- The before-and-after pairs (no original images).
+- Browser specs for the phone sections list, deprecated pages and local examples.
+- Rerun after defects 2–5 are fixed. The setup above takes about 10 minutes. Running the API and Next on this host is what costs most of the memory.
+
+### Cleanup
+
+- **Processes:** the dev API, Next and every headless Chromium I started are stopped, and nothing listens on `:3008` or `:45491`.
+- **Files deleted:** `.next`, `~/.cache/ms-playwright`, and the scratch database `docs_e2e_test`.
+- **Kept outside the repository:** temporary scripts and logs under `/tmp/docs-e2e`, which I am deleting now.

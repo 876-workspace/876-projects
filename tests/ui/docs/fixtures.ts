@@ -28,6 +28,13 @@ export const DOCS_E2E = {
   readerToken: process.env.DOCS_E2E_READER_TOKEN ?? '',
 }
 
+/**
+ * The fixture Project's work description. The Docs landing page must not show
+ * it (D03). Set it on the scratch Project when loading the fixtures.
+ */
+export const DOCS_E2E_PROJECT_DESCRIPTION =
+  'Fixture work description: ship the fleet dashboard this cycle.'
+
 export const DOCS_E2E_READY =
   !!DOCS_E2E.baseUrl &&
   !!DOCS_E2E.projectId &&
