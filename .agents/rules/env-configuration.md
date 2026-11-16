@@ -37,7 +37,7 @@ plausible-looking wrong answer somewhere else.** That is what makes it costly.
    "unset because someone forgot".
 3. **Verify environment coverage before deployment.** This standalone repo has
    no `check:env` command. Compare each app's `.env.example` keys with the local
-   and intended Netlify environments without printing values; verify required
+   and intended Vercel environments without printing values; verify required
    scope grants separately.
 4. **A fallback base URL is a landmine, not a convenience.** Prefer failing
    loudly over defaulting to `localhost` — a default that works in dev and
@@ -58,7 +58,7 @@ plausible-looking wrong answer somewhere else.** That is what makes it costly.
 1. Add it to the owning app's `.env.example`, with `# optional — <why>` when it
    has a default.
 2. Set it locally.
-3. Set it in the owning Netlify site's environment.
+3. Set it in the owning Vercel project's environment.
 4. Verify declared/configured keys and scope grants for the target environment.
 
 ## Do not

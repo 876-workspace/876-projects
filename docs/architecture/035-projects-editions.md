@@ -13,7 +13,7 @@ Projects started inside the 876 ecosystem and is now a standalone repository tha
 - Time Tracking, Project Finance and Client Portal live here (`src/app/(app)/time`, `src/app/(app)/projects/[projectId]/finance`, `src/app/(app)/reports/budget-variance`, `src/app/portal`, `src/app/api/portal`, `apps/api/src/modules/{time,finance,portal}`, `time.prisma`, `finance.prisma`, `ClientGrant`), although they are to be proprietary.
 - Only two UI extension locations exist, and the hosted substitutions (`PROJECTS_EXTENSIONS_ENTRY`, `PROJECTS_PROVIDERS_ENTRY`) work in production builds but not under `dev:web` (Turbopack) or `dev:api` (tsx).
 - Agent guidance is stored and versioned in the API, but the MCP's operating instructions are compiled into the MCP, so changing them needs a release.
-- The hosted product deploys straight from this repository to Netlify.
+- The hosted product deploys straight from this repository to Vercel.
 - The licence is AGPL-3.0.
 
 ## Decision
@@ -64,7 +64,7 @@ App tabs = defaults by app kind + sections contributed by product packages keyed
 Community web 3008 / API 4030 / DB `projects_community`; Cloud web 3018 / API 4040 / DB `projects_cloud`; distinct cookies; MCP entries `projects-community` and `projects-cloud`.
 
 ### Safety
-Workers never commit, push, deploy, read production data or change DNS. Historical migrations are never edited or deleted. Netlify: one production deploy per app after local verification, only with the user's go.
+Workers never commit, push, deploy, read production data or change DNS. Historical migrations are never edited or deleted. Vercel: one production deploy per app after local verification, only with the user's go.
 
 
 ## Decisions
@@ -176,9 +176,9 @@ Status: accepted (constraint).
 - Historical migrations are not deleted or edited. Tables for Cloud modules remain in existing databases; new Cloud tables are extension-owned.
 - Persisted Core modules, plan grants and subscriptions are only reported on (read-only reconciliation) until a repair is approved.
 - Workers never commit, push, deploy, run production migrations or read production data. The orchestrator owns git and deployment, and production actions need the user's explicit go.
-- Netlify: one production deploy per app, no drafts, after local verification.
+- Vercel: one production deploy per app after local verification.
 
-**Why:** User rules: workers never commit; Netlify credits are limited; production data must be preserved.
+**Why:** User rules: workers never commit; production data must be preserved.
 
 ### Licensing is an open owner decision
 

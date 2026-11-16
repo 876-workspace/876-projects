@@ -1,7 +1,0 @@
-# Projects web app. The API deploys separately from deploy/netlify/api.
-[build]
-  command = "pnpm build:next"
-  publish = ".next"
-
-[[plugins]]
-  package = "@netlify/plugin-nextjs"

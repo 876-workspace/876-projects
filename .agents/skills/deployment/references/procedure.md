@@ -5,9 +5,8 @@ interpreting deployment checks. This procedure does not authorize deployment.
 
 ## Current ownership and readiness
 
-Netlify is the current deployment target while Vercel is paused; see
-[docs/deployment/netlify.md](../../../../docs/deployment/netlify.md). Cloudflare
-is for DNS and development Tunnels.
+Vercel is the deployment target for every Projects app. Cloudflare is for DNS
+and development Tunnels.
 Retired Workers/OpenNext checks are not deployment signals.
 [FREEZE.md](../../../../docs/history/FREEZE.md) records that existing hosted revisions may
 remain online, automation was disabled at extraction, and live infrastructure
@@ -27,7 +26,7 @@ deploy another service as a side effect of a Projects change.
    Directory, domains, credentials, database provider, backups, and migration status.
    Do not reuse a monorepo project ID or assume a root `.vercel` link is correct.
 3. Compare every variable read by the app with its `.env.example`, local
-   environment, and intended Netlify environment without printing secret values.
+   environment, and intended Vercel environment without printing secret values.
 4. Verify typed shared clients against live upstream contracts. A passing local
    test does not prove Core has deployed Teams membership/entitlement endpoints.
    See [Teams contract](../../../../docs/projects/teams-core-contract.md).
@@ -43,8 +42,8 @@ deploy another service as a side effect of a Projects change.
 
 ## Invocation and migrations
 
-For Netlify deployment commands and draft-first workflow, see
-[docs/deployment/netlify.md](../../../../docs/deployment/netlify.md).
+Deploy release units with `eight76 deploy`; it runs the Vercel deployment and
+records it (see `.agents/rules/releases.md`).
 
 For schema changes, inspect `apps/api/prisma/` and the package's
 migration commands. Verify production migration status against the intended
