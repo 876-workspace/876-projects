@@ -224,7 +224,7 @@ describe('eight76 delegate CLI', () => {
     expect(output).toContain('PROJECTS_BRIEF_ID=brief_down')
     expect(output).toContain('PROJECTS_PARENT_SESSION=agex_parent_root')
     expect(output).toMatch(/ codex exec .*--model gpt-5/)
-    expect(output).toContain('brief_context')
+    expect(output).toContain('projects_context')
     expect(output).toContain('Ship the down fix')
   })
 

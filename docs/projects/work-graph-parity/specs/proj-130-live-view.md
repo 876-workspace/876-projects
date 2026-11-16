@@ -1,6 +1,6 @@
 Read /root/parity-brief.md first and follow its rules. Its plan-doc reading is limited to section 6 here. If the disk fills (ENOSPC), commit what you have and report it rather than deleting anything.
 
-Issue: PROJ-130 (read it with `issue_get`). Worktree: /root/wt-live, branch fix/live-view-outcomes, based on main so it can ship on its own. Run `pnpm generate` first. Migration prefix: 20261031190000, only if a column is truly needed.
+Issue: PROJ-130 (read it with `projects_read resource issue`). Worktree: /root/wt-live, branch fix/live-view-outcomes, based on main so it can ship on its own. Run `pnpm generate` first. Migration prefix: 20261031190000, only if a column is truly needed.
 
 Goal: the agent card on Home and `/agents` tells the truth about how each agent ended and keeps attention on live work. The owner likes the current design, so refine it rather than replace it. The owner's words: a worker that failed should not just say "No final report". It should say failed, discontinued or removed, and if it did nothing it should not be prominent.
 
@@ -9,8 +9,8 @@ Start in: `src/features/agents/presence/agent-row.tsx` (line 78 renders "No fina
 ## 1. Record why a worker ended (supervisor and server)
 - `cli/src/supervisor.ts` knows the exit but leaves `outcome: null`. On exit it should finish the Execution with `outcome` and a short reason. Define a typed `endReason`: `usage-limit`, `auth`, `permission-denied`, `startup-timeout`, `crashed`, `timed-out`, `canceled`, `exited-without-report`, `completed`.
 - Classify from what harnesses really emit, read from the worker's captured output: Codex `task_complete.error.message` and its "usage limit" wording; Antigravity stream-json `result.status` with `error` ("Individual quota reached"); Claude rate limit text; a signal or non-zero exit. Unknown stays honest as `crashed` or `exited-without-report`. Store only the category and a short sanitized sentence using `sanitizeActivityText`; never raw output.
-- Sub-agents ended through hooks get a reason the same way, where the hook provides one. Add a safe path for `session_end` to carry it.
-- Investigate and fix the hosted failure where `session_end` returned `projects/invalid-response` for stale Executions; the report must say what the cause was, and whether it was the MCP client schema or the server response.
+- Sub-agents ended through hooks get a reason the same way, where the hook provides one. Add a safe path for `projects_session end` to carry it.
+- Investigate and fix the hosted failure where `projects_session end` returned `projects/invalid-response` for stale Executions; the report must say what the cause was, and whether it was the MCP client schema or the server response.
 - Old rows with no reason must still read sensibly from existing fields: `outcome`, whether a report exists, duration, activity, and whether a later attempt replaced them.
 
 ## 2. Status model for rows (a pure, tested function in the adapter)
@@ -39,6 +39,6 @@ Do not say "finished" for anything other than a completed outcome. Make sure the
 ## 5. Tests and constraints
 Table-driven tests of the status function covering each case above, including the exact screenshot case: Codex worker, 0 to 1 minute, outcome null, no report. Component tests for grouping, disclosure, ordering, counts, a11y labels. CLI tests for classifying each harness failure from fixtures you write from the real shapes above. Dark and light, 390px, status never by colour alone, 44px targets, no hover-only actions.
 
-Do not edit `~/.claude`, any harness config, or the installed launcher. Do not launch other agents or CLIs. Do not push or deploy. You run under Antigravity: use your native edit tools, run every command yourself, and report only what you observed. Finish the whole task in focused commits, not a plan. Submit your Execution Report with `execution_report_submit`, then `session_end`.
+Do not edit `~/.claude`, any harness config, or the installed launcher. Do not launch other agents or CLIs. Do not push or deploy. You run under Antigravity: use your native edit tools, run every command yourself, and report only what you observed. Finish the whole task in focused commits, not a plan. Submit your Execution Report with the `execution.report` workflow, then `projects_session end`.
 
 Verify with: CLI tests, `src/features/agents` and `src/features/home` web tests, agent-sessions server tests, SDK and MCP typecheck, full server tsc, and app tsc, all under the lock from the brief. State plainly that nothing was checked in a browser if so.

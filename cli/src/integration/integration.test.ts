@@ -89,7 +89,7 @@ function mockApi() {
 }
 
 describe('session binding', () => {
-  it('child session_start does not rebind the caller', async () => {
+  it('child projects_session start does not rebind the caller', async () => {
     const h = home()
     const { api } = mockApi()
     await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
@@ -98,8 +98,8 @@ describe('session binding', () => {
       'PostToolUse',
       JSON.stringify({
         session_id: 'p',
-        tool_name: 'mcp__876-projects__session_start',
-        tool_input: { parent: 'ses_root', role: 'worker' },
+        tool_name: 'mcp__876-projects__projects_session',
+        tool_input: { action: 'start', parent: 'ses_root', role: 'worker' },
         tool_response: { structuredContent: { sessionId: 'ses_worker' } },
       }),
       { homeDir: h, env: {}, api }
@@ -322,7 +322,7 @@ describe('todo mapping and binding', () => {
     ).toBe('ses_b')
     expect(extractSessionId('nothing')).toBeNull()
   })
-  it('binds on session_start and updates the bound session on todo writes', async () => {
+  it('binds on projects_session start and updates the bound session on todo writes', async () => {
     const h = home()
     const { api, calls } = mockApi()
     const deps = { homeDir: h, env: {}, api }
@@ -331,7 +331,8 @@ describe('todo mapping and binding', () => {
       'PostToolUse',
       JSON.stringify({
         session_id: 'n1',
-        tool_name: 'mcp__876-projects__session_start',
+        tool_name: 'mcp__876-projects__projects_session',
+        tool_input: { action: 'start' },
         tool_response: { structuredContent: { sessionId: 'ses_bound' } },
       }),
       deps
@@ -519,7 +520,7 @@ describe('compaction output', () => {
   it('has the harness-specific shape and the exact line', async () => {
     const line = ACTIVE_LINE('ses_1')
     expect(line).toBe(
-      '876 session ses_1 is active; your todo updates sync automatically. End with session_end.'
+      '876 session ses_1 is active; your todo updates sync automatically. End with projects_session end.'
     )
     expect(
       JSON.parse(contextOutput('claude-code', 'session-start', line))

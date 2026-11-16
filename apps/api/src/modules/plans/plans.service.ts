@@ -257,7 +257,7 @@ export async function writeIssuePlan(
     }
   if (result.status === 'primary-plan') {
     const error = getError('projects/invalid-request', {
-      description: `Revise the current primary Plan ${result.planId} using plan_update.`,
+      description: `Revise the current primary Plan ${result.planId} using projects_write resource plan action update.`,
     })
     return body.dryRun
       ? { data: dryRunResult({ data: null, error }), error: null }
@@ -469,7 +469,7 @@ export async function update(
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        description: 'Use issue_plan_upsert to revise a canonical Issue Plan.',
+        description: 'Use projects_write resource issue_plan action update to revise a canonical Issue Plan.',
       }),
     }
   const authorError = await collaboration.validateExecutionAuthor(

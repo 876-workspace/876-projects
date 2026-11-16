@@ -158,7 +158,7 @@ export async function commandFleet(
         startTime,
       })
       out.log(
-        `Stop requested on ${machine} (command ${command.id}). Its daemon rechecks the rule at its next heartbeat and reports the result in fleet_status.`
+        `Stop requested on ${machine} (command ${command.id}). Its daemon rechecks the rule at its next heartbeat and reports the result in eight76 fleet.`
       )
       return 0
     } catch (error) {

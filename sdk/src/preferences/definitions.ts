@@ -36,7 +36,7 @@ export interface PreferenceDefinition<S extends z.ZodType = z.ZodType> {
   label: string
   /** True when the server enforces the value; false when it is advisory. */
   enforced: boolean
-  /** Included in guidance_resolve preferences and the settings line. */
+  /** Included in projects_context preferences and the settings line. */
   agentVisible: boolean
   /** Label in the agent settings line; required when agentVisible. */
   agentLabel?: string

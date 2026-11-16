@@ -4,11 +4,11 @@ Historical harness/model availability and quota observations below are reference
 snapshots, not current entitlements. Verify the installed CLI's help and available
 models before invoking it. Current user/harness delegation and model instructions
 take precedence throughout this document; no section authorizes delegation itself.
-Managed workers start with the `delegate` MCP tool or `eight76 delegate`; the 876
+Managed workers start with the `delegate.start` workflow or `eight76 delegate`; the 876
 daemon launches and watches them, and host-local launch profiles live in
 `~/.876/profiles.json`. The native commands below are for launching a harness
 yourself: put `876 brief: <id>` in its prompt so 876 can attach it to the Brief.
-In `session_update`, task `issueId` identifies its issue and `workerExecutionIds`
+In `projects_session update`, task `issueId` identifies its issue and `workerExecutionIds`
 links direct child executions; only orchestrators may set worker links. Omit
 `workerExecutionIds` to preserve existing links, or pass `[]` to detach them.
 `eight76 mcp discover --json` reports installed harnesses. Profiles for absent CLIs

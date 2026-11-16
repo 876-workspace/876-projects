@@ -183,7 +183,7 @@ beforeEach(() => {
 afterEach(() => setServiceAuthenticatorForTests(null))
 
 describe('delivery.fleet stop candidates and cleanup', () => {
-  it('shows stop candidates, the last cleanup pass and the protected rules in fleet_status', async () => {
+  it('shows stop candidates, the last cleanup pass and the protected rules in eight76 fleet', async () => {
     const fleet = await request(app())
       .get(`${base}/fleet`)
       .set('x-876-service-token', 'platform')

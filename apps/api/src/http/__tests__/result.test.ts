@@ -67,7 +67,7 @@ describe('registered error transport', () => {
         code: 'projects/completion-blocked',
         message: getError('projects/completion-blocked').message,
         nextAction:
-          'Resubmit runs_complete after resolving the blockers or selecting a truthful non-success result.',
+          'Resubmit the run.complete workflow after resolving the blockers or selecting a truthful non-success result.',
         blockers,
       },
     })

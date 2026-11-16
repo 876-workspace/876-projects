@@ -238,7 +238,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await disconnectDb()
     })
 
-    it('Step 1: Create model guide targeting developer: google; save draft → stable resolve and brief_context for Gemini execution have no guide', async () => {
+    it('Step 1: Create model guide targeting developer: google; save draft → stable resolve and projects_context for Gemini execution have no guide', async () => {
       const artifact = await guidanceRepository.create(
         {
           scopeType: 'organization',
@@ -289,7 +289,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(stable1.recommended.some((g) => g.slug === guideSlug)).toBe(false)
       expect(stable1.optional.some((g) => g.slug === guideSlug)).toBe(false)
 
-      // brief_context for Gemini execution: no guide text
+      // projects_context for Gemini execution: no guide text
       const ctx1 = await getBriefContext(organizationId, briefId, {
         executionId: geminiExecutionId,
       })
@@ -316,7 +316,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     })
 
-    it('Step 2: Publish canary → canary resolve/preview: guide at r1; stable: none; brief_context (stable): none', async () => {
+    it('Step 2: Publish canary → canary resolve/preview: guide at r1; stable: none; projects_context (stable): none', async () => {
       const vBefore = await guidanceRepository.publishedVersion(organizationId)
 
       const relCanary = await guidanceRepository.release(
@@ -366,7 +366,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(stable2.required.some((g) => g.slug === guideSlug)).toBe(false)
 
-      // brief_context for Gemini execution (stable channel only): none
+      // projects_context for Gemini execution (stable channel only): none
       const ctx2 = await getBriefContext(organizationId, briefId, {
         executionId: geminiExecutionId,
       })
@@ -381,7 +381,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(exposures2).toHaveLength(0)
 
-      // Now that r1 was published, guidance_get / retrieveRevision succeeds for preview
+      // Now that r1 was published, projects_read resource guidance / retrieveRevision succeeds for preview
       const revPreview = await guidanceService.retrieveRevision(
         organizationId,
         r1Id,
@@ -445,7 +445,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       }
     })
 
-    it('Step 3: Publish stable → Gemini brief_context contains r1 text (mandatory inline); Claude brief_context does not', async () => {
+    it('Step 3: Publish stable → Gemini projects_context contains r1 text (mandatory inline); Claude projects_context does not', async () => {
       const vBefore = await guidanceRepository.publishedVersion(organizationId)
 
       const relStable = await guidanceRepository.release(
@@ -462,7 +462,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const vAfter = await guidanceRepository.publishedVersion(organizationId)
       expect(vAfter).toBe(vBefore + 1)
 
-      // Gemini brief_context receives r1 text inlined under mandatory section
+      // Gemini projects_context receives r1 text inlined under mandatory section
       const ctx3Gemini = await getBriefContext(organizationId, briefId, {
         executionId: geminiExecutionId,
       })
@@ -475,7 +475,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         '# Google Instructions R1\nStrict adherence to Google model guidelines.'
       )
 
-      // Claude brief_context does not receive Google-targeted instructions
+      // Claude projects_context does not receive Google-targeted instructions
       const ctx3Claude = await getBriefContext(organizationId, briefId, {
         executionId: claudeExecutionId,
       })
@@ -492,7 +492,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(exposures3Gemini).toHaveLength(1)
       expect(exposures3Gemini[0]!.revisionId).toBe(r1Id)
-      expect(exposures3Gemini[0]!.boundary).toBe('brief_context')
+      expect(exposures3Gemini[0]!.boundary).toBe('projects_context')
       expect(exposures3Gemini[0]!.event).toBe('resolved')
 
       const exposures3Claude = await prisma.guidanceExposure.findMany({
@@ -501,7 +501,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(exposures3Claude).toHaveLength(0)
     })
 
-    it('Step 4: Edit → r2 draft: still r1 live. Publish r2 → next brief_context shows r2; exposure rows list r1 then r2', async () => {
+    it('Step 4: Edit → r2 draft: still r1 live. Publish r2 → next projects_context shows r2; exposure rows list r1 then r2', async () => {
       // Draft r2
       const draft2 = await guidanceRepository.draft(
         artifactId,
@@ -539,7 +539,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         stable4Before.required.find((g) => g.slug === guideSlug)!.revisionId
       ).toBe(r1Id)
 
-      // Gemini brief_context still shows r1 text, NOT r2
+      // Gemini projects_context still shows r1 text, NOT r2
       const ctx4Before = await getBriefContext(organizationId, briefId, {
         executionId: geminiExecutionId,
       })
@@ -565,7 +565,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       )
       expect(rel4Stable.error).toBeUndefined()
 
-      // Next brief_context refetch immediately shows r2 text
+      // Next projects_context refetch immediately shows r2 text
       const ctx4After = await getBriefContext(organizationId, briefId, {
         executionId: geminiExecutionId,
       })
@@ -605,7 +605,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         stable5.required.find((g) => g.slug === guideSlug)!.revisionId
       ).toBe(r1Id)
 
-      // Next brief_context returns r1
+      // Next projects_context returns r1
       const ctx5 = await getBriefContext(organizationId, briefId, {
         executionId: geminiExecutionId,
       })
@@ -800,13 +800,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(failedResult.model).toBeNull()
       expect(failedResult.guidance).toEqual([])
 
-      // brief_context for an execution experiencing resolution failure
+      // projects_context for an execution experiencing resolution failure
       const ctxFailed = await getBriefContext(organizationId, briefId, {
         executionId: 'non_existent_exec',
       })
       expect(ctxFailed.error).toBeNull()
       expect(ctxFailed.data!.markdown).toContain(
-        'Model guidance unavailable (failed); call guidance_resolve with your model if guidance is required.'
+        'Model guidance unavailable (failed); call projects_context with your model if guidance is required.'
       )
       expect(ctxFailed.data!.modelGuidance).toBeUndefined()
 

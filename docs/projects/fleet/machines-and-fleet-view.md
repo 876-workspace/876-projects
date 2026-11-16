@@ -41,12 +41,12 @@ Full `inventories` and full `cleanupReport` payloads are omitted from fleet-wide
   - `groupSessionsByMachine` groups live lead sessions under their `runtime.machineId` in fleet machine order (with a trailing **No machine** group when unattributed).
   - Each session row (`SessionFleetLine`) renders `MachineChip`, provenance badge (`Managed` / `Observed` / `Unknown`), `StopCandidateBadge`, `T3ThreadLink`, `RuntimeActivity` (amber `Last activity` badge after `QUIET_AFTER_SECONDS = 300`), and `QuotaEnd`.
 
-### MCP tools (`fleet_status` and `run_context`)
+### MCP tools (`eight76 fleet` and `projects_context`)
 
-- **`fleet_status`** (`mcp/src/delegation-tools.ts`, `mcp/src/fleet.ts`):
+- **`eight76 fleet`** (`mcp/src/delegation-tools.ts`, `mcp/src/fleet.ts`):
   - Called with no arguments, returns concise fleet text and the `FleetStatus` JSON across all machines: machine capacity/pressure, learned limits, T3 environment details, agent lines, heavy running/waiting lines, stop candidates (with exact `eight76 fleet stop` commands), latest cleanup summary, held locks, `Never stopped` protected rules, account quota windows, and suspended routes.
   - Called with `{ machine: "<idOrLabel>" }`, appends per-machine JSON detail containing `id`, `sampledAt`, `facts`, `snapshot`, `inventories`, `cleanupReport`, `locks`, and T3 fields.
-- **`run_context`**: Automatically appends the single-line `Machines: ...` summary (`machinesSummary`) to its markdown context response so planning agents see current machine availability immediately.
+- **`projects_context`**: Automatically appends the single-line `Machines: ...` summary (`machinesSummary`) to its markdown context response so planning agents see current machine availability immediately.
 
 ### HTTP API
 

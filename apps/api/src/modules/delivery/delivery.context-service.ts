@@ -745,11 +745,11 @@ export async function formatModelGuidance(
   const deliveredRevisionIds: string[] = []
   const mandatoryBlocks: string[] = []
   const retrievalCall = (item: (typeof guidance)[number]) =>
-    `guidance_get(${JSON.stringify({
+    `projects_read resource guidance ${JSON.stringify({
       slug: item.slug,
       revision: item.revision,
       projectId: options.projectId ?? undefined,
-    })})`
+    })}`
 
   for (const item of mandatory) {
     let body = (
@@ -1288,7 +1288,7 @@ export async function getBriefContext(
       modelGuides.status === 'unresolved' ||
       modelGuides.status === 'failed'
     ) {
-      modelGuidanceText = `Model guidance unavailable (${modelGuides.status}); call guidance_resolve with your model if guidance is required.`
+      modelGuidanceText = `Model guidance unavailable (${modelGuides.status}); call projects_context with your model if guidance is required.`
     }
   }
 

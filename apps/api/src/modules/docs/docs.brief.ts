@@ -108,7 +108,7 @@ export async function briefDocsRequirements(
   }
 }
 
-/** Markdown section for brief_context; at most BRIEF_DOCS_MAX_LINES requirement lines plus the remainder note. */
+/** Markdown section for projects_context; at most BRIEF_DOCS_MAX_LINES requirement lines plus the remainder note. */
 export function formatBriefDocs(docs: BriefDocs): string {
   if (!docs.requirements.length) return DOCS_MESSAGES.briefNone
   return [

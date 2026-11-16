@@ -196,7 +196,7 @@ export function formatAgentBrief(input: AgentBriefInput): string {
         return `- ${source}${attachment.name} — ${attachment.contentType}, ${formatAttachmentSize(attachment.sizeBytes)}${capability}${file}`
       }),
       '',
-      'Fetch bytes on demand with `record_attachment_get`; a file name is never inspected content.'
+      'Fetch bytes on demand with `projects_read resource record_attachment`; a file name is never inspected content.'
     )
   }
   if (
@@ -247,7 +247,7 @@ export function formatAgentBrief(input: AgentBriefInput): string {
     '---',
     '',
     'Generated from 876 Projects. Re-read the live record with the `876-projects`',
-    `MCP server: \`issue_brief\` with ref \`${issue.identifier}\`.`
+    `MCP server: \`projects_read resource issue\` with ref \`${issue.identifier}\`.`
   )
   return sections.join('\n')
 }

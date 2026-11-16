@@ -486,8 +486,8 @@ helpers, because MCP SDK 1.30 pins zod 3 while this repository is on zod 4. The
 server runs under the `react-server` condition so `@876/projects/operator` can
 import `server-only`.
 
-The MCP exposes Goals through `goals_list`, `goal_get`, `goal_create`, and
-`goal_update`, using the same Goal records and fields as the API and SDK.
+The MCP exposes Goals through `projects_read resource goal`, `projects_read resource goal`, `projects_write resource goal action create`, and
+`projects_write resource goal action update`, using the same Goal records and fields as the API and SDK.
 
 For instructions on how an AI agent should read and update issues through this
 server, see the [MCP Agent Guide](projects/mcp-agent-guide.md).

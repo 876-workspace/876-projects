@@ -106,10 +106,10 @@ export function delegationCard(): GuidanceCard {
     text: [
       'Parent presence, credentials and todo state are never inherited as proof.',
       'Plans hold delivery; RunSteps phases; Briefs worker scope.',
-      'Launch and continuation details: guidance_get("projects/workflows"). Workers read brief_context.',
+      'Launch and continuation: the guidance projects/workflows. Workers read projects_context.',
       'The orchestrator owns git and reviews delegated diffs; workers report findings, and comment only on questions for people.',
       'On access denial, request access and continue independent work.',
-      'Submit execution_report_submit(execution=session id, bodyMarkdown, status="final", result) before session_end. Reports attach to Executions and Runs.',
+      'Submit the execution.report workflow (execution=session id, bodyMarkdown, status="final", result) before projects_session end. Reports attach to Executions and Runs.',
     ].join('\n'),
   }
 }
@@ -121,7 +121,7 @@ export function issueCard(): GuidanceCard {
       'Issue = independently verifiable unit of work/result.',
       'Reuse an existing Issue when the assignment is the same.',
       'Do not create an Issue for ordinary conversation or for each tool call/file.',
-      'Agent work reports belong to the session Execution and Run via execution_report_submit, never a new Issue.',
+      'Agent work reports belong to the session Execution and Run via the execution.report workflow, never a new Issue.',
     ].join('\n'),
   }
 }

@@ -984,7 +984,7 @@ export async function applyWorkflowBriefs(
           key: keys[index],
           kind,
           title: `${title.slice(0, 270)} — ${kind}`,
-          bodyMarkdown: `${kind}: ${title}. Pull brief_context before starting and follow its report contract.`,
+          bodyMarkdown: `${kind}: ${title}. Pull projects_context before starting and follow its report contract.`,
           status: 'draft',
           position: position + index,
           scopePaths: [],

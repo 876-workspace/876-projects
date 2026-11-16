@@ -415,11 +415,11 @@ describe('guidance response contract (PROJ-174)', () => {
       ...revision,
       applicability: {
         ...revision.applicability,
-        tools: ['issue_create'],
+        tools: ['projects_write resource issue action create'],
         errorCodes: ['projects/invalid-request'],
       },
     })
-    expect(parsed.applicability.tools).toEqual(['issue_create'])
+    expect(parsed.applicability.tools).toEqual(['projects_write resource issue action create'])
     expect(parsed.applicability.errorCodes).toEqual([
       'projects/invalid-request',
     ])

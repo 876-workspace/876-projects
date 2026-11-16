@@ -135,6 +135,6 @@ eight76 daemon status
 - CLI and MCP build provenance (`current` vs `stale` / `missing`).
 - Harness MCP registrations and hook presence.
 
-Open `/fleet` in the web app or ask an agent with MCP access to run `fleet_status`: the new machine appears as **Online** once its first heartbeat succeeds (`sampledAt` within 180 seconds).
+Open `/fleet` in the web app or ask an agent with MCP access to run `eight76 fleet`: the new machine appears as **Online** once its first heartbeat succeeds (`sampledAt` within 180 seconds).
 
 If a machine credential is compromised or retired, revoke it via `POST /v1/organizations/:organizationId/delivery/machines/:machineId/revoke`. Revocation sets `revokedAt` on `MachineEnrollment` (without clearing `sampledAt`), immediately rejecting heartbeats and remote targeting (`projects/machine-offline`: `"Target machine credential has been revoked."`) while `Machine.online` ages out after the 180-second `sampledAt` TTL. To re-enroll the host after revocation, remove **both** `~/.876/machine-credential.json` and `~/.876/machine-id` before restarting the daemon (removing only `machine-credential.json` fails `enrollMachine` with `"Existing machine credential is missing, invalid or revoked."`).

@@ -95,8 +95,8 @@ target or URL, title, position, actor). Project-level `AttachmentLink` rows appe
 in the list without being copied. `SavedView` (`subjectType: issue|project|initiative`,
 `scopeType: tenant|project|initiative|team`, `scopeId`, filters validated by subject,
 display, position, `visibility: personal|shared`, owner). Subject-delete cleanup.
-MCP: `project_update_list`, `project_update_create`, `project_resources_list`,
-`project_resource_create`.
+MCP: `projects_read resource project_update`, `projects_write resource project_update action create`, `projects_read resource project_resource`,
+`projects_write resource project_resource action create`.
 
 ### P3 Project shell UI
 Overview at `/projects/[projectId]` as a coordination dashboard, not equal-weight
@@ -153,8 +153,8 @@ reconcile. Project Code tab. Run provenance. Inbox: review requested,
 changes requested, required checks failed, merged, integration disconnected, sync
 conflict, with `dedupeKey` (D10) and preference categories. Checks become
 `Verification` evidence with `external` provenance, never replacing it. MCP:
-`code_pull_request_get`, `code_branch_name_get`, `code_branch_create`,
-`code_reconcile`, `github_repositories_list`.
+`projects_read resource code_pull_request`, `projects_read resource code_branch`, `projects_write resource code_branch action create`,
+the `code.reconcile` workflow, `projects_read resource github_repository`.
 
 ### G5 Pull request delivery status and merge readiness
 Implements `docs/implementation/github-pull-request-review-surface.md`, phases 1 to 4,
@@ -201,9 +201,9 @@ Projects health rollup from each Project's latest Update (green, yellow, red, gr
 weekly completion rate per Project. Uses the existing Project read filter so no
 restricted Project leaks; if no per-Project restriction exists today, a test records
 that. Updates, resources and labels from P1 and P2. Saved views from P2. Activity
-events. MCP: `initiatives_list`, `initiative_get`, `initiative_create`,
-`initiative_update`, `initiative_project_attach`, `initiative_project_detach`,
-`initiative_update_create`. Agent context includes Initiative summary for the Project.
+events. MCP: `projects_read resource initiative`, `projects_read resource initiative`, `projects_write resource initiative action create`,
+`projects_write resource initiative action update`, `projects_write resource initiative action link`, `projects_write resource initiative action unlink`,
+`projects_write resource initiative_update action create`. Agent context includes Initiative summary for the Project.
 
 ### I2 Initiatives UI
 `/initiatives` list with saved views and filters, grouping, sort. Detail with header,

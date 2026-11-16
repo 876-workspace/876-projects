@@ -89,7 +89,7 @@ metadata failures return published-with-warnings. Linking always fetches GitHub'
 metadata and validates uniqueness. Unlink only removes the local relationship.
 Remote close/reopen is not exposed as a normal Projects operation.
 
-`github_issue_get` returns the internal work-item summary, external issue and
+`projects_read resource github_issue` returns the internal work-item summary, external issue and
 relationship as separate objects, along with remote hash and sync status. Explicit
 updates require that hash. Changed remote title/body needs reviewed overwrite
 approval; an intervening body edit still conflicts even with overwrite enabled.
@@ -109,9 +109,9 @@ configuration is platform-tier. Browser BFF routes additionally enforce app
 permissions and stamp the verified actor. Actor, before/after metadata and timestamps
 are recorded in Projects activity.
 
-MCP provides `github_issue_preview`, `github_issue_publish`, `github_issue_link`,
-`github_issue_get`, `github_issue_refresh`, `github_issue_update`, and
-`github_issue_unlink`. Preview/get are read-only. Refresh needs write scope because
+MCP provides `projects_read resource github_issue`, the `github_issue.publish` workflow, `projects_write resource github_issue action link`,
+`projects_read resource github_issue`, `projects_write resource github_issue action refresh`, `projects_write resource github_issue action update`, and
+`projects_write resource github_issue action unlink`. Preview/get are read-only. Refresh needs write scope because
 it persists a local snapshot. Tools never expose installation credentials.
 
 External tracking appears separately from Delivery in the issue sidebar. The review

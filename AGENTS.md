@@ -19,9 +19,9 @@ Follow the server instructions and retrieve further guidance from 876.
 **Presence comes first, in every harness and on every machine.** Before any
 other work:
 
-1. **Establish**: use the session hooks, a launcher or `brief_context` gave you;
-   otherwise call `session_start` once.
-2. **Verify**: `execution_context` shows your Execution running on the Run for
+1. **Establish**: use the session hooks, a launcher or `projects_context` gave you;
+   otherwise call `projects_session start` once.
+2. **Verify**: `projects_context` shows your Execution running on the Run for
    your work, with your harness and model. It appears in the live view.
 3. **Repair**: if it is missing, duplicated, on the wrong Run or without a
    heartbeat, fix it, or tell the user exactly what is wrong.
@@ -37,7 +37,7 @@ When you run inside T3 Code, use T3's tools to launch and track agents; they
 are compatible with `eight76 run`.
 
 Launch every other agent through `eight76 run --brief <id>`, `eight76 delegate`
-or the `delegate` MCP tool, never by starting a harness (`claude`, `agy`,
+or the `delegate.start` workflow, never by starting a harness (`claude`, `agy`,
 `codex`, …) directly. A direct launch has no parent and no heartbeat, so the
 live view either misses it or marks it lost. Before using another machine,
 check `eight76 doctor` there for credentials, MCP and hooks.

@@ -45,7 +45,7 @@ export function toClientError(error: ProjectsError) {
     ...(error.code === 'projects/completion-blocked'
       ? {
           nextAction:
-            'Resubmit runs_complete after resolving the blockers or selecting a truthful non-success result.',
+            'Resubmit the run.complete workflow after resolving the blockers or selecting a truthful non-success result.',
         }
       : {}),
     ...(error.blockers ? { blockers: error.blockers } : {}),

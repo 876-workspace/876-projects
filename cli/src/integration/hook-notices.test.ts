@@ -232,7 +232,10 @@ describe('PostToolUse notices', () => {
     const output = await runHook(
       'claude-code',
       'PostToolUseNotices',
-      toolPayload({ tool_name: 'mcp__876-projects__delegate' }),
+      toolPayload({
+        tool_name: 'mcp__876-projects__projects_workflow',
+        tool_input: { name: 'delegate.start' },
+      }),
       { homeDir, env: { PROJECTS_DAEMON: 'off' }, api: failing }
     )
     expect(output).toBe('')

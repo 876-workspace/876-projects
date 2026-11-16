@@ -159,7 +159,7 @@ describe('renderPhaseDocsDraft', () => {
     expect(md).toContain('### Brief 0')
     expect(md).not.toContain('### Brief 7')
     expect(md).toContain(
-      '(more reports; read them with execution_reports_list)\n\n## Changed paths'
+      '(more reports; read them with projects_read resource execution_report)\n\n## Changed paths'
     )
   })
   it('renders every section', () => {

@@ -166,7 +166,7 @@ export function buildWorkerPreamble({
         ]
       : []),
     `You are a delegated worker for 876 Projects on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
-    `First call the 876-projects tool brief_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
+    `First call the 876-projects tool projects_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
     `Objective: ${brief.objective || 'as the Brief says'}`,
     `Scope: ${scope}. Do not edit: ${forbidden}.`,
     `Work in ${cwd}. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.`,
@@ -175,7 +175,7 @@ export function buildWorkerPreamble({
           `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,
         ]
       : []),
-    'Before you stop for any reason, call execution_report_submit (status final, or partial naming the blocker), then session_end.',
+    'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
     'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
   ].join('\n')
 }

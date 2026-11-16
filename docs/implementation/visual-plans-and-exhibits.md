@@ -20,12 +20,12 @@ Plan evidence basis: code reading and fetched sources only, before implementatio
 | 1   | Native artifacts plug into React renderers (D2, S10)                               | The plan reader has no React block path. `RichDocReader` injects `richDocToStaticHtml` output with `dangerouslySetInnerHTML` (`src/features/richdoc/reader.tsx`). Only references and sandboxed artifacts hydrate afterwards.                                                                                               | The first task is a mount point for React in the reader. See Decision 3.                                        |
 | 2   | Existing blocks already look useful, so register them first (S36)                  | `architecture`, `timeline` and sequences render as lists, and `mermaid` renders as source in `<pre>` (`sdk/src/richdoc/html.ts:221`). A registry over these changes nothing the user can see.                                                                                                                               | Make the existing blocks look good first. No schema change is needed, and agents can already write them.        |
 | 3   | Bump the RichDoc version for the new block (S18)                                   | `validateRichDoc` rejects any version but the current one (`validate.ts`). The web reader, plan writes and plan export all validate before migrating (`format.ts`, `plans.content.ts`, `plan-export.render.ts`). A bump would make every stored v1 plan fall back to Markdown in the web reader and return a 500 on export. | No version bump. An added block is additive, and v1 documents stay valid.                                       |
-| 4   | Agents call `plan_create` after listing artifacts (S37)                            | Plan write tools are orchestrator-only (`tool-policy.ts:289, 359-365`). A default-profile agent must first switch with `session_update(role="orchestrator")` (`mcp/README.md`). Plan mutations can also need documentation authorization (`work-authorization.ts:100`).                                                     | The guidance and the flow include this step.                                                                    |
+| 4   | Agents call `projects_write resource plan action create` after listing artifacts (S37)                            | Plan write tools are orchestrator-only (`tool-policy.ts:289, 359-365`). A default-profile agent must first switch with `projects_session update(role="orchestrator")` (`mcp/README.md`). Plan mutations can also need documentation authorization (`work-authorization.ts:100`).                                                     | The guidance and the flow include this step.                                                                    |
 | 5   | The custom artifact path remains available as the escape hatch (D6)                | `plan_artifact_*` has no `MCP_TOOL_POLICY` entry, so it is reachable only on the `full` profile. Orchestrators cannot use it.                                                                                                                                                                                               | Add policy entries before any guidance recommends it.                                                           |
-| 6   | Agents submit RichDoc JSON (S37)                                                   | Each paragraph needs an ID and an inline node array (`sdk/src/richdoc/fixtures.ts:85`). `plan_update` also replaces the whole document, up to 524,288 bytes.                                                                                                                                                                | Add a compact authoring input and block-level patches. See Decisions 4 and 6.                                   |
+| 6   | Agents submit RichDoc JSON (S37)                                                   | Each paragraph needs an ID and an inline node array (`sdk/src/richdoc/fixtures.ts:85`). `projects_write resource plan action update` also replaces the whole document, up to 524,288 bytes.                                                                                                                                                                | Add a compact authoring input and block-level patches. See Decisions 4 and 6.                                   |
 | 7   | Agent supplies `fallback` text (D5)                                                | The server already generates the Markdown body from the document. An agent-written fallback costs tokens and can disagree with the data.                                                                                                                                                                                    | The server generates the projection from the data at write time.                                                |
 | 8   | Add `PlanApproval` and four other review models (S11)                              | Tool text says "No approval gate" (`planning-tools.ts:294`), and no plan comments or reviews exist. No path exists for sending feedback to an agent.                                                                                                                                                                        | One non-gating `PlanFeedback` model, preceded by a copy-as-prompt step.                                         |
-| 9   | Reviewer text flows back to agents (S13)                                           | `plan_get` returns the body raw (`planning-tools.ts:254`). `delimitUntrusted` is used only in coordination tools (`coordination-tools.ts:30`).                                                                                                                                                                              | Wrap all plan text, exhibit strings and feedback when returning them to agents. Feedback writes are human-only. |
+| 9   | Reviewer text flows back to agents (S13)                                           | `projects_read resource plan` returns the body raw (`planning-tools.ts:254`). `delimitUntrusted` is used only in coordination tools (`coordination-tools.ts:30`).                                                                                                                                                                              | Wrap all plan text, exhibit strings and feedback when returning them to agents. Feedback writes are human-only. |
 | 10  | `project.delivery`, a "Plan Maker", `src/features/plans` (S5, S9, S22)             | No `Delivery` model exists: delivery is Run, Execution and DeliveryEvent. No plan maker exists; authoring is `plan-form.tsx`. `src/features/plans` does not exist; the UI lives in `src/features/collaboration/components` and `src/features/projects/plans`.                                                               | Use the real names and paths.                                                                                   |
 | 11  | Charts use the existing design system (S24)                                        | `--chart-1..5` are greys (`src/components/ui/styles.css:171`). Recharts appears only in UI demo components.                                                                                                                                                                                                                 | A validated categorical palette is a required task.                                                             |
 | 12  | "The renderer computes layout" (S6)                                                | No mermaid, elk, dagre, xyflow, shiki, diff viewer, virtualization or TanStack Query dependency is installed.                                                                                                                                                                                                               | Choose the layout dependency now. See Decision 8.                                                               |
@@ -37,7 +37,7 @@ Plan evidence basis: code reading and fetched sources only, before implementatio
 
 - V1 goes from about 27 artifacts to **8 new exhibits plus upgrades to existing blocks**.
 - `layout.hero` and `layout.summary` are dropped. The Plan title and first section are page chrome, owned by 876. `callout` already exists.
-- MCP adds **one new tool, not three**. The list folds into `planning_capabilities_get`, and validation becomes `dryRun` on existing tools.
+- MCP adds **one new tool, not three**. The list folds into `projects_read resource planning_capability`, and validation becomes `dryRun` on existing tools.
 - `emphasis`, `full` width, tabs and accordions are dropped, because they invite agents to do layout.
 - Product telemetry (S28) is deferred. No product event layer was found. Start with server counts of validation failures.
 
@@ -109,7 +109,7 @@ Plan evidence basis: code reading and fetched sources only, before implementatio
 
 This keeps server rendering, printing, export and no-JS reading working from one path. The same mount also upgrades existing blocks.
 
-**Decision 4: Markdown is an authoring input, never the storage format.** This answers the original "should we use Markdown?" question. Add a `source` input to `plan_create`, `plan_update` and `issue_plan_upsert`: Markdown plus typed fences that the server compiles into canonical RichDoc.
+**Decision 4: Markdown is an authoring input, never the storage format.** This answers the original "should we use Markdown?" question. Add a `source` input to `projects_write resource plan action create`, `projects_write resource plan action update` and `projects_write resource issue_plan action update`: Markdown plus typed fences that the server compiles into canonical RichDoc.
 
 ````markdown
 ## Review lifecycle
@@ -160,13 +160,13 @@ MCP surface changes:
 
 | Change                                       | Detail                                                                                                                                                                                                    |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `planning_capabilities_get`                  | Adds `exhibits: [{id, version, summary}]`, kept compact with a test-enforced size limit                                                                                                                   |
-| New `plan_exhibit_describe({ids: string[]})` | Returns JSON Schema, usage rules and one example for each. Orchestrator and worker profiles, with `MCP_TOOL_POLICY` entries. Not on the agent profile, which is pinned at 30 tools and 40,000 characters. |
+| `projects_read resource planning_capability`                  | Adds `exhibits: [{id, version, summary}]`, kept compact with a test-enforced size limit                                                                                                                   |
+| New `projects_read resource plan_exhibit` with `{ids: string[]}` | Returns JSON Schema, usage rules and one example for each. Orchestrator and worker profiles, with `MCP_TOOL_POLICY` entries. Not on the agent profile, which is pinned at 30 tools and 40,000 characters. |
 | `dryRun: true` on plan writes                | Replaces `plan_content_validate`. Same code path, so it cannot drift                                                                                                                                      |
 | Return all issues                            | Write errors currently return only `issues[0]` (`plans.content.ts`). Return every `{code, message, path, blockId}`                                                                                        |
-| `contentPatch` on `plan_update`              | `[{op: 'insert'                                                                                                                                                                                           | 'replace' | 'remove', blockId, after?, block?}]`, guarded by `expectedRevisionId` |
+| `contentPatch` on `projects_write resource plan action update`              | `[{op: 'insert'                                                                                                                                                                                           | 'replace' | 'remove', blockId, after?, block?}]`, guarded by `expectedRevisionId` |
 | `plan_artifact_*` policy entries             | Reach orchestrators (problem 5)                                                                                                                                                                           |
-| Field descriptions                           | `content` has no description on `plan_create` or `plan_update`. Point it to the guide                                                                                                                     |
+| Field descriptions                           | `content` has no description on `projects_write resource plan action create` or `projects_write resource plan action update`. Point it to the guide                                                                                                                     |
 
 **Decision 7: guidance describes representation, never method.** New seed guide `projects/planning-exhibits` in `sdk/src/guidance/seed.ts`, plus a one-line pointer in the planning card. It does not go in `AGENT_INSTRUCTIONS`, which is capped at 300 words.
 
@@ -174,7 +174,7 @@ Precedence matches the existing server instructions rather than creating a new o
 
 ```text
 The agent's own instructions (user, CLAUDE.md, AGENTS.md, repo)
-  > organization and project guidance (guidance_get)
+  > organization and project guidance (projects_read resource guidance)
   > projects/planning-exhibits
 ```
 
@@ -229,7 +229,7 @@ model PlanFeedback {
 ```
 
 - Clicking never changes the plan. A new revision does.
-- Agents read it through `plan_feedback_list` and see it wrapped by `delimitUntrusted`.
+- Agents read it through `projects_read resource plan_feedback` and see it wrapped by `delimitUntrusted`.
 - No wake-up loop exists, so "Send to agent" in the first version means: copy as a prompt, or the agent lists feedback when next asked. A push path is a separate later design.
 - Rich comment bodies reuse the comment profile (`comment.ts`).
 - `decision` keeps its existing record meaning and gains optional `options[]`. It does not relate to the Run-scoped `Decision` model unless a later design links them.
@@ -356,7 +356,7 @@ Each phase ends with something a person can see or an agent can do.
 
 **Phase 5: plan feedback**
 
-- Add `PlanFeedback`, the tray, comments anchored to blocks and revisions, `plan_feedback_list`, and revision diff (`revision-diff.tsx`).
+- Add `PlanFeedback`, the tray, comments anchored to blocks and revisions, `projects_read resource plan_feedback`, and revision diff (`revision-diff.tsx`).
 - _Exit:_ feedback stays pinned to its revision, agents cannot write it, and agent reads are delimited.
 
 **Phase 6: work-aware exhibits**

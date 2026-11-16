@@ -15,7 +15,7 @@ Launch profiles are host-local configurations stored in `~/.876/profiles.json` (
 - `env` and `args`: Additional environment variables and command-line flags.
 - `minMemoryMb` and `maxRuntimeMs`: Resource constraints and runtime limits.
 
-When delegating, an agent can specify an explicit target profile or target harness/model/effort. If omitted, the runtime resolves the best profile based on the delegation role (`implementer`, `researcher`, `reviewer`, `verifier`, `planner`, `documenter`) and the organization's routing policy (`agent_routing_config`).
+When delegating, an agent can specify an explicit target profile or target harness/model/effort. If omitted, the runtime resolves the best profile based on the delegation role (`implementer`, `researcher`, `reviewer`, `verifier`, `planner`, `documenter`) and the organization's routing policy (`eight76 routing set`).
 
 ## Preflight Verification
 

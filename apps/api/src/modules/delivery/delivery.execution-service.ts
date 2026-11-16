@@ -827,7 +827,7 @@ export async function updateExecution(
             ),
           }
         : {}),
-      // The worker's own session_end wins: never overwrite a recorded outcome.
+      // The worker's own projects_session end wins: never overwrite a recorded outcome.
       ...(body.outcome !== undefined && !existing.sessionOutcome
         ? { sessionOutcome: body.outcome }
         : {}),

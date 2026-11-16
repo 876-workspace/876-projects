@@ -809,7 +809,7 @@ export async function commandDelegate(
     const summary = [
       `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
       command,
-      `It joins the Brief when it calls brief_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+      `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
     ].join('\n')
 
     if (json) {
@@ -868,7 +868,7 @@ export async function commandDelegate(
   const mName = created.model ?? target?.model ?? 'default'
   const summary =
     startResult.state === 'running'
-      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check delegation_status before reporting its state.`
+      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
       : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
 
   if (json) {

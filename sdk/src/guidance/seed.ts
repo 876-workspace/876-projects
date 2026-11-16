@@ -15,7 +15,7 @@ import {
 import { DOCUMENT_TEMPLATES, renderTemplateBody } from './contracts.js'
 
 export const deliveryLifecycleContract =
-  'Record verification and results before ending a session. Finish with session_end, including outcome, summary and changedPaths.'
+  'Record verification and results before ending a session. Finish with projects_session end, including outcome, summary and changedPaths.'
 const guides = [
   {
     slug: 'projects-core',
@@ -29,38 +29,38 @@ const guides = [
     summary:
       'Solo, orchestrated and mixed delivery: what to organize in 876, how delegated work reports back, and who owns what.',
     changeSummary:
-      'Describe delivery with delegate, native launches and recovery reports',
+      'Describe delivery with the delegate.start workflow, native launches and recovery reports',
     body: `Projects supports solo, orchestrated and mixed work across Claude Code, Codex, opencode, Cursor, Gemini, Antigravity, T3 Code and other harnesses or CLIs.
 
 ## Solo
 
-Track code changes and release work in a session on a tracked project. Pass an Issue only when the user names one; otherwise the session creates one. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with session_update, verify the work, complete the Issue with issue_update, and finish with session_end. A separate report is optional unless requested. When you write a Plan and "plans in repo" allows it, write plans/<slug>/plan.md, its decisions and one report in the repository, then upload them with plan_import; see guidance_get("projects/planning-folder").
+Track code changes and release work in a session on a tracked project. Pass an Issue only when the user names one; otherwise the session creates one. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with projects_session update, verify the work, complete the Issue with projects_write resource issue action update, and finish with projects_session end. A separate report is optional unless requested. When you write a Plan and "plans in repo" allows it, write plans/<slug>/plan.md, its decisions and one report in the repository, then upload them with the plan.import workflow; see the guidance projects/planning-folder (projects_read resource guidance).
 
 ## Orchestrated
 
-Organize the delivery first: Issues with acceptance criteria, a Goal that groups them, a Plan, Decisions, and a Run whose Steps are the phases. Give each worker a Brief. Delegate with \`delegate\`, or launch any agent yourself with the Brief id in its prompt; \`guidance_get("projects/delegation")\` explains both ways, how notices report child outcomes, how to wait without polling, and how to retry on the same Brief. Operating rules: \`guidance_get("projects/orchestrator-defaults")\`. You own commits, branches, pushes and merges, and you review every diff before accepting it.
+Organize the delivery first: Issues with acceptance criteria, a Goal that groups them, a Plan, Decisions, and a Run whose Steps are the phases. Give each worker a Brief. Delegate with the delegate.start workflow, or launch any agent yourself with the Brief id in its prompt; the guidance \`projects/delegation\` (projects_read resource guidance) explains both ways, how notices report child outcomes, how to wait without polling, and how to retry on the same Brief. Operating rules: the guidance \`projects/orchestrator-defaults\` (projects_read resource guidance). You own commits, branches, pushes and merges, and you review every diff before accepting it.
 
 ## Reports
 
-Every delegated unit ends with a written Execution Report: work performed, results, verification evidence (each check as command, result, and observed, not-run or could-not-run-here), changed paths, docs impact, limitations and handoff needs, including failures. Workers submit it with \`execution_report_submit\` (status \`final\`, or \`partial\` naming the blocker, plus \`result\`) before \`session_end\`; use a stable \`sourceRef\` when retrying a submission. A \`session_end\` summary alone is not the written report.
+Every delegated unit ends with a written Execution Report: work performed, results, verification evidence (each check as command, result, and observed, not-run or could-not-run-here), changed paths, docs impact, limitations and handoff needs, including failures. Workers submit it with the \`execution.report\` workflow (status \`final\`, or \`partial\` naming the blocker, plus \`result\`) before \`projects_session end\`; use a stable \`sourceRef\` when retrying a submission. A \`projects_session end\` summary alone is not the written report.
 
 When a worker ends without a report, 876 files a recovery report for it: written by 876, labelled synthetic, listing the exit cause, changed paths and scope. It preserves the evidence; it never proves that a check passed.
 
 ## Workers and access
 
-Workers with Projects access update, report and end their own Execution. A worker denied an Issue calls \`access_request\` with issue, capability and reason, and continues independent work while waiting. A worker without Projects access returns the complete written report in its reply; the orchestrator saves it against that child with \`execution_report_submit\` and ends the child. Never share privileged credentials with another harness. Deeper delegation follows the same rules; each child's parent is the Execution that launched it, and its Run is its Brief's Run.
+Workers with Projects access update, report and end their own Execution. A worker denied an Issue creates an access_request (\`projects_write resource access_request\`) with issue, capability and reason, and continues independent work while waiting. A worker without Projects access returns the complete written report in its reply; the orchestrator saves it against that child with the \`execution.report\` workflow and ends the child. Never share privileged credentials with another harness. Deeper delegation follows the same rules; each child's parent is the Execution that launched it, and its Run is its Brief's Run.
 
 ## Inspecting work
 
-\`delegation_status\` shows your children with process status, work result and review state. \`sessions_list(root=<session id>, state="all")\` shows the whole tree. Read reports with \`execution_reports_list(executionId)\` and \`execution_report_get(report)\`. Aggregate results on the main session: a requested release or orchestration report belongs there via \`execution_report_submit\`, never in \`issue_create\`, \`issue_comment\` or Docs. Complete the assigned Issue only when its work is complete.
+\`projects_read resource delegation\` shows your children with process status, work result and review state. \`projects_read resource session with root=<session id>, state="all"\` shows the whole tree. Read reports with \`projects_read resource execution_report with executionId\` and \`projects_read resource execution_report with report\`. Aggregate results on the main session: a requested release or orchestration report belongs there via the \`execution.report\` workflow, never in \`projects_write resource issue action create\`, \`issue_comment\` or Docs. Complete the assigned Issue only when its work is complete.
 
 ## Docs
 
-Docs are a normal finishing step. Before closing tracked implementation, run \`docs_check\` then \`docs_write\` over the paths you changed, or record a specific no-impact reason. Keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: \`guidance_get("projects/progressive-docs")\`.
+Docs are a normal finishing step. Before closing tracked implementation, run the \`docs.check\` workflow then the \`docs.write\` workflow over the paths you changed, or record a specific no-impact reason. Keep documentation in 876 unless the project allows repository docs or the user asks for them. Workers state their docs impact in the report; the orchestrator owns pages that span workers. Guide: the guidance \`projects/progressive-docs\` (projects_read resource guidance).
 
 ## Preferences
 
-Project preferences from \`guidance_resolve\` (kind preference; project scope overrides organization scope) override these defaults, for example phase naming. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
+Project preferences from \`projects_context\` (kind preference; project scope overrides organization scope) override these defaults, for example phase naming. Mixed workflows follow these rules per unit; solo work needs no additional report.`,
   },
   {
     slug: 'projects/delegation',
@@ -74,13 +74,13 @@ Project preferences from \`guidance_resolve\` (kind preference; project scope ov
 
 ## Two ways to delegate
 
-|                                             | \`delegate\` (876 launches)                                          | Native launch (you launch)                                                                                             |
+|                                             | the delegate.start workflow (876 launches)                                          | Native launch (you launch)                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | Use when                                    | You want 876 to pick the model, start the worker and look after it | You prefer your harness's own subagents, another CLI, or T3 Code                                                       |
-| How                                         | \`delegate({ brief, role, target? })\` or \`delegate({ task })\`       | Any command or tool: \`codex exec\`, \`claude -p\`, \`agy\`, \`opencode run\`, a Claude Code subagent, T3 Code \`delegate_task\` |
-| Brief                                       | Reused, or created from \`task\`                                     | Create it first with \`briefs_create\`; put \`876 brief: <id>\` in the prompt                                              |
+| How                                         | the \`delegate.start\` workflow with \`{ brief, role, target? }\` or \`{ task }\`       | Any command or tool: \`codex exec\`, \`claude -p\`, \`agy\`, \`opencode run\`, a Claude Code subagent, T3 Code \`delegate_task\` |
+| Brief                                       | Reused, or created from \`task\`                                     | Create it first with \`projects_write resource brief action create\`; put \`876 brief: <id>\` in the prompt                                              |
 | Identity                                    | Set by 876                                                         | Automatic from Claude Code; elsewhere set \`PROJECTS_BRIEF_ID\` and \`PROJECTS_PARENT_SESSION\`                            |
-| Process watched                             | Yes, and stopped by \`delegation_cancel\` or \`maxRuntimeMs\`          | Yes when the 876 daemon runs; you stop it where it runs                                                                |
+| Process watched                             | Yes, and stopped by the \`delegate.cancel\` workflow or \`maxRuntimeMs\`          | Yes when the 876 daemon runs; you stop it where it runs                                                                |
 | Recovery report when the worker leaves none | Yes                                                                | Yes                                                                                                                    |
 
 Both ways produce the same records: a Brief, a child Execution linked to you, its process status, its reports and notices to you.
@@ -89,10 +89,10 @@ Both ways produce the same records: a Brief, a child Execution linked to you, it
 
 Delegated work is easiest to review when it sits in 876: Issues with acceptance criteria, a Goal that groups them, a Plan that says what changes and how it is proven, Decisions for binding choices, and a Run whose Steps are the phases. A good Brief states the objective, the Issues, code to reuse, binding Decisions, contracts, \`scopePaths\`, \`forbiddenPaths\`, steps, verification, and the docs the worker must publish. Workers receive only the Brief id; everything they need must be in the Brief or reachable from it.
 
-## Delegating with \`delegate\`
+## Delegating with the delegate.start workflow
 
 \`\`\`
-delegate({
+delegate.start({
   brief: "<Brief id>",          // or task: "<full description>" and 876 writes the Brief
   role: "implementer",          // researcher, reviewer, verifier, planner, documenter
   target: { profile: "<name>" },// optional; or { harness, model, effort }
@@ -113,11 +113,11 @@ If the 876 daemon cannot be reached, nothing is launched; the result contains a 
 ## Launching natively
 
 1. Create or pick the Brief.
-2. Put \`876 brief: <Brief id>\` in the prompt and tell the worker to call \`brief_context\` first and to finish with \`execution_report_submit\` and \`session_end\`.
+2. Put \`876 brief: <Brief id>\` in the prompt and tell the worker to call \`projects_context\` first and to finish with the \`execution.report\` workflow and \`projects_session end\`.
 3. From Claude Code, nothing else is needed: every Bash command already carries your identity in \`PROJECTS_PARENT_SESSION\`. From other harnesses or scripts, set \`PROJECTS_BRIEF_ID=<Brief id>\` and \`PROJECTS_PARENT_SESSION=<your Execution id>\` in the worker's environment.
-4. In T3 Code, use T3's own \`delegate_task\`; T3 owns the process, and the worker joins the Brief through \`brief_context\`.
+4. In T3 Code, use T3's own \`delegate_task\`; T3 owns the process, and the worker joins the Brief through \`projects_context\`.
 
-A worker joins in this order: a launcher's identity, the inherited parent context, its process ancestry on the same machine, or the Brief it names in \`brief_context\`. One of these is enough.
+A worker joins in this order: a launcher's identity, the inherited parent context, its process ancestry on the same machine, or the Brief it names in \`projects_context\`. One of these is enough.
 
 ## Watching children
 
@@ -126,15 +126,15 @@ Notices arrive without asking, in your next tool result and, in Claude Code, at 
 | Notice                     | Meaning                                                        | What to do                                                     |
 | -------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------- |
 | connected                  | The worker is running with 876                                 | Nothing                                                        |
-| not connected              | The worker has not reached 876 after the startup window        | Check \`delegation_status\`; it may be working without 876 tools |
+| not connected              | The worker has not reached 876 after the startup window        | Check \`projects_read resource delegation\`; it may be working without 876 tools |
 | finished / exited          | The process ended, with outcome and report                     | Review the report and the diff                                 |
 | lost                       | No process heartbeat for 10 minutes                            | Inspect the tree; re-delegate the same Brief                   |
 | report                     | The worker filed a report                                      | Review it                                                      |
-| question                   | The worker requests access                                     | Grant with \`access_grant\` or decline                           |
+| question                   | The worker requests access                                     | Grant with \`projects_write resource access_request action grant\` or decline                           |
 | scope                      | The worker changed files outside its scope                     | Review those files before accepting; nothing was reverted      |
 | route suspended / restored | A model route hit a quota or login failure, or is usable again | Do not use it before the reset; delegate without a target      |
 
-Trust notices and \`delegation_status\` over your memory of what you launched. Before you say a worker is running, finished or failed, check. To wait, call \`delegation_wait\` (one child or any child) or run \`eight76 wait --any\` in the background so your harness wakes you when it exits. Never poll process lists, scrape \`ps\`/\`pgrep\`, or read worker logs.
+Trust notices and \`projects_read resource delegation\` over your memory of what you launched. Before you say a worker is running, finished or failed, check. To wait, call the \`delegate.wait\` workflow (one child or any child) or run \`eight76 wait --any\` in the background so your harness wakes you when it exits. Never poll process lists, scrape \`ps\`/\`pgrep\`, or read worker logs.
 
 ## Three statuses
 
@@ -152,7 +152,7 @@ When a worker ends without a report, 876 writes one titled "Recovery report (syn
 
 ## Retrying
 
-Retry on the same Brief: \`delegate({ brief, continuationNote })\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`brief_context\` and continues from the existing changes. Create a new Brief only when the assignment itself changes. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
+Retry on the same Brief: the \`delegate.start\` workflow with \`{ brief, continuationNote }\`, where the note says what is done, what is left and what to avoid. The new worker sees earlier attempts and their reports in \`projects_context\` and continues from the existing changes. Create a new Brief only when the assignment itself changes. Do not retry a route before its reset time, and do not repeat an identical launch after a non-transient failure; fix the cause first.
 
 ## Reviewing and accepting
 
@@ -164,7 +164,7 @@ Workers that share a working tree see each other's changes, so give them disjoin
 
 ## Stopping a worker
 
-\`delegation_cancel\` stops a worker that 876 launched. A worker you launched yourself, or one T3 Code runs, must be stopped where it runs; then check \`delegation_status\`.`,
+the \`delegate.cancel\` workflow stops a worker that 876 launched. A worker you launched yourself, or one T3 Code runs, must be stopped where it runs; then check \`projects_read resource delegation\`.`,
   },
   {
     slug: 'projects/planning-exhibits',
@@ -208,13 +208,13 @@ Choose the simplest representation that proves each claim:
 
 Do not use a chart with fewer than three values or an exhibit that repeats adjacent prose. Mark invented numbers illustrative, distinguish current from proposed state, and omit empty sections instead of padding them. Exhibits are data rendered by 876.
 
-Escalate to a sandboxed artifact only when no exhibit can show the mechanism and interaction changes understanding, with a user request or clear need. Put truth first: derive all numbers from one shared model. Stop motion offscreen and under reduced motion, support keyboard use, and provide meaningful fallback text. Capture and read desktop and 390px screenshots before finishing. Source is limited to 1 MiB; use plan_artifact_create, plan_artifact_upload and plan_artifact_publish.
+Escalate to a sandboxed artifact only when no exhibit can show the mechanism and interaction changes understanding, with a user request or clear need. Put truth first: derive all numbers from one shared model. Stop motion offscreen and under reduced motion, support keyboard use, and provide meaningful fallback text. Capture and read desktop and 390px screenshots before finishing. Source is limited to 1 MiB; use projects_write resource plan_artifact action create, projects_write resource plan_artifact action upload and the plan_artifact.publish workflow.
 
 Optional: use [Anatomy](https://skills.wheresryan.sh/anatomy) with its own kit only when an invented physical object helps explain the mechanism. It takes real time.
 
 Optional recipes: an implementation plan may use milestones, flow and risks; an option comparison may show tradeoffs; a status refresh may report only newly gathered changes. These recipes never override planning rules.
 
-If needed, become orchestrator with session_update. Read planning_capabilities_get, call plan_exhibit_describe only for chosen IDs, inspect the repository, write with dryRun: true, fix all issues, then write and give the user the page URL.
+If needed, become orchestrator with projects_session update. Read projects_read resource planning_capability, call projects_read resource plan_exhibit only for chosen IDs, inspect the repository, write with dryRun: true, fix all issues, then write and give the user the page URL.
 
 Source is Markdown with JSON in typed fences, for example:
 
@@ -229,7 +229,7 @@ Source is Markdown with JSON in typed fences, for example:
     changeSummary:
       'Add titles and menu labels, writing for readers, and where a page lives',
     summary:
-      'How to document what you change: docs_check requirements, page kinds, tiers, who writes what, and docs_init.',
+      'How to document what you change: the docs.check workflow requirements, page kinds, tiers, who writes what, and the docs.init workflow.',
     body: `# Progressive Docs
 
 Docs let a person understand the software without reading its code: what each application does, how its features work, which rules it applies, and what it depends on. You write them progressively: document the part you changed, when you change it. Never scan a whole repository to document it.
@@ -237,21 +237,21 @@ Docs let a person understand the software without reading its code: what each ap
 ## The loop
 
 1. Change code.
-2. Call \`docs_check\` with every path you changed. It returns, per path, the entity that owns it, the pages that cover it, and the requirements the change creates, each with a compact template.
-3. For each requirement, read only the code it names, then publish the page with \`docs_write\` (up to eight pages per call). Or, for a behaviour or informational requirement, record a specific no-impact reason with \`docs_check\`.
-4. Call \`docs_check\` again. Finish when it reports no open contract or behaviour requirements.
+2. Call the \`docs.check\` workflow with every path you changed. It returns, per path, the entity that owns it, the pages that cover it, and the requirements the change creates, each with a compact template.
+3. For each requirement, read only the code it names, then publish the page with the \`docs.write\` workflow (up to eight pages per call). Or, for a behaviour or informational requirement, record a specific no-impact reason with the \`docs.check\` workflow.
+4. Call the \`docs.check\` workflow again. Finish when it reports no open contract or behaviour requirements.
 
 A path with no page counts as impact. "Nothing was documented before" is never a no-impact reason.
 
 ## How much to write
 
-The setting "docs depth" from guidance_resolve says how much is required. \`docs_check\` already applies it: it lists only the pages your organization's depth requires, and for each page the fields that depth requires.
+The setting "docs depth" from projects_context says how much is required. the \`docs.check\` workflow already applies it: it lists only the pages your organization's depth requires, and for each page the fields that depth requires.
 
 - **basic**: feature pages and overviews, in plain words.
 - **standard**: basic, plus rules, workflows your change touches and every interface.
 - **extensive**: standard, plus screens, permissions, quickstarts, runbooks, examples and diagrams, with every field filled.
 
-Writing more than the depth requires is always allowed. A page that leaves out a required field does not close its requirement; \`docs_write\` tells you which fields are missing.
+Writing more than the depth requires is always allowed. A page that leaves out a required field does not close its requirement; the \`docs.write\` workflow tells you which fields are missing.
 
 ## Requirement tiers
 
@@ -277,7 +277,7 @@ An algorithm is a Subsystem with one Workflow page for its steps and one Busines
 
 Mark each Business Rule \`specified\` when a person stated it, \`observed\` when you only read it from code, \`undefined\` when the code makes a choice nobody decided. A \`specified\` rule names the Decision that stated it. List each undecided choice under open questions.
 
-Module means a code boundary. A product module that the application declares in a catalog is a Product Area; pass the catalog to \`docs_init\` and do not invent other areas.
+Module means a code boundary. A product module that the application declares in a catalog is a Product Area; pass the catalog to the \`docs.init\` workflow and do not invent other areas.
 
 Document capabilities and contracts, not files. One page per source file is wrong. A function gets its own page only when it is public API. A Project, Goal, Issue or Plan is work and never gets a page on the Software map.
 
@@ -389,26 +389,26 @@ Pages may include typed exhibits in fenced blocks, the same catalog Plans use. E
 
 A reader should be able to ask why the software is the way it is. Three records answer that, and you link them instead of retelling them.
 
-- **Decisions.** Link each Decision to the entity it governs with \`decision_references_update\` (relation \`governs\`). The page then shows it. When a Decision is superseded, its pages are marked stale.
-- **Reports.** Your Execution Report has a section "How it works now". Write it for someone who will not read the code. \`phase_docs_draft\` gives it back to whoever writes the feature, workflow and subsystem pages.
+- **Decisions.** Link each Decision to the entity it governs with \`projects_write resource decision_reference action update\` (relation \`governs\`). The page then shows it. When a Decision is superseded, its pages are marked stale.
+- **Reports.** Your Execution Report has a section "How it works now". Write it for someone who will not read the code. the \`docs.draft\` workflow gives it back to whoever writes the feature, workflow and subsystem pages.
 - **Research.** A Decision cites the research file it relies on. Do not copy research into a page; the page shows it as background through the Decision.
 
 ## Who writes what
 
 - **Solo agent**: everything its change requires.
 - **Worker**: the pages for what it changed. List the published unit keys and no-impact reasons in the Execution Report.
-- **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews), Decisions that change documented behaviour and their links to the entities they govern, a concept page for each term the delivery defines, and a how-to page for each manual check that will be repeated. It checks the phase's paths with \`docs_check\` before ending the phase.
-- Every \`docs_write\` publishes a draft. Merge reconciliation verifies drafts against the merged code.
+- **Orchestrator**: pages that span workers (features, workflows, subsystems, overviews), Decisions that change documented behaviour and their links to the entities they govern, a concept page for each term the delivery defines, and a how-to page for each manual check that will be repeated. It checks the phase's paths with the \`docs.check\` workflow before ending the phase.
+- Every the \`docs.write\` workflow publishes a draft. Merge reconciliation verifies drafts against the merged code.
 
 ## Starting on a repository: the first map
 
-When \`docs_check\` reports no profile or an empty map, the orchestrator or solo agent makes the first map once. It is the same five steps for every repository:
+When the \`docs.check\` workflow reports no profile or an empty map, the orchestrator or solo agent makes the first map once. It is the same five steps for every repository:
 
 1. **Detect.** The profile lists the applications, services and packages from manifests.
-2. **Map.** Run \`docs_init\`. Pass the product modules the application declares in a catalog as \`modules\`. It creates the entities and stub pages.
-3. **Generate.** Run \`docs_collect_reference\` for every generator the repository can feed: openapi, schema, typedoc, error-catalog, statistics. Reference pages fill in without anyone writing them.
+2. **Map.** Run the \`docs.init\` workflow. Pass the product modules the application declares in a catalog as \`modules\`. It creates the entities and stub pages.
+3. **Generate.** Run the \`docs.collect_reference\` workflow for every generator the repository can feed: openapi, schema, typedoc, error-catalog, statistics. Reference pages fill in without anyone writing them.
 4. **Outline.** Write the overview page of each application, service and package from its manifest, its README, its route list and its navigation. Read no other source. This is the only prose of the first map.
-5. **Report.** Call \`docs_gaps\` for the Project and put its totals in your report: what is mapped, what is outlined, what is still a stub.
+5. **Report.** Call \`projects_read resource docs_gap\` for the Project and put its totals in your report: what is mapped, what is outlined, what is still a stub.
 
 Do not document features, workflows or rules during the first map. They are written when their code changes, or in a documentation Run.
 
@@ -416,15 +416,15 @@ Do not document features, workflows or rules during the first map. They are writ
 
 A person can ask for an area to be documented without changing its code. That is a documentation Run: one Software Entity and what is under it, to the organization's depth.
 
-1. Call \`docs_gaps\` with the entity. It lists the pages that are missing, stubs, stale or incomplete, each with its template and the source paths it is bound to.
-2. Read only those paths. Publish the pages with \`docs_write\`, at most eight per call.
-3. Call \`docs_gaps\` again. Finish when it lists nothing for that entity, or when what is left needs a person: list each such question.
+1. Call \`projects_read resource docs_gap\` with the entity. It lists the pages that are missing, stubs, stale or incomplete, each with its template and the source paths it is bound to.
+2. Read only those paths. Publish the pages with the \`docs.write\` workflow, at most eight per call.
+3. Call \`projects_read resource docs_gap\` again. Finish when it lists nothing for that entity, or when what is left needs a person: list each such question.
 
 A documentation Run changes no code. Split it by entity: one Brief per product area or subsystem.
 
 ## Generated reference
 
-Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, data models from schemas, error codes from registries (\`docs_collect_reference\`). Spend your effort on what code cannot say: purpose, behaviour, rules, failure paths and examples.`,
+Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, data models from schemas, error codes from registries (the \`docs.collect_reference\` workflow). Spend your effort on what code cannot say: purpose, behaviour, rules, failure paths and examples.`,
   },
   {
     slug: 'projects/planning-folder',
@@ -475,7 +475,7 @@ A worker reads the shared rules and its own Brief. A Brief quotes the Decision s
 
 ## Uploading
 
-Upload with plan_import (or eight76 plans import) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
+Upload with the plan.import workflow (or eight76 plans import) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
 
 Remove the folder from the repository only after the final import reports no problems, in a separate pull request, when the user agrees.
 
@@ -495,14 +495,14 @@ Decisions stay linked to the software they govern. Research a Decision cites is 
 
 | Stage | One agent | Orchestrator with workers | Record, if you make one |
 |---|---|---|---|
-| 1. Start | Use the session you were given, or session_start once. | Same. | Session, Issue |
-| 2. Understand | software_context for the paths or the concept you will touch. | Same, before you plan. | none |
+| 1. Start | Use the session you were given, or projects_session start once. | Same. | Session, Issue |
+| 2. Understand | projects_context for the paths or the concept you will touch. | Same, before you plan. | none |
 | 3. Plan | For non-trivial work: a Plan, and a Decision for each choice. | A Plan, Decisions, and a Run whose Steps are the phases. | Plan, Decisions |
 | 4. Assign | Skip. | One Brief per worker. | Briefs |
 | 5. Build | Change the code. | Workers do this for their Brief. | Changes |
 | 6. Report | A report when asked. | Each worker reports before it stops. | Reports |
 | 7. Review | Run your checks. | Read the report and the diff, run the checks. | Review, Verification |
-| 8. Close | Complete the Issue, then session_end. | Same. | none |
+| 8. Close | Complete the Issue, then projects_session end. | Same. | none |
 
 A typo or a one-line fix is stages 1, 5 and 8. A team that plans in its own tool, or not at all, skips stage 3 here. Nothing in this table blocks work.
 
@@ -512,7 +512,7 @@ Decide the pages before the code. In the plan's Documentation section, list each
 
 | Page title | Kind | Menu label | Doc set | Group | New or update |
 
-Use "Titles and menu labels" for the title. Put each page in the Project whose code it describes, and link to pages in other Projects instead of copying them. Copy the rows a worker owns into its Brief. The worker writes those pages after its code works, then runs docs_check.
+Use "Titles and menu labels" for the title. Put each page in the Project whose code it describes, and link to pages in other Projects instead of copying them. Copy the rows a worker owns into its Brief. The worker writes those pages after its code works, then runs the docs.check workflow.
 
 Authentication, permissions, secrets, money, customer emails and messages, and connections to other services: the orchestrator writes or reviews the "How it works", rule and integration pages for these after reading the code.
 
@@ -520,17 +520,17 @@ Authentication, permissions, secrets, money, customer emails and messages, and c
 
 Documentation is the one part 876 computes for you. It works out what is owed from the code you change, whatever process you follow.
 
-**Read.** Before you plan or change anything, read what is already known. software_context returns the entities that own your paths, their pages, the Decisions that govern them and the questions nobody decided. Read the pages before the code: they are shorter and they say why.
+**Read.** Before you plan or change anything, read what is already known. projects_context returns the entities that own your paths, their pages, the Decisions that govern them and the questions nobody decided. Read the pages before the code: they are shorter and they say why.
 
-**Write.** After you change code: docs_check with the changed paths, docs_write for each page it lists, docs_check again. If you write a report, explain how the result works in plain words under "How it works now"; 876 adds the list of pages you published.
+**Write.** After you change code: the docs.check workflow with the changed paths, the docs.write workflow for each page it lists, the docs.check workflow again. If you write a report, explain how the result works in plain words under "How it works now"; 876 adds the list of pages you published.
 
-**Check.** Before you finish, docs_check until nothing is open. If you review someone else's work, read their pages with the diff: a page that restates the code, states a guess as a fact, or does not start in plain words needs fixing.
+**Check.** Before you finish, the docs.check workflow until nothing is open. If you review someone else's work, read their pages with the diff: a page that restates the code, states a guess as a fact, or does not start in plain words needs fixing.
 
-If you write a Plan, say in it which pages each phase will create or update and which undecided questions it settles. If you write Briefs, brief_context already lists the pages each worker owes.
+If you write a Plan, say in it which pages each phase will create or update and which undecided questions it settles. If you write Briefs, projects_context already lists the pages each worker owes.
 
 ## What 876 tells you
 
-You do not need to remember this. 876 returns what is still open and the next call to make: in brief_context and guidance_resolve when you start, in docs_check and docs_write while you build, and in execution_report_submit and session_end when you finish. Follow the line that starts with "Next:".
+You do not need to remember this. 876 returns what is still open and the next call to make: in projects_context when you start, in the docs.check workflow and the docs.write workflow while you build, and in the execution.report workflow and projects_session end when you finish. Follow the line that starts with "Next:".
 
 ## When Documentation is off
 
@@ -570,7 +570,7 @@ const cards = [
       'Questions and decisions a person must answer: comments. Findings and verification: Execution Report. PR, branch and state: development links and Run fields.',
       'Several issues toward one result: goal.',
       'Worker assignments: Briefs. Retries reuse the Brief.',
-      'Time-boxed scheduling: cycle, when enabled. Plan progress: session_update.',
+      'Time-boxed scheduling: cycle, when enabled. Plan progress: projects_session update.',
       'Blocked by other work: blocks relation. Same work: duplicate.',
     ],
   },
@@ -578,13 +578,13 @@ const cards = [
     slug: 'projects/cards/delegation',
     name: 'Delegation',
     summary:
-      'Delegate with delegate (a Brief or a task), or launch any agent with "876 brief: <id>" in its prompt. Trust notices and delegation_status, not memory.',
+      'Delegate with the delegate.start workflow (a Brief or a task), or launch any agent with "876 brief: <id>" in its prompt. Trust notices and projects_read resource delegation, not memory.',
     rules: [
-      'Workers start with brief_context and end with a report; you own git and review the diff before accepting.',
-      'Wait with delegation_wait or eight76 wait --any in the background; never poll processes or read worker logs.',
+      'Workers start with projects_context and end with a report; you own git and review the diff before accepting.',
+      'Wait with the delegate.wait workflow or eight76 wait --any in the background; never poll processes or read worker logs.',
       'Retry on the same Brief with a continuationNote; create a new Brief only when the assignment changes.',
       'Suspended routes stay unused until their reset; delegate without a target to get a healthy one.',
-      'Guide: guidance_get("projects/delegation").',
+      'Guide: the guidance projects/delegation (projects_read resource guidance).',
     ],
   },
   {
@@ -593,7 +593,7 @@ const cards = [
     summary: 'Submit an Execution Report before ending the session.',
     rules: [
       'List each check as command, result, and observed, not-run or could-not-run-here.',
-      'Run docs_check on your changed paths first.',
+      'Run the docs.check workflow on your changed paths first.',
       'An orchestrator ends only after every child has finished, or after acknowledging each unfinished child with a reason.',
     ],
   },
@@ -613,12 +613,12 @@ const cards = [
     summary:
       'Read what is known before you start, document what you change, check before you finish.',
     rules: [
-      'Before you plan or change code, call software_context for your paths and read the pages it lists.',
-      'After you change code, call docs_check with the changed paths and publish each required page with docs_write.',
+      'Before you plan or change code, call projects_context for your paths and read the pages it lists.',
+      'After you change code, call the docs.check workflow with the changed paths and publish each required page with the docs.write workflow.',
       'Start every feature, workflow, rule and overview page in plain words.',
       'Mark what you could not confirm as inferred. Never state a guess as a fact.',
-      'Before you finish, call docs_check again until nothing is open.',
-      'Guide: guidance_get("projects/process").',
+      'Before you finish, call the docs.check workflow again until nothing is open.',
+      'Guide: the guidance projects/process (projects_read resource guidance).',
     ],
   },
 ]
@@ -629,7 +629,7 @@ const troubleshooting = [
     name: 'Worker environment not ready',
     summary:
       "The worker's environment is not ready. Nothing was launched and no model was called.",
-    tools: ['delegate'],
+    tools: ['delegate.start'],
     errorCodes: [
       'projects/workspace-missing',
       'projects/workspace-not-installed',
@@ -646,7 +646,7 @@ const troubleshooting = [
     name: 'Harness, model or access mode unavailable',
     summary:
       'The chosen harness, model or access mode cannot run here. Nothing was launched.',
-    tools: ['delegate'],
+    tools: ['delegate.start'],
     errorCodes: [
       'projects/invalid-model',
       'projects/harness-unavailable',
@@ -664,7 +664,7 @@ const troubleshooting = [
     name: 'Model route suspended',
     summary:
       'This model route hit a quota or login failure and is suspended until its reset time.',
-    tools: ['delegate'],
+    tools: ['delegate.start'],
     errorCodes: ['projects/route-suspended'],
     rules: [
       'Delegate without a target to use the next healthy route, or wait for the reset.',
@@ -677,7 +677,7 @@ const troubleshooting = [
     name: 'Brief attempts',
     summary:
       'A Brief can have many attempts, but each worker works on one Brief.',
-    tools: ['brief_context', 'delegate'],
+    tools: ['context.assignment', 'delegate.start'],
     errorCodes: [
       'projects/brief-attempt-conflict',
       'projects/brief-closed',
@@ -694,13 +694,13 @@ const troubleshooting = [
     name: 'Stopping workers',
     summary:
       '876 stops only workers it started, and a worker that ended stays ended.',
-    tools: ['delegation_cancel'],
+    tools: ['delegate.cancel'],
     errorCodes: [
       'projects/not-process-owner',
       'projects/runtime-status-terminal',
     ],
     rules: [
-      'not-process-owner: stop the worker where it runs (its terminal, T3 Code or its harness), then check delegation_status.',
+      'not-process-owner: stop the worker where it runs (its terminal, T3 Code or its harness), then check projects_read resource delegation.',
       'runtime-status-terminal: the worker already ended; read its report and re-delegate the same Brief if work remains.',
     ],
   },
@@ -778,16 +778,16 @@ const rules = [
     slug: 'projects/release-notes',
     name: 'Writing release notes',
     summary:
-      'Draft release notes from release_notes_context only, matching views, audiences, store limits, and evidence.',
+      'Draft release notes from projects_read resource release_notes only, matching views, audiences, store limits, and evidence.',
     enforcement: 'recommended' as const,
     workIntents: ['release'],
     body: `# Writing release notes
 
-Applies when drafting any note view of a Release (\`release_notes_context\`, \`release_notes_update\`).
+Applies when drafting any note view of a Release (\`projects_read resource release_notes\`, \`projects_write resource release_notes action update\`).
 
 ## Inputs
 
-Use only what \`release_notes_context\` returns: the change entries of this release, their linked Issues, Reports and
+Use only what \`projects_read resource release_notes\` returns: the change entries of this release, their linked Issues, Reports and
 Decisions, the bill of materials diff, verification records, the unit's previous notes and the organization's note
 settings (style, locales, approval). If something you would like to say is not in the inputs, leave it out.
 

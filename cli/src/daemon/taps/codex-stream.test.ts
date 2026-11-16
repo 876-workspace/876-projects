@@ -111,7 +111,7 @@ describe('createCodexStreamParser', () => {
       nativeSessionId: '019a0000-0000-7000-8000-000000000001',
       turnId: 't1',
       itemId: 'item_5',
-      attrs: { toolName: '876.issue_get' },
+      attrs: { toolName: '876.projects_read' },
     })
     expect(taps[10]).toEqual({
       kind: 'subagent.started',

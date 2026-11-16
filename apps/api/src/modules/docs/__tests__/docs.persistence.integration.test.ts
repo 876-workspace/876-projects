@@ -708,7 +708,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         generatorVersion: '1',
         generatedSourceId: generateId('docsGeneratedSource'),
         rendererKey: 'mcp-tool-registry',
-        snapshotJson: { tools: [{ name: 'docs_check' }] },
+        snapshotJson: { tools: [{ name: 'the docs.check workflow' }] },
       }
       await generated.refreshSection(section.id, input)
       await generated.refreshSection(section.id, input)
@@ -718,10 +718,10 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
             where: { sectionId: section.id },
           })
         ).map((row) => row.body)
-      ).toEqual(['tools name docs_check'])
+      ).toEqual(['tools name the docs.check workflow'])
       expect(
         (
-          await reads.searchDocs(tenantId, projectId, 'docs_check')
+          await reads.searchDocs(tenantId, projectId, 'the docs.check workflow')
         ).sections.map((row) => row.id)
       ).toEqual([section.id])
       expect(
@@ -781,7 +781,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           sectionId: section.id,
           generator: 'mcp-tool-registry',
           generatorVersion: '1',
-          snapshotJson: { tools: [{ name: 'docs_check' }] },
+          snapshotJson: { tools: [{ name: 'the docs.check workflow' }] },
           rendererKey: 'mcp-tool-registry',
           sourceFingerprint: 'fingerprint',
           verifiedSha: 'default-sha',
@@ -803,7 +803,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         generatorVersion: '1',
         generatedSourceId: generateId('docsGeneratedSource'),
         rendererKey: 'mcp-tool-registry-v2',
-        snapshotJson: { tools: [{ name: 'docs_check' }] },
+        snapshotJson: { tools: [{ name: 'the docs.check workflow' }] },
       })
       expect(
         await prisma.docsRevision.count({ where: { pageId: created.id } })

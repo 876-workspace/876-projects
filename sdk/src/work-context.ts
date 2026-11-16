@@ -51,7 +51,7 @@ export const compactAttemptSchema = z.object({
 })
 export type CompactAttempt = z.infer<typeof compactAttemptSchema>
 
-/** The bounded `phase` section of brief_context. */
+/** The bounded `phase` section of projects_context. */
 export const briefPhaseContextSchema = z.object({
   id: z.string(),
   number: z.number().int(),

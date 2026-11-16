@@ -3,8 +3,8 @@
  * specs (plans/stripe-style-documentation/fixtures/screenshot-fixtures.md).
  *
  * These are the stored shapes of pages written before the write-time checks
- * existed. F1's title ("GET /api/delivery/fleet") is refused by `docs_write`
- * today (DW-06e), so they cannot be seeded through `docs_write`: load them
+ * existed. F1's title ("GET /api/delivery/fleet") is refused by the `docs.write` workflow
+ * today (DW-06e), so they cannot be seeded through the `docs.write` workflow: load them
  * into a throwaway Project in a scratch database. Never into live data.
  *
  * The spec reads where each fixture was loaded from the environment:

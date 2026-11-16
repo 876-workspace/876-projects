@@ -133,7 +133,7 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
     gate: { kind: 'module', module: 'documentation' },
     owner: 'apps/api/src/modules/docs',
     summary:
-      'Generated metric and analytics-report pages from a registry export (docs_collect_reference, generator statistics).',
+      'Generated metric and analytics-report pages from a registry export (the docs.collect_reference workflow, generator statistics).',
   },
   {
     key: 'docs-why-panel',
@@ -181,7 +181,7 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
     gate: { kind: 'module', module: 'documentation' },
     owner: 'apps/api/src/modules/docs',
     summary:
-      'docs_gaps and documentation Briefs: what an entity or Project still owes, computed from its pages.',
+      'projects_read resource docs_gap and documentation Briefs: what an entity or Project still owes, computed from its pages.',
   },
   {
     key: 'docs-system-views',

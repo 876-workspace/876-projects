@@ -36,4 +36,4 @@ Decisions: `plans/releases-and-shared-rules/decisions/D04`, `D05`, `D06`, `D09`,
 ## Release notes
 
 Write facts in the changeset line. Notes for each audience are drafted from change entries with
-`release_notes_context`; follow the `projects/release-notes` guidance.
+`projects_read resource release_notes`; follow the `projects/release-notes` guidance.

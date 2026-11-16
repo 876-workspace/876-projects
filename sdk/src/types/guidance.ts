@@ -386,7 +386,7 @@ export const guidanceResolveInputSchema = z
       .max(2000)
       .optional()
       .describe(
-        'TODO(guidance): Description for optional repository parameter (remote URL or Repository id) on guidance_resolve.'
+        'TODO(guidance): Description for optional repository parameter (remote URL or Repository id) on projects_context.'
       ),
   })
   .strict()

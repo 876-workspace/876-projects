@@ -552,7 +552,7 @@ export type ExecutionDocsPublished = {
 }
 
 /**
- * What one Execution published with docs_write and the no-impact reasons it
+ * What one Execution published with the docs.write workflow and the no-impact reasons it
  * recorded. Read by the implementation report's appended Documentation
  * section. A page's missing fields are measured on its current content.
  */

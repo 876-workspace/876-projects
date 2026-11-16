@@ -248,7 +248,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
           code: 'projects/docs-unit-owner-not-found',
           httpStatus: 422,
           message:
-            "No Software Entity owns this page's source paths. Run docs_init for the repository, or create the owning entity with software_entity_upsert, then publish again.",
+            "No Software Entity owns this page's source paths. Run the docs.init workflow for the repository, or create the owning entity with projects_write resource software_entity action update, then publish again.",
         },
       ])
       expect(result.data?.published).toEqual([

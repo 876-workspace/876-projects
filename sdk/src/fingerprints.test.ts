@@ -75,7 +75,7 @@ describe('fingerprint engine', () => {
     ).not.toBe(fingerprintOpenApiOperation(operation).fingerprint)
 
     const tool = {
-      name: 'docs_check',
+      name: 'the docs.check workflow',
       description: 'Retrieve one page.',
       inputSchema: { type: 'object', properties: { page: { type: 'string' } } },
     }

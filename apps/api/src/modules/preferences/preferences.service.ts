@@ -294,7 +294,7 @@ export function definitions(
   }))
 }
 
-/** Agent-visible settings for `guidance_resolve`; never throws, never includes personal rows. */
+/** Agent-visible settings for `projects_context`; never throws, never includes personal rows. */
 export async function agentPreferences(
   organizationId: string,
   projectId: string | undefined,

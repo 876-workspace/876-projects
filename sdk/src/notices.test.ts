@@ -140,11 +140,11 @@ describe('notice block formatting', () => {
       )
       const block = formatNoticeBlock(notices, nowMs)
       const lines = block.split('\n')
-      expect(lines).toHaveLength(7) // '876 notices:' + 5 notice lines + '(+2 more: call delegation_status)'
+      expect(lines).toHaveLength(7) // '876 notices:' + 5 notice lines + '(+2 more: call projects_read resource delegation)'
       expect(lines[0]).toBe('876 notices:')
       expect(lines[1]).toContain('worker 0: message 0')
       expect(lines[5]).toContain('worker 4: message 4')
-      expect(lines[6]).toBe('(+2 more: call delegation_status)')
+      expect(lines[6]).toBe('(+2 more: call projects_read resource delegation)')
     })
   })
 
@@ -153,7 +153,7 @@ describe('notice block formatting', () => {
     const ts = Math.floor(nowMs / 1000)
     const block = formatNoticeBlock([sampleNotice('n1', ts, 'a: b.')], nowMs, 3)
     expect(block).toBe(
-      '876 notices:\n- 12:00 UTC a: b.\n(+3 more: call delegation_status)'
+      '876 notices:\n- 12:00 UTC a: b.\n(+3 more: call projects_read resource delegation)'
     )
   })
 })

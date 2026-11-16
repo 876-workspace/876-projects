@@ -293,7 +293,7 @@ export async function resolveUnitsByName(
     }
     if (!unit) {
       return {
-        error: `No release unit ${name} in this Project. List units with release_units_list.`,
+        error: `No release unit ${name} in this Project. List units with projects_read resource release_unit.`,
       }
     }
     if (!matched.some((m) => m.id === unit!.id)) matched.push(unit)

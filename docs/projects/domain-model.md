@@ -30,7 +30,7 @@ Project events (`status_changed`, `health_changed`, `lead_changed`, `dates_chang
 
 ## Preferences, Decisions, Briefs and Reviews
 
-- **Preference revisions.** A preference value at a scope (organization, project, user) carries a revision. A write sends the revision it read and gets `projects/preference-revision-conflict` when the setting changed. `preferences_resolve` returns the effective profile.
+- **Preference revisions.** A preference value at a scope (organization, project, user) carries a revision. A write sends the revision it read and gets `projects/preference-revision-conflict` when the setting changed. `projects_read resource preference` returns the effective profile.
 - **Decision revisions and references.** A Decision is an entity with a plan-scoped number, an immutable revision per edit and typed references to other records. Superseding a Decision marks linked docs stale.
 - **Brief size and parents.** A Brief has a size (small, medium, large) and an optional parent Brief (`parentBriefId`, `parentSections`) for chunks. The Brief keeps the context snapshot taken when it was written or last edited before work started.
 - **UsageObservation.** One recorded usage reading for an Execution, deduplicated on `(tenant, source, sourceEventId)` and rolled up into `ExecutionUsage`. Cost is an estimate and stays null while any observation is unpriced.

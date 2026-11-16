@@ -135,7 +135,7 @@ function formatWorkContext(payload: Omit<WorkContextPayload, 'markdown'>) {
   lines.push(
     current
       ? `Current: ${current.executionId ?? current.userId ?? 'unknown'} since ${new Date(current.startedAt * 1000).toISOString()} (${current.reason})`
-      : 'No coordinator recorded. Claim with plan_coordinator_claim.'
+      : 'No coordinator recorded. Claim with the plan.coordinator_claim workflow.'
   )
   for (const entry of recentChanges)
     lines.push(

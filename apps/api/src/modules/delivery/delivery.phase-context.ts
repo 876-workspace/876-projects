@@ -5,7 +5,7 @@ import * as takeover from './delivery.takeover-repository.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 
 /**
- * Compact, bounded phase records shared by brief_context and the coordinator
+ * Compact, bounded phase records shared by projects_context and the coordinator
  * takeover context. Everything here is derived from stored records so a
  * successor needs no transcript, local file or handoff from the previous agent.
  */
@@ -226,7 +226,7 @@ export function formatPhaseSection(phase: BriefPhaseContext): string {
     .join('\n')
 }
 
-/** Builds the bounded phase section of brief_context; null if the phase is gone. */
+/** Builds the bounded phase section of projects_context; null if the phase is gone. */
 export async function buildBriefPhaseContext(
   tenantId: string,
   input: {

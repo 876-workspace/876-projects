@@ -24,7 +24,7 @@ const NAV_SELECT = {
 
 const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
 const PUBLISHED_PAGE = { publishedRevisionId: { not: null } } as const
-// docs_init stub pages have no revision and sit on a proposed stub entity; they
+// the docs.init workflow stub pages have no revision and sit on a proposed stub entity; they
 // stay listed and openable so readers see what is mapped but not yet written.
 export const STUB_UNIT_PAGE = {
   unitStatus: 'stub',
