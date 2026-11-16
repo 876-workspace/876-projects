@@ -315,7 +315,7 @@ Menu contract types live in `sdk/src/types/docs-catalog.ts:40-85`: `DOCS_MENU_OP
 `buildIntegrationOpenApi()` (`apps/api/src/modules/integration/integration.openapi.ts:233-290`) converts `:param` to `{param}` (`236`), populates `operationId`, `summary`, `security: [{ integrationBearer: [] }]`, `'x-required-scopes'`, placeholder `responses.default` (`237-248`), path/query `parameters` via `z.toJSONSchema(contract, { unrepresentable: 'any' })` (`249-265`), and `requestBody` via `z.toJSONSchema(operation.body, { unrepresentable: 'any' })` (`266-274`). It never emits `tags`, operation `description`, `example`/`examples`, `info.description`, or `servers` (`280-289`).
 
 Three verbatim samples from `apps/api/openapi/integration.json`:
-1. `apps/api/openapi/integration.json:17-108` (`GET /v1/integration/projects`): `"operationId": "integration.listProjects"`, `"summary": "List projects visible to the integration client."`, 6 query `parameters`, `"x-required-scopes": ["projects:read"]`, placeholder `responses.default`, no `tags`/`description`/`examples`.
+1. `apps/api/openapi/integration.json:17-108` (`GET /v1/integration/projects`): `"operationId": "integration.listProjects"`, `"summary": "List projects visible to the integration client."`, 7 query `parameters` (`33-107`: `status`, `lead`, `q`, `include_archived`, `limit`, `starting_after`, `ending_before`), `"x-required-scopes": ["projects:read"]`, placeholder `responses.default`, no `tags`/`description`/`examples`.
 2. `apps/api/openapi/integration.json:2296-2354` (`POST /v1/integration/webhook-endpoints`): `"operationId": "integration.createWebhookEndpoint"`, `"summary": "Register a webhook endpoint."`, JSON `requestBody` schema (`url`, `eventTypes`, `secret`, `enabled`), `"x-required-scopes": ["webhooks:manage"]`, placeholder `responses.default`, no `tags`/`description`/`examples`.
 3. `apps/api/openapi/integration.json:2451-2478` (`DELETE /v1/integration/webhook-endpoints/{endpointId}`): `"operationId": "integration.deleteWebhookEndpoint"`, `"summary": "Delete a webhook endpoint."`, path param `endpointId`, `"x-required-scopes": ["webhooks:manage"]`, placeholder `responses.default`, no `tags`/`description`/`examples`.
 
@@ -331,7 +331,7 @@ Three verbatim samples from `apps/api/openapi/integration.json`:
 ## 11. MCP tool registry (`mcp/src/tool-policy.ts` & `mcp-tool-registry`)
 
 **Files & lines:**
-- `mcp/src/tool-policy.ts:25-33` (`McpToolPolicyEntry`, 87 entries in `MCP_TOOL_POLICY`)
+- `mcp/src/tool-policy.ts:25-33,94-512` (`McpToolPolicyEntry`, 172 entries in `MCP_TOOL_POLICY`)
 - `mcp/src/scripts/export-tool-registry.ts:24-54` (`exportToolRegistry`)
 - `mcp/src/tool-snapshot.ts:11-33` (`collectMcpToolSnapshot`)
 - `sdk/src/doc-generator-contracts.ts:120-131` (`mcpToolSnapshotSchema`)
@@ -341,7 +341,7 @@ Three verbatim samples from `apps/api/openapi/integration.json`:
 - `mcp/src/docs-tool-text.ts:25-26` (`docs_check` description)
 
 **Current behaviour:**
-No MCP tool has a human title, and existing `description` strings are multi-sentence agent instructions rather than short sidebar labels. `McpToolPolicyEntry` in `mcp/src/tool-policy.ts:25-33` (87 entries in `MCP_TOOL_POLICY`) stores only `{ access, capability, profiles, resource?, unscoped? }`. Across all 223 literal `server.registerTool(...)` calls in `mcp/src/**/*.ts`, **0** define a `title` property before `inputSchema`, and `exportToolRegistry()` (`mcp/src/scripts/export-tool-registry.ts:24-54`), `collectMcpToolSnapshot()` (`mcp/src/tool-snapshot.ts:11-33`), and `mcpToolSnapshotSchema = z.strictObject({ name, description, inputSchema, outputSchema })` (`sdk/src/doc-generator-contracts.ts:120-131`) all drop or forbid extra properties. `generateMcpToolRegistry` (`sdk/src/doc-generators.ts:75-122`) renders `tool.name` and `firstLine(tool.description)` in its Markdown table; `collectMcpTools` (`mcp/src/docs-collectors.ts:327-340`), `mcpToolsFrom`, and `buildSetMenu` (`docs.catalog.ts:829-836, 640-652`) pass `tool.name` as menu `title` and `tool.description` as `summary`. Across 219 single-string literal tool descriptions in `mcp/src/`, lengths span **29–714 chars (avg 162.2)** — e.g. `code_attribution_get`: `'Show file or session attribution (harness, model, Brief, Run, commits). Pass repository with path for a file, or execution for a session.'`; `goal_create`: `'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. ...'`; `docs_check` (`mcp/src/docs-tool-text.ts:25-26`): 291 chars.
+No MCP tool has a human title, and existing `description` strings are multi-sentence agent instructions rather than short sidebar labels. `McpToolPolicyEntry` in `mcp/src/tool-policy.ts:25-33` (`MCP_TOOL_POLICY` at `94-512`, 172 entries) stores only `{ access, capability, profiles, resource?, unscoped? }`. Across all 223 string-literal `server.registerTool(...)` calls (226 total `registerTool` calls) in `mcp/src/**/*.ts`, **0** define a `title` property before `inputSchema`, and `exportToolRegistry()` (`mcp/src/scripts/export-tool-registry.ts:24-54`), `collectMcpToolSnapshot()` (`mcp/src/tool-snapshot.ts:11-33`), and `mcpToolSnapshotSchema = z.strictObject({ name, description, inputSchema, outputSchema })` (`sdk/src/doc-generator-contracts.ts:120-131`) all drop or forbid extra properties. `generateMcpToolRegistry` (`sdk/src/doc-generators.ts:75-122`) renders `tool.name` and `firstLine(tool.description)` in its Markdown table; `collectMcpTools` (`mcp/src/docs-collectors.ts:327-340`), `mcpToolsFrom`, and `buildSetMenu` (`docs.catalog.ts:829-836, 640-652`) pass `tool.name` as menu `title` and `tool.description` as `summary`. Across 219 single-string literal tool descriptions in `mcp/src/`, lengths span **29–714 chars (avg 162.2)** — e.g. `code_attribution_get`: `'Show file or session attribution (harness, model, Brief, Run, commits). Pass repository with path for a file, or execution for a session.'`; `goal_create`: `'Create a Goal after a bounded goals_list search. Use only for a meaningful result spanning several Issues with recognizable exit criteria. ...'`; `docs_check` (`mcp/src/docs-tool-text.ts:25-26`): 291 chars.
 
 **Covering tests:**
 - `mcp/src/tool-policy.test.ts`
@@ -370,7 +370,7 @@ No MCP tool has a human title, and existing `description` strings are multi-sent
 - `apps/api/src/modules/docs/docs.catalog.ts:627-639,820-826` (`errorCodesFrom`, `buildSetMenu`)
 
 **Current behaviour:**
-**No — errors do not have human titles.** `ErrorDef` (`sdk/src/shared/core/types/errors.ts:21-25`) is `{ message: string; httpStatus: HttpStatusCode; description?: string }`. In `apps/api/src/http/errors.ts`, all **421** entries in `PROJECTS_ERRORS` (`4-1791`) use only `{ message, httpStatus }` (0 entries define `description` or `title`; the only `description?: string` in that file is on `ProjectsError` / `ErrorOptions` at `1799, 1810`). Across all 47 scanned error files (`sdk/src/shared/core/lib/errors/*.ts`, `apps/api/src/http/errors.ts`, `linear-compat.errors.ts`, `delivery.delegation-errors.ts`, `sdk/src/shared/account/errors.ts`), **0** `title:` fields exist. The collector/generator pipeline (`collectErrorRegistry`, strict `errorCatalogEntrySchema`, `generateReference` case `'error-catalog'`, `errorCodesFrom` and `buildSetMenu`) extracts `{ code, domain, message, status, retryable, owner, state, renamedTo? }` and sets menu `title: error.code` and `summary: error.message`.
+**No — errors do not have human titles.** `ErrorDef` (`sdk/src/shared/core/types/errors.ts:21-25`) is `{ message: string; httpStatus: HttpStatusCode; description?: string }`. In `apps/api/src/http/errors.ts`, all **418** entries in `PROJECTS_ERRORS` (`4-1791`) use only `{ message, httpStatus }` (0 entries define `description` or `title`; the only `description?: string` in that file is on `ProjectsError` / `ErrorOptions` at `1799, 1810`). Across all 47 scanned error files (`sdk/src/shared/core/lib/errors/*.ts`, `apps/api/src/http/errors.ts`, `linear-compat.errors.ts`, `delivery.delegation-errors.ts`, `sdk/src/shared/account/errors.ts`), **0** `title:` fields exist. The collector/generator pipeline (`collectErrorRegistry`, strict `errorCatalogEntrySchema`, `generateReference` case `'error-catalog'`, `errorCodesFrom` and `buildSetMenu`) extracts `{ code, domain, message, status, retryable, owner, state, renamedTo? }` and sets menu `title: error.code` and `summary: error.message`.
 
 **Covering tests:**
 - `mcp/src/docs-collectors.test.ts:95-145`
@@ -379,7 +379,7 @@ No MCP tool has a human title, and existing `description` strings are multi-sent
 - `src/features/docs/components/docs-reference.test.tsx:21`
 
 **Notes / surprises / unconfirmed:**
-- All 421 `PROJECTS_ERRORS` entries lack `title` and `description`, leaving raw `error.code` as the only label in the Errors menu group.
+- All 418 `PROJECTS_ERRORS` entries lack `title` and `description`, leaving raw `error.code` as the only label in the Errors menu group.
 
 ---
 
@@ -596,7 +596,7 @@ Agents receive **no** heading skeletons, worked examples, banned-phrase guidance
 ## 16. `sdk/src/docs-archetypes.ts` (`DOCS_ARCHETYPES`) importers and navigation usage
 
 **Files & lines:**
-- Definition: `sdk/src/docs-archetypes.ts:4-113` (`DOCS_ARCHETYPES`: `['api-first', 'ui-first', 'service', 'cli', 'sdk', 'desktop', 'projects-app']`, `DEFAULT_ARCHETYPE_GROUPS:17-62`, `archetypeForProfile:67-88`, `composeCategoryGroups:93-103`)
+- Definition: `sdk/src/docs-archetypes.ts:4-113` (`DOCS_ARCHETYPES`: `['api-first', 'ui-first', 'service', 'cli', 'sdk', 'desktop', 'projects-app']`, `DEFAULT_ARCHETYPE_GROUPS:17-62`, `archetypeForProfile:67-90`, `composeCategoryGroups:96-113` with JSDoc at `92-95`)
 - All 6 non-test importers:
   1. `sdk/src/index.ts:855` (`export * from './docs-archetypes.js'`)
   2. `sdk/src/contracts.ts:27-32` (`archetypeForProfile`, `composeCategoryGroups`, `DEFAULT_ARCHETYPE_GROUPS`, `DOCS_ARCHETYPES`)
@@ -975,8 +975,8 @@ Every assumption contradiction and notable architectural gap discovered across Q
 7. **`docsPageMarkdown` summary non-suppression & untested suppression (Q6):** `DocsDetail` (`docs-data.tsx:281-286`) hides `detail.page.summary` when `purpose` exists, but `docsPageMarkdown` (`src/features/docs/docs-markdown.ts:104-110`) does not, set/prev-next/search cards still render `summary`, and no test asserts this suppression.
 8. **Unit key format (`<kind>:<container>/<name>`) & unresolved cross-references (Q7):** Keys do not use a literal `"unit:"` prefix; they use `<kind>:<container>/<name>`. Alongside `feature` (`businessRules`, `dependsOn`) and `sdk-resource` (`methods`), generic rendering in `docs-fields.tsx:298-328, 347-382, 474-512` leaks raw unit keys and `entityKey` values across `overview`, `architecture`, `workflow`, `feature.related`, `sdk-method.resource`, `ui-surface.actions`, `runbook.service`, and `quickstart.next`.
 9. **Zero human titles in error & MCP registries; zero metadata in `integration.json` (Q10–Q12):**
-   - `PROJECTS_ERRORS` (`apps/api/src/http/errors.ts:4-1791`, 421 entries) and 47 scanned error files have **0** `title` fields (and 0 `description` fields in `PROJECTS_ERRORS`).
-   - All 223 `server.registerTool(...)` calls and 87 `MCP_TOOL_POLICY` entries have **0** `title` fields; `mcpToolSnapshotSchema` (`z.strictObject`) rejects extra fields; 219 single-string literal descriptions average 162.2 chars (29–714 chars).
+   - `PROJECTS_ERRORS` (`apps/api/src/http/errors.ts:4-1791`, 418 entries) and 47 scanned error files have **0** `title` fields (and 0 `description` fields in `PROJECTS_ERRORS`).
+   - All 223 string-literal `server.registerTool(...)` calls (226 total `registerTool` calls) and 172 `MCP_TOOL_POLICY` entries (`mcp/src/tool-policy.ts:94-512`) have **0** `title` fields; `mcpToolSnapshotSchema` (`z.strictObject`) rejects extra fields; 219 single-string literal descriptions average 162.2 chars (29–714 chars).
    - `apps/api/openapi/integration.json` (22 operations) has **0** `tags`, **0** operation `description`s, **0** `example`/`examples`, no `info.description`, and no `servers`.
 10. **Next.js (`src/app/api/**`) vs Express (`apps/api`) `endpoint` equivalence (Q13):** `docsSetForPage` (`sdk/src/docs-templates.ts:1735-1744`), `DOCS_RULES` `'http-route'` (`sdk/src/docs-rules.ts:93-106`), `suggestedKind`, `DOCS_UNIT_ENTITY_SHAPE.endpoint`, `resolveUnitEntity`, and `planDetails` treat Next.js and Express routes identically, placing both into `api-reference`.
 11. **Template depth gaps & `compactDocsTemplate` omissions (Q15):** Only `overview`, `feature`, and `ui-surface` define `basic`-level fields (the other 8 inspected templates have 0 `basic` fields), and `compactDocsTemplate()` (`sdk/src/docs-templates.ts:1503-1523`) omits heading skeletons, worked examples, banned-phrase guidance, and word/length limits.
