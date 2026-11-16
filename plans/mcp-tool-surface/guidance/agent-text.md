@@ -129,6 +129,11 @@ Example:
 | Not found / no access on read        | `{ref}: not found.` (the same text in both cases, so existence doesn't leak)                                                          |
 | Workflow unknown                     | `Unknown workflow "{name}". Workflows: {comma list}.`                                                                                |
 | Duplicate idempotency key            | `Already applied with this idempotencyKey; returning the earlier result.`                                                             |
+| Revision not supported               | `This operation does not check revisions; send the item without expectedRevision.`                                                    |
+| Field not valid for action           | `Not used by this action; remove: ({fields})`                                                                                                    |
+| Refs not supported                   | `This operation takes no refs; put identifiers in filter or input.`                                                                   |
+| Project unknown                      | `The project for this work is unknown. Pass project, or an issue that belongs to one.`                                               |
+| Unknown operation id (internal)      | `Unknown operation "{id}". projects_describe lists the operations you may use.`                                                      |
 
 ### 5.1 First line of every result (display rule)
 

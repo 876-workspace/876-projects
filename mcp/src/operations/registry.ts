@@ -24,9 +24,29 @@ export type OperationRegistry = {
   byRegisteredName(name: string): Operation | undefined
   /** Operations whose feature is on and whose tool-level authority allows the principal. */
   allowedFor(config: Config, features: AgentFeatures): Operation[]
+  /**
+   * Validate input against the operation's schema without running it. A
+   * failure is the same invalid-input result `dispatch` returns, including the
+   * schema on the first failure per operation per connection.
+   */
+  validate(
+    id: string,
+    args: unknown
+  ): Promise<
+    { ok: true; value: unknown } | { ok: false; result: CallToolResult }
+  >
   /** Validate and run an operation through its fully wrapped handler. */
   dispatch(
     id: string,
+    args: unknown,
+    extra: ServerContext
+  ): Promise<CallToolResult>
+  /**
+   * Like `dispatch` for an operation already looked up, so one of several
+   * operations that share an id (route `context`) can be chosen by name.
+   */
+  dispatchOperation(
+    op: Operation,
     args: unknown,
     extra: ServerContext
   ): Promise<CallToolResult>
@@ -94,6 +114,27 @@ export function createOperationRegistry(
     return { value: result.value }
   }
 
+  async function validateOperation(
+    op: Operation,
+    args: unknown
+  ): Promise<
+    { ok: true; value: unknown } | { ok: false; result: CallToolResult }
+  > {
+    const checked = await validate(op, args)
+    if (!('message' in checked)) return { ok: true, value: checked.value }
+    const first = !schemaShown.has(op.id)
+    schemaShown.add(op.id)
+    return {
+      ok: false,
+      result: toolError(
+        'validation/invalid-arguments',
+        first
+          ? `Invalid input for ${label(op)}: ${checked.message}\nInput schema:\n${compactInputSchema(op)}`
+          : `Invalid input for ${label(op)}: ${checked.message}. projects_describe returns the schema.`
+      ),
+    }
+  }
+
   const registry: OperationRegistry = {
     add(op) {
       if (byName.has(op.registeredName))
@@ -120,13 +161,31 @@ export function createOperationRegistry(
             policyPreview(op.registeredName, config).allowed
         )
     },
+    async validate(id, args) {
+      const op = byId.get(id)
+      if (!op)
+        return {
+          ok: false,
+          result: toolError(
+            'validation/unknown-operation',
+            `Unknown operation "${id}". projects_describe lists the operations you may use.`
+          ),
+        }
+      return validateOperation(op, args)
+    },
     async dispatch(id, args, extra) {
       const op = byId.get(id)
+      // The gateway tools resolve resource and action first and answer with the
+      // agent-text §5 unknown resource/action text, which needs the caller's
+      // allowed list. This id-level text is only reached by internal callers.
       if (!op)
         return toolError(
           'validation/unknown-operation',
-          `Unknown operation "${id}".`
+          `Unknown operation "${id}". projects_describe lists the operations you may use.`
         )
+      return registry.dispatchOperation(op, args, extra)
+    },
+    async dispatchOperation(op, args, extra) {
       if (op.route === 'cli')
         return toolError(
           'validation/operator-only',
@@ -141,17 +200,8 @@ export function createOperationRegistry(
             `${label(op)} is turned off for this organization (${feature}).`
           )
       }
-      const checked = await validate(op, args)
-      if ('message' in checked) {
-        const first = !schemaShown.has(op.id)
-        schemaShown.add(op.id)
-        return toolError(
-          'validation/invalid-arguments',
-          first
-            ? `Invalid input for ${label(op)}: ${checked.message}\nInput schema:\n${compactInputSchema(op)}`
-            : `Invalid input for ${label(op)}: ${checked.message}. projects_describe returns the schema.`
-        )
-      }
+      const checked = await validateOperation(op, args)
+      if (!checked.ok) return checked.result
       return op.handler(checked.value, extra)
     },
   }

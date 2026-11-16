@@ -17,15 +17,21 @@ describe('vocabulary resource (agents-docs v2)', () => {
     const workflow = systemGuidanceSeed.find(
       (entry) => entry.artifact.slug === 'projects/workflows'
     )!.revision.bodyMarkdown
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('plan_links_update')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('run_steps_create')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('briefs_create')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('delegate')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('brief_context')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'projects_write resource plan action link'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'projects_write with resource run or run_step and action create'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'projects_write resource brief action create'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('delegate.start')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('projects_context')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Keep Issues product-level')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('"Phase 1", "Phase 2"')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('docs_check')
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('docs_write')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('docs.check')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('docs.write')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
       'never provider, quota or usage notices'
     )
@@ -33,7 +39,7 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('predecessorBriefId')
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('successor Brief')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
-      'guidance_get("projects/planning-folder")'
+      'the guidance projects/planning-folder (projects_read resource guidance)'
     )
     expect(
       systemGuidanceSeed.some(
@@ -67,14 +73,13 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).toContain('## Agent workflow reports')
     expect(composed).toContain('never to a standalone Issue')
     expect(AGENT_INSTRUCTIONS).toContain(
-      'Complete the assigned Issue with issue_update'
+      'Complete the assigned Issue (projects_write issue update)'
     )
     expect(AGENT_INSTRUCTIONS).toMatch(
       /^Your own instructions \(user, CLAUDE\.md, AGENTS\.md, repository rules\) win;/
     )
-    expect(AGENT_INSTRUCTIONS).toContain('guidance_get("projects/process")')
     expect(AGENT_INSTRUCTIONS).toContain(
-      'guidance_get("projects/progressive-docs")'
+      'the guidance projects/process and projects/progressive-docs'
     )
     expect(instructionsForProfile()).toContain(
       'Read: before you plan or change code'
@@ -88,9 +93,11 @@ describe('vocabulary resource (agents-docs v2)', () => {
       'you own commits, branches, pushes and merges'
     )
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
-      'guidance_get("projects/process")'
+      'the guidance projects/process (projects_read resource guidance)'
     )
-    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('Delegate with delegate')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'Delegate with the delegate.start workflow'
+    )
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
       'You own commits, branches, pushes and merges'
     )
@@ -104,10 +111,12 @@ describe('vocabulary resource (agents-docs v2)', () => {
     )!.revision.bodyMarkdown
     expect(workflows).toContain('access_request')
     expect(workflows).not.toContain('eight76 agent run')
-    expect(WORKER_INSTRUCTIONS).toContain('"What is known"')
+    expect(WORKER_INSTRUCTIONS).toContain(
+      'the docs section of projects_context lists the pages'
+    )
     expect(WORKER_INSTRUCTIONS).toContain('keep one task in_progress')
     expect(WORKER_INSTRUCTIONS).toContain(
-      'submit execution_report_submit with status "final"'
+      'run the execution.report workflow with status "final"'
     )
     // Server instructions stay lean; blocks only surface through the resource.
     expect(AGENT_INSTRUCTIONS).not.toContain('## Projects vocabulary')

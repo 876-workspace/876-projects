@@ -17,6 +17,23 @@ import {
   buildProjectsOperatorClient,
 } from './server.js'
 
+/** The gateway tools sit next to the legacy ones until the cut-over. */
+const GATEWAY_TOOLS = new Set([
+  'projects_context',
+  'projects_read',
+  'projects_write',
+  'projects_describe',
+  'projects_workflow',
+  'projects_session',
+])
+
+const withoutGateway = <T extends { tools: { name: string }[] }>(
+  res: T
+): T => ({
+  ...res,
+  tools: res.tools.filter((tool) => !GATEWAY_TOOLS.has(tool.name)),
+})
+
 describe('server', () => {
   const { client: operatorClient } = createClient()
 
@@ -72,7 +89,7 @@ describe('server', () => {
     const client = new Client({ name: 'test-client', version: '1.0.0' })
     await client.connect(clientTransport)
 
-    const toolsRes = await client.listTools()
+    const toolsRes = withoutGateway(await client.listTools())
 
     expect(client.getInstructions()).toBe(buildServerInstructions())
     expect(toolsRes.tools.length).toBe(229)
@@ -324,7 +341,9 @@ describe('server', () => {
     await server.connect(serverTransport)
     const client = new Client({ name: 'worker-test', version: '1.0.0' })
     await client.connect(clientTransport)
-    const names = (await client.listTools()).tools.map((tool) => tool.name)
+    const names = withoutGateway(await client.listTools()).tools.map(
+      (tool) => tool.name
+    )
     expect(names.sort()).toEqual([
       'access_request',
       'access_request_get',
@@ -537,7 +556,7 @@ describe('server', () => {
     const client = new Client({ name: 'test-client', version: '1.0.0' })
     await client.connect(clientTransport)
 
-    const toolsRes = await client.listTools()
+    const toolsRes = withoutGateway(await client.listTools())
 
     expect(toolsRes.tools.length).toBe(229)
     expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(229)

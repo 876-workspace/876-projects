@@ -37,6 +37,7 @@ import {
   type OperationRegistry,
 } from './operations/index.js'
 import { createFeatureCache } from './feature-cache.js'
+import { registerGatewayTools } from './gateway/index.js'
 import {
   DEFAULT_FEATURES,
   filterFeatureInstructions,
@@ -197,6 +198,10 @@ export function buildProjectsMcpServerWithRegistry(
   )
   registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
+  // The gateway tools sit on the raw server: the operations they dispatch to
+  // are already wrapped. They are registered next to the legacy tools until
+  // Phase 3a.
+  registerGatewayTools(server, registry, config, () => features)
 
   return { server, registry }
 }

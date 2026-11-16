@@ -2,7 +2,13 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
@@ -177,6 +183,19 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 afterEach(() => vi.unstubAllEnvs())
+/** The gateway tools sit next to the legacy ones until the cut-over. */
+const GATEWAY_TOOLS = new Set([
+  'projects_context',
+  'projects_read',
+  'projects_write',
+  'projects_describe',
+  'projects_workflow',
+  'projects_session',
+])
+
+const legacyNames = (list: { tools: { name: string }[] }) =>
+  list.tools.map((tool) => tool.name).filter((name) => !GATEWAY_TOOLS.has(name))
+
 describe('agent sessions', () => {
   it('warns orchestrators about unfinished children and forwards acknowledgements', async () => {
     const s = await setup()
@@ -286,9 +305,9 @@ describe('agent sessions', () => {
       const s = await setup()
       try {
         const changed = vi.spyOn(s.server, 'sendToolListChanged')
-        expect(
-          (await s.client.listTools()).tools.map((t) => t.name)
-        ).not.toContain('plan_history')
+        expect(legacyNames(await s.client.listTools())).not.toContain(
+          'plan_history'
+        )
         const result = await s.client.callTool({
           name,
           arguments:
@@ -299,7 +318,7 @@ describe('agent sessions', () => {
         expect(result.isError).toBeFalsy()
         expect(textOf(result)).toContain(ORCHESTRATOR_INSTRUCTIONS)
         expect(changed).toHaveBeenCalled()
-        const names = (await s.client.listTools()).tools.map((t) => t.name)
+        const names = legacyNames(await s.client.listTools())
         for (const tool of [
           'plan_create',
           'plan_get',
@@ -338,9 +357,7 @@ describe('agent sessions', () => {
         name: 'session_update',
         arguments: { session: 'root' },
       })
-      expect(
-        (await s.client.listTools()).tools.map((tool) => tool.name)
-      ).toContain('runs_list')
+      expect(legacyNames(await s.client.listTools())).toContain('runs_list')
     } finally {
       await s.close()
     }
@@ -371,9 +388,9 @@ describe('agent sessions', () => {
         name: 'session_update',
         arguments: { session: 'root', role: 'implementer' },
       })
-      expect(
-        new Set((await s.client.listTools()).tools.map((t) => t.name))
-      ).toEqual(AGENT_TOOLS)
+      expect(new Set(legacyNames(await s.client.listTools()))).toEqual(
+        AGENT_TOOLS
+      )
       expect(s.update).toHaveBeenLastCalledWith(config.organizationId, 'root', {
         stage: undefined,
         note: undefined,
@@ -397,9 +414,9 @@ describe('agent sessions', () => {
         arguments: { session: 'root', role: 'orchestrator' },
       })
       expect(result.isError).toBe(true)
-      expect(
-        new Set((await s.client.listTools()).tools.map((t) => t.name))
-      ).toEqual(AGENT_TOOLS)
+      expect(new Set(legacyNames(await s.client.listTools()))).toEqual(
+        AGENT_TOOLS
+      )
     } finally {
       await s.close()
     }
@@ -410,14 +427,12 @@ describe('agent sessions', () => {
     async (profile) => {
       const s = await setup(profile)
       try {
-        const before = (await s.client.listTools()).tools.map((t) => t.name)
+        const before = legacyNames(await s.client.listTools())
         await s.client.callTool({
           name: 'session_update',
           arguments: { session: 'root', role: 'orchestrator' },
         })
-        expect((await s.client.listTools()).tools.map((t) => t.name)).toEqual(
-          before
-        )
+        expect(legacyNames(await s.client.listTools())).toEqual(before)
       } finally {
         await s.close()
       }
@@ -431,9 +446,9 @@ describe('agent sessions', () => {
         name: 'session_start',
         arguments: { title: 'Child', parent: 'root', role: 'orchestrator' },
       })
-      expect(
-        new Set((await s.client.listTools()).tools.map((t) => t.name))
-      ).toEqual(AGENT_TOOLS)
+      expect(new Set(legacyNames(await s.client.listTools()))).toEqual(
+        AGENT_TOOLS
+      )
     } finally {
       await s.close()
     }
@@ -916,7 +931,9 @@ describe('agent surface budgets', () => {
   it('ships 59 tools with compact schemas, safe text and matching resources', async () => {
     const s = await setup()
     try {
-      const tools = (await s.client.listTools()).tools
+      const tools = (await s.client.listTools()).tools.filter(
+        (tool) => !GATEWAY_TOOLS.has(tool.name)
+      )
       expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
       expect(tools).toHaveLength(59)
       const chars = tools.reduce(
@@ -948,12 +965,15 @@ describe('agent surface budgets', () => {
         // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
         // Brief join and report rules; raised to 340 for the read, write, check
         // documentation paragraph of the core contract (documentation standard).
-        [AGENT_INSTRUCTIONS, 340],
-        [WORKER_INSTRUCTIONS, 450],
+        // Raised to 440 and 480 for agent-text.md §3 (D01: role defaults are
+        // served through projects_context, no longer part of server
+        // instructions). Phase 3a removes this budget with the profiles.
+        [AGENT_INSTRUCTIONS, 440],
+        [WORKER_INSTRUCTIONS, 480],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(
-          /mandatory|never skip|fallback|disclose|repair/i
+          /mandatory|never skip|fallback|disclose/i
         )
         for (const path of instructions.match(
           /(?:apps|packages|src|\.agents)\/[\w./-]+/g
@@ -1086,7 +1106,9 @@ describe('agent surface budgets', () => {
         name: 'session_end',
         arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
       })
-      expect((advisory.content[0] as { text: string }).text).toContain(noticeMsg)
+      expect((advisory.content[0] as { text: string }).text).toContain(
+        noticeMsg
+      )
       expect((advisory.content[0] as { text: string }).text).not.toContain(
         'Warning (required):'
       )

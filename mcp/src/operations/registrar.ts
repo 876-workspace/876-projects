@@ -137,7 +137,7 @@ export function createOperationRegistrar(options: {
       entry.route === 'workflow' ? entry.id : entry.id.slice(dot + 1)
     const inputSchema = normalizeInputSchema(definition.inputSchema)
     const hasInput = definition.inputSchema !== undefined
-    const refParam = refParamFor(resource, inputSchema)
+    const refParam = entry.refParam ?? refParamFor(resource, inputSchema)
     const operation: Operation = {
       id: entry.id,
       resource,

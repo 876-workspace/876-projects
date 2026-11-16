@@ -1,0 +1,280 @@
+import type { Issue } from '@876/projects/contracts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { mockIssue } from '../handlers.test-fixtures.js'
+import { handleRead } from './read.js'
+import {
+  allText,
+  connectedGateway,
+  depsOf,
+  extra,
+  textOf,
+} from './test-support.js'
+
+const comments = {
+  object: 'list' as const,
+  data: [],
+  has_more: false,
+  total_count: 0,
+  url: '/comments',
+}
+
+let close: (() => Promise<void>) | undefined
+afterEach(async () => {
+  vi.restoreAllMocks()
+  await close?.()
+  close = undefined
+})
+
+async function gateway() {
+  const g = await connectedGateway()
+  close = g.close
+  vi.spyOn(g.operator.comments, 'list').mockResolvedValue({
+    data: comments,
+    error: null,
+  })
+  return g
+}
+
+const issueAs = (identifier: string): Issue => ({
+  ...mockIssue,
+  identifier,
+  number: Number(identifier.split('-')[1]),
+  title: `Title of ${identifier}`,
+})
+
+describe('projects_read', () => {
+  it('reads several refs in order and starts with the operation line', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'retrieve').mockImplementation(
+      async (_org, ref) => ({ data: issueAs(String(ref)), error: null })
+    )
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', refs: ['PROJ-1', 'PROJ-2'] },
+    })
+    expect(result.isError).not.toBe(true)
+    const text = textOf(result)
+    expect(text.split('\n')[0]).toBe('issue.get: 2 record(s)')
+    expect(text.indexOf('PROJ-1')).toBeLessThan(text.indexOf('PROJ-2'))
+    expect(text).toContain('Title of PROJ-1')
+    const records = (
+      result.structuredContent as { records: { ref: string; ok: boolean }[] }
+    ).records
+    expect(records.map((r) => r.ref)).toEqual(['PROJ-1', 'PROJ-2'])
+  })
+
+  it('maps limit onto the operation and a cursor onto its paging name', async () => {
+    const g = await gateway()
+    const list = vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [issueAs('PROJ-1'), issueAs('PROJ-2')],
+        has_more: true,
+        total_count: 9,
+        url: '/issues',
+      },
+      error: null,
+    })
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'issue',
+        action: 'list',
+        filter: { status: 'todo' },
+        limit: 2,
+      },
+    })
+    expect(list).toHaveBeenCalledWith('org_test_123', {
+      status: 'todo',
+      limit: 2,
+    })
+    expect(textOf(result).split('\n')[0]).toBe('issue.list: 2 record(s)')
+    expect(textOf(result)).toContain(
+      `${issueAs('PROJ-1').identifier} — Title of PROJ-1`
+    )
+    // The default limit is 10 when none is given.
+    await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', action: 'list' },
+    })
+    expect(list).toHaveBeenLastCalledWith('org_test_123', { limit: 10 })
+  })
+
+  it('passes a cursor to the operation that names it startingAfter', async () => {
+    const g = await gateway()
+    const list = vi.spyOn(g.operator.issues, 'retrieve')
+    list.mockResolvedValue({ data: mockIssue, error: null })
+    const paged = vi.spyOn(g.operator.comments, 'list').mockResolvedValue({
+      data: comments,
+      error: null,
+    })
+    await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'issue_comment',
+        action: 'list',
+        refs: ['PROJ-1'],
+        cursor: 'cmt_9',
+        limit: 3,
+      },
+    })
+    const call = paged.mock.calls.at(-1)!
+    expect(JSON.stringify(call)).toContain('cmt_9')
+  })
+
+  it('answers not found the same for a missing record and a forbidden one', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'retrieve').mockResolvedValue({
+      data: null,
+      error: { code: 'projects/not-found', message: 'Issue PROJ-9 not found' },
+    })
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', refs: ['PROJ-9'] },
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe('issue.get: PROJ-9\n\nPROJ-9: not found.')
+
+    vi.spyOn(g.operator.issues, 'retrieve').mockResolvedValue({
+      data: null,
+      error: { code: 'auth/forbidden', message: 'Not allowed' },
+    })
+    const forbidden = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', refs: ['PROJ-9'] },
+    })
+    expect(textOf(forbidden)).toBe(textOf(result))
+  })
+
+  it('names the right tool for a workflow, a write and a context operation', async () => {
+    const g = await gateway()
+    const call = async (resource: string, action: string) =>
+      textOf(
+        await g.client.callTool({
+          name: 'projects_read',
+          arguments: { resource, action },
+        })
+      )
+    expect(await call('docs', 'check')).toContain(
+      'docs.check is a workflow operation; call projects_workflow instead.'
+    )
+    expect(await call('issue', 'create')).toContain(
+      'issue.create is a write operation; call projects_write instead.'
+    )
+    expect(await call('context', 'assignment')).toContain(
+      'context.assignment is a context operation; call projects_context instead.'
+    )
+    expect(await call('workflow', 'docs.check')).toContain(
+      'docs.check is a workflow operation; call projects_workflow instead.'
+    )
+  })
+
+  it('refuses an operator-only operation and an unknown resource or action', async () => {
+    const g = await gateway()
+    const call = async (resource: string, action: string) =>
+      g.client.callTool({
+        name: 'projects_read',
+        arguments: { resource, action },
+      })
+    const cli = await call('agent_routing', 'get')
+    expect(cli.isError).toBe(true)
+    expect(textOf(cli)).toContain('is an operator action')
+    const unknown = await call('nothing', 'get')
+    expect(unknown.isError).toBe(true)
+    expect(textOf(unknown)).toContain(
+      'Unknown resource "nothing". Resources you may use: '
+    )
+    const noRefs = await call('issue', 'history')
+    expect(textOf(noRefs)).not.toContain('has no action')
+    const missing = await call('workspace', 'list')
+    expect(textOf(missing)).toContain(
+      '"workspace" has no action "list". Actions: get.'
+    )
+  })
+
+  it('reaches reads whose action is not one of the advertised four', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', action: 'get_brief', refs: ['PROJ-1'] },
+    })
+    expect(textOf(result).split('\n')[0]).toBe('issue.get_brief: PROJ-1')
+  })
+
+  it('projects summary, detail and fields, and keeps appended notice lines', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'retrieve').mockResolvedValue({
+      data: mockIssue,
+      error: null,
+    })
+    const summary = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', refs: ['PROJ-1'] },
+    })
+    const detail = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', refs: ['PROJ-1'], view: 'detail' },
+    })
+    expect(JSON.stringify(summary.structuredContent).length).toBeLessThan(
+      JSON.stringify(detail.structuredContent).length
+    )
+    expect(textOf(summary)).toContain(mockIssue.title)
+    const fields = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'issue',
+        refs: ['PROJ-1'],
+        fields: ['issue.title'],
+      },
+    })
+    expect(textOf(fields)).toContain(
+      `issue: ${JSON.stringify({ title: mockIssue.title })}`
+    )
+    expect(fields.structuredContent).toEqual({
+      issue: { title: mockIssue.title },
+    })
+  })
+
+  it('keeps live-guidance and notice lines after the projected text', async () => {
+    const g = await gateway()
+    vi.spyOn(g.registry, 'dispatch').mockResolvedValue({
+      content: [
+        { type: 'text', text: 'long original text '.repeat(200) },
+        {
+          type: 'text',
+          text: 'Guidance updated: projects/process. Notice line.',
+        },
+      ],
+    })
+    // A result with no structured content keeps 1,500 characters and the notice.
+    const result = await handleRead(
+      depsOf(g),
+      { resource: 'issue', refs: ['PROJ-1'] },
+      extra
+    )
+    const text = allText(result)
+    expect(text).toContain('… (view: "detail" for more)')
+    expect(text).toContain('Guidance updated: projects/process. Notice line.')
+    expect(text.indexOf('… (view')).toBeLessThan(text.indexOf('Notice line.'))
+    expect(textOf(result).length).toBeLessThan(1700)
+  })
+
+  it('refuses more than 25 refs', async () => {
+    const g = await gateway()
+    const result = await handleRead(
+      depsOf(g),
+      {
+        resource: 'issue',
+        refs: Array.from({ length: 26 }, (_, i) => `PROJ-${i}`),
+      },
+      extra
+    )
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('Send at most 25 items per call.')
+  })
+})

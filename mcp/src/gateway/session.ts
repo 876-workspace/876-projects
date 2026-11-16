@@ -1,0 +1,155 @@
+import type {
+  CallToolResult,
+  McpServer,
+  ServerContext,
+} from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import { FIELD_NOT_VALID_FOR_ACTION, sessionFirstLine } from './messages.js'
+import { withFirstLine } from './projection.js'
+import { gatewayError } from './resolve.js'
+import { registerGatewayTool, type GatewayDeps } from './tool-definition.js'
+
+const taskSchema = z.strictObject({
+  title: z.string(),
+  status: z.enum(['pending', 'in_progress', 'done', 'skipped']),
+  issueId: z.string().optional(),
+  workerExecutionIds: z
+    .array(z.string())
+    .describe('Child executions doing this task.')
+    .optional(),
+})
+
+export const sessionInputSchema = z.strictObject({
+  action: z.enum(['start', 'update', 'end']),
+  title: z
+    .string()
+    .describe('Short description of the work, without issue keys.')
+    .optional(),
+  role: z.enum(['agent', 'orchestrator']).describe('On start.').optional(),
+  issue: z.string().describe('On start: the Issue you work on.').optional(),
+  stage: z
+    .enum([
+      'planning',
+      'implementing',
+      'verifying',
+      'reviewing',
+      'blocked',
+      'waiting',
+    ])
+    .optional(),
+  tasks: z
+    .array(taskSchema)
+    .max(50)
+    .describe('Your whole plan with current statuses; keep one in_progress.')
+    .optional(),
+  note: z
+    .string()
+    .describe('Work state only; never quota or provider notices.')
+    .optional(),
+  outcome: z
+    .enum(['completed', 'failed', 'cancelled', 'handed_off'])
+    .describe('On end.')
+    .optional(),
+  summary: z.string().describe('On end.').optional(),
+  changedPaths: z.array(z.string()).describe('On end.').optional(),
+  acknowledgements: z
+    .array(z.strictObject({ childId: z.string(), reason: z.string() }))
+    .describe('On end: why each unfinished child is acceptable.')
+    .optional(),
+})
+
+export const SESSION_TOOL = {
+  name: 'projects_session',
+  title: 'Track session',
+  description:
+    'Start, update or end your work session. Launchers and hooks usually start and end it for you. Update at meaningful progress, not as a heartbeat; end with outcome, summary and changed paths.',
+  annotations: {
+    title: 'Track session',
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
+  inputSchema: sessionInputSchema,
+} as const
+
+export type SessionArgs = z.infer<typeof sessionInputSchema>
+type Action = SessionArgs['action']
+
+/** Fields each action accepts; everything else sent with it is refused. */
+const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
+  start: ['title', 'role', 'issue', 'stage', 'tasks'],
+  update: ['title', 'role', 'stage', 'tasks', 'note'],
+  end: ['outcome', 'summary', 'changedPaths', 'acknowledgements'],
+}
+
+/** The role this process last reported through projects_session. */
+let reportedRole: string | undefined
+export const getReportedSessionRole = () => reportedRole
+export const resetReportedSessionRole = () => {
+  reportedRole = undefined
+}
+
+/** The operation input for one action, with the legacy field names. */
+export function sessionInput(args: SessionArgs): Record<string, unknown> {
+  const { action, tasks, ...rest } = args
+  const input: Record<string, unknown> = {}
+  for (const field of FIELDS[action]) {
+    if (field === 'tasks') continue
+    if (rest[field as keyof typeof rest] !== undefined)
+      input[field] = rest[field as keyof typeof rest]
+  }
+  if (tasks !== undefined) {
+    if (action === 'start') input.plan = tasks.map((task) => task.title)
+    else input.tasks = tasks
+  }
+  return input
+}
+
+const sessionTitleOf = (result: CallToolResult, args: SessionArgs): string => {
+  if (args.title) return args.title
+  const structured = result.structuredContent as
+    | { title?: unknown; session?: { title?: unknown }; sessionId?: unknown }
+    | undefined
+  const title = structured?.title ?? structured?.session?.title
+  if (typeof title === 'string' && title) return title
+  return typeof structured?.sessionId === 'string' ? structured.sessionId : ''
+}
+
+/** The `projects_session` handler. */
+export async function handleSession(
+  deps: GatewayDeps,
+  args: SessionArgs,
+  extra: ServerContext
+): Promise<CallToolResult> {
+  const first = (title: string) => sessionFirstLine(args.action, title)
+  const wrong = (Object.keys(args) as (keyof SessionArgs)[]).filter(
+    (field) =>
+      field !== 'action' &&
+      args[field] !== undefined &&
+      !FIELDS[args.action].includes(field)
+  )
+  if (wrong.length)
+    return withFirstLine(
+      gatewayError(
+        'validation/invalid-arguments',
+        `${FIELD_NOT_VALID_FOR_ACTION} (${wrong.join(', ')})`
+      ),
+      first(args.title ?? '')
+    )
+  const result = await deps.registry.dispatch(
+    `session.${args.action}`,
+    sessionInput(args),
+    extra
+  )
+  if (!result.isError && args.role) reportedRole = args.role
+  if (!result.isError && args.action === 'end') reportedRole = undefined
+  return withFirstLine(result, first(sessionTitleOf(result, args)))
+}
+
+export function registerSessionTool(server: McpServer, deps: GatewayDeps) {
+  return registerGatewayTool(server, SESSION_TOOL, (args, extra) =>
+    handleSession(deps, args, extra)
+  )
+}

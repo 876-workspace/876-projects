@@ -9,6 +9,8 @@ export type CatalogEntry = {
   effect: 'read' | 'write' | 'destructive'
   /** For route 'cli': the eight76 command that replaces the tool. */
   cli?: string
+  /** The input field a ref fills, when the schema's own fields do not say. */
+  refParam?: string
 }
 
 /** Legacy tool name -> operation, sorted by name. */
@@ -22,26 +24,31 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'acceptance_criteria.delete',
     route: 'write',
     effect: 'destructive',
+    refParam: 'criterion',
   },
   acceptance_criteria_get: {
     id: 'acceptance_criteria.get',
     route: 'read',
     effect: 'read',
+    refParam: 'criterion',
   },
   acceptance_criteria_list: {
     id: 'acceptance_criteria.list',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   acceptance_criteria_update: {
     id: 'acceptance_criteria.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'criterion',
   },
   access_grant: {
     id: 'access_request.grant',
     route: 'write',
     effect: 'write',
+    refParam: 'requestId',
   },
   access_request: {
     id: 'access_request.create',
@@ -52,6 +59,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'access_request.get',
     route: 'read',
     effect: 'read',
+    refParam: 'requestId',
   },
   activity_list: {
     id: 'activity.list',
@@ -81,6 +89,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog harness',
+    refParam: 'harness',
   },
   ai_catalog_harnesses_list: {
     id: 'ai_catalog_harness.list',
@@ -93,6 +102,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog model',
+    refParam: 'model',
   },
   ai_catalog_models_list: {
     id: 'ai_catalog_model.list',
@@ -135,6 +145,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'brief.list',
     route: 'read',
     effect: 'read',
+    refParam: 'run',
   },
   briefs_update: {
     id: 'brief.update',
@@ -210,6 +221,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'custom_record.get',
     route: 'read',
     effect: 'read',
+    refParam: 'record',
   },
   custom_records_list: {
     id: 'custom_record.list',
@@ -235,6 +247,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'decision_impact.get',
     route: 'read',
     effect: 'read',
+    refParam: 'decision',
   },
   decision_references_list: {
     id: 'decision_reference.list',
@@ -245,6 +258,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'decision_reference.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'decision',
   },
   decisions_create: {
     id: 'decision.create',
@@ -280,6 +294,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'delegation.get',
     route: 'read',
     effect: 'read',
+    refParam: 'taskId',
   },
   delegation_wait: {
     id: 'delegate.wait',
@@ -302,12 +317,14 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 policy show',
+    refParam: 'project',
   },
   development_policy_update: {
     id: 'development_policy.update',
     route: 'cli',
     effect: 'destructive',
     cli: 'eight76 policy set',
+    refParam: 'project',
   },
   development_reconcile: {
     id: 'development.reconcile',
@@ -393,6 +410,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'execution_report.get',
     route: 'read',
     effect: 'read',
+    refParam: 'report',
   },
   execution_report_promote: {
     id: 'execution.report_promote',
@@ -418,11 +436,13 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'execution_rollup.get',
     route: 'read',
     effect: 'read',
+    refParam: 'executionId',
   },
   execution_timeline_get: {
     id: 'execution_timeline.get',
     route: 'read',
     effect: 'read',
+    refParam: 'executionId',
   },
   execution_turns_list: {
     id: 'execution_turn.list',
@@ -554,6 +574,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'issue.get_brief',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_comment: {
     id: 'issue_comment.create',
@@ -564,6 +585,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'issue_comment.list',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_create: {
     id: 'issue.create',
@@ -574,11 +596,13 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'issue.get_delivery',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_dependencies_list: {
     id: 'issue_dependency.list',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_dependency_create: {
     id: 'issue_dependency.create',
@@ -599,16 +623,19 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'issue_development_link.list',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_events: {
     id: 'issue.history',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_get: {
     id: 'issue.get',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_mark_duplicate: {
     id: 'issue.mark_duplicate',
@@ -619,16 +646,19 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'issue_plan.get',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_plan_history: {
     id: 'issue_plan.history',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   issue_plan_upsert: {
     id: 'issue_plan.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'issue',
   },
   issue_relation_create: {
     id: 'issue_relation.create',
@@ -644,6 +674,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'issue.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'issue',
   },
   issues_list: {
     id: 'issue.list',
@@ -685,6 +716,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'plan_artifact.get',
     route: 'read',
     effect: 'read',
+    refParam: 'artifactRef',
   },
   plan_artifact_publish: {
     id: 'plan_artifact.publish',
@@ -715,6 +747,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'plan_document.get',
     route: 'read',
     effect: 'read',
+    refParam: 'path',
   },
   plan_documents_list: {
     id: 'plan_document.list',
@@ -765,6 +798,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'plan_phase.update',
     route: 'write',
     effect: 'write',
+    refParam: 'phaseId',
   },
   plan_phases_list: {
     id: 'plan_phase.list',
@@ -851,6 +885,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'record_attachment.get',
     route: 'read',
     effect: 'read',
+    refParam: 'fileId',
   },
   record_attachments_list: {
     id: 'record_attachment.list',
@@ -876,11 +911,13 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'release_notes.get',
     route: 'read',
     effect: 'read',
+    refParam: 'releaseId',
   },
   release_notes_update: {
     id: 'release_notes.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'releaseId',
   },
   release_prepare: {
     id: 'release.prepare',
@@ -958,6 +995,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     route: 'cli',
     effect: 'destructive',
     cli: 'eight76 repos set',
+    refParam: 'repository',
   },
   review_findings_list: {
     id: 'review_finding.list',
@@ -1003,21 +1041,25 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'run_step.delete',
     route: 'write',
     effect: 'destructive',
+    refParam: 'step',
   },
   run_steps_get: {
     id: 'run_step.get',
     route: 'read',
     effect: 'read',
+    refParam: 'step',
   },
   run_steps_list: {
     id: 'run_step.list',
     route: 'read',
     effect: 'read',
+    refParam: 'run',
   },
   run_steps_update: {
     id: 'run_step.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'step',
   },
   run_tasks_create: {
     id: 'run_task.create',
@@ -1053,6 +1095,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'run.list',
     route: 'read',
     effect: 'read',
+    refParam: 'issue',
   },
   runs_update: {
     id: 'run.update',
@@ -1079,6 +1122,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'session.update',
     route: 'session',
     effect: 'write',
+    refParam: 'session',
   },
   sessions_list: {
     id: 'session.list',
@@ -1099,6 +1143,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'software_entity.get',
     route: 'read',
     effect: 'read',
+    refParam: 'entityRef',
   },
   software_entity_upsert: {
     id: 'software_entity.update',
@@ -1155,6 +1200,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogEntry>> = {
     id: 'verification.update',
     route: 'write',
     effect: 'destructive',
+    refParam: 'check',
   },
   work_context_get: {
     id: 'context.handoff',

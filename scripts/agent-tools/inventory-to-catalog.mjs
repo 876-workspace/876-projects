@@ -21,6 +21,60 @@ const repoDir = join(scriptDir, '..', '..')
 const inputPath = join(repoDir, 'plans/mcp-tool-surface/inventory.csv')
 const outputPath = join(repoDir, 'mcp/src/operations/catalog.ts')
 
+/**
+ * The input field a `ref` fills, for operations whose schema the registrar's
+ * default rule (a required string field named id, key, ref, the resource or
+ * `<resource>Id`) cannot read: another name, or aliases that are all optional.
+ * Operations with two identifying fields (github_issue.*, change_tour.get,
+ * plan_exhibit.get, software_entity.update) have none.
+ */
+const REF_PARAM_OVERRIDES = {
+  'acceptance_criteria.delete': 'criterion',
+  'acceptance_criteria.get': 'criterion',
+  'acceptance_criteria.update': 'criterion',
+  'access_request.get': 'requestId',
+  'access_request.grant': 'requestId',
+  'acceptance_criteria.list': 'issue',
+  'ai_catalog_harness.get': 'harness',
+  'ai_catalog_model.get': 'model',
+  'custom_record.get': 'record',
+  'decision_impact.get': 'decision',
+  'decision_reference.update': 'decision',
+  'delegation.get': 'taskId',
+  'development_policy.get': 'project',
+  'development_policy.update': 'project',
+  'execution_report.get': 'report',
+  'execution_rollup.get': 'executionId',
+  'execution_timeline.get': 'executionId',
+  'issue.get': 'issue',
+  'issue.get_brief': 'issue',
+  'issue.get_delivery': 'issue',
+  'issue.history': 'issue',
+  'issue.update': 'issue',
+  'issue_comment.list': 'issue',
+  'issue_dependency.list': 'issue',
+  'issue_development_link.list': 'issue',
+  'issue_plan.get': 'issue',
+  'issue_plan.history': 'issue',
+  'issue_plan.update': 'issue',
+  'plan_artifact.get': 'artifactRef',
+  'plan_document.get': 'path',
+  'plan_phase.update': 'phaseId',
+  'record_attachment.get': 'fileId',
+  'release_notes.get': 'releaseId',
+  'release_notes.update': 'releaseId',
+  'repositories.update': 'repository',
+  'brief.list': 'run',
+  'run.list': 'issue',
+  'run_step.delete': 'step',
+  'run_step.get': 'step',
+  'run_step.list': 'run',
+  'run_step.update': 'step',
+  'session.update': 'session',
+  'software_entity.get': 'entityRef',
+  'verification.update': 'check',
+}
+
 const ROUTES = ['read', 'write', 'workflow', 'context', 'session', 'cli']
 const EFFECTS = ['read', 'write', 'destructive']
 
@@ -107,8 +161,11 @@ function build() {
       route: row[route],
       effect: row[effect],
       cli: isCli ? row[operation] : undefined,
+      refParam: REF_PARAM_OVERRIDES[id],
     })
   }
+  for (const id of Object.keys(REF_PARAM_OVERRIDES))
+    if (!ids.has(id)) throw new Error(`refParam override for unknown id ${id}`)
 
   const body = [...entries.keys()]
     .sort()
@@ -120,6 +177,7 @@ function build() {
         `    effect: '${entry.effect}',`,
       ]
       if (entry.cli) lines.push(`    cli: '${entry.cli}',`)
+      if (entry.refParam) lines.push(`    refParam: '${entry.refParam}',`)
       return `  ${legacy}: {\n${lines.join('\n')}\n  },`
     })
     .join('\n')
@@ -135,6 +193,8 @@ export type CatalogEntry = {
   effect: 'read' | 'write' | 'destructive'
   /** For route 'cli': the eight76 command that replaces the tool. */
   cli?: string
+  /** The input field a ref fills, when the schema's own fields do not say. */
+  refParam?: string
 }
 
 /** Legacy tool name -> operation, sorted by name. */

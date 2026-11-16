@@ -1,0 +1,120 @@
+/**
+ * Resource summaries shown by projects_describe: the noun phrases of plan.md
+ * §6.1, verbatim. A registry resource missing here is shown with
+ * `TODO(guidance): resource summary`.
+ */
+export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
+  acceptance_criteria: 'Acceptance criteria on an Issue',
+  access_request: "A worker's request for access to an Issue or capability",
+  activity: 'Recent activity in a project',
+  authorization: "The user's recorded authorization for a piece of work",
+  brief: 'A worker assignment on a Run step',
+  capture: 'A captured idea or note waiting to be organized',
+  change_entry: 'An entry in a change tour',
+  change_tour: 'A guided tour of a change set',
+  code_attribution: 'Which run or agent wrote which code',
+  code_branch: 'The Git branch for an Issue',
+  code_pull_request: 'A pull request linked to work',
+  correction: 'A correction to a recorded fact',
+  custom_module: 'A custom record module',
+  custom_record: 'A record in a custom module',
+  cycle: 'A scheduled iteration of work',
+  decision: 'A recorded choice with its reasons',
+  decision_impact: 'What a Decision affects',
+  decision_reference: 'Links between a Decision and other records',
+  delegation: "A delegated worker's state",
+  deployment: 'A recorded deployment',
+  development_reconciliation_candidate: 'Code activity not yet linked to work',
+  discussion: 'A discussion thread',
+  discussion_post: 'A post in a discussion',
+  docs_gap: 'Missing or stale documentation',
+  escaped_defect: 'A defect found after release',
+  execution: 'An agent session on a Run',
+  execution_item: 'An item an execution worked on',
+  execution_report: "An execution's report of what it did and checked",
+  execution_rollup: 'A summary across an execution and its children',
+  execution_timeline: 'The timeline of an execution',
+  execution_turn: 'One turn of an execution',
+  finding: 'A review finding',
+  github_issue: 'A GitHub issue linked to an 876 Issue',
+  github_repository: 'A connected GitHub repository',
+  goal: 'A result that groups Issues',
+  guidance: 'A guidance document served by 876',
+  initiative: 'A group of projects toward one outcome',
+  initiative_update: 'A status update on an initiative',
+  issue: 'A unit of work with acceptance criteria',
+  issue_comment: 'A comment on an Issue',
+  issue_dependency: 'A blocking relation between Issues',
+  issue_development_link: 'A branch, commit or PR linked to an Issue',
+  issue_plan: "An Issue's implementation plan",
+  issue_relation: 'A non-blocking relation between Issues',
+  label: 'A label for Issues',
+  phase_note: 'A note on a plan phase',
+  plan: 'A plan for a Goal or delivery',
+  plan_artifact: 'A file or exhibit attached to a plan',
+  plan_document: 'A document in a plan',
+  plan_exhibit: 'An exhibit shown in a plan',
+  plan_feedback: 'Feedback on a plan',
+  plan_phase: 'A phase of a plan',
+  planning_capability: 'What planning features are available',
+  preference: 'A resolved preference setting',
+  project: 'A project',
+  project_resource: 'A link or resource on a project',
+  project_update: 'A project status update',
+  record_attachment: 'A file attached to a record',
+  release: 'A release of a unit',
+  release_notes: 'Notes for a release',
+  release_unit: 'A releasable unit',
+  report: 'A delivery, time, health or workload report',
+  repository: 'A repository registered in 876',
+  review_finding: 'Findings from reviews',
+  review_pattern: 'Recurring review patterns',
+  review_quality: 'Review quality measures',
+  review_unreviewed: 'Changes nobody has reviewed',
+  run: 'A delivery run with steps and workers',
+  run_step: 'A phase of a Run',
+  run_task: 'A tracked task on a Run',
+  session: 'An agent session',
+  software_entity: 'A documented part of the software',
+  task_list: 'A task list',
+  template: 'A template for records',
+  time_entry: 'Time recorded against work',
+  time_summary: 'Totals of recorded time',
+  verification: 'A recorded check and its result',
+  work_item_type: 'A kind of work item',
+  workflow_state: 'A workflow state for Issues',
+  workspace: 'The current workspace',
+}
+
+export const MISSING_RESOURCE_SUMMARY = 'TODO(guidance): resource summary'
+
+export const resourceSummary = (resource: string): string =>
+  RESOURCE_SUMMARIES[resource] ?? MISSING_RESOURCE_SUMMARY
+
+const MAX_SUMMARY = 110
+
+/**
+ * The first sentence of the legacy tool's description with the tool's own
+ * name and any other legacy tool name removed, at most 110 characters. Empty
+ * results become `TODO(guidance): summary for {id}`.
+ */
+export function operationSummary(
+  op: { id: string; description: string },
+  toolNames: readonly string[]
+): string {
+  const first = op.description.trim().split(/(?<=[.!?])\s/)[0] ?? ''
+  let text = first
+  for (const name of [...toolNames].sort((a, b) => b.length - a.length))
+    text = text.replaceAll(name, '')
+  text = text
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+([,;:.)])/g, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/[\s:;,-]+$/, '')
+    .trim()
+  if (text.replace(/[^a-z]/gi, '').length < 12)
+    return `TODO(guidance): summary for ${op.id}`
+  if (text.length > MAX_SUMMARY)
+    return `${text.slice(0, MAX_SUMMARY - 1).replace(/\s+\S*$/, '')}…`
+  return text.endsWith('.') ? text.slice(0, -1) : text
+}

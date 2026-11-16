@@ -48,7 +48,8 @@ describe('operation registry', () => {
   it('captures every tool under the worker profile while tools/list stays bounded', async () => {
     const { client, registry, close } = await connected({ profile: 'worker' })
     try {
-      expect((await client.listTools()).tools).toHaveLength(22)
+      // 22 worker tools plus the six gateway tools (the legacy ones go in Phase 3a).
+      expect((await client.listTools()).tools).toHaveLength(22 + 6)
       expect(registry.list()).toHaveLength(legacyTools.length)
       expect(registry.list().filter((op) => op.pack)).toHaveLength(0)
     } finally {
@@ -262,8 +263,10 @@ describe('registrar helpers', () => {
   it('picks the first required string ref parameter', async () => {
     const { registry, close } = await connected()
     try {
-      // `issue` is optional there (it is one of several aliases of `ref`).
-      expect(registry.get('issue.get')!.refParam).toBeUndefined()
+      // `issue` is optional there (one of several aliases of `ref`), so the
+      // catalog names it.
+      expect(registry.get('issue.get')!.refParam).toBe('issue')
+      expect(registry.get('run_step.update')!.refParam).toBe('step')
       expect(registry.get('goal.get')!.refParam).toBe('goal')
       expect(registry.get('plan.get')!.refParam).toBe('planId')
       expect(registry.get('guidance.get')!.refParam).toBe('slug')
@@ -274,10 +277,30 @@ describe('registrar helpers', () => {
             ['get', 'update', 'delete'].includes(op.action) && !op.refParam
         )
         .map((op) => op.id)
-      // Reported, not asserted: these have no ref the compact tools can fill.
-      console.info(`no refParam: ${missing.join(', ')}`)
-      const schema = registry.get('issue.get')!.inputSchema
-      expect(refParamFor('issue', schema)).toBeUndefined()
+      // Two identifying fields, or none: a ref cannot fill them.
+      expect(
+        missing.filter((id) => registry.get(id)!.route !== 'cli').sort()
+      ).toEqual([
+        'change_tour.get',
+        'code_attribution.get',
+        'code_pull_request.get',
+        'github_issue.get',
+        'github_issue.update',
+        'plan_exhibit.get',
+        'planning_capability.get',
+        'preference.get',
+        'review_quality.get',
+        'software_entity.update',
+        'time_summary.get',
+        'workspace.get',
+      ])
+      for (const op of registry.list().filter((o) => o.refParam)) {
+        const json = z.toJSONSchema(op.inputSchema, {
+          io: 'input',
+          unrepresentable: 'any',
+        }) as { properties?: Record<string, { type?: unknown }> }
+        expect(json.properties?.[op.refParam!]?.type, op.id).toBe('string')
+      }
       expect(refParamFor('issue', z.object({ ref: z.string() }))).toBe('ref')
       expect(
         refParamFor(
@@ -285,6 +308,29 @@ describe('registrar helpers', () => {
           z.object({ runStepId: z.string(), id: z.number() })
         )
       ).toBe('runStepId')
+    } finally {
+      await close()
+    }
+  })
+})
+
+describe('dispatchOperation', () => {
+  it('runs the operation it is given when several share an id', async () => {
+    const { registry, close } = await connected()
+    try {
+      const brief = registry.byRegisteredName('brief_context')!
+      const execution = registry.byRegisteredName('execution_context')!
+      expect(brief.id).toBe(execution.id)
+      const first = vi
+        .spyOn(brief, 'handler')
+        .mockResolvedValue({ content: [{ type: 'text', text: 'brief' }] })
+      const second = vi
+        .spyOn(execution, 'handler')
+        .mockResolvedValue({ content: [{ type: 'text', text: 'execution' }] })
+      const result = await registry.dispatchOperation(execution, {}, extra)
+      expect(text(result)).toContain('execution')
+      expect(second).toHaveBeenCalledTimes(1)
+      expect(first).not.toHaveBeenCalled()
     } finally {
       await close()
     }

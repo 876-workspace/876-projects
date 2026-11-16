@@ -1,0 +1,290 @@
+import type {
+  CallToolResult,
+  McpServer,
+  ServerContext,
+} from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+import { compactInputSchema, type Operation } from '../operations/index.js'
+import {
+  DESCRIBE_FOOTER,
+  DESCRIBE_RESOURCES_HEADER,
+  describeActionLine,
+  describeFirstLine,
+  describeOperation,
+  describeOperatorOnly,
+  describeResourceHeading,
+  describeResourceLine,
+  describeWorkflows,
+  unknownAction,
+  unknownResource,
+  workflowUnknown,
+} from './messages.js'
+import { withFirstLine } from './projection.js'
+import { gatewayError, toolFor } from './resolve.js'
+import { operationSummary, resourceSummary } from './summaries.js'
+import {
+  registerGatewayTool,
+  sortActions,
+  type GatewayDeps,
+} from './tool-definition.js'
+
+export const describeInputSchema = z.strictObject({
+  resource: z
+    .string()
+    .describe('Omit to list every resource; use workflow for workflows.')
+    .optional(),
+  action: z
+    .string()
+    .describe("With resource: returns that action's input schema.")
+    .optional(),
+})
+
+export const DESCRIBE_TOOL = {
+  name: 'projects_describe',
+  title: 'Look up operations',
+  description:
+    'List the resources, actions and workflows you may use, or pass a resource and action to get its input schema and an example. Describing grants no permission.',
+  annotations: {
+    title: 'Look up operations',
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  inputSchema: describeInputSchema,
+} as const
+
+export type DescribeArgs = z.infer<typeof describeInputSchema>
+
+const EXAMPLE_NONE = 'none'
+
+const done = (
+  text: string,
+  structuredContent: Record<string, unknown>,
+  resource?: string,
+  action?: string
+): CallToolResult =>
+  withFirstLine(
+    { content: [{ type: 'text', text }], structuredContent },
+    describeFirstLine(resource, action)
+  )
+
+const fail = (result: CallToolResult, resource?: string, action?: string) =>
+  withFirstLine(result, describeFirstLine(resource, action))
+
+/** The `projects_describe` handler. */
+export async function handleDescribe(
+  deps: GatewayDeps,
+  args: DescribeArgs,
+  extra: ServerContext
+): Promise<CallToolResult> {
+  const { registry, config } = deps
+  const allowed = registry.allowedFor(config, deps.getFeatures())
+  const toolNames = registry.list().map((op) => op.registeredName)
+  const summary = (op: Operation) => operationSummary(op, toolNames)
+  const callable = allowed.filter(
+    (op) => op.route === 'read' || op.route === 'write'
+  )
+  const workflows = allowed.filter((op) => op.route === 'workflow')
+  const resources = [...new Set(callable.map((op) => op.resource))].sort()
+
+  // No arguments: everything the caller may use.
+  if (!args.resource) {
+    const lines = resources.map((resource) => {
+      const ops = callable.filter((op) => op.resource === resource)
+      const actionsOf = (route: 'read' | 'write') =>
+        sortActions(
+          ops.filter((op) => op.route === route).map((op) => op.action)
+        )
+      return describeResourceLine(
+        resource,
+        resourceSummary(resource),
+        actionsOf('read'),
+        actionsOf('write')
+      )
+    })
+    const workflowNames = workflows.map((op) => op.id).sort()
+    const operatorOnly = registry
+      .list()
+      .filter((op) => op.route === 'cli')
+      .map((op) => ({
+        noun: op.resource.replaceAll('_', ' '),
+        command: op.cli ?? 'eight76',
+      }))
+      .filter(
+        (entry, index, all) =>
+          all.findIndex(
+            (other) =>
+              other.noun === entry.noun && other.command === entry.command
+          ) === index
+      )
+    const text = [
+      DESCRIBE_RESOURCES_HEADER,
+      ...lines,
+      ...(workflowNames.length ? [describeWorkflows(workflowNames)] : []),
+      ...(operatorOnly.length ? [describeOperatorOnly(operatorOnly)] : []),
+      DESCRIBE_FOOTER,
+    ].join('\n')
+    return done(text, {
+      resources: resources.map((resource) => ({
+        resource,
+        summary: resourceSummary(resource),
+        read: sortActions(
+          callable
+            .filter((op) => op.resource === resource && op.route === 'read')
+            .map((op) => op.action)
+        ),
+        write: sortActions(
+          callable
+            .filter((op) => op.resource === resource && op.route === 'write')
+            .map((op) => op.action)
+        ),
+      })),
+      workflows: workflowNames,
+      operatorOnly,
+    })
+  }
+
+  const { resource } = args
+
+  // `workflow` lists the workflows; with an action it describes one.
+  if (resource === 'workflow') {
+    if (!args.action) {
+      const ordered = [...workflows].sort((a, b) => a.id.localeCompare(b.id))
+      const text = [
+        describeResourceHeading('workflow', resourceSummary('workflow')),
+        ...ordered.map((op) =>
+          describeActionLine(op.id, op.effect, summary(op))
+        ),
+      ].join('\n')
+      return done(
+        text,
+        {
+          resource: 'workflow',
+          actions: ordered.map((op) => ({
+            action: op.id,
+            effect: op.effect,
+            summary: summary(op),
+          })),
+        },
+        'workflow'
+      )
+    }
+    const op = workflows.find((candidate) => candidate.id === args.action)
+    if (!op)
+      return fail(
+        gatewayError(
+          'validation/unknown-workflow',
+          workflowUnknown(args.action, workflows.map((w) => w.id).sort())
+        ),
+        'workflow',
+        args.action
+      )
+    return operationResult(op, summary(op), 'workflow', args.action)
+  }
+
+  const ops = allowed.filter(
+    (op) => op.resource === resource && op.route !== 'cli'
+  )
+  const cli = registry
+    .list()
+    .filter((op) => op.resource === resource && op.route === 'cli')
+  if (!args.action) {
+    if (ops.length === 0 && cli.length === 0)
+      return fail(
+        gatewayError(
+          'validation/unknown-resource',
+          unknownResource(resource, [...resources, 'workflow'])
+        ),
+        resource
+      )
+    const ordered = sortActions(ops.map((op) => op.action))
+    const text = [
+      describeResourceHeading(resource, resourceSummary(resource)),
+      ...ordered.map((action) => {
+        const op = ops.find((candidate) => candidate.action === action)!
+        return describeActionLine(action, op.effect, summary(op))
+      }),
+    ].join('\n')
+    return done(
+      text,
+      {
+        resource,
+        summary: resourceSummary(resource),
+        actions: ordered.map((action) => {
+          const op = ops.find((candidate) => candidate.action === action)!
+          return {
+            action,
+            effect: op.effect,
+            summary: summary(op),
+            use: toolFor(op),
+          }
+        }),
+      },
+      resource
+    )
+  }
+
+  const op = ops.find((candidate) => candidate.action === args.action)
+  if (!op) {
+    const refused = cli.find((candidate) => candidate.action === args.action)
+    if (refused)
+      return fail(
+        await registry.dispatch(refused.id, {}, extra),
+        resource,
+        args.action
+      )
+    if (ops.length === 0)
+      return fail(
+        gatewayError(
+          'validation/unknown-resource',
+          unknownResource(resource, [...resources, 'workflow'])
+        ),
+        resource,
+        args.action
+      )
+    return fail(
+      gatewayError(
+        'validation/unknown-action',
+        unknownAction(
+          resource,
+          args.action,
+          sortActions(ops.map((candidate) => candidate.action))
+        )
+      ),
+      resource,
+      args.action
+    )
+  }
+  return operationResult(op, summary(op), resource, args.action)
+}
+
+function operationResult(
+  op: Operation,
+  summary: string,
+  resource: string,
+  action: string
+): CallToolResult {
+  const schema = compactInputSchema(op)
+  const tool = toolFor(op)
+  return done(
+    describeOperation(op.id, op.effect, summary, tool, schema, EXAMPLE_NONE),
+    {
+      id: op.id,
+      effect: op.effect,
+      summary,
+      use: tool,
+      inputSchema: JSON.parse(schema) as unknown,
+      example: null,
+    },
+    resource,
+    action
+  )
+}
+
+export function registerDescribeTool(server: McpServer, deps: GatewayDeps) {
+  return registerGatewayTool(server, DESCRIBE_TOOL, (args, extra) =>
+    handleDescribe(deps, args, extra)
+  )
+}
