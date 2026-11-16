@@ -31,3 +31,7 @@ The smallest surface is the one agents don't need. Operator actions are rare and
 ## Consequences
 
 `eight76` grows a few subcommands (Phase 3).
+
+## Amendment (2026-11-16)
+
+`access_grant` stays on MCP as the write operation `access_request.grant` (user accepted the Phase 0a finding): seeded orchestrator guidance and an API notice tell agents to call it. The other 18 `route=cli` rows move to `eight76` as decided above.
