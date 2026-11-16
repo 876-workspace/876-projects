@@ -18,8 +18,9 @@ The existing test allowed the agent surface to grow from 45,000 to 86,000 chars 
 ## Decision
 
 `mcp/src/tool-surface-budget.test.ts` asserts:
-- exactly six tools, with names, descriptions and annotations equal to `plans/mcp-tool-surface/guidance/tools.json` (copied into `mcp/src/__fixtures__/tool-surface.json`);
-- name + description + compact input schema ≤ 8,000 chars in total;
+- exactly six tools, with names, titles (top-level and `annotations.title`), descriptions and annotations equal to `plans/mcp-tool-surface/guidance/tools.json` (copied into `mcp/src/__fixtures__/tool-surface.json`);
+- name + title + description + compact input schema ≤ 8,000 chars in total;
+- every gateway result starts with its `agent-text.md` §5.1 first line;
 - no `outputSchema` and no `$schema` key on any tool;
 - server instructions ≤ 2,500 chars;
 - `tools/list` identical before and after `projects_session start` with role orchestrator and after a feature change;

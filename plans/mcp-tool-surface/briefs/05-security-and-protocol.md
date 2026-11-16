@@ -51,7 +51,8 @@ Build from the existing fixtures (`handlers.test-fixtures.ts`, `authorization.te
 2. No `notifications/tools/list_changed` is sent during a session that starts, changes role, changes features and ends (spy on the transport).
 3. Every tool's `inputSchema` is valid JSON Schema 2020-12 with no `$schema` key and `additionalProperties: false` at the top level; no `outputSchema`.
 4. `initialize` instructions ≤ 2,500 chars.
-5. Annotations: `projects_read` and `projects_describe` are `readOnlyHint: true`; `projects_write` and `projects_workflow` are `destructiveHint: true`.
+5. Every tool has `title` and `annotations.title` equal to `tools.json`, and every result starts with its §5.1 first line.
+6. Annotations: `projects_read` and `projects_describe` are `readOnlyHint: true`; `projects_write` and `projects_workflow` are `destructiveHint: true`.
 
 ## Verification
 

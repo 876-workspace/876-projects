@@ -2,6 +2,8 @@
 
 For the orchestrator, whether that's this session or a follow-up. Planning was done 2026-11-16. Nothing is implemented yet.
 
+> **Adjusted 2026-11-16 by the original orchestrator:** tools now carry display titles, and every result starts with an operation line (plan §9, `agent-text.md` §5.1, briefs 02a, 02b and 05). Phases 0–1 are unaffected. If Briefs 2a/2b/5 were already created in 876, update their bodies from the files.
+
 ## 1. Read first (in this order, nothing else)
 
 1. `plan.md` (all of it).

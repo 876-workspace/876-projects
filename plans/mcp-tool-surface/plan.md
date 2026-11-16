@@ -72,7 +72,7 @@ Other measured facts:
 ## 2. Goals and acceptance targets
 
 1. **Exactly 6 MCP tools** for every caller, the same list for the whole connection.
-2. **≤ 8,000 chars** of name + description + compact inputSchema across all tools. The verbatim definitions in `guidance/tools.json` total **5,948** (≈ 2.6K tokens): **≈ 98% less than `full`, 93% less than `agent`**. CI enforces it (D07).
+2. **≤ 8,000 chars** of name + title + description + compact inputSchema across all tools. The verbatim definitions in `guidance/tools.json` total **6,011** (≈ 2.6K tokens): **≈ 98% less than `full`, 93% less than `agent`**. CI enforces it (D07).
 3. **≤ 2,500 chars of server instructions** (the text in `guidance/agent-text.md` §2 is ~1,300), with no per-profile variants.
 4. **No `outputSchema`** on any tool. Results are summary-first, and the default `projects_context` result is ≤ 8,000 chars.
 5. **Every operation reachable today stays reachable**: through `projects_read`, `projects_write`, `projects_workflow`, `projects_context` or `projects_session`, or as an `eight76` command for operator actions. A coverage test maps all 229 legacy names; zero are unmapped.
@@ -298,7 +298,13 @@ Each maps onto one existing compound operation; no new multi-step logic is writt
 - Guidance updated, and published or deferred by the user's choice.
 - One PR from `feature/mcp-tool-surface`. Deploy deferred to the final deploy.
 
-## 9. Folder
+## 9. Adjustments after approval
+
+| Date | By | Change |
+| --- | --- | --- |
+| 2026-11-16 | Original orchestrator (the planning session), at the user's request | **Display names and result lines.** Harnesses label tool calls differently: Codex shows the raw name, and Claude Code humanizes it ("Issue Create"). None of the 229 legacy tools set a `title`. With six gateway tools, every call would read "Projects Write" with the real operation hidden in the arguments. So: (1) each tool has a display `title` ("876 Context", "876 Read", "876 Write", "876 Describe", "876 Workflow", "876 Session") at the top level and in `annotations.title` (`guidance/tools.json`, +63 chars, total 6,011); (2) property order puts the operation first (`resource`, `action`; `name`; `action`), so argument previews read "876 Write · issue · create"; (3) every result starts with a line naming the operation (`guidance/agent-text.md` §5.1). Applies to Phases 2a and 2b (their briefs have a new section), D07's budget test, and Phase 5's protocol test (titles present). MCP has no way to give one call its own display name, so this is the closest equivalent. |
+
+## 10. Folder
 
 ```
 plans/mcp-tool-surface/

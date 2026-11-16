@@ -53,6 +53,12 @@ Three gateway tools that reach every read and write operation in the registry, w
    - Resource summaries come from `plan.md` §6.1; store them in `summaries.ts` as a const map. A registry resource missing from the map gets `TODO(guidance): resource summary`.
    - The operator-only line lists route `cli` ops with their `cli` command.
 
+## Display names and result lines (added 2026-11-16 by the original orchestrator)
+
+- Each tool gets `title` from `tools.json`, set both as the top-level `title` and as `annotations.title`.
+- Keep the property order of `tools.json` in the emitted schema (`resource`, `action` first; `name` first for workflows; `action` first for sessions), so clients that preview arguments show the operation first.
+- Every result starts with the first line in `guidance/agent-text.md` §5.1. Test it for each tool.
+
 ## Tests
 
 - `gateway/read.test.ts`: multi-ref get, list with limit/cursor mapping, not-found sameness, wrong-tool message, summary/detail/fields projection, and notice lines preserved.

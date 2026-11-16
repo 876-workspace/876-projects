@@ -4,7 +4,7 @@ The orchestrator owns this file (planning D17 in `plans/preferences-and-planning
 
 Contents:
 
-1. Tool definitions: `tools.json` (names, descriptions, annotations, input schemas). Copy them exactly. Zod may express them, but the JSON Schema each one emits must match `tools.json` apart from key order.
+1. Tool definitions: `tools.json` (names, display titles, descriptions, annotations, input schemas). Set `title` both at the top level and in `annotations.title`; different clients read different fields. Copy them exactly. Zod may express them, but the JSON Schema each one emits must match `tools.json` apart from key order.
 2. Server instructions (§2).
 3. Role defaults, served as guidance and bundled as fallback (§3).
 4. `projects_describe` output formats (§4).
@@ -13,7 +13,7 @@ Contents:
 7. Legacy-to-new phrase table for rewriting guidance, docs, notices and hook lines (§7).
 8. Hook and launcher lines (§8).
 
-Budgets: `tools.json` totals 5,948 chars (name + description + compact input schema); the ceiling is 8,000. The server instructions in §2 must stay ≤ 2,500 chars.
+Budgets: `tools.json` totals 6,011 chars (name + title + description + compact input schema); the ceiling is 8,000. The server instructions in §2 must stay ≤ 2,500 chars.
 
 ## 2. Server instructions (replaces `MCP_CHARTER` + `instructionsForProfile`)
 
@@ -128,6 +128,21 @@ Example:
 | Not found / no access on read        | `{ref}: not found.` (the same text in both cases, so existence doesn't leak)                                                          |
 | Workflow unknown                     | `Unknown workflow "{name}". Workflows: {comma list}.`                                                                                |
 | Duplicate idempotency key            | `Already applied with this idempotencyKey; returning the earlier result.`                                                             |
+
+### 5.1 First line of every result (display rule)
+
+Harnesses show the six tools by title ("876 Write"), so the operation must be visible in the result itself. Every gateway tool result, success or error, starts with one line naming what ran:
+
+| Tool                | First line                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `projects_read`     | `{resource}.{action}: {n} record(s)` (or `{resource}.{action}: {ref}` for a single get)    |
+| `projects_write`    | `{resource}.{action}: {ok} of {total} succeeded` (single item: `{resource}.{action}: {ref or new id} {created\|updated\|deleted\|linked\|done}`) |
+| `projects_workflow` | `{name}: {done\|started\|previewed\|failed}`                                               |
+| `projects_context`  | `context: {sections returned, comma-separated}`                                            |
+| `projects_session`  | `session.{action}: {session title}`                                                        |
+| `projects_describe` | `describe: {resource or "all"}{.action}`                                                   |
+
+Then a blank line, then the body (the §5 messages, the projection, or the §4 describe output). Errors keep their §5 text as the body, after the first line. Dry runs say `previewed` for workflows and add `(dry run)` after the first line for writes.
 
 ## 6. Operation and resource summaries (rule, not text)
 

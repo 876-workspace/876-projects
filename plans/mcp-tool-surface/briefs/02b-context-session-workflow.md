@@ -59,6 +59,12 @@ Export `registerContextTools(server, registry, config, getFeatures)` from `conte
    - `idempotencyKey`: reuse 2a's `idempotency.ts` once it exists. Until then, leave `TODO(phase-2a)` and the orchestrator wires it at review.
 5. **Instructions.** Add `MCP_INSTRUCTIONS` (agent-text §2 verbatim) to `sdk/src/guidance/agent-instructions.ts` and replace the three role defaults with agent-text §3 (3.3: the existing orchestrator text with the §7 substitutions and the rewritten "Trust notices" sentence). Don't change the seed slugs.
 
+## Display names and result lines (added 2026-11-16 by the original orchestrator)
+
+- Each tool gets `title` from `tools.json`, set both as the top-level `title` and as `annotations.title`.
+- Keep the property order of `tools.json` in the emitted schema (`resource`, `action` first; `name` first for workflows; `action` first for sessions), so clients that preview arguments show the operation first.
+- Every result starts with the first line in `guidance/agent-text.md` §5.1. Test it for each tool.
+
 ## Tests
 
 - `gateway/context.test.ts`: worker with a brief (assignment from `brief_context`, attempt recorded once), orchestrator without a brief, `paths` → docs section, a section failure isolated, the summary caps, the default size ≤ 8,000, and `detail` uncapped.
