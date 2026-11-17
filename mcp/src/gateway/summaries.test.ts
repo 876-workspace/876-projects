@@ -42,6 +42,9 @@ describe('summaries', () => {
 
   it('has a summary for each documented resource and a TODO for an unknown one', () => {
     expect(resourceSummary('run_step')).toBe('A phase of a Run')
+    expect(resourceSummary('workflow')).toBe(
+      'Multi-step operations you run with projects_workflow'
+    )
     expect(resourceSummary('nothing')).toBe('TODO(guidance): resource summary')
   })
 })

@@ -82,6 +82,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   time_summary: 'Totals of recorded time',
   verification: 'A recorded check and its result',
   work_item_type: 'A kind of work item',
+  workflow: 'Multi-step operations you run with projects_workflow',
   workflow_state: 'A workflow state for Issues',
   workspace: 'The current workspace',
 }

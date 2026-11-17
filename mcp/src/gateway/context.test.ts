@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setCurrentSession } from '../agent-session-tools.js'
 import { handleContext } from './context.js'
 import { TRIMMED_SUFFIX } from './context-sections.js'
-import { connectedGateway, depsOf, extra, textOf } from './test-support.js'
+import { connectedGateway, depsOf, extra, textOf, allText } from './test-support.js'
 
 const worker = {
   principal: {
@@ -275,6 +275,161 @@ describe('projects_context', () => {
     expect(textOf(result).length).toBeLessThanOrEqual(8000)
     expect(JSON.stringify(result.structuredContent).length).toBeLessThanOrEqual(
       9000
+    )
+  })
+
+  it('enforces the 8,000-char total cap when all sections including docs and handoff fill their caps', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    stubAll(g, 200)
+    stub(g, 'context.docs', ok(lines('docs', 200)))
+
+    const fiveSections = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1', paths: ['mcp/src'] },
+    })
+    const fiveText = textOf(fiveSections)
+    expect(fiveText.length).toBeLessThanOrEqual(8000)
+    expect(allText(fiveSections).length).toBeLessThanOrEqual(8000)
+    expect(fiveText.split('\n')[0]).toBe(
+      'context: assignment, project, run, guidance, docs'
+    )
+    for (const heading of [
+      '## Assignment',
+      '## Project',
+      '## Run',
+      '## Guidance',
+      '## Docs',
+    ])
+      expect(fiveText).toContain(heading)
+
+    const allSix = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {
+        brief: 'brf_1',
+        paths: ['mcp/src'],
+        include: [
+          'assignment',
+          'project',
+          'run',
+          'guidance',
+          'docs',
+          'handoff',
+        ],
+      },
+    })
+    const sixText = textOf(allSix)
+    expect(sixText.length).toBeLessThanOrEqual(8000)
+    expect(allText(allSix).length).toBeLessThanOrEqual(8000)
+    expect(JSON.stringify(allSix.structuredContent).length).toBeLessThanOrEqual(
+      9000
+    )
+    expect(sixText.split('\n')[0]).toBe(
+      'context: assignment, project, run, guidance, docs, handoff'
+    )
+    const structured = allSix.structuredContent as Record<
+      string,
+      { text: string }
+    >
+    for (const [key, heading] of [
+      ['assignment', 'Assignment'],
+      ['project', 'Project'],
+      ['run', 'Run'],
+      ['guidance', 'Guidance'],
+      ['docs', 'Docs'],
+      ['handoff', 'Handoff'],
+    ] as const) {
+      expect(sixText).toContain(`## ${heading}\n`)
+      expect(structured[key]?.text).toContain(TRIMMED_SUFFIX)
+      expect(sixText).toContain(`## ${heading}\n${structured[key]!.text}`)
+    }
+
+    const detail = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {
+        brief: 'brf_1',
+        paths: ['mcp/src'],
+        include: [
+          'assignment',
+          'project',
+          'run',
+          'guidance',
+          'docs',
+          'handoff',
+        ],
+        view: 'detail',
+      },
+    })
+    expect(textOf(detail).length).toBeGreaterThan(8000)
+    expect(textOf(detail)).not.toContain(TRIMMED_SUFFIX)
+  })
+
+  it('keeps appended notices valid and short sections untrimmed under the 8,000-char cap', async () => {
+    const g = await connectedGateway(worker)
+    close = g.close
+    stubAll(g, 200)
+    stub(g, 'context.docs', ok(lines('docs', 200)))
+    stub(g, 'context.project', ok('short project summary'))
+    stub(g, 'context.run', {
+      content: [
+        { type: 'text', text: 'short run summary' },
+        { type: 'text', text: 'Guidance updated: projects/process.' },
+      ],
+    })
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {
+        brief: 'brf_1',
+        paths: ['mcp/src'],
+        include: [
+          'assignment',
+          'project',
+          'run',
+          'guidance',
+          'docs',
+          'handoff',
+        ],
+      },
+    })
+    const text = textOf(result)
+    expect(text.length).toBeLessThanOrEqual(8000)
+    expect(allText(result).length).toBeLessThanOrEqual(8000)
+    expect(text).toContain('## Project\nshort project summary')
+    expect(text).toContain('## Run\nshort run summary')
+    expect((result.content as { text: string }[]).map((c) => c.text)).toContain(
+      'Guidance updated: projects/process.'
+    )
+
+    // Single-line sections without newlines must not overshoot the 8,000-char total cap.
+    const oneLine = 'x'.repeat(5000)
+    for (const op of [
+      'context.assignment',
+      'context.project',
+      'context.run',
+      'context.guidance',
+      'guidance.get',
+      'context.docs',
+      'context.handoff',
+    ])
+      stub(g, op, ok(oneLine, briefContext))
+    const singleLineResult = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {
+        brief: 'brf_1',
+        paths: ['mcp/src'],
+        include: [
+          'assignment',
+          'project',
+          'run',
+          'guidance',
+          'docs',
+          'handoff',
+        ],
+      },
+    })
+    expect(textOf(singleLineResult).length).toBeLessThanOrEqual(8000)
+    expect(textOf(singleLineResult).split('\n')[0]).toBe(
+      'context: assignment, project, run, guidance, docs, handoff'
     )
   })
 

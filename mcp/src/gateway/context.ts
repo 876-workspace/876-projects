@@ -20,6 +20,7 @@ import {
   CONTEXT_SECTIONS,
   HEADINGS,
   SECTION_CAPS,
+  TRIMMED_SUFFIX,
   findKey,
   resultText,
   stringAt,
@@ -171,6 +172,93 @@ const fromResult = (
         }
       : built(result, detail)
     : undefined
+
+const MAX_CONTEXT_CHARS = 8000
+
+/** Trim `text` to at most `cap` chars using `trimToCap`'s line-boundary style. */
+function trimWithinCap(text: string, cap: number): string {
+  if (cap <= 0) return ''
+  if (text.length <= cap) return text
+  if (cap <= TRIMMED_SUFFIX.length + 1) return text.slice(0, cap)
+  // `trimToCap` reserves `TRIMMED_SUFFIX.length` without the preceding `\n`, so a full-room line overshoots by 1.
+  const trimmed = trimToCap(text, cap)
+  return trimmed.length <= cap ? trimmed : trimToCap(text, cap - 1)
+}
+
+/**
+ * Water-fill the remaining character budget across sections weighted by `SECTION_CAPS`.
+ * Sections already within their proportional share stay untrimmed.
+ */
+function distributeBudget(
+  blocks: readonly { name: ContextSection }[],
+  lengths: readonly number[],
+  budget: number
+): number[] {
+  const caps = [...lengths]
+  const active = new Set(blocks.map((_, index) => index))
+  let remaining = budget
+
+  while (active.size > 0) {
+    let weightSum = 0
+    for (const index of active) weightSum += SECTION_CAPS[blocks[index]!.name]
+    let settledAny = false
+    for (const index of [...active]) {
+      const share = Math.floor(
+        (SECTION_CAPS[blocks[index]!.name] * remaining) / weightSum
+      )
+      if (lengths[index]! <= share) {
+        caps[index] = lengths[index]!
+        remaining -= lengths[index]!
+        active.delete(index)
+        settledAny = true
+      }
+    }
+    if (!settledAny) {
+      for (const index of active) {
+        caps[index] = Math.floor(
+          (SECTION_CAPS[blocks[index]!.name] * remaining) / weightSum
+        )
+      }
+      break
+    }
+  }
+  return caps
+}
+
+/** Cap each section to `SECTION_CAPS`, then tighten proportionately if the whole default response exceeds `MAX_CONTEXT_CHARS`. */
+function capSectionTexts(
+  blocks: readonly { name: ContextSection; built: Built }[],
+  firstLine: string,
+  appended: CallToolResult['content']
+): string[] {
+  const capped = blocks.map(({ name, built: b }) =>
+    trimWithinCap(b.text, SECTION_CAPS[name])
+  )
+  if (blocks.length === 0) return capped
+
+  const lengths = capped.map((text) => text.length)
+  const totalBody = lengths.reduce((sum, len) => sum + len, 0)
+  const headingOverhead =
+    blocks.reduce((sum, { name }) => sum + HEADINGS[name].length + 4, 0) +
+    (blocks.length - 1) * 2
+  const appendedOverhead = (appended ?? []).reduce(
+    (sum, block) => sum + (block.type === 'text' ? block.text.length + 1 : 0),
+    0
+  )
+  const budget = Math.max(
+    0,
+    MAX_CONTEXT_CHARS -
+      (firstLine.length + 2 + headingOverhead + appendedOverhead)
+  )
+  if (totalBody <= budget) return capped
+
+  const caps = distributeBudget(blocks, lengths, budget)
+  return blocks.map(({ built: b }, index) =>
+    caps[index]! < lengths[index]!
+      ? trimWithinCap(b.text, caps[index]!)
+      : capped[index]!
+  )
+}
 
 /** The `projects_context` handler. */
 export async function handleContext(
@@ -328,26 +416,27 @@ async function buildContext(
         appended.push(block)
   }
 
+  const firstLine = contextFirstLine(blocks.map(({ name }) => name))
+  const sectionTexts = detail
+    ? blocks.map(({ built: b }) => b.text)
+    : capSectionTexts(blocks, firstLine, appended)
   const text = blocks
-    .map(
-      ({ name, built: b }) =>
-        `## ${HEADINGS[name]}\n${detail ? b.text : trimToCap(b.text, SECTION_CAPS[name])}`
-    )
+    .map(({ name }, index) => `## ${HEADINGS[name]}\n${sectionTexts[index]}`)
     .join('\n\n')
   return withFirstLine(
     {
       content: [{ type: 'text', text }, ...appended],
       structuredContent: Object.fromEntries(
-        blocks.map(({ name, built: b }) => [
+        blocks.map(({ name, built: b }, index) => [
           name,
           {
-            text: detail ? b.text : trimToCap(b.text, SECTION_CAPS[name]),
+            text: sectionTexts[index],
             data: b.data,
           },
         ])
       ),
     },
-    contextFirstLine(blocks.map(({ name }) => name))
+    firstLine
   )
 }
 
