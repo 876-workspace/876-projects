@@ -53,6 +53,7 @@ const STAGING_ITEM: CurrentDeployments['items'][number] = {
 
 const BASE_RELEASE: Omit<ReleaseDetail, 'id' | 'version'> = {
   object: 'projects.release',
+  readiness: { state: 'ready', items: [] },
   tenantId: 'ten_1',
   projectId: 'prj_1',
   releaseUnitId: 'unit_1',

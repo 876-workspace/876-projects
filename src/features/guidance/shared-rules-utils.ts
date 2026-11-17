@@ -2,10 +2,10 @@ import {
   DEFAULT_RULE_SIZE_WARNING_LINES,
   computeGuidanceStats,
   type GuidanceArtifact,
-  type GuidanceKind,
   type GuidanceRevision,
   type GuidanceStats,
 } from '@876/projects/guidance'
+import type { GuidanceKind } from './types'
 
 import type { StatusTone } from '@/design-system/data/status-dot'
 

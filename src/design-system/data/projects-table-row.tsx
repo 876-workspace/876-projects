@@ -23,7 +23,8 @@ export function ProjectsTableRow({
   onFocus,
   className,
 }: {
-  href: string
+  /** Without an href the row is keyboard-navigable but does not open a page. */
+  href?: string
   children: ReactNode
   issueId?: string
   selected?: boolean
@@ -48,7 +49,7 @@ export function ProjectsTableRow({
   })
 
   useEffect(() => {
-    if (!returned) return
+    if (!returned || !href) return
     try {
       sessionStorage.removeItem(
         `projects:last-viewed:${window.location.pathname}`
@@ -61,6 +62,7 @@ export function ProjectsTableRow({
   }, [returned, href])
 
   function remember() {
+    if (!href) return
     try {
       sessionStorage.setItem(
         `projects:last-viewed:${window.location.pathname}`,
@@ -79,6 +81,7 @@ export function ProjectsTableRow({
     if (event.defaultPrevented || !(event.target instanceof Element)) return
     if (event.target.closest(INTERACTIVE)) return
     if (window.getSelection()?.toString()) return
+    if (!href) return
     if (event.button !== 0 && event.button !== 1) return
     remember()
     if (
@@ -94,7 +97,7 @@ export function ProjectsTableRow({
 
   function keyDown(event: KeyboardEvent<HTMLTableRowElement>) {
     if (event.target !== event.currentTarget) return
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' && href) {
       event.preventDefault()
       remember()
       if (event.metaKey || event.ctrlKey)

@@ -36,6 +36,7 @@ const UNIT_WEB: ReleaseUnit = {
   sourcePath: 'apps/web',
   distribution: 'netlify',
   tagPrefix: 'web-v',
+  publicChangelog: false,
   releasePolicy: 'manual',
   deployConfig: null,
   notesTemplate: null,
@@ -49,6 +50,7 @@ const UNIT_SDK: ReleaseUnit = {
   softwareEntityId: 'sw_sdk',
   packageName: '@876/sdk',
   tagPrefix: 'sdk-v',
+  publicChangelog: false,
 }
 
 const PENDING_ENTRY: ChangeEntry = {
@@ -116,6 +118,7 @@ const STATUS_WEB: ReleaseUnitStatus = {
   unit: UNIT_WEB,
   pending: [PENDING_ENTRY],
   proposedVersion: '0.2.0',
+  readiness: { state: 'ready', items: [] },
   consumers: [],
   current: [
     {
@@ -262,11 +265,13 @@ describe('ReleasesView', () => {
   it('opens Compare drawer when two releases are selected', async () => {
     const d1: ReleaseDetail = {
       ...RELEASE_SHIPPED,
+      readiness: { state: 'ready', items: [] },
       changeEntries: [],
       deployments: [],
     }
     const d2: ReleaseDetail = {
       ...RELEASE_CANDIDATE,
+      readiness: { state: 'ready', items: [] },
       changeEntries: [PENDING_ENTRY],
       deployments: [],
     }

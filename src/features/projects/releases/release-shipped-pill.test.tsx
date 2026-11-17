@@ -47,6 +47,7 @@ describe('ReleaseShippedPill and surface integrations', () => {
 
   it('shows shipped pills on Docs Why, Docs Changes, and Triage when release status is supplied', () => {
     const whyData: DocsWhy = {
+      object: 'projects.docs-why',
       decisions: [],
       changedBy: [
         {
@@ -67,14 +68,17 @@ describe('ReleaseShippedPill and surface integrations', () => {
     }
 
     const changesData: DocsChanges = {
+      object: 'projects.docs-changes',
+      hasMore: false,
+      nextCursor: null,
       entries: [
         {
           runId: 'run_1',
           runTitle: 'Fix OAuth redirect',
           completedAt: 1700000000,
           issueIdentifier: 'PRJ-1',
-          hasWalkthrough: false,
-          files: ['apps/api/auth.ts'],
+          outcome: null,
+          howItWorks: null,
           pages: [],
           decisions: [],
         },
