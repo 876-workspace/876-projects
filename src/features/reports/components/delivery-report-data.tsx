@@ -56,7 +56,7 @@ export async function DeliveryReportData({
     name: p.name,
   }))
 
-  const unitOptions = (unitsResult?.data?.data ?? []).map((u) => ({
+  const unitOptions = (unitsResult?.data?.items ?? []).map((u) => ({
     id: u.id,
     label: u.packageName || u.tagPrefix,
   }))

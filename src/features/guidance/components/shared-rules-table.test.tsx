@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SharedRulesTable } from './shared-rules-table'
-import type { OrganizationSharedRulesData, SharedRuleItem } from './types'
+import type { OrganizationSharedRulesData, SharedRuleItem } from '../types'
 
 const mockRefresh = vi.fn()
 vi.mock('next/navigation', () => ({

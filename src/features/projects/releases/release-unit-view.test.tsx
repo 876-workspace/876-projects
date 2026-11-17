@@ -26,6 +26,7 @@ const UNIT: ReleaseUnit = {
   sourcePath: 'sdk',
   distribution: 'npm',
   tagPrefix: 'sdk-v',
+  publicChangelog: false,
   releasePolicy: 'manual',
   deployConfig: null,
   notesTemplate: null,
@@ -79,6 +80,7 @@ const STATUS: ReleaseUnitStatus = {
   unit: UNIT,
   pending: [],
   proposedVersion: '0.2.1',
+  readiness: { state: 'ready', items: [] },
   consumers: [
     {
       unit: CONSUMER_CURRENT_UNIT,

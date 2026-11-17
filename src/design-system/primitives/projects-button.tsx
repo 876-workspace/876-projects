@@ -41,7 +41,8 @@ type ProjectsButtonProps = {
   variant?: ProjectsButtonVariant
   size?: ProjectsButtonSize
   href?: string
-  children: ReactNode
+  /** Optional so it can be a Base UI `render` element that receives its children. */
+  children?: ReactNode
   className?: string
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'children'>
 

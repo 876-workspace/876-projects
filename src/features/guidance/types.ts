@@ -1,10 +1,15 @@
+import type { z } from 'zod'
 import type {
   GuidanceArtifact,
-  GuidanceKind,
-  GuidanceScopeType,
-  GuidanceSourceMode,
   GuidanceStats,
+  guidanceKindSchema,
+  guidanceScopeTypeSchema,
+  guidanceSourceModeSchema,
 } from '@876/projects/guidance'
+
+type GuidanceKind = z.infer<typeof guidanceKindSchema>
+type GuidanceScopeType = z.infer<typeof guidanceScopeTypeSchema>
+type GuidanceSourceMode = z.infer<typeof guidanceSourceModeSchema>
 
 export type {
   GuidanceArtifact,

@@ -33,6 +33,7 @@ const UNIT: ReleaseUnit = {
   sourcePath: 'apps/api',
   distribution: 'container',
   tagPrefix: 'api-v',
+  publicChangelog: false,
   releasePolicy: 'manual',
   deployConfig: null,
   notesTemplate: null,

@@ -78,7 +78,7 @@ function buildSharedRuleItem(
   return {
     id: artifact.id,
     slug: artifact.slug,
-    title: artifact.title,
+    title: artifact.name,
     kind: artifact.kind,
     scopeType: artifact.scopeType,
     scopeId: artifact.scopeId ?? null,
@@ -165,7 +165,7 @@ export async function loadOrganizationSharedRules(
 function classifyProjectArtifactSource(
   artifact: GuidanceArtifact,
   projectId: string,
-  teamIds: ReadonlySet<string>
+  teamIds: ReadonlyMap<string, string>
 ): ProjectRuleSource | null {
   if (artifact.scopeType === 'project' && artifact.scopeId === projectId) {
     return artifact.sourceMode === 'mirrored' ? 'mirrored' : 'project'
@@ -267,7 +267,7 @@ export async function loadProjectRules(
       const item: ProjectRuleItem = {
         id: artifact.id,
         slug: artifact.slug,
-        title: artifact.title,
+        title: artifact.name,
         kind: artifact.kind,
         source,
         sourceDetail:
