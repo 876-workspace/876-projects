@@ -102,22 +102,22 @@ Commits use the form `<type>(<scope>): <summary> (phase NN)`, e.g. `feat(mcp): c
 
 | Phase | Brief id | Worker / route | Execution id | Status    | Commit |
 | ----- | -------- | -------------- | ------------ | --------- | ------ |
-| 0a    |          |                |              | not started |      |
-| 0b    | —        | orchestrator   | —            | not started |      |
-| 1     |          |                |              | not started |      |
-| 2a    |          |                |              | not started |      |
-| 2b    |          |                |              | not started |      |
-| 3a    |          |                |              | not started |      |
-| 3b    |          |                |              | not started |      |
-| 3c    |          |                |              | not started |      |
-| 4a    |          |                |              | not started |      |
-| 4b    |          |                |              | not started |      |
-| 4c    |          |                |              | not started |      |
-| 5     |          |                |              | not started |      |
-| 6     | —        | orchestrator   | —            | not started |      |
-| 7     | —        | orchestrator   | —            | not started |      |
+| 0a    |          |                |              | done | 80f47bde |
+| 0b    | —        | orchestrator   | —            | done | 1e42e5f3 |
+| 1     |          |                |              | done | 15be24da |
+| 2a    |          |                |              | done | fd98fb42 |
+| 2b    |          |                |              | done | fd98fb42 |
+| 3a    |          |                |              | done | 5433f881 |
+| 3b    |          |                |              | done | 5433f881 |
+| 3c    |          |                |              | done | 5025bd7f |
+| 4a    |          |                |              | done | d5188a71 |
+| 4b    |          |                |              | done | 9a61378b |
+| 4c    |          |                |              | done | d5188a71 |
+| 5     |          |                |              | done (5b fixes 6f34c269) | 3521957a |
+| 6     | —        | orchestrator   | —            | measured, gate met with Codex exception (6a, agy Hydrogen) | 17141004 |
+| 7     | —        | orchestrator   | —            | PR opened | — |
 
-Issue: — · Goal: — · Run: — · Plan: —
+Issue: PROJ-243 · Run: imprun_b3c3042cb48142c48d88e285a70eaab5 · Briefs 5b, 6a, docs: impbrf_4209f1b8…, impbrf_2360a4ab…, impbrf_1ea63f70…
 
 ## 8. Review protocol (every worker)
 
