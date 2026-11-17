@@ -55,6 +55,10 @@ export function isNotFoundOrForbidden(result: CallToolResult): boolean {
   return /not-found/.test(code) || classifyFailure(code) === 'unauthorized'
 }
 
+/** The credential itself was refused (revoked or expired), not just one action. */
+export const isCredentialRejected = (result: CallToolResult): boolean =>
+  result.isError === true && errorCodeOf(result) === 'auth/credential-rejected'
+
 export function isUnauthorized(result: CallToolResult): boolean {
   const code = result.isError ? errorCodeOf(result) : null
   return code !== null && classifyFailure(code) === 'unauthorized'

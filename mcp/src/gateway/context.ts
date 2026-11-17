@@ -26,9 +26,14 @@ import {
   trimToCap,
   type ContextSection,
 } from './context-sections.js'
-import { contextFirstLine } from './messages.js'
+import { contextFirstLine, emptySection } from './messages.js'
 import { projectResult, withFirstLine, appendedContent } from './projection.js'
-import { credentialRefusal, errorMessage } from './resolve.js'
+import {
+  credentialRefusal,
+  errorMessage,
+  isCredentialRejected,
+  withNotAuthorizedText,
+} from './resolve.js'
 import { getReportedSessionRole } from './session.js'
 import { registerGatewayTool, type GatewayDeps } from './tool-definition.js'
 
@@ -115,7 +120,16 @@ async function run(
 ): Promise<CallToolResult | undefined> {
   const op = deps.registry.byRegisteredName(registeredName)
   if (!op) return undefined
-  return deps.registry.dispatchOperation(op, input, extra)
+  const result = await deps.registry.dispatchOperation(op, input, extra)
+  // A rejected credential is a refusal of the whole call, not a missing section.
+  if (isCredentialRejected(result)) throw new CredentialRejected(result)
+  return result
+}
+
+class CredentialRejected extends Error {
+  constructor(readonly result: CallToolResult) {
+    super('credential rejected')
+  }
 }
 
 function built(result: CallToolResult, detail: boolean): Built {
@@ -140,6 +154,7 @@ async function section(
   try {
     return await work()
   } catch (error) {
+    if (error instanceof CredentialRejected) throw error
     return unavailable(error instanceof Error ? error.message : String(error))
   }
 }
@@ -159,6 +174,22 @@ const fromResult = (
 
 /** The `projects_context` handler. */
 export async function handleContext(
+  deps: GatewayDeps,
+  args: ContextArgs,
+  extra: ServerContext
+): Promise<CallToolResult> {
+  try {
+    return await buildContext(deps, args, extra)
+  } catch (error) {
+    if (!(error instanceof CredentialRejected)) throw error
+    return withFirstLine(
+      withNotAuthorizedText(error.result, 'get', 'context'),
+      contextFirstLine([])
+    )
+  }
+}
+
+async function buildContext(
   deps: GatewayDeps,
   args: ContextArgs,
   extra: ServerContext
@@ -275,7 +306,16 @@ export async function handleContext(
   const appended: NonNullable<CallToolResult['content']> = []
   for (const name of CONTEXT_SECTIONS) {
     if (!wanted(name)) continue
-    const result = await section(builders[name])
+    const result =
+      (await section(builders[name])) ??
+      // A section the caller asked for by name must say why it is empty.
+      (args.include
+        ? {
+            text: name === 'project' ? PROJECT_UNKNOWN : emptySection(name),
+            data: null,
+            appended: [],
+          }
+        : undefined)
     if (!result) continue
     blocks.push({ name, built: result })
     for (const block of result.appended ?? [])

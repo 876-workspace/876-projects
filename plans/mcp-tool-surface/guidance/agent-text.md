@@ -133,6 +133,7 @@ Example:
 | Field not valid for action           | `Not used by this action; remove: ({fields})`                                                                                                    |
 | Refs not supported                   | `This operation takes no refs; put identifiers in filter or input.`                                                                   |
 | Project unknown                      | `The project for this work is unknown. Pass project, or an issue that belongs to one.`                                               |
+| Context section empty                | `{section}: nothing to show. It needs {what}. Pass brief or paths.`                                                                  |
 | Unknown operation id (internal)      | `Unknown operation "{id}". projects_describe lists the operations you may use.`                                                      |
 
 ### 5.1 First line of every result (display rule)

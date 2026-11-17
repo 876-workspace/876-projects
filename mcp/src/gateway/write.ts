@@ -148,7 +148,7 @@ function idOf(result: CallToolResult): string | undefined {
     }
     if (typeof value !== 'object' || value === null) return undefined
     const record = value as Json
-    const head = record.key ?? record.identifier ?? record.id
+    const head = record.identifier ?? record.id ?? record.key
     if (typeof head === 'string') return head
     for (const child of Object.values(record)) {
       const id = found(child)

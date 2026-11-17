@@ -182,7 +182,7 @@ export function registerAgentSessionTools(
     issue: 'Existing issue named by the user.',
     goal: 'Goal id.',
     parent:
-      "Session id of the agent that launched you. Records who delegated the work; your Run comes from your Brief, else the parent's Run.",
+      "On start: session id of the agent that launched you.",
     model: 'Reported model.',
     reasoningEffort: 'Reported reasoning effort.',
     role: 'Reported agent role.',

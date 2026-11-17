@@ -28,6 +28,13 @@ export const sessionInputSchema = z.strictObject({
     .optional(),
   role: z.enum(['agent', 'orchestrator']).describe('On start.').optional(),
   issue: z.string().describe('On start: the Issue you work on.').optional(),
+  project: z.string().describe('Project key or id.').optional(),
+  parent: z
+    .string()
+    .describe(
+      "On start: session id of the agent that launched you."
+    )
+    .optional(),
   stage: z
     .enum([
       'planning',
@@ -79,7 +86,7 @@ type Action = SessionArgs['action']
 
 /** Fields each action accepts; everything else sent with it is refused. */
 const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
-  start: ['title', 'role', 'issue', 'stage', 'tasks'],
+  start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks'],
   update: ['title', 'role', 'stage', 'tasks', 'note'],
   end: ['outcome', 'summary', 'changedPaths', 'acknowledgements'],
 }

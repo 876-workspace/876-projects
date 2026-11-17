@@ -132,6 +132,35 @@ describe('operation registry', () => {
     }
   })
 
+  it('refuses an unauthorized caller before validating, so no input schema leaks', async () => {
+    const principal: NonNullable<Config['principal']> = {
+      role: 'worker',
+      grant: {
+        executionId: 'exec_own',
+        runId: 'run_own',
+        issueIds: ['iss_123'],
+      },
+      capabilities: ['execution.self.read'],
+      expiresAt: 2_000_000_000,
+    }
+    const { registry, close } = await connected({ principal })
+    try {
+      const dispatched = await registry.dispatch(
+        'issue.update',
+        { priority: 12345 },
+        extra
+      )
+      expect(dispatched.isError).toBe(true)
+      expect(JSON.stringify(dispatched.structuredContent)).toContain(
+        'auth/forbidden-capability'
+      )
+      expect(text(dispatched)).not.toContain('Input schema')
+      expect(text(dispatched)).not.toContain('Invalid input')
+    } finally {
+      await close()
+    }
+  })
+
   it('shows the schema on the first invalid input only', async () => {
     const { registry, close } = await connected()
     try {

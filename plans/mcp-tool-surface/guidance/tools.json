@@ -296,6 +296,14 @@
           "type": "string",
           "description": "On start: the Issue you work on."
         },
+        "project": {
+          "type": "string",
+          "description": "Project key or id."
+        },
+        "parent": {
+          "type": "string",
+          "description": "On start: session id of the agent that launched you."
+        },
         "stage": {
           "type": "string",
           "enum": [

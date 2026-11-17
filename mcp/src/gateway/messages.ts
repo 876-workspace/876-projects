@@ -32,7 +32,7 @@ export const notAuthorized = (
   ref: string | undefined,
   reason: string
 ) =>
-  `You may not ${action} ${resource}${ref ? ` for ${ref}` : ''}: ${reason}. To ask for access, create an access_request.`
+  `You may not ${action} ${resource}${ref ? ` for ${ref}` : ''}: ${reason.replace(/[.\s]+$/, '')}. To ask for access, create an access_request.`
 
 export const confirmRequired = (resource: string, action: string) =>
   `${resource}.${action} cannot be undone. Repeat the call with confirm: true if that is intended.`
@@ -62,8 +62,7 @@ export const DUPLICATE_IDEMPOTENCY_KEY =
 /** Text agent-text.md leaves open. Each is listed in the phase report. */
 export const REVISION_NOT_SUPPORTED =
   'This operation does not check revisions; send the item without expectedRevision.'
-export const FIELD_NOT_VALID_FOR_ACTION =
-  'Not used by this action; remove:'
+export const FIELD_NOT_VALID_FOR_ACTION = 'Not used by this action; remove:'
 
 // §5.1: the first line of every gateway result.
 
@@ -100,6 +99,17 @@ export const workflowFirstLine = (
 
 export const contextFirstLine = (sections: readonly string[]) =>
   `context: ${list(sections)}`
+
+const SECTION_NEEDS: Record<string, string> = {
+  assignment: 'a Brief or an Execution',
+  run: 'a Run, which comes from a Brief',
+  handoff: 'a Run, which comes from a Brief',
+  docs: 'paths',
+}
+
+/** A requested context section that had nothing to return, and why. */
+export const emptySection = (name: string) =>
+  `${name}: nothing to show. It needs ${SECTION_NEEDS[name] ?? 'more input'}. Pass brief or paths.`
 
 export const sessionFirstLine = (action: string, title: string) =>
   `session.${action}: ${title}`
@@ -148,4 +158,5 @@ export const describeOperation = (
 ) =>
   `${id} (${effect}) — ${summary}\nUse: ${tool}\nInput (JSON Schema):\n${schema}\nExample:\n${example}`
 
-export const REF_NOT_SUPPORTED = 'This operation takes no refs; put identifiers in filter or input.'
+export const REF_NOT_SUPPORTED =
+  'This operation takes no refs; put identifiers in filter or input.'

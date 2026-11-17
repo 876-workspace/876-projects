@@ -111,15 +111,30 @@ function merge(a: unknown, b: unknown): unknown {
 const render = (value: unknown): string =>
   typeof value === 'string' ? value : (JSON.stringify(value) ?? '')
 
-/** Keep only the listed keys (dot paths) of a structured result. */
+/**
+ * Keep only the listed keys (dot paths) of a structured result. A field that
+ * is not a key of the envelope itself (a list result such as `{ steps: [...] }`)
+ * applies to each record in the envelope's arrays instead.
+ */
 export function selectFields(
   structured: Json,
   fields: readonly string[]
 ): Json {
+  const own = fields.filter((field) => field.split('.')[0]! in structured)
+  const inner = fields.filter((field) => !own.includes(field))
   let out: unknown = {}
-  for (const field of fields) {
+  for (const field of own) {
     const found = projectPath(structured, field.split('.'))
     if (found !== undefined) out = merge(out, found)
+  }
+  if (inner.length) {
+    for (const [key, value] of Object.entries(structured)) {
+      if (!Array.isArray(value) || key in (out as Json)) continue
+      const items = value
+        .map((item) => (isObject(item) ? selectFields(item, inner) : item))
+        .filter((item) => !isObject(item) || Object.keys(item).length > 0)
+      if (items.length) (out as Json)[key] = items
+    }
   }
   return out as Json
 }
