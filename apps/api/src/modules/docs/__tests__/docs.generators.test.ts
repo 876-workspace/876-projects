@@ -33,7 +33,7 @@ function section(overrides: Record<string, unknown> = {}) {
 }
 
 const SNAPSHOT = {
-  tools: [{ name: 'docs_check', description: 'One bounded Docs read.' }],
+  tools: [{ name: 'the docs.check workflow', description: 'One bounded Docs read.' }],
 }
 
 beforeEach(() => {
@@ -72,7 +72,7 @@ describe('refreshGeneratedSections', () => {
     expect(written.version).toBe(2)
     expect(written.verifiedRevision).toBe('sha9')
     expect(written.sourceFingerprint).toMatch(/^fp1:[0-9a-f]{64}$/)
-    expect(written.bodyMarkdown).toContain('docs_check')
+    expect(written.bodyMarkdown).toContain('the docs.check workflow')
   })
 
   it('skips sections whose fingerprint and version are current', async () => {

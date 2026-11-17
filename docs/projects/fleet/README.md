@@ -5,7 +5,7 @@ Operational guides for running the 876 agent daemon across machines, pooling acc
 ## Machines, daemon setup, and external runtimes
 
 - [Installing the daemon on another machine](./daemon-install.md) — Prerequisites, prebuilt CLI/MCP wrappers (`eight76` and `876-projects-mcp`), `eight76 connect` / `eight76 login`, `~/.876/machine.json`, OS fingerprint enrollment rules, `systemd --user` / `launchd` service setup, and `eight76 doctor`.
-- [Machines and the fleet view](./machines-and-fleet-view.md) — Heartbeat and telemetry sampling, `/fleet` and `/agents` views, `fleet_status` MCP output, `eight76 fleet drain|stop|cleanup`, and remote heavy verification (`eight76 heavy --on <machine>`).
+- [Machines and the fleet view](./machines-and-fleet-view.md) — Heartbeat and telemetry sampling, `/fleet` and `/agents` views, `eight76 fleet` MCP output, `eight76 fleet drain|stop|cleanup`, and remote heavy verification (`eight76 heavy --on <machine>`).
 - [T3 setup with several accounts](./t3-multi-account-setup.md) — Pairing T3 Code environments (`eight76 t3 connect`), mapping provider instances in `~/.876/accounts.json`, configuring per-account T3 Launch Profiles (`--runtime t3`), and T3 lifecycle caveats.
 
 ## Accounts, quota, and route preflight

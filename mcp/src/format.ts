@@ -440,7 +440,7 @@ export function formatRecordAttachmentList(input: {
       `${input.unavailableCount} attachment${input.unavailableCount === 1 ? '' : 's'} unavailable.`
     )
   lines.push(
-    'Fetch bytes on demand with `record_attachment_get`; a file name is never inspected content.'
+    'Fetch bytes on demand with `projects_read resource record_attachment action get`; a file name is never inspected content.'
   )
   return lines.join('\n')
 }
@@ -1329,11 +1329,15 @@ function formatReadinessLines(readiness?: ReleaseReadiness | null): string[] {
 
 export function formatReleaseUnitList(list: ReleaseUnitList): string {
   if (list.items.length === 0) return '0 release units configured.'
-  const lines = [`${list.items.length} release unit${list.items.length === 1 ? '' : 's'}:`]
+  const lines = [
+    `${list.items.length} release unit${list.items.length === 1 ? '' : 's'}:`,
+  ]
   for (const unit of list.items) {
     const name = unit.packageName ?? unit.tagPrefix
     const path = unit.sourcePath ? ` (${unit.sourcePath})` : ''
-    lines.push(`${unit.tagPrefix}  ${name}  [${unit.distribution}]${path} (ID: ${unit.id})`)
+    lines.push(
+      `${unit.tagPrefix}  ${name}  [${unit.distribution}]${path} (ID: ${unit.id})`
+    )
   }
   return lines.join('\n')
 }
@@ -1375,14 +1379,20 @@ export function formatRelease(release: Release): string {
 }
 
 export function formatReleaseDetail(detail: ReleaseDetail): string {
-  const lines = [formatRelease(detail), ...formatReadinessLines(detail.readiness)]
+  const lines = [
+    formatRelease(detail),
+    ...formatReadinessLines(detail.readiness),
+  ]
   if (detail.changeEntries.length > 0) {
     lines.push(`Change entries (${detail.changeEntries.length}):`)
     for (const entry of detail.changeEntries) {
       lines.push(`  - [${entry.bump}/${entry.category}] ${entry.summary}`)
     }
   }
-  if (Array.isArray(detail.billOfMaterials) && detail.billOfMaterials.length > 0) {
+  if (
+    Array.isArray(detail.billOfMaterials) &&
+    detail.billOfMaterials.length > 0
+  ) {
     lines.push(`Bill of materials: ${detail.billOfMaterials.length} entries`)
   }
   if (detail.deployments.length > 0) {
@@ -1428,9 +1438,13 @@ export function formatReleaseImpact(
     }
   }
   if (impact.goalId) {
-    lines.push(`Coordinated Goal ${impact.goalId}: ${(impact.issues ?? []).length} issue(s)`)
+    lines.push(
+      `Coordinated Goal ${impact.goalId}: ${(impact.issues ?? []).length} issue(s)`
+    )
     for (const issue of impact.issues ?? []) {
-      lines.push(`  ${issue.step}/${issue.of} ${issue.identifier} (${issue.unit})`)
+      lines.push(
+        `  ${issue.step}/${issue.of} ${issue.identifier} (${issue.unit})`
+      )
     }
   }
   return lines.join('\n') || '0 consumers affected.'
@@ -1516,7 +1530,8 @@ export function formatReleaseNotesUpdate(
     base,
     `Warnings (${release.warnings.length}):`,
     ...release.warnings.map(
-      (w) => `  - [${w.code}] (${w.view}${w.locale ? `:${w.locale}` : ''}) ${w.message}`
+      (w) =>
+        `  - [${w.code}] (${w.view}${w.locale ? `:${w.locale}` : ''}) ${w.message}`
     ),
   ].join('\n')
 }

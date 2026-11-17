@@ -196,7 +196,7 @@ export const DOCS_RULES: readonly DocsRule[] = [
     minDepth: 'standard',
     label: 'Metric or analytics report',
     requires:
-      'Refresh the generated metric and analytics-report pages with docs_collect_reference (generator statistics), or record a specific no-impact reason.',
+      'Refresh the generated metric and analytics-report pages with the docs.collect_reference workflow (generator statistics), or record a specific no-impact reason.',
     paths: [
       /(?:^|\/)(?:metrics|reports|statistics)\/.+\.[cm]?[jt]sx?$/,
       /(?:^|\/)statistics\.[cm]?[jt]s$/,
@@ -421,11 +421,11 @@ export const DOCS_STATE_RULES = {
 /** Agent-facing messages, served verbatim. `{n}` is a count. */
 export const DOCS_MESSAGES = {
   contractBlocker:
-    'Public contract changed without documentation ({n}). Publish the required pages with docs_write. No-impact is not accepted for contracts.',
+    'Public contract changed without documentation ({n}). Publish the required pages with the docs.write workflow. No-impact is not accepted for contracts.',
   behaviourBlocker:
-    'Docs assessment open ({n}). Update the required pages with docs_write, or record a specific no-impact reason with docs_check.',
+    'Docs assessment open ({n}). Update the required pages with the docs.write workflow, or record a specific no-impact reason with the docs.check workflow.',
   gateAll:
-    'Required documentation is missing ({n}). Publish the pages with docs_write, or record a specific no-impact reason with docs_check.',
+    'Required documentation is missing ({n}). Publish the pages with the docs.write workflow, or record a specific no-impact reason with the docs.check workflow.',
   noImpactRejectedContract:
     'No-impact is not accepted for a contract requirement. Publish the page instead.',
   noImpactRejectedReason:
@@ -433,22 +433,22 @@ export const DOCS_MESSAGES = {
   missingCountsAsImpact:
     'No page covers this path yet. Missing documentation is impact, not an exemption.',
   incompleteFields:
-    'Page is missing fields required at depth {depth} ({n}). Fill them with docs_write.',
+    'Page is missing fields required at depth {depth} ({n}). Fill them with the docs.write workflow.',
   checkFirst:
-    'Run docs_check with the paths you changed before session_end; it lists what to document.',
+    'Run the docs.check workflow with the paths you changed before projects_session end; it lists what to document.',
   briefHeading: 'Docs you must publish',
   briefNone:
-    'No docs requirements are predicted from the scope paths. Still run docs_check on the paths you change.',
+    'No docs requirements are predicted from the scope paths. Still run the docs.check workflow on the paths you change.',
   briefFooter:
-    'Predicted from scope paths; docs_check on your actual changes is authoritative.',
+    'Predicted from scope paths; the docs.check workflow on your actual changes is authoritative.',
   requirementNotRequired: 'Docs: nothing required.',
   requirementMissing:
-    'Docs: {n} pages required at depth {depth}. Next: docs_check with your changed paths.',
+    'Docs: {n} pages required at depth {depth}. Next: the docs.check workflow with your changed paths.',
   requirementPending:
-    'Docs: {n} pages are missing required fields. Next: docs_write for {unitKeys}.',
+    'Docs: {n} pages are missing required fields. Next: the docs.write workflow for {unitKeys}.',
   requirementSatisfied: 'Docs: nothing open.',
   openWarning:
-    'Documentation is still open. Run docs_check with your changed paths and resolve each requirement before you finish.',
+    'Documentation is still open. Run the docs.check workflow with your changed paths and resolve each requirement before you finish.',
   reportSectionHeading: 'Documentation',
   reportSectionAdded: 'Added by 876 from what this session published.',
   reportSectionEmpty:

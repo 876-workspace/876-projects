@@ -47,7 +47,7 @@ export function registerSoftwareTools(
   config: Config
 ) {
   server.registerTool(
-    'software_entities_list',
+    'software_entity.list',
     {
       description:
         'Find durable software concepts in one Project by name, kind, parent, or touched path. Search before creating; never scan unrelated repository areas.',
@@ -102,7 +102,7 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
-    'software_entity_get',
+    'software_entity.get',
     {
       description:
         'Read one Software Entity, its typed relationships, work links and source bindings with freshness. Prose remains in its linked documentation page.',
@@ -128,7 +128,7 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
-    'software_context',
+    'context.docs',
     {
       description:
         'Bounded software context for a touched path or concept. Returns relevant entity summaries and entry points without a repository dump.',
@@ -226,7 +226,7 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
-    'software_entity_upsert',
+    'software_entity.update',
     {
       description:
         'Create a proposed Software Entity stub or update an existing concept by key and expected revision. A stub needs a human name, kind, purpose and entry point.',
@@ -312,7 +312,7 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
-    'software_structural_seed',
+    'software.structural_seed',
     {
       description:
         'Seed the structural software map: create the application anchor plus one proposed stub per app/package/service root with root source bindings. Idempotent; re-running reports existing stubs without overwriting review state.',
@@ -355,7 +355,7 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
-    'development_reconcile',
+    'development.reconcile',
     {
       description:
         'Reconcile one Run: link touched software, record changed paths, verify reread references, resolve Docs obligations from the server-known diff, and return server-verified Docs health. Idempotent by sourceRef.',
@@ -398,7 +398,7 @@ export function registerSoftwareTools(
   )
 
   server.registerTool(
-    'change_tour_get',
+    'change_tour.get',
     {
       description:
         'Read a concise, bounded Change Tour for the selected Run of an Issue. Uses the pinned plan revision, final report, decisions, verification and linked software context.',

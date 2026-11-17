@@ -290,7 +290,7 @@ export function registerDocsUnitTools(
 ) {
   const knownProfiles = new Set<string>()
   server.registerTool(
-    'docs_gaps',
+    'docs_gap.list',
     {
       outputSchema: docsGapsResponseSchema,
       description: DOCS_TOOL_TEXT.docsGaps.description,
@@ -356,7 +356,7 @@ export function registerDocsUnitTools(
     .optional()
     .describe('Project ID or key; defaults to PROJECTS_PROJECT_ID.')
   server.registerTool(
-    'docs_check',
+    'docs.check',
     {
       outputSchema: docsCheckUnitsResultSchema,
       description: DOCS_TOOL_TEXT.docsCheck.description,
@@ -470,7 +470,7 @@ export function registerDocsUnitTools(
     })
   )
   server.registerTool(
-    'docs_write',
+    'docs.write',
     {
       outputSchema: docsWriteUnitsResultSchema,
       description: DOCS_TOOL_TEXT.docsWrite.description,

@@ -186,7 +186,7 @@ export async function handleGitHubIssueUpdate(
   if (!parsed.success)
     return toolError(
       'validation/invalid-arguments',
-      'Provide reviewed formal content and the current remote body hash from github_issue_get.'
+      'Provide reviewed formal content and the current remote body hash from projects_read resource github_issue action get.'
     )
   const { issueId, externalLinkId, ...input } = parsed.data
   const result = await client.externalWorkItems.update(
@@ -260,7 +260,7 @@ export function registerGitHubTools(
       }
     }
   server.registerTool(
-    'github_issue_preview',
+    'github_issue.preview',
     {
       description:
         'Read-only formal publication preview for an existing 876 item. Supply reviewed Bug/Feature/Task content; searches open and closed issues and returns warnings. No GitHub mutation.',
@@ -271,7 +271,7 @@ export function registerGitHubTools(
     boundary((args) => handleGitHubIssuePreview(client, config, args))
   )
   server.registerTool(
-    'github_issue_publish',
+    'github_issue.publish',
     {
       description:
         'Deliberately publish reviewed formal work after preview. Selective, policy-aware, retry-safe; never publish every Projects issue. Acknowledge possible duplicates explicitly or link existing work.',
@@ -282,7 +282,7 @@ export function registerGitHubTools(
     boundary((args) => handleGitHubIssuePublish(client, config, args))
   )
   server.registerTool(
-    'github_issue_link',
+    'github_issue.link',
     {
       description:
         'Fetch and attach an existing GitHub issue to an 876 work item. Validates repository authorization and uniqueness; trusts no caller metadata.',
@@ -293,7 +293,7 @@ export function registerGitHubTools(
     boundary((args) => handleGitHubIssueLink(client, config, args))
   )
   server.registerTool(
-    'github_issue_get',
+    'github_issue.get',
     {
       description:
         'Read GitHub issue, relationship and synchronization status independently. Returns the remote body hash required for an explicit update.',
@@ -304,7 +304,7 @@ export function registerGitHubTools(
     boundary((args) => handleGitHubIssueGet(client, config, args))
   )
   server.registerTool(
-    'github_issue_refresh',
+    'github_issue.refresh',
     {
       description:
         'Refresh the local external snapshot; never completes Projects or mutates GitHub. Requires write scope because it updates Projects and activity.',
@@ -315,7 +315,7 @@ export function registerGitHubTools(
     boundary((args) => handleGitHubIssueRefresh(client, config, args))
   )
   server.registerTool(
-    'github_issue_update',
+    'github_issue.update',
     {
       description:
         'Explicitly update formal GitHub content. Requires current hash from get; remote edits cause conflict unless explicitly overwritten after review. Does not change the internal description.',
@@ -326,7 +326,7 @@ export function registerGitHubTools(
     boundary((args) => handleGitHubIssueUpdate(client, config, args))
   )
   server.registerTool(
-    'github_issue_unlink',
+    'github_issue.unlink',
     {
       description:
         'Remove only the Projects relationship; does not close, delete or edit the GitHub issue.',

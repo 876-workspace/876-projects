@@ -642,7 +642,7 @@ type LintSection = {
   bodyMarkdown?: string | null
 }
 
-/** What `lintDocsUnit` reads: a `docs_write` unit, or a stored page in readiness. */
+/** What `lintDocsUnit` reads: a the `docs.write` workflow unit, or a stored page in readiness. */
 export type DocsUnitLintInput = {
   unitKey?: string
   kind?: string | null
@@ -941,7 +941,7 @@ function isKnownKind(kind: string | null | undefined): kind is DocsUnitKind {
 /**
  * The write-time checks (D09): DW-01..DW-14 for one unit, each finding with
  * its section, the matched text, a message and a fix hint. Pure; it runs on
- * every `docs_write` unit and on stored pages in readiness. Errors (DW-01,
+ * every the `docs.write` workflow unit and on stored pages in readiness. Errors (DW-01,
  * DW-02, DW-06e, DW-08 in title, summary, purpose or rule, DW-11) refuse the
  * unit; everything else is a warning. Fenced code is never read as prose.
  */

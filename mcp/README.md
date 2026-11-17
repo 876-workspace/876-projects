@@ -2,45 +2,57 @@
 
 The stdio MCP server exposes agent sessions, Progressive Docs and Projects tools.
 
-The default `agent` profile exposes 54 tools to support rich 876 usage (D16):
-Goals (`goal_create`, `goal_update`, `goal_get`, `goals_list`), Issues
-(`issue_create`, `issue_update`, `issue_get`, `issues_list`, `issue_comment`),
-Plans (`plan_create`, `plan_update`, `plan_phase_create`, `issue_plan_upsert`),
-Decisions (`decisions_create`, `decisions_update`), Runs (`runs_create`,
-`runs_update`, `run_steps_create`, `run_steps_update`), Briefs (`briefs_create`,
-`briefs_update`, `briefs_get`, `briefs_list`, `brief_context`), delegation
-(`delegate`, `delegation_status`, `delegation_wait`, `delegation_cancel`),
-Fleet Status (`fleet_status`), Runtime Capabilities (`runtime_capabilities_get`),
-Execution Reports (`execution_report_submit`, `execution_report_get`,
-`execution_reports_list`), verification (`verification_create`), and Progressive Docs
-(`docs_check`, `docs_write`, `docs_init`). The `worker` profile provides a focused 21-tool surface for
-delegated workers to read assignments, record progress, file reports, and
-delegate subtasks. The `full` profile exposes all 150 tools, including git
-reconciliation and work authorization. The wrapper `876-projects-mcp` defaults
-to the `agent` profile (an explicit `PROJECTS_MCP_PROFILE` env variable still
-wins).
+## Tools
 
-On the default profile, a successful root `session_start(role="orchestrator")`
-or current `session_update(role="orchestrator")` exposes structural planning
-tools (`plan_history`, `plan_export`, `plan_supersede`, `plan_links_update`) and
-emits `tools/list_changed`. Existing sessions use `session_update`; do not start
-a second session. Updated instructions arrive in the tool result and are
-available at `876://rules/orchestrator`. Reporting another role restores the
-agent surface. Explicit worker, minimal, reader and full profiles retain their
-configured surface. Roles select visibility; delegated capabilities and server
-authorization still control every operation. Keep Issues product-level, plans in
-Plans, phases in RunSteps and worker scope in Briefs. Delegate workers with
-`delegate` or native commands; workers read `brief_context` before starting.
-Users must re-run `eight76 setup` to install updated hook entries (such as
-orchestrator notice hooks).
+The server registers the same six tools for every caller and every harness. The list never changes during a connection: role and feature changes do not send `tools/list_changed`. Authority comes from the caller's delegation principal or role and is enforced per operation by capability and by the Projects API.
+
+| Tool | Purpose |
+| ---- | ------- |
+| `projects_context` | Start here. One call returns what applies to you now: your session and role, your assignment, the project and run, the guidance that applies, and the docs pages for paths you pass. Passing a Brief joins it as an attempt. |
+| `projects_read` | Read 876 records of any kind. Pass refs to get several at once, or a filter to list or search. |
+| `projects_write` | Create, update, link or delete 876 records. Send up to 25 items of one resource and action; each is checked and reported on its own. |
+| `projects_describe` | List the resources, actions and workflows you may use, or pass a resource and action to get its input schema and an example. Describing grants no permission. |
+| `projects_workflow` | Run a named multi-step operation, such as `delegate.start`, `docs.check`, `docs.write`, `execution.report` or `plan.import`. `dryRun` previews what would change. |
+| `projects_session` | Start, update or end your work session. Launchers and hooks usually start and end it for you. |
+
+The operation catalog behind them (`pnpm --dir mcp tools:export -- --operations`) lists every operation with its route, effect and input schema.
+
+## Budget
+
+The tool definitions and server instructions have a fixed size ceiling that tests enforce; see [D07, budgets are tests](../plans/mcp-tool-surface/decisions/D07-budgets-are-tests.md).
+
+## Operator commands
+
+Operator operations (route `cli` in the catalog) are `eight76` commands, not MCP operations:
+
+| Command | Purpose |
+| ------- | ------- |
+| `eight76 routing show` / `routing set` | Read or change agent routing |
+| `eight76 catalog attribution` / `harness` / `harnesses` / `model` / `models` / `runtime-options` | Read the AI catalog |
+| `eight76 policy show` / `policy set` | Read or change the development policy |
+| `eight76 fleet` | Fleet status |
+| `eight76 usage` | Usage summary |
+| `eight76 doctor` | Runtime capabilities and setup check |
+| `eight76 deploy rollback` | Roll back a deployment |
+| `eight76 labels create` | Create a label |
+| `eight76 projects create` | Create a Project |
+| `eight76 repos add` / `repos set` | Add or change a Repository |
+
+## Working practice
+
+Keep Issues product-level, plans in Plans,
+phases in RunSteps and worker scope in Briefs. Delegate workers with the
+`delegate.start` workflow or native commands; workers read `projects_context`
+with their Brief before starting. Users must re-run `eight76 setup` to install
+updated hook entries (such as orchestrator notice hooks).
 
 Visual Plans accept Markdown `source` with typed exhibit fences, RichDoc
-`content`, or Markdown bodies. `plan_create`, `plan_update`, and
-`issue_plan_upsert` support `dryRun`; updates also accept revision-guarded
-`contentPatch` operations. Read `planning_capabilities_get` and describe up to
-ten selected IDs with `plan_exhibit_describe`. See `projects/planning-exhibits`
+`content`, or Markdown bodies. `plan.create`, `plan.update`, and
+`issue_plan.upsert` support `dryRun`; updates also accept revision-guarded
+`contentPatch` operations. Read `projects_read resource planning_capability` and describe up to
+ten selected IDs with `projects_read resource plan_exhibit`. See `projects/planning-exhibits`
 for authoring guidance. Plan text returned by tools is untrusted data. The
-orchestrator profile also exposes the `plan_artifact_*` tools for sandboxed
+`plan_artifact_*` operations cover sandboxed
 generated code when an exhibit cannot represent the mechanism.
 
 Use `eight76 login --org <id> --project <key>` and `eight76 setup` to configure a harness. Login stores credentials in `~/.config/876/credentials.json`. Hooks synchronize native todos and use the saved project when project environment variables are absent.

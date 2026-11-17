@@ -26,10 +26,10 @@ Later default changes never reset overrides.
 
 ## How agents receive them (D03)
 
-- At startup `guidance_resolve` returns one compact "Project settings" line.
-- At an operation boundary the result of `briefs_create`/`briefs_update`, `brief_context`, `plan_create`,
-  `execution_report_submit` and `delegate` carries the contract for that artifact.
-- `preferences_resolve` returns the full profile for inspection.
+- At startup `projects_context` returns one compact "Project settings" line.
+- At an operation boundary the result of `projects_write resource brief action create`/`projects_write resource brief action update`, `projects_context`, `projects_write resource plan action create`,
+  the `execution.report` workflow and `delegate.start` carries the contract for that artifact.
+- `projects_read resource preference` returns the full profile for inspection.
 - A preference write advances the organization's guidance version, so MCP sessions announce "Preferences updated".
 - Running Briefs keep the snapshot taken when the Brief was written or last edited before work started (D13).
   Security and budget revocations apply immediately.
@@ -38,22 +38,22 @@ Later default changes never reset overrides.
 
 Records in 876 are authoritative. The `plans/<slug>/` folder (D05) is an authorized fallback and interchange format:
 `plan.md`, `briefs/`, `reports/`, `decisions/`, optional `research/`, `guidance/`, `verification/`.
-`eight76 plans import <folder>` and the `plan_import` tool are idempotent per project (source refs embed the project
+`eight76 plans import <folder>` and the the `plan.import` workflow tool are idempotent per project (source refs embed the project
 id), report conflicts instead of overwriting, stage reports whose Execution is unknown, and turn
 `## Orchestrator review` sections into imported reviews. `eight76 plans export` writes the folder back. Nothing is
 deleted.
 
 Decisions are entities with plan-scoped numbers, revisions and typed references (D06). Superseding one marks linked
-docs stale and `docs_check` reports pages that cite a changed decision (D14).
+docs stale and the `docs.check` workflow reports pages that cite a changed decision (D14).
 
 Briefs have a size (small, medium, large). Chunks are child Briefs (`parentBriefId`, `parentSections`). The
-`delegation.briefSizeLimits` preference decides which model families take which size (D07). `brief_context`
+`delegation.briefSizeLimits` preference decides which model families take which size (D07). `projects_context`
 assembles the size rule, parent sections, shared rules, binding Decisions at their pinned revision, notes from
 earlier phases and the settings line, deterministically and without a paid call.
 
 ## Delegation policy
 
-`delegate` refuses an explicit target that breaks the model allow/deny list or the Brief size limit, and enforces
+`delegate.start` refuses an explicit target that breaks the model allow/deny list or the Brief size limit, and enforces
 depth and concurrency. The daemon applies the same rules when it picks a profile. An observed native launch that
 breaks policy is recorded as a `policy.model-denied` notice; it never blocks a launch (principle 4). Costly features
 (`agents.features.*`) are off by default, except `codex:goals`, and generated text never contains a disabled
@@ -64,7 +64,7 @@ feature's trigger word. The Codex goal line is verified from the session record 
 `UsageObservation` rows (source, source event id, quality, tokens, reported cost) are deduped on
 `(tenant, source, sourceEventId)` and rolled up into `ExecutionUsage`. Cost is calculated with Decimal arithmetic from
 the time-versioned route price and is null while any observation is unpriced. The daemon reads Codex and Claude Code
-history at exit and every 10 minutes, honouring `usage.tracking` at user scope. `usage_summary` and the budget
+history at exit and every 10 minutes, honouring `usage.tracking` at user scope. `eight76 usage` and the budget
 warnings label estimates as estimates; Billing owns real charges.
 
 ## Reviews, findings and corrections (D19, D20)

@@ -22,7 +22,7 @@ describe('formatContinuation', () => {
         totalCount: 9,
         stoppedBy: 'exhausted',
         continuation: { hasMore: false, next: null },
-        tool: 'issue_comments',
+        tool: 'issue_comment.list',
         args: [{ name: 'issue', value: 'PROJ-123' }],
         cursorParam: 'startingAfter',
       })
@@ -39,7 +39,7 @@ describe('formatContinuation', () => {
         totalCount: 9,
         stoppedBy: 'exhausted',
         continuation: { hasMore: false, next: null },
-        tool: 'issue_comments',
+        tool: 'issue_comment.list',
         args: [{ name: 'issue', value: 'PROJ-123' }],
         cursorParam: 'startingAfter',
       })
@@ -56,7 +56,7 @@ describe('formatContinuation', () => {
         totalCount: 243,
         stoppedBy: 'item-cap',
         continuation: { hasMore: true, next: 'cmt_abc123' },
-        tool: 'issue_comments',
+        tool: 'issue_comment.list',
         args: [{ name: 'issue', value: 'PROJ-123' }],
         cursorParam: 'startingAfter',
       })
@@ -64,7 +64,7 @@ describe('formatContinuation', () => {
       'Showing 100 of 243 comments. Intake stopped at the item limit. More comments remain.\n' +
         '\n' +
         'Continue:\n' +
-        'issue_comments {\n' +
+        'issue_comment.list {\n' +
         '  issue: "PROJ-123",\n' +
         '  startingAfter: "cmt_abc123"\n' +
         '}'
@@ -79,7 +79,7 @@ describe('formatContinuation', () => {
       startedAfter: 'cmt_8',
       totalCount: 9,
       continuation: { hasMore: true, next: 'cmt_9' },
-      tool: 'issue_comments',
+      tool: 'issue_comment.list',
       args: [{ name: 'issue', value: 'PROJ-123' }],
       cursorParam: 'startingAfter',
     })
@@ -98,7 +98,7 @@ describe('formatContinuation', () => {
       totalCount: 500,
       stoppedBy: 'size-budget',
       continuation: { hasMore: true, next: 'cmt_40' },
-      tool: 'issue_comments',
+      tool: 'issue_comment.list',
       args: [{ name: 'issue', value: 'PROJ-123' }],
       cursorParam: 'startingAfter',
     })
@@ -115,7 +115,7 @@ describe('formatContinuation', () => {
       startedAfter: null,
       totalCount: null,
       continuation: { hasMore: true, next: 'disc_50' },
-      tool: 'discussions_list',
+      tool: 'discussion.list',
       args: [{ name: 'project', value: 'CONSOLE' }],
       cursorParam: 'startingAfter',
     })
@@ -132,7 +132,7 @@ describe('formatContinuation', () => {
       startedAfter: 'pst"1',
       totalCount: null,
       continuation: { hasMore: true, next: 'pst"3' },
-      tool: 'discussion_posts_list',
+      tool: 'discussion_post.list',
       args: [
         { name: 'project', value: 'CONSOLE' },
         { name: 'discussion', value: 'disc_7' },
@@ -198,7 +198,7 @@ describe('formatAttachmentContinuation', () => {
     expect(text).toContain(
       'Showing 2 attachments. Intake stopped at the item limit. More attachments remain.'
     )
-    expect(text).toContain('record_attachments_list {')
+    expect(text).toContain('record_attachment.list {')
     expect(text).toContain('resourceId: "iss_123",')
     expect(text).toContain('cursor: "cursor_abc"')
   })

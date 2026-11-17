@@ -31,7 +31,7 @@ import {
 
 /**
  * Intake completeness cap for discussion replies. Longer threads are cut
- * with a truthful warning; `discussion_posts_list` pages the remainder.
+ * with a truthful warning; `discussion_post.list` pages the remainder.
  */
 export const MAX_INTAKE_POSTS = 1000
 
@@ -131,7 +131,7 @@ export async function handleDiscussionsList(
     startedAfter: continued.data.startedAfter,
     totalCount: continued.data.totalCount,
     continuation: continued.data,
-    tool: 'discussions_list',
+    tool: 'discussion.list',
     args: [
       { name: 'project', value: parsed.data.project },
       ...(parsed.data.ref ? [{ name: 'ref', value: parsed.data.ref }] : []),
@@ -191,7 +191,7 @@ export async function handleDiscussionGet(
     totalCount: collected.data.totalCount,
     stoppedBy: collected.data.stoppedBy,
     continuation: collected.data,
-    tool: 'discussion_posts_list',
+    tool: 'discussion_post.list',
     args: [
       { name: 'project', value: parsed.data.project },
       { name: 'discussion', value: parsed.data.discussion },
@@ -251,7 +251,7 @@ export async function handleDiscussionPostsList(
     startedAfter: continued.data.startedAfter,
     totalCount: continued.data.totalCount,
     continuation: continued.data,
-    tool: 'discussion_posts_list',
+    tool: 'discussion_post.list',
     args: [
       { name: 'project', value: parsed.data.project },
       { name: 'discussion', value: parsed.data.discussion },
@@ -286,7 +286,7 @@ export function registerDiscussionTools(
     openWorldHint: false,
   } as const
   server.registerTool(
-    'discussions_list',
+    'discussion.list',
     {
       description:
         'List project Posts pinned first, then newest root first, with pagination. Posts carry decisions and context that issues alone miss. Read-only; does not create Posts or Replies.',
@@ -297,10 +297,10 @@ export function registerDiscussionTools(
     withToolErrorBoundary((args) => handleDiscussionsList(client, config, args))
   )
   server.registerTool(
-    'discussion_get',
+    'discussion.get',
     {
       description:
-        'Retrieve one Post with its replies oldest first up to the intake cap. Read-only; does not create Posts or Replies. When replies remain, the response names the exact discussion_posts_list call and cursor to continue.',
+        'Retrieve one Post with its replies oldest first up to the intake cap. Read-only; does not create Posts or Replies. When replies remain, the response names the exact projects_read resource discussion_post action list call and cursor to continue.',
       inputSchema: discussionGetSchema,
       outputSchema: discussionGetOutputSchema,
       annotations: readOnly,
@@ -308,10 +308,10 @@ export function registerDiscussionTools(
     withToolErrorBoundary((args) => handleDiscussionGet(client, config, args))
   )
   server.registerTool(
-    'discussion_posts_list',
+    'discussion_post.list',
     {
       description:
-        'List one Post’s replies oldest first with pagination state. Read-only; does not create Posts or Replies. Use it to continue a thread that discussion_get truncated.',
+        'List one Post’s replies oldest first with pagination state. Read-only; does not create Posts or Replies. Use it to continue a thread that projects_read resource discussion action get truncated.',
       inputSchema: discussionPostsListSchema,
       outputSchema: discussionPostsListOutputSchema,
       annotations: readOnly,

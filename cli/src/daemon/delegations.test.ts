@@ -276,11 +276,11 @@ describe('buildWorkerPreamble', () => {
   it('matches guidance/runtime-text.md §2 without a continuation note', () => {
     expect(buildWorkerPreamble({ brief, cwd: '/path/to/project' })).toBe(
       'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.\n' +
-        'First call the 876-projects tool brief_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
+        'First call the 876-projects tool projects_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
         'Objective: Improve parser performance by 20%\n' +
         'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
         'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
-        'Before you stop for any reason, call execution_report_submit (status final, or partial naming the blocker), then session_end.\n' +
+        'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
         'If the 876 tools are unavailable, do the work anyway and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
     )
   })
@@ -920,7 +920,7 @@ if (args.includes('gpt-5.4')) {
       expect(lines[1]).toMatch(/^You are a delegated worker for 876 Projects/)
       expect(lines[2]).toBe('876 brief: brf_42')
       expect(lines[3]).toMatch(
-        /^First call the 876-projects tool brief_context/
+        /^First call the 876-projects tool projects_context/
       )
     })
 

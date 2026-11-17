@@ -10,7 +10,7 @@ const MAX_TEXT = 400
 export const DOCS_DRAFT_MAX_MARKDOWN = 16000
 const WALKTHROUGH_MAX_TEXT = 4000
 const WALKTHROUGH_CUT = '(cut; read the full report)'
-const WALKTHROUGH_MORE = '(more reports; read them with execution_reports_list)'
+const WALKTHROUGH_MORE = '(more reports; read them with projects_read resource execution_report)'
 
 export type DocsDraftPageSuggestions = {
   covered: {

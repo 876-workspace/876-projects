@@ -60,7 +60,7 @@ export function createNoticeAppender(
       const notices = response.data.data
       if (notices.length > 0) {
         // Only the notices shown are delivered; the rest stay unseen and are
-        // listed by delegation_status or the next result.
+        // listed by delegation.get or the next result.
         const ids = notices.slice(0, MAX_DISPLAYED_NOTICES).map((n) => n.id)
         try {
           await client.delivery.executions.notices.seen(

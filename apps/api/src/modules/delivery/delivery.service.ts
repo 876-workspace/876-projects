@@ -690,7 +690,7 @@ export async function updateRun(
         data: null,
         error: getError('projects/completion-blocked', {
           description:
-            'Finalize every terminal result through runs_complete with a truthful summary.',
+            'Finalize every terminal result through the run.complete workflow with a truthful summary.',
         }),
       }
     if (!canTransitionRun(runStatusSchema.parse(run.data.status), body.status))
@@ -703,7 +703,7 @@ export async function updateRun(
             ).allowedTransitions.join(', '),
             received: body.status,
             remediation:
-              'Use an allowed transition; completion requires runs_complete.',
+              'Use an allowed transition; completion requires the run.complete workflow.',
           },
         }),
       }

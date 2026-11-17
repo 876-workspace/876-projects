@@ -283,7 +283,7 @@ describe('Model guidance in Cloud', () => {
     expect(result.warnings).toContainEqual({
       code: 'MODEL_UNRESOLVED',
       message:
-        'Model unknown-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+        'Model unknown-x is not in the AI catalog, so no model guidance applies to it. Check the model id with eight76 catalog models.',
     })
     expect(repository.recordExposure).not.toHaveBeenCalled()
   })
@@ -317,7 +317,7 @@ describe('Model guidance in Cloud', () => {
       {
         code: 'MODEL_UNRESOLVED',
         message:
-          'Model unknown-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+          'Model unknown-x is not in the AI catalog, so no model guidance applies to it. Check the model id with eight76 catalog models.',
       },
     ])
   })

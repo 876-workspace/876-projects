@@ -6,7 +6,7 @@ import {
 import { McpServer } from '@modelcontextprotocol/server'
 
 import type { Config } from './config.js'
-import { instructionsForProfile } from './agent-instructions.js'
+import { MCP_INSTRUCTIONS } from './agent-instructions.js'
 import {
   registerAgentSessionTools,
   getRequestSession,
@@ -20,9 +20,11 @@ import { mcpClientVersion, mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
 import { serviceCredential } from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
-import { forToolProfile, type ProjectsMcpProfile } from './tool-profile.js'
 import { withConformingOutput } from './tool-output.js'
-import { withToolAuthorization } from './tool-authorization.js'
+import {
+  credentialDenial,
+  withToolAuthorization,
+} from './tool-authorization.js'
 import { withForgivingInput } from './tool-input.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { withCardDelivery } from './card-delivery.js'
@@ -31,7 +33,13 @@ import {
   withNoticeAppender,
   type NoticeAppenderOptions,
 } from './notice-appender.js'
+import {
+  createOperationRegistrar,
+  createOperationRegistry,
+  type OperationRegistry,
+} from './operations/index.js'
 import { createFeatureCache } from './feature-cache.js'
+import { registerGatewayTools } from './gateway/index.js'
 import {
   DEFAULT_FEATURES,
   filterFeatureInstructions,
@@ -94,6 +102,13 @@ export function buildCaptureProjectsOperatorClient(
 }
 
 export function buildProjectsMcpServer(
+  ...args: Parameters<typeof buildProjectsMcpServerWithRegistry>
+): McpServer {
+  return buildProjectsMcpServerWithRegistry(...args).server
+}
+
+/** Builds the server and the operation registry that captures every tool. */
+export function buildProjectsMcpServerWithRegistry(
   config: Config,
   customClient?: ProjectsOperatorClient,
   featureOptions?: {
@@ -102,14 +117,12 @@ export function buildProjectsMcpServer(
   },
   delegateOptions?: DelegateToolsOptions,
   noticeOptions?: NoticeAppenderOptions
-): McpServer {
+): { server: McpServer; registry: OperationRegistry } {
   const client = customClient ?? buildProjectsOperatorClient(config)
   let features = featureOptions?.initial ?? DEFAULT_FEATURES
-  const initialProfile =
-    (config.profile ?? 'agent') === 'agent' &&
-    config.principal?.role === 'orchestrator'
-      ? 'orchestrator'
-      : (config.profile ?? 'agent')
+  featureOptions?.onChange((next) => {
+    features = next
+  })
 
   const server = new McpServer(
     {
@@ -117,10 +130,7 @@ export function buildProjectsMcpServer(
       version: mcpClientVersion(),
     },
     {
-      instructions: filterFeatureInstructions(
-        instructionsForProfile(initialProfile),
-        features
-      ),
+      instructions: filterFeatureInstructions(MCP_INSTRUCTIONS, features),
     }
   )
 
@@ -130,23 +140,17 @@ export function buildProjectsMcpServer(
     )
   }
 
-  let updateProfile: (profile: ProjectsMcpProfile) => void = () => {}
+  const registry = createOperationRegistry({
+    features: () => features,
+    config,
+    authenticate: () => credentialDenial(client, config),
+  })
   const tools = withNoticeAppender(
     withLiveGuidance(
       withCardDelivery(
         withToolAuthorization(
           withForgivingInput(
-            forToolProfile(withConformingOutput(server), initialProfile, {
-              onChange: (update) => {
-                updateProfile = update
-              },
-              features: featureOptions?.initial,
-              onFeatures: (update) =>
-                featureOptions?.onChange((next) => {
-                  features = next
-                  update(next)
-                }),
-            })
+            withConformingOutput(createOperationRegistrar({ registry }))
           ),
           client,
           config
@@ -163,24 +167,16 @@ export function buildProjectsMcpServer(
     noticeOptions
   )
   registerProjectTools(tools, client, config, () => features)
-  registerAgentSessionTools(
-    tools,
-    client,
-    config,
-    () => server.server.getClientVersion(),
-    (role) => {
-      const base = config.profile ?? 'agent'
-      if (base !== 'agent') return base
-      const profile = role === 'orchestrator' ? 'orchestrator' : base
-      updateProfile(profile)
-      return profile
-    },
-    () => features
+  registerAgentSessionTools(tools, client, config, () =>
+    server.server.getClientVersion()
   )
   registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
+  // The gateway tools are the only tools on the server. They sit on the raw
+  // server: the operations they dispatch to are already wrapped.
+  registerGatewayTools(server, registry, config, () => features)
 
-  return server
+  return { server, registry }
 }
 
 /** Resolve configuration before discovery, then refresh it for this connection. */
@@ -202,7 +198,6 @@ export async function createFeatureAwareMcpServer(
     if (JSON.stringify(next) !== JSON.stringify(current)) {
       current = next
       updateFeatures(next)
-      server.sendToolListChanged()
     }
   }, 60_000)
   timer.unref()

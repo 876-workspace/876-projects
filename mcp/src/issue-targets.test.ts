@@ -9,9 +9,9 @@ import {
 } from './schemas.js'
 
 it.each([
-  ['issue_get', issueGetSchema],
-  ['issue_plan_get', issuePlansGetSchema],
-  ['run_tasks_list', runTasksListSchema],
+  ['issue.get', issueGetSchema],
+  ['issue_plan.get', issuePlansGetSchema],
+  ['run_task.list', runTasksListSchema],
 ])('accepts canonical ref and compatibility aliases for %s', (name, schema) => {
   const definition = issueTargetDefinition(name, {
     inputSchema: schema,
@@ -35,10 +35,10 @@ it.each([
 })
 
 it('preserves original cross-field validation and optional Run targeting', () => {
-  const definition = issueTargetDefinition('run_tasks_list', {
+  const definition = issueTargetDefinition('run_task.list', {
     inputSchema: runTasksListSchema,
   }).definition
-  const update = issueTargetDefinition('issue_update', {
+  const update = issueTargetDefinition('issue.update', {
     inputSchema: issueUpdateSchema,
   }).definition
   if (

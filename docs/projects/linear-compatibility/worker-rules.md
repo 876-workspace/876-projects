@@ -11,10 +11,10 @@ after investigating.
 - Work ONLY in your assigned worktree. **Do not commit, push, open PRs or
   deploy.** Leave all changes uncommitted. The orchestrator reviews the diff and
   commits. Never touch production or any `.env*` production credentials.
-- Report on your 876 session: `session_update` with a `tasks` plan at the start,
+- Report on your 876 session: `projects_session update` with a `tasks` plan at the start,
   then at meaningful steps (not as heartbeats). At the end call
-  `execution_report_submit` (status final, result, bodyMarkdown) and
-  `session_end`. Do not call `session_start` and do not create Issues.
+  the `execution.report` workflow (status final, result, bodyMarkdown) and
+  `projects_session end`. Do not call `projects_session start` and do not create Issues.
 - Search for an existing owner before adding anything. Extend existing models,
   services and SDK resources. Vocabulary: Run (not Delivery), `tenantId` (not
   `workspaceId`), Goal stays Project-scoped, Linear Project Milestone maps to Goal.

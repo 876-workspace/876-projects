@@ -594,7 +594,7 @@ async function treeWithReports(
 }
 function workerBrief(id: string, parentId: string): string {
   return `876 tracking — your session: ${id} (parent ${parentId}).
-Update with session_update. Save written report via execution_report_submit(execution="${id}", bodyMarkdown, status="final", result), then session_end(session="${id}", outcome, summary, changedPaths). No new Issue; no session_start. Docs only if assigned.
+Use projects_session update. Save the report with the execution.report workflow (execution="${id}", bodyMarkdown, status="final", result), then projects_session end (session="${id}", outcome, summary, changedPaths). No new Issue or session. Docs if assigned.
 Without Projects access, return report for orchestrator to save, then:
 876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>`
 }

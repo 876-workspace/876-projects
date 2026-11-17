@@ -519,7 +519,7 @@ function buildRuntimeSummary(
   }
 }
 /**
- * Five minutes without a RunTask change or a session_update is "No progress
+ * Five minutes without a RunTask change or a projects_session update is "No progress
  * reported". Server activity (the execution state) is a separate signal: the
  * two together tell a stuck worker apart from a quiet one.
  */

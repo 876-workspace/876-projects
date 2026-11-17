@@ -225,10 +225,10 @@ descriptions, small zod schemas:
 
 | Tool             | Input                                                                                                                               | Notes                                                                                                                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `session_start`  | `title`, `plan?`, `stage?`, `project?` (key or id), `issue?`, `goal?`, `parent?`, `model?`, `reasoningEffort?`, `role?`, `harness?` | `harness` defaults to observed `clientInfo`. Remembers the returned id as this MCP process's **current session** (root only — a call with `parent` never replaces the current session). |
-| `session_update` | `session?`, `stage?`, `note?`, `tasks?`                                                                                             | `session` defaults to current                                                                                                                                                           |
-| `session_end`    | `session?`, `outcome`, `summary`                                                                                                    | clears current if it was current                                                                                                                                                        |
-| `sessions_list`  | `root?`, `project?`, `state?`                                                                                                       | compact text tree                                                                                                                                                                       |
+| `projects_session start`  | `title`, `plan?`, `stage?`, `project?` (key or id), `issue?`, `goal?`, `parent?`, `model?`, `reasoningEffort?`, `role?`, `harness?` | `harness` defaults to observed `clientInfo`. Remembers the returned id as this MCP process's **current session** (root only — a call with `parent` never replaces the current session). |
+| `projects_session update` | `session?`, `stage?`, `note?`, `tasks?`                                                                                             | `session` defaults to current                                                                                                                                                           |
+| `projects_session end`    | `session?`, `outcome`, `summary`                                                                                                    | clears current if it was current                                                                                                                                                        |
+| `projects_read resource session`  | `root?`, `project?`, `state?`                                                                                                       | compact text tree                                                                                                                                                                       |
 
 - Every outgoing API request from the MCP sets `x-876-agent-session` to the
   current session (or the explicit `session` argument).
@@ -236,16 +236,17 @@ descriptions, small zod schemas:
   `codex`, `opencode`, `cursor`, `cline`, `kilo-code`, `gemini-cli`, `windsurf`,
   `zed`, `vscode`, `muse`; unknown → lower-kebab of the raw name). Keep the raw
   name and version.
-- New default profile **`agent`** (`PROJECTS_MCP_PROFILE` unset → `agent`):
-  `session_start`, `session_update`, `session_end`, `sessions_list`,
-  `docs_check`, `docs_write`, plus issue basics (get, create, update, comment,
-  list) and goal basics (list, get). `full` exposes every remaining tool.
-- Instructions per profile from one source file; `agent` text ≤ 300 words;
+- Every caller sees the same six tools (`projects_context`, `projects_read`,
+  `projects_write`, `projects_describe`, `projects_workflow`, `projects_session`);
+  authorization is per operation. Session tracking is `projects_session` with
+  `start`, `update` and `end`; documentation is the `docs.check` and `docs.write`
+  workflows.
+- One instruction text for every caller, from one source file;
   tests: word budget, no reference to any repo path that does not exist, no
   words "mandatory", "never skip", "fallback", "disclose".
 - Remove the per-result tracking reminder block for the `agent` profile;
   instead, a single line when a write tool runs with no current session:
-  `No 876 session yet — call session_start when you begin implementation.`
+  `No 876 session yet — call projects_session start when you begin implementation.`
 
 ## Progressive Docs (W4)
 
@@ -352,34 +353,34 @@ for error, Nygard for decision, …).
 
 ### MCP (W4 writes `mcp/src/docs-unit-tools.ts`; W2 lists them in the `agent` profile)
 
-- `docs_check({ paths, project? })`: hashes files locally (sha256 of content,
+- the `docs.check` workflow with `{ paths, project? }`: hashes files locally (sha256 of content,
   first 16 hex), and on the first call for a project with no stored profile,
   classifies from manifests only (workspace config + manifests ≤ depth 3; never
   reads source files) and sends the profile. Returns compact text.
-- `docs_write({ units, project? })`: generates `batchId` (stable hash of the
+- the `docs.write` workflow with `{ units, project? }`: generates `batchId` (stable hash of the
   payload), posts units.
 
 ## Goals (W5)
 
 UI copy, navigation, empty states, page titles: Goal(s) → Goal(s).
-MCP: use `goal_*` tool names (`goals_list`, `goal_get`, `goal_create`,
-`goal_update`) as the canonical names in the `agent` profile; remove the old tool names. Tool descriptions say Goal. Do not rename
+MCP: use `goal_*` tool names (`projects_read resource goal`, `projects_read resource goal`, `projects_write resource goal action create`,
+`projects_write resource goal action update`) as the canonical names in the `agent` profile; remove the old tool names. Tool descriptions say Goal. Do not rename
 Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
 ## Addendum A (2026-10-24): roles, worker brief, harness integration
 
 ### Roles
 
-- **Orchestrator** (root session). Calls `session_start` with the plan. Before
-  delegating, it **pre-creates each worker's session**: `session_start` with
+- **Orchestrator** (root session). Calls `projects_session start` with the plan. Before
+  delegating, it **pre-creates each worker's session**: `projects_session start` with
   `parent=<root>`, `title`, `role: 'worker'` and the worker's harness/model/effort
   (`identity.source: 'reported'`). It pastes the returned `workerBrief` into the
   worker's task prompt. When a worker finishes, the orchestrator updates/ends
   the worker session from the worker's reply if the worker did not. At the end
-  it runs `docs_check` / `docs_write` once over all changed paths, then
-  `session_end`.
-- **Worker**. Never calls `session_start` when it was given a session id. Uses
-  `session_update(session=<id>)` and `session_end(session=<id>, …, changedPaths)`.
+  it runs the `docs.check` workflow / the `docs.write` workflow once over all changed paths, then
+  `projects_session end`.
+- **Worker**. Never calls `projects_session start` when it was given a session id. Uses
+  `projects_session update(session=<id>)` and `projects_session end(session=<id>, …, changedPaths)`.
   Does not write docs unless its brief says so. Without MCP access it ends its
   final reply with the plain-text trailer from the brief.
 
@@ -391,7 +392,7 @@ Prisma models, API routes, SDK methods, permission namespaces or URLs.
 
   ```
   876 tracking — your session: <childId> (parent <rootId>).
-  If you have the 876-projects MCP: session_update(session="<childId>", tasks=[…]) as your steps start/finish; session_end(session="<childId>", outcome, summary, changedPaths) when done. Do not call session_start. Do not write docs.
+  If you have the 876-projects MCP: projects_session update(session="<childId>", tasks=[…]) as your steps start/finish; projects_session end(session="<childId>", outcome, summary, changedPaths) when done. Do not call projects_session start. Do not write docs.
   If you don't: end your final reply with
   876: OUTCOME=<completed|failed> CHANGED=<comma-separated paths> SUMMARY=<one line>
   ```
@@ -402,19 +403,19 @@ Prisma models, API routes, SDK methods, permission namespaces or URLs.
 - `StartAgentSessionInput.identity.role`: `'orchestrator' | 'worker' | string`;
   a root start defaults to `orchestrator` only when the root later gets a
   child; otherwise null.
-- MCP profiles: `agent` (default, single agent or orchestrator) and `worker`
-  (`session_update`, `session_end`, `sessions_list` limited to own subtree,
-  `docs_check`). Instruction sources: one file with an `agent` section (≤ 300
-  words, includes the orchestrator rules) and a `worker` section (≤ 120 words).
+- One tool list for every role. A worker's authority over `projects_session`
+  (own subtree) and the `docs.check` workflow is enforced per operation, not
+  by a smaller tool list. Role defaults are guidance documents (agent, worker,
+  orchestrator).
 - MCP resources `876://rules/orchestrator` and `876://rules/worker` expose the
   same text for users who want to reference it from AGENTS.md / CLAUDE.md.
-- Tool results carry at most one `next:` hint line (e.g. after `session_start`:
-  `next: keep using your own todo tool; send plan progress with session_update`).
+- Tool results carry at most one `next:` hint line (e.g. after `projects_session start`:
+  `next: keep using your own todo tool; send plan progress with projects_session update`).
 - Input leniency (all `session_*` and `docs_*` tools): accept a single string
   where an array is expected, numeric strings for numbers, case-insensitive
   enums, and `snake_case` aliases of camelCase keys. Validation errors name the
   field and list accepted values in one line.
-- `sessions_list` text output parses worker trailers? No — trailer parsing is
+- `projects_read resource session` text output parses worker trailers? No — trailer parsing is
   done by the orchestrator agent, not the server.
 
 ### W6 harness integration (after W1 + W2)
@@ -430,8 +431,8 @@ exchange), `eight76 doctor`. Shared credential file
 organizationId, userId, projectKey? }`), read by the MCP config loader when env vars are
 absent. Hooks (Claude Code, Codex, OpenCode, Cursor, Gemini CLI where the
 harness supports them): SessionStart → observed identity; PostToolUse on the
-native todo tool → `session_update(tasks)` for the bound session (or start one
-from the todo list if none); PostToolUse on `session_start` → bind native
+native todo tool → `projects_session update(tasks)` for the bound session (or start one
+from the todo list if none); PostToolUse on `projects_session start` → bind native
 session id ↔ 876 session in `~/.876/sessions/<nativeId>.json`; SubagentStart /
 SubagentStop → child session start/end; Pre/PostCompact → re-inject one line;
 SessionEnd → end if still open. Hooks never block and time out in ≤ 2 s.

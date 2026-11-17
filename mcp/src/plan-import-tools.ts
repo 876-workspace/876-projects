@@ -13,7 +13,7 @@ import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { resolveProjectId } from './handlers.js'
 import { formatCompletenessMessage } from '@876/projects/guidance'
 
-export const PLAN_IMPORT_TOOL_NAME = 'plan_import'
+export const PLAN_IMPORT_TOOL_NAME = 'plan.import'
 export const PLAN_IMPORT_DESCRIPTION =
   'Import a planning folder into 876. plan.md, briefs, decisions and reports become a Plan with phases, Briefs, Decisions and Execution Reports. runbook.md and the files in guidance/, research/, verification/ and references/ become documents of the Plan. tools/ is skipped. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
 

@@ -23,7 +23,7 @@ export const TERMINAL_NOTICE_KINDS: ReadonlySet<string> = new Set([
 
 /** runtime-text §5: lead line before the block at Stop. */
 export const STOP_NOTICE_LEAD =
-  '876: your delegated work changed while you were working. Act on these notices before you finish, and do not describe a worker as running unless delegation_status says so.'
+  '876: your delegated work changed while you were working. Act on these notices before you finish, and do not describe a worker as running unless projects_read resource delegation says so.'
 
 export const delegatingUntil = (now = Date.now()) => ({
   until: now + DELEGATING_WINDOW_MS,

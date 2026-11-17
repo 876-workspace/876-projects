@@ -379,7 +379,7 @@ export async function resolve(
   if (callerUnresolved) {
     result.warnings.push({
       code: 'MODEL_UNRESOLVED',
-      message: `Model ${requestedModel} is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.`,
+      message: `Model ${requestedModel} is not in the AI catalog, so no model guidance applies to it. Check the model id with eight76 catalog models.`,
     })
   }
   if (requestedModel) {
@@ -409,7 +409,7 @@ export async function resolve(
       if (unresolved)
         result.warnings.push({
           code: 'MODEL_UNRESOLVED',
-          message: `Model ${target.model} is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.`,
+          message: `Model ${target.model} is not in the AI catalog, so no model guidance applies to it. Check the model id with eight76 catalog models.`,
         })
       result.targets.push({
         input: target,
@@ -498,7 +498,7 @@ export type ModelGuidanceDeliveryStatus =
   'delivered' | 'none' | 'unresolved' | 'disabled' | 'failed'
 
 /**
- * Model guides for the model running an Execution, for `brief_context`.
+ * Model guides for the model running an Execution, for `projects_context`.
  * Never throws; returns status `failed` on error, `disabled` when capability is off,
  * `unresolved` when model is unknown, `none` when resolved with no guides,
  * or `delivered` when guides apply.
@@ -551,7 +551,7 @@ export async function modelGuidanceForExecution(
       }
     }
     // D1: Brief Context delivers stable channel only. Canary is observable through preview
-    // and explicit guidance_resolve. Canary must not silently change production agent behavior.
+    // and explicit projects_context. Canary must not silently change production agent behavior.
     // D2: Delivery role is worker for Brief Context executions; Brief Context does not guess other roles.
     const resolveInput = guidanceResolveInputSchema.parse({
       workIntent: input.workIntent,

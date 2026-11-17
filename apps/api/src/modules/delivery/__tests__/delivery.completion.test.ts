@@ -231,7 +231,7 @@ describe('tracking v2 non-blocking completion', () => {
     })
     expect(requirement?.state).toBe('missing')
     expect(requirement?.reason).toBe(
-      'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+      'Docs: 1 pages required at depth standard. Next: the docs.check workflow with your changed paths.'
     )
     expect(requirement?.reason).toBe(
       DOCS_MESSAGES.requirementMissing
@@ -250,7 +250,7 @@ describe('tracking v2 non-blocking completion', () => {
     })
     expect(requirement?.state).toBe('pending')
     expect(requirement?.reason).toBe(
-      'Docs: 1 pages are missing required fields. Next: docs_write for module:api/invoices.'
+      'Docs: 1 pages are missing required fields. Next: the docs.write workflow for module:api/invoices.'
     )
   })
   it('reports missing while any page is missing even when others are incomplete', () => {
@@ -292,7 +292,7 @@ describe('tracking v2 non-blocking completion', () => {
   })
   it('warns, without blocking, when completing without a docs assessment', () => {
     const missing = docsRequirement({ total: 1, missing: 1, incomplete: 0 }).s
-    expect(docsAssessmentWarning(missing)).toContain('docs_check')
+    expect(docsAssessmentWarning(missing)).toContain('the docs.check workflow')
     expect(resolveResultCompletionBlockers(missing, 'completed')).toEqual([])
     expect(
       docsAssessmentWarning(

@@ -68,6 +68,7 @@ export type CatalogMenuPage = CatalogPage & {
     openapi?: OpenApiOperation[]
     errors?: ErrorCode[]
     mcpTools?: McpTool[]
+    mcpOperations?: McpOperation[]
   } | null
 }
 
@@ -79,6 +80,7 @@ export type OpenApiOperation = {
 }
 export type ErrorCode = { code: string; message: string | null }
 export type McpTool = { name: string; description: string | null }
+export type McpOperation = { id: string; resource: string; summary: string }
 
 export type CatalogProduct = {
   entity: CatalogEntity
@@ -745,6 +747,17 @@ export function buildSetMenu(input: {
           }),
           page
         )
+      for (const operation of page.snapshot.mcpOperations ?? [])
+        push(
+          groupRef(`Operations: ${titleCase(operation.resource)}`),
+          item(page, {
+            title: operation.id,
+            label: operation.id,
+            summary: operation.summary,
+            anchor: operation.id,
+          }),
+          page
+        )
       continue
     }
     if (page.unitKind === 'endpoint' && set.key === 'api-reference') {
@@ -971,5 +984,16 @@ export function mcpToolsFrom(value: unknown): McpTool[] | null {
   return parsed.data.tools.map((tool) => ({
     name: tool.name,
     description: tool.description?.trim() || null,
+  }))
+}
+
+/** Operations of a stored MCP tool registry snapshot, or null when it does not parse. */
+export function mcpOperationsFrom(value: unknown): McpOperation[] | null {
+  const parsed = mcpRegistrySnapshotSchema.safeParse(value)
+  if (!parsed.success) return null
+  return (parsed.data.operations ?? []).map((operation) => ({
+    id: operation.id,
+    resource: operation.resource,
+    summary: operation.summary.trim(),
   }))
 }

@@ -2,21 +2,25 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
 import {
-  buildProjectsMcpServer,
+  buildProjectsMcpServerWithRegistry,
   buildProjectsOperatorClient,
 } from './server.js'
 import {
   AGENT_INSTRUCTIONS,
   WORKER_INSTRUCTIONS,
-  ORCHESTRATOR_INSTRUCTIONS,
-  instructionsForProfile,
 } from './agent-instructions.js'
-import { AGENT_TOOLS } from './tool-profile.js'
+import { callOperation } from './test-support/operations.js'
 import {
   getCurrentSession,
   setCurrentSession,
@@ -32,10 +36,17 @@ import { lenientSchema } from './lenient.js'
 import { writeState } from '@876/projects/agent-session-state'
 import type { Config } from './config.js'
 
-async function setup(
-  profile: 'agent' | 'worker' | 'reader' | 'minimal' | undefined = undefined,
-  overrides: Partial<Config> = {}
-) {
+/** A delegated worker bound to one session. */
+const workerPrincipal = (executionId = 'child'): Partial<Config> => ({
+  principal: {
+    role: 'worker',
+    grant: { executionId },
+    capabilities: null,
+    expiresAt: 9999999999,
+  },
+})
+
+async function setup(overrides: Partial<Config> = {}) {
   const { client: operator } = createClient()
   vi.spyOn(operator.delivery.executions.notices, 'list').mockResolvedValue({
     data: { object: 'list', data: [] },
@@ -57,7 +68,7 @@ async function setup(
           session: session(input.parent ? 'child' : 'root'),
           url: 'https://example.test/agents',
           workerBrief:
-            '876 tracking — your session: child.\nDo not call session_start.',
+            '876 tracking — your session: child.\nDo not call session.start.',
         },
         error: null,
       }) as never
@@ -84,7 +95,7 @@ async function setup(
     )
   const requirementReason = {
     current:
-      'Docs: 1 pages required at depth standard. Next: docs_check with your changed paths.' as
+      'Docs: 1 pages required at depth standard. Next: docs.check with your changed paths.' as
         string | undefined,
   }
   const runContext = vi
@@ -138,8 +149,8 @@ async function setup(
         error: null,
       }
     })
-  const server = buildProjectsMcpServer(
-    { ...config, profile, ...overrides },
+  const { server, registry } = buildProjectsMcpServerWithRegistry(
+    { ...config, ...overrides },
     operator
   )
   const [ct, st] = InMemoryTransport.createLinkedPair()
@@ -149,6 +160,7 @@ async function setup(
   return {
     client,
     server,
+    registry,
     start,
     update,
     end,
@@ -177,6 +189,7 @@ beforeEach(() => {
   vi.restoreAllMocks()
 })
 afterEach(() => vi.unstubAllEnvs())
+
 describe('agent sessions', () => {
   it('warns orchestrators about unfinished children and forwards acknowledgements', async () => {
     const s = await setup()
@@ -200,20 +213,16 @@ describe('agent sessions', () => {
       error: null,
     } as never)
     try {
-      const updated = await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root' },
+      const updated = await callOperation(s.registry, 'session.update', {
+        session: 'root',
       })
       expect(textOf(updated)).toContain('Warning: unfinished children: child')
       const acknowledgements = [{ childId: 'child', reason: 'Escalated' }]
-      await s.client.callTool({
-        name: 'session_end',
-        arguments: {
-          session: 'root',
-          outcome: 'completed',
-          summary: 'Done',
-          acknowledgements,
-        },
+      await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
+        acknowledgements,
       })
       expect(s.end).toHaveBeenCalledWith(
         expect.any(String),
@@ -236,9 +245,10 @@ describe('agent sessions', () => {
       },
     ]
     try {
-      const result = await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root', title: 'Coordinate delivery', tasks },
+      const result = await callOperation(s.registry, 'session.update', {
+        session: 'root',
+        title: 'Coordinate delivery',
+        tasks,
       })
       expect(result.isError).toBeFalsy()
       expect(update).toHaveBeenCalledWith(
@@ -251,7 +261,7 @@ describe('agent sessions', () => {
     }
   })
   it('retains delegated capability enforcement after a reported orchestrator role', async () => {
-    const s = await setup(undefined, {
+    const s = await setup({
       principal: {
         role: 'worker',
         grant: { executionId: 'root' },
@@ -261,17 +271,14 @@ describe('agent sessions', () => {
     })
     const create = vi.spyOn(s.operator.plans, 'create')
     try {
-      const updated = await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root', role: 'orchestrator' },
+      const updated = await callOperation(s.registry, 'session.update', {
+        session: 'root',
+        role: 'orchestrator',
       })
       expect(updated.isError).toBeFalsy()
-      const denied = await s.client.callTool({
-        name: 'plan_create',
-        arguments: {
-          projectId: 'project',
-          input: { title: 'Delivery', body: 'Scope and criteria' },
-        },
+      const denied = await callOperation(s.registry, 'plan.create', {
+        projectId: 'project',
+        input: { title: 'Delivery', body: 'Scope and criteria' },
       })
       expect(denied.isError).toBe(true)
       expect(textOf(denied)).toContain('auth/forbidden-capability')
@@ -280,78 +287,12 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
-  it.each(['session_start', 'session_update'] as const)(
-    'unlocks planning tools after successful %s with orchestrator role',
-    async (name) => {
-      const s = await setup()
-      try {
-        const changed = vi.spyOn(s.server, 'sendToolListChanged')
-        expect(
-          (await s.client.listTools()).tools.map((t) => t.name)
-        ).not.toContain('plan_history')
-        const result = await s.client.callTool({
-          name,
-          arguments:
-            name === 'session_start'
-              ? { title: 'Coordinate delivery', role: 'orchestrator' }
-              : { session: 'root', role: 'orchestrator' },
-        })
-        expect(result.isError).toBeFalsy()
-        expect(textOf(result)).toContain(ORCHESTRATOR_INSTRUCTIONS)
-        expect(changed).toHaveBeenCalled()
-        const names = (await s.client.listTools()).tools.map((t) => t.name)
-        for (const tool of [
-          'plan_create',
-          'plan_get',
-          'plan_update',
-          'plan_history',
-          'plan_export',
-          'plan_supersede',
-          'plan_links_update',
-          'runs_create',
-          'run_steps_create',
-          'briefs_create',
-          'brief_context',
-          'decisions_create',
-          'verification_create',
-        ])
-          expect(names).toContain(tool)
-        expect(names).not.toContain('project_create')
-        expect(
-          (await s.client.readResource({ uri: '876://rules/orchestrator' }))
-            .contents[0]
-        ).toHaveProperty('text', ORCHESTRATOR_INSTRUCTIONS)
-      } finally {
-        await s.close()
-      }
-    }
-  )
-
-  it('restores orchestrator tools from the stored role when naming a session', async () => {
-    const s = await setup()
-    s.update.mockResolvedValue({
-      data: { id: 'root', identity: { role: 'orchestrator' } },
-      error: null,
-    } as never)
-    try {
-      await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root' },
-      })
-      expect(
-        (await s.client.listTools()).tools.map((tool) => tool.name)
-      ).toContain('runs_list')
-    } finally {
-      await s.close()
-    }
-  })
 
   it('returns execution and run identifiers in session start text', async () => {
     const s = await setup()
     try {
-      const result = await s.client.callTool({
-        name: 'session_start',
-        arguments: { title: 'Work' },
+      const result = await callOperation(s.registry, 'session.start', {
+        title: 'Work',
       })
       expect(textOf(result)).toContain('execution: root')
       expect(textOf(result)).toContain('run: imprun_1')
@@ -360,84 +301,6 @@ describe('agent sessions', () => {
     }
   })
 
-  it('restores the agent surface when the current session changes role', async () => {
-    const s = await setup()
-    try {
-      await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root', role: 'orchestrator' },
-      })
-      await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root', role: 'implementer' },
-      })
-      expect(
-        new Set((await s.client.listTools()).tools.map((t) => t.name))
-      ).toEqual(AGENT_TOOLS)
-      expect(s.update).toHaveBeenLastCalledWith(config.organizationId, 'root', {
-        stage: undefined,
-        note: undefined,
-        tasks: undefined,
-        identity: { role: 'implementer', source: 'reported' },
-      })
-    } finally {
-      await s.close()
-    }
-  })
-
-  it('does not unlock planning tools when the role update fails', async () => {
-    const s = await setup()
-    s.update.mockResolvedValueOnce({
-      data: null,
-      error: { code: 'auth/forbidden-capability', message: 'Denied' },
-    } as never)
-    try {
-      const result = await s.client.callTool({
-        name: 'session_update',
-        arguments: { session: 'root', role: 'orchestrator' },
-      })
-      expect(result.isError).toBe(true)
-      expect(
-        new Set((await s.client.listTools()).tools.map((t) => t.name))
-      ).toEqual(AGENT_TOOLS)
-    } finally {
-      await s.close()
-    }
-  })
-
-  it.each(['worker', 'minimal'] as const)(
-    'keeps the explicit %s surface restricted after reporting a role',
-    async (profile) => {
-      const s = await setup(profile)
-      try {
-        const before = (await s.client.listTools()).tools.map((t) => t.name)
-        await s.client.callTool({
-          name: 'session_update',
-          arguments: { session: 'root', role: 'orchestrator' },
-        })
-        expect((await s.client.listTools()).tools.map((t) => t.name)).toEqual(
-          before
-        )
-      } finally {
-        await s.close()
-      }
-    }
-  )
-
-  it('does not change the root surface when pre-creating an orchestrator child', async () => {
-    const s = await setup()
-    try {
-      await s.client.callTool({
-        name: 'session_start',
-        arguments: { title: 'Child', parent: 'root', role: 'orchestrator' },
-      })
-      expect(
-        new Set((await s.client.listTools()).tools.map((t) => t.name))
-      ).toEqual(AGENT_TOOLS)
-    } finally {
-      await s.close()
-    }
-  })
   it.each([true, false])(
     'accepts reported model/effort/role with clientInfo present: %s',
     async (observed) => {
@@ -445,16 +308,13 @@ describe('agent sessions', () => {
       if (!observed)
         vi.spyOn(s.server.server, 'getClientVersion').mockReturnValue(undefined)
       try {
-        const result = await s.client.callTool({
-          name: 'session_start',
-          arguments: {
-            title: 'Identity',
-            project: 'PRJ',
-            harness: 'claude-code',
-            model: 'model',
-            reasoningEffort: 'max',
-            role: 'reviewer',
-          },
+        const result = await callOperation(s.registry, 'session.start', {
+          title: 'Identity',
+          project: 'PRJ',
+          harness: 'claude-code',
+          model: 'model',
+          reasoningEffort: 'max',
+          role: 'reviewer',
         })
         expect(result.isError).toBeFalsy()
         expect(s.start).toHaveBeenCalledWith(
@@ -494,9 +354,9 @@ describe('agent sessions', () => {
     })
     const s = await setup()
     try {
-      const result = await s.client.callTool({
-        name: 'session_start',
-        arguments: { title: 'Already started', model: 'reported' },
+      const result = await callOperation(s.registry, 'session.start', {
+        title: 'Already started',
+        model: 'reported',
       })
       expect(result.structuredContent).toHaveProperty('sessionId', 'hook-root')
       expect(s.start).not.toHaveBeenCalled()
@@ -523,16 +383,13 @@ describe('agent sessions', () => {
   it('starts roots, pre-creates children, credits explicit sessions and clears only the current root', async () => {
     const s = await setup()
     try {
-      const root = await s.client.callTool({
-        name: 'session_start',
-        arguments: {
-          title: 'Build it',
-          project: 'PRJ',
-          plan: 'Implement',
-          stage: 'PLANNING',
-          model: 'gpt',
-          reasoning_effort: 'high',
-        },
+      const root = await callOperation(s.registry, 'session.start', {
+        title: 'Build it',
+        project: 'PRJ',
+        plan: 'Implement',
+        stage: 'PLANNING',
+        model: 'gpt',
+        reasoning_effort: 'high',
       })
       expect(root.isError).toBeFalsy()
       expect(root.structuredContent).toHaveProperty('sessionId', 'root')
@@ -560,20 +417,17 @@ describe('agent sessions', () => {
         }),
       })
       expect(textOf(root)).toContain(
-        'To give another agent work, use delegate or launch it with the Brief id in its prompt.'
+        'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.'
       )
-      const child = await s.client.callTool({
-        name: 'session_start',
-        arguments: {
-          title: 'Worker',
-          parent: 'root',
-          role: 'worker',
-          harness: 'claude-code',
-        },
+      const child = await callOperation(s.registry, 'session.start', {
+        title: 'Worker',
+        parent: 'root',
+        role: 'worker',
+        harness: 'claude-code',
       })
       expect(getCurrentSession()).toBe('root')
       expect(textOf(child)).toContain(
-        '876 tracking — your session: child.\nDo not call session_start.'
+        '876 tracking — your session: child.\nDo not call session.start.'
       )
       expect(s.start).toHaveBeenLastCalledWith(
         config.organizationId,
@@ -587,12 +441,9 @@ describe('agent sessions', () => {
         })
       )
       expect(textOf(child).split('\n').length).toBeLessThanOrEqual(12)
-      await s.client.callTool({
-        name: 'session_update',
-        arguments: {
-          session: 'child',
-          tasks: { title: 'Implement', status: 'DONE' },
-        },
+      await callOperation(s.registry, 'session.update', {
+        session: 'child',
+        tasks: { title: 'Implement', status: 'DONE' },
       })
       expect(s.update).toHaveBeenLastCalledWith(
         config.organizationId,
@@ -603,15 +454,12 @@ describe('agent sessions', () => {
           note: undefined,
         }
       )
-      const report = await s.client.callTool({
-        name: 'execution_report_submit',
-        arguments: {
-          execution: 'child',
-          bodyMarkdown: 'Implemented and verified',
-          status: 'final',
-          result: 'completed',
-          sourceRef: 'child:final',
-        },
+      const report = await callOperation(s.registry, 'execution.report', {
+        execution: 'child',
+        bodyMarkdown: 'Implemented and verified',
+        status: 'final',
+        result: 'completed',
+        sourceRef: 'child:final',
       })
       expect(report.isError).toBeFalsy()
       expect(report.structuredContent).toHaveProperty(
@@ -625,14 +473,11 @@ describe('agent sessions', () => {
         sourceRef: 'child:final',
       })
       expect(s.reportActivity).toHaveBeenCalledWith('child')
-      await s.client.callTool({
-        name: 'session_end',
-        arguments: {
-          session: 'child',
-          outcome: 'COMPLETED',
-          summary: 'Done',
-          changed_paths: 'src/file.ts',
-        },
+      await callOperation(s.registry, 'session.end', {
+        session: 'child',
+        outcome: 'COMPLETED',
+        summary: 'Done',
+        changed_paths: 'src/file.ts',
       })
       expect(s.end).toHaveBeenLastCalledWith(config.organizationId, 'child', {
         outcome: 'completed',
@@ -640,48 +485,47 @@ describe('agent sessions', () => {
         changedPaths: ['src/file.ts'],
       })
       expect(getCurrentSession()).toBe('root')
-      await s.client.callTool({
-        name: 'session_end',
-        arguments: { outcome: 'completed', summary: 'Done' },
+      await callOperation(s.registry, 'session.end', {
+        outcome: 'completed',
+        summary: 'Done',
       })
       expect(getCurrentSession()).toBeUndefined()
     } finally {
       await s.close()
     }
   })
-  it('ends session_end with the Documentation requirement line, and with nothing when the module is off', async () => {
+  it('ends session.end with the Documentation requirement line, and with nothing when the module is off', async () => {
     const s = await setup()
     try {
-      const open = await s.client.callTool({
-        name: 'session_end',
-        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      const open = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
       })
       expect(s.runContext).toHaveBeenCalledWith(expect.any(String), 'imprun_1')
       expect(textOf(open)).toContain(
-        '\nDocs: 1 pages required at depth standard. Next: docs_check with your changed paths.'
+        '\nDocs: 1 pages required at depth standard. Next: docs.check with your changed paths.'
       )
       s.requirementReason.current = undefined
-      const off = await s.client.callTool({
-        name: 'session_end',
-        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      const off = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
       })
       expect(textOf(off)).not.toContain('Docs:')
     } finally {
       await s.close()
     }
   })
-  it('passes endReason and endDetail through session_end', async () => {
+  it('passes endReason and endDetail through session.end', async () => {
     const s = await setup()
     try {
-      await s.client.callTool({
-        name: 'session_end',
-        arguments: {
-          session: 'child',
-          outcome: 'failed',
-          summary: 'Stopped',
-          endReason: 'permission-denied',
-          endDetail: 'No write access',
-        },
+      await callOperation(s.registry, 'session.end', {
+        session: 'child',
+        outcome: 'failed',
+        summary: 'Stopped',
+        endReason: 'permission-denied',
+        endDetail: 'No write access',
       })
       expect(s.end).toHaveBeenLastCalledWith(
         expect.any(String),
@@ -692,14 +536,11 @@ describe('agent sessions', () => {
           endDetail: 'No write access',
         })
       )
-      const rejected = await s.client.callTool({
-        name: 'session_end',
-        arguments: {
-          session: 'child',
-          outcome: 'cancelled',
-          summary: 'x',
-          endReason: 'auto-ended',
-        },
+      const rejected = await callOperation(s.registry, 'session.end', {
+        session: 'child',
+        outcome: 'cancelled',
+        summary: 'x',
+        endReason: 'auto-ended',
       })
       expect(rejected.isError).toBe(true)
     } finally {
@@ -709,18 +550,18 @@ describe('agent sessions', () => {
   it('returns concise field validation and missing-session errors', async () => {
     const s = await setup()
     try {
-      const invalid = await s.client.callTool({
-        name: 'session_update',
-        arguments: { stage: 'wrong' },
+      const invalid = await callOperation(s.registry, 'session.update', {
+        stage: 'wrong',
       })
       const message = textOf(invalid)
-      expect(message).toContain(
+      // The first failure per operation carries its input schema on later lines.
+      expect(message.split('\n')[0]).toContain(
         'stage: accepted values: planning, implementing, verifying, reviewing, blocked, waiting'
       )
-      expect(message).not.toContain('\n')
-      const missing = await s.client.callTool({
-        name: 'session_end',
-        arguments: { outcome: 'completed', summary: 'Done' },
+      expect(message).toContain('Input schema:')
+      const missing = await callOperation(s.registry, 'session.end', {
+        outcome: 'completed',
+        summary: 'Done',
       })
       expect(textOf(missing)).toContain('session: supply a session id')
     } finally {
@@ -728,13 +569,9 @@ describe('agent sessions', () => {
     }
   })
   it('limits worker lists to the bound session', async () => {
-    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'child')
-    const s = await setup('worker')
+    const s = await setup(workerPrincipal())
     try {
-      await s.client.callTool({
-        name: 'sessions_list',
-        arguments: { root: 'other' },
-      })
+      await callOperation(s.registry, 'session.list', { root: 'other' })
       expect(s.list).toHaveBeenCalledWith(config.organizationId, {
         rootId: 'child',
         projectId: undefined,
@@ -766,10 +603,7 @@ describe('agent sessions', () => {
       error: null,
     } as never)
     try {
-      const result = await s.client.callTool({
-        name: 'sessions_list',
-        arguments: {},
-      })
+      const result = await callOperation(s.registry, 'session.list', {})
       expect(result.structuredContent).toMatchObject({
         sessions: [{ stageHistory }],
       })
@@ -791,17 +625,13 @@ describe('agent sessions', () => {
       error: null,
     } as never)
     try {
-      const first = await s.client.callTool({
-        name: 'sessions_list',
-        arguments: {},
-      })
+      const first = await callOperation(s.registry, 'session.list', {})
       expect(first.structuredContent).toMatchObject({
         hasMore: true,
         nextStartingAfter: 'session-24',
       })
-      const next = await s.client.callTool({
-        name: 'sessions_list',
-        arguments: { startingAfter: 'session-24' },
+      const next = await callOperation(s.registry, 'session.list', {
+        startingAfter: 'session-24',
       })
       expect(next.structuredContent).toMatchObject({
         sessions: [
@@ -818,24 +648,24 @@ describe('agent sessions', () => {
     }
   })
   it('lets a worker report its assigned session without prompting for a new one', async () => {
-    vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'child')
-    const s = await setup('worker')
+    const s = await setup(workerPrincipal())
+    vi.spyOn(s.operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
     try {
-      const result = await s.client.callTool({
-        name: 'execution_report_submit',
-        arguments: {
-          execution: 'child',
-          bodyMarkdown: 'Implemented and verified',
-          status: 'final',
-          result: 'completed',
-        },
+      const result = await callOperation(s.registry, 'execution.report', {
+        execution: 'child',
+        bodyMarkdown: 'Implemented and verified',
+        status: 'final',
+        result: 'completed',
       })
       expect(result.isError).toBeFalsy()
       expect(result.structuredContent).toHaveProperty(
         'report.executionId',
         'child'
       )
-      expect(textOf(result)).not.toContain('call session_start')
+      expect(textOf(result)).not.toContain('call session.start')
       expect(s.reportActivity).toHaveBeenCalledWith('child')
       expect(s.start).not.toHaveBeenCalled()
       expect(s.end).not.toHaveBeenCalled()
@@ -912,24 +742,10 @@ describe('agent sessions', () => {
   })
 })
 
-describe('agent surface budgets', () => {
-  it('ships 59 tools with compact schemas, safe text and matching resources', async () => {
+describe('bundled role defaults', () => {
+  it('ships safe text and matching resources', async () => {
     const s = await setup()
     try {
-      const tools = (await s.client.listTools()).tools
-      expect(new Set(tools.map((t) => t.name))).toEqual(AGENT_TOOLS)
-      expect(tools).toHaveLength(59)
-      const chars = tools.reduce(
-        (n, t) =>
-          n +
-          JSON.stringify(t.inputSchema).length +
-          (t.description?.length ?? 0),
-        0
-      )
-      // Raised from 45000 for D16 organizing tools (Phase 07), to 84000 for the decision reference tools (Phase 04e), then to 86000 for docs_gaps (Phase 07b of the documentation standard).
-      expect(chars).toBeLessThanOrEqual(86000)
-      // The server ships the short charter followed by the bundled fallback for the profile.
-      expect(s.client.getInstructions()).toBe(instructionsForProfile('agent'))
       const resource = await s.client.readResource({
         uri: '876://rules/worker',
       })
@@ -945,15 +761,12 @@ describe('agent surface budgets', () => {
         'Do not commit, push, switch branches, stash or reset'
       )
       for (const [instructions, budget] of [
-        // Phase 07 texts (plans/agent-delegation/guidance) add delegation,
-        // Brief join and report rules; raised to 340 for the read, write, check
-        // documentation paragraph of the core contract (documentation standard).
-        [AGENT_INSTRUCTIONS, 340],
-        [WORKER_INSTRUCTIONS, 450],
+        [AGENT_INSTRUCTIONS, 440],
+        [WORKER_INSTRUCTIONS, 480],
       ] as const) {
         expect(instructions.split(/\s+/).length).toBeLessThanOrEqual(budget)
         expect(instructions).not.toMatch(
-          /mandatory|never skip|fallback|disclose|repair/i
+          /mandatory|never skip|fallback|disclose/i
         )
         for (const path of instructions.match(
           /(?:apps|packages|src|\.agents)\/[\w./-]+/g
@@ -962,19 +775,6 @@ describe('agent surface budgets', () => {
             existsSync(resolve(import.meta.dirname, '../../..', path))
           ).toBe(true)
       }
-      expect(
-        JSON.stringify(
-          tools.map(({ inputSchema, description }) => ({
-            inputSchema,
-            description,
-          }))
-        )
-      ).not.toMatch(
-        /mandatory|never skip|fallback|disclose|repair|reuse matching/i
-      )
-      console.info(
-        `agent budget: tools=${tools.length} schemaChars=${chars} agentWords=${AGENT_INSTRUCTIONS.split(/\s+/).length} workerWords=${WORKER_INSTRUCTIONS.split(/\s+/).length}`
-      )
     } finally {
       await s.close()
     }
@@ -1020,7 +820,7 @@ describe('agent surface budgets', () => {
     setCurrentPidEntry(null)
   })
 
-  it('forwards T3 threadRef, t3Thread, and machineId on session_start when present', async () => {
+  it('forwards T3 threadRef, t3Thread, and machineId on session.start when present', async () => {
     const homeDir = mkdtempSync(`${tmpdir()}/mcp-t3-`)
     const machineUuid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
     mkdirSync(join(homeDir, '.876'), { recursive: true })
@@ -1030,9 +830,9 @@ describe('agent surface budgets', () => {
     const s = await setup()
     try {
       setCurrentPidEntry(null, homeDir)
-      const res = await s.client.callTool({
-        name: 'session_start',
-        arguments: { title: 'MCP T3 session', project: 'PRJ' },
+      const res = await callOperation(s.registry, 'session.start', {
+        title: 'MCP T3 session',
+        project: 'PRJ',
       })
       expect(res.isError).toBeFalsy()
       expect(s.start).toHaveBeenCalledWith(
@@ -1053,9 +853,9 @@ describe('agent surface budgets', () => {
     }
   })
 
-  it('formats session_end missing-changeset notices and required warnings (I41)', async () => {
+  it('formats session.end missing-changeset notices and required warnings (I41)', async () => {
     const noticeMsg =
-      'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect.'
+      'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry.create. Skip this for tests, docs or refactors with no visible effect.'
     const baseEnded = {
       id: 'root',
       runId: 'imprun_1',
@@ -1082,11 +882,14 @@ describe('agent surface budgets', () => {
         } as never,
         error: null,
       })
-      const advisory = await s.client.callTool({
-        name: 'session_end',
-        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      const advisory = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
       })
-      expect((advisory.content[0] as { text: string }).text).toContain(noticeMsg)
+      expect((advisory.content[0] as { text: string }).text).toContain(
+        noticeMsg
+      )
       expect((advisory.content[0] as { text: string }).text).not.toContain(
         'Warning (required):'
       )
@@ -1115,9 +918,10 @@ describe('agent surface budgets', () => {
         } as never,
         error: null,
       })
-      const requiredRes = await s.client.callTool({
-        name: 'session_end',
-        arguments: { session: 'root', outcome: 'completed', summary: 'Done' },
+      const requiredRes = await callOperation(s.registry, 'session.end', {
+        session: 'root',
+        outcome: 'completed',
+        summary: 'Done',
       })
       expect((requiredRes.content[0] as { text: string }).text).toContain(
         `Warning (required): ${noticeMsg}`

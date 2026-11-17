@@ -71,10 +71,10 @@ export function registerPreferenceTools(
   config: Config
 ) {
   server.registerTool(
-    'preferences_resolve',
+    'preference.get',
     {
       description:
-        'Show the effective organization, team, project and personal settings for a project, with where each value comes from and whether it is locked. Settings fill gaps in your own instructions; enforced settings (allowed models, disabled features, budgets) apply regardless. guidance_resolve already returns the settings agents need; use this tool to inspect them.',
+        'Show the effective organization, team, project and personal settings for a project, with where each value comes from and whether it is locked. Settings fill gaps in your own instructions; enforced settings (allowed models, disabled features, budgets) apply regardless. projects_context already returns the settings agents need; use this tool to inspect them.',
       inputSchema: preferencesResolveInputSchema,
       outputSchema: preferencesResolveOutputSchema,
       annotations: { readOnlyHint: true },

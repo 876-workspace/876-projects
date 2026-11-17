@@ -466,7 +466,7 @@ export type ProbeDeps = {
   lock: ProbeLock
   buckets?: BucketMap
   now: () => number
-  /** Reports a probe's own tokens so usage_summary counts them as `source: probe`. */
+  /** Reports a probe's own tokens so eight76 usage counts them as `source: probe`. */
   onTokens?: (tokens: ProbeTokens) => void | Promise<void>
   sleep?: (ms: number) => Promise<void>
   lockWaitMs?: number

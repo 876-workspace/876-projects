@@ -47,7 +47,7 @@ async function loadRules(projectId: string): Promise<ExecutionRule[] | null> {
 }
 
 const UNREADABLE_RULES =
-  'The project execution rules could not be read, so no worker is eligible. Rewrite them with development_policy_update.'
+  'The project execution rules could not be read, so no worker is eligible. Rewrite them with eight76 policy set.'
 
 async function issueFacts(
   organizationId: string,

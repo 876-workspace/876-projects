@@ -14,7 +14,6 @@ import {
   collectDocsSnapshot,
 } from './docs-collectors.js'
 import { exportToolRegistry } from './scripts/export-tool-registry.js'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { readFileSync } from 'node:fs'
 import billingFixture from './__fixtures__/docs/billing-reference.json'
 
@@ -1071,27 +1070,23 @@ model SoftwareEntityLink {
     expect(totalModels).toBeGreaterThan(50)
   })
 
-  it('exports every tool name in MCP_TOOL_POLICY once, sorted by name, with JSON Schema schemas, and collects cleanly', async () => {
-    const exported = exportToolRegistry()
+  it('exports the six gateway tools once, sorted by name, with JSON Schema inputs and collects cleanly', async () => {
+    const exported = (await exportToolRegistry()).snapshot
     const names = exported.tools.map((tool) => tool.name)
-    const uniqueNames = new Set(names)
-    expect(names.length).toBe(uniqueNames.size)
-
-    const policyNames = Object.keys(MCP_TOOL_POLICY).sort((a, b) =>
-      a.localeCompare(b)
-    )
+    expect(names).toEqual([
+      'projects_context',
+      'projects_describe',
+      'projects_read',
+      'projects_session',
+      'projects_workflow',
+      'projects_write',
+    ])
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)))
-    for (const policyName of policyNames) {
-      expect(uniqueNames.has(policyName)).toBe(true)
-    }
 
     for (const tool of exported.tools) {
       expect(typeof tool.description).toBe('string')
       expect(tool.description?.length).toBeGreaterThan(0)
       expect(tool.inputSchema).toMatchObject({ type: 'object' })
-      expect(tool.outputSchema).toMatchObject({
-        type: expect.stringMatching(/^(?:object|array)$/),
-      })
     }
 
     const root = await mkdtemp(join(tmpdir(), 'docs-mcp-tools-'))

@@ -46,6 +46,39 @@ describe('mcp tool registry generator', () => {
     expect(first.fingerprint).toMatch(/^fp1:[0-9a-f]{64}$/)
   })
 
+  it('renders operations grouped by resource and moves the fingerprint with them', () => {
+    const operations = [
+      {
+        id: 'run.create',
+        resource: 'run',
+        action: 'create',
+        route: 'api',
+        effect: 'write',
+        summary: 'Create a Run.',
+      },
+      {
+        id: 'issue.get',
+        resource: 'issue',
+        action: 'get',
+        route: 'api',
+        effect: 'read',
+        summary: 'Read one Issue.',
+        inputSchema: { type: 'object' },
+      },
+    ]
+    const withOps = generateMcpToolRegistry({ ...snapshot, operations })
+    const body = withOps.bodyMarkdown
+    expect(body).toContain('## Operations')
+    expect(body.indexOf('### issue')).toBeLessThan(body.indexOf('### run'))
+    expect(body).toContain('| `issue.get` | read | api | Read one Issue. |')
+    expect(withOps.fingerprint).not.toBe(
+      generateMcpToolRegistry(snapshot).fingerprint
+    )
+    expect(generateMcpToolRegistry(snapshot).bodyMarkdown).not.toContain(
+      '## Operations'
+    )
+  })
+
   it('moves the fingerprint on contract change only', () => {
     const base = generateMcpToolRegistry(snapshot).fingerprint
     const changed = generateMcpToolRegistry({

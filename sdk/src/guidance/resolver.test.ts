@@ -321,7 +321,7 @@ describe('scoped guidance resolution', () => {
       'ts_1',
       { slug: 'troubleshooting/issue-create', kind: 'troubleshooting' },
       {
-        tools: ['issue_create'],
+        tools: ['issue.create'],
         errorCodes: ['projects/invalid-request'],
       }
     )
@@ -332,7 +332,7 @@ describe('scoped guidance resolution', () => {
       resolveGuidance(
         [troubleshooting],
         parsed({
-          toolName: 'issue_get',
+          toolName: 'issue.get',
           errorCode: 'projects/invalid-request',
         }),
         org
@@ -342,7 +342,7 @@ describe('scoped guidance resolution', () => {
       resolveGuidance(
         [troubleshooting],
         parsed({
-          toolName: 'issue_create',
+          toolName: 'issue.create',
           errorCode: 'projects/invalid-request',
         }),
         org
@@ -352,25 +352,25 @@ describe('scoped guidance resolution', () => {
   it('resolves seeded troubleshooting artifacts by matching tool and error code', () => {
     expect(
       resolve({
-        toolName: 'delegate',
+        toolName: 'delegate.start',
         errorCode: 'projects/route-suspended',
       }).recommended.map((g) => g.slug)
     ).toContain('projects/troubleshooting/route-suspended')
     expect(
       resolve({
-        toolName: 'delegate',
+        toolName: 'delegate.start',
         errorCode: 'projects/workspace-not-installed',
       }).recommended.map((g) => g.slug)
     ).toContain('projects/troubleshooting/delegate-environment')
     expect(
       resolve({
-        toolName: 'brief_context',
+        toolName: 'context.assignment',
         errorCode: 'projects/brief-attempt-conflict',
       }).recommended.map((g) => g.slug)
     ).toContain('projects/troubleshooting/brief-attempts')
     expect(
       resolve({
-        toolName: 'delegation_cancel',
+        toolName: 'delegate.cancel',
         errorCode: 'projects/not-process-owner',
       }).recommended.map((g) => g.slug)
     ).toContain('projects/troubleshooting/process-ownership')

@@ -31,6 +31,27 @@ function workerEnv(overrides: Record<string, string> = {}) {
   }
 }
 
+/** A delegated worker: the principal's grant stands in for the old worker profile. */
+function workerConfig(
+  overrides: Partial<Config> = {},
+  grant: NonNullable<Config['principal']>['grant'] = {
+    projectId: 'prj_own',
+    runId: 'run_own',
+    issueIds: ['iss_own', 'PROJ-1'],
+    executionId: 'exec_own',
+  }
+): Config {
+  return config({
+    ...overrides,
+    principal: {
+      role: 'worker',
+      grant,
+      capabilities: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  })
+}
+
 function principalConfig(
   overrides: Partial<Config> = {},
   principal: Config['principal'] = {
@@ -45,7 +66,7 @@ function principalConfig(
     expiresAt: Math.floor(Date.now() / 1000) + 3600,
   }
 ): Config {
-  return config({ profile: 'full', ...overrides, principal })
+  return config({ ...overrides, principal })
 }
 
 describe('requireWriteCapability', () => {
@@ -61,14 +82,12 @@ describe('requireWriteCapability', () => {
     expect(JSON.stringify(result)).toContain('auth/insufficient-scope')
   })
 
-  it('allows orchestrator capabilities on the full profile', () => {
-    expect(
-      requireWriteCapability(config({ profile: 'full' }), 'run.complete')
-    ).toBeNull()
+  it('allows orchestrator capabilities for a service key without a principal', () => {
+    expect(requireWriteCapability(config(), 'run.complete')).toBeNull()
     expect(requireWriteCapability(config(), 'issue.create')).toBeNull()
   })
 
-  it('denies structural capabilities on the worker profile', () => {
+  it('denies structural capabilities to a delegated worker', () => {
     for (const capability of [
       'run.complete',
       'run.create',
@@ -84,7 +103,7 @@ describe('requireWriteCapability', () => {
       'work.prepare',
     ] as const) {
       const result = requireWriteCapability(
-        config({ profile: 'worker' }),
+        workerConfig(),
         capability,
         null,
         workerEnv()
@@ -94,33 +113,17 @@ describe('requireWriteCapability', () => {
     }
   })
 
-  it('allows unscoped delegated capabilities on the worker profile', () => {
+  it('allows unscoped delegated capabilities to a delegated worker', () => {
     for (const capability of ['followup.propose', 'session.start'] as const) {
       expect(
-        requireWriteCapability(
-          config({ profile: 'worker' }),
-          capability,
-          null,
-          workerEnv()
-        )
+        requireWriteCapability(workerConfig(), capability, null, workerEnv())
       ).toBeNull()
     }
   })
 
-  it('denies every write on the reader profile', () => {
-    expect(
-      requireWriteCapability(
-        config({ profile: 'reader' }),
-        'issue.comment.write',
-        { issueId: 'iss_own' },
-        workerEnv()
-      )
-    ).not.toBeNull()
-  })
-
   it('denies a missing bound resource instead of widening the grant', () => {
     const result = requireWriteCapability(
-      config({ profile: 'worker' }),
+      workerConfig(),
       'issue.comment.write',
       null,
       workerEnv()
@@ -132,7 +135,7 @@ describe('requireWriteCapability', () => {
 
   it('denies scoped operations when no grant is known', () => {
     const result = requireWriteCapability(
-      config({ profile: 'worker' }),
+      workerConfig({}, { executionId: 'exec_own' }),
       'decision.propose',
       { runId: 'run_own' },
       {}
@@ -143,7 +146,7 @@ describe('requireWriteCapability', () => {
   })
 
   it('allows assigned resources and denies cross-resource access', () => {
-    const worker = config({ profile: 'worker' })
+    const worker = workerConfig()
     expect(
       requireWriteCapability(
         worker,
@@ -196,7 +199,7 @@ describe('requireWriteCapability', () => {
 })
 
 describe('delegation principals', () => {
-  it('caps a credentialed caller at worker even on the full profile', () => {
+  it('caps a credentialed caller at its principal role', () => {
     expect(
       requireWriteCapability(
         principalConfig(),
@@ -286,13 +289,13 @@ describe('requireReadCapability', () => {
   it('checks the matrix without requiring write scope', () => {
     expect(
       requireReadCapability(
-        config({ profile: 'worker', scopes: ['projects:read'] }),
+        workerConfig({ scopes: ['projects:read'] }),
         'issue.read'
       )
     ).toBeNull()
     expect(
       requireReadCapability(
-        config({ profile: 'worker', scopes: ['projects:read'] }),
+        workerConfig({ scopes: ['projects:read'] }),
         'run.complete'
       )
     ).not.toBeNull()
@@ -301,25 +304,21 @@ describe('requireReadCapability', () => {
 
 describe('requireExecutionWrite', () => {
   it('lets the orchestrator touch any execution', () => {
-    expect(
-      requireExecutionWrite(config({ profile: 'full' }), 'exec_other', {})
-    ).toBeNull()
+    expect(requireExecutionWrite(config(), 'exec_other', {})).toBeNull()
   })
 
   it('lets a worker touch its own execution', () => {
     expect(
-      requireExecutionWrite(config({ profile: 'worker' }), 'exec_own', {
+      requireExecutionWrite(workerConfig(), 'exec_own', {
         [CALLER_EXECUTION_ENV]: 'exec_own',
       })
     ).toBeNull()
   })
 
   it('denies a worker touching another execution when identity is known', () => {
-    const result = requireExecutionWrite(
-      config({ profile: 'worker' }),
-      'exec_other',
-      { [CALLER_EXECUTION_ENV]: 'exec_own' }
-    )
+    const result = requireExecutionWrite(workerConfig(), 'exec_other', {
+      [CALLER_EXECUTION_ENV]: 'exec_own',
+    })
 
     expect(result).not.toBeNull()
     expect(JSON.stringify(result)).toContain('auth/forbidden-capability')
@@ -327,21 +326,13 @@ describe('requireExecutionWrite', () => {
 
   it('denies a worker without caller identity instead of assuming ownership', () => {
     const result = requireExecutionWrite(
-      config({ profile: 'worker' }),
+      workerConfig({}, { runId: 'run_own' }),
       'exec_other',
       {}
     )
 
     expect(result).not.toBeNull()
     expect(JSON.stringify(result)).toContain('auth/missing-caller-identity')
-  })
-
-  it('denies every execution write on the reader profile', () => {
-    expect(
-      requireExecutionWrite(config({ profile: 'reader' }), 'exec_own', {
-        [CALLER_EXECUTION_ENV]: 'exec_own',
-      })
-    ).not.toBeNull()
   })
 })
 

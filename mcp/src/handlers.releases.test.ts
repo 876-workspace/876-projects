@@ -1,5 +1,3 @@
-import { Client } from '@modelcontextprotocol/client'
-import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { config, createClient, mockProject } from './handlers.test-fixtures.js'
@@ -19,7 +17,8 @@ import {
   handleReportDelivery,
   handleReportShipped,
 } from './handlers.releases.js'
-import { buildProjectsMcpServer } from './server.js'
+import { buildProjectsMcpServerWithRegistry } from './server.js'
+import { callOperation } from './test-support/operations.js'
 
 const NOW = 1792800000
 
@@ -127,13 +126,20 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
   client.projects = {
     ...client.projects,
     list: vi.fn().mockResolvedValue({
-      data: { object: 'list', data: [mockProject], hasMore: false, totalCount: 1 },
+      data: {
+        object: 'list',
+        data: [mockProject],
+        hasMore: false,
+        totalCount: 1,
+      },
       error: null,
     }),
   } as unknown as typeof client.projects
 
   client.releaseUnits = {
-    list: vi.fn().mockResolvedValue({ data: { items: [mockUnit] }, error: null }),
+    list: vi
+      .fn()
+      .mockResolvedValue({ data: { items: [mockUnit] }, error: null }),
     status: vi.fn().mockResolvedValue({
       data: {
         unit: mockUnit,
@@ -205,7 +211,12 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
         ],
         migrations: ['Rotate tokens before upgrade.'],
         billOfMaterials: [
-          { package: '@876/core', change: 'version-changed', from: '0.1.0', to: '0.2.0' },
+          {
+            package: '@876/core',
+            change: 'version-changed',
+            from: '0.1.0',
+            to: '0.2.0',
+          },
         ],
       },
       error: null,
@@ -237,10 +248,17 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
       error: null,
     }),
     update: vi.fn().mockResolvedValue({
-      data: { ...mockRelease, version: '0.1.5', status: 'candidate', revision: 1 },
+      data: {
+        ...mockRelease,
+        version: '0.1.5',
+        status: 'candidate',
+        revision: 1,
+      },
       error: null,
     }),
-    remove: vi.fn().mockResolvedValue({ data: { id: 'rel_1', deleted: true }, error: null }),
+    remove: vi
+      .fn()
+      .mockResolvedValue({ data: { id: 'rel_1', deleted: true }, error: null }),
     list: vi.fn(),
     notesContext: vi.fn().mockResolvedValue({
       data: {
@@ -281,7 +299,9 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
       data: {
         ...mockRelease,
         revision: 2,
-        notes: { public: { body: 'In this release: faster login.', state: 'draft' } },
+        notes: {
+          public: { body: 'In this release: faster login.', state: 'draft' },
+        },
         warnings: [],
       },
       error: null,
@@ -341,7 +361,9 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
           sampleSize: 1,
           reason: 'Not enough deployments yet',
         },
-        weeklySeries: [{ weekStart: NOW - 1209600, deployments: 5, failures: 1 }],
+        weeklySeries: [
+          { weekStart: NOW - 1209600, deployments: 5, failures: 1 },
+        ],
       },
       error: null,
     }),
@@ -355,16 +377,23 @@ describe('release MCP tool handlers', () => {
     vi.clearAllMocks()
   })
 
-  it('release_units_list lists release units for a project', async () => {
+  it('release_unit.list lists release units for a project', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
-    const result = await handleReleaseUnitsList(client, config, { projectId: 'prj_1' })
+    const result = await handleReleaseUnitsList(client, config, {
+      projectId: 'prj_1',
+    })
     expect(result.isError).toBeUndefined()
-    expect(client.releaseUnits.list).toHaveBeenCalledWith(config.organizationId, 'prj_1')
-    expect((result.content[0] as { text: string }).text).toContain('@876/billing')
+    expect(client.releaseUnits.list).toHaveBeenCalledWith(
+      config.organizationId,
+      'prj_1'
+    )
+    expect((result.content[0] as { text: string }).text).toContain(
+      '@876/billing'
+    )
   })
 
-  it('release_status returns unit status including readiness', async () => {
+  it('release.get_status returns unit status including readiness', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleReleaseStatus(client, config, {
@@ -375,12 +404,13 @@ describe('release MCP tool handlers', () => {
     const text = (result.content[0] as { text: string }).text
     expect(text).toContain('Readiness: advisories')
     expect(text).toContain('Documentation current')
-    expect((result.structuredContent as { readiness: typeof mockReadiness }).readiness).toEqual(
-      mockReadiness
-    )
+    expect(
+      (result.structuredContent as { readiness: typeof mockReadiness })
+        .readiness
+    ).toEqual(mockReadiness)
   })
 
-  it('release_prepare prepares a draft and applies explicit version via update', async () => {
+  it('release.prepare prepares a draft and applies explicit version via update', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleReleasePrepare(client, config, {
@@ -404,19 +434,22 @@ describe('release MCP tool handlers', () => {
     )
   })
 
-  it('release_get resolves project when omitted and includes readiness', async () => {
+  it('release.get resolves project when omitted and includes readiness', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
-    const result = await handleReleaseGet(client, config, { releaseId: 'rel_1' })
+    const result = await handleReleaseGet(client, config, {
+      releaseId: 'rel_1',
+    })
     expect(result.isError).toBeUndefined()
     const text = (result.content[0] as { text: string }).text
     expect(text).toContain('Readiness: advisories')
-    expect((result.structuredContent as { readiness: typeof mockReadiness }).readiness).toEqual(
-      mockReadiness
-    )
+    expect(
+      (result.structuredContent as { readiness: typeof mockReadiness })
+        .readiness
+    ).toEqual(mockReadiness)
   })
 
-  it('release_update updates release fields with expectedRevision', async () => {
+  it('release.update updates release fields with expectedRevision', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleReleaseUpdate(client, config, {
@@ -434,7 +467,7 @@ describe('release MCP tool handlers', () => {
     )
   })
 
-  it('deployment_record records deployment for a release', async () => {
+  it('deployment.create records deployment for a release', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleDeploymentRecord(client, config, {
@@ -459,7 +492,7 @@ describe('release MCP tool handlers', () => {
     )
   })
 
-  it('change_entry_create records a manual change entry', async () => {
+  it('change_entry.create records a manual change entry', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleChangeEntryCreate(client, config, {
@@ -484,7 +517,7 @@ describe('release MCP tool handlers', () => {
     )
   })
 
-  it('deployment_rollback rolls an environment back with reason', async () => {
+  it('deployment.rollback rolls an environment back with reason', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleDeploymentRollback(client, config, {
@@ -499,11 +532,15 @@ describe('release MCP tool handlers', () => {
       config.organizationId,
       'prj_1',
       '@876/billing',
-      { environment: 'production', reason: 'Elevated error rate', withdraw: true }
+      {
+        environment: 'production',
+        reason: 'Elevated error rate',
+        withdraw: true,
+      }
     )
   })
 
-  it('release_impact inspects consumers and optionally opens a coordinated Goal', async () => {
+  it('release.assess_impact inspects consumers and optionally opens a coordinated Goal', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const impactOnly = await handleReleaseImpact(client, config, {
@@ -511,7 +548,9 @@ describe('release MCP tool handlers', () => {
       unit: '@876/billing',
     })
     expect(impactOnly.isError).toBeUndefined()
-    expect((impactOnly.content[0] as { text: string }).text).toContain('Web App')
+    expect((impactOnly.content[0] as { text: string }).text).toContain(
+      'Web App'
+    )
 
     const withGoal = await handleReleaseImpact(client, config, {
       projectId: 'prj_1',
@@ -527,7 +566,7 @@ describe('release MCP tool handlers', () => {
     expect((withGoal.content[0] as { text: string }).text).toContain('BIL-10')
   })
 
-  it('release_compare compares versions or environments for a unit', async () => {
+  it('release.compare compares versions or environments for a unit', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleReleaseCompare(client, config, {
@@ -537,10 +576,12 @@ describe('release MCP tool handlers', () => {
       to: '0.2.0',
     })
     expect(result.isError).toBeUndefined()
-    expect((result.content[0] as { text: string }).text).toContain('Rotate tokens')
+    expect((result.content[0] as { text: string }).text).toContain(
+      'Rotate tokens'
+    )
   })
 
-  it('report_shipped summarizes production releases in the date range', async () => {
+  it('report.get_shipped summarizes production releases in the date range', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleReportShipped(client, config, {
@@ -549,15 +590,20 @@ describe('release MCP tool handlers', () => {
       edition: 'cloud',
     })
     expect(result.isError).toBeUndefined()
-    expect(client.deployments.shipped).toHaveBeenCalledWith(config.organizationId, {
-      from: Math.floor(Date.parse('2026-10-01T00:00:00Z') / 1000),
-      to: Math.floor(Date.parse('2026-11-01T00:00:00Z') / 1000),
-      edition: 'cloud',
-    })
-    expect((result.content[0] as { text: string }).text).toContain('Billing rounding fix')
+    expect(client.deployments.shipped).toHaveBeenCalledWith(
+      config.organizationId,
+      {
+        from: Math.floor(Date.parse('2026-10-01T00:00:00Z') / 1000),
+        to: Math.floor(Date.parse('2026-11-01T00:00:00Z') / 1000),
+        edition: 'cloud',
+      }
+    )
+    expect((result.content[0] as { text: string }).text).toContain(
+      'Billing rounding fix'
+    )
   })
 
-  it('report_delivery forwards filters and formats delivery metrics', async () => {
+  it('report.get_delivery forwards filters and formats delivery metrics', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
     const result = await handleReportDelivery(client, config, {
@@ -567,12 +613,15 @@ describe('release MCP tool handlers', () => {
       unit: '@876/billing',
     })
     expect(result.isError).toBeUndefined()
-    expect(client.reports.delivery).toHaveBeenCalledWith(config.organizationId, {
-      from: Math.floor(Date.parse('2026-10-01T00:00:00Z') / 1000),
-      to: Math.floor(Date.parse('2026-10-15T00:00:00Z') / 1000),
-      projectId: 'prj_1',
-      unit: '@876/billing',
-    })
+    expect(client.reports.delivery).toHaveBeenCalledWith(
+      config.organizationId,
+      {
+        from: Math.floor(Date.parse('2026-10-01T00:00:00Z') / 1000),
+        to: Math.floor(Date.parse('2026-10-15T00:00:00Z') / 1000),
+        projectId: 'prj_1',
+        unit: '@876/billing',
+      }
+    )
     expect((result.content[0] as { text: string }).text).toContain(
       'Deploys per week: 2.5/wk'
     )
@@ -582,186 +631,171 @@ describe('release MCP tool handlers', () => {
   })
 })
 
-describe('release MCP profile visibility & authorization', () => {
+describe('release MCP authorization', () => {
   async function connectServer(overrides: Partial<typeof config>) {
     const { client: operatorClient } = createClient()
     addReleaseMocks(operatorClient)
-    const server = buildProjectsMcpServer({ ...config, ...overrides }, operatorClient)
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
-    await server.connect(serverTransport)
-    const mcpClient = new Client({ name: 'test-client', version: '1.0.0' })
-    await mcpClient.connect(clientTransport)
-    return {
-      mcpClient,
-      operatorClient,
-      close: async () => {
-        await mcpClient.close()
-        await server.close()
-      },
-    }
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      { ...config, ...overrides },
+      operatorClient
+    )
+    return { registry, operatorClient, close: async () => undefined }
   }
-
-  it('exposes only release_status and release_get on agent profile, all 14 on full, none on worker', async () => {
-    const agentConn = await connectServer({ profile: 'agent' })
-    try {
-      const names = (await agentConn.mcpClient.listTools()).tools
-        .map((t) => t.name)
-        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped|report_delivery)/.test(n))
-        .sort()
-      expect(names).toEqual(['release_get', 'release_status'])
-    } finally {
-      await agentConn.close()
-    }
-
-    const fullConn = await connectServer({ profile: 'full' })
-    try {
-      const names = (await fullConn.mcpClient.listTools()).tools
-        .map((t) => t.name)
-        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped|report_delivery)/.test(n))
-      expect(names).toHaveLength(14)
-    } finally {
-      await fullConn.close()
-    }
-
-    const workerConn = await connectServer({ profile: 'worker' })
-    try {
-      const names = (await workerConn.mcpClient.listTools()).tools
-        .map((t) => t.name)
-        .filter((n) => /^(release_|deployment_|change_entry_|report_shipped|report_delivery)/.test(n))
-      expect(names).toEqual([])
-    } finally {
-      await workerConn.close()
-    }
-  })
 
   it('enforces 06b permissions on release and deployment tools', async () => {
     const conn = await connectServer({
-      profile: 'full',
-      permissions: ['projects.view', 'projects.edit', 'releases.manage', 'deployments.record'],
+      permissions: [
+        'projects.view',
+        'projects.edit',
+        'releases.manage',
+        'deployments.record',
+      ],
     })
     try {
-      const allowedStatus = await conn.mcpClient.callTool({
-        name: 'release_status',
-        arguments: { projectId: 'prj_1', unit: '@876/billing' },
-      })
+      const allowedStatus = await callOperation(
+        conn.registry,
+        'release.get_status',
+        { projectId: 'prj_1', unit: '@876/billing' }
+      )
       expect(allowedStatus.isError).toBeFalsy()
 
-      const allowedChangeEntry = await conn.mcpClient.callTool({
-        name: 'change_entry_create',
-        arguments: {
+      const allowedChangeEntry = await callOperation(
+        conn.registry,
+        'change_entry.create',
+        {
           projectId: 'prj_1',
           unit: '@876/billing',
           summary: 'Added retry jitter',
           bump: 'patch',
           category: 'fixed',
-        },
-      })
+        }
+      )
       expect(allowedChangeEntry.isError).toBeFalsy()
 
-      const allowedPrepare = await conn.mcpClient.callTool({
-        name: 'release_prepare',
-        arguments: { projectId: 'prj_1', unit: '@876/billing' },
-      })
+      const allowedPrepare = await callOperation(
+        conn.registry,
+        'release.prepare',
+        { projectId: 'prj_1', unit: '@876/billing' }
+      )
       expect(allowedPrepare.isError).toBeFalsy()
 
-      const allowedStaging = await conn.mcpClient.callTool({
-        name: 'deployment_record',
-        arguments: {
+      const allowedStaging = await callOperation(
+        conn.registry,
+        'deployment.create',
+        {
           releaseId: 'rel_1',
           projectId: 'prj_1',
           environment: 'staging',
           edition: 'cloud',
           provider: 'netlify',
           status: 'succeeded',
-        },
-      })
+        }
+      )
       expect(allowedStaging.isError).toBeFalsy()
 
-      const deniedPublish = await conn.mcpClient.callTool({
-        name: 'release_update',
-        arguments: {
+      const deniedPublish = await callOperation(
+        conn.registry,
+        'release.update',
+        {
           releaseId: 'rel_1',
           projectId: 'prj_1',
           expectedRevision: 0,
           status: 'released',
-        },
-      })
+        }
+      )
       expect(deniedPublish.isError).toBe(true)
-      expect((deniedPublish.content[0] as { text: string }).text).toContain('releases.publish')
+      expect((deniedPublish.content[0] as { text: string }).text).toContain(
+        'releases.publish'
+      )
 
-      const deniedPromote = await conn.mcpClient.callTool({
-        name: 'deployment_record',
-        arguments: {
+      const deniedPromote = await callOperation(
+        conn.registry,
+        'deployment.create',
+        {
           releaseId: 'rel_1',
           projectId: 'prj_1',
           environment: 'production',
           edition: 'cloud',
           provider: 'netlify',
           status: 'succeeded',
-        },
-      })
+        }
+      )
       expect(deniedPromote.isError).toBe(true)
       expect((deniedPromote.content[0] as { text: string }).text).toContain(
         'deployments.promote'
       )
 
-      const deniedRollback = await conn.mcpClient.callTool({
-        name: 'deployment_rollback',
-        arguments: {
+      const deniedRollback = await callOperation(
+        conn.registry,
+        'deployment.rollback',
+        {
           projectId: 'prj_1',
           unit: '@876/billing',
           environment: 'staging',
           reason: 'Regression',
-        },
-      })
+        }
+      )
+      // Rollback is an operator action: the registry refuses it before any
+      // permission check, and names the command a person runs.
       expect(deniedRollback.isError).toBe(true)
       expect((deniedRollback.content[0] as { text: string }).text).toContain(
-        'deployments.promote'
+        'eight76 deploy rollback'
       )
     } finally {
       await conn.close()
     }
   })
 
-  it('requires releases.manage and write scope for release_impact with createGoal=true', async () => {
+  it('requires releases.manage and write scope for release.assess_impact with createGoal=true', async () => {
     const readOnlyScopeConn = await connectServer({
-      profile: 'full',
       scopes: ['projects:read'],
       permissions: ['projects.view', 'releases.manage'],
     })
     try {
-      const readRes = await readOnlyScopeConn.mcpClient.callTool({
-        name: 'release_impact',
-        arguments: { projectId: 'prj_1', unit: '@876/billing' },
-      })
+      const readRes = await callOperation(
+        readOnlyScopeConn.registry,
+        'release.assess_impact',
+        { projectId: 'prj_1', unit: '@876/billing' }
+      )
       expect(readRes.isError).toBeFalsy()
 
-      const goalRes = await readOnlyScopeConn.mcpClient.callTool({
-        name: 'release_impact',
-        arguments: { projectId: 'prj_1', unit: '@876/billing', createGoal: true },
-      })
+      const goalRes = await callOperation(
+        readOnlyScopeConn.registry,
+        'release.assess_impact',
+        {
+          projectId: 'prj_1',
+          unit: '@876/billing',
+          createGoal: true,
+        }
+      )
       expect(goalRes.isError).toBe(true)
     } finally {
       await readOnlyScopeConn.close()
     }
 
     const noManageConn = await connectServer({
-      profile: 'full',
       permissions: ['projects.view'],
     })
     try {
-      const goalRes = await noManageConn.mcpClient.callTool({
-        name: 'release_impact',
-        arguments: { projectId: 'prj_1', unit: '@876/billing', createGoal: true },
-      })
+      const goalRes = await callOperation(
+        noManageConn.registry,
+        'release.assess_impact',
+        {
+          projectId: 'prj_1',
+          unit: '@876/billing',
+          createGoal: true,
+        }
+      )
       expect(goalRes.isError).toBe(true)
-      expect((goalRes.content[0] as { text: string }).text).toContain('releases.manage')
+      expect((goalRes.content[0] as { text: string }).text).toContain(
+        'releases.manage'
+      )
     } finally {
       await noManageConn.close()
     }
   })
 
-  it('calls release_notes_context and release_notes_update with authorization', async () => {
+  it('calls release_notes.get and release_notes.update with authorization', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
 
@@ -796,19 +830,19 @@ describe('release MCP profile visibility & authorization', () => {
     )
 
     const noManageConn = await connectServer({
-      profile: 'full',
       permissions: ['projects.view'],
     })
     try {
-      const denied = await noManageConn.mcpClient.callTool({
-        name: 'release_notes_update',
-        arguments: {
+      const denied = await callOperation(
+        noManageConn.registry,
+        'release_notes.update',
+        {
           projectId: 'prj_1',
           releaseId: 'rel_1',
           expectedRevision: 1,
           notes: { public: { body: 'Draft' } },
-        },
-      })
+        }
+      )
       expect(denied.isError).toBe(true)
       expect((denied.content[0] as { text: string }).text).toContain(
         'releases.manage'

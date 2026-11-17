@@ -330,7 +330,7 @@ export function lintIssue(input: IssueLintInput): WorkLint[] {
       code: 'ISSUE_LOOKS_LIKE_RUN_REPORT',
       severity: 'warning',
       message:
-        'If this describes agent work already performed, use execution_report_submit(execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
+        'If this describes agent work already performed, use the execution.report workflow (execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
     })
 
   if (!input.userSuppliedTitle) {
@@ -496,21 +496,21 @@ export function lintComment(input: { body: string }): WorkLint[] {
       code: 'COMMENT_LOOKS_LIKE_NEW_SCOPE',
       severity: 'warning',
       message:
-        'Comment adds new deliverables. Create them with issue_create using this issue as the parent instead of burying scope in a comment.',
+        'Comment adds new deliverables. Create them with projects_write resource issue action create using this issue as the parent instead of burying scope in a comment.',
     })
   if (commentLooksLikeProgressUpdate(body))
     lints.push({
       code: 'PROGRESS_IN_COMMENT',
       severity: 'warning',
       message:
-        'Comment reads like a progress update. Send progress with session_update; keep comments for findings and decisions.',
+        'Comment reads like a progress update. Send progress with projects_session update; keep comments for findings and decisions.',
     })
   if (commentLooksLikeFinalReport(body))
     lints.push({
       code: 'REPORT_IN_COMMENT',
       severity: 'warning',
       message:
-        'Comment reads like a final report. Attach it with execution_report_submit instead of an Issue comment.',
+        'Comment reads like a final report. Attach it with the execution.report workflow instead of an Issue comment.',
     })
   return lints
 }

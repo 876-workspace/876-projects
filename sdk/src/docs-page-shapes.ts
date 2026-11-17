@@ -151,8 +151,8 @@ Bad:
 1. Set reminders.enabled in the organization_settings table.`,
 }
 
-/** The checklist before docs_write (§5). */
-export const DOCS_WRITE_CHECKLIST = `Before you call docs_write, check each page:
+/** The checklist before the docs.write workflow (§5). */
+export const DOCS_WRITE_CHECKLIST = `Before you call the docs.write workflow, check each page:
 1. The title follows "Titles and menu labels": no method, path, file or code name.
 2. summary is one sentence that says what it does.
 3. The body uses this kind's headings, in order, and leaves out empty ones.

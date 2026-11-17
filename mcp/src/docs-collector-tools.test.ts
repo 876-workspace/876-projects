@@ -58,7 +58,7 @@ function register() {
   } as unknown as McpServer
   const { client } = createClient()
   registerDocsCollectorTools(server, client, config)
-  return { client, tool: tools.get('docs_collect_reference')! }
+  return { client, tool: tools.get('docs.collect_reference')! }
 }
 
 it('exposes statistics with the supplied collector description and retains existing collector values', () => {
@@ -185,7 +185,7 @@ it('collects an mcp-tools JSON export through the exposed tool and forwards its 
   const payload = {
     tools: [
       {
-        name: 'docs_check',
+        name: 'docs.check',
         description: 'Check docs requirements.',
         inputSchema: {
           type: 'object',

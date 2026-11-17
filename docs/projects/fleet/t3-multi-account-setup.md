@@ -88,7 +88,7 @@ eight76 profiles add t3-claude-b \
 
 ### Ordering multi-account fallback
 
-Configure `profilesByRole` via `agent_routing_config` (MCP) or your organization/project routing policy so delegations try accounts in order, or fail over between T3 and local CLI profiles automatically:
+Configure `profilesByRole` via `eight76 routing set` (MCP) or your organization/project routing policy so delegations try accounts in order, or fail over between T3 and local CLI profiles automatically:
 
 ```json
 {

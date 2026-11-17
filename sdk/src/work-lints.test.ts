@@ -127,7 +127,7 @@ describe('issue lints', () => {
         code: 'ISSUE_LOOKS_LIKE_RUN_REPORT',
         severity: 'warning',
         message:
-          'If this describes agent work already performed, use execution_report_submit(execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
+          'If this describes agent work already performed, use the execution.report workflow (execution=session id, bodyMarkdown, status="final", result) to attach the report to its Execution and Run, never a new Issue. An independently actionable reporting feature or bug can remain an Issue.',
       },
     ])
   })

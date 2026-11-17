@@ -160,7 +160,7 @@ export async function missingChangesetNotices(input: {
       unit: label,
       fileCount: n,
       required,
-      message: `Release note missing: you changed ${label} (${n} files) without a changeset. Add one with \`pnpm changeset\`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect.`,
+      message: `Release note missing: you changed ${label} (${n} files) without a changeset. Add one with \`pnpm changeset\`, or call projects_write resource change_entry action create. Skip this for tests, docs or refactors with no visible effect.`,
     }
   })
 
@@ -173,7 +173,7 @@ function freezeClauseDate(until?: number): string {
 }
 
 /**
- * Formats a single-line release status summary for `guidance_resolve` when a
+ * Formats a single-line release status summary for `projects_context` when a
  * project has a candidate release, active deploy freeze, or open adoption Issue (I42).
  */
 export async function releaseStateLine(

@@ -58,20 +58,23 @@ function parseInput<T extends z.ZodTypeAny>(
 }
 
 /**
- * Resolves the owning project ID for release-scoped operations (`release_get`,
- * `release_update`, `deployment_record`) when the caller omits `projectId`.
+ * Resolves the owning project ID for release-scoped operations (`release.get`,
+ * `release.update`, `deployment.create`) when the caller omits `projectId`.
  */
 async function resolveReleaseProjectId(
   client: ProjectsOperatorClient,
   config: Config,
   releaseId: string,
   explicitProjectId?: string
-): Promise<{ projectId: string; error: null } | { projectId: null; error: ToolResult }> {
+): Promise<
+  { projectId: string; error: null } | { projectId: null; error: ToolResult }
+> {
   const candidate = explicitProjectId ?? process.env.PROJECTS_PROJECT_ID?.trim()
   if (candidate) return { projectId: candidate, error: null }
 
   const list = await client.projects.list(config.organizationId, { limit: 100 })
-  if (list.error !== null) return { projectId: null, error: toolError(list.error) }
+  if (list.error !== null)
+    return { projectId: null, error: toolError(list.error) }
 
   for (const project of list.data.data) {
     const res = await client.releases.retrieve(

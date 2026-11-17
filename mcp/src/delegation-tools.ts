@@ -18,7 +18,7 @@ export function registerDelegationTools(
   config: Config
 ) {
   server.registerTool(
-    'agent_routing_get',
+    'agent_routing.get',
     {
       description:
         'Read the organization harness order and the models resolved from active catalog bindings.',
@@ -36,7 +36,7 @@ export function registerDelegationTools(
     })
   )
   server.registerTool(
-    'agent_routing_config',
+    'agent_routing.config',
     {
       description:
         'Set the organization harness preference order and model keys for automatic delegation.',
@@ -82,7 +82,7 @@ export function registerDelegationTools(
     )
   )
   server.registerTool(
-    'fleet_status',
+    'fleet.status',
     {
       description:
         'Read machines, capacity, pressure, active and queued heavy jobs, roles, drain state, learned limits and suspended routes. Pass a machine ID or label for facts and inventories.',
@@ -107,7 +107,7 @@ export function registerDelegationTools(
     })
   )
   server.registerTool(
-    'runtime_capabilities_get',
+    'runtime_capabilities.get',
     {
       description:
         'Show which runtime features this 876 Projects edition offers: session transcript upload, remote continue and cloud runners.',

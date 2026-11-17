@@ -28,12 +28,12 @@ function harness(card: unknown, features = DEFAULT_FEATURES) {
     structuredContent: { issue: { id: 'iss_1' }, sessionId: 's1' },
   })
   for (const name of [
-    'issue_create',
-    'issue_comment',
-    'session_start',
-    'session_end',
-    'delegate',
-    'issue_get',
+    'issue.create',
+    'issue_comment.create',
+    'session.start',
+    'session.end',
+    'delegate.start',
+    'issue.get',
   ])
     wrapped.registerTool(name, {} as never, ok as never)
   return { handlers, deliver }
@@ -48,19 +48,19 @@ const card = {
 
 describe('card delivery triggers', () => {
   it.each([
-    ['issue_create', {}, 'issue-created'],
-    ['issue_comment', {}, 'issue-commented'],
-    ['session_start', { role: 'orchestrator' }, 'session-started-orchestrator'],
-    ['session_end', {}, 'session-ended'],
-    ['delegate', {}, 'delegation-started'],
+    ['issue.create', {}, 'issue-created'],
+    ['issue_comment.create', {}, 'issue-commented'],
+    ['session.start', { role: 'orchestrator' }, 'session-started-orchestrator'],
+    ['session.end', {}, 'session-ended'],
+    ['delegate.start', {}, 'delegation-started'],
   ])('%s maps to %s', (name, args, trigger) => {
     expect(triggerFor(name, args, {})?.trigger).toBe(trigger)
   })
-  it('ignores non-orchestrator session_start and counts only ungrouped issues', () => {
-    expect(triggerFor('session_start', { role: 'worker' }, {})).toBeNull()
+  it('ignores non-orchestrator session.start and counts only ungrouped issues', () => {
+    expect(triggerFor('session.start', { role: 'worker' }, {})).toBeNull()
     expect(
       triggerFor(
-        'issue_create',
+        'issue.create',
         { parentIssue: 'PROJ-1' },
         { structuredContent: { issue: { id: 'iss_1' } } }
       )
@@ -68,23 +68,23 @@ describe('card delivery triggers', () => {
   })
   it('attaches a claimed card once and leaves other tools alone', async () => {
     const { handlers, deliver } = harness(card)
-    const first = (await handlers.session_end!({})) as {
+    const first = (await handlers['session.end']!({})) as {
       content: { text: string }[]
       structuredContent: { guidance: unknown }
     }
     expect(first.structuredContent.guidance).toEqual(card)
     expect(first.content.at(-1)!.text).toBe('Guidance: Submit a report.')
-    const second = (await handlers.session_end!({})) as {
+    const second = (await handlers['session.end']!({})) as {
       structuredContent: { guidance?: unknown }
     }
     expect(second.structuredContent.guidance).toBeUndefined()
-    await handlers.issue_get!({})
+    await handlers['issue.get']!({})
     expect(deliver).toHaveBeenCalledTimes(2)
   })
   it('passes enabled features to the server for filtering', async () => {
     const features = { ...DEFAULT_FEATURES, cycles: false }
     const { handlers, deliver } = harness(card, features)
-    await handlers.issue_comment!({})
+    await handlers['issue_comment.create']!({})
     expect(deliver.mock.calls[0]![1]).toMatchObject({ features })
   })
 })

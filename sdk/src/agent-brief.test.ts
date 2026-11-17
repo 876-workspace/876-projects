@@ -184,7 +184,7 @@ describe('formatAgentBrief', () => {
         ],
       })
     ).toContain(
-      '## Attachments\n\n- shot.png — image/png, 12 KB — file `file_1`\n- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`\n\nFetch bytes on demand with `record_attachment_get`'
+      '## Attachments\n\n- shot.png — image/png, 12 KB — file `file_1`\n- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`\n\nFetch bytes on demand with `projects_read resource record_attachment`'
     ))
   it('renders attachment and comment notices', () => {
     const output = brief({
@@ -196,10 +196,10 @@ describe('formatAgentBrief', () => {
   })
   it('quotes every line of a multiline continuation notice', () => {
     const output = brief({
-      commentNotice: 'More comments remain.\n\nContinue:\nissue_comments {',
+      commentNotice: 'More comments remain.\n\nContinue:\nprojects_read resource issue_comment {',
     })
     expect(output).toContain(
-      '> More comments remain.\n> \n> Continue:\n> issue_comments {'
+      '> More comments remain.\n> \n> Continue:\n> projects_read resource issue_comment {'
     )
   })
   it('marks attachment inspection capability on rows', () =>
@@ -287,7 +287,7 @@ describe('formatAgentBrief', () => {
   })
 
   it('names the tool and ref in the footer', () =>
-    expect(brief()).toContain('MCP server: `issue_brief` with ref `BILL-100`.'))
+    expect(brief()).toContain('MCP server: `projects_read resource issue` with ref `BILL-100`.'))
   it('is deterministic', () =>
     expect(brief({ comments: [comment('cmt_1', 1, 'body')] })).toBe(
       brief({ comments: [comment('cmt_1', 1, 'body')] })

@@ -435,7 +435,7 @@ describe('page shapes (D10)', () => {
     expect(text).toContain('Shape of a business-rule page:')
     expect(text).toContain('Good business-rule page:')
     expect(text).toContain('Bad business-rule page (do not write like this):')
-    expect(text).toContain('Before you call docs_write, check each page:')
+    expect(text).toContain('Before you call the docs.write workflow, check each page:')
     expect(
       text.endsWith(compactDocsTemplateFields('business-rule', 'standard'))
     ).toBe(true)
@@ -443,7 +443,7 @@ describe('page shapes (D10)', () => {
       text.indexOf('Good business-rule')
     )
     expect(text.indexOf('Good business-rule')).toBeLessThan(
-      text.indexOf('Before you call docs_write')
+      text.indexOf('Before you call the docs.write workflow')
     )
   })
   it('returns the checklist but no example for kinds without one', () => {

@@ -342,7 +342,7 @@ describe('ExecutionNotice producers and endpoints', () => {
         subjectExecutionId: 'exec_child',
         kind: 'child.question',
         summary:
-          'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): requests issue.comment.write on ISS-10: Need to post progress comment. Grant it with access_grant or decline.',
+          'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): requests issue.comment.write on ISS-10: Need to post progress comment. Grant it with projects_write resource access_request action grant or decline.',
         payload: {
           childExecutionId: 'exec_child',
           requestId: 'dlar_1',
@@ -370,7 +370,7 @@ describe('ExecutionNotice producers and endpoints', () => {
         subjectExecutionId: 'exec_child',
         kind: 'child.unconfirmed',
         summary:
-          'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): has not connected to 876 after 4 min. It may be working without 876 tools; check delegation_status before relying on it.',
+          'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): has not connected to 876 after 4 min. It may be working without 876 tools; check projects_read resource delegation before relying on it.',
         payload: {
           childExecutionId: 'exec_child',
           minutes: 4,

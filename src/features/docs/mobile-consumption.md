@@ -18,7 +18,7 @@ these reads.
 | Coverage/backfill | `GET /docs/coverage`                  |
 
 The SDK mirrors these under `client.docs` (`pages`, `pageByKey`,
-`revisions`, `search`, `coverage`). Agents use `docs_check` for source coverage.
+`revisions`, `search`, `coverage`). Agents use the `docs.check` workflow for source coverage.
 
 ## Deep links
 

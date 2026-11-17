@@ -115,7 +115,7 @@ export function formatNoticeBlock(
     ...displayed.map((n) => formatNoticeLine(n, nowMs)),
   ]
   if (remaining > 0) {
-    lines.push(`(+${remaining} more: call delegation_status)`)
+    lines.push(`(+${remaining} more: call projects_read resource delegation)`)
   }
   return lines.join('\n')
 }

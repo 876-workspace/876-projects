@@ -72,7 +72,7 @@ beforeEach(() => {
 })
 
 describe('guidance card triggers', () => {
-  it('delivers where-work-goes on the first issue_create, once', async () => {
+  it('delivers where-work-goes on the first projects_write resource issue action create, once', async () => {
     const first = (await deliver('org', {
       ...base,
       trigger: 'issue-created',

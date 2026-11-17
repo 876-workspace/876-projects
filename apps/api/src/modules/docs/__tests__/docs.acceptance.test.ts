@@ -3,7 +3,7 @@ import { DOCS_TEMPLATES } from '@876/projects/contracts'
 import { lintDocsUnit } from '../docs.content-contracts.js'
 
 /**
- * Plan stripe-style-documentation §8 (Phase 10): "`docs_write` with a bad
+ * Plan stripe-style-documentation §8 (Phase 10): "the `docs.write` workflow with a bad
  * title, a path in `purpose`, a secret: refused with DW-06e, DW-08, DW-02 and
  * fix hints". The unit is fixture F1 (the fleet endpoint page) as an agent
  * would write it today, with a live key added to its example.
@@ -28,7 +28,7 @@ const fleet = {
   ],
 }
 
-describe('acceptance: docs_write refuses a bad title, a path in purpose and a secret', () => {
+describe('acceptance: the docs.write workflow refuses a bad title, a path in purpose and a secret', () => {
   const findings = lintDocsUnit(fleet, DOCS_TEMPLATES.endpoint, 'standard')
 
   for (const ruleId of ['DW-06e', 'DW-08', 'DW-02'] as const) {

@@ -319,7 +319,7 @@ describe('2. History, impact and reference formatters', () => {
   })
 })
 
-describe('3. decisions_create with references and error handling', () => {
+describe('3. decision.create with references and error handling', () => {
   it('calls references.update after successful create', async () => {
     const mockDecision = makeDecision({
       id: 'dec_new',
@@ -415,7 +415,7 @@ describe('3. decisions_create with references and error handling', () => {
   })
 })
 
-describe('4. decision_references_list by number without plan', () => {
+describe('4. decision_reference.list by number without plan', () => {
   it('returns projects/decision-plan-required when decision is number and plan is omitted', async () => {
     const client = {
       delivery: {
@@ -453,28 +453,28 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
       testConfig()
     )
 
-    expect(recorded.decisions_list).toBe(
+    expect(recorded['decision.list']).toBe(
       'List Decisions for a Run, a Plan, a Plan phase or a whole project. Provide run, plan, phase or project; filter project lists by status.'
     )
-    expect(recorded.decisions_create).toBe(
+    expect(recorded['decision.create']).toBe(
       "Record one choice as a Decision for a Plan, Plan phase or Run (phase wins over plan). Give the context that made the choice necessary, the decision stated so it can be checked, the rationale, the alternatives you rejected and the consequences. Decisions in a Plan are numbered D01, D02, … in order. Agents propose; whether an agent may accept depends on the project's decision approval setting. Link the Decision to what it governs with references. Requires the projects:write scope."
     )
-    expect(recorded.decisions_get).toBe(
+    expect(recorded['decision.get']).toBe(
       'Retrieve one Decision with its status, rationale, alternatives, consequences, current revision, and what it references and is referenced by.'
     )
-    expect(recorded.decisions_update).toBe(
+    expect(recorded['decision.update']).toBe(
       "Update a Decision. Editing its text creates a new revision; changing the choice itself should supersede it instead: create the new Decision, then set supersededById here. Accepting or rejecting follows the project's decision approval setting. Requires the projects:write scope."
     )
-    expect(recorded.decision_references_update).toBe(
+    expect(recorded['decision_reference.update']).toBe(
       'Add or remove links between a Decision and what it governs: Plans, phases, Briefs, Issues, Goals, doc pages, software entities, code paths (repository and path glob), pull requests or other Decisions. A link records how they relate: governs, implements, documents, supports or conflicts-with. Requires the projects:write scope.'
     )
-    expect(recorded.decision_references_list).toBe(
+    expect(recorded['decision_reference.list']).toBe(
       'List links of one Decision, or find the Decisions that apply to a record or file. Pass decision to see what it governs; pass targetType and targetId (for example a doc page, an Issue, or code-path "<repository id>:<path>") to see which Decisions apply to it.'
     )
-    expect(recorded.decision_history).toBe(
+    expect(recorded['decision.history']).toBe(
       'List the revisions of a Decision with who changed it, when and why, and the supersede chain before and after it.'
     )
-    expect(recorded.decision_impact_get).toBe(
+    expect(recorded['decision_impact.get']).toBe(
       'List what may need review because of a Decision: linked doc pages, open Briefs, Issues, software entities, code paths and Decisions that conflict with it. Nothing is changed. Use it before superseding or rejecting an accepted Decision.'
     )
   })
@@ -498,7 +498,7 @@ describe('5. Descriptions equal tools.md strings exactly', () => {
       'What follows from this choice, including costs and limits.'
     )
     expect(createShape.references.description).toBe(
-      'Records and code this Decision governs or relates to; see decision_references_update.'
+      'Records and code this Decision governs or relates to; see projects_write resource decision_reference action update.'
     )
 
     // decisionsUpdateSchema
@@ -833,27 +833,23 @@ describe('7. Additional handler tests for decision tools', () => {
   })
 })
 
-describe('6. Policy profiles as specified', () => {
+describe('6. Policy as specified', () => {
   it('has correct policy configuration for all decision tools', () => {
-    expect(MCP_TOOL_POLICY.decision_references_update).toMatchObject({
+    expect(MCP_TOOL_POLICY['decision_reference.update']).toMatchObject({
       access: 'write',
       capability: 'decision.manage',
-      profiles: ['agent', 'orchestrator'],
     })
-    expect(MCP_TOOL_POLICY.decision_references_list).toMatchObject({
+    expect(MCP_TOOL_POLICY['decision_reference.list']).toMatchObject({
       access: 'read',
       capability: 'run.read',
-      profiles: ['agent', 'orchestrator'],
     })
-    expect(MCP_TOOL_POLICY.decision_history).toMatchObject({
+    expect(MCP_TOOL_POLICY['decision.history']).toMatchObject({
       access: 'read',
       capability: 'run.read',
-      profiles: [],
     })
-    expect(MCP_TOOL_POLICY.decision_impact_get).toMatchObject({
+    expect(MCP_TOOL_POLICY['decision_impact.get']).toMatchObject({
       access: 'read',
       capability: 'run.read',
-      profiles: ['orchestrator'],
     })
   })
 })

@@ -159,7 +159,7 @@ export async function requireInternalKey(
                 'The delegated credential cannot perform this operation.',
               details: res.locals.delegationDenial,
               nextAction:
-                'Call access_request with the associated issue and continue other work.',
+                'Create an access_request (projects_write resource access_request) with the associated issue and continue other work.',
             },
           })
         return sendProjectsError(res, 'projects/forbidden')

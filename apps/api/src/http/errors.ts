@@ -8,7 +8,7 @@ export const PROJECTS_ERRORS = {
   },
   'projects/docs-unit-owner-not-found': {
     message:
-      "No Software Entity owns this page's source paths. Run docs_init for the repository, or create the owning entity with software_entity_upsert, then publish again.",
+      "No Software Entity owns this page's source paths. Run the docs.init workflow for the repository, or create the owning entity with projects_write resource software_entity action update, then publish again.",
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/client-outdated': {
@@ -304,7 +304,7 @@ export const PROJECTS_ERRORS = {
   },
   'projects/release-unit-not-found': {
     message:
-      'No release unit {unit} in this Project. List units with release_units_list.',
+      'No release unit {unit} in this Project. List units with projects_read resource release_unit.',
     httpStatus: 404 as HttpStatusCode,
   },
   'projects/release-version-taken': {

@@ -307,7 +307,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(exposures).toHaveLength(1)
       expect(exposures[0]!.revisionId).toBe(geminiRevisionId)
-      expect(exposures[0]!.boundary).toBe('brief_context')
+      expect(exposures[0]!.boundary).toBe('projects_context')
       expect(exposures[0]!.event).toBe('resolved')
     })
 
@@ -334,7 +334,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(exposures).toHaveLength(1)
       expect(exposures[0]!.revisionId).toBe(anthropicRevisionId)
-      expect(exposures[0]!.boundary).toBe('brief_context')
+      expect(exposures[0]!.boundary).toBe('projects_context')
     })
 
     it('exposure writing is idempotent upon repeated context pulls', async () => {

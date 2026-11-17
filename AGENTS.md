@@ -14,8 +14,33 @@ and API, and `pnpm dev:mcp` starts MCP.
 ## 876 work tracking
 
 Track work in 876 Projects using its MCP server.
-Delegate through `eight76 delegate` or the `delegate` MCP tool.
 Follow the server instructions and retrieve further guidance from 876.
+
+**Presence comes first, in every harness and on every machine.** Before any
+other work:
+
+1. **Establish**: use the session hooks, a launcher or `projects_context` gave you;
+   otherwise call `projects_session start` once.
+2. **Verify**: `projects_context` shows your Execution running on the Run for
+   your work, with your harness and model. It appears in the live view.
+3. **Repair**: if it is missing, duplicated, on the wrong Run or without a
+   heartbeat, fix it, or tell the user exactly what is wrong.
+4. **Continue** only then.
+
+Keep your plan in your harness's native todo list as well as in 876: Claude
+Code's todo list, Codex's plan, opencode's todos. It is mandatory: the hooks
+sync it to your session's tasks in the live view, so the person watching the
+harness and the person watching 876 see the same plan. Update it whenever a
+step starts or finishes.
+
+When you run inside T3 Code, use T3's tools to launch and track agents; they
+are compatible with `eight76 run`.
+
+Launch every other agent through `eight76 run --brief <id>`, `eight76 delegate`
+or the `delegate.start` workflow, never by starting a harness (`claude`, `agy`,
+`codex`, …) directly. A direct launch has no parent and no heartbeat, so the
+live view either misses it or marks it lost. Before using another machine,
+check `eight76 doctor` there for credentials, MCP and hooks.
 
 ## Working constraints
 
@@ -50,8 +75,8 @@ Follow the server instructions and retrieve further guidance from 876.
 - `$876` is the Account root; Workspace, Platform, and product resources have explicit roots.
 - Files follow canonical Storage ownership; read its index before changing uploads or keys.
 - Keep secrets and privileged credentials out of source and browser bundles.
-- Netlify is the current deployment target ([guide](docs/deployment/netlify.md)) while
-  Vercel is paused; Cloudflare is for DNS and development Tunnels.
+- Vercel is the deployment target for every Projects app; Cloudflare is for DNS
+  and development Tunnels.
   Deployment wiring and live infrastructure require verification against
   [FREEZE.md](docs/history/FREEZE.md) and the deployment skill.
 

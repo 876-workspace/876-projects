@@ -328,6 +328,8 @@ describe('delivery handlers', () => {
     id: 'verchk_1',
     tenantId: 'tnt_123',
     runId: 'imprun_1',
+    subjectType: 'run',
+    subjectId: 'imprun_1',
     stepId: null,
     briefId: null,
     executionId: null,
@@ -390,7 +392,7 @@ describe('delivery handlers', () => {
     }
   }
 
-  it('repositories_list formats every repository', async () => {
+  it('repository.list formats every repository', async () => {
     const listSpy = vi
       .spyOn(client.delivery.repositories, 'list')
       .mockResolvedValueOnce({
@@ -403,7 +405,7 @@ describe('delivery handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('repositories_create forwards the input', async () => {
+  it('repositories.create forwards the input', async () => {
     const createSpy = vi
       .spyOn(client.delivery.repositories, 'create')
       .mockResolvedValueOnce({ data: mockRepository, error: null })
@@ -414,7 +416,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('delivery')
   })
 
-  it('runs_list scopes runs to the issue', async () => {
+  it('run.list scopes runs to the issue', async () => {
     const listSpy = vi
       .spyOn(client.delivery.runs, 'list')
       .mockResolvedValueOnce({ data: listEnvelope([mockRun]), error: null })
@@ -449,7 +451,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('runs_create separates the issue ref from the input', async () => {
+  it('run.create separates the issue ref from the input', async () => {
     const createSpy = vi
       .spyOn(client.delivery.runs, 'create')
       .mockResolvedValueOnce({ data: mockRun, error: null })
@@ -474,7 +476,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('executionPattern')
   })
 
-  it('runs_complete finishes the run', async () => {
+  it('run.complete finishes the run', async () => {
     vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'agex_root')
     vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValueOnce({
       data: mockRun,
@@ -505,7 +507,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('[completed]')
   })
 
-  it('runs_complete forwards the truthful result declaration', async () => {
+  it('run.complete forwards the truthful result declaration', async () => {
     vi.stubEnv('PROJECTS_CALLER_EXECUTION_ID', 'agex_root')
     const completeSpy = vi
       .spyOn(client.delivery.runs, 'complete')
@@ -532,7 +534,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('result: partial')
   })
 
-  it('runs_complete describes atomic result-aware finalization', () => {
+  it('run.complete describes atomic result-aware finalization', () => {
     const calls: Array<{ name: string; def: { description: string } }> = []
     const fakeServer = {
       registerTool: (name: string, def: { description: string }) => {
@@ -540,7 +542,7 @@ describe('delivery handlers', () => {
       },
     }
     registerProjectTools(fakeServer as unknown as McpServer, client, config)
-    const complete = calls.find((call) => call.name === 'runs_complete')
+    const complete = calls.find((call) => call.name === 'run.complete')
     expect(complete).toBeDefined()
     expect(complete?.def.description).toContain('lifecycle')
     expect(complete?.def.description).toContain('atomically')
@@ -576,7 +578,7 @@ describe('delivery handlers', () => {
     expect(complete).not.toHaveBeenCalled()
   })
 
-  it('run_context returns the run markdown', async () => {
+  it('context.run returns the run markdown', async () => {
     const contextSpy = vi
       .spyOn(client.delivery.runs, 'context')
       .mockResolvedValueOnce({
@@ -624,7 +626,7 @@ describe('delivery handlers', () => {
     )
   })
 
-  it('run_handoff returns the handoff markdown', async () => {
+  it('context.handoff returns the handoff markdown', async () => {
     vi.spyOn(client.delivery.runs, 'handoff').mockResolvedValueOnce({
       data: {
         object: 'projects.run-handoff',
@@ -645,7 +647,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toBe('# Handoff — CONSOLE-12 run 1')
   })
 
-  it('run_steps_create separates the run from the input', async () => {
+  it('run_step.create separates the run from the input', async () => {
     const createSpy = vi
       .spyOn(client.delivery.steps, 'create')
       .mockResolvedValueOnce({ data: mockStep, error: null })
@@ -660,7 +662,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('briefs_create separates the run from the input', async () => {
+  it('brief.create separates the run from the input', async () => {
     const createSpy = vi
       .spyOn(client.delivery.briefs, 'create')
       .mockResolvedValueOnce({ data: mockBrief, error: null })
@@ -678,7 +680,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('schema-brief')
   })
 
-  it('briefs_create and briefs_update show scope overlap warnings', async () => {
+  it('brief.create and brief.update show scope overlap warnings', async () => {
     const withWarnings = {
       ...mockBrief,
       warnings: [
@@ -743,7 +745,7 @@ describe('delivery handlers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('briefs_create passes objective through to the delivery client', async () => {
+  it('brief.create passes objective through to the delivery client', async () => {
     const createSpy = vi
       .spyOn(client.delivery.briefs, 'create')
       .mockResolvedValueOnce({ data: mockBrief, error: null })
@@ -762,7 +764,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('briefs_create and briefs_update pass size, parentBriefId, and parentSections through', async () => {
+  it('brief.create and brief.update pass size, parentBriefId, and parentSections through', async () => {
     const createSpy = vi
       .spyOn(client.delivery.briefs, 'create')
       .mockResolvedValueOnce({ data: mockBrief, error: null })
@@ -808,11 +810,11 @@ describe('delivery handlers', () => {
       },
     }
     registerProjectTools(fakeServer as unknown as McpServer, client, config)
-    const createTool = calls.find((c) => c.name === 'briefs_create')
-    const updateTool = calls.find((c) => c.name === 'briefs_update')
+    const createTool = calls.find((c) => c.name === 'brief.create')
+    const updateTool = calls.find((c) => c.name === 'brief.update')
 
     expect(createTool?.def.description).toBe(
-      'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls brief_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.'
+      'Create a worker Brief: kind (defaults to implementation), size (small, medium or large), scope, forbidden paths, and optionally a parent Brief when this Brief implements part of a larger one. Size small means a less capable model can do it: every step names its file and function and ends with a check. Pass only its id to the worker, which calls projects_context. Executed instructions and kind are immutable; create a new Brief when the assignment changes. Requires projects:write.'
     )
     expect(updateTool?.def.description).toBe(
       'Update a Brief, including its kind and size before execution starts. Requires the projects:write scope.'
@@ -839,7 +841,7 @@ describe('delivery handlers', () => {
     )
   })
 
-  it('brief_context output stays within 12000 chars for a large fixture', async () => {
+  it('context.assignment output stays within 12000 chars for a large fixture', async () => {
     const filler = 'x'.repeat(5000)
     const markdown = formatBrief({
       issue: {
@@ -936,7 +938,7 @@ describe('delivery handlers', () => {
     expect(textOf(result).length).toBeLessThanOrEqual(12000)
   })
 
-  it('brief_context joins the Brief, adopts the execution, updates the pid entry, and falls back to read-only on failure', async () => {
+  it('context.assignment joins the Brief, adopts the execution, updates the pid entry, and falls back to read-only on failure', async () => {
     const homeDir = await mkdtemp(join(tmpdir(), 'mcp-brief-join-'))
     try {
       const startTime = (await processStartTime(process.pid)) ?? '999'
@@ -1193,7 +1195,7 @@ describe('delivery handlers', () => {
     }
   })
 
-  it('decisions_create records the decision', async () => {
+  it('decision.create records the decision', async () => {
     const createSpy = vi
       .spyOn(client.delivery.decisions, 'create')
       .mockResolvedValueOnce({ data: mockDecision, error: null })
@@ -1209,7 +1211,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('Use BigInt timestamps')
   })
 
-  it('decisions_update surfaces the human-approval policy error', async () => {
+  it('decision.update surfaces the human-approval policy error', async () => {
     vi.spyOn(client.delivery.decisions, 'update').mockResolvedValueOnce({
       data: null,
       error: {
@@ -1227,7 +1229,7 @@ describe('delivery handlers', () => {
     )
   })
 
-  it('execution_create records the execution', async () => {
+  it('execution.create records the execution', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions, 'create')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1242,7 +1244,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('via openrouter')
   })
 
-  it('execution_create passes route and profile through', async () => {
+  it('execution.create passes route and profile through', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions, 'create')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1262,7 +1264,7 @@ describe('delivery handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('execution_update passes route and profile through', async () => {
+  it('execution.update passes route and profile through', async () => {
     const updateSpy = vi
       .spyOn(client.delivery.executions, 'update')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1278,7 +1280,7 @@ describe('delivery handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
-  it('execution_update passes the concurrency guard through', async () => {
+  it('execution.update passes the concurrency guard through', async () => {
     const updateSpy = vi
       .spyOn(client.delivery.executions, 'update')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1309,7 +1311,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('execution_create passes sourceRef through for idempotency', async () => {
+  it('execution.create passes sourceRef through for idempotency', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions, 'create')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1324,7 +1326,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('execution_reports_list passes filters through', async () => {
+  it('execution_report.list passes filters through', async () => {
     const listSpy = vi
       .spyOn(client.delivery.reports, 'list')
       .mockResolvedValueOnce({ data: mockReportList, error: null })
@@ -1364,7 +1366,7 @@ describe('delivery handlers', () => {
     expect(listSpy).not.toHaveBeenCalled()
   })
 
-  it('execution_report_get retrieves the report', async () => {
+  it('execution_report.get retrieves the report', async () => {
     const retrieveSpy = vi
       .spyOn(client.delivery.reports, 'retrieve')
       .mockResolvedValueOnce({ data: mockReport, error: null })
@@ -1379,7 +1381,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('## Completed\n- API contracts')
   })
 
-  it('execution_report_submit creates a first-class report', async () => {
+  it('execution.report creates a first-class report', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions.reports, 'create')
       .mockResolvedValueOnce({ data: mockReport, error: null })
@@ -1400,7 +1402,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).not.toContain('Report check (does not block):')
   })
 
-  it('execution_report_submit ends with the Documentation requirement line from the Run', async () => {
+  it('execution.report ends with the Documentation requirement line from the Run', async () => {
     vi.spyOn(
       client.delivery.executions.reports,
       'create'
@@ -1418,7 +1420,7 @@ describe('delivery handlers', () => {
               kind: 'documentation',
               state: 'pending',
               reason:
-                'Docs: 1 pages are missing required fields. Next: docs_write for module:api/x.',
+                'Docs: 1 pages are missing required fields. Next: docs.write for module:api/x.',
             },
           ],
         },
@@ -1434,12 +1436,12 @@ describe('delivery handlers', () => {
     expect(context).toHaveBeenCalledWith('org_test_123', 'run_1')
     expect(
       textOf(result).endsWith(
-        '\nDocs: 1 pages are missing required fields. Next: docs_write for module:api/x.'
+        '\nDocs: 1 pages are missing required fields. Next: docs.write for module:api/x.'
       )
     ).toBe(true)
   })
 
-  it('execution_report_submit appends findings paragraph when findings are returned', async () => {
+  it('execution.report appends findings paragraph when findings are returned', async () => {
     const reportWithFindings: ExecutionReport = {
       ...mockReport,
       findings: [
@@ -1468,7 +1470,7 @@ describe('delivery handlers', () => {
     )
   })
 
-  it('execution_report_submit tool description matches tools.md contract', () => {
+  it('execution.report tool description matches tools.md contract', () => {
     const calls: Array<{ name: string; def: { description: string } }> = []
     const fakeServer = {
       registerTool: (name: string, def: { description: string }) => {
@@ -1476,14 +1478,14 @@ describe('delivery handlers', () => {
       },
     }
     registerProjectTools(fakeServer as unknown as McpServer, client, config)
-    const tool = calls.find((c) => c.name === 'execution_report_submit')
+    const tool = calls.find((c) => c.name === 'execution.report')
     expect(tool).toBeDefined()
     expect(tool?.def.description).toBe(
-      'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before session_end. The report follows the report contract from brief_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.'
+      'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before projects_session end. The report follows the report contract from projects_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.'
     )
   })
 
-  it('verification_create records the check', async () => {
+  it('verification.create records the check', async () => {
     const createSpy = vi
       .spyOn(client.delivery.verifications, 'create')
       .mockResolvedValueOnce({ data: mockCheck, error: null })
@@ -1499,7 +1501,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('typecheck')
   })
 
-  it('verification_update forwards check results', async () => {
+  it('verification.update forwards check results', async () => {
     vi.spyOn(client.delivery.verifications, 'retrieve').mockResolvedValue({
       data: mockCheck,
       error: null,
@@ -1516,7 +1518,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('verification_create and verification_update forward evidence fields and format output', async () => {
+  it('verification.create and verification.update forward evidence fields and format output', async () => {
     const evidencedCheck: Verification = {
       ...mockCheck,
       fingerprint: 'sha256:fp_abc',
@@ -1611,7 +1613,6 @@ describe('delivery handlers', () => {
       verificationPolicy: 'required',
       docsImpactPolicy: 'ask-on-change',
       docsEnforcementPolicy: 'advisory',
-      docsTier1Gate: false,
       docsRigor: 'lightweight',
       docsSignoffPolicy: 'off',
       reconciliationPolicy: 'recommended',
@@ -1658,13 +1659,16 @@ describe('delivery handlers', () => {
     expect(textOf(updated)).toContain('verificationReuse=allowed')
   })
 
-  it('development_policy_update forwards execution rules and reports their count', async () => {
+  it('development_policy.update forwards execution rules and reports their count', async () => {
     const rules = [
       {
         match: { paths: ['apps/api/src/billing/**'] },
         require: {
           providers: { allow: ['anthropic', 'openai'] },
-          reviewer: { modelFamilies: ['claude-opus*'], independent: true as const },
+          reviewer: {
+            modelFamilies: ['claude-opus*'],
+            independent: true as const,
+          },
         },
         reason: 'Billing code stays with frontier providers.',
       },
@@ -1696,7 +1700,7 @@ describe('delivery handlers', () => {
     expect(rejected.isError).toBe(true)
   })
 
-  it('acceptance_criteria_list scopes criteria to the issue', async () => {
+  it('acceptance_criteria.list scopes criteria to the issue', async () => {
     const listSpy = vi
       .spyOn(client.delivery.acceptanceCriteria, 'list')
       .mockResolvedValueOnce({
@@ -1710,7 +1714,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('Schema validates')
   })
 
-  it('acceptance_criteria_create separates the issue ref from the input', async () => {
+  it('acceptance_criteria.create separates the issue ref from the input', async () => {
     const createSpy = vi
       .spyOn(client.delivery.acceptanceCriteria, 'create')
       .mockResolvedValueOnce({ data: mockCriterion, error: null })
@@ -1723,7 +1727,7 @@ describe('delivery handlers', () => {
     })
   })
 
-  it('run_tasks_list includes the selected run attempt', async () => {
+  it('run_task.list includes the selected run attempt', async () => {
     const listSpy = vi
       .spyOn(client.delivery.tasks, 'list')
       .mockResolvedValueOnce({ data: listEnvelope([]), error: null })
@@ -1734,7 +1738,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toBe('No implementation tasks found.')
   })
 
-  it('run_tasks_list requires exactly one issue or run scope', async () => {
+  it('run_task.list requires exactly one issue or run scope', async () => {
     const result = await handleRunTasksList(client, config, {
       issue: 'CONSOLE-12',
       run: 'imprun_1',
@@ -1751,7 +1755,7 @@ describe('delivery handlers', () => {
   })
 })
 
-describe('issue_development_link', () => {
+describe('issue_development_link.create', () => {
   const { client } = createClient()
 
   it('sends the issue ref in the path and never in the strict API body', async () => {
@@ -1812,7 +1816,7 @@ describe('ai catalogue tools', () => {
   const { client } = createClient()
   useIsolatedDeliveryEnv()
 
-  it('ai_catalog_models_list maps reasoning filter to supportsReasoning', async () => {
+  it('ai_catalog_model.list maps reasoning filter to supportsReasoning', async () => {
     const listSpy = vi
       .spyOn(client.delivery.catalog, 'models')
       .mockResolvedValueOnce({
@@ -1835,7 +1839,7 @@ describe('ai catalogue tools', () => {
     })
   })
 
-  it('ai_catalog_runtime_options_get exposes typed provider origin', async () => {
+  it('ai_catalog_runtime_options.get exposes typed provider origin', async () => {
     const runtimeOptions = vi
       .spyOn(client.delivery.catalog, 'runtimeOptions')
       .mockResolvedValueOnce({
@@ -1887,7 +1891,7 @@ describe('ai catalogue tools', () => {
     })
   })
 
-  it('ai_catalog_harness_get retrieves the harness', async () => {
+  it('ai_catalog_harness.get retrieves the harness', async () => {
     vi.spyOn(client.delivery.catalog, 'harness').mockResolvedValueOnce({
       data: {
         object: 'projects.ai-harness',
@@ -1908,7 +1912,7 @@ describe('ai catalogue tools', () => {
     expect(textOf(result)).toContain('codex-cli')
   })
 
-  it('execution_create passes runtime and controller through', async () => {
+  it('execution.create passes runtime and controller through', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions, 'create')
       .mockResolvedValueOnce({

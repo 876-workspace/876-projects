@@ -510,7 +510,7 @@ export async function produceChildQuestionNotice(params: {
     executionId: params.execution.id,
   })
 
-  const text = `requests ${params.request.capability} on ${params.issueKey}: ${params.request.reason}. Grant it with access_grant or decline.`
+  const text = `requests ${params.request.capability} on ${params.issueKey}: ${params.request.reason}. Grant it with projects_write resource access_request action grant or decline.`
   const summary = `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
@@ -565,7 +565,7 @@ export async function produceChildUnconfirmedNotice(params: {
   })
 
   const minutes = params.minutes ?? 4
-  const text = `has not connected to 876 after ${minutes} min. It may be working without 876 tools; check delegation_status before relying on it.`
+  const text = `has not connected to 876 after ${minutes} min. It may be working without 876 tools; check projects_read resource delegation before relying on it.`
   const summary = `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 

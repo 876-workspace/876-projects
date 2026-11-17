@@ -1,0 +1,230 @@
+legacy_tool,operation,route,effect,legacy_profiles,definition_chars,notes
+acceptance_criteria_create,acceptance_criteria.create,write,write,,1159,handler mcp/src/tool-definitions.ts
+acceptance_criteria_delete,acceptance_criteria.delete,write,destructive,,313,handler mcp/src/tool-definitions.ts
+acceptance_criteria_get,acceptance_criteria.get,read,read,orchestrator,310,handler mcp/src/tool-definitions.ts
+acceptance_criteria_list,acceptance_criteria.list,read,read,orchestrator,580,handler mcp/src/tool-definitions.ts
+acceptance_criteria_update,acceptance_criteria.update,write,destructive,,1142,handler mcp/src/tool-definitions.ts
+access_grant,access_request.grant,write,write,orchestrator,599,handler mcp/src/delegation-access-tools.ts; D06: guidance tells the orchestrator to call it (sdk/src/guidance/seed.ts notices table and the access-request notice text in apps/api delivery.notice-service.ts). Moved from cli to write; effect stays write (orchestratorWrite execution.delegate on a direct child request).
+access_request,access_request.create,write,write,agent worker orchestrator minimal,1422,handler mcp/src/delegation-access-tools.ts
+access_request_get,access_request.get,read,read,agent worker orchestrator minimal,272,handler mcp/src/delegation-access-tools.ts
+activity_list,activity.list,read,read,,572,handler mcp/src/tool-definitions.ts
+agent_routing_config,eight76 routing set,cli,write,orchestrator,884,handler mcp/src/delegation-tools.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+agent_routing_get,eight76 routing show,cli,read,orchestrator,184,handler mcp/src/delegation-tools.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+ai_catalog_attribution_resolve,eight76 catalog attribution,cli,read,orchestrator,627,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+ai_catalog_harness_get,eight76 catalog harness,cli,read,orchestrator,299,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+ai_catalog_harnesses_list,eight76 catalog harnesses,cli,read,orchestrator,917,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+ai_catalog_model_get,eight76 catalog model,cli,read,orchestrator,291,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+ai_catalog_models_list,eight76 catalog models,cli,read,orchestrator,1048,"handler mcp/src/tool-definitions.ts; Stays cli. No seeded guidance names it, but apps/api guidance.service.ts error text tells an agent to check the model id with it; the text must name the eight76 command when Phase 3c lands."
+ai_catalog_runtime_options_get,eight76 catalog runtime-options,cli,read,orchestrator,610,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+authorization_record,authorization.create,write,write,orchestrator,1829,handler mcp/src/work-authorization-tools.ts
+brief_context,context.assignment,context,write,agent worker orchestrator minimal,628,"handler mcp/src/tool-definitions.ts; Records the caller as an attempt on the Brief, so effect is write although it returns context."
+briefs_create,brief.create,write,write,agent orchestrator,3811,handler mcp/src/tool-definitions.ts
+briefs_delete,brief.delete,write,destructive,,271,handler mcp/src/tool-definitions.ts
+briefs_get,brief.get,read,read,agent orchestrator,313,handler mcp/src/tool-definitions.ts
+briefs_list,brief.list,read,read,agent orchestrator,261,handler mcp/src/tool-definitions.ts
+briefs_update,brief.update,write,destructive,agent orchestrator,2687,handler mcp/src/tool-definitions.ts
+capture_create,capture.create,write,write,orchestrator,703,handler mcp/src/tool-definitions.ts
+capture_develop_into_plan,capture.develop_into_plan,workflow,write,,587,handler mcp/src/planning-tools.ts
+capture_promote,capture.promote,workflow,write,,586,handler mcp/src/tool-definitions.ts
+captures_list,capture.list,read,read,,350,handler mcp/src/tool-definitions.ts
+change_entry_create,change_entry.create,write,write,,1687,handler mcp/src/tool-definitions.ts
+change_tour_get,change_tour.get,read,read,orchestrator,636,handler mcp/src/software-tools.ts
+code_attribution_get,code_attribution.get,read,read,agent orchestrator,676,handler mcp/src/tool-definitions.ts
+code_branch_create,code_branch.create,write,write,orchestrator,502,handler mcp/src/code-tools.ts
+code_branch_name_get,code_branch.get_name,read,read,agent orchestrator,360,handler mcp/src/code-tools.ts
+code_pull_request_get,code_pull_request.get,read,read,agent orchestrator,646,handler mcp/src/code-tools.ts
+code_reconcile,code.reconcile,workflow,write,orchestrator,500,handler mcp/src/code-tools.ts
+correction_create,correction.create,write,write,orchestrator,968,handler mcp/src/review-tools.ts
+custom_modules_list,custom_module.list,read,read,,174,handler mcp/src/tool-definitions.ts
+custom_record_get,custom_record.get,read,read,,425,handler mcp/src/tool-definitions.ts
+custom_records_list,custom_record.list,read,read,,1223,handler mcp/src/tool-definitions.ts
+cycle_get,cycle.get,read,read,,300,handler mcp/src/tool-definitions.ts
+cycles_list,cycle.list,read,read,,888,handler mcp/src/tool-definitions.ts
+decision_history,decision.history,read,read,,523,handler mcp/src/tool-definitions.ts
+decision_impact_get,decision_impact.get,read,read,orchestrator,646,handler mcp/src/tool-definitions.ts
+decision_references_list,decision_reference.list,read,read,agent orchestrator,1151,handler mcp/src/tool-definitions.ts
+decision_references_update,decision_reference.update,write,destructive,agent orchestrator,2184,handler mcp/src/tool-definitions.ts
+decisions_create,decision.create,write,write,agent orchestrator minimal,3193,handler mcp/src/tool-definitions.ts
+decisions_get,decision.get,read,read,orchestrator,369,handler mcp/src/tool-definitions.ts
+decisions_list,decision.list,read,read,orchestrator minimal,885,handler mcp/src/tool-definitions.ts
+decisions_update,decision.update,write,destructive,agent orchestrator,2118,handler mcp/src/tool-definitions.ts
+delegate,delegate.start,workflow,write,agent worker orchestrator,3494,handler mcp/src/delegate-tools.ts
+delegation_cancel,delegate.cancel,workflow,destructive,agent worker orchestrator,437,handler mcp/src/delegate-tools.ts
+delegation_status,delegation.get,read,read,agent worker orchestrator,331,handler mcp/src/delegate-tools.ts; Lists children when taskId is omitted and gets one when given; mapped as get under the delegation resource (list is the same operation with no ref).
+delegation_wait,delegate.wait,workflow,read,agent worker orchestrator,516,handler mcp/src/delegate-tools.ts; Annotated read-only; route is workflow because plan 6.2 lists delegate.wait.
+deployment_record,deployment.create,write,write,,1414,handler mcp/src/tool-definitions.ts
+deployment_rollback,eight76 deploy rollback,cli,destructive,,1170,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+development_policy_get,eight76 policy show,cli,read,orchestrator,408,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+development_policy_update,eight76 policy set,cli,destructive,orchestrator,5184,"handler mcp/src/tool-definitions.ts; Stays cli. No seeded guidance names it, but apps/api delivery.execution-policy-service.ts error text tells an agent to rewrite rules with it; the text must name the eight76 command when Phase 3c lands."
+development_reconcile,development.reconcile,workflow,write,orchestrator minimal,2900,handler mcp/src/software-tools.ts
+development_reconciliation_candidates,development_reconciliation_candidate.list,read,read,orchestrator,705,handler mcp/src/reconciliation-candidate-tools.ts
+discussion_get,discussion.get,read,read,,845,handler mcp/src/discussions-tools.ts
+discussion_posts_list,discussion_post.list,read,read,,753,handler mcp/src/discussions-tools.ts
+discussions_list,discussion.list,read,read,,766,handler mcp/src/discussions-tools.ts
+docs_annotate_error,docs.annotate_error,workflow,write,orchestrator,1927,handler mcp/src/docs-collector-tools.ts
+docs_check,docs.check,workflow,write,agent worker orchestrator,1727,handler mcp/src/docs-unit-tools.ts
+docs_collect_reference,docs.collect_reference,workflow,write,orchestrator,1739,handler mcp/src/docs-collector-tools.ts
+docs_gaps,docs_gap.list,read,read,agent worker orchestrator,969,handler mcp/src/docs-unit-tools.ts
+docs_init,docs.init,workflow,write,agent orchestrator,1645,handler mcp/src/docs-init-tool.ts
+docs_write,docs.write,workflow,write,agent orchestrator,2345,handler mcp/src/docs-unit-tools.ts
+escaped_defect_record,escaped_defect.create,write,write,orchestrator,1036,handler mcp/src/review-tools.ts
+execution_context,context.assignment,context,read,orchestrator minimal,515,handler mcp/src/tool-definitions.ts
+execution_create,execution.create,write,write,orchestrator,7064,handler mcp/src/tool-definitions.ts
+execution_items_list,execution_item.list,read,read,orchestrator minimal,853,handler mcp/src/runtime-timeline-tools.ts
+execution_report,execution_report.create,write,destructive,,996,handler mcp/src/tool-definitions.ts; Draft operation execution_report.delete was wrong: the handler submits a report (handleExecutionReport); tool-definitions.ts marks it a legacy projection writer with execution_report_submit as the first-class path. Annotation is destructive (UPDATE_ANNOTATIONS) so effect stays. Orchestrator may drop it under D02 but it is one of the 229 and stays mapped.
+execution_report_get,execution_report.get,read,read,agent worker orchestrator,278,handler mcp/src/tool-definitions.ts
+execution_report_promote,execution.report_promote,workflow,write,orchestrator,467,handler mcp/src/research-workflow-tools.ts
+execution_report_submit,execution.report,workflow,write,agent worker orchestrator minimal,2167,handler mcp/src/tool-definitions.ts
+execution_reports_list,execution_report.list,read,read,agent worker orchestrator,2449,handler mcp/src/tool-definitions.ts
+execution_review_submit,execution.review,workflow,write,orchestrator,4951,handler mcp/src/review-tools.ts
+execution_rollup_get,execution_rollup.get,read,read,orchestrator minimal,449,handler mcp/src/runtime-timeline-tools.ts
+execution_timeline_get,execution_timeline.get,read,read,orchestrator minimal,908,handler mcp/src/runtime-timeline-tools.ts
+execution_turns_list,execution_turn.list,read,read,orchestrator minimal,375,handler mcp/src/runtime-timeline-tools.ts
+execution_update,execution.update,write,destructive,orchestrator minimal,5868,handler mcp/src/tool-definitions.ts
+finding_update,finding.update,write,destructive,orchestrator,1655,handler mcp/src/review-tools.ts
+fleet_status,eight76 fleet,cli,read,agent orchestrator,366,handler mcp/src/delegation-tools.ts; Stays cli. Presented in the agent profile but no guidance tells an agent to call it; cli/src/daemon/fleet-command.ts only prints its name in CLI output.
+github_issue_get,github_issue.get,read,read,,539,handler mcp/src/github-tools.ts
+github_issue_link,github_issue.link,write,write,,855,handler mcp/src/github-tools.ts
+github_issue_preview,github_issue.preview,read,read,,4449,handler mcp/src/github-tools.ts
+github_issue_publish,github_issue.publish,workflow,write,,4749,handler mcp/src/github-tools.ts
+github_issue_refresh,github_issue.refresh,write,write,,547,handler mcp/src/github-tools.ts
+github_issue_unlink,github_issue.unlink,write,destructive,,491,handler mcp/src/github-tools.ts
+github_issue_update,github_issue.update,write,destructive,,4125,handler mcp/src/github-tools.ts
+github_repositories_list,github_repository.list,read,read,agent orchestrator,321,handler mcp/src/code-tools.ts
+goal_create,goal.create,write,write,agent orchestrator,1909,handler mcp/src/goal-tools.ts
+goal_get,goal.get,read,read,agent orchestrator,460,handler mcp/src/tool-definitions.ts
+goal_update,goal.update,write,write,agent orchestrator,1526,handler mcp/src/goal-tools.ts
+goals_list,goal.list,read,read,agent orchestrator,422,handler mcp/src/tool-definitions.ts
+guidance_get,guidance.get,read,read,agent worker orchestrator minimal,804,handler mcp/src/guidance-tools.ts
+guidance_resolve,context.guidance,context,read,agent worker orchestrator minimal,4222,handler mcp/src/guidance-tools.ts; Read effect; context section guidance.
+initiative_create,initiative.create,write,write,orchestrator,1342,handler mcp/src/initiative-tools.ts
+initiative_get,initiative.get,read,read,agent orchestrator,372,handler mcp/src/initiative-tools.ts
+initiative_project_attach,initiative.link,write,write,orchestrator,450,handler mcp/src/initiative-tools.ts
+initiative_project_detach,initiative.unlink,write,destructive,orchestrator,412,handler mcp/src/initiative-tools.ts
+initiative_update,initiative.update,write,write,orchestrator,1827,handler mcp/src/initiative-tools.ts
+initiative_update_create,initiative_update.create,write,write,orchestrator,1093,handler mcp/src/initiative-tools.ts
+initiatives_list,initiative.list,read,read,agent orchestrator,1510,handler mcp/src/initiative-tools.ts
+issue_brief,issue.get_brief,read,read,,870,handler mcp/src/tool-definitions.ts
+issue_comment,issue_comment.create,write,write,agent orchestrator minimal,912,handler mcp/src/tool-definitions.ts
+issue_comments,issue_comment.list,read,read,worker orchestrator,1154,handler mcp/src/tool-definitions.ts
+issue_create,issue.create,write,write,agent orchestrator,3066,handler mcp/src/tool-definitions.ts
+issue_delivery_projection,issue.get_delivery,read,read,orchestrator,813,handler mcp/src/tool-definitions.ts
+issue_dependencies_list,issue_dependency.list,read,read,orchestrator,703,handler mcp/src/tool-definitions.ts
+issue_dependency_create,issue_dependency.create,write,write,orchestrator,1358,handler mcp/src/tool-definitions.ts
+issue_dependency_delete,issue_dependency.delete,write,destructive,,719,handler mcp/src/tool-definitions.ts
+issue_development_link,issue_development_link.create,write,write,orchestrator,1864,handler mcp/src/tool-definitions.ts
+issue_development_links,issue_development_link.list,read,read,orchestrator,569,handler mcp/src/tool-definitions.ts
+issue_events,issue.history,read,read,,604,handler mcp/src/tool-definitions.ts
+issue_get,issue.get,read,read,agent worker orchestrator minimal,767,handler mcp/src/tool-definitions.ts
+issue_mark_duplicate,issue.mark_duplicate,workflow,destructive,orchestrator,1107,handler mcp/src/tool-definitions.ts
+issue_plan_get,issue_plan.get,read,read,orchestrator,871,handler mcp/src/tool-definitions.ts
+issue_plan_history,issue_plan.history,read,read,,716,handler mcp/src/tool-definitions.ts
+issue_plan_upsert,issue_plan.update,write,destructive,agent orchestrator,3032,"handler mcp/src/tool-definitions.ts; Creates or revises an Issue Plan revision; mapped to update (upsert semantics, one operation)."
+issue_relation_create,issue_relation.create,write,write,,870,handler mcp/src/tool-definitions.ts
+issue_relation_delete,issue_relation.delete,write,destructive,,717,handler mcp/src/tool-definitions.ts
+issue_update,issue.update,write,destructive,agent orchestrator,3596,handler mcp/src/tool-definitions.ts
+issues_list,issue.list,read,read,agent orchestrator,2179,handler mcp/src/tool-definitions.ts
+label_create,eight76 labels create,cli,write,,840,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+labels_list,label.list,read,read,,211,handler mcp/src/tool-definitions.ts
+phase_docs_draft,docs.draft,workflow,read,worker orchestrator,742,handler mcp/src/planning-tools.ts; Annotated read-only; route is workflow because plan 6.2 lists docs.draft.
+phase_note_add,phase_note.create,write,write,worker orchestrator,1073,handler mcp/src/planning-tools.ts
+phase_notes_list,phase_note.list,read,read,worker orchestrator,656,handler mcp/src/planning-tools.ts
+plan_artifact_create,plan_artifact.create,write,write,orchestrator,819,handler mcp/src/planning-tools.ts
+plan_artifact_get,plan_artifact.get,read,read,orchestrator,419,handler mcp/src/planning-tools.ts
+plan_artifact_publish,plan_artifact.publish,workflow,write,orchestrator,1219,handler mcp/src/planning-tools.ts
+plan_artifact_resolve,plan_artifact.resolve,read,read,orchestrator,618,handler mcp/src/planning-tools.ts
+plan_artifact_upload,plan_artifact.upload,write,write,orchestrator,903,handler mcp/src/planning-tools.ts
+plan_coordinator_claim,plan.coordinator_claim,workflow,write,orchestrator,582,handler mcp/src/planning-tools.ts
+plan_create,plan.create,write,write,agent orchestrator,1925,handler mcp/src/planning-tools.ts
+plan_document_get,plan_document.get,read,read,orchestrator,466,handler mcp/src/planning-tools.ts
+plan_documents_list,plan_document.list,read,read,orchestrator,569,handler mcp/src/planning-tools.ts
+plan_exhibit_describe,plan_exhibit.get,read,read,orchestrator,460,handler mcp/src/planning-tools.ts
+plan_export,plan.export,read,read,orchestrator,729,handler mcp/src/planning-tools.ts
+plan_feedback_list,plan_feedback.list,read,read,orchestrator,522,handler mcp/src/planning-tools.ts
+plan_get,plan.get,read,read,orchestrator,456,handler mcp/src/planning-tools.ts
+plan_history,plan.history,read,read,orchestrator,663,handler mcp/src/planning-tools.ts
+plan_import,plan.import,workflow,write,orchestrator,1269,handler mcp/src/plan-import-tools.ts
+plan_links_update,plan.link,write,write,orchestrator,1245,handler mcp/src/planning-tools.ts
+plan_phase_create,plan_phase.create,write,write,agent orchestrator,1311,handler mcp/src/planning-tools.ts
+plan_phase_update,plan_phase.update,write,write,orchestrator,1140,handler mcp/src/planning-tools.ts
+plan_phases_list,plan_phase.list,read,read,orchestrator,452,handler mcp/src/planning-tools.ts
+plan_supersede,plan.supersede,workflow,write,orchestrator,1303,handler mcp/src/planning-tools.ts
+plan_update,plan.update,write,write,agent orchestrator,2302,handler mcp/src/planning-tools.ts
+planning_capabilities_get,planning_capability.get,read,read,orchestrator,292,handler mcp/src/planning-tools.ts
+plans_list,plan.list,read,read,orchestrator,1197,handler mcp/src/planning-tools.ts
+preferences_resolve,preference.get,read,read,,966,handler mcp/src/preference-tools.ts
+project_create,eight76 projects create,cli,write,,1612,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+project_get,project.get,read,read,orchestrator,529,handler mcp/src/tool-definitions.ts
+project_overview_get,context.project,context,read,orchestrator,530,handler mcp/src/tool-definitions.ts
+project_resource_create,project_resource.create,write,write,orchestrator,1070,handler mcp/src/coordination-tools.ts
+project_resources_list,project_resource.list,read,read,agent orchestrator,404,handler mcp/src/coordination-tools.ts
+project_update,project.update,write,destructive,,4151,handler mcp/src/tool-definitions.ts
+project_update_create,project_update.create,write,write,orchestrator,1081,handler mcp/src/coordination-tools.ts
+project_update_draft_context,project_update.get_draft,read,read,agent orchestrator,719,handler mcp/src/coordination-tools.ts
+project_update_list,project_update.list,read,read,agent orchestrator,604,handler mcp/src/coordination-tools.ts
+projects_list,project.list,read,read,orchestrator,992,handler mcp/src/tool-definitions.ts
+record_attachment_get,record_attachment.get,read,read,,1056,handler mcp/src/record-attachments-tools.ts
+record_attachments_list,record_attachment.list,read,read,,1222,handler mcp/src/record-attachments-tools.ts
+release_compare,release.compare,read,read,,782,handler mcp/src/tool-definitions.ts
+release_get,release.get,read,read,agent,432,handler mcp/src/tool-definitions.ts
+release_impact,release.assess_impact,write,write,,801,handler mcp/src/tool-definitions.ts; Annotated read-only but createGoal=true creates an impact Goal (handleReleaseImpact; tool-authorization.ts requires goal.manage write and releases.manage). A read route would let a write through projects_read. Moved to write and renamed to a verb. Splitting a read-only get_impact from the write needs a code change outside Phase 0; orchestrator to decide.
+release_notes_context,release_notes.get,read,read,,1065,handler mcp/src/tool-definitions.ts
+release_notes_update,release_notes.update,write,destructive,,1128,handler mcp/src/tool-definitions.ts
+release_prepare,release.prepare,workflow,write,,1053,handler mcp/src/tool-definitions.ts
+release_status,release.get_status,read,read,agent,563,handler mcp/src/tool-definitions.ts
+release_units_list,release_unit.list,read,read,,416,handler mcp/src/tool-definitions.ts
+release_update,release.update,write,destructive,,2626,handler mcp/src/tool-definitions.ts
+report_budget_variance,report.get_budget_variance,read,read,,667,handler mcp/src/tool-definitions.ts
+report_delivery,report.get_delivery,read,read,,993,handler mcp/src/tool-definitions.ts
+report_health,report.get_health,read,read,,228,handler mcp/src/tool-definitions.ts
+report_shipped,report.get_shipped,read,read,,1032,handler mcp/src/tool-definitions.ts
+report_time,report.get_time,read,read,,917,handler mcp/src/tool-definitions.ts
+report_work,report.get_work,read,read,,776,handler mcp/src/tool-definitions.ts
+report_workload,report.get_workload,read,read,,791,handler mcp/src/tool-definitions.ts
+repositories_create,eight76 repos add,cli,write,,651,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+repositories_get,repository.get,read,read,orchestrator,304,handler mcp/src/tool-definitions.ts
+repositories_list,repository.list,read,read,orchestrator,178,handler mcp/src/tool-definitions.ts
+repositories_update,eight76 repos set,cli,destructive,,900,handler mcp/src/tool-definitions.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+review_findings_list,review_finding.list,read,read,orchestrator,1282,handler mcp/src/review-tools.ts
+review_machine_scan,review.machine_scan,workflow,write,orchestrator,583,handler mcp/src/review-tools.ts
+review_patterns,review_pattern.list,read,read,orchestrator,635,handler mcp/src/review-tools.ts
+review_quality,review_quality.get,read,read,orchestrator,1457,handler mcp/src/review-tools.ts
+review_unreviewed,review_unreviewed.list,read,read,orchestrator,521,handler mcp/src/review-tools.ts
+run_context,context.run,context,read,,382,handler mcp/src/tool-definitions.ts
+run_handoff,context.handoff,context,read,,337,handler mcp/src/tool-definitions.ts
+run_steps_create,run_step.create,write,write,agent orchestrator,1876,handler mcp/src/tool-definitions.ts
+run_steps_delete,run_step.delete,write,destructive,,271,handler mcp/src/tool-definitions.ts
+run_steps_get,run_step.get,read,read,,306,handler mcp/src/tool-definitions.ts
+run_steps_list,run_step.list,read,read,orchestrator minimal,299,handler mcp/src/tool-definitions.ts
+run_steps_update,run_step.update,write,destructive,agent orchestrator minimal,1894,handler mcp/src/tool-definitions.ts
+run_tasks_create,run_task.create,write,write,,2776,handler mcp/src/tool-definitions.ts
+run_tasks_list,run_task.list,read,read,,780,handler mcp/src/tool-definitions.ts
+run_workflow_apply,run.workflow_apply,workflow,write,orchestrator,663,handler mcp/src/research-workflow-tools.ts
+runs_complete,run.complete,workflow,destructive,orchestrator,2984,handler mcp/src/tool-definitions.ts
+runs_create,run.create,write,write,agent orchestrator,2610,handler mcp/src/tool-definitions.ts
+runs_get,run.get,read,read,orchestrator,267,handler mcp/src/tool-definitions.ts
+runs_list,run.list,read,read,orchestrator,785,handler mcp/src/tool-definitions.ts
+runs_update,run.update,write,destructive,agent orchestrator,3647,handler mcp/src/tool-definitions.ts
+runtime_capabilities_get,eight76 doctor,cli,read,agent orchestrator,218,handler mcp/src/delegation-tools.ts; Stays cli. Presented in the agent profile but no guidance tells an agent to call it.
+session_end,session.end,session,write,agent worker orchestrator minimal,1460,handler mcp/src/agent-session-tools.ts
+session_start,session.start,session,write,agent orchestrator,1462,handler mcp/src/agent-session-tools.ts
+session_update,session.update,session,write,agent worker orchestrator minimal,1325,handler mcp/src/agent-session-tools.ts
+sessions_list,session.list,read,read,agent worker orchestrator minimal,633,handler mcp/src/agent-session-tools.ts
+software_context,context.docs,context,read,orchestrator,558,handler mcp/src/software-tools.ts
+software_entities_list,software_entity.list,read,read,orchestrator,1131,handler mcp/src/software-tools.ts
+software_entity_get,software_entity.get,read,read,orchestrator,507,handler mcp/src/software-tools.ts
+software_entity_upsert,software_entity.update,write,write,orchestrator,5399,"handler mcp/src/software-tools.ts; Creates a stub or updates by key and revision; mapped to update (upsert semantics, one operation)."
+software_structural_seed,software.structural_seed,workflow,write,orchestrator,1919,handler mcp/src/software-tools.ts
+task_lists_list,task_list.list,read,read,,434,handler mcp/src/tool-definitions.ts
+template_get,template.get,read,read,,323,handler mcp/src/tool-definitions.ts
+templates_list,template.list,read,read,,176,handler mcp/src/tool-definitions.ts
+time_entries_list,time_entry.list,read,read,,1253,handler mcp/src/tool-definitions.ts
+time_entry_create,time_entry.create,write,write,,1711,handler mcp/src/tool-definitions.ts
+time_summary,time_summary.get,read,read,,1166,handler mcp/src/tool-definitions.ts
+usage_summary,eight76 usage,cli,read,orchestrator,943,handler mcp/src/usage-tools.ts; stays cli: no seeded guidance or agent instruction tells an agent to call it (D06)
+verification_create,verification.create,write,write,agent orchestrator minimal,3269,handler mcp/src/tool-definitions.ts
+verification_update,verification.update,write,destructive,orchestrator minimal,3517,handler mcp/src/tool-definitions.ts
+work_context_get,context.handoff,context,read,orchestrator,697,handler mcp/src/planning-tools.ts; Draft context.project was wrong: the handler returns coordinator takeover context for a Plan or phase (args plan xor phase) not a project overview. Sits with run_handoff under the handoff section; takes plan or phase instead of run.
+work_item_types_list,work_item_type.list,read,read,,261,handler mcp/src/tool-definitions.ts
+workflow_states_list,workflow_state.list,read,read,,399,handler mcp/src/tool-definitions.ts
+workspace_get,workspace.get,read,read,orchestrator,507,handler mcp/src/tool-definitions.ts

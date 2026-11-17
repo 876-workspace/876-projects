@@ -76,7 +76,9 @@ describe('record attachment tools', () => {
     expect(textOf(result)).toContain(
       '- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`'
     )
-    expect(textOf(result)).toContain('record_attachment_get')
+    expect(textOf(result)).toContain(
+      'projects_read resource record_attachment action get'
+    )
     expect(textOf(result)).not.toContain('Continue:')
     expect(list).toHaveBeenCalledWith('org_test_123', {
       resourceType: 'issue',
@@ -109,7 +111,7 @@ describe('record attachment tools', () => {
     expect(text).toContain(
       'Showing 1 attachment. Intake stopped at the item limit. More attachments remain.'
     )
-    expect(text).toContain('record_attachments_list {')
+    expect(text).toContain('record_attachment.list {')
     expect(text).toContain('resourceType: "issue",')
     expect(text).toContain('resourceId: "iss_123",')
     expect(text).toContain('includeComments: true,')
@@ -329,7 +331,9 @@ describe('record attachment tools', () => {
     expect(text).toContain('bytes 0-17 of 200')
     expect(text).toContain('first-window-bytes')
     expect(text).toContain('More text remains.')
-    expect(text).toContain('record_attachment_get {')
+    expect(text).toContain(
+      'projects_read resource record_attachment action get {'
+    )
     expect(text).toContain('fileId: "file_2",')
     expect(text).toContain('offset: 18')
     expect(result.structuredContent).toEqual({

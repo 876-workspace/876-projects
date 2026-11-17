@@ -38,7 +38,7 @@ Every non-root Execution belongs to its root's Run.
 Delegation never creates a fresh Issue or unrelated Run.
 The server rejects incompatible parent/run relationships at write boundaries.
 Native same-harness children use SubagentStart/Stop where available.
-Cross-harness children use `eight76 delegate` (or the `delegate` MCP tool) and scoped delegation tokens.
+Cross-harness children use `eight76 delegate` (or the `delegate.start` workflow) and scoped delegation tokens.
 Absent hooks or the daemon, explicitly pre-created workers receive the parent's brief.
 Workers must not reuse the parent's identity or write its todos.
 The parent retains responsibility for aggregate verification and final reporting.
@@ -86,7 +86,7 @@ Qualifying starts are:
 3. Make the first edit in an authorized work context.
 
 Planning against an Issue is work and shows stage Planning.
-An explicit `session_start` is a claim of work, with an assignment title.
+An explicit `projects_session start` is a claim of work, with an assignment title.
 Without an existing Issue it creates the durable Issue/Run as today.
 A Goal-linked plan uses an Issue on that Goal, not a Goal-as-Issue alias.
 SessionStart may discover identity and persist a local binding without a card.

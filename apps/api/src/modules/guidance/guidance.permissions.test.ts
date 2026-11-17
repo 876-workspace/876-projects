@@ -99,7 +99,7 @@ describe('guidance publication permissions', () => {
         {
           code: 'MODEL_UNRESOLVED',
           message:
-            'Model unknown-model-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+            'Model unknown-model-x is not in the AI catalog, so no model guidance applies to it. Check the model id with eight76 catalog models.',
         },
       ],
       required: [],
@@ -133,7 +133,7 @@ describe('guidance publication permissions', () => {
       {
         code: 'MODEL_UNRESOLVED',
         message:
-          'Model unknown-model-x is not in the AI catalog, so no model guidance applies to it. Check the model id with ai_catalog_models_list.',
+          'Model unknown-model-x is not in the AI catalog, so no model guidance applies to it. Check the model id with eight76 catalog models.',
       },
     ])
 

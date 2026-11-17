@@ -260,7 +260,7 @@ it('leaves the recovery report to the daemon while it watches the session', asyn
   }
 })
 
-it('forwards T3 thread attribution from env, ancestor check, and session_start tool completion to the daemon', async () => {
+it('forwards T3 thread attribution from env, ancestor check, and projects_session start tool completion to the daemon', async () => {
   const deps = await setup()
   await writeState(deps.homeDir, 'parent', {
     harness: 'claude-code',
@@ -320,7 +320,7 @@ it('forwards T3 thread attribution from env, ancestor check, and session_start t
     await daemon?.stop()
   }
 
-  // Separate daemon instance: without T3 env vars, hasT3Ancestor still marks the session on session_start tool completion.
+  // Separate daemon instance: without T3 env vars, hasT3Ancestor still marks the session on projects_session start tool completion.
   const deps2 = await setup()
   const delivered2: Array<{
     kind: string
@@ -358,8 +358,8 @@ it('forwards T3 thread attribution from env, ancestor check, and session_start t
       'PostToolUse',
       JSON.stringify({
         session_id: 't3_child_anc',
-        tool_name: 'mcp__876-projects__session_start',
-        tool_input: {},
+        tool_name: 'mcp__876-projects__projects_session',
+        tool_input: { action: 'start' },
         tool_response: [
           { text: JSON.stringify({ sessionId: 'agex_session_tool' }) },
         ],

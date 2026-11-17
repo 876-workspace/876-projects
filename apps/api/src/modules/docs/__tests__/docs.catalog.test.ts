@@ -742,6 +742,29 @@ describe('other menus', () => {
       ])
     ).toEqual([['issue_create', 'issue_create', 'Create an issue.']])
   })
+
+  it('groups mcp-tool-registry operations by resource with anchored items', () => {
+    const generated = page('api/mcp-tools', {
+      title: 'MCP tools',
+      entityId: 'projects-api',
+      generator: 'mcp-tool-registry',
+      snapshot: {
+        mcpTools: [],
+        mcpOperations: [
+          { id: 'run.create', resource: 'run', summary: 'Create a Run.' },
+          { id: 'run.get', resource: 'run', summary: 'Read one Run.' },
+        ],
+      },
+    })
+    const result = menu('mcp-tools', [generated])
+    expect(result.groups.map((g) => g.title)).toEqual(['Operations: Run'])
+    expect(
+      result.groups[0]?.items.map((entry) => [entry.title, entry.anchor])
+    ).toEqual([
+      ['run.create', 'run.create'],
+      ['run.get', 'run.get'],
+    ])
+  })
 })
 
 describe('hand-written pages', () => {

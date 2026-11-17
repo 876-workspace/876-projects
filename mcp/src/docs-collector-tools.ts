@@ -19,7 +19,7 @@ export function registerDocsCollectorTools(
   config: Config
 ) {
   server.registerTool(
-    'docs_annotate_error',
+    'docs.annotate_error',
     {
       description:
         'Update one error explanation with explicit origin evidence and an optimistic version. Identical semantic retries succeed; a reference refresh failure reports the committed annotation separately.',
@@ -65,7 +65,7 @@ export function registerDocsCollectorTools(
     })
   )
   server.registerTool(
-    'docs_collect_reference',
+    'docs.collect_reference',
     {
       description:
         'Collect a bounded authoritative OpenAPI document or static 876 error registry locally, redact sensitive examples, and refresh the Project reference only when its fingerprint changes. No provider required.',

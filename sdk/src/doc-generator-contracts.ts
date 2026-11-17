@@ -125,8 +125,22 @@ const mcpToolSnapshotSchema = z.strictObject({
 })
 export type McpToolSnapshot = z.infer<typeof mcpToolSnapshotSchema>
 
+const mcpOperationSnapshotSchema = z.strictObject({
+  id: z.string().min(1),
+  resource: z.string().min(1),
+  action: z.string().min(1),
+  route: z.string().min(1),
+  effect: z.string().min(1),
+  summary: z.string(),
+  inputSchema: z.unknown().optional(),
+  cli: z.string().optional(),
+})
+export type McpOperationSnapshot = z.infer<typeof mcpOperationSnapshotSchema>
+
 export const mcpRegistrySnapshotSchema = z.strictObject({
   tools: z.array(mcpToolSnapshotSchema),
+  /** The operations behind the gateway tools, as `pnpm --dir mcp tools:export` lists them. */
+  operations: z.array(mcpOperationSnapshotSchema).optional(),
 })
 export type McpRegistrySnapshot = z.infer<typeof mcpRegistrySnapshotSchema>
 

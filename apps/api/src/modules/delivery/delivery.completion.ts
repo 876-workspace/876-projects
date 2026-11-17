@@ -684,7 +684,7 @@ export function docsAssessmentWarning(
     (item) => item.kind === 'documentation'
   )
   return docs && (docs.state === 'missing' || docs.state === 'pending')
-    ? 'No docs assessment was recorded for this Run. Run docs_check and update affected pages with docs_write, or record a no-impact reason.'
+    ? 'No docs assessment was recorded for this Run. Run the docs.check workflow and update affected pages with the docs.write workflow, or record a no-impact reason.'
     : null
 }
 

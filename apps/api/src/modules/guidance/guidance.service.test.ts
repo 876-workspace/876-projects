@@ -235,7 +235,7 @@ describe('documentation compliance', () => {
     expect((await resolveAt('completion')).warnings).toContainEqual({
       code: 'DOCS_OPEN',
       message:
-        'Documentation is still open. Run docs_check with your changed paths and resolve each requirement before you finish.',
+        'Documentation is still open. Run the docs.check workflow with your changed paths and resolve each requirement before you finish.',
     })
     expect(
       (await resolveAt('startup')).warnings.map((warning) => warning.code)

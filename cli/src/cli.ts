@@ -55,6 +55,12 @@ import { commandFleet } from './daemon/fleet-command.js'
 import { commandHeavy } from './heavy.js'
 import { commandRelease } from './release.js'
 import { commandDeploy } from './deploy.js'
+import {
+  commandOperator,
+  guardDeployRollback,
+  isOperatorGroup,
+  OPERATOR_USAGE,
+} from './operator/index.js'
 
 export interface CliOutput {
   log(message: string): void
@@ -337,7 +343,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>]')
@@ -434,8 +440,9 @@ function usage(out: CliOutput): number {
     '       deploy record                          Record a deployment made another way (--release, --env, --provider, --url, --status)'
   )
   out.log(
-    '       deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw]'
+    '       deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw] --yes'
   )
+  for (const line of OPERATOR_USAGE) out.log(line)
   return 2
 }
 
@@ -802,7 +809,7 @@ export async function commandDelegate(
     const summary = [
       `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
       command,
-      `It joins the Brief when it calls brief_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+      `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
     ].join('\n')
 
     if (json) {
@@ -861,7 +868,7 @@ export async function commandDelegate(
   const mName = created.model ?? target?.model ?? 'default'
   const summary =
     startResult.state === 'running'
-      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check delegation_status before reporting its state.`
+      ? `Started ${pName} (${hName}, ${mName}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
       : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
 
   if (json) {
@@ -1036,7 +1043,22 @@ export async function runCli(
       [command, ...rest].filter((arg): arg is string => arg !== undefined)
     )
   }
+  if (isOperatorGroup(group)) {
+    return commandOperator(
+      env,
+      out,
+      group as string,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
+  }
   if (group === 'deploy') {
+    if (command === 'rollback') {
+      const stopped = guardDeployRollback(
+        [command, ...rest].filter((arg): arg is string => arg !== undefined),
+        out
+      )
+      if (stopped !== null) return stopped
+    }
     return commandDeploy(
       env,
       out,

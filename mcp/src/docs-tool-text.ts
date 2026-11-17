@@ -23,7 +23,7 @@ export const DOCS_TOOL_TEXT = {
   },
   docsCheck: {
     description:
-      'Call with every path you changed before session_end. Returns, per path, the owning Software entity, the pages that cover it, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',
+      'Call with every path you changed before projects_session end. Returns, per path, the owning Software entity, the pages that cover it, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',
     paths:
       'Workspace-relative paths you changed. Only content hashes leave the host.',
     noImpact:
@@ -32,13 +32,13 @@ export const DOCS_TOOL_TEXT = {
   },
   docsWrite: {
     description:
-      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from docs_check; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Idempotent per batch.',
+      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from the docs.check workflow; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Idempotent per batch.',
   },
   docsInit: {
     modules:
       'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.',
     description:
-      'Run once per repository when docs_check reports no profile or an empty Software map. Reads manifests and names only (packages, routes, schema models), registers each application and package on the Software map with its root path, and creates stub overview pages to fill in progressively. Writes no prose and reads no source bodies.',
+      'Run once per repository when the docs.check workflow reports no profile or an empty Software map. Reads manifests and names only (packages, routes, schema models), registers each application and package on the Software map with its root path, and creates stub overview pages to fill in progressively. Writes no prose and reads no source bodies.',
     dryRun:
       'Return what would be registered without writing. Use it first when the repository holds several products.',
   },

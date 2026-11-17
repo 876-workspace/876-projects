@@ -107,20 +107,6 @@ describe('runDoctor', () => {
     ).toBe('tracking-ready')
   })
 
-  it('reports connected-read-only for a reader profile', async () => {
-    const result = await runDoctor({
-      env: { ...configuredEnv, PROJECTS_MCP_PROFILE: 'reader' },
-      pnpmVersion: async () => '10.0.0',
-      retrieveTenant: async () => ({ ok: true }),
-    })
-
-    expect(result.ready).toBe(false)
-    expect(result.summary).toContain('connected-read-only')
-    expect(
-      result.checks.find((check) => check.name === 'capability')?.status
-    ).toBe('connected-read-only')
-  })
-
   it('reports connected-read-only when write scope is missing', async () => {
     const result = await runDoctor({
       env: { ...configuredEnv, PROJECTS_SCOPES: 'projects:read' },
@@ -137,15 +123,38 @@ describe('runDoctor', () => {
     ).toBe('failed')
   })
 
-  it('reports connected-worker for a worker profile with write scope', async () => {
+  it('reports the six-tool surface against its budget', async () => {
     const result = await runDoctor({
-      env: { ...configuredEnv, PROJECTS_MCP_PROFILE: 'worker' },
+      env: configuredEnv,
       pnpmVersion: async () => '10.0.0',
       retrieveTenant: async () => ({ ok: true }),
     })
 
-    expect(result.ready).toBe(false)
-    expect(result.summary).toContain('connected-worker')
+    const check = result.checks.find((c) => c.name === 'tools')
+    expect(check?.status).toBe('ok')
+    expect(check?.detail).toMatch(/^6 \(budget 8,000 chars; current [\d,]+\)$/)
+    expect(formatDoctor(result)).toMatch(
+      /tools \.+ ok \(6 \(budget 8,000 chars; current [\d,]+\)\)/
+    )
+  })
+
+  it('fails the tools check when the surface is over budget', async () => {
+    const result = await runDoctor({
+      env: configuredEnv,
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({ ok: true }),
+      toolSurface: async () => ({
+        toolCount: 6,
+        definitionChars: 9_000,
+        outputSchemaChars: 0,
+      }),
+    })
+
+    expect(result.checks.find((c) => c.name === 'tools')).toEqual({
+      name: 'tools',
+      status: 'failed',
+      detail: '6 (budget 8,000 chars; current 9,000)',
+    })
   })
 
   it('reports missing credentials without printing values', async () => {

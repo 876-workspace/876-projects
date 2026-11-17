@@ -95,7 +95,7 @@ describe('guidance cards', () => {
 
   it('builds work-structure cards without commanding the model', () => {
     expect(delegationCard().text).toContain('never inherited as proof')
-    expect(delegationCard().text).toContain('execution_report_submit(execution=session id')
+    expect(delegationCard().text).toContain('the execution.report workflow (execution=session id')
     expect(issueCard().text).toContain('never a new Issue')
     expect(issueCard().text).toContain('independently verifiable')
     expect(goalCard().text).toContain('observable outcome')

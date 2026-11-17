@@ -352,10 +352,10 @@ describe('brief context model guidance', () => {
       /\n\n## Guidance for your model \(gemini-3\.8-flash-high\)\n\n- Summary of models\/google\n {2}- Rule one\n {2}- Rule two\n- Summary of models\/gemini\n {2}- Rule one\n {2}- Rule two/
     )
     expect(result.data?.markdown).toContain(
-      'guidance_get({"slug":"models/google","revision":1,"projectId":"project"})'
+      'projects_read resource guidance {"slug":"models/google","revision":1,"projectId":"project"}'
     )
     expect(result.data?.markdown).toContain(
-      'guidance_get({"slug":"models/gemini","revision":2,"projectId":"project"})'
+      'projects_read resource guidance {"slug":"models/gemini","revision":2,"projectId":"project"}'
     )
     expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
       'exe_1',
@@ -392,7 +392,7 @@ describe('brief context model guidance', () => {
       '## Guidance for your model (gemini-3.8-flash-high)'
     )
     expect(result.data?.markdown).toContain(
-      'Read the full text with guidance_get({"slug":"models/gemini-tips","revision":2,"projectId":"project"}) if you need it.'
+      'Read the full text with projects_read resource guidance {"slug":"models/gemini-tips","revision":2,"projectId":"project"} if you need it.'
     )
     expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
       'exe_1',
@@ -418,7 +418,7 @@ describe('brief context model guidance', () => {
     })
     expect(result.data?.warnings).toEqual(['MODEL_GUIDANCE_OVERFLOW'])
     expect(result.data?.markdown).toContain(
-      '### models/huge-mandatory@r1\n\nREQUIRED before starting: call guidance_get({"slug":"models/huge-mandatory","revision":1,"projectId":"project"})'
+      '### models/huge-mandatory@r1\n\nREQUIRED before starting: call projects_read resource guidance {"slug":"models/huge-mandatory","revision":1,"projectId":"project"}'
     )
     expect(result.data?.markdown).not.toContain('x'.repeat(100))
     // No exposure recorded for guides that overflowed and were not emitted
@@ -435,7 +435,7 @@ describe('brief context model guidance', () => {
     })
     expect(result.error).toBeNull()
     expect(result.data?.markdown).toContain(
-      'Model guidance unavailable (failed); call guidance_resolve with your model if guidance is required.'
+      'Model guidance unavailable (failed); call projects_context with your model if guidance is required.'
     )
     expect(result.data).not.toHaveProperty('modelGuidance')
     expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
@@ -451,7 +451,7 @@ describe('brief context model guidance', () => {
     })
     expect(result.error).toBeNull()
     expect(result.data?.markdown).toContain(
-      'Model guidance unavailable (unresolved); call guidance_resolve with your model if guidance is required.'
+      'Model guidance unavailable (unresolved); call projects_context with your model if guidance is required.'
     )
     expect(result.data).not.toHaveProperty('modelGuidance')
     expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
@@ -1128,7 +1128,7 @@ describe('brief context corrections (17d)', () => {
     expect(result.data?.markdown).not.toContain('## Correction')
   })
 
-  it('includes bounded producer upgrade notes for adoption Issues in brief_context', async () => {
+  it('includes bounded producer upgrade notes for adoption Issues in projects_context', async () => {
     mocks.findAdoptionUpgradeNotes.mockResolvedValue([
       {
         releaseId: 'rel_prod_2',

@@ -56,7 +56,7 @@ function setup(config: Record<string, unknown> = {}) {
 describe('initiative tools', () => {
   it('lists Initiatives with one bulk rollup call', async () => {
     const { handlers, client } = setup()
-    const result = await handlers.get('initiatives_list')!({})
+    const result = await handlers.get('initiative.list')!({})
     expect(result.structuredContent?.rollups).toHaveLength(1)
     expect(client.initiatives.rollups).toHaveBeenCalledTimes(1)
   })
@@ -67,7 +67,7 @@ describe('initiative tools', () => {
       defaultUserId: 'usr_1',
     })
     expect(handlers.has('initiative_update_publish')).toBe(false)
-    await handlers.get('initiative_update_create')!({
+    await handlers.get('initiative_update.create')!({
       initiative: 'ini_1',
       health: 'at-risk',
     })
@@ -80,7 +80,9 @@ describe('initiative tools', () => {
 
   it('retrieves an Initiative with rollup, projects, and latest update summary', async () => {
     const { handlers, client } = setup()
-    const result = await handlers.get('initiative_get')!({ initiative: 'ini_1' })
+    const result = await handlers.get('initiative.get')!({
+      initiative: 'ini_1',
+    })
     expect(result.structuredContent?.initiative).toMatchObject({ id: 'ini_1' })
     expect(result.structuredContent?.rollup).toMatchObject({ percentage: 75 })
     expect(result.structuredContent?.projects).toHaveLength(1)
@@ -97,27 +99,27 @@ describe('initiative tools', () => {
 
   it('refuses writes without the write scope', async () => {
     const { handlers, client } = setup({ scopes: ['projects:read'] })
-    const result = await handlers.get('initiative_create')!({ name: 'X' })
+    const result = await handlers.get('initiative.create')!({ name: 'X' })
     expect(result.isError).toBe(true)
     expect(client.initiatives.create).not.toHaveBeenCalled()
   })
 
-  it('declares policy: reads for agents, writes orchestrator-only', () => {
-    for (const name of ['initiatives_list', 'initiative_get'])
+  it('declares policy: reads need projects.read, writes need goal.manage', () => {
+    for (const name of ['initiative.list', 'initiative.get'])
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'read',
-        profiles: ['agent', 'orchestrator'],
+        capability: 'projects.read',
       })
     for (const name of [
-      'initiative_create',
-      'initiative_update',
-      'initiative_project_attach',
-      'initiative_project_detach',
-      'initiative_update_create',
+      'initiative.create',
+      'initiative.update',
+      'initiative.link',
+      'initiative.unlink',
+      'initiative_update.create',
     ])
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'write',
-        profiles: ['orchestrator'],
+        capability: 'goal.manage',
       })
   })
 })

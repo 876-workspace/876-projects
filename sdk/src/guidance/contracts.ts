@@ -356,7 +356,7 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Docs you must publish', 'Docs to publish', 'Documentation'],
         use: 'recommended',
         purpose:
-          "The rows of the Plan's Documentation table this worker owns: | Page title | Kind | Menu label | Doc set | Group | New or update |. The worker writes those pages after its code works, then runs docs_check. Also the Decisions that govern its code.",
+          "The rows of the Plan's Documentation table this worker owns: | Page title | Kind | Menu label | Doc set | Group | New or update |. The worker writes those pages after its code works, then runs the docs.check workflow. Also the Decisions that govern its code.",
       },
       {
         key: 'verification',
@@ -457,7 +457,7 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Docs you must publish', 'Docs to publish', 'Documentation'],
         use: 'recommended',
         purpose:
-          "The rows of the Plan's Documentation table this worker owns: | Page title | Kind | Menu label | Doc set | Group | New or update |. The worker writes those pages after its code works, then runs docs_check. Also the Decisions that govern its code.",
+          "The rows of the Plan's Documentation table this worker owns: | Page title | Kind | Menu label | Doc set | Group | New or update |. The worker writes those pages after its code works, then runs the docs.check workflow. Also the Decisions that govern its code.",
       },
       {
         key: 'not-in-this-brief',
@@ -510,7 +510,7 @@ export const DOCUMENT_TEMPLATES = [
         heading: 'Pages to publish',
         synonyms: [],
         use: 'required',
-        purpose: 'The page list from docs_gaps: kind, unit key and state.',
+        purpose: 'The page list from projects_read resource docs_gap: kind, unit key and state.',
       },
       {
         key: 'known',
@@ -527,7 +527,7 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: [],
         use: 'required',
         purpose:
-          'docs_gaps for the entity lists nothing, or only questions for a person.',
+          'projects_read resource docs_gap for the entity lists nothing, or only questions for a person.',
       },
       {
         key: 'report',

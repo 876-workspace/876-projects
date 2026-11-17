@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process'
 
+import { Client } from '@modelcontextprotocol/client'
+import { InMemoryTransport } from '@modelcontextprotocol/server'
+
 import { createProjectsOperatorClient } from '@876/projects/operator'
 import { createProjectsServiceCredential } from '@876/projects/service'
 
@@ -23,7 +26,69 @@ import {
   mcpClientIdentity,
   mcpClientVersion,
 } from './build-info.js'
-import { ConfigError, hasWriteScope, validateConfig } from './config.js'
+import {
+  ConfigError,
+  hasWriteScope,
+  validateConfig,
+  type Config,
+} from './config.js'
+
+/** Most characters the six tool definitions may use (name, title, description, input schema). */
+export const TOOL_SURFACE_BUDGET_CHARS = 8_000
+
+export type ToolSurfaceSize = {
+  toolCount: number
+  /** Characters of every tool's name, title, description and input schema. */
+  definitionChars: number
+  outputSchemaChars: number
+}
+
+type ListedTool = {
+  name: string
+  title?: string
+  description?: string
+  inputSchema?: unknown
+  outputSchema?: unknown
+}
+
+const jsonChars = (value: unknown) =>
+  value == null ? 0 : JSON.stringify(value).length
+
+/** The size the budget test and the doctor both hold against the budget. */
+export function sizeOfTools(tools: readonly ListedTool[]): ToolSurfaceSize {
+  const sum = (chars: (tool: ListedTool) => number) =>
+    tools.reduce((total, tool) => total + chars(tool), 0)
+  return {
+    toolCount: tools.length,
+    definitionChars: sum(
+      (tool) =>
+        tool.name.length +
+        (tool.title ?? '').length +
+        (tool.description ?? '').length +
+        jsonChars(tool.inputSchema)
+    ),
+    outputSchemaChars: sum((tool) => jsonChars(tool.outputSchema)),
+  }
+}
+
+/** Measure the tools a server built from this config advertises. */
+export async function measureToolSurface(
+  config: Config
+): Promise<ToolSurfaceSize> {
+  const { buildProjectsMcpServer } = await import('./server.js')
+  const server = buildProjectsMcpServer(config)
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  await server.connect(serverTransport)
+  const client = new Client({ name: 'doctor-surface', version: '1.0.0' })
+  await client.connect(clientTransport)
+  try {
+    return sizeOfTools((await client.listTools()).tools)
+  } finally {
+    await client.close()
+    await server.close()
+  }
+}
 
 export type DoctorStatus =
   | 'ok'
@@ -35,18 +100,14 @@ export type DoctorStatus =
   | 'failed'
   | 'skipped'
   | 'tracking-ready'
-  | 'connected-worker'
   | 'connected-read-only'
 
 /**
  * What this MCP configuration can actually do. A reachable tenant is not
  * enough for implementation tracking: establishing Project/Issue/Run/
- * Execution lineage needs write scope plus a profile that exposes the intake
- * tools (full or orchestrator). Worker profiles can only continue delegated
- * briefs; reader profiles and missing write scope are read-only.
+ * Execution lineage needs write scope; without it the server is read-only.
  */
-export type DoctorCapability =
-  'tracking-ready' | 'connected-worker' | 'connected-read-only'
+export type DoctorCapability = 'tracking-ready' | 'connected-read-only'
 
 export type DoctorCheck = {
   name: string
@@ -70,6 +131,8 @@ export type DoctorDeps = {
   pnpmVersion?: () => Promise<string | null>
   /** Source-hash currency of this bundle; defaults to the bundle on disk. */
   buildCurrency?: () => BuildCurrency
+  /** Size of the advertised tool surface; defaults to building the server. */
+  toolSurface?: (config: Config) => Promise<ToolSurfaceSize>
   retrieveTenant?: (
     apiUrl: string,
     organizationId: string
@@ -271,6 +334,22 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     }
   }
   checks.push({ name: 'config', status: 'ok' })
+  const surface = await (deps.toolSurface ?? measureToolSurface)(config).catch(
+    () => null
+  )
+  checks.push(
+    surface
+      ? {
+          name: 'tools',
+          status:
+            surface.toolCount === 6 &&
+            surface.definitionChars <= TOOL_SURFACE_BUDGET_CHARS
+              ? 'ok'
+              : 'failed',
+          detail: `${surface.toolCount} (budget ${TOOL_SURFACE_BUDGET_CHARS.toLocaleString('en-US')} chars; current ${surface.definitionChars.toLocaleString('en-US')})`,
+        }
+      : { name: 'tools', status: 'failed', detail: 'could not be measured' }
+  )
 
   const version = mcpClientVersion()
   const revision =
@@ -382,32 +461,22 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
               : 'not ready: session authorization probe failed',
         }
 
-      const profile = config.profile ?? 'full'
       const writeScope = hasWriteScope(config)
       checks.push({
         name: 'write scope',
         status: writeScope ? 'ok' : 'failed',
         ...(!writeScope ? { detail: 'projects:write' } : {}),
       })
-      const capability: DoctorCapability =
-        !writeScope || profile === 'reader'
-          ? 'connected-read-only'
-          : profile === 'worker' || profile === 'minimal'
-            ? 'connected-worker'
-            : 'tracking-ready'
+      const capability: DoctorCapability = writeScope
+        ? 'tracking-ready'
+        : 'connected-read-only'
       checks.push({ name: 'capability', status: capability })
       if (capability === 'tracking-ready')
         return { checks, ready: true, summary: 'ready (tracking-ready)' }
-      const reason =
-        capability === 'connected-worker'
-          ? `${profile} profile cannot create Issues/Runs; root implementation needs full or orchestrator`
-          : profile === 'reader'
-            ? 'reader profile exposes read-only tools'
-            : 'projects:write scope is missing'
       return {
         checks,
         ready: false,
-        summary: `connected (${capability}): ${reason}`,
+        summary: `connected (${capability}): projects:write scope is missing`,
       }
     }
     if (remote.authFailed) {
@@ -458,7 +527,7 @@ export function formatDoctor(result: DoctorResult): string {
   for (const check of result.checks) {
     const label = `${check.name} ${'.'.repeat(Math.max(2, 26 - check.name.length))} ${check.status}`
     lines.push(
-      check.detail && check.status !== 'ok'
+      check.detail && (check.status !== 'ok' || check.name === 'tools')
         ? `${label} (${check.detail})`
         : label
     )

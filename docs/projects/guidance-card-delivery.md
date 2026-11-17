@@ -8,8 +8,8 @@ establish that a tool result carried it. The claim key is the session ID and
 card digest; a conflict-safe insert permits one winner under concurrency.
 
 Triggers: the MCP adapter calls `POST /guidance/cards/deliver` after a
-successful `issue_create`, `issue_comment`, `session_start` as orchestrator or
-`session_end`. The server picks the card (Where work goes, Delegation, Finish,
+successful `projects_write resource issue action create`, `issue_comment`, `projects_session start` as orchestrator or
+`projects_session end`. The server picks the card (Where work goes, Delegation, Finish,
 Planning), skips Finish when the Execution has a report, and offers Planning
 when two or more ungrouped issues were created in the session (tracked durably
 in `guidance_session_issues`). Cards are chosen by harness and role through the
@@ -21,7 +21,7 @@ claimed. The result gains a `guidance` field and one text line.
 Model-specific guidance (`model-guide` kind) allows operators to deliver targeted
 instructions to agents based on the AI model executing the task. In 876 Projects Cloud,
 model guides are authored and previewed in the 876 Console and delivered to workers
-via `brief_context` at run and delegation boundaries.
+via `projects_context` at run and delegation boundaries.
 
 ### Model developer vs serving provider
 
@@ -70,7 +70,7 @@ Model instructions balance immediate visibility against token budget constraints
 - **Recommended compact**: Recommended and optional guides are rendered in compact form under
   `## Guidance for your model (<modelId>)` showing only summary, bullet rules, and an explicit
   fetch pointer with separate slug and revision arguments
-  (`guidance_get({"slug":"models/google","revision":3})`).
+  (`projects_read resource guidance` with `{"slug":"models/google","revision":3}`).
 - **Overflow retrieval**: If a mandatory guide exceeds the remaining inline character budget, it is
   never silently truncated. Instead, the oversized body is omitted, replaced by an explicit required
   retrieval directive using the same revision-pinned arguments, and a
@@ -83,31 +83,31 @@ Model instructions balance immediate visibility against token budget constraints
 - `delivered`: One or more applicable guides were resolved and emitted.
 - `none`: The model was identified by the catalog, but no model guides match it.
 - `unresolved`: The model identifier was not found in the AI catalog. Surfaced as a one-line notice:
-  `Model guidance unavailable (unresolved); call guidance_resolve with your model if guidance is required.`
+  `Model guidance unavailable (unresolved); call projects_context with your model if guidance is required.`
 - `failed`: Database or tenant resolution failed. Surfaced as a one-line notice:
-  `Model guidance unavailable (failed); call guidance_resolve with your model if guidance is required.`
+  `Model guidance unavailable (failed); call projects_context with your model if guidance is required.`
 - `disabled`: The `modelGuidance` capability is disabled (e.g. in Community edition). Stays completely
   silent: no guides delivered, no error thrown, and no notice emitted.
 
 ### Canary vs stable (Decision D1)
 
-Runtime agent executions (`brief_context`) resolve exclusively from the **stable** publication
+Runtime agent executions (`projects_context`) resolve exclusively from the **stable** publication
 channel. The **canary** channel enables safe operator testing and verification via Console Preview
-or explicit `guidance_resolve({ channel: 'canary', model })`. Canary revisions never alter
+or explicit `projects_context({ channel: 'canary', model })`. Canary revisions never alter
 production worker behavior without explicit selection.
 
 ### Refresh boundaries (no mid-turn injection)
 
 Model guidance is injected strictly at discrete workflow execution boundaries—principally
-when an execution fetches `brief_context` during task initialization or delegation handoff.
+when an execution fetches `projects_context` during task initialization or delegation handoff.
 There is **no mid-turn prompt injection** or dynamic modification of running context windows.
 Updates published mid-turn take effect on the subsequent brief or execution pull.
 
 ### Exposures as the record of applied revisions
 
-Whenever `brief_context` is generated for a concrete `executionId` and model instructions
+Whenever `projects_context` is generated for a concrete `executionId` and model instructions
 are emitted, idempotent `GuidanceExposure` records are written linking the execution ID,
-artifact ID, revision ID, and source (`brief_context`). This guarantees an auditable,
+artifact ID, revision ID, and source (`projects_context`). This guarantees an auditable,
 immutable ledger of which prompt revisions each agent actually received.
 
 ### Practical authority caveat

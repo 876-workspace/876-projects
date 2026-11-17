@@ -15,7 +15,7 @@ import type { Config } from './config.js'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { createClient } from './handlers.test-fixtures.js'
 
-describe('plan_import tool', () => {
+describe('plan.import tool', () => {
   it('has exact description and parameter descriptions from tools.md', () => {
     expect(PLAN_IMPORT_DESCRIPTION).toBe(
       'Import a planning folder into 876. plan.md, briefs, decisions and reports become a Plan with phases, Briefs, Decisions and Execution Reports. runbook.md and the files in guidance/, research/, verification/ and references/ become documents of the Plan. tools/ is skipped. Repeating an import updates what changed and never duplicates. Records edited in 876 since the last import are reported as conflicts, not overwritten. Files are never deleted. Requires projects:write.'
@@ -287,6 +287,5 @@ describe('plan_import tool', () => {
     expect(policy).toBeDefined()
     expect(policy?.access).toBe('write')
     expect(policy?.capability).toBe('documentation.manage')
-    expect(policy?.profiles).toEqual(['orchestrator'])
   })
 })

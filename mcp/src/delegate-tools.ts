@@ -257,7 +257,7 @@ export function registerDelegateTools(
     options.getDaemonClient ?? (() => defaultGetDaemonClient(host))
 
   server.registerTool(
-    'delegate',
+    'delegate.start',
     {
       description:
         'Hand work to another agent. 876 creates or reuses the Brief, checks the environment without calling a model, picks a healthy model route, launches the worker, watches its process and files a recovery report if the worker leaves none. Returns at once (mode async) or when the child finishes (mode wait).',
@@ -472,7 +472,7 @@ export function registerDelegateTools(
         const summary = [
           `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
           nativeCommand,
-          `It joins the Brief when it calls brief_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+          `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
         ].join('\n')
 
         const resultStatus: DelegationStatus = {
@@ -512,7 +512,7 @@ export function registerDelegateTools(
 
       const summary =
         startResult.state === 'running'
-          ? `Started ${profile} (${harness}, ${model}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check delegation_status before reporting its state.`
+          ? `Started ${profile} (${harness}, ${model}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
           : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
 
       let currentStatus: DelegationStatus = {
@@ -543,7 +543,7 @@ export function registerDelegateTools(
   )
 
   server.registerTool(
-    'delegation_status',
+    'delegation.get',
     {
       description:
         'Show your delegated children, or one of them, with process status, work result, review state, report and the next step.',
@@ -584,7 +584,7 @@ export function registerDelegateTools(
   )
 
   server.registerTool(
-    'delegation_wait',
+    'delegate.wait',
     {
       description:
         'Block until a child finishes, or until timeoutMs passes. A timeout never cancels the child.',
@@ -642,7 +642,7 @@ export function registerDelegateTools(
   )
 
   server.registerTool(
-    'delegation_cancel',
+    'delegate.cancel',
     {
       description:
         'Stop a worker that 876 launched. A worker you launched yourself, or one T3 Code runs, must be stopped where it runs.',

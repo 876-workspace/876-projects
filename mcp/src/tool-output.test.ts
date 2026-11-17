@@ -15,7 +15,7 @@ describe('withConformingOutput', () => {
 
   it('drops fields the advertised schema does not declare', async () => {
     const { server, registerTool } = capture()
-    server.registerTool('issue_create', { outputSchema }, async () => ({
+    server.registerTool('issue.create', { outputSchema }, async () => ({
       content: [],
       structuredContent: { issue: { id: 'i1', extra: 1 }, lints: [] },
     }))
@@ -41,7 +41,7 @@ describe('withConformingOutput', () => {
   it('does not expose an invalid response or its textual content', async () => {
     const { server, registerTool } = capture()
     server.registerTool(
-      'development_policy_get',
+      'development_policy.get',
       { outputSchema },
       async () => ({
         content: [{ type: 'text', text: 'transcript and archive settings' }],

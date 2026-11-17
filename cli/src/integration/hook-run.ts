@@ -335,10 +335,10 @@ export const ACTIVE_LINE = (
   briefId?: string
 ) =>
   briefId
-    ? `876 session ${id} is active as a delegated worker on Brief ${briefId}. Start with brief_context(brief="${briefId}"); finish with execution_report_submit, then session_end.`
+    ? `876 session ${id} is active as a delegated worker on Brief ${briefId}. Start with projects_context with brief "${briefId}"; finish with the execution.report workflow, then projects_session end.`
     : parentExecutionId
-      ? `876 session ${id} is active as a delegated worker for session ${parentExecutionId}. Your task is in your prompt; finish with execution_report_submit, then session_end.`
-      : `876 session ${id} is active; your todo updates sync automatically. End with session_end.`
+      ? `876 session ${id} is active as a delegated worker for session ${parentExecutionId}. Your task is in your prompt; finish with the execution.report workflow, then projects_session end.`
+      : `876 session ${id} is active; your todo updates sync automatically. End with projects_session end.`
 
 export { GUIDANCE_NUDGE }
 
@@ -472,8 +472,8 @@ async function handleNotices(
   if (event.agentId) return ''
   const state = await readState(deps.homeDir, event.nativeId)
   if (!state?.sessionId) return ''
-  // `delegate` is the signal that starts the window; its own result has no notices yet.
-  if (isDelegateTool(event.toolName))
+  // The `delegate.start` workflow is the signal that starts the window; its own result has no notices yet.
+  if (isDelegateTool(event.toolName, event.toolInput))
     Object.assign(
       state,
       await updateState(deps.homeDir, event.nativeId, state, (latest) => {
@@ -1059,7 +1059,7 @@ async function handle(
         state.model = await transcriptModel(event.transcriptPath)
         if (state.model) await save()
       }
-      if (isSessionStartTool(event.toolName)) {
+      if (isSessionStartTool(event.toolName, event.toolInput)) {
         // Only a root start binds the caller; a child start (parent set) never touches the binding.
         const input = (event.toolInput ?? {}) as {
           parent?: unknown

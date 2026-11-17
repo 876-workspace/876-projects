@@ -23,7 +23,7 @@ Core principles:
    writes its report; the orchestrator reviews results; the server derives
    notices from durable state transitions.
 4. **Push, don't poll.** Orchestrators receive notices in their next MCP tool
-   result or turn, or block asynchronously on `eight76 wait` / `delegation_wait`.
+   result or turn, or block asynchronously on `eight76 wait` / the `delegate.wait` workflow.
 5. **Rich records, cheap operations.** Every delegation is a Brief and an
    Execution; Goals, Issues, Plans, and Decisions are encouraged; no record is a
    prerequisite for launching work.
@@ -43,7 +43,7 @@ Core principles:
  │ 876 MCP     │   │ eight76    │  socket  │ agent daemon  (eight76 daemon)   │─┘
  │ (per agent) │◄─►│ hooks      │◄────────►│ · managed launches (process grp) │
  │ delegate,   │   │ SessionStart writes   │ · pid watcher (any agent)        │
- │ brief_context│  │ PROJECTS_PARENT_SESSION│ · exit classification            │
+ │ projects_context│  │ PROJECTS_PARENT_SESSION│ · exit classification            │
  │ notices     │   │ to CLAUDE_ENV_FILE;   │ · recovery reports + scope diff  │
  └─────────────┘   │ registers pid         │ · route health / quota           │
         ▲          └───────────────┘       │ · admission (memory)             │
@@ -64,7 +64,7 @@ Core principles:
 | **API (ledger)**      | Durable records, lineage, attempts, derived session state, notices, route health, reconciliation of lost processes, edition capabilities                                   | Launch processes                                                            |
 | **Agent daemon**      | Processes it launched, watching registered PIDs, exit classification, recovery reports, scope diffs, memory admission, route-health observation, local wait/events, outbox | Block or deny launches; kill unowned processes; compile code; invoke models |
 | **Hooks**             | Session presence and activity, environment variable propagation, PID registration, launch-intent recording, notice injection                                               | Deny tool calls; compile code; block on network beyond their budget (1.5 s) |
-| **MCP**               | Tool surface, identity resolution, `brief_context` joining, `delegate*` tools, appending notices to tool results                                                           | Launch processes directly (delegates to daemon)                             |
+| **MCP**               | Tool surface, identity resolution, `projects_context` joining, `delegate*` tools, appending notices to tool results                                                           | Launch processes directly (delegates to daemon)                             |
 | **External runtimes** | Process execution and thread lifecycles (e.g. T3 Code)                                                                                                                     | Subsumed by 876 (876 observes via Brief claim and runtime adapter)          |
 
 ## 3. Identity and lineage resolution
@@ -90,7 +90,7 @@ or centralized coordination.
    registry** (`~/.876/pids/<pid>.json`). The first matching entry with a
    verified start time that is not the process's own harness is adopted as the
    parent. This handles environments that scrub parent environment variables.
-4. **Brief claim**: The worker's first MCP call `brief_context({ brief })`
+4. **Brief claim**: The worker's first MCP call `projects_context({ brief })`
    registers the calling session as an attempt on that Brief under the Brief's
    author/parent Execution. This operates across machines, inside T3 Code
    threads, cloud runners, and Cursor.
@@ -121,7 +121,7 @@ Each Execution has three independent, orthogonal statuses:
 | Status          | Stored in                                                                                       | Written by                                                                                                                                                           | Values                                                                                     |
 | --------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | **Process**     | `ExecutionRuntimeBinding.runtimeStatus` (`exitCode`, `terminationReason`, `heartbeatAt`, `pid`) | Process owner: daemon (`authority=projects` when launched, `observed` when watching), external runtime adapter (`external`), `SessionEnd` hook when daemon is absent | `pending → starting → connected → running → exited \| lost \| startup_failed \| cancelled` |
-| **Work result** | `Execution.reportResult` / `ExecutionReport` (`kind: standard \| recovery`)                     | Worker (`execution_report_submit`), else synthetic recovery report by daemon / hook / server                                                                         | none, partial, final (+ result markdown text)                                              |
+| **Work result** | `Execution.reportResult` / `ExecutionReport` (`kind: standard \| recovery`)                     | Worker (the `execution.report` workflow), else synthetic recovery report by daemon / hook / server                                                                         | none, partial, final (+ result markdown text)                                              |
 | **Review**      | `Execution.accepted*`                                                                           | Orchestrator or human reviewer                                                                                                                                       | not reviewed, accepted, rejected                                                           |
 
 ### Lifecycle rules
@@ -149,7 +149,7 @@ Execution with `parentExecutionId`, runtime binding, reports, and notices.
 
 ### 5.1 Managed path
 
-Invoked via the `delegate` MCP tool or `eight76 delegate` CLI:
+Invoked via the `delegate.start` workflow or `eight76 delegate` CLI:
 
 1. API creates or reuses the Brief and queues the child Execution.
 2. The daemon validates the environment (preflight without model calls), checks
@@ -159,7 +159,7 @@ Invoked via the `delegate` MCP tool or `eight76 delegate` CLI:
    `PROJECTS_BRIEF_ID`, and `PROJECTS_PARENT_SESSION`.
 4. The caller receives status (`starting` or `queued`) and can continue
    immediately (`mode: 'async'`) or wait (`mode: 'wait'`).
-5. Related tools: `delegation_status`, `delegation_wait`, `delegation_cancel`.
+5. Related tools: `projects_read resource delegation`, the `delegate.wait` workflow, the `delegate.cancel` workflow.
    CLI commands: `eight76 delegate`, `eight76 wait`, `eight76 children`,
    `eight76 cancel`.
 
@@ -169,7 +169,7 @@ Launched by any native command or script (e.g. `claude`, `codex exec`, custom
 subagents):
 
 1. The child attaches through context inheritance (`PROJECTS_PARENT_SESSION`),
-   process ancestry, or `brief_context`.
+   process ancestry, or `projects_context`.
 2. If running, the daemon observes the registered PID, emits heartbeats, and
    finalizes exit status.
 3. If no daemon is active, harness hooks record exit and synthesize minimal
@@ -196,7 +196,7 @@ Orchestrators are alerted to child milestones without continuous polling:
 - **Harness hooks**: `PostToolUse`, `UserPromptSubmit`, and `Stop` hooks inject
   terminal notices into Claude Code, Gemini CLI, and Cursor context. Users must
   re-run `eight76 setup` to install the notice-enabled hooks.
-- **Blocking wait**: `eight76 wait [taskId|--any]` and `delegation_wait` block
+- **Blocking wait**: `eight76 wait [taskId|--any]` and the `delegate.wait` workflow block
   until a child reaches a terminal state and exit with a concise JSON or text
   summary.
 
@@ -220,7 +220,7 @@ Orchestrators are alerted to child milestones without continuous polling:
 
 Every terminal attempt produces an `ExecutionReport`:
 
-- **Worker reports**: Workers submit markdown via `execution_report_submit`
+- **Worker reports**: Workers submit markdown via the `execution.report` workflow
   (`status: 'final' | 'partial'`).
 - **Synthetic recovery reports** (`kind: 'recovery'`): If a process exits
   without filing a report, the daemon or server generates a recovery report
@@ -267,10 +267,10 @@ executionId }`, starts the recorded resume command detached and acknowledges
 
 ## 10. T3 Code compatibility
 
-- `delegate` input fields mirror T3 Code's `delegate_task` specification (`task`,
+- `delegate.start` input fields mirror T3 Code's `delegate_task` specification (`task`,
   `brief`, `role`, `target`, `cwd`, `issue`, `scopePaths`, `forbiddenPaths`,
   `after`, `mode`, `timeoutMs`, `maxRuntimeMs`, `install`, `clientRequestId`).
-- Inside T3 Code threads, workers calling `brief_context` automatically join the
+- Inside T3 Code threads, workers calling `projects_context` automatically join the
   876 Brief and attach their Execution to 876 tracking.
 - A launch profile `{ runtime: "t3", environmentUrl, providerInstanceId?, model?,
 workspaceStrategy? }` (`eight76 profiles add <name> --runtime t3 --environment-url <url>`)
@@ -280,7 +280,7 @@ workspaceStrategy? }` (`eight76 profiles add <name> --runtime t3 --environment-u
   `authority: 'external'`, `provider: 't3'` with `threadRef`/`runRef`, long-polls
   `t3_thread_wait` (at most 10 minutes per call) with heartbeats, and maps
   `completed` → `completed`, `failed`/`rolled_back` → `crashed`,
-  `interrupted`/`cancelled` → `canceled`. `delegation_cancel` calls
+  `interrupted`/`cancelled` → `canceled`. the `delegate.cancel` workflow calls
   `t3_thread_interrupt`. No local process, preflight or delegation token is used.
 - `eight76 t3 connect --url <url> --pairing-code <code>` pairs once. T3 tokens
   expire after 30 days and have no refresh, so an expired or missing token fails
@@ -297,7 +297,7 @@ The architecture implements architectural decisions D01 through D18:
 - **[D01 — Ledger, not launcher](file:///root/projects/876-projects/plans/agent-delegation/decisions/D01-ledger-not-launcher.md)**:
   876 Projects records work; it does not mandate how processes are spawned.
 - **[D02 — Two delegation paths](file:///root/projects/876-projects/plans/agent-delegation/decisions/D02-two-delegation-paths.md)**:
-  Managed (`delegate`) and observed (native launches) produce identical tracking records.
+  Managed (`delegate.start`) and observed (native launches) produce identical tracking records.
 - **[D03 — Identity by context](file:///root/projects/876-projects/plans/agent-delegation/decisions/D03-identity-by-context.md)**:
   Children discover identity through env inheritance, PID ancestry, or Brief claims.
 - **[D04 — Local agent daemon](file:///root/projects/876-projects/plans/agent-delegation/decisions/D04-agent-daemon.md)**:
@@ -325,7 +325,7 @@ The architecture implements architectural decisions D01 through D18:
 - **[D15 — T3 Code compatibility](file:///root/projects/876-projects/plans/agent-delegation/decisions/D15-t3-code-compatibility.md)**:
   Parameters mirror `delegate_task`; Brief claims work seamlessly in external runners.
 - **[D16 — Rich 876 usage](file:///root/projects/876-projects/plans/agent-delegation/decisions/D16-rich-876-usage.md)**:
-  The default `agent` MCP profile exposes Goals, Issues, Plans, Decisions, and Briefs.
+  Every caller sees the same six MCP tools; Goals, Issues, Plans, Decisions, and Briefs are reached through `projects_read` and `projects_write`.
 - **[D17 — Clean cuts and data safety](file:///root/projects/876-projects/plans/agent-delegation/decisions/D17-clean-cuts-and-data-safety.md)**:
   Pre-release interfaces are replaced cleanly without breaking historical migrations.
 - **[D18 — Orchestrator writes agent text](file:///root/projects/876-projects/plans/agent-delegation/decisions/D18-orchestrator-writes-agent-text.md)**:

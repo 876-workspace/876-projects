@@ -5,7 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config, createClient } from './handlers.test-fixtures.js'
-import { buildProjectsMcpServer } from './server.js'
+import { buildProjectsMcpServerWithRegistry } from './server.js'
+import { callOperation } from './test-support/operations.js'
 import {
   systemGuidanceSeed,
   guidanceArtifactSchema,
@@ -30,7 +31,10 @@ describe('guidance protocol and populated contracts', () => {
   })
   it('serves digest-identical tool and resource bodies without startup fetches', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-parity', version: '1' })
@@ -68,13 +72,10 @@ describe('guidance protocol and populated contracts', () => {
         )
     )
     try {
-      const tool = await client.callTool({
-        name: 'guidance_get',
-        arguments: {
-          slug: artifact.slug,
-          revision: 1,
-          digest: revision.checksum,
-        },
+      const tool = await callOperation(registry, 'guidance.get', {
+        slug: artifact.slug,
+        revision: 1,
+        digest: revision.checksum,
       })
       const resource = await client.readResource({
         uri: `projects-guidance://system/${artifact.slug}/1`,
@@ -91,9 +92,10 @@ describe('guidance protocol and populated contracts', () => {
         digest: revision.checksum,
         revisionId: revision.id,
       })
-      const wrongRevision = await client.callTool({
-        name: 'guidance_get',
-        arguments: { slug: artifact.slug, revision: 99, projectId: 'project' },
+      const wrongRevision = await callOperation(registry, 'guidance.get', {
+        slug: artifact.slug,
+        revision: 99,
+        projectId: 'project',
       })
       expect(wrongRevision.isError).toBe(true)
       expect(wrongRevision.content[0]).toMatchObject({
@@ -108,7 +110,10 @@ describe('guidance protocol and populated contracts', () => {
   })
   it('rejects a corrupted remote body rather than trusting its declared digest', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-integrity', version: '1' })
@@ -150,9 +155,8 @@ describe('guidance protocol and populated contracts', () => {
     try {
       expect(
         (
-          await client.callTool({
-            name: 'guidance_get',
-            arguments: { slug: seed.artifact.slug },
+          await callOperation(registry, 'guidance.get', {
+            slug: seed.artifact.slug,
           })
         ).isError
       ).toBe(true)
@@ -186,9 +190,12 @@ describe('guidance protocol and populated contracts', () => {
       issueDevelopmentLinksOutputSchema.parse({ developmentLinks: [link] })
     ).toEqual({ developmentLinks: [link] })
   })
-  it('returns non-empty catalog text for guidance_resolve(mode="catalog") including recommended and optional cards', async () => {
+  it('returns non-empty catalog text for context.guidance(mode="catalog") including recommended and optional cards', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-catalog', version: '1' })
@@ -239,9 +246,8 @@ describe('guidance protocol and populated contracts', () => {
       )
     )
     try {
-      const tool = await client.callTool({
-        name: 'guidance_resolve',
-        arguments: { mode: 'catalog' },
+      const tool = await callOperation(registry, 'context.guidance', {
+        mode: 'catalog',
       })
       expect(tool.isError).not.toBe(true)
       expect((tool.content[0] as { text: string }).text).toBe(
@@ -252,9 +258,12 @@ describe('guidance protocol and populated contracts', () => {
       await server.close()
     }
   })
-  it('starts guidance_resolve text with settings line when preferences is non-empty', async () => {
+  it('starts context.guidance text with settings line when preferences is non-empty', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-preferences', version: '1' })
@@ -327,9 +336,8 @@ describe('guidance protocol and populated contracts', () => {
       )
     })
     try {
-      const tool = await client.callTool({
-        name: 'guidance_resolve',
-        arguments: { mode: 'catalog' },
+      const tool = await callOperation(registry, 'context.guidance', {
+        mode: 'catalog',
       })
       expect(tool.isError).not.toBe(true)
       const text = (tool.content[0] as { text: string }).text
@@ -343,7 +351,10 @@ describe('guidance protocol and populated contracts', () => {
   })
   it('maps projects/invalid-response and projects/client-outdated to an actionable stale-MCP error', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-stale-error', version: '1' })
@@ -354,9 +365,8 @@ describe('guidance protocol and populated contracts', () => {
       })
     )
     try {
-      const tool = await client.callTool({
-        name: 'guidance_get',
-        arguments: { slug: 'projects/workflows' },
+      const tool = await callOperation(registry, 'guidance.get', {
+        slug: 'projects/workflows',
       })
       expect(tool.isError).toBe(true)
       const text = (tool.content[0] as { text: string }).text
@@ -371,9 +381,12 @@ describe('guidance protocol and populated contracts', () => {
     }
   })
 
-  it('appends target lines after card lines in guidance_resolve text output', async () => {
+  it('appends target lines after card lines in context.guidance text output', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-targets', version: '1' })
@@ -479,16 +492,13 @@ describe('guidance protocol and populated contracts', () => {
       )
     )
     try {
-      const tool = await client.callTool({
-        name: 'guidance_resolve',
-        arguments: {
-          model: 'gemini-3.8-flash-high',
-          targets: [
-            { harness: 'claude', model: 'sonnet' },
-            { harness: 'codex', model: 'gpt-5' },
-            { harness: 't3', model: 'unresolved' },
-          ],
-        },
+      const tool = await callOperation(registry, 'context.guidance', {
+        model: 'gemini-3.8-flash-high',
+        targets: [
+          { harness: 'claude', model: 'sonnet' },
+          { harness: 'codex', model: 'gpt-5' },
+          { harness: 't3', model: 'unresolved' },
+        ],
       })
       expect(tool.isError).toBeFalsy()
       expect(fetchMock).toHaveBeenCalled()
@@ -515,19 +525,19 @@ describe('guidance protocol and populated contracts', () => {
     }
   })
 
-  it('registered descriptions equal the guidance/tools.md strings for guidance_resolve and brief_context', async () => {
+  it('registered descriptions equal the guidance/tools.md strings for context.guidance and context.assignment', async () => {
     const { client: operator } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'descriptions-test', version: '1' })
     await client.connect(ct)
     try {
-      const { tools } = await client.listTools()
-      const guidanceResolveTool = tools.find(
-        (t) => t.name === 'guidance_resolve'
-      )
-      const briefContextTool = tools.find((t) => t.name === 'brief_context')
+      const guidanceResolveTool = registry.get('context.guidance')
+      const briefContextTool = registry.get('context.assignment')
 
       expect(guidanceResolveTool).toBeDefined()
       expect(guidanceResolveTool!.description).toBe(
@@ -546,10 +556,14 @@ describe('guidance protocol and populated contracts', () => {
 
   it('keeps harness-guide cards mentioning goal when goals are disabled, while filtering rule cards mentioning goal', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator, {
-      initial: { ...DEFAULT_FEATURES, goals: false },
-      onChange: () => {},
-    })
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator,
+      {
+        initial: { ...DEFAULT_FEATURES, goals: false },
+        onChange: () => {},
+      }
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-feature-filter', version: '1' })
@@ -632,9 +646,8 @@ describe('guidance protocol and populated contracts', () => {
       )
     })
     try {
-      const tool = await client.callTool({
-        name: 'guidance_resolve',
-        arguments: { mode: 'catalog' },
+      const tool = await callOperation(registry, 'context.guidance', {
+        mode: 'catalog',
       })
       expect(tool.isError).not.toBe(true)
       const text = (tool.content[0] as { text: string }).text
@@ -650,10 +663,14 @@ describe('guidance protocol and populated contracts', () => {
     const { execFileSync } = await import('node:child_process')
     const { client: operator, fetchMock } = createClient()
     const features = { ...DEFAULT_FEATURES, goals: false }
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator, {
-      initial: features,
-      onChange: () => {},
-    })
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator,
+      {
+        initial: features,
+        onChange: () => {},
+      }
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-14a', version: '1' })
@@ -768,29 +785,27 @@ describe('guidance protocol and populated contracts', () => {
     const prevCwd = process.cwd()
     try {
       process.chdir(repoDir)
-      const autoTool = await client.callTool({
-        name: 'guidance_resolve',
-        arguments: { mode: 'catalog' },
+      const autoTool = await callOperation(registry, 'context.guidance', {
+        mode: 'catalog',
       })
       expect(autoTool.isError).not.toBe(true)
       const text = (autoTool.content[0] as { text: string }).text
       expect(text).toContain('TypeScript Rules (shared, revision 3)')
       expect(text).not.toContain('Goal rule filtered out')
-      expect((autoTool.structuredContent as { stats?: unknown }).stats).toEqual({
-        lines: 10,
-        bytes: 40,
-        tokensEstimate: 10,
-      })
+      expect((autoTool.structuredContent as { stats?: unknown }).stats).toEqual(
+        {
+          lines: 10,
+          bytes: 40,
+          tokensEstimate: 10,
+        }
+      )
       expect(resolveBodies[0]?.repository).toBe(
         'https://github.com/acme/detected-repo'
       )
 
-      await client.callTool({
-        name: 'guidance_resolve',
-        arguments: {
-          mode: 'catalog',
-          repository: 'https://github.com/acme/override.git',
-        },
+      await callOperation(registry, 'context.guidance', {
+        mode: 'catalog',
+        repository: 'https://github.com/acme/override.git',
       })
       expect(resolveBodies[1]?.repository).toBe(
         'https://github.com/acme/override.git'
@@ -802,9 +817,12 @@ describe('guidance protocol and populated contracts', () => {
     }
   })
 
-  it('includes releaseState line in guidance_resolve text output (I42)', async () => {
+  it('includes releaseState line in context.guidance text output (I42)', async () => {
     const { client: operator, fetchMock } = createClient()
-    const server = buildProjectsMcpServer(await isolatedConfig(), operator)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      await isolatedConfig(),
+      operator
+    )
     const [ct, st] = InMemoryTransport.createLinkedPair()
     await server.connect(st)
     const client = new Client({ name: 'guidance-release-line', version: '1' })
@@ -823,7 +841,11 @@ describe('guidance protocol and populated contracts', () => {
       return new Response(
         JSON.stringify({
           data: {
-            compliance: { tasks: 'unknown', evidence: 'unknown', docs: 'not-required' },
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
             coreVersion: 1,
             harnessUnknown: false,
             stale: false,
@@ -843,9 +865,8 @@ describe('guidance protocol and populated contracts', () => {
       )
     })
     try {
-      const res = await client.callTool({
-        name: 'guidance_resolve',
-        arguments: { mode: 'catalog' },
+      const res = await callOperation(registry, 'context.guidance', {
+        mode: 'catalog',
       })
       expect(res.isError).not.toBe(true)
       expect((res.content[0] as { text: string }).text).toContain(

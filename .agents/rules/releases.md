@@ -29,11 +29,11 @@ Decisions: `plans/releases-and-shared-rules/decisions/D04`, `D05`, `D06`, `D09`,
 - `eight76 release publish <unit>` tags, packs and records. It never deploys.
 - `eight76 deploy <unit> --env staging|production` deploys the tagged artifact and records the deployment. Production
   needs `--prod` and the `deployments.promote` permission.
-- Never run `changeset publish`, `netlify deploy --prod` or `vercel --prod` directly for a release unit.
+- Never run `changeset publish` or `vercel --prod` directly for a release unit.
 - Migrations are a release step before the service deploy, never a side effect of a web build.
 - A breaking change to a running service ships with every consumer in one coordinated Goal (D11).
 
 ## Release notes
 
 Write facts in the changeset line. Notes for each audience are drafted from change entries with
-`release_notes_context`; follow the `projects/release-notes` guidance.
+`projects_read resource release_notes`; follow the `projects/release-notes` guidance.

@@ -116,6 +116,7 @@ function makeUnit(overrides: Partial<ReleaseUnit> & Pick<ReleaseUnit, 'id' | 'ta
     releasePolicy: 'manual',
     deployConfig: null,
     notesTemplate: null,
+    publicChangelog: false,
     createdAt: 1000,
     updatedAt: 1000,
     ...rest,

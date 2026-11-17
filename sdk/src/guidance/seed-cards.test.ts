@@ -177,7 +177,7 @@ describe('contextual guidance seed', () => {
     expect(entry?.revision.enforcement).toBe('recommended')
     expect(entry?.revision.applicability.workIntents).toEqual(['release'])
     expect(entry?.revision.bodyMarkdown).toContain('# Writing release notes')
-    expect(entry?.revision.bodyMarkdown).toContain('`release_notes_context`')
+    expect(entry?.revision.bodyMarkdown).toContain('`projects_read resource release_notes`')
   })
   it('ORCHESTRATOR_INSTRUCTIONS contains the runbook and shared rules sentence', () => {
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(

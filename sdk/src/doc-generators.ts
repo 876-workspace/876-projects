@@ -29,6 +29,7 @@ import {
   storybookSnapshotSchema,
   type DocGeneratorName,
   type GeneratedReference,
+  type McpOperationSnapshot,
   type McpRegistrySnapshot,
   type OpenApiSnapshot,
   type TypeDocSnapshot,
@@ -71,16 +72,60 @@ function jsonBlock(value: unknown): string {
   return ['```json', JSON.stringify(value, null, 2), '```'].join('\n')
 }
 
+/** The Operations reference: every operation behind the gateway tools, grouped by resource. */
+function operationSections(operations: McpOperationSnapshot[]): string[] {
+  if (operations.length === 0) return []
+  const byResource = new Map<string, McpOperationSnapshot[]>()
+  for (const operation of operations) {
+    const group = byResource.get(operation.resource) ?? []
+    group.push(operation)
+    byResource.set(operation.resource, group)
+  }
+  const lines = [``, `## Operations`, ``]
+  for (const resource of [...byResource.keys()].sort()) {
+    lines.push(`### ${resource}`, ``)
+    lines.push(
+      `| Operation | Effect | Route | Summary |`,
+      `| --- | --- | --- | --- |`
+    )
+    const group = byResource.get(resource)!
+    for (const op of group)
+      lines.push(
+        `| \`${op.id}\` | ${op.effect} | ${op.route} | ${escapeTableCell(firstLine(op.summary))} |`
+      )
+    lines.push(``)
+    for (const op of group)
+      lines.push(
+        `<details>`,
+        `<summary><code>${op.id}</code></summary>`,
+        ``,
+        op.summary,
+        ``,
+        ...(op.cli ? [`CLI: \`${op.cli}\``, ``] : []),
+        jsonBlock(op.inputSchema ?? null),
+        `</details>`,
+        ``
+      )
+  }
+  return lines
+}
+
 /** MCP tool registry → reference markdown + registry fingerprint. */
 export function generateMcpToolRegistry(
   snapshot: McpRegistrySnapshot
 ): GeneratedReference {
   const parsed = mcpRegistrySnapshotSchema.parse(snapshot)
   const tools = sortByName(parsed.tools)
-  const registry = fingerprintJsonContract(
-    'mcp-tool',
-    tools.map((tool) => fingerprintMcpTool(tool).fingerprint)
+  const operations = [...(parsed.operations ?? [])].sort((a, b) =>
+    a.id.localeCompare(b.id)
   )
+  const registry = fingerprintJsonContract('mcp-tool', [
+    ...tools.map((tool) => fingerprintMcpTool(tool).fingerprint),
+    ...operations.map(
+      (operation) =>
+        fingerprintJsonContract('mcp-operation', operation).fingerprint
+    ),
+  ])
   const rows = tools.map(
     (tool) =>
       `| \`${tool.name}\` | ${escapeTableCell(firstLine(tool.description))} |`
@@ -111,6 +156,7 @@ export function generateMcpToolRegistry(
     ...rows,
     ``,
     ...details,
+    ...operationSections(operations),
   ].join('\n')
   return {
     generator: 'mcp-tool-registry',

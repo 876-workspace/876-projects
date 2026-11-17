@@ -21,7 +21,7 @@ export const READINESS_CHECKS = [
 ] as const
 export type ReadinessCheck = (typeof READINESS_CHECKS)[number]
 
-/** Labels from guidance/mcp-tools.md, "release_status and release_get readiness block". */
+/** Labels from guidance/mcp-tools.md, "release readiness block". */
 export const READINESS_LABELS: Record<ReadinessCheck, string> = {
   changes: 'Unreleased changes',
   issues: 'Linked Issues open',

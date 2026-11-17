@@ -186,7 +186,7 @@ it('reads the whole project with a bounded default page and standard default dep
   expect(mocks.entityById).not.toHaveBeenCalled()
 })
 
-it('hides an unreadable Project with the same error as docs_check', async () => {
+it('hides an unreadable Project with the same error as the docs.check workflow', async () => {
   mocks.read.mockResolvedValue(false)
   mocks.edit.mockResolvedValue(false)
   const gaps = await request()

@@ -78,7 +78,7 @@ describe('missingChangesetNotices (I41)', () => {
         fileCount: 2,
         required: false,
         message:
-          'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call change_entry_create. Skip this for tests, docs or refactors with no visible effect.',
+          'Release note missing: you changed @876/billing (2 files) without a changeset. Add one with `pnpm changeset`, or call projects_write resource change_entry action create. Skip this for tests, docs or refactors with no visible effect.',
       },
     ])
   })

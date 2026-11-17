@@ -10,8 +10,8 @@ import { validateSemanticTasks } from '@876/projects/contracts'
 import { runTasksCreateSchema } from './schemas.js'
 
 const REQUIREMENTS: Record<string, GateRequirement> = {
-  verification_create: { verify: true },
-  verification_update: { verify: true },
+  'verification.create': { verify: true },
+  'verification.update': { verify: true },
   github_merge: { merge: true },
 }
 
@@ -22,7 +22,7 @@ export async function authorizeWorkMutation(
   tool: string,
   input: unknown
 ): Promise<ToolResult | null> {
-  if (tool === 'run_tasks_create' && input && typeof input === 'object') {
+  if (tool === 'run_task.create' && input && typeof input === 'object') {
     const taskInput = runTasksCreateSchema.safeParse(input)
     const taskList = taskInput.success ? [taskInput.data] : []
     if (taskList.length) {
@@ -36,7 +36,7 @@ export async function authorizeWorkMutation(
   }
   let requirement = REQUIREMENTS[tool]
   if (
-    (tool === 'run_steps_create' || tool === 'run_steps_update') &&
+    (tool === 'run_step.create' || tool === 'run_step.update') &&
     input &&
     typeof input === 'object'
   ) {
@@ -86,7 +86,7 @@ export async function authorizeWorkMutation(
     return toolError({
       code: 'projects/authorization-context-unavailable',
       message:
-        'Bind an Issue authorization before this mutation. Use issue_plan_upsert for Issue Plans; other plan mutations require explicit documentation authorization.',
+        'Bind an Issue authorization before this mutation. Use projects_write resource issue_plan action update for Issue Plans; other plan mutations require explicit documentation authorization.',
     })
   const issue = await client.issues.retrieve(config.organizationId, issueRef)
   if (issue.error) return toolError(issue.error)

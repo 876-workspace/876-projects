@@ -622,7 +622,7 @@ export async function handleIssueGet(
     totalCount: collected.data.totalCount,
     stoppedBy: collected.data.stoppedBy,
     continuation: collected.data,
-    tool: 'issue_comments',
+    tool: 'issue_comment.list',
     args: [{ name: 'issue', value: parsed.data.issue }],
     cursorParam: 'startingAfter',
   })
@@ -967,7 +967,7 @@ export async function handleIssueBrief(
             totalCount: collectedComments.totalCount,
             stoppedBy: collectedComments.stoppedBy,
             continuation: collectedComments,
-            tool: 'issue_comments',
+            tool: 'issue_comment.list',
             args: [{ name: 'issue', value: issue.identifier }],
             cursorParam: 'startingAfter',
           }),
@@ -1361,7 +1361,7 @@ export async function handleIssueComments(
     totalCount: collected.data.totalCount,
     stoppedBy: collected.data.stoppedBy,
     continuation: collected.data,
-    tool: 'issue_comments',
+    tool: 'issue_comment.list',
     args: [
       { name: 'issue', value: parsed.data.issue },
       ...(parsed.data.order
@@ -1704,7 +1704,7 @@ export async function handleGoalGet(
     totalCount: members.data.totalCount,
     stoppedBy: members.data.stoppedBy,
     continuation: members.data,
-    tool: 'goal_get',
+    tool: 'goal.get',
     args: [{ name: 'goal', value: parsed.data.goal }],
     cursorParam: 'membersStartingAfter',
   })
@@ -3552,9 +3552,9 @@ export async function handleExecutionContext(
     ),
     reportingExpectations: {
       progress:
-        'Report progress with execution_report_submit against your own execution; keep the run and assigned issue updated through scoped worker tools only.',
+        'Report progress with the execution.report workflow against your own execution; keep the run and assigned issue updated through scoped worker tools only.',
       completion:
-        'Submit a final report, then mark your own execution completed with execution_update. Never complete the run or close the issue; the orchestrator reconciles shared state.',
+        'Submit a final report, then mark your own execution completed with projects_write resource execution action update. Never complete the run or close the issue; the orchestrator reconciles shared state.',
     },
   }
   const lines = [

@@ -20,7 +20,7 @@ Each rule has three top-level properties:
   - `reviewer`: `{ modelFamilies: string[], independent: true }`. Trailing `*` wildcards match model family prefixes (e.g. `claude-opus*`).
 - **`reason`**: required non-empty explanation (`1`–`500` characters) shown on refusals and written to policy decision events.
 
-### Example: MCP `development_policy_update`
+### Example: MCP `eight76 policy set`
 
 ```json
 {
@@ -88,7 +88,7 @@ REST endpoint: `PATCH /v1/organizations/:organizationId/delivery/projects/:proje
 
 Briefs carry an optional `dataLevel`: `public`, `internal`, `confidential`, or `restricted` (ordered lowest to highest sensitivity in `DATA_LEVELS`).
 
-- Pass `dataLevel` when creating or updating a Brief (`briefs_create`, `briefs_update`) or inline via `delegate`.
+- Pass `dataLevel` when creating or updating a Brief (`projects_write resource brief action create`, `projects_write resource brief action update`) or inline via `delegate.start`.
 - Once an Execution has started on a Brief, `dataLevel` becomes immutable alongside `scopePaths` and `bodyMarkdown`: attempting to change it returns `projects/brief-immutable`.
 
 ## 3. Set Account `trainsOnInputs` and `zeroRetention` flags
@@ -129,7 +129,7 @@ Key rules:
 
 ## 4. How rules are enforced in order
 
-1. **Delegation (`delegate`)**: if the caller names `target.model`, `checkDelegation` evaluates providers and harness against the Brief's `scopePaths`, `dataLevel`, Issue `labels`, and Issue `type`. A violation immediately fails with `projects/execution-policy-refused` (HTTP `403`) before creating a Brief, Execution, or runtime binding. If `target.model` is omitted, evaluation defers to machine preflight.
+1. **Delegation (`delegate.start`)**: if the caller names `target.model`, `checkDelegation` evaluates providers and harness against the Brief's `scopePaths`, `dataLevel`, Issue `labels`, and Issue `type`. A violation immediately fails with `projects/execution-policy-refused` (HTTP `403`) before creating a Brief, Execution, or runtime binding. If `target.model` is omitted, evaluation defers to machine preflight.
 2. **Machine preflight (`runPreflight`)**: before checking quotas (`runUsageStep`), the daemon runs workspace checks and then `runEligibilityStep`, calling `POST /v1/organizations/:organizationId/delivery/executions/:executionId/policy-eligibility` with all candidate launch profiles and their resolved `accountRef`s.
    - Disallowed candidates are dropped **before** usage/quota is consulted, so policy refusals never misreport quota errors.
    - If no candidate passes, or if the policy-eligibility call fails, the launch fails with `policy-refused` (`projects/execution-policy-refused`) and the Execution is marked `startup_failed`, naming the 1-based rule index, violation detail, and `reason`.
@@ -141,6 +141,6 @@ Key rules:
 ## 5. Auditing decisions and troubleshooting
 
 - **Fail-closed rule parsing**: if stored `executionRules` fail schema validation, all delegation, eligibility, and acceptance checks refuse until rewritten with valid rules.
-- **Audit trail**: checks with matching rules in `policy-eligibility` and `accept` emit `execution-policy.allowed` or `execution-policy.refused` delivery events on the Run/Execution (pre-Brief `delegate` emits `execution-policy.refused` on failure). Event `metadata` records `phase`, `candidate`, `matchedRules`, `violations`, `requiredReviewers`, `providers`, `harness`, and `treatment`.
+- **Audit trail**: checks with matching rules in `policy-eligibility` and `accept` emit `execution-policy.allowed` or `execution-policy.refused` delivery events on the Run/Execution (pre-Brief `delegate.start` emits `execution-policy.refused` on failure). Event `metadata` records `phase`, `candidate`, `matchedRules`, `violations`, `requiredReviewers`, `providers`, `harness`, and `treatment`.
 - **Violation codes (`EXECUTION_POLICY_REQUIREMENTS`)**: `provider-denied`, `provider-not-allowed`, `harness-family`, `training-on-inputs`, `training-unknown`, `zero-retention`, `zero-retention-unknown`.
 - **Unmanaged executions**: sessions started outside the daemon have no bound `accountRef`, so `dataTreatment` rules see both flags as `null` (unknown) and refuse.

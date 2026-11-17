@@ -16,6 +16,7 @@ export const FINGERPRINT_TYPES = [
   'error-annotation',
   'openapi-operation',
   'mcp-tool',
+  'mcp-operation',
   'sdk-signature',
   'cli-command',
   'config-schema',

@@ -190,7 +190,7 @@ export const githubUpdateInputSchema = z.strictObject({
     .string()
     .regex(/^[a-f0-9]{64}$/)
     .describe(
-      'Current remote body hash from github_issue_get; detects intervening changes.'
+      'Current remote body hash from projects_read resource github_issue; detects intervening changes.'
     ),
   overwriteRemoteChanges: z
     .boolean()

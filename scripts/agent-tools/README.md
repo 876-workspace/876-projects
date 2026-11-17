@@ -25,10 +25,9 @@ Both resolve the checkout from `PROJECTS_REPO_DIR`, defaulting to the checkout
 - Any other `eight76 …` execs `cli/dist/cli.js`. A missing build prints
   `eight76: no build at <entry>; run: pnpm --dir <repo> agent-tools:build` to
   stderr and exits 1.
-- `876-projects-mcp` exports `INIT_CWD` (default `$PWD`) and
-  `PROJECTS_MCP_PROFILE` (default `full`; Phase 07 of the agent-delegation plan
-  removes that default), then execs `mcp/dist/index.js`. A missing build prints
-  a one-line stderr error naming the build command and exits 1.
+- `876-projects-mcp` exports `INIT_CWD` (default `$PWD`), then execs
+  `mcp/dist/index.js`. A missing build prints a one-line stderr error naming
+  the build command and exits 1.
 
 ## Build
 

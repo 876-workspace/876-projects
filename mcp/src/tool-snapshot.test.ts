@@ -5,19 +5,24 @@ import { buildProjectsMcpServer } from './server.js'
 import { collectMcpToolSnapshot } from './tool-snapshot.js'
 
 describe('collectMcpToolSnapshot', () => {
-  it('maps registered tools to the registry snapshot', async () => {
+  it('maps the six gateway tools to the registry snapshot', async () => {
     vi.restoreAllMocks()
     const { client: operatorClient } = createClient()
     const server = buildProjectsMcpServer(config, operatorClient)
     const snapshot = await collectMcpToolSnapshot(server)
-    expect(snapshot.tools.length).toBeGreaterThan(100)
     const names = snapshot.tools.map((tool) => tool.name)
-    expect(names).toContain('docs_check')
-    expect(names).toContain('docs_write')
-    expect(new Set(names).size).toBe(names.length)
-    const docsContext = snapshot.tools.find(
-      (tool) => tool.name === 'docs_check'
+    expect(names.sort()).toEqual([
+      'projects_context',
+      'projects_describe',
+      'projects_read',
+      'projects_session',
+      'projects_workflow',
+      'projects_write',
+    ])
+    const workflow = snapshot.tools.find(
+      (tool) => tool.name === 'projects_workflow'
     )!
-    expect(docsContext.inputSchema).toMatchObject({ type: 'object' })
+    expect(workflow.inputSchema).toMatchObject({ type: 'object' })
+    expect(workflow.outputSchema).toBeNull()
   })
 })

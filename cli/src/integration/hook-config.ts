@@ -39,8 +39,8 @@ const NOTICES_ARG = {
 }
 
 const TODO_MATCHER_CLAUDE =
-  'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start'
-const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__session_start'
+  'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session'
+const TODO_MATCHER_CODEX = 'update_plan|mcp__.*876.*__projects_session'
 
 interface Spec {
   event: string
@@ -79,7 +79,7 @@ const MATCHERS: Partial<
   codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
   cursor: {
     postToolUse: [
-      { matcher: 'TodoWrite|MCP:.*session_start' },
+      { matcher: 'TodoWrite|MCP:.*projects_session' },
       { arg: NOTICES_ARG.postToolUse },
     ],
   },
@@ -300,7 +300,7 @@ export const Eight76 = async () => ({
   'tool.execute.after': async (input, output) => {
     const tool = input?.tool
     if (!tool || !input.sessionID) return
-    if (!/todowrite|session_start/.test(tool)) {
+    if (!/todowrite|projects_session/.test(tool)) {
       // Activity only: at most one event per session each 5s, and only the
       // file path or the command's first word leaves the plugin.
       const now = Date.now()

@@ -8,8 +8,8 @@
 {"type":"item.completed","item":{"id":"item_3","type":"command_execution","command":"x","aggregated_output":"x","exit_code":1,"status":"failed"}}
 {"type":"item.started","item":{"id":"item_4","type":"file_change","changes":[{"path":"/repo/cli/src/index.ts","kind":"update"},{"path":"/repo/cli/src/other.ts","kind":"add"}],"status":"in_progress"}}
 {"type":"item.completed","item":{"id":"item_4","type":"file_change","changes":[{"path":"/repo/cli/src/index.ts","kind":"update"},{"path":"/repo/cli/src/other.ts","kind":"add"}],"status":"completed"}}
-{"type":"item.started","item":{"id":"item_5","type":"mcp_tool_call","server":"876","tool":"issue_get","arguments":{"path":"/repo/package.json"},"status":"in_progress"}}
-{"type":"item.completed","item":{"id":"item_5","type":"mcp_tool_call","server":"876","tool":"issue_get","arguments":{"path":"/repo/package.json"},"result":{"content":[{"type":"text","text":"x"}]},"error":null,"status":"completed"}}
+{"type":"item.started","item":{"id":"item_5","type":"mcp_tool_call","server":"876","tool":"projects_read","arguments":{"resource":"issue","path":"/repo/package.json"},"status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item_5","type":"mcp_tool_call","server":"876","tool":"projects_read","arguments":{"resource":"issue","path":"/repo/package.json"},"result":{"content":[{"type":"text","text":"x"}]},"error":null,"status":"completed"}}
 {"type":"item.started","item":{"id":"item_6","type":"todo_list","items":[{"text":"x","completed":false},{"text":"x","completed":false}]}}
 {"type":"item.updated","item":{"id":"item_6","type":"todo_list","items":[{"text":"x","completed":true},{"text":"x","completed":false}]}}
 {"type":"item.completed","item":{"id":"item_6","type":"todo_list","items":[{"text":"x","completed":true},{"text":"x","completed":true}]}}

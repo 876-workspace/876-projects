@@ -17,7 +17,7 @@ export function registerReconciliationCandidateTools(
   config: Config
 ) {
   server.registerTool(
-    'development_reconciliation_candidates',
+    'development_reconciliation_candidate.list',
     {
       description:
         'Bounded metadata-only related run candidates. Read-only: suggested actions never complete or reset work from silence. Specify a known Issue or Goal; no project-wide scans.',
@@ -35,9 +35,7 @@ export function registerReconciliationCandidateTools(
           goal: z
             .string()
             .optional()
-            .describe(
-              'Known related Goal ID; required when Issue is absent.'
-            ),
+            .describe('Known related Goal ID; required when Issue is absent.'),
           limit: z
             .number()
             .int()
@@ -64,9 +62,7 @@ export function registerReconciliationCandidateTools(
                 status: z.string(),
               })
               .nullable(),
-            goal: z
-              .object({ id: z.string(), name: z.string() })
-              .nullable(),
+            goal: z.object({ id: z.string(), name: z.string() }).nullable(),
             matchingEvidence: z.array(
               z.object({ kind: z.string(), value: z.string() })
             ),
@@ -123,8 +119,15 @@ export function registerReconciliationCandidateTools(
             ? { id: issue.goal?.id, name: issue.goal!.name }
             : null,
           matchingEvidence: [
-            ...(run?.workingBranch ? [{ kind: 'branch', value: run.workingBranch }] : []),
-            ...links.data.data.filter(link => ['pull-request', 'commit', 'branch'].includes(link.kind)).slice(0, 10).map(link => ({ kind: link.kind, value: link.url })),
+            ...(run?.workingBranch
+              ? [{ kind: 'branch', value: run.workingBranch }]
+              : []),
+            ...links.data.data
+              .filter((link) =>
+                ['pull-request', 'commit', 'branch'].includes(link.kind)
+              )
+              .slice(0, 10)
+              .map((link) => ({ kind: link.kind, value: link.url })),
           ],
           suggestedAction: 'inspect' as const,
         })

@@ -336,7 +336,7 @@ export function buildFleetAccounts(params: {
   })
 }
 
-/** Builds account-grouped quota limit summaries for usage_summary. */
+/** Builds account-grouped quota limit summaries for eight76 usage. */
 export function buildUsageAccountLimits(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]

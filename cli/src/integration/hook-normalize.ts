@@ -52,6 +52,7 @@ export type HookEvent =
       kind: 'notices'
       nativeId: string
       toolName: string
+      toolInput?: unknown
       agentId?: string
     }
   | {
@@ -199,6 +200,7 @@ export function normalizeHookPayload(
             kind: 'notices',
             nativeId,
             toolName,
+            toolInput: p.tool_input ?? p.toolInput ?? p.args,
             agentId: str(p.agent_id) ?? str(p.agentId),
           }
         : { kind: 'ignore' }
@@ -426,14 +428,30 @@ export function applyTaskTool(
   return null
 }
 
-/** True when the tool is the 876 `session_start` MCP tool. */
-export function isSessionStartTool(toolName: string): boolean {
-  return /(^|__|\.|:|-|_)session_start$/.test(toolName) && /876/.test(toolName)
+/** True when the tool name is `base` on the 876 MCP server. */
+function isProjectsTool(toolName: string, base: string): boolean {
+  return (
+    new RegExp(`(^|__|\\.|:|-|_)${base}$`).test(toolName) && /876/.test(toolName)
+  )
 }
 
-/** True when the tool is the 876 `delegate` MCP tool. */
-export function isDelegateTool(toolName: string): boolean {
-  return /(^|__|\.|:|-|_)delegate$/.test(toolName) && /876/.test(toolName)
+/** True when the call is the 876 `projects_session` tool with `action: "start"`. */
+export function isSessionStartTool(
+  toolName: string,
+  toolInput?: unknown
+): boolean {
+  return (
+    isProjectsTool(toolName, 'projects_session') &&
+    rec(toolInput).action === 'start'
+  )
+}
+
+/** True when the call is the 876 `projects_workflow` tool running `delegate.start`. */
+export function isDelegateTool(toolName: string, toolInput?: unknown): boolean {
+  return (
+    isProjectsTool(toolName, 'projects_workflow') &&
+    rec(toolInput).name === 'delegate.start'
+  )
 }
 
 /** Find a structured `sessionId` in an MCP tool response of any common shape. */
