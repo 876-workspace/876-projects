@@ -61,6 +61,8 @@ export const harnessLaunchProfileSchema = z.strictObject({
       entry: z.enum(['stdio', 'opencode']),
       rootDefaults: z.record(z.string(), z.unknown()).optional(),
       forbiddenKeys: z.array(z.string()).optional(),
+      /** Server name when the harness rejects the default `876-projects` (Grok rejects names that start with a digit). */
+      serverName: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).optional(),
     })
     .nullable(),
   hooks: z
