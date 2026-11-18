@@ -174,9 +174,18 @@ function mcpKey(id: SetupHarnessId): string {
   return mcp.key
 }
 
-function tomlBlock(launch: McpLaunch): string {
+function serverName(id: SetupHarnessId): string {
+  return setupProfile(id).mcp?.serverName ?? MCP_SERVER_NAME
+}
+
+function tomlEntryPattern(id: SetupHarnessId): RegExp {
+  const name = serverName(id).replace(/[-]/g, '\\-')
+  return new RegExp(`^\\s*\\[mcp_servers\\.(?:"${name}"|${name})\\]`, 'm')
+}
+
+function tomlBlock(id: SetupHarnessId, launch: McpLaunch): string {
   const q = (s: string) => JSON.stringify(s)
-  return `${TOML_START}\n[mcp_servers.${q(MCP_SERVER_NAME)}]\ncommand = ${q(launch.command)}\nargs = [${launch.args.map(q).join(', ')}]\n${TOML_END}\n`
+  return `${TOML_START}\n[mcp_servers.${q(serverName(id))}]\ncommand = ${q(launch.command)}\nargs = [${launch.args.map(q).join(', ')}]\n${TOML_END}\n`
 }
 
 export function applyMcpEntry(
@@ -186,10 +195,10 @@ export function applyMcpEntry(
 ): string {
   if (setupProfile(id).mcp?.format === 'toml') {
     const text = before ?? ''
-    const block = tomlBlock(launch)
+    const block = tomlBlock(id, launch)
     const managed = new RegExp(`${TOML_START}[\\s\\S]*?${TOML_END}\\n?`)
     if (managed.test(text)) return text.replace(managed, block)
-    if (/^\s*\[mcp_servers\.(?:"876-projects"|876-projects)\]/m.test(text))
+    if (tomlEntryPattern(id).test(text))
       return text // hand-written entry: leave it alone
     return `${text}${text && !text.endsWith('\n') ? '\n' : ''}${text ? '\n' : ''}${block}`
   }
@@ -200,7 +209,7 @@ export function applyMcpEntry(
     throw new Error(`${id}: incompatible legacy MCP key; migrate before setup`)
   for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
     if (!(key in parsed)) text = setJson(text, [key], value)
-  return setJson(text, [mcpKey(id), MCP_SERVER_NAME], mcpEntryFor(id, launch))
+  return setJson(text, [mcpKey(id), serverName(id)], mcpEntryFor(id, launch))
 }
 
 /** Why a present entry cannot launch from any directory, else `null`. */
@@ -214,7 +223,7 @@ export function mcpEntryProblem(
     const parsed = (
       setupProfile(id).mcp?.format === 'toml' ? parseToml(text) : parse(text)
     ) as Record<string, Record<string, unknown> | undefined> | undefined
-    entry = parsed?.[mcpKey(id)]?.[MCP_SERVER_NAME]
+    entry = parsed?.[mcpKey(id)]?.[serverName(id)]
   } catch {
     return null
   }
@@ -226,10 +235,10 @@ export function mcpEntryProblem(
 export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
   if (text === null) return false
   if (setupProfile(id).mcp?.format === 'toml')
-    return /^\s*\[mcp_servers\.(?:"876-projects"|876-projects)\]/m.test(text)
+    return tomlEntryPattern(id).test(text)
   const parsed = parse(text) as
     Record<string, Record<string, unknown>> | undefined
-  return parsed?.[mcpKey(id)]?.[MCP_SERVER_NAME] !== undefined
+  return parsed?.[mcpKey(id)]?.[serverName(id)] !== undefined
 }
 
 export function applyHooks(
