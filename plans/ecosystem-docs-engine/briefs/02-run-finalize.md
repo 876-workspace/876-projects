@@ -27,3 +27,6 @@ Role: implementer. Model: Claude Sonnet (full implementation Brief). Owns: `cli/
 
 ## Report
 Files changed, the migration file name, each check as observed. Do not commit.
+
+## Continuation (2026-11-18 18:02)
+The first attempt (agy4 Sonnet, weekly quota exhausted mid-run) left uncommitted edits: `apps/api/prisma/schema/delivery.prisma`, `apps/api/prisma/migrations/20261118180000_run_cleanup_receipt/`, `apps/api/src/http/errors.ts`, `apps/api/src/modules/delivery/delivery.plan-import.ts`, `apps/api/src/modules/delivery/delivery.repository.ts`. Review them, keep what is right, finish every step. Do not touch `cli/src/integration/setup.ts`, `sdk/src/ai-catalog/**`, `mcp/src/delegate-tools.ts` (orchestrator edits) or the Owns files of Brief ede-01r-876-repairs (another worker is in them).
