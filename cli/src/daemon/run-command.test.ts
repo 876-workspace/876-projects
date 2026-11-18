@@ -57,7 +57,9 @@ function setup(
       error: null,
     }
   )
-  const runtimeUpdate = vi.fn().mockResolvedValue({ data: { updated: true }, error: null })
+  const runtimeUpdate = vi
+    .fn()
+    .mockResolvedValue({ data: { updated: true }, error: null })
   const briefRetrieve = vi.fn().mockResolvedValue({
     data: options.brief ?? null,
     error: null,
@@ -164,7 +166,9 @@ describe('parseRunArgs', () => {
   })
 
   it('takes --attach without requiring a prompt or brief, and keeps post--- flags in prompt', () => {
-    expect(parseRunArgs(['--attach', 'claude2', '--name', 'pair'], cwd)).toEqual({
+    expect(
+      parseRunArgs(['--attach', 'claude2', '--name', 'pair'], cwd)
+    ).toEqual({
       profile: 'claude2',
       name: 'pair',
       cwd: '/work',
@@ -173,10 +177,7 @@ describe('parseRunArgs', () => {
       prompt: '',
     })
     expect(
-      parseRunArgs(
-        ['claude2', '--name', 'p3', '--', '--attach', '--json'],
-        cwd
-      )
+      parseRunArgs(['claude2', '--name', 'p3', '--', '--attach', '--json'], cwd)
     ).toMatchObject({
       attach: false,
       json: false,
@@ -249,11 +250,15 @@ describe('commandRun', () => {
       task: 'Do it',
       target: { profile: 'claude2' },
     })
-    expect(call).toHaveBeenCalledWith('delegation.start', {
-      executionId: 'exe_child',
-      cwd: '/work',
-      reportPath: 'r.md',
-    })
+    expect(call).toHaveBeenCalledWith(
+      'delegation.start',
+      {
+        executionId: 'exe_child',
+        cwd: '/work',
+        reportPath: 'r.md',
+      },
+      120_000
+    )
     expect(lines).toEqual([
       'p3: started as exe_child on profile claude2. You will get a notice when it ends and when its report is ready.',
       'tap: stream',
@@ -330,6 +335,46 @@ describe('commandRun', () => {
     expect(lines[0]).toMatch(/No calling execution found/)
   })
 
+  it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID when no --parent flag is given', async () => {
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'exe_fallback')
+    vi.stubEnv('PROJECTS_PARENT_EXECUTION_ID', 'exe_parent_env')
+    try {
+      const lines: string[] = []
+      const create = vi.fn().mockResolvedValue({
+        data: { executionId: 'exe_child', runId: 'run_1' },
+        error: null,
+      })
+      const call = vi.fn().mockResolvedValue({
+        ok: true,
+        executionId: 'exe_child',
+        profile: 'claude2',
+        state: 'running',
+        warnings: [],
+      })
+      const code = await commandRun(
+        env,
+        { log: (line) => lines.push(line) },
+        ['claude2', '--name', 'p3', '--', 'Do it'],
+        {
+          cwd,
+          profiles: DEFAULT_PROFILES,
+          api: {
+            organizationId: 'org_1',
+            projects: { delivery: { delegations: { create } } },
+          } as unknown as DelegationApi,
+          client: async () => ({ call }),
+        }
+      )
+      expect(code).toBe(0)
+      expect(create).toHaveBeenCalledWith(
+        'org_1',
+        expect.objectContaining({ parentExecutionId: 'exe_parent_env' })
+      )
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('reports a failed Execution create', async () => {
     const { run, call, lines } = setup({
       created: { data: null, error: { message: 'Brief not found' } },
@@ -351,7 +396,14 @@ describe('commandRun --attach', () => {
   it('launches interactive claude inside a named tmux session, records binding and watch, and prints tap: transcript', async () => {
     const { run, create, runtimeUpdate, call, tmuxCalls, lines } = setup()
     expect(
-      await run('--attach', 'claude2', '--name', 'pair-claude', '--', 'investigate bug')
+      await run(
+        '--attach',
+        'claude2',
+        '--name',
+        'pair-claude',
+        '--',
+        'investigate bug'
+      )
     ).toBe(0)
 
     expect(create).toHaveBeenCalledWith('org_1', {
@@ -372,7 +424,13 @@ describe('commandRun --attach', () => {
       '11111111-1111-4111-8111-111111111111',
       'investigate bug',
     ])
-    for (const forbidden of ['-p', '--output-format', 'stream-json', '--verbose', '--json']) {
+    for (const forbidden of [
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--json',
+    ]) {
       expect(tmux.command).not.toContain(forbidden)
     }
     expect(tmux.setEnv).toMatchObject({
@@ -433,7 +491,9 @@ describe('commandRun --attach', () => {
     expect(tmux.command).toContain('model_reasoning_effort="high"')
     expect(tmux.command).not.toContain('exec')
     expect(tmux.command).not.toContain('--json')
-    expect(tmux.command.some((arg) => arg.includes('PROJECTS_DELEGATION_TOKEN'))).toBe(true)
+    expect(
+      tmux.command.some((arg) => arg.includes('PROJECTS_DELEGATION_TOKEN'))
+    ).toBe(true)
     expect(call).toHaveBeenCalledWith('watch.register', {
       pid: 4321,
       startTime: '987654',
@@ -448,7 +508,14 @@ describe('commandRun --attach', () => {
   it('prints tap: process for attached harnesses without a transcript tailer', async () => {
     const oc = setup()
     expect(
-      await oc.run('--attach', 'opencode1', '--name', 'pair-oc', '--', 'check tests')
+      await oc.run(
+        '--attach',
+        'opencode1',
+        '--name',
+        'pair-oc',
+        '--',
+        'check tests'
+      )
     ).toBe(0)
     expect(oc.tmuxCalls[0]!.command).toEqual([
       'opencode',
@@ -497,7 +564,16 @@ describe('commandRun --attach', () => {
       },
     })
     expect(
-      await run('--attach', 'claude2', '--name', 'pair-brief', '--brief', 'brf_1', '--report', 'rep.md')
+      await run(
+        '--attach',
+        'claude2',
+        '--name',
+        'pair-brief',
+        '--brief',
+        'brf_1',
+        '--report',
+        'rep.md'
+      )
     ).toBe(0)
     const tmux = tmuxCalls[0]!
     expect(tmux.setEnv.PROJECTS_BRIEF_ID).toBe('brf_1')
@@ -570,7 +646,8 @@ describe('commandRun --attach', () => {
       status: 'failed',
       runtimeStatus: 'startup_failed',
       endReason: 'crashed',
-      endDetail: 'Attached process 4321 for pair-gone exited before registration.',
+      endDetail:
+        'Attached process 4321 for pair-gone exited before registration.',
     })
     expect(lines).toEqual([
       'Attached process 4321 for pair-gone exited before registration.',
@@ -591,8 +668,7 @@ describe('commandRun --attach', () => {
       status: 'failed',
       runtimeStatus: 'startup_failed',
       endReason: 'crashed',
-      endDetail:
-        'Could not register pair-reg with local daemon: socket closed',
+      endDetail: 'Could not register pair-reg with local daemon: socket closed',
     })
     expect(lines).toEqual([
       'Could not register pair-reg with local daemon: socket closed',
@@ -607,7 +683,14 @@ describe('interactive command and tmux arg builders', () => {
         harness: 'claude',
         model: 'opus',
         access: 'trusted',
-        extraArgs: ['-p', '--output-format', 'stream-json', '--verbose', '--add-dir', '/extra'],
+        extraArgs: [
+          '-p',
+          '--output-format',
+          'stream-json',
+          '--verbose',
+          '--add-dir',
+          '/extra',
+        ],
         prompt: 'hello',
       })
     ).toEqual([

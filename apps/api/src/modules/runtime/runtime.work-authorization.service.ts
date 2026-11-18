@@ -21,7 +21,7 @@ import {
   claimBindingForExecution,
 } from './runtime.binding.service.js'
 import { nativeHarnessKey } from './runtime.identity.js'
-import type { ServiceResult } from '../../http/result.js'
+import { withErrorField, type ServiceResult } from '../../http/result.js'
 
 type AuthorizedWork = { sessionId: string; issueId: string; activity: string }
 
@@ -37,22 +37,50 @@ export async function authorizeTelemetryWork(
   let bindExecutionSession = false
   if (input.executionId) {
     const execution = await retrieveExecution(organizationId, input.executionId)
-    if (execution.error) return { data: null, error: execution.error }
+    if (execution.error)
+      return {
+        data: null,
+        error: withErrorField(
+          execution.error,
+          'executionId',
+          `executionId "${input.executionId}" was not found.`
+        ),
+      }
     if (!['queued', 'running'].includes(execution.data.status))
       return {
         data: null,
-        error: getError('projects/authorization-context-unavailable'),
+        error: getError('projects/authorization-context-unavailable', {
+          param: 'executionId',
+          message: `executionId "${input.executionId}" has status "${execution.data.status}"; only queued or running executions can register an observer.`,
+          description: `Execution ${input.executionId} is in status ${execution.data.status}.`,
+        }),
       }
     if (execution.data.parentExecutionId) {
       const parent = await retrieveExecution(
         organizationId,
         execution.data.parentExecutionId
       )
-      if (parent.error) return { data: null, error: parent.error }
+      if (parent.error)
+        return {
+          data: null,
+          error: withErrorField(
+            parent.error,
+            'executionId',
+            `Parent execution "${execution.data.parentExecutionId}" for executionId "${input.executionId}" was not found.`
+          ),
+        }
       parentSessionId = parent.data.harnessSessionId
     }
     const run = await retrieveRun(organizationId, execution.data.runId)
-    if (run.error) return { data: null, error: run.error }
+    if (run.error)
+      return {
+        data: null,
+        error: withErrorField(
+          run.error,
+          'executionId',
+          `Run "${execution.data.runId}" for executionId "${input.executionId}" was not found.`
+        ),
+      }
     issueId = run.data.issueId
     sessionId = execution.data.harnessSessionId ?? sessionId
     if (!sessionId) {
@@ -62,35 +90,106 @@ export async function authorizeTelemetryWork(
         harnessKey: input.harnessKey,
         sourceRef: `runtime:${input.harnessKey}:${input.externalSessionId}`,
       })
-      if (session.error) return { data: null, error: session.error }
+      if (session.error)
+        return {
+          data: null,
+          error: withErrorField(
+            session.error,
+            session.error.code === 'projects/project-not-found'
+              ? input.executionId
+                ? 'executionId'
+                : 'projectId'
+              : 'externalSessionId'
+          ),
+        }
       sessionId = session.data.session.id
       bindExecutionSession = true
     }
   }
-  if (!sessionId || !issueId)
+  if (!sessionId)
     return {
       data: null,
-      error: getError('projects/authorization-context-unavailable'),
+      error: getError('projects/authorization-context-unavailable', {
+        param: 'harnessSessionId',
+        message:
+          'harnessSessionId is required when registering an observer without executionId.',
+        description:
+          'harnessSessionId is missing and could not be resolved from executionId.',
+      }),
     }
+  if (!issueId)
+    return {
+      data: null,
+      error: getError('projects/authorization-context-unavailable', {
+        param: 'issueId',
+        message:
+          'issueId is required when registering an observer without executionId.',
+        description:
+          'issueId is missing and could not be resolved from executionId.',
+      }),
+    }
+  const sessionParam =
+    input.executionId && !input.harnessSessionId
+      ? 'executionId'
+      : 'harnessSessionId'
   const session = await retrieveSession(organizationId, sessionId)
-  if (session.error) return { data: null, error: session.error }
+  if (session.error)
+    return {
+      data: null,
+      error: withErrorField(
+        session.error,
+        sessionParam,
+        `Harness session "${sessionId}" referenced by ${sessionParam} was not found.`
+      ),
+    }
+  if (session.data.status !== 'active')
+    return {
+      data: null,
+      error: getError('projects/authorization-context-unavailable', {
+        param: sessionParam,
+        message: `${sessionParam} references inactive harness session "${sessionId}" (status: ${session.data.status}).`,
+        description: `Harness session ${sessionId} is ${session.data.status}.`,
+      }),
+    }
+  if (session.data.externalSessionId !== input.externalSessionId)
+    return {
+      data: null,
+      error: getError('projects/authorization-context-unavailable', {
+        param: 'externalSessionId',
+        message: `externalSessionId "${input.externalSessionId}" does not match harness session "${sessionId}".`,
+        description: `Expected externalSessionId ${session.data.externalSessionId ?? 'unset'}.`,
+      }),
+    }
+  if (input.projectId != null && session.data.projectId !== input.projectId)
+    return {
+      data: null,
+      error: getError('projects/authorization-context-unavailable', {
+        param: 'projectId',
+        message: `projectId "${input.projectId}" does not match harness session "${sessionId}".`,
+        description: `Expected projectId ${session.data.projectId ?? 'unset'}.`,
+      }),
+    }
   if (
-    session.data.status !== 'active' ||
-    session.data.externalSessionId !== input.externalSessionId ||
-    (input.projectId != null && session.data.projectId !== input.projectId) ||
     !session.data.harnessKey ||
-    nativeHarnessKey(session.data.harnessKey) !== input.harnessKey
+    nativeHarnessKey(session.data.harnessKey) !==
+      nativeHarnessKey(input.harnessKey)
   )
     return {
       data: null,
-      error: getError('projects/authorization-context-unavailable'),
+      error: getError('projects/authorization-context-unavailable', {
+        param: 'harnessKey',
+        message: `harnessKey "${input.harnessKey}" does not match harness session "${sessionId}".`,
+        description: `Expected harnessKey ${session.data.harnessKey ? nativeHarnessKey(session.data.harnessKey) : 'unset'}.`,
+      }),
     }
+  const authParam = input.executionId ? 'executionId' : 'issueId'
   let authorization = await currentAuthorization(
     organizationId,
     sessionId,
     issueId
   )
-  if (authorization.error) return { data: null, error: authorization.error }
+  if (authorization.error)
+    return { data: null, error: withErrorField(authorization.error, authParam) }
   if (
     authorization.data.events.length === 0 &&
     parentSessionId &&
@@ -101,7 +200,8 @@ export async function authorizeTelemetryWork(
       parentSessionId,
       issueId
     )
-    if (parent.error) return { data: null, error: parent.error }
+    if (parent.error)
+      return { data: null, error: withErrorField(parent.error, 'executionId') }
     const evidence = parent.data.events.at(-1)
     if (evidence) {
       authorization = await recordAuthorization(organizationId, sessionId, {
@@ -116,19 +216,44 @@ export async function authorizeTelemetryWork(
         prohibitions: parent.data.permission.prohibitions,
         evidenceQuote: evidence.evidenceQuote,
       })
-      if (authorization.error) return { data: null, error: authorization.error }
+      if (authorization.error)
+        return {
+          data: null,
+          error: withErrorField(authorization.error, 'executionId'),
+        }
     }
   }
   const eligibility = checkWorkAuthorizationEligibility(
     authorization.data.permission
   )
-  if (!eligibility.eligible || (eligibility.requiresRun && !input.executionId))
-    return { data: null, error: getError('projects/authorization-denied') }
+  if (!eligibility.eligible)
+    return {
+      data: null,
+      error: getError('projects/authorization-denied', {
+        param: authParam,
+        message: `Current session permission for ${authParam} "${input.executionId ?? issueId}" does not authorize this work mutation.`,
+        description: `Session ${sessionId} has no eligible work authorization for ${authParam}.`,
+      }),
+    }
+  if (eligibility.requiresRun && !input.executionId)
+    return {
+      data: null,
+      error: getError('projects/authorization-denied', {
+        param: 'executionId',
+        message:
+          'executionId is required because current session permission requires an active Run.',
+        description: 'Authorized work requires an executionId.',
+      }),
+    }
   if (bindExecutionSession && input.executionId) {
     const updated = await updateExecution(organizationId, input.executionId, {
       harnessSessionId: sessionId,
     })
-    if (updated.error) return { data: null, error: updated.error }
+    if (updated.error)
+      return {
+        data: null,
+        error: withErrorField(updated.error, 'executionId'),
+      }
   }
   const activity = isActionAuthorized(authorization.data.permission, 'review')
     ? 'Reviewing'
@@ -171,7 +296,12 @@ export async function bindAdmittedObserver(
         input.projectId ?? null,
         input.externalSessionId
       )
-  if (!binding) return getError('projects/runtime-binding-invalid')
+  if (!binding)
+    return getError('projects/runtime-binding-invalid', {
+      param: 'externalSessionId',
+      message: `externalSessionId "${input.externalSessionId}" could not resolve a live runtime session binding.`,
+      description: 'No live runtime observer binding could be resolved.',
+    })
   if (input.executionId) {
     const claim = await claimBindingForExecution(
       organizationId,
@@ -196,4 +326,9 @@ export async function bindAdmittedObserver(
     admission.activity
   )
   return recorded.error
+    ? withErrorField(
+        recorded.error,
+        input.executionId ? 'executionId' : 'harnessSessionId'
+      )
+    : null
 }

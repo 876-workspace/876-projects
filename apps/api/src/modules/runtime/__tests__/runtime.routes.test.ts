@@ -374,4 +374,70 @@ describe('runtime routes', () => {
     )
     expect(response.body.data.revoked).toBe(true)
   })
+
+  it('names failing field on every 4xx from observer registration and OTLP ingest', async () => {
+    const missingSession = await request(app())
+      .post('/v1/organizations/org_1/runtime/observers')
+      .send({ harnessKey: 'codex' })
+    expect(missingSession.status).toBe(400)
+    expect(missingSession.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'externalSessionId',
+    })
+    expect(missingSession.body.error.message).toContain('externalSessionId')
+    expect(missingSession.body.error.message).not.toBe(
+      'The request could not be processed.'
+    )
+
+    const blankHarness = await request(app())
+      .post('/v1/organizations/org_1/runtime/observers')
+      .send({ externalSessionId: 'native_1', harnessKey: '   ' })
+    expect(blankHarness.status).toBe(400)
+    expect(blankHarness.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'harnessKey',
+    })
+    expect(blankHarness.body.error.message).toContain('harnessKey')
+
+    const unknownField = await request(app())
+      .post('/v1/organizations/org_1/runtime/observers')
+      .send({
+        externalSessionId: 'native_1',
+        harnessKey: 'codex',
+        organizationId: 'org_forged',
+      })
+    expect(unknownField.status).toBe(400)
+    expect(unknownField.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'organizationId',
+    })
+
+    mocks.registerObserver.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/runtime-observer-conflict',
+        message: 'harnessKey "codex-cli" conflicts with existing observer.',
+        description: 'harnessKey mismatch.',
+        param: 'harnessKey',
+        httpStatus: 409,
+      },
+    })
+    const conflict = await request(app())
+      .post('/v1/organizations/org_1/runtime/observers')
+      .send({ externalSessionId: 'native_1', harnessKey: 'codex-cli' })
+    expect(conflict.status).toBe(409)
+    expect(conflict.body.error).toMatchObject({
+      code: 'projects/runtime-observer-conflict',
+      param: 'harnessKey',
+      message: 'harnessKey "codex-cli" conflicts with existing observer.',
+    })
+
+    const badOtlpType = await request(app())
+      .post('/v1/organizations/org_1/runtime/otlp')
+      .set('Authorization', 'Bearer pjrt_x')
+      .set('content-type', 'text/plain')
+      .send('nope')
+    expect(badOtlpType.status).toBe(415)
+    expect(badOtlpType.body.error.param).toBe('content-type')
+  })
 })

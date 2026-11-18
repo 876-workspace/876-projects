@@ -162,4 +162,87 @@ describe('projects_session', () => {
     expect(body(viaGateway)).toBe(textOf(direct))
     expect(viaGateway.structuredContent).toEqual(direct.structuredContent)
   })
+
+  it('passes tasks with workerExecutionIds cleanly through session.update and surfaces API 4xx param and description errors', async () => {
+    const g = await gateway()
+    setCurrentSession('ses_1')
+    const update = vi.spyOn(g.operator.agentSessions, 'update')
+    update.mockResolvedValueOnce({
+      data: sessionData,
+      error: null,
+    } as never)
+
+    const tasks = [
+      {
+        title: 'Assign workers',
+        status: 'in_progress' as const,
+        workerExecutionIds: ['agex_1', 'agex_2'],
+      },
+      {
+        title: 'Clear workers',
+        status: 'pending' as const,
+        workerExecutionIds: [],
+      },
+    ]
+    const okResult = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks,
+      },
+    })
+    expect(okResult.isError).not.toBe(true)
+    expect(update).toHaveBeenCalledWith(
+      g.config.organizationId,
+      'ses_1',
+      expect.objectContaining({ tasks })
+    )
+
+    update.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'validation/invalid-arguments',
+        message:
+          'Invalid tasks: workerExecutionIds must reference child executions',
+        param: 'tasks.0.workerExecutionIds',
+        description: 'Unknown worker execution agex_missing.',
+        details: {
+          issues: [
+            {
+              path: 'tasks.0.workerExecutionIds',
+              message: 'Unknown worker execution agex_missing.',
+            },
+          ],
+        },
+      },
+    } as never)
+    const errResult = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        tasks: [
+          {
+            title: 'Assign workers',
+            status: 'in_progress',
+            workerExecutionIds: ['agex_missing'],
+          },
+        ],
+      },
+    })
+    expect(errResult.isError).toBe(true)
+    expect(textOf(errResult)).toContain(
+      'Invalid tasks: workerExecutionIds must reference child executions'
+    )
+    expect(textOf(errResult)).toContain('Field: tasks.0.workerExecutionIds')
+    expect(textOf(errResult)).toContain(
+      'Unknown worker execution agex_missing.'
+    )
+    expect(errResult.structuredContent).toMatchObject({
+      error: {
+        code: 'validation/invalid-arguments',
+        param: 'tasks.0.workerExecutionIds',
+        description: 'Unknown worker execution agex_missing.',
+      },
+    })
+  })
 })

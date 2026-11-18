@@ -8,6 +8,7 @@ import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
   PREFLIGHT_ERROR_CODES,
+  resolveHarnessModelAlias,
   resolveHarnessModels,
   runPreflight,
   runWorkspaceInstall,
@@ -141,9 +142,12 @@ describe('runPreflight', () => {
       usage: {
         candidates: [{ name: 'agy', profile }],
         deps: {
-          host, now, suspendedRoutes,
+          host,
+          now,
+          suspendedRoutes,
           ledger: new UsageLedger({ homeDir: tempDir }),
-          run: vi.fn(), budget: new ProbeBudget(join(tempDir, 'budget.json')),
+          run: vi.fn(),
+          budget: new ProbeBudget(join(tempDir, 'budget.json')),
           lock: localProbeLock(tempDir),
         },
       },
@@ -315,6 +319,70 @@ describe('runPreflight', () => {
     })
     expect(result.ok).toBe(true)
     expect(result.code).toBeUndefined()
+  })
+
+  it.each(['sonnet', 'opus', 'haiku', 'fable'])(
+    'accepts documented Claude model alias "%s" against the catalog without custom listModels',
+    async (alias) => {
+      const result = await runPreflight({
+        profile: { harness: 'claude', model: alias },
+        cwd: tempDir,
+        env: host,
+        probes: {
+          probeVersion: async () => '1.2.3',
+          probeMcp: async () => null,
+        },
+      })
+      expect(result.ok).toBe(true)
+    }
+  )
+
+  it('resolves Claude family aliases against custom model lists and still rejects missing models', async () => {
+    expect(
+      resolveHarnessModelAlias('claude', 'sonnet', [
+        'claude-3-7-sonnet',
+        'claude-3-5-haiku',
+      ])
+    ).toBe('claude-3-7-sonnet')
+    const okResult = await runPreflight({
+      profile: { harness: 'claude', model: 'sonnet' },
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.2.3',
+        listModels: async () => ['claude-3-7-sonnet', 'claude-3-5-haiku'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(okResult.ok).toBe(true)
+
+    const badResult = await runPreflight({
+      profile: { harness: 'claude', model: 'opus' },
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.2.3',
+        listModels: async () => ['claude-3-7-sonnet', 'claude-3-5-haiku'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(badResult.ok).toBe(false)
+    expect(badResult.code).toBe('invalid-model')
+  })
+
+  it('merges catalog models with cached model lists so new catalog models are not hidden by a stale cache', async () => {
+    const cacheDir = join(tempDir, '.876', 'cache')
+    await mkdir(cacheDir, { recursive: true })
+    await writeFile(
+      join(cacheDir, 'models-claude-default.json'),
+      JSON.stringify({
+        cachedAt: Date.now(),
+        models: ['claude-sonnet-5-5', 'claude-opus-5-5'],
+      })
+    )
+    const models = await resolveHarnessModels('claude', undefined, host)
+    expect(models).toContain('claude-haiku-5-5')
+    expect(models).toContain('claude-fable-5-1')
   })
 
   describe('runWorkspaceInstall', () => {

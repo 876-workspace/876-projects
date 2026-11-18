@@ -15,7 +15,8 @@ const apiMock = vi.hoisted(() => ({
   resolveDelegationApi: vi.fn(),
 }))
 
-vi.mock('@876/projects/agent-daemon', () => ({
+vi.mock('@876/projects/agent-daemon', async (orig) => ({
+  ...(await orig<typeof import('@876/projects/agent-daemon')>()),
   createDaemonClient: daemonMock.createDaemonClient,
   daemonPaths: daemonMock.daemonPaths,
   ensureDaemon: daemonMock.ensureDaemon,
@@ -26,11 +27,14 @@ vi.mock('./delegations.js', async (orig) => ({
   resolveDelegationApi: apiMock.resolveDelegationApi,
 }))
 
-function collector(): CliOutput & { lines: string[] } {
+function collector(): CliOutput & { lines: string[]; errors: string[] } {
   const lines: string[] = []
+  const errors: string[] = []
   return {
     lines,
+    errors,
     log: (message: string) => lines.push(message),
+    error: (message: string) => errors.push(message),
   }
 }
 
@@ -89,15 +93,16 @@ describe('eight76 delegate CLI', () => {
 
   afterEach(async () => {
     delete process.env.PROJECTS_EXECUTION_ID
+    delete process.env.PROJECTS_PARENT_EXECUTION_ID
     await rm(tempHome, { recursive: true, force: true })
   })
 
-  it('prints usage and returns 2 when neither task nor brief is passed', async () => {
+  it('prints usage including --parent and returns 2 when neither task nor brief is passed', async () => {
     const out = collector()
     const code = await runCli(['delegate'], env, out)
     expect(code).toBe(2)
     expect(out.lines.join('\n')).toContain(
-      'Usage: eight76 delegate --task <text>|--brief <id>'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>]'
     )
   })
 
@@ -165,7 +170,74 @@ describe('eight76 delegate CLI', () => {
       'delegation.start',
       expect.objectContaining({
         executionId: 'agex_child_cli',
+      }),
+      expect.any(Number)
+    )
+  })
+
+  it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID and honors --parent first', async () => {
+    const mockSuccess = () => {
+      fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+        data: {
+          taskId: 'agex_child_p',
+          executionId: 'agex_child_p',
+          briefId: 'brief_p',
+          runId: 'run_cli',
+          status: 'queued',
+          workState: 'none',
+          hasPendingQuestion: false,
+        },
+        error: null,
       })
+      fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+        data: { id: 'brief_p', key: 'PRJ-B1', title: 'Parent brief' },
+        error: null,
+      })
+      fakeClient.call.mockResolvedValueOnce({
+        ok: true,
+        executionId: 'agex_child_p',
+        profile: 'claude',
+        state: 'running',
+        warnings: [],
+      })
+    }
+
+    process.env.PROJECTS_EXECUTION_ID = 'agex_exec_fallback'
+    process.env.PROJECTS_PARENT_EXECUTION_ID = 'agex_parent_env'
+    mockSuccess()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Check env precedence'],
+        env,
+        collector()
+      )
+    ).toBe(0)
+    expect(
+      fakeApi.projects.delivery.delegations.create
+    ).toHaveBeenLastCalledWith(
+      'org_test',
+      expect.objectContaining({ parentExecutionId: 'agex_parent_env' })
+    )
+
+    mockSuccess()
+    expect(
+      await runCli(
+        [
+          'delegate',
+          '--task',
+          'Check flag precedence',
+          '--parent',
+          'agex_parent_flag',
+        ],
+        env,
+        collector()
+      )
+    ).toBe(0)
+    expect(
+      fakeApi.projects.delivery.delegations.create
+    ).toHaveBeenLastCalledWith(
+      'org_test',
+      expect.objectContaining({ parentExecutionId: 'agex_parent_flag' })
     )
   })
 
@@ -300,5 +372,62 @@ describe('eight76 delegate CLI', () => {
     const output = out.lines.join('\n')
     expect(output).toContain('Error [projects/workspace-not-installed]')
     expect(output).toContain('has a package.json but no node_modules')
+  })
+
+  it('prints JSON refusal to stdout, one-line error to stderr, and exits 1 on --json preflight refusal', async () => {
+    process.env.PROJECTS_PARENT_EXECUTION_ID = 'agex_parent_json'
+
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child_fail_json',
+        executionId: 'agex_child_fail_json',
+        briefId: 'brief_fail_json',
+        runId: 'run_cli',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: {
+        id: 'brief_fail_json',
+        key: 'PRJ-B104',
+        title: 'JSON fail brief',
+      },
+      error: null,
+    })
+
+    fakeClient.call.mockImplementation(async (method: string) => {
+      if (method === 'delegation.start') {
+        return {
+          ok: false,
+          executionId: 'agex_child_fail_json',
+          code: 'no-quota',
+          error:
+            '876-no-quota: claude-sonnet-5-5\n  claude2 (claude)  exhausted',
+        }
+      }
+      throw new Error(`Unexpected daemon method: ${method}`)
+    })
+
+    const out = collector()
+    const code = await runCli(
+      ['delegate', '--task', 'Preflight JSON test', '--json'],
+      env,
+      out
+    )
+
+    expect(code).toBe(1)
+    expect(JSON.parse(out.lines.join('\n'))).toEqual({
+      ok: false,
+      code: 'projects/no-quota',
+      error: '876-no-quota: claude-sonnet-5-5\n  claude2 (claude)  exhausted',
+    })
+    expect(out.errors).toEqual([
+      'Error [projects/no-quota]: 876-no-quota: claude-sonnet-5-5 claude2 (claude) exhausted',
+    ])
+    expect(out.errors[0]).not.toContain('\n')
   })
 })

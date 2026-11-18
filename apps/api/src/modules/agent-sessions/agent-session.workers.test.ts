@@ -8,7 +8,10 @@ vi.mock('../../db/index.js', () => ({
 }))
 import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
-import { replaceTaskWorkers } from './agent-session.repository.js'
+import {
+  diagnoseInvalidTaskWorkers,
+  replaceTaskWorkers,
+} from './agent-session.repository.js'
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -56,7 +59,6 @@ it('refuses foreign, sibling or already-linked workers before changing links', a
   expect(findMany).toHaveBeenCalledWith({
     where: {
       tenantId: 'tenant',
-      runId: 'run',
       parentExecutionId: 'parent',
       id: { in: ['foreign'] },
       OR: [{ taskId: null }, { taskId: 'task' }],
@@ -80,7 +82,6 @@ it('refuses foreign, sibling or already-linked workers before changing links', a
   expect(updateMany).toHaveBeenLastCalledWith({
     where: {
       tenantId: 'tenant',
-      runId: 'run',
       parentExecutionId: 'parent',
       id: { in: ['worker'] },
     },
@@ -108,5 +109,40 @@ it.each([
   }))
   expect(serializeTaskWorkers(workers, 'parent-issue').workerStatus).toBe(
     expected
+  )
+})
+
+it('links direct child executions across Runs and diagnoses invalid workers', async () => {
+  const findMany = vi
+    .fn()
+    .mockResolvedValueOnce([{ id: 'cross-run-child' }])
+    .mockResolvedValueOnce([
+      { id: 'sibling', parentExecutionId: 'other-parent', taskId: null },
+      { id: 'taken', parentExecutionId: 'parent', taskId: 'other-task' },
+    ])
+  const updateMany = vi.fn().mockResolvedValue({ count: 1 })
+  const tx = {
+    execution: { findMany, updateMany },
+  } as unknown as Parameters<typeof replaceTaskWorkers>[0]
+
+  expect(
+    await replaceTaskWorkers(
+      tx,
+      'tenant',
+      'parent-run',
+      'parent',
+      'task',
+      ['cross-run-child'],
+      5n
+    )
+  ).toBe(true)
+  expect(
+    await diagnoseInvalidTaskWorkers(tx, 'tenant', 'parent', 'task', [
+      'missing',
+      'sibling',
+      'taken',
+    ])
+  ).toBe(
+    'missing was not found in this organization; sibling is not a direct child of this session; taken is already linked to another task.'
   )
 })

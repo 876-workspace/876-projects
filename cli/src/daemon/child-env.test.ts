@@ -111,4 +111,26 @@ describe('buildChildEnv', () => {
     expect(env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
     expect(env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
   })
+
+  it('strips orchestrator parent session and parent execution env vars so workers bind only to their own execution', () => {
+    const { env, error } = buildChildEnv(
+      {
+        PATH: '/bin',
+        PROJECTS_PARENT_SESSION: 'claude-code:31fc5ee3-orch',
+        PROJECTS_PARENT_EXECUTION_ID: 'agex_orch',
+      },
+      {
+        PROJECTS_EXECUTION_ID: 'agex_worker',
+        PROJECTS_DELEGATION_TOKEN: 'pjdt_worker',
+      }
+    )
+    expect(error).toBeNull()
+    expect(env.PROJECTS_EXECUTION_ID).toBe('agex_worker')
+    expect(env.PROJECTS_PARENT_SESSION).toBeUndefined()
+    expect(env.PROJECTS_PARENT_EXECUTION_ID).toBeUndefined()
+    expect(
+      buildChildEnv({}, {}, { PROJECTS_PARENT_SESSION: 'claude-code:smuggled' })
+        .error
+    ).toContain('reserved PROJECTS_PARENT_SESSION')
+  })
 })

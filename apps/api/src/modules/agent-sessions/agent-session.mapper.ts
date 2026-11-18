@@ -72,6 +72,7 @@ export interface RuntimeProjectionInput {
   currentActivity: string | null
   currentActivityAt: bigint | null
   lastRuntimeEventAt: bigint | null
+  lastMcpActivityAt?: bigint | null
   quotaStateJson: unknown
   openTurnStartedAt: bigint | null
   approvalRequestedAt: bigint | null
@@ -330,6 +331,7 @@ function resolveRuntimeLastActivityAt(
 ): string | null {
   const candidates = [
     projection?.lastRuntimeEventAt ?? null,
+    projection?.lastMcpActivityAt ?? null,
     row.lastServerActivityAt ?? null,
     row.runtimeBinding?.heartbeatAt ??
       row.runtimeBinding?.runtimeUpdatedAt ??
@@ -611,7 +613,6 @@ export function mapSession(
         (worker) =>
           worker.taskId === task.id &&
           worker.tenantId === row.tenantId &&
-          worker.runId === row.runId &&
           worker.parentExecutionId === row.id
       ),
       task.issueId
@@ -619,18 +620,38 @@ export function mapSession(
   }))
   const endedAt = iso(row.finishedAt)
   const startedAt = iso(row.startedAt ?? row.createdAt)!
-  const lastActivityAt = iso(row.lastServerActivityAt)
+  const latestServerActivity = [
+    row.lastServerActivityAt ?? null,
+    runtimeInputs?.projection?.lastMcpActivityAt ?? null,
+  ].reduce<bigint | null>(
+    (max, cur) => (cur == null ? max : max == null || cur > max ? cur : max),
+    null
+  )
+  const lastActivityAt = iso(latestServerActivity)
   const endReason = parseEndReason(row.terminationReason)
   const issue = row.assignedIssue ?? row.run.issue
   const processStatus = (row.runtimeBinding?.runtimeStatus ??
     null) as RuntimeStatus | null
-  const processHeartbeatAt = iso(
+  const rawHeartbeat =
     row.runtimeBinding?.heartbeatAt ??
-      row.runtimeBinding?.runtimeUpdatedAt ??
-      null
-  )
+    row.runtimeBinding?.runtimeUpdatedAt ??
+    null
   const processAuthority = (row.runtimeBinding?.authority ??
     null) as RuntimeAuthority | null
+  // MCP-connected/observed sessions without a daemon process monitor advance
+  // liveness from verified server/MCP activity instead of freezing at start.
+  const isObservedLiveBinding =
+    Boolean(row.runtimeBinding) &&
+    processAuthority !== 'projects' &&
+    processStatus !== null &&
+    ['starting', 'connected', 'running'].includes(processStatus)
+  const effectiveHeartbeat =
+    isObservedLiveBinding &&
+    latestServerActivity !== null &&
+    (rawHeartbeat === null || latestServerActivity > rawHeartbeat)
+      ? latestServerActivity
+      : rawHeartbeat
+  const processHeartbeatAt = iso(effectiveHeartbeat)
   const process = processStatus
     ? { status: processStatus, heartbeatAt: processHeartbeatAt }
     : null
@@ -805,7 +826,15 @@ export function sessionTree(
     briefAttemptCounts.set(briefId, next)
     attemptByExecutionId.set(row.id, next)
   }
-  for (const row of ordered) {
+  const isLiveRow = (row: SessionRow) =>
+    row.finishedAt == null && row.sessionOutcome == null
+  const rootCandidates = [...ordered].sort(
+    (a, b) =>
+      Number(isLiveRow(b)) - Number(isLiveRow(a)) ||
+      Number((a.startedAt ?? a.createdAt) - (b.startedAt ?? b.createdAt)) ||
+      a.id.localeCompare(b.id)
+  )
+  for (const row of rootCandidates) {
     if (
       !row.parentExecutionId &&
       row.delegationDepth === 0 &&
@@ -813,27 +842,47 @@ export function sessionTree(
     )
       runRoots.set(row.runId, row)
   }
+  const rootIds = new Set<string>([...runRoots.values()].map((row) => row.id))
+  for (const row of ordered) {
+    if (
+      !row.parentExecutionId &&
+      row.delegationDepth === 0 &&
+      !isLiveRow(row) &&
+      runRoots.has(row.runId) &&
+      runRoots.get(row.runId)!.id !== row.id
+    ) {
+      rootIds.add(row.id)
+    }
+  }
   const rootOf = (row: SessionRow): SessionRow | undefined => {
     const seen = new Set<string>()
     let current: SessionRow | undefined = row
     while (current && !seen.has(current.id)) {
-      if (runRoots.get(current.runId)?.id === current.id) return current
+      if (rootIds.has(current.id)) return current
       seen.add(current.id)
-      current = current.parentExecutionId
-        ? byId.get(current.parentExecutionId)
-        : undefined
+      if (current.parentExecutionId) {
+        current = byId.get(current.parentExecutionId)
+      } else {
+        return runRoots.get(current.runId)
+      }
     }
     return runRoots.get(row.runId)
   }
   const parentOf = (row: SessionRow): string | null => {
     const root = rootOf(row)
     if (!root || root.id === row.id) return null
+    if (!row.parentExecutionId) return root.id
     const seen = new Set([row.id])
     let ancestor = row
     while (ancestor.parentExecutionId) {
       const parent = byId.get(ancestor.parentExecutionId)
       if (!parent || seen.has(parent.id)) return root.id
-      if (parent.id === root.id) return row.parentExecutionId
+      if (
+        parent.id === root.id ||
+        rootIds.has(parent.id) ||
+        (!parent.parentExecutionId && rootOf(parent)?.id === root.id)
+      )
+        return row.parentExecutionId
       seen.add(parent.id)
       ancestor = parent
     }
@@ -884,7 +933,7 @@ export function sessionTree(
   for (const session of mapped.values()) {
     const parent = session.parentId ? mapped.get(session.parentId) : null
     if (parent) parent.children.push(session)
-    else if (runRoots.get(session.runId)?.id === session.id) roots.push(session)
+    else if (rootIds.has(session.id)) roots.push(session)
   }
   const sort = (items: AgentSession[]) => {
     items.sort(

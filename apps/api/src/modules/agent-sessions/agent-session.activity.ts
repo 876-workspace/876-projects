@@ -11,6 +11,23 @@ const defaultDependencies = {
   },
 }
 
+const ORGANIZATION_PATH_PATTERN = /(?:^|\/)organizations\/([^/]+)(?:\/|$)/
+
+function extractOrganizationId(req: Request): string | undefined {
+  const param = req.params?.organizationId
+  if (typeof param === 'string' && param.length > 0) return param
+  const rawUrl = req.originalUrl ?? req.url
+  if (typeof rawUrl !== 'string' || !rawUrl) return undefined
+  const path = rawUrl.split('?')[0] ?? ''
+  const match = ORGANIZATION_PATH_PATTERN.exec(path)
+  if (!match?.[1]) return undefined
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return match[1]
+  }
+}
+
 export function createAgentSessionActivity(
   dependencies = defaultDependencies,
   clock = Date.now
@@ -22,9 +39,9 @@ export function createAgentSessionActivity(
     next: NextFunction
   ) => {
     try {
-      const id = req.header('x-876-agent-session')
-      const organizationId = req.params.organizationId
-      if (id && typeof organizationId === 'string') {
+      const id = req.header('x-876-agent-session')?.trim()
+      const organizationId = extractOrganizationId(req)
+      if (id && organizationId) {
         const key = `${organizationId}:${id}`
         const timestamp = clock()
         if (!touched.has(key) || timestamp - touched.get(key)! >= 15_000) {

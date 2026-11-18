@@ -30,10 +30,16 @@ import {
   adoptPidSession,
   getCurrentPidEntry,
   setCurrentPidEntry,
+  lastSessionActivity,
+  noteSessionActivity,
+  markSessionEnded,
+  MCP_ACTIVITY_INTERVAL_MS,
 } from './agent-session-tools.js'
 import { registerPid, type ProcessIO } from '@876/projects/agent-lineage'
 import { lenientSchema } from './lenient.js'
-import { writeState } from '@876/projects/agent-session-state'
+import { defaultProcessIO } from './client-identity.js'
+import { readState, writeState } from '@876/projects/agent-session-state'
+import { requestClientInfo, withWorkSession } from './work-session.js'
 import type { Config } from './config.js'
 
 /** A delegated worker bound to one session. */
@@ -185,8 +191,48 @@ const textOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
 
 beforeEach(() => {
   vi.stubEnv('HOME', mkdtempSync(resolve(tmpdir(), 'mcp-session-')))
+  for (const name of [
+    'PROJECTS_EXECUTION_ID',
+    'PROJECTS_CALLER_EXECUTION_ID',
+    'PROJECTS_BRIEF_ID',
+    'PROJECTS_PROJECT_ID',
+    'PROJECTS_MODEL',
+    'CLAUDECODE',
+    'CLAUDE_PID',
+    'CLAUDE_EFFORT',
+    'CLAUDE_MODEL',
+    'CLAUDE_SESSION_ID',
+    'CLAUDE_CODE_SESSION_ID',
+    'CLAUDE_CODE_ENTRYPOINT',
+    'CLAUDE_CODE_EXECPATH',
+    'CLAUDE_CODE_MODEL',
+    'CLAUDE_CODE_EFFORT',
+    'CLAUDE_CONFIG_DIR',
+    'CODEX_THREAD_ID',
+    'CODEX_SESSION_ID',
+    'CODEX_MODEL',
+    'CODEX_REASONING_EFFORT',
+    'CODEX_HOME',
+    'ANTHROPIC_MODEL',
+    'OPENAI_MODEL',
+    'MUSE_SESSION_ID',
+    'OPENCODE',
+    'OPENCODE_SESSION_ID',
+    'CURSOR_TRACE_ID',
+    'GEMINI_SESSION_ID',
+  ]) {
+    vi.stubEnv(name, '')
+  }
   setCurrentSession()
   vi.restoreAllMocks()
+  // Keep identity discovery hermetic: never read the real host's process tree.
+  const realRead = defaultProcessIO.readFile
+  vi.spyOn(defaultProcessIO, 'readFile').mockImplementation((path) =>
+    path.startsWith('/proc/')
+      ? Promise.reject(new Error('no /proc in tests'))
+      : realRead(path)
+  )
+  vi.spyOn(defaultProcessIO, 'exec').mockRejectedValue(new Error('no ps'))
 })
 afterEach(() => vi.unstubAllEnvs())
 
@@ -1090,6 +1136,273 @@ describe('bundled role defaults', () => {
       })
     } finally {
       await s.close()
+    }
+  })
+
+  it('discovers claude-code harness, model, and effort from envelope clientInfo + env + transcript when getClientVersion is unavailable', async () => {
+    vi.stubEnv('CLAUDECODE', '1')
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-cloud-1')
+    vi.stubEnv('CLAUDE_EFFORT', 'medium')
+    const claudeProject = join(process.env.HOME!, '.claude', 'projects', 'proj')
+    mkdirSync(claudeProject, { recursive: true })
+    writeFileSync(
+      join(claudeProject, 'claude-cloud-1.jsonl'),
+      JSON.stringify({
+        type: 'assistant',
+        message: { model: 'claude-opus-5-5' },
+      })
+    )
+    const s = await setup()
+    vi.spyOn(s.server.server, 'getClientVersion').mockReturnValue(undefined)
+    try {
+      const result = await withWorkSession(
+        {
+          mcpReq: {
+            envelope: {
+              'io.modelcontextprotocol/clientInfo': {
+                name: 'claude-code',
+                version: '2.1.12',
+              },
+            },
+          },
+        },
+        async () => {
+          expect(requestClientInfo()).toEqual({
+            name: 'claude-code',
+            version: '2.1.12',
+          })
+          return callOperation(s.registry, 'session.start', {
+            title: 'Cloud orchestrator',
+            project: 'PRJ',
+            role: 'orchestrator',
+          })
+        }
+      )
+      expect(result.isError).toBeFalsy()
+      expect(s.start).toHaveBeenCalledWith(
+        config.organizationId,
+        expect.objectContaining({
+          identity: {
+            harness: 'claude-code',
+            harnessVersion: '2.1.12',
+            model: 'claude-opus-5-5',
+            reasoningEffort: 'medium',
+            role: 'orchestrator',
+            source: 'reported',
+          },
+        })
+      )
+      expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', {
+        identity: {
+          harness: 'claude-code',
+          harnessVersion: '2.1.12',
+          source: 'observed',
+        },
+      })
+      const saved = await readState(process.env.HOME!, 'claude-cloud-1')
+      expect(saved).toMatchObject({
+        harness: 'claude-code',
+        version: '2.1.12',
+        model: 'claude-opus-5-5',
+        effort: 'medium',
+        organizationId: config.organizationId,
+        sessionId: 'root',
+      })
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('backfills null identity harness and model when reusing a live bound session', async () => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-reuse-1')
+    vi.stubEnv('ANTHROPIC_MODEL', 'claude-sonnet-4-6')
+    vi.stubEnv('CLAUDE_EFFORT', 'low')
+    await writeState(process.env.HOME!, 'claude-reuse-1', {
+      organizationId: config.organizationId,
+      harness: 'unknown',
+      sessionId: 'existing-root',
+    })
+    const s = await setup()
+    vi.spyOn(s.server.server, 'getClientVersion').mockReturnValue({
+      name: 'claude-code',
+      version: '2.2.0',
+    })
+    s.retrieve.mockResolvedValueOnce({
+      data: {
+        id: 'existing-root',
+        runId: 'imprun_1',
+        state: 'live',
+        identity: {
+          harness: { value: null, source: null },
+          model: { value: null, source: null },
+          reasoningEffort: { value: null, source: null },
+        },
+      } as never,
+      error: null,
+    })
+    try {
+      const result = await callOperation(s.registry, 'session.start', {
+        title: 'Reuse existing',
+      })
+      expect(result.isError).toBeFalsy()
+      expect(s.start).not.toHaveBeenCalled()
+      expect(s.update).toHaveBeenCalledWith(
+        config.organizationId,
+        'existing-root',
+        {
+          identity: {
+            harness: 'claude-code',
+            harnessVersion: '2.2.0',
+            model: 'claude-sonnet-4-6',
+            reasoningEffort: 'low',
+            role: undefined,
+            source: 'reported',
+          },
+        }
+      )
+      const saved = await readState(process.env.HOME!, 'claude-reuse-1')
+      expect(saved).toMatchObject({
+        harness: 'claude-code',
+        model: 'claude-sonnet-4-6',
+        effort: 'low',
+      })
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('adopts claude.exe pid entries and falls back to open organization-matched SessionState', async () => {
+    const homeDir = mkdtempSync(`${tmpdir()}/mcp-claude-pid-`)
+    const io: ProcessIO = {
+      platform: 'linux',
+      exec: async () => '',
+      readFile: async (path) => {
+        if (path === '/proc/88/stat')
+          return `88 (claude.exe) S 1 ${Array(17).fill('0').join(' ')} 777`
+        if (path === '/proc/88/cmdline')
+          return 'claude.exe\0--model\0claude-opus-5-5'
+        throw new Error('ENOENT')
+      },
+    }
+    try {
+      await registerPid(homeDir, {
+        pid: 88,
+        startTime: '777',
+        harness: 'claude-code',
+        nativeSessionId: 'claude_88',
+        nativeRef: 'claude-code:claude_88',
+        executionId: 'agex_claude_exe',
+        cwd: homeDir,
+        registeredAt: 1,
+      })
+      setCurrentSession(undefined)
+      setCurrentPidEntry(null)
+      await adoptPidSession('Claude Code', {}, homeDir, io, 88)
+      expect(getCurrentPidEntry()?.executionId).toBe('agex_claude_exe')
+      expect(getCurrentSession()).toBe('agex_claude_exe')
+
+      // Without pid entry, adopts open SessionState only when organizationId matches.
+      setCurrentSession(undefined)
+      setCurrentPidEntry(null)
+      await writeState(homeDir, 'native_open_1', {
+        organizationId: config.organizationId,
+        harness: 'claude-code',
+        sessionId: 'agex_from_state',
+      })
+      await adoptPidSession(
+        'Claude Code',
+        { CLAUDE_CODE_SESSION_ID: 'native_open_1' },
+        homeDir,
+        io,
+        999,
+        'other_org'
+      )
+      expect(getCurrentSession()).toBeUndefined()
+      await adoptPidSession(
+        'Claude Code',
+        { CLAUDE_CODE_SESSION_ID: 'native_open_1' },
+        homeDir,
+        io,
+        999,
+        config.organizationId
+      )
+      expect(getCurrentSession()).toBe('agex_from_state')
+    } finally {
+      setCurrentPidEntry(null)
+      setCurrentSession(undefined)
+      rmSync(homeDir, { recursive: true, force: true })
+    }
+  })
+
+  it('adopts open native session on local-only gateway calls and throttles activity pings', async () => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'native_gateway_1')
+    await writeState(process.env.HOME!, 'native_gateway_1', {
+      organizationId: config.organizationId,
+      harness: 'claude-code',
+      sessionId: 'ses_gateway_1',
+    })
+    const operator = createClient()
+    const requestSessionsSeen: (string | undefined)[] = []
+    const retrieve = vi
+      .spyOn(operator.client.agentSessions, 'retrieve')
+      .mockImplementation((async () => {
+        requestSessionsSeen.push(getRequestSession())
+        return {
+          data: { id: 'ses_gateway_1', runId: 'run_1', state: 'live' },
+          error: null,
+        }
+      }) as never)
+    const { server } = buildProjectsMcpServerWithRegistry(
+      config,
+      operator.client
+    )
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'claude-code', version: '2.1.0' })
+    await client.connect(ct)
+    try {
+      // First local-only call adopts ses_gateway_1 from SessionState and pings activity once.
+      const d1 = await client.callTool({
+        name: 'projects_describe',
+        arguments: {},
+      })
+      expect(d1.isError).not.toBe(true)
+      expect(retrieve).toHaveBeenCalledTimes(1)
+      expect(requestSessionsSeen).toEqual(['ses_gateway_1'])
+
+      // Second local-only call within 15s is throttled (no duplicate ping).
+      const d2 = await client.callTool({
+        name: 'projects_describe',
+        arguments: { resource: 'issue' },
+      })
+      expect(d2.isError).not.toBe(true)
+      expect(retrieve).toHaveBeenCalledTimes(1)
+
+      // Once 15s elapses, next local-only call pings again.
+      noteSessionActivity(
+        'ses_gateway_1',
+        Date.now() - MCP_ACTIVITY_INTERVAL_MS - 100
+      )
+      const d3 = await client.callTool({
+        name: 'projects_describe',
+        arguments: { resource: 'issue', action: 'list' },
+      })
+      expect(d3.isError).not.toBe(true)
+      expect(retrieve).toHaveBeenCalledTimes(2)
+      expect(lastSessionActivity('ses_gateway_1')).toBeGreaterThan(
+        Date.now() - 5000
+      )
+
+      // Ended sessions are never pinged or re-adopted.
+      markSessionEnded('ses_gateway_1')
+      await client.callTool({
+        name: 'projects_describe',
+        arguments: {},
+      })
+      expect(retrieve).toHaveBeenCalledTimes(2)
+    } finally {
+      await client.close()
+      await server.close()
     }
   })
 })

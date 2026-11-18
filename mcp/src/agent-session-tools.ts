@@ -26,7 +26,22 @@ import {
   writeState,
   withSessionStateLock,
 } from '@876/projects/agent-session-state'
-import { nativeWorkSessionKey } from './work-session.js'
+import {
+  discoverClientIdentity,
+  findHarnessAncestor,
+  harnessFromEnv,
+  harnessKey,
+} from './client-identity.js'
+import {
+  nativeWorkSessionKey,
+  requestClientInfo,
+  type ClientInfo,
+} from './work-session.js'
+
+export { harnessKey }
+
+export const MCP_ACTIVITY_INTERVAL_MS = 15_000
+const MAX_TRACKED_SESSIONS = 500
 
 const requestSession = new AsyncLocalStorage<string>()
 export const getRequestSession = () =>
@@ -34,10 +49,43 @@ export const getRequestSession = () =>
 export const withSessionActivity = <T>(id: string, fn: () => T): T =>
   requestSession.run(id, fn)
 let currentSession: string | undefined
+const lastActivityAt = new Map<string, number>()
+const endedSessions = new Set<string>()
+let attemptedRequestPidAdoption = false
+
 export const getCurrentSession = () => currentSession
 export function setCurrentSession(id?: string) {
   currentSession = id
+  if (id) endedSessions.delete(id)
+  else attemptedRequestPidAdoption = false
 }
+
+export function noteSessionActivity(id: string, at = Date.now()) {
+  if (!id) return
+  lastActivityAt.delete(id)
+  lastActivityAt.set(id, at)
+  if (lastActivityAt.size > MAX_TRACKED_SESSIONS) {
+    const oldest = lastActivityAt.keys().next().value
+    if (oldest !== undefined) lastActivityAt.delete(oldest)
+  }
+}
+
+export const lastSessionActivity = (id: string): number | undefined =>
+  lastActivityAt.get(id)
+
+export function markSessionEnded(id: string) {
+  if (!id) return
+  lastActivityAt.delete(id)
+  endedSessions.delete(id)
+  endedSessions.add(id)
+  if (endedSessions.size > MAX_TRACKED_SESSIONS) {
+    const oldest = endedSessions.values().next().value
+    if (oldest !== undefined) endedSessions.delete(oldest)
+  }
+}
+
+export const isSessionEnded = (id: string): boolean => endedSessions.has(id)
+
 let currentPidEntry: PidEntry | null = null
 let currentPidHomeDir = homedir()
 export const getCurrentPidEntry = () => currentPidEntry
@@ -49,55 +97,138 @@ export function setCurrentPidEntry(
   currentPidEntry = entry
   currentPidHomeDir = homeDir
 }
+
+function resolvePidHarnessKey(
+  clientName: string | undefined,
+  env: NodeJS.ProcessEnv
+): HarnessKey | undefined {
+  if (clientName) {
+    const mapped = harnessKey(clientName)
+    const key = mapped === 'antigravity' ? 'agy' : mapped
+    return [
+      'claude-code',
+      'codex',
+      'cursor',
+      'opencode',
+      'agy',
+      'gemini',
+    ].includes(key)
+      ? (key as HarnessKey)
+      : undefined
+  }
+  const inferred = harnessFromEnv(env)
+  if (
+    inferred &&
+    ['claude-code', 'codex', 'cursor', 'opencode', 'agy', 'gemini'].includes(
+      inferred
+    )
+  ) {
+    return inferred as HarnessKey
+  }
+  return undefined
+}
+
+async function readOpenStateSession(
+  organizationId: string | undefined,
+  env: NodeJS.ProcessEnv,
+  homeDir: string
+): Promise<string | undefined> {
+  const nativeId = nativeWorkSessionKey(env)
+  if (!nativeId) return undefined
+  const state = await readState(homeDir, nativeId).catch(() => null)
+  if (!state?.sessionId || isSessionEnded(state.sessionId)) return undefined
+  if (
+    organizationId &&
+    state.organizationId &&
+    state.organizationId !== organizationId
+  ) {
+    return undefined
+  }
+  return state.sessionId
+}
+
 export async function adoptPidSession(
   clientName: string | undefined,
   env = process.env,
   homeDir = homedir(),
   io?: ProcessIO,
-  startPid = process.pid
+  startPid = process.pid,
+  organizationId?: string
 ): Promise<void> {
   currentPidHomeDir = homeDir
-  const mapped = clientName ? harnessKey(clientName) : undefined
-  const key = mapped === 'antigravity' ? 'agy' : mapped
-  if (
-    !key ||
-    !['claude-code', 'codex', 'cursor', 'opencode', 'agy', 'gemini'].includes(
-      key
-    )
-  ) {
+  const key = resolvePidHarnessKey(clientName, env)
+  if (clientName && !key) {
     currentPidEntry = null
+    if (!getCurrentSession() && !env.PROJECTS_EXECUTION_ID) {
+      const openStateSession = await readOpenStateSession(
+        organizationId,
+        env,
+        homeDir
+      )
+      if (openStateSession) setCurrentSession(openStateSession)
+    }
     return
   }
-  const pid = await findHarnessPid(key as HarnessKey, startPid, io)
+  let pid = key ? await findHarnessPid(key, startPid, io) : null
+  if (!pid) {
+    const ancestor = await findHarnessAncestor(startPid, key, io)
+    pid = ancestor?.pid ?? null
+  }
   currentPidEntry = pid ? await readPidEntry(homeDir, pid, io) : null
   if (
     !getCurrentSession() &&
     !env.PROJECTS_EXECUTION_ID &&
-    currentPidEntry?.executionId
-  )
+    currentPidEntry?.executionId &&
+    !isSessionEnded(currentPidEntry.executionId)
+  ) {
     setCurrentSession(currentPidEntry.executionId)
+  }
+  if (!getCurrentSession() && !env.PROJECTS_EXECUTION_ID) {
+    const openStateSession = await readOpenStateSession(
+      organizationId,
+      env,
+      homeDir
+    )
+    if (openStateSession) setCurrentSession(openStateSession)
+  }
 }
-export function harnessKey(name: string): string {
-  const key = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-  for (const [pattern, harness] of [
-    ['claude', 'claude-code'],
-    ['codex', 'codex'],
-    ['opencode', 'opencode'],
-    ['cursor', 'cursor'],
-    ['cline', 'cline'],
-    ['kilo', 'kilo-code'],
-    ['agy', 'antigravity'],
-    ['antigravity', 'antigravity'],
-    ['windsurf', 'windsurf'],
-    ['zed', 'zed'],
-    ['vscode', 'vscode'],
-    ['muse', 'muse'],
-  ])
-    if (key.includes(pattern!)) return harness!
-  return key
+
+/**
+ * Resolve an active session id for the current MCP request when `initialize`
+ * did not run or when per-request transport threads carry separate SessionState.
+ */
+export async function adoptSessionForRequest(
+  organizationId: string,
+  env = process.env,
+  homeDir = homedir()
+): Promise<string | undefined> {
+  const scoped = requestSession.getStore()
+  if (scoped) return scoped
+  if (!env.PROJECTS_EXECUTION_ID) {
+    const stateSession = await readOpenStateSession(
+      organizationId,
+      env,
+      homeDir
+    )
+    if (stateSession) return stateSession
+  }
+  if (!getCurrentSession() && !attemptedRequestPidAdoption) {
+    const envelopeClient = requestClientInfo()
+    if (envelopeClient) {
+      attemptedRequestPidAdoption = true
+      await adoptPidSession(
+        envelopeClient.name,
+        env,
+        homeDir,
+        undefined,
+        process.pid,
+        organizationId
+      )
+      const current = getCurrentSession()
+      if (current && !isSessionEnded(current)) return current
+    }
+  }
+  return undefined
 }
 const text = z.string().min(1)
 const stage = z.enum([
@@ -173,7 +304,7 @@ export function registerAgentSessionTools(
   server: McpServer,
   client: ProjectsOperatorClient,
   config: Config,
-  identity: () => { name: string; version: string } | undefined
+  identity: () => ClientInfo | undefined
 ) {
   const descriptions: Record<string, string> = {
     title: 'Work title.',
@@ -257,12 +388,19 @@ export function registerAgentSessionTools(
               'auth/forbidden-capability',
               'parent: use your bound session to create a child'
             )
-          const observed = identity()
+          const observed = requestClientInfo() ?? identity()
           const nativeId = !a.parent ? nativeWorkSessionKey() : null
           const start = async () => {
             const binding = nativeId
               ? await readState(homedir(), nativeId)
               : null
+            const discovered = !a.parent
+              ? await discoverClientIdentity({
+                  clientInfo: observed,
+                  binding,
+                  nativeId,
+                })
+              : {}
             const boundId =
               binding?.organizationId === org ? binding.sessionId : undefined
             const bound = boundId
@@ -270,23 +408,89 @@ export function registerAgentSessionTools(
               : null
             if (bound?.error) return toolError(bound.error)
             if (bound?.data && bound.data.state !== 'ended') {
+              const boundIdentity = (
+                bound.data as {
+                  identity?: {
+                    harness?: { value?: string | null }
+                    model?: { value?: string | null }
+                    reasoningEffort?: { value?: string | null }
+                  }
+                }
+              ).identity
+              const missingHarness =
+                boundIdentity && !boundIdentity.harness?.value
+                  ? discovered.harness
+                  : undefined
+              const resolvedModel =
+                a.model ??
+                (boundIdentity && !boundIdentity.model?.value
+                  ? discovered.model
+                  : undefined)
+              const resolvedEffort =
+                a.reasoningEffort ??
+                (boundIdentity && !boundIdentity.reasoningEffort?.value
+                  ? discovered.reasoningEffort
+                  : undefined)
               const updated = await withSessionActivity(bound.data.id, () =>
                 client.agentSessions.update(org, bound.data.id, {
                   identity: {
-                    model: a.model,
-                    reasoningEffort: a.reasoningEffort,
+                    ...(missingHarness
+                      ? {
+                          harness: missingHarness,
+                          ...(discovered.harnessVersion
+                            ? { harnessVersion: discovered.harnessVersion }
+                            : {}),
+                        }
+                      : {}),
+                    model: resolvedModel,
+                    reasoningEffort: resolvedEffort,
                     role: a.role,
                     source: 'reported',
                   },
                 })
               )
               if (updated.error) return toolError(updated.error)
+              if (nativeId && binding) {
+                const nextHarness =
+                  discovered.harness ??
+                  (binding.harness !== 'unknown' ? binding.harness : undefined)
+                const nextModel = resolvedModel ?? binding.model
+                const nextEffort = resolvedEffort ?? binding.effort
+                const nextVersion = discovered.harnessVersion ?? binding.version
+                if (
+                  (nextHarness && nextHarness !== binding.harness) ||
+                  (nextModel && nextModel !== binding.model) ||
+                  (nextEffort && nextEffort !== binding.effort) ||
+                  (nextVersion && nextVersion !== binding.version)
+                ) {
+                  await writeState(homedir(), nativeId, {
+                    ...binding,
+                    harness: nextHarness ?? binding.harness,
+                    ...(nextModel ? { model: nextModel } : {}),
+                    ...(nextEffort ? { effort: nextEffort } : {}),
+                    ...(nextVersion ? { version: nextVersion } : {}),
+                  })
+                }
+              }
               setCurrentSession(bound.data.id)
+              noteSessionActivity(bound.data.id)
               return toolSuccess(
                 `session: ${bound.data.id}\nexecution: ${bound.data.id}\nrun: ${bound.data.runId}\nAlready tracked; keep using your own todo tool.\n${await fleetSummary(client, org)}`,
                 { session: updated.data, sessionId: bound.data.id }
               )
             }
+            const resolvedHarness = a.parent
+              ? a.harness
+              : (discovered.observedHarness ?? a.harness ?? discovered.harness)
+            const resolvedVersion = a.parent
+              ? undefined
+              : discovered.harnessVersion
+            const resolvedModel = a.parent
+              ? a.model
+              : (a.model ?? discovered.model)
+            const resolvedEffort = a.parent
+              ? a.reasoningEffort
+              : (a.reasoningEffort ?? discovered.reasoningEffort)
             const project = a.project ?? process.env.PROJECTS_PROJECT_ID
             const threadRef = readT3EnvThreadRef(process.env)
             const t3Thread =
@@ -309,38 +513,37 @@ export function registerAgentSessionTools(
               ...(t3Thread ? { t3Thread: true } : {}),
               ...(machineId ? { machineId } : {}),
               identity: {
-                harness:
-                  a.parent && a.harness
-                    ? a.harness
-                    : observed
-                      ? harnessKey(observed.name)
-                      : a.harness,
-                harnessVersion: a.parent ? undefined : observed?.version,
-                model: a.model,
-                reasoningEffort: a.reasoningEffort,
+                harness: resolvedHarness,
+                harnessVersion: resolvedVersion,
+                model: resolvedModel,
+                reasoningEffort: resolvedEffort,
                 role: a.role,
                 source: 'reported',
               },
             })
             if (result.error) return toolError(result.error)
             const { session, url } = result.data
-            if (!a.parent) setCurrentSession(session.id)
+            if (!a.parent) {
+              setCurrentSession(session.id)
+              noteSessionActivity(session.id)
+            }
             if (nativeId)
               await writeState(homedir(), nativeId, {
                 ...binding,
-                harness: observed
-                  ? harnessKey(observed.name)
-                  : (a.harness ?? 'unknown'),
+                harness: resolvedHarness ?? 'unknown',
+                ...(resolvedVersion ? { version: resolvedVersion } : {}),
+                ...(resolvedModel ? { model: resolvedModel } : {}),
+                ...(resolvedEffort ? { effort: resolvedEffort } : {}),
                 organizationId: org,
                 sessionId: session.id,
               })
             let identityWarning: string | undefined
-            if (!a.parent && observed) {
+            if (!a.parent && discovered.observedHarness) {
               const reported = await withSessionActivity(session.id, () =>
                 client.agentSessions.update(org, session.id, {
                   identity: {
-                    harness: harnessKey(observed.name),
-                    harnessVersion: observed.version,
+                    harness: discovered.observedHarness,
+                    harnessVersion: discovered.observedVersion,
                     source: 'observed',
                   },
                 })
@@ -469,8 +672,10 @@ export function registerAgentSessionTools(
                 })
               )
         if (r.error) return toolError(r.error)
-        if (name === 'session.update' && !getCurrentSession())
-          setCurrentSession(id)
+        if (name === 'session.update') {
+          noteSessionActivity(id)
+          if (!getCurrentSession()) setCurrentSession(id)
+        }
         const unfinished =
           name === 'session.update' && r.data.identity?.role === 'orchestrator'
             ? unfinishedChildren(r.data)
@@ -478,8 +683,10 @@ export function registerAgentSessionTools(
         const warning = unfinished.length
           ? `\nWarning: unfinished children: ${unfinished.map((child) => child.id).join(', ')}`
           : ''
-        if (name === 'session.end' && id === getCurrentSession())
-          setCurrentSession()
+        if (name === 'session.end') {
+          markSessionEnded(id)
+          if (id === getCurrentSession()) setCurrentSession()
+        }
         const docsLine =
           name === 'session.end'
             ? await docsRequirementLine(client, config, r.data.runId)

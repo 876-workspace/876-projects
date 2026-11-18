@@ -9,6 +9,7 @@ import type { Discussion, DiscussionPost } from '@876/projects'
 import { describe, expect, it } from 'vitest'
 
 import {
+  appendErrorDetails,
   formatComment,
   formatDate,
   formatDiscussion,
@@ -22,6 +23,7 @@ import {
   formatRecordAttachmentList,
   formatVerification,
   toolError,
+  withToolErrorBoundary,
   type ToolResult,
 } from './format.js'
 
@@ -637,5 +639,54 @@ describe('intake evidence formatters', () => {
     expect(formatted).toContain('fresh=false')
     expect(formatted).toContain('machineId=mch_box')
     expect(formatted).toContain('outputDigest=sha256:out_456')
+  })
+
+  it('surfaces param, description, and validation issues without duplicating message text', () => {
+    const result = toolError({
+      code: 'validation/invalid-arguments',
+      message: 'Request validation failed',
+      param: 'tasks.0.workerExecutionIds',
+      description: 'Expected execution id',
+      details: {
+        issues: [
+          {
+            param: 'tasks.0.workerExecutionIds',
+            message: 'Expected execution id',
+          },
+          { param: 'stage', message: 'Invalid stage value' },
+          { path: 'note', message: 'Too long' },
+        ],
+      },
+    })
+    expect(textOf(result)).toBe(
+      [
+        'Error [validation/invalid-arguments]: Request validation failed',
+        'Field: tasks.0.workerExecutionIds — Expected execution id',
+        'stage: Invalid stage value',
+        'note: Too long',
+      ].join('\n')
+    )
+
+    expect(
+      appendErrorDetails(
+        'Invalid tasks.0.workerExecutionIds: Expected execution id',
+        {
+          param: 'tasks.0.workerExecutionIds',
+          description: 'Expected execution id',
+        },
+        '; '
+      )
+    ).toBe('Invalid tasks.0.workerExecutionIds: Expected execution id')
+  })
+
+  it('forwards ServerContext extra arguments through withToolErrorBoundary', async () => {
+    const wrapped = withToolErrorBoundary(
+      async (input: { ok: boolean }, extra: { traceId: string }) => ({
+        isError: false,
+        content: [{ type: 'text', text: `${input.ok}:${extra.traceId}` }],
+      })
+    )
+    const result = await wrapped({ ok: true }, { traceId: 'tr_9' })
+    expect(textOf(result)).toBe('true:tr_9')
   })
 })

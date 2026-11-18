@@ -17,6 +17,7 @@ export type GatewayDeps = {
   registry: OperationRegistry
   config: Config
   getFeatures: () => AgentFeatures
+  touchActivity?: (sessionId: string) => Promise<void>
 }
 
 /** A gateway tool: text from guidance/tools.json, an input schema, a handler. */

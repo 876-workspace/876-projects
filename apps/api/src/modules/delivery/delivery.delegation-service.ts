@@ -84,11 +84,9 @@ export async function issueDelegationToken(
       tenantId,
       input.createdByExecutionId
     )
-    if (
-      !creator ||
-      creator.runId !== execution.runId ||
-      execution.parentExecutionId !== creator.id
-    )
+    // Lineage, not Run membership (D09): a Brief in another Run places the
+    // child there while its parent stays on its own Run.
+    if (!creator || execution.parentExecutionId !== creator.id)
       return {
         data: null,
         error: getError('projects/execution-not-found'),

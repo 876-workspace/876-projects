@@ -104,7 +104,9 @@ describe('immediate native session admission', () => {
         data: { events: [], permission },
         error: null,
       })
-      expect(await service.authorizeTelemetryWork('org-a', input)).toMatchObject({
+      expect(
+        await service.authorizeTelemetryWork('org-a', input)
+      ).toMatchObject({
         data: null,
         error: { code: 'projects/authorization-denied' },
       })
@@ -112,21 +114,55 @@ describe('immediate native session admission', () => {
     }
   )
   it('denies native identity mismatches before recording admission', async () => {
-    expect(
-      await service.authorizeTelemetryWork('org-a', {
-        ...input,
-        externalSessionId: 'other',
-      })
-    ).toMatchObject({
-      data: null,
-      error: { code: 'projects/authorization-context-unavailable' },
+    const result = await service.authorizeTelemetryWork('org-a', {
+      ...input,
+      externalSessionId: 'other',
     })
+    expect(result).toMatchObject({
+      data: null,
+      error: {
+        code: 'projects/authorization-context-unavailable',
+        param: 'externalSessionId',
+      },
+    })
+    expect(result.error?.message).toContain('externalSessionId')
     expect(mocks.authorization).not.toHaveBeenCalled()
     expect(mocks.admit).not.toHaveBeenCalled()
   })
 
+  it('names harnessKey and projectId when work context mismatches', async () => {
+    const harnessMismatch = await service.authorizeTelemetryWork('org-a', {
+      ...input,
+      harnessKey: 'claude-code',
+    })
+    expect(harnessMismatch).toMatchObject({
+      data: null,
+      error: {
+        code: 'projects/authorization-context-unavailable',
+        param: 'harnessKey',
+      },
+    })
+    expect(harnessMismatch.error?.message).toContain('harnessKey')
+
+    const projectMismatch = await service.authorizeTelemetryWork('org-a', {
+      ...input,
+      projectId: 'other-project',
+    })
+    expect(projectMismatch).toMatchObject({
+      data: null,
+      error: {
+        code: 'projects/authorization-context-unavailable',
+        param: 'projectId',
+      },
+    })
+    expect(projectMismatch.error?.message).toContain('projectId')
+  })
+
   it('forwards machineId and harnessVersion when binding and claiming an admitted observer', async () => {
-    mocks.claim.mockResolvedValue({ data: { binding: { id: 'b1' } }, error: null })
+    mocks.claim.mockResolvedValue({
+      data: { binding: { id: 'b1' } },
+      error: null,
+    })
     expect(
       await service.bindAdmittedObserver(
         'org-a',

@@ -200,6 +200,8 @@ describe('claimBindingForExecution', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/runtime-cross-session-denied')
+    expect(result.error?.param).toBe('executionId')
+    expect(result.error?.message).toContain('executionId')
   })
 
   it('requires the execution to exist in-tenant', async () => {
@@ -215,6 +217,8 @@ describe('claimBindingForExecution', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/execution-not-found')
+    expect(result.error?.param).toBe('executionId')
+    expect(result.error?.message).toContain('executionId')
   })
 })
 

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   findOpenRunByIssue: vi.fn(),
   reconcile: vi.fn(),
   replaceWorkers: vi.fn(),
+  diagnoseInvalidWorkers: vi.fn(),
   checkpoint: vi.fn(async () => undefined),
   resolveIssue: vi.fn(),
   milestones: vi.fn(async () => new Map()),
@@ -59,6 +60,7 @@ vi.mock('./agent-session.repository.js', () => ({
   findOpenRunByIssue: mocks.findOpenRunByIssue,
   reconcile: mocks.reconcile,
   replaceTaskWorkers: mocks.replaceWorkers,
+  diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
 }))
 import * as service from './agent-session.service.js'
 import type { SessionRow } from './agent-session.mapper.js'
@@ -207,6 +209,7 @@ const tx = {
     findUnique: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
   runtimeSessionBinding: { findMany: vi.fn() },
   executionRuntimeProjection: { findMany: vi.fn() },
@@ -242,6 +245,8 @@ beforeEach(() => {
   })
   mocks.resolve.mockResolvedValue({ data: { id: 'tenant' }, error: null })
   mocks.replaceWorkers.mockResolvedValue(true)
+  mocks.diagnoseInvalidWorkers.mockResolvedValue(null)
+  tx.executionRuntimeBinding.updateMany.mockResolvedValue({ count: 0 })
   mocks.resolveIssue.mockResolvedValue({
     id: 'worker-issue',
     projectId: 'project',
@@ -1735,5 +1740,176 @@ describe('session activity', () => {
     })
     expect(updated.error).toBeNull()
     expect(updated.data?.state).toBe('active')
+  })
+
+  it('records identity and refreshes server activity + observed heartbeat when resuming by nativeRef', async () => {
+    rows.push(
+      row('resumed', {
+        nativeRef: 'claude-code:session-1',
+        harnessKey: null,
+        rawModelIdentifier: null,
+        lastServerActivityAt: timestamp - 500n,
+        runtimeBinding: {
+          provider: 'local',
+          authority: 'observed',
+          harness: null,
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          threadRef: null,
+          runRef: null,
+          machineId: null,
+          pid: null,
+          runtimeStatus: 'connected',
+          heartbeatAt: timestamp - 500n,
+          runtimeUpdatedAt: timestamp - 500n,
+          metadata: null,
+        },
+      })
+    )
+    const started = await service.start('org', {
+      title: 'MCP resume',
+      nativeRef: 'claude-code:session-1',
+      identity: {
+        harness: 'claude-code',
+        model: 'claude-opus-4-6',
+        source: 'observed',
+      },
+    })
+    expect(started.error).toBeNull()
+    expect(started.data?.session.identity).toMatchObject({
+      harness: { value: 'claude-code', source: 'observed' },
+      model: { value: 'claude-opus-4-6', source: 'observed' },
+    })
+    expect(tx.executionRuntimeBinding.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: 'resumed',
+        authority: { not: 'projects' },
+        runtimeStatus: { in: ['starting', 'connected', 'running'] },
+      },
+      data: {
+        heartbeatAt: timestamp,
+        runtimeUpdatedAt: timestamp,
+      },
+    })
+  })
+
+  it('refreshes observed runtime binding heartbeat on update', async () => {
+    rows.push(row('live-root'))
+    const updated = await service.update('org', 'live-root', {
+      note: 'still working via MCP',
+    })
+    expect(updated.error).toBeNull()
+    expect(tx.executionRuntimeBinding.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: 'live-root',
+        authority: { not: 'projects' },
+        runtimeStatus: { in: ['starting', 'connected', 'running'] },
+      },
+      data: {
+        heartbeatAt: timestamp,
+        runtimeUpdatedAt: timestamp,
+      },
+    })
+  })
+
+  it('allows a root session with unset role to link cross-Run children via workerExecutionIds and promotes role to orchestrator', async () => {
+    rows.push(
+      row('root', {
+        role: '',
+        parentExecutionId: null,
+        runId: 'run-parent',
+      }),
+      row('child-cross', {
+        role: 'implementer',
+        parentExecutionId: 'root',
+        delegationDepth: 1,
+        runId: 'run-child',
+      })
+    )
+    mocks.listRun.mockImplementationOnce(() => rows)
+    mocks.listRun.mockImplementationOnce(() => rows)
+    mocks.replaceWorkers.mockImplementationOnce(
+      async (_tx, _tenant, _runId, _parent, taskId, ids) => {
+        for (const r of rows) {
+          if (ids.includes(r.id))
+            (r as SessionRow & { taskId: string | null }).taskId = taskId
+        }
+        return true
+      }
+    )
+
+    const updated = await service.update('org', 'root', {
+      tasks: [
+        {
+          title: 'Coordinate worker',
+          status: 'in_progress',
+          workerExecutionIds: ['child-cross'],
+        },
+      ],
+    })
+    expect(updated.error).toBeNull()
+    expect(updated.data?.identity.role).toBe('orchestrator')
+    expect(updated.data?.children?.map((c) => c.id)).toEqual(['child-cross'])
+    expect(
+      updated.data?.tasks?.[0]?.workerExecutions?.map((w) => w.id)
+    ).toEqual(['child-cross'])
+  })
+
+  it('returns param and descriptive reason for invalid workerExecutionIds, invalid task issueId, and other session 4xx errors', async () => {
+    rows.push(row('root', { role: 'orchestrator' }))
+    mocks.replaceWorkers.mockResolvedValueOnce(false)
+    mocks.diagnoseInvalidWorkers.mockResolvedValueOnce(
+      'foreign is not a direct child of this session.'
+    )
+    const badWorker = await service.update('org', 'root', {
+      tasks: [
+        {
+          title: 'Step 1',
+          status: 'pending',
+          workerExecutionIds: ['foreign'],
+        },
+      ],
+    })
+    expect(badWorker.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'tasks.workerExecutionIds',
+      message:
+        'Invalid tasks.workerExecutionIds: foreign is not a direct child of this session.',
+      description: 'foreign is not a direct child of this session.',
+    })
+
+    mocks.resolveIssue.mockResolvedValueOnce(null)
+    const badIssue = await service.update('org', 'root', {
+      tasks: [{ title: 'Step 1', status: 'pending', issueId: 'missing-iss' }],
+    })
+    expect(badIssue.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'tasks.0.issueId',
+      message: expect.stringContaining('tasks.0.issueId'),
+      description: expect.stringContaining('project'),
+    })
+
+    const missing = await service.retrieve('org', 'missing-session')
+    expect(missing.error).toMatchObject({
+      code: 'agent-sessions/not-found',
+      param: 'sessionId',
+    })
+
+    mocks.resolve.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/not-found',
+        status: 404,
+        message: 'Organization not found.',
+      },
+    })
+    const missingOrg = await service.update('bad-org', 'root', { note: 'hi' })
+    expect(missingOrg.error).toMatchObject({
+      code: 'projects/not-found',
+      param: 'organizationId',
+    })
   })
 })
