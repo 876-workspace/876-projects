@@ -14,7 +14,7 @@ export async function enrollMachine(input: {
     input
   return prisma.$transaction(async (tx) => {
     // Serialize first enrollment as well as re-enrollment of an existing ID.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: enrollment.machineId } }
     const existing = await tx.machine.findUnique({ where })
     if (
@@ -130,7 +130,7 @@ export async function recordMachineHeartbeat(
   now: bigint
 ) {
   return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: machineId } }
     const machine = await tx.machine.findUnique({ where })
     if (!machine) return null

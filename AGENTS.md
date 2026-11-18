@@ -11,36 +11,43 @@ Projects owns `.` (Next.js), `apps/api` (Express),
 Read package READMEs and `package.json` for commands; `pnpm dev` starts the app
 and API, and `pnpm dev:mcp` starts MCP.
 
-## 876 work tracking
+<!-- BEGIN:876-ecosystem (synced from 876-projects; edit there, then run eight76 guidance sync) -->
 
-Track work in 876 Projects using its MCP server.
-Follow the server instructions and retrieve further guidance from 876.
+## 876 ecosystem rules
 
-**Presence comes first, in every harness and on every machine.** Before any
-other work:
+These rules are the same in every 876 repository, harness and machine.
 
-1. **Establish**: use the session hooks, a launcher or `projects_context` gave you;
-   otherwise call `projects_session start` once.
-2. **Verify**: `projects_context` shows your Execution running on the Run for
-   your work, with your harness and model. It appears in the live view.
-3. **Repair**: if it is missing, duplicated, on the wrong Run or without a
-   heartbeat, fix it, or tell the user exactly what is wrong.
-4. **Continue** only then.
+**Presence first.** Before any other work: establish your 876 Projects session (hooks,
+a launcher or `projects_context` give it; otherwise `projects_session start` once),
+verify it runs on the right Run with your harness and model, repair it or tell the
+user, then continue. Keep your plan in your harness's todo list; hooks sync it.
 
-Keep your plan in your harness's native todo list as well as in 876: Claude
-Code's todo list, Codex's plan, opencode's todos. It is mandatory: the hooks
-sync it to your session's tasks in the live view, so the person watching the
-harness and the person watching 876 see the same plan. Update it whenever a
-step starts or finishes.
+**Launch agents only through 876**: `eight76 run --brief <id>`, `eight76 delegate` or
+the `delegate.start` workflow. Never start a harness directly. Workers edit and
+report; only the orchestrator commits, after reviewing the diff. Inside T3 Code, T3's
+agent tools are compatible. Before using another machine, run `eight76 doctor` there.
 
-When you run inside T3 Code, use T3's tools to launch and track agents; they
-are compatible with `eight76 run`.
+**Plans.** Every non-trivial delivery gets a new folder `plans/<slug>/` on its feature
+branch: `plan.md`, `decisions/`, `briefs/`, `reports/`, `runbook.md` when delegated
+(its status table is the checklist), `research/` when needed. Import it with
+`eight76 plans import plans/<slug> --project <key>` before the first worker starts.
+Never edit an earlier run's plan; write a new one and link it. Brief size follows
+the model: one full Brief per phase for Claude and Codex, small step-by-step child
+Briefs for Gemini.
 
-Launch every other agent through `eight76 run --brief <id>`, `eight76 delegate`
-or the `delegate.start` workflow, never by starting a harness (`claude`, `agy`,
-`codex`, …) directly. A direct launch has no parent and no heartbeat, so the
-live view either misses it or marks it lost. Before using another machine,
-check `eight76 doctor` there for credentials, MCP and hooks.
+**Docs live only in 876 Projects.** Never create a docs site, a `docs/` folder or
+docs files in a repository. Before changing code, call `projects_context` with your
+paths and read the pages it lists. The last phase of every plan is documentation:
+a Gemini writer reads the merged code first, writes Stripe-style pages and publishes
+them with the `docs.write` workflow to the owning project.
+
+**Finish.** When the PR is merged, run `eight76 run finalize --run <id>`: it imports
+the plan a final time, records decisions and links, runs the docs check, stops the
+run's workers, removes its clean worktrees and temp files, and writes a cleanup
+receipt. Delete `plans/<slug>/` in the same PR. Run `fleet-reap` before launching
+workers and after they finish.
+
+<!-- END:876-ecosystem -->
 
 ## Working constraints
 

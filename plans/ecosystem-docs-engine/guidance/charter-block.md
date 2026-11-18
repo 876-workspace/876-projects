@@ -1,0 +1,37 @@
+<!-- BEGIN:876-ecosystem (synced from 876-projects; edit there, then run eight76 guidance sync) -->
+
+## 876 ecosystem rules
+
+These rules are the same in every 876 repository, harness and machine.
+
+**Presence first.** Before any other work: establish your 876 Projects session (hooks,
+a launcher or `projects_context` give it; otherwise `projects_session start` once),
+verify it runs on the right Run with your harness and model, repair it or tell the
+user, then continue. Keep your plan in your harness's todo list; hooks sync it.
+
+**Launch agents only through 876**: `eight76 run --brief <id>`, `eight76 delegate` or
+the `delegate.start` workflow. Never start a harness directly. Workers edit and
+report; only the orchestrator commits, after reviewing the diff. Inside T3 Code, T3's
+agent tools are compatible. Before using another machine, run `eight76 doctor` there.
+
+**Plans.** Every non-trivial delivery gets a new folder `plans/<slug>/` on its feature
+branch: `plan.md`, `decisions/`, `briefs/`, `reports/`, `runbook.md` when delegated
+(its status table is the checklist), `research/` when needed. Import it with
+`eight76 plans import plans/<slug> --project <key>` before the first worker starts.
+Never edit an earlier run's plan; write a new one and link it. Brief size follows
+the model: one full Brief per phase for Claude and Codex, small step-by-step child
+Briefs for Gemini.
+
+**Docs live only in 876 Projects.** Never create a docs site, a `docs/` folder or
+docs files in a repository. Before changing code, call `projects_context` with your
+paths and read the pages it lists. The last phase of every plan is documentation:
+a Gemini writer reads the merged code first, writes Stripe-style pages and publishes
+them with the `docs.write` workflow to the owning project.
+
+**Finish.** When the PR is merged, run `eight76 run finalize --run <id>`: it imports
+the plan a final time, records decisions and links, runs the docs check, stops the
+run's workers, removes its clean worktrees and temp files, and writes a cleanup
+receipt. Delete `plans/<slug>/` in the same PR. Run `fleet-reap` before launching
+workers and after they finish.
+
+<!-- END:876-ecosystem -->
