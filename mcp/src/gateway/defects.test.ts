@@ -97,6 +97,14 @@ describe('selectFields on list envelopes', () => {
     })
   })
 
+  it('applies the fields inside a single wrapped record', () => {
+    expect(
+      selectFields({ run: { id: 'imprun_1', status: 'implementing', title: 'x' } }, [
+        'status',
+      ])
+    ).toEqual({ run: { status: 'implementing' } })
+  })
+
   it('still selects keys of the envelope itself', () => {
     expect(
       selectFields({ steps: [step], totalCount: 1 }, ['totalCount'])
