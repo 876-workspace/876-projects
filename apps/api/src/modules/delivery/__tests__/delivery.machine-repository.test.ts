@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { tx, database } = vi.hoisted(() => {
   const tx = {
-    $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     machine: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
     machineEnrollment: { findFirst: vi.fn(), create: vi.fn() },
   }
@@ -48,7 +48,7 @@ beforeEach(() => {
 describe('delivery.machine repository', () => {
   it('serializes first enrollment and stores only the supplied hash', async () => {
     expect(await enrollMachine(input)).toBe('enrolled')
-    expect(tx.$queryRaw).toHaveBeenCalledOnce()
+    expect(tx.$executeRaw).toHaveBeenCalledOnce()
     expect(tx.machine.findUnique).toHaveBeenCalledWith({
       where: { tenantId_id: { tenantId: 'tenant', id: 'machine' } },
     })
