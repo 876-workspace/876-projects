@@ -129,7 +129,14 @@ export function selectFields(
   }
   if (inner.length) {
     for (const [key, value] of Object.entries(structured)) {
-      if (!Array.isArray(value) || key in (out as Json)) continue
+      if (key in (out as Json)) continue
+      // A single wrapped record ({ run: {...} }) gets the same projection as a list item.
+      if (isObject(value)) {
+        const picked = selectFields(value, inner)
+        if (Object.keys(picked).length) (out as Json)[key] = picked
+        continue
+      }
+      if (!Array.isArray(value)) continue
       const items = value
         .map((item) => (isObject(item) ? selectFields(item, inner) : item))
         .filter((item) => !isObject(item) || Object.keys(item).length > 0)

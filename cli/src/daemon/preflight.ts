@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -309,7 +310,9 @@ export async function resolveHarnessModels(
   customRunner?: (
     harnessId: HarnessId,
     account?: string
-  ) => Promise<string[] | null>
+  ) => Promise<string[] | null>,
+  /** The profile's env (for example HOME for a second agy account); the listing must see the same account. */
+  profileEnv: Record<string, string> = {}
 ): Promise<string[] | null> {
   if (customRunner) {
     return customRunner(harnessId, account)
@@ -319,7 +322,7 @@ export async function resolveHarnessModels(
     host.homeDir,
     '.876',
     'cache',
-    `models-${harnessId}-${account || 'default'}.json`
+    `models-${harnessId}-${account || (profileEnv.HOME ? createHash('sha256').update(profileEnv.HOME).digest('hex').slice(0, 12) : 'default')}.json`
   )
 
   try {
@@ -367,7 +370,7 @@ export async function resolveHarnessModels(
           .join(host.pathSeparator)
 
         const child = nodeSpawn(listingCmd[0], listingCmd.slice(1), {
-          env: { ...process.env, PATH: path },
+          env: { ...process.env, PATH: path, ...profileEnv },
           stdio: ['ignore', 'pipe', 'ignore'],
         })
 
@@ -718,7 +721,8 @@ export async function runPreflight(
     profile.harness as HarnessId,
     profile.account,
     host,
-    probes.listModels
+    probes.listModels,
+    profile.env ?? {}
   )
   if (availableModels && availableModels.length > 0) {
     const targetModelLower = profile.model.toLowerCase()
