@@ -218,4 +218,39 @@ describe('agent session activity repository', () => {
       "Inspect the worker's working tree."
     )
   })
+
+  it('guards lostBinding against local/no-heartbeat bindings and recent server activity', async () => {
+    const execUpdateMany = vi.fn().mockResolvedValue({ count: 0 })
+    const findMany = vi.fn().mockResolvedValue([])
+    const bindingUpdateMany = vi.fn()
+    const tx = {
+      execution: { updateMany: execUpdateMany, findMany },
+      executionRuntimeBinding: { updateMany: bindingUpdateMany },
+    } as unknown as Prisma.TransactionClient
+    await reconcile(tx, 'tenant', 10_000n)
+    const whereArg = findMany.mock.calls[0]?.[0]?.where as {
+      OR: unknown[]
+    }
+    const lostBranch = whereArg.OR[2] as {
+      AND: unknown[]
+      runtimeBinding: { is: { provider?: unknown; OR: unknown[] } }
+    }
+    expect(lostBranch.runtimeBinding.is.provider).toEqual({ not: 'local' })
+    expect(lostBranch.runtimeBinding.is.OR).toEqual([
+      { heartbeatAt: { lte: 9_400n } },
+      {
+        heartbeatAt: null,
+        pid: { not: null },
+        runtimeUpdatedAt: { lte: 9_400n },
+      },
+    ])
+    expect(lostBranch.AND).toEqual([
+      {
+        OR: [
+          { lastServerActivityAt: null },
+          { lastServerActivityAt: { lte: 9_400n } },
+        ],
+      },
+    ])
+  })
 })

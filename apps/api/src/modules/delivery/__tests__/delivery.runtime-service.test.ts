@@ -9,6 +9,7 @@ const { repository, service } = vi.hoisted(() => ({
     retrieveExecutionWithContext: vi.fn(),
     retrieveLatestReport: vi.fn(),
     createExecutionNotice: vi.fn(),
+    updateExecutionIfStatus: vi.fn(),
   },
   service: { resolveEnabledTenant: vi.fn() },
 }))
@@ -253,14 +254,20 @@ describe('supervised launch updates', () => {
   it('preserves the daemon end format and sanitizes its evidence', async () => {
     const token = 'sk-1234567890abcdef1234567890abcdef'
     await updateDelegationRuntime('org', 'child', {
-      runtimeStatus: 'exited', endReason: 'usage-limit', endClass: 'quota',
+      runtimeStatus: 'exited',
+      endReason: 'usage-limit',
+      endClass: 'quota',
       endNotice: `876-ended: quota account=agy2 bucket=claude window=weekly~ resets=2026-11-15T17:30Z run=run_1 machine=hz-agents\nevidence: quota reached Authorization: Bearer ${token}\nwork: worktree /work/feature (3 files changed), report not written. Resume: delegate again.`,
     })
     const notice = notices().find((notice) => notice.kind === 'child.exited')
-    expect(notice.summary).toContain('876-ended: quota account=agy2 bucket=claude window=weekly~')
+    expect(notice.summary).toContain(
+      '876-ended: quota account=agy2 bucket=claude window=weekly~'
+    )
     expect(notice.summary).toContain('\nevidence: quota reached')
     expect(notice.summary).not.toContain(token)
-    expect(notice.summary).toContain('\nwork: worktree /work/feature (3 files changed)')
+    expect(notice.summary).toContain(
+      '\nwork: worktree /work/feature (3 files changed)'
+    )
   })
 
   it('tells the parent a process was lost when the daemon reports lost', async () => {
@@ -356,5 +363,97 @@ describe('supervised launch updates', () => {
       { delegatedExecutionId: 'child' }
     )
     expect(forbidden.error?.code).toBe('projects/forbidden')
+  })
+
+  it.each([
+    ['startup_failed', 'failed', 'execution.failed'],
+    ['lost', 'interrupted', 'execution.interrupted'],
+  ] as const)(
+    'moves a queued execution out of queued when runtimeStatus becomes %s so failed launches release worker slots',
+    async (runtimeStatus, terminalStatus, eventType) => {
+      repository.retrieveExecution.mockResolvedValue({
+        id: 'child',
+        runId: 'run',
+        parentExecutionId: 'parent',
+        status: 'queued',
+      })
+      repository.updateExecutionIfStatus.mockResolvedValue({
+        id: 'child',
+        status: terminalStatus,
+      })
+
+      const res = await updateDelegationRuntime('org', 'child', {
+        runtimeStatus,
+        exitCode: 1,
+        terminationReason: 'Launch failed before handshake.',
+      })
+
+      expect(res.data).toEqual({ updated: true })
+      expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
+        'tenant',
+        'child',
+        'queued',
+        expect.objectContaining({
+          status: terminalStatus,
+          finishedAt: expect.any(BigInt),
+          exitCode: 1,
+          terminationReason: 'Launch failed before handshake.',
+          updatedAt: expect.any(BigInt),
+        }),
+        expect.objectContaining({
+          eventType,
+          actorType: 'system',
+          occurredAt: expect.any(BigInt),
+        })
+      )
+    }
+  )
+
+  it('does not overwrite an already-running execution via queued slot transition', async () => {
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'child',
+      runId: 'run',
+      parentExecutionId: 'parent',
+      status: 'running',
+    })
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'startup_failed',
+    })
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
+
+  it('reconciles observed daemon bind over a legacy local binding instead of returning invalid-request conflict', async () => {
+    repository.bindExecutionRuntime.mockResolvedValue('conflict')
+    repository.retrieveExecutionWithContext.mockResolvedValue({
+      id: 'child',
+      runId: 'run',
+      parentExecutionId: null,
+      runtimeBinding: {
+        provider: 'local',
+        authority: 'observed',
+      },
+    })
+    repository.updateProcessRuntime.mockResolvedValue({
+      kind: 'updated',
+      runtimeStatus: 'running',
+    })
+
+    const res = await bindDelegationRuntime('org', 'child', {
+      provider: '876-daemon',
+      authority: 'observed',
+      pid: 4321,
+      machineId: 'mach_1',
+    })
+
+    expect(res.data).toEqual({ bound: true })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        executionId: 'child',
+        provider: '876-daemon',
+        authority: 'observed',
+        pid: 4321,
+        machineId: 'mach_1',
+      })
+    )
   })
 })

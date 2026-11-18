@@ -200,7 +200,8 @@ export async function runDaemon(
           homeDir: options.homeDir,
           selfPid: process.pid,
           links: {
-            executionOf: (pid, startTime) => running.executionOf(pid, startTime),
+            executionOf: (pid, startTime) =>
+              running.executionOf(pid, startTime),
           },
         }))
   const heavy = new HeavyQueue({
@@ -237,7 +238,11 @@ export async function runDaemon(
         kind: 'runtime-update',
         body: {
           metadata: {
-            cleanup: { at: Date.now(), target: action.target, reason: action.reason },
+            cleanup: {
+              at: Date.now(),
+              target: action.target,
+              reason: action.reason,
+            },
           },
         },
       }),
@@ -385,16 +390,27 @@ export async function runDaemon(
     onStartupFailure: async (entry, classification, outputTail) => {
       if (!entry.executionId) return false
       const api = await delegationApi()
-      return api ? handleDelegationExit({
-        ...delegationContext(api), executionId: entry.executionId,
-        classification, outputTail, startup: true,
-      }) : false
+      return api
+        ? handleDelegationExit({
+            ...delegationContext(api),
+            executionId: entry.executionId,
+            classification,
+            outputTail,
+            startup: true,
+          })
+        : false
     },
     onStartupEvidence: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
       const api = await delegationApi()
-      if (api) await handleDelegationExit({ ...delegationContext(api), executionId: entry.executionId,
-        classification, outputTail, evidenceOnly: true })
+      if (api)
+        await handleDelegationExit({
+          ...delegationContext(api),
+          executionId: entry.executionId,
+          classification,
+          outputTail,
+          evidenceOnly: true,
+        })
     },
   })
   let finish!: () => void
@@ -427,19 +443,44 @@ export async function runDaemon(
       ),
   })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
-  const stop = async () => {
-    commandChannel.stop()
-    cleanup.stop()
-    await observer.stop()
-    running.stop()
-    await commandChannel.settle()
-    await machine.settle()
-    await heavy.stop()
-    await new Promise<void>((resolve) => server.close(() => resolve()))
-    await rm(paths.socket, { force: true })
-    await rm(paths.lock, { force: true })
-    finish()
-  }
+  let stopping: Promise<void> | null = null
+  const stop = () =>
+    (stopping ??= (async () => {
+      try {
+        commandChannel.stop()
+        cleanup.stop()
+        await observer.stop()
+        running.stop()
+        await Promise.race([
+          Promise.allSettled([
+            commandChannel.settle(),
+            machine.settle(),
+            heavy.stop(),
+          ]),
+          new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+        ])
+        await new Promise<void>((resolve) => {
+          let settled = false
+          const done = () => {
+            if (settled) return
+            settled = true
+            resolve()
+          }
+          server.close(done)
+          const timer = setTimeout(() => {
+            ;(
+              server as { closeAllConnections?: () => void }
+            ).closeAllConnections?.()
+            done()
+          }, 50)
+          timer.unref?.()
+        })
+      } finally {
+        await rm(paths.socket, { force: true }).catch(() => undefined)
+        await rm(paths.lock, { force: true }).catch(() => undefined)
+        finish()
+      }
+    })())
   const server = await startServer(paths.socket, {
     'heavy.enqueue': async (params) => {
       const validFingerprint =
@@ -455,11 +496,14 @@ export async function runDaemon(
           params.verify.name.length > 0 &&
           params.verify.name.length <= 200 &&
           (params.verify.kind === undefined ||
-            (typeof params.verify.kind === 'string' && params.verify.kind.length <= 100)) &&
+            (typeof params.verify.kind === 'string' &&
+              params.verify.kind.length <= 100)) &&
           (params.verify.level === undefined ||
-            (typeof params.verify.level === 'string' && params.verify.level.length <= 100)) &&
+            (typeof params.verify.level === 'string' &&
+              params.verify.level.length <= 100)) &&
           (params.verify.cwd === undefined ||
-            (typeof params.verify.cwd === 'string' && params.verify.cwd.length <= 500)))
+            (typeof params.verify.cwd === 'string' &&
+              params.verify.cwd.length <= 500)))
       if (
         !['check', 'test', 'build', 'install', 'deploy', 'migrate'].includes(
           params.jobClass
@@ -477,7 +521,8 @@ export async function runDaemon(
           params.provenance !== 'queued' &&
           params.provenance !== 'guarded') ||
         (params.command !== undefined &&
-          (typeof params.command !== 'string' || params.command.length > 2000)) ||
+          (typeof params.command !== 'string' ||
+            params.command.length > 2000)) ||
         !validFingerprint ||
         !validVerify
       )
@@ -507,7 +552,11 @@ export async function runDaemon(
       ),
     }),
     'heavy.finish': async (params) => {
-      await heavy.finish(params.id, Boolean(params.expired), params.verifyResult)
+      await heavy.finish(
+        params.id,
+        Boolean(params.expired),
+        params.verifyResult
+      )
       return { released: true }
     },
     'heavy.check': async (params) => {
@@ -615,9 +664,21 @@ export async function runDaemon(
     'fleet.cleanup': (params) =>
       cleanup.pass(params.runId ? 'run' : 'manual', params.runId ?? null),
     'fleet.stop': (params) => {
-      if (!Number.isSafeInteger(params.pid) || params.pid <= 0 || typeof params.startTime !== 'string' || !params.startTime)
-        throw new RequestError('bad-request', 'fleet.stop needs pid and startTime.')
-      return cleanup.stopProcess(params.pid, params.startTime, params.requestedBy ?? null)
+      if (
+        !Number.isSafeInteger(params.pid) ||
+        params.pid <= 0 ||
+        typeof params.startTime !== 'string' ||
+        !params.startTime
+      )
+        throw new RequestError(
+          'bad-request',
+          'fleet.stop needs pid and startTime.'
+        )
+      return cleanup.stopProcess(
+        params.pid,
+        params.startTime,
+        params.requestedBy ?? null
+      )
     },
     shutdown: async () => {
       setImmediate(() => void stop())

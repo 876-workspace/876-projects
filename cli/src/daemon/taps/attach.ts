@@ -42,7 +42,43 @@ const DEFAULT_SUBAGENT_POLL_MS = 1_000
 const MAX_ANCESTOR_HOPS = 16
 const CODEX_HEAD_BYTES = 8 * 1024
 const MAX_SOURCE_EVENT_ID_LENGTH = 300
+const MAX_OBSERVER_FIELD_LENGTH = 300
+const OBSERVER_BACKOFF_INITIAL_MS = 5_000
+const OBSERVER_BACKOFF_MAX_MS = 300_000
+const OBSERVER_TRANSIENT_CODE =
+  /^(?:network\/|projects\/(?:service-unavailable|internal-error|rate-limited|timeout)|.*(?:timeout|rate-limit))$/i
 const T3_ANCESTOR_RE = /^t3(?:-resource-monitor)?$/
+
+function extractErrorCode(message: string | null | undefined): string | null {
+  if (!message) return null
+  const labeled = /\bcode:\s*([a-z0-9_-]+\/[a-z0-9_-]+)/i.exec(message)
+  if (labeled?.[1]) return labeled[1]
+  const direct = /(?:^|\s)(projects\/[a-z0-9_-]+|network\/[a-z0-9_-]+)/i.exec(
+    message
+  )
+  return direct?.[1] ?? null
+}
+
+function isPermanentObserverFailure(result: {
+  error: string | null
+  status?: number
+  code?: string
+}): boolean {
+  if (
+    typeof result.status === 'number' &&
+    result.status >= 400 &&
+    result.status < 500
+  ) {
+    return (
+      result.status !== 408 && result.status !== 425 && result.status !== 429
+    )
+  }
+  const code = result.code ?? extractErrorCode(result.error)
+  if (code) return !OBSERVER_TRANSIENT_CODE.test(code)
+  return /\bHTTP\s+4(?:0[0-79]|1\d|2[0-46-8]|[3-9]\d)\b/i.test(
+    result.error ?? ''
+  )
+}
 
 export interface ProcessScan {
   table: ProcessTable
@@ -136,10 +172,7 @@ function processStartMs(
   return null
 }
 
-function hasT3Ancestor(
-  proc: ObservedProcess,
-  table: ProcessTable
-): boolean {
+function hasT3Ancestor(proc: ObservedProcess, table: ProcessTable): boolean {
   if (
     proc.protectedReason === 'T3 server' ||
     proc.protectedReason === 'Codex app-server'
@@ -168,7 +201,10 @@ function hasT3Ancestor(
   return false
 }
 
-function cliFlagValue(args: readonly string[], flag: string): string | undefined {
+function cliFlagValue(
+  args: readonly string[],
+  flag: string
+): string | undefined {
   for (let i = 0; i < args.length; i += 1) {
     const arg = args[i]!
     if (arg === flag && args[i + 1]) return args[i + 1]
@@ -207,7 +243,9 @@ async function resolveClaudeTranscript(input: {
           return { file: direct, nativeSessionId: input.nativeSessionId }
         }
       }
-      const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
+      const entries = await readdir(dir, { withFileTypes: true }).catch(
+        () => []
+      )
       let best: { file: string; mtimeMs: number } | null = null
       for (const entry of entries) {
         if (!entry.isFile() || !entry.name.endsWith('.jsonl')) continue
@@ -251,7 +289,10 @@ async function resolveClaudeTranscript(input: {
   return null
 }
 
-async function collectCodexRolloutFiles(dir: string, out: string[]): Promise<void> {
+async function collectCodexRolloutFiles(
+  dir: string,
+  out: string[]
+): Promise<void> {
   const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
   for (const entry of entries) {
     const full = join(dir, entry.name)
@@ -334,11 +375,7 @@ async function resolveCodexTranscript(input: {
   for (const candidate of candidates) {
     const meta = await readCodexSessionMeta(candidate.file)
     if (!meta) continue
-    if (
-      input.nativeSessionId &&
-      meta.id &&
-      meta.id !== input.nativeSessionId
-    ) {
+    if (input.nativeSessionId && meta.id && meta.id !== input.nativeSessionId) {
       continue
     }
     if (targetCwd && meta.cwd && resolve(meta.cwd) === targetCwd) {
@@ -347,7 +384,11 @@ async function resolveCodexTranscript(input: {
         nativeSessionId: meta.id ?? input.nativeSessionId,
       }
     }
-    if (!targetCwd && input.nativeSessionId && meta.id === input.nativeSessionId) {
+    if (
+      !targetCwd &&
+      input.nativeSessionId &&
+      meta.id === input.nativeSessionId
+    ) {
       return { file: candidate.file, nativeSessionId: meta.id }
     }
   }
@@ -431,7 +472,9 @@ async function loadHookContext(
   }
 }
 
-async function listSubagentFiles(mainTranscriptFile: string): Promise<string[]> {
+async function listSubagentFiles(
+  mainTranscriptFile: string
+): Promise<string[]> {
   const sessionDir = join(
     dirname(mainTranscriptFile),
     basename(mainTranscriptFile, '.jsonl')
@@ -775,6 +818,10 @@ export function createTranscriptAttacher(
 
     let observerPromise: Promise<{ observerId: string } | null> | null = null
     let registeredNativeId: string | null = null
+    const permanentFailedSids = new Set<string>()
+    const warnedFailures = new Set<string>()
+    let transientFailures = 0
+    let nextObserverRetryAtMs = 0
 
     const session: AttachedSession = {
       key,
@@ -816,11 +863,33 @@ export function createTranscriptAttacher(
     session.sink = {
       ensureObserver: async (sid) => {
         if (session.observerId) return { observerId: session.observerId }
-        if (!sid) return null
-        if (observerPromise && registeredNativeId === sid) {
+        const cleanSid = sid.trim()
+        if (!cleanSid || cleanSid.length > MAX_OBSERVER_FIELD_LENGTH) {
+          if (cleanSid && !warnedFailures.has(cleanSid)) {
+            warnedFailures.add(cleanSid)
+            options.warn?.(
+              `observer registration failed for ${key}: invalid externalSessionId`
+            )
+          }
+          permanentFailedSids.add(cleanSid)
+          return null
+        }
+        if (permanentFailedSids.has(cleanSid)) return null
+        if (now() < nextObserverRetryAtMs) return null
+        if (observerPromise && registeredNativeId === cleanSid) {
           return observerPromise
         }
-        registeredNativeId = sid
+        registeredNativeId = cleanSid
+        const adapterInstanceId = (executionId ?? key).slice(
+          0,
+          MAX_OBSERVER_FIELD_LENGTH
+        )
+        const warnOnce = (detail: string) => {
+          const warnKey = `${cleanSid}:${detail}`
+          if (warnedFailures.has(warnKey)) return
+          warnedFailures.add(warnKey)
+          options.warn?.(`observer registration failed for ${key}: ${detail}`)
+        }
         observerPromise = (async () => {
           const delegation = await Promise.resolve(options.api()).catch(
             () => null
@@ -828,18 +897,30 @@ export function createTranscriptAttacher(
           if (!delegation) return null
           const res = await delegation.launch.registerObserver({
             ...(executionId ? { executionId } : {}),
-            adapterInstanceId: executionId ?? key,
-            externalSessionId: sid,
+            adapterInstanceId,
+            externalSessionId: cleanSid,
             harnessKey: hookHarness,
             harnessVersion: null,
-            projectId,
+            ...(projectId ? { projectId } : {}),
           })
           if (res.error || !res.data) {
-            options.warn?.(
-              `observer registration failed for ${key}: ${res.error ?? 'unknown'}`
+            const detail = res.error ?? 'unknown'
+            if (isPermanentObserverFailure(res)) {
+              permanentFailedSids.add(cleanSid)
+              warnOnce(detail)
+              return null
+            }
+            transientFailures += 1
+            const delayMs = Math.min(
+              OBSERVER_BACKOFF_MAX_MS,
+              OBSERVER_BACKOFF_INITIAL_MS * 2 ** (transientFailures - 1)
             )
+            nextObserverRetryAtMs = now() + delayMs
+            warnOnce(detail)
             return null
           }
+          transientFailures = 0
+          nextObserverRetryAtMs = 0
           session.observerId = res.data.id
           return { observerId: res.data.id }
         })()

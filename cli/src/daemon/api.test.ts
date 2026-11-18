@@ -285,11 +285,22 @@ describe('createDaemonApi deliver', () => {
     const postMock = vi
       .fn()
       .mockResolvedValueOnce({
-        data: { accountRef: 'ref_1', providerKey: 'anthropic', label: 'Claude 2', kind: 'subscription' },
+        data: {
+          accountRef: 'ref_1',
+          providerKey: 'anthropic',
+          label: 'Claude 2',
+          kind: 'subscription',
+        },
         error: null,
       })
       .mockResolvedValueOnce({
-        data: { id: 'inst_1', accountRef: 'ref_1', machineId: 'm_1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
+        data: {
+          id: 'inst_1',
+          accountRef: 'ref_1',
+          machineId: 'm_1',
+          harnessKey: 'claude',
+          configLocation: '~/.claude-account2',
+        },
         error: null,
       })
     const api = createDaemonApi({ ...fakeHttp(), post: postMock })
@@ -305,10 +316,23 @@ describe('createDaemonApi deliver', () => {
       harnessKey: 'claude',
       configLocation: '~/.claude-account2',
     })
-    expect(account).toMatchObject({ accountRef: 'ref_1', providerKey: 'anthropic' })
+    expect(account).toMatchObject({
+      accountRef: 'ref_1',
+      providerKey: 'anthropic',
+    })
     expect(instance).toMatchObject({ id: 'inst_1', machineId: 'm_1' })
-    expect(postMock).toHaveBeenNthCalledWith(1, '/delivery/accounts', expect.objectContaining({ accountRef: 'ref_1' }), expect.anything())
-    expect(postMock).toHaveBeenNthCalledWith(2, '/delivery/account-instances', expect.objectContaining({ machineId: 'm_1' }), expect.anything())
+    expect(postMock).toHaveBeenNthCalledWith(
+      1,
+      '/delivery/accounts',
+      expect.objectContaining({ accountRef: 'ref_1' }),
+      expect.anything()
+    )
+    expect(postMock).toHaveBeenNthCalledWith(
+      2,
+      '/delivery/account-instances',
+      expect.objectContaining({ machineId: 'm_1' }),
+      expect.anything()
+    )
   })
 })
 
@@ -652,8 +676,14 @@ describe('createDaemonVerificationApi', () => {
   it('resolves runId, creates verifications, patches verifications, and fails open on error', async () => {
     const sessionMock = vi
       .fn()
-      .mockResolvedValueOnce({ data: { id: 'agex_1', runId: 'run_42' }, error: null })
-      .mockResolvedValueOnce({ data: null, error: { code: 'network/offline', message: 'down' } })
+      .mockResolvedValueOnce({
+        data: { id: 'agex_1', runId: 'run_42' },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'network/offline', message: 'down' },
+      })
     const postMock = vi
       .fn()
       .mockResolvedValueOnce({ data: { id: 'verif_9' }, error: null })
@@ -661,7 +691,10 @@ describe('createDaemonVerificationApi', () => {
     const patchMock = vi
       .fn()
       .mockResolvedValueOnce({ data: { id: 'verif_9' }, error: null })
-      .mockResolvedValueOnce({ data: null, error: { code: 'projects/error', message: 'fail' } })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'projects/error', message: 'fail' },
+      })
 
     const api = createDaemonVerificationApi({
       session: sessionMock,
@@ -693,12 +726,52 @@ describe('createDaemonVerificationApi', () => {
       })
     ).toBeNull()
 
-    expect(await api.updateVerification('verif_9', { status: 'passed', exitCode: 0 })).toBe(true)
+    expect(
+      await api.updateVerification('verif_9', { status: 'passed', exitCode: 0 })
+    ).toBe(true)
     expect(patchMock).toHaveBeenCalledWith(
       '/delivery/verifications/verif_9',
       { status: 'passed', exitCode: 0 },
       expect.anything()
     )
-    expect(await api.updateVerification('verif_9', { status: 'failed' })).toBe(false)
+    expect(await api.updateVerification('verif_9', { status: 'failed' })).toBe(
+      false
+    )
+  })
+
+  it('strips invalid empty machineId, threadRef, and non-positive pid on bind delivery', async () => {
+    const postMock = vi
+      .fn()
+      .mockResolvedValue({ data: { bound: true }, error: null })
+    const fakeHttp: DaemonHttpApi = {
+      session: vi.fn(),
+      reports: vi.fn(),
+      brief: vi.fn(),
+      get: vi.fn(),
+      post: postMock,
+      patch: vi.fn(),
+    }
+    const api = createDaemonApi(fakeHttp)
+    const res = await api.deliver({
+      key: 'bind:agex_clean',
+      executionId: 'agex_clean',
+      kind: 'bind',
+      body: {
+        provider: '876-daemon',
+        authority: 'observed',
+        pid: 0,
+        machineId: '   ',
+        threadRef: '',
+      },
+      createdAt: 1000,
+      attempts: 0,
+      nextAttemptAt: 1000,
+    })
+    expect(res).toEqual({ ok: true })
+    expect(postMock).toHaveBeenCalledWith(
+      '/delivery/executions/agex_clean/runtime-binding',
+      { provider: '876-daemon', authority: 'observed' },
+      expect.anything()
+    )
   })
 })

@@ -57,11 +57,13 @@ it('detects when a built MCP revision lags checkout origin/main or API minClient
     cwd: dir,
   })
 
-  const fetchMock = vi.fn().mockResolvedValue(
-    new Response(
-      JSON.stringify({ data: { commit: head, minClientVersion: '0.2.0' } })
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(
+        JSON.stringify({ data: { commit: head, minClientVersion: '0.2.0' } })
+      )
     )
-  )
   const result = await inspectMcpBuildCurrency({
     homeDir: dir,
     env: { PROJECTS_MCP_SOURCE: dir },
@@ -107,4 +109,85 @@ it('reads x-projects-min-client-version header when health body omits minClientV
   expect(result.minClientVersion).toBe('0.3.0')
   expect(result.stale).toBe(true)
   expect(result.warning).toContain('minimum 0.3.0')
+})
+
+it('treats a built feature branch commit containing origin/main as current', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mcp-currency-ancestry-ok-'))
+  tempDirs.push(dir)
+  const mcpDir = join(dir, 'mcp')
+  await mkdir(join(mcpDir, 'dist'), { recursive: true })
+  await writeFile(
+    join(mcpDir, 'package.json'),
+    JSON.stringify({ name: '@876/projects-mcp', version: '0.1.0' })
+  )
+  execFileSync('git', ['init'], { cwd: dir })
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+    cwd: dir,
+  })
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir })
+  await writeFile(join(mcpDir, 'index.ts'), 'base\n')
+  execFileSync('git', ['add', '.'], { cwd: dir })
+  execFileSync('git', ['commit', '-m', 'main'], { cwd: dir })
+  execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], {
+    cwd: dir,
+  })
+
+  await writeFile(join(mcpDir, 'feature.ts'), 'feature\n')
+  execFileSync('git', ['add', '.'], { cwd: dir })
+  execFileSync('git', ['commit', '-m', 'feature ahead of main'], { cwd: dir })
+  const featureHead = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
+    cwd: dir,
+    encoding: 'utf8',
+  }).trim()
+  await writeFile(
+    join(mcpDir, 'dist', '.build-revision'),
+    `${featureHead}-dirty\n`
+  )
+
+  const result = await inspectMcpBuildCurrency({
+    homeDir: dir,
+    env: { PROJECTS_MCP_SOURCE: dir },
+  })
+
+  expect(result.stale).toBe(false)
+  expect(result.warning).toBeNull()
+})
+
+it('flags an ancestor commit strictly behind origin/main as stale', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'mcp-currency-ancestry-behind-'))
+  tempDirs.push(dir)
+  const mcpDir = join(dir, 'mcp')
+  await mkdir(join(mcpDir, 'dist'), { recursive: true })
+  await writeFile(
+    join(mcpDir, 'package.json'),
+    JSON.stringify({ name: '@876/projects-mcp', version: '0.1.0' })
+  )
+  execFileSync('git', ['init'], { cwd: dir })
+  execFileSync('git', ['config', 'user.email', 'test@example.com'], {
+    cwd: dir,
+  })
+  execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir })
+  await writeFile(join(mcpDir, 'index.ts'), 'base\n')
+  execFileSync('git', ['add', '.'], { cwd: dir })
+  execFileSync('git', ['commit', '-m', 'old'], { cwd: dir })
+  const oldRev = execFileSync('git', ['rev-parse', '--short=12', 'HEAD'], {
+    cwd: dir,
+    encoding: 'utf8',
+  }).trim()
+
+  await writeFile(join(mcpDir, 'index.ts'), 'newer main\n')
+  execFileSync('git', ['add', '.'], { cwd: dir })
+  execFileSync('git', ['commit', '-m', 'new main'], { cwd: dir })
+  execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], {
+    cwd: dir,
+  })
+  await writeFile(join(mcpDir, 'dist', '.build-revision'), `${oldRev}\n`)
+
+  const result = await inspectMcpBuildCurrency({
+    homeDir: dir,
+    env: { PROJECTS_MCP_SOURCE: dir },
+  })
+
+  expect(result.stale).toBe(true)
+  expect(result.warning).toContain(`Built MCP revision (${oldRev}) is behind`)
 })

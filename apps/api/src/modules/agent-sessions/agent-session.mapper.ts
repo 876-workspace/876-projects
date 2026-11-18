@@ -39,7 +39,7 @@ export const sessionInclude = {
   },
   assignedIssue: true,
   task: { select: { id: true, title: true } },
-  brief: { select: { id: true, title: true } },
+  brief: { select: { id: true, key: true, title: true } },
   runtimeBinding: {
     select: {
       provider: true,
@@ -714,7 +714,15 @@ export function mapSession(
     },
     assignment: {
       task: row.task ? { id: row.task.id, title: row.task.title } : null,
-      brief: row.brief ? { id: row.brief.id, title: row.brief.title } : null,
+      brief: row.brief
+        ? {
+            id: row.brief.id,
+            ...('key' in row.brief && row.brief.key !== undefined
+              ? { key: row.brief.key }
+              : {}),
+            title: row.brief.title,
+          }
+        : null,
     },
     runtime: row.runtimeBinding
       ? {
@@ -738,6 +746,10 @@ export function mapSession(
     processHeartbeatAt,
     processAuthority,
     briefId: row.briefId ?? row.brief?.id ?? null,
+    briefKey:
+      row.brief && 'key' in row.brief && typeof row.brief.key === 'string'
+        ? row.brief.key
+        : null,
     attempt,
     nativeRef: row.nativeRef ?? null,
     ...((row.runtimeConfiguration as { changedPaths?: unknown } | null)

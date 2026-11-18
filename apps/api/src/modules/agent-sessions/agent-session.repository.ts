@@ -246,12 +246,25 @@ export async function reconcile(
     finishedAt: null,
     sessionOutcome: null,
     status: { in: ['queued', 'running'] },
+    AND: [
+      {
+        OR: [
+          { lastServerActivityAt: null },
+          { lastServerActivityAt: { lte: lostCutoff } },
+        ],
+      },
+    ],
     runtimeBinding: {
       is: {
+        provider: { not: 'local' },
         runtimeStatus: { in: ['pending', 'starting', 'connected', 'running'] },
         OR: [
           { heartbeatAt: { lte: lostCutoff } },
-          { heartbeatAt: null, runtimeUpdatedAt: { lte: lostCutoff } },
+          {
+            heartbeatAt: null,
+            pid: { not: null },
+            runtimeUpdatedAt: { lte: lostCutoff },
+          },
         ],
       },
     },
@@ -552,6 +565,36 @@ export async function touch(tenantId: string, id: string) {
   })
 }
 
+export async function findOpenRunByIssue(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  issueId: string
+): Promise<{ id: string; status: string; startedAt: bigint | null } | null> {
+  return (
+    (await (
+      tx.run as Prisma.TransactionClient['run'] & {
+        findFirst?: (args: {
+          where: Prisma.RunWhereInput
+          orderBy: Prisma.RunOrderByWithRelationInput[]
+          select: { id: true; status: true; startedAt: true }
+        }) => Promise<{
+          id: string
+          status: string
+          startedAt: bigint | null
+        } | null>
+      }
+    )?.findFirst?.({
+      where: {
+        tenantId,
+        issueId,
+        status: { notIn: ['completed', 'canceled', 'failed'] },
+      },
+      orderBy: [{ number: 'desc' }, { createdAt: 'desc' }],
+      select: { id: true, status: true, startedAt: true },
+    })) ?? null
+  )
+}
+
 export async function startLookups(
   tenantId: string,
   input: {
@@ -561,15 +604,32 @@ export async function startLookups(
     issueKey?: string
   }
 ) {
-  const project = await prisma.project.findFirst({
-    where: {
-      tenantId,
-      ...(input.projectId
-        ? { id: input.projectId }
-        : { key: input.projectKey }),
-    },
-    select: { id: true },
-  })
+  let project: { id: string } | null = null
+  let preloadedIssue: { id: string } | null = null
+  if (input.projectId || input.projectKey) {
+    project = await prisma.project.findFirst({
+      where: {
+        tenantId,
+        ...(input.projectId
+          ? { id: input.projectId }
+          : { key: input.projectKey }),
+      },
+      select: { id: true },
+    })
+  } else if (input.issueKey) {
+    const foundIssue = await prisma.issue.findFirst({
+      where: {
+        tenantId,
+        deletedAt: null,
+        OR: [{ identifier: input.issueKey }, { id: input.issueKey }],
+      },
+      select: { id: true, projectId: true },
+    })
+    if (foundIssue && foundIssue.projectId) {
+      project = { id: foundIssue.projectId }
+      preloadedIssue = { id: foundIssue.id }
+    }
+  }
   if (!project)
     return { project: null, goal: null, issue: null, state: null, type: null }
   const [goal, issue, state, type] = await Promise.all([
@@ -579,17 +639,19 @@ export async function startLookups(
           select: { id: true },
         })
       : null,
-    input.issueKey
-      ? prisma.issue.findFirst({
-          where: {
-            tenantId,
-            projectId: project.id,
-            identifier: input.issueKey,
-            deletedAt: null,
-          },
-          select: { id: true },
-        })
-      : null,
+    preloadedIssue
+      ? preloadedIssue
+      : input.issueKey
+        ? prisma.issue.findFirst({
+            where: {
+              tenantId,
+              projectId: project.id,
+              deletedAt: null,
+              OR: [{ identifier: input.issueKey }, { id: input.issueKey }],
+            },
+            select: { id: true },
+          })
+        : null,
     prisma.workflowState.findFirst({
       where: { tenantId, archivedAt: null, isDefault: true },
       orderBy: { position: 'asc' },

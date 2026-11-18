@@ -1,6 +1,6 @@
 # Runbook
 
-Orchestrator: Claude (hz-main), session agex_83382fa51dc9478e9f72871499b5d54e (first session agex_9659ce2d… was wrongly ended by 876; defect 1r-2), Run imprun_4c1975583ab9458492f3debee8bace18, Issue PROJ-250.
+Orchestrator: Claude (hz-main), session agex_2e0825dba88445e4a8007cf30a601faa (agex_9659ce2d… and agex_83382fa5… were wrongly ended by workers' end hooks; defect 1r-2; workers still attach to agex_9659 through the pid ancestry), Run imprun_4c1975583ab9458492f3debee8bace18, Issue PROJ-250.
 
 ## Routes (D10, D11)
 - Implementation: agy4 `claude-sonnet-4-6`, one worker at a time, full Brief per phase. When agy4 is depleted: claude / claude2 Sonnet medium, or Opus low.
@@ -22,11 +22,11 @@ Execution Report → `git status`/`git diff` limited to Owns paths → rerun the
 | Phase | Brief id | Route | Execution | Status | Commit |
 |---|---|---|---|---|---|
 | 0a | impbrf_371a9e66… | agy1-hydrogen | agex_e9503355… | accepted | 9c4f… (spec) |
-| 0b | impbrf_d551db53… | agy3-argon | agex_2717c016… | running | |
+| 0b | impbrf_d551db53… | agy3-argon | agex_2717c016… | accepted | 9c96cf21 |
 | 1 | — | orchestrator (wording) | — | wording done, uncommitted; wiring Brief after Phase 2 | |
 | 1r | impbrf_565694ee… | agy1-hydrogen | agex_925cf68e… | running | |
-| 2 | impbrf_612b3147… | agy4-sonnet | agex_8f4d6526… | running | |
-| 3a | impbrf_c9407d5e… | agy2-argon | | queued after 0a/0b | |
+| 2 | impbrf_612b3147… | agy4-sonnet → claude2-sonnet (agy4 weekly quota out until 2026-11-25) | agex_8f4d6526… (partial) → agex_6336a1ab… (startup_failed) → agex_be3eaea1… | running | |
+| 3a | impbrf_c9407d5e… | agy2-argon | agex_526dc64c… | running | |
 | 3b | impbrf_d4570afb… | agy2-argon | | after 3a | |
 | 4 | | | | pending | |
 | 5 | | | | pending | |
@@ -39,4 +39,6 @@ Execution Report → `git status`/`git diff` limited to Owns paths → rerun the
 
 - 2026-11-18 17:10-17:40: no worker could launch. (1) Production machine enrollment returned 500 since the 2026-11-17 deploy (`pg_advisory_xact_lock` via `$queryRaw`). Fixed in 876-projects #140, re-pinned in 876 #970, API hotfix deployed (owner-approved) as dpl_6trAUoBFADnEvzxivsRRacZt9rAB. (2) The CLI waited 2 s for `delegation.start`; fixed in #141 (120 s), `agent-tools:build` rebuilt on hz-main. foxy-boxy needs `git pull` and `pnpm agent-tools:build` in its 876-projects checkout before use.
 - 17:45-17:55: more defects, all tracked: MCP `fields` returned {} on single-record reads and agy4 model check used the default account (both fixed, #142); failed launches hold slots, a child crash ended the orchestrator session, session start needs a project and opens a second Run, 80 KB session updates, parent filter empty, daemon stop leaves the process, observer spam, outbox drop, doctor ancestry (Brief 1r). Cursor and Grok MCP installed with `eight76 setup`.
+- 18:05-18:15: #143 (failed launches close their Execution) merged, re-pinned in 876 #971 with SDK artifact 1c6fe0f07b813c8b, API deployed (876-projects-gr466mkwe). Claude profiles need full model ids (`claude-sonnet-5-5`); alias rejection is repair 14.
+- 18:15-18:25: #144 (Grok MCP name, MCP delegate.start timeout) merged. Orchestrator session ended a second time when a worker exited (defect 2, evidence in 01r brief); now agex_2e0825db…. foxy-boxy: main a438c3f4, agent-tools rebuilt, daemon restarted, `eight76 setup` all, doctor clean, profiles agy4-sonnet / agy1-hydrogen / claude-sonnet / claude2-sonnet added.
 - Launcher profiles added on hz-main: `agy4-sonnet` (claude-sonnet-4-6, HOME=/root/agy4-home), `agy1-hydrogen` (gemini-4-hydrogen-xhigh).
