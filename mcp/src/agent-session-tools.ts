@@ -162,6 +162,7 @@ export const sessionSchemas = {
   }),
   'session.list': z.object({
     root: text.optional(),
+    parentId: text.optional(),
     project: text.optional(),
     state: z.enum(['live', 'ended', 'all']).optional(),
     limit: z.number().int().min(1).max(100).optional(),
@@ -181,8 +182,7 @@ export function registerAgentSessionTools(
     project: 'Project key or id.',
     issue: 'Existing issue named by the user.',
     goal: 'Goal id.',
-    parent:
-      "On start: session id of the agent that launched you.",
+    parent: 'On start: session id of the agent that launched you.',
     model: 'Reported model.',
     reasoningEffort: 'Reported reasoning effort.',
     role: 'Reported agent role.',
@@ -197,6 +197,7 @@ export function registerAgentSessionTools(
     changedPaths: 'Changed repository paths.',
     acknowledgements: 'Explicit reasons for unfinished child work.',
     root: 'Subtree session id.',
+    parentId: 'Parent session id.',
     state: 'Session state filter.',
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
@@ -386,6 +387,7 @@ export function registerAgentSessionTools(
           }
           const r = await client.agentSessions.list(org, {
             rootId: root,
+            ...(a.parentId ? { parentId: a.parentId } : {}),
             projectId,
             state: a.state,
           })
@@ -393,14 +395,16 @@ export function registerAgentSessionTools(
           const flattened: typeof r.data.sessions = []
           const visit = (sessions: typeof r.data.sessions) => {
             for (const s of sessions) {
-              flattened.push({
-                ...s,
-                children: [],
-                tasks: [],
-                changedPaths: [],
-                summary: null,
-                note: null,
-              })
+              if (!a.parentId || s.parentId === a.parentId) {
+                flattened.push({
+                  ...s,
+                  children: [],
+                  tasks: [],
+                  changedPaths: [],
+                  summary: null,
+                  note: null,
+                })
+              }
               visit(s.children ?? [])
             }
           }
@@ -494,6 +498,51 @@ export function registerAgentSessionTools(
                 ? r.data.releaseNotices.map((n) => `\n${n.message}`).join('')
                 : ''
             : ''
+        if (name === 'session.update') {
+          const openChildren: Array<{
+            id: string
+            state: string
+            briefKey: string | null
+          }> = []
+          const collectOpenChildren = (children: typeof r.data.children) => {
+            for (const child of children ?? []) {
+              if (child.state !== 'ended') {
+                openChildren.push({
+                  id: child.id,
+                  state: child.state,
+                  briefKey:
+                    child.briefKey ??
+                    child.assignment?.brief?.key ??
+                    child.briefId ??
+                    null,
+                })
+              }
+              collectOpenChildren(child.children)
+            }
+          }
+          collectOpenChildren(r.data.children)
+          const notices = [
+            ...(warning ? [warning.trim()] : []),
+            ...(r.data.warnings?.map((w) => w.message) ?? []),
+            ...(r.data.releaseNotices?.map((n) => n.message) ?? []),
+          ]
+          return toolSuccess(
+            `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}`,
+            {
+              id: r.data.id ?? id,
+              sessionId: id,
+              ...(r.data.title ? { title: r.data.title } : {}),
+              stage: r.data.stage,
+              state: r.data.state,
+              ...(r.data.outcome !== undefined
+                ? { outcome: r.data.outcome }
+                : {}),
+              taskCounts: r.data.taskCounts ?? { total: 0, done: 0 },
+              openChildren,
+              notices,
+            }
+          )
+        }
         return toolSuccess(
           `${id} ${r.data.stage} ${r.data.outcome ?? r.data.state}${warning}${docsLine}${releaseWarning}`,
           { ...r.data, sessionId: id }

@@ -1,4 +1,5 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { spawn } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -126,5 +127,45 @@ describe('daemon commands', () => {
     expect(lines).toEqual(['daemon stopping'])
     expect(await commandDaemon(host(), out, ['status'])).toBe(1)
     daemon = null
+  })
+
+  it('refuses start and kills via lock PID when another daemon process is alive without a socket', async () => {
+    await daemon?.stop()
+    daemon = null
+
+    const { daemonPaths } = await import('@876/projects/agent-daemon')
+    const { processStartTime } = await import('@876/projects/agent-lineage')
+    const { isProcessAlive } = await import('./watcher.js')
+    const paths = daemonPaths(home, {
+      PROJECTS_DAEMON_DIR: join(home, 'daemon'),
+    })
+
+    const orphan = spawn(
+      process.execPath,
+      ['-e', 'setInterval(() => {}, 1000)'],
+      {
+        stdio: 'ignore',
+      }
+    )
+    try {
+      const startTime = await processStartTime(orphan.pid!)
+      await writeFile(
+        paths.lock,
+        JSON.stringify({ pid: orphan.pid!, startTime })
+      )
+
+      expect(await commandDaemon(host(), out, ['start'])).toBe(1)
+      expect(lines.at(-1)).toContain(String(orphan.pid))
+
+      expect(await commandDaemon(host(), out, ['stop'])).toBe(0)
+      expect(lines.at(-1)).toContain(`SIGTERM, pid ${orphan.pid}`)
+      expect(await isProcessAlive(orphan.pid!, startTime)).toBe(false)
+    } finally {
+      try {
+        orphan.kill('SIGKILL')
+      } catch {
+        /* already exited */
+      }
+    }
   })
 })

@@ -930,4 +930,166 @@ describe('bundled role defaults', () => {
       await s.close()
     }
   })
+
+  it('returns a compact session.update payload under 4 KB for 20 children', async () => {
+    const s = await setup()
+    const makeChild = (i: number, ended = false) => ({
+      id: `agex_child_${String(i).padStart(2, '0')}_1234567890`,
+      rootId: 'root',
+      parentId: 'root',
+      depth: 1,
+      projectId: 'prj_1',
+      issueId: `iss_${i}`,
+      issueKey: `PROJ-${100 + i}`,
+      runId: 'imprun_1',
+      goalId: null,
+      title: `Worker ${i} performing a very detailed task description ${'x'.repeat(200)}`,
+      stage: 'implementing',
+      state: ended ? 'ended' : 'active',
+      outcome: ended ? 'completed' : null,
+      summary: 'big summary '.repeat(40),
+      note: 'big note '.repeat(40),
+      identity: {
+        harness: { value: 'codex', source: 'observed' },
+        harnessVersion: { value: '0.1.0', source: 'observed' },
+        model: { value: 'gpt-5', source: 'observed' },
+        reasoningEffort: { value: 'high', source: 'observed' },
+        role: 'implementer',
+      },
+      assignment: {
+        task: { id: `tsk_${i}`, title: 'Do work' },
+        brief: { id: `brf_${i}`, key: `phase-child-${i}`, title: `Child ${i}` },
+      },
+      briefId: `brf_${i}`,
+      briefKey: `phase-child-${i}`,
+      taskCounts: { total: 4, done: 2 },
+      currentTask: 'Do work',
+      tasks: Array.from({ length: 10 }, (_, t) => ({
+        id: `t_${i}_${t}`,
+        title: `Subtask ${t} ${'y'.repeat(120)}`,
+        status: 'in_progress',
+        position: t,
+      })),
+      startedAt: '2026-11-18T00:00:00Z',
+      lastActivityAt: '2026-11-18T00:01:00Z',
+      endedAt: ended ? '2026-11-18T00:02:00Z' : null,
+    })
+    s.update.mockResolvedValueOnce({
+      data: {
+        id: 'root',
+        runId: 'imprun_1',
+        issueId: 'iss_root',
+        issueKey: 'PROJ-1',
+        title: 'Orchestrator run',
+        stage: 'implementing',
+        state: 'active',
+        outcome: null,
+        identity: { role: 'orchestrator' },
+        taskCounts: { total: 5, done: 3 },
+        runSteps: Array.from({ length: 20 }, (_, i) => ({
+          id: `stp_${i}`,
+          title: 'Heavy runStep'.repeat(20),
+        })),
+        tasks: Array.from({ length: 15 }, (_, i) => ({
+          id: `rt_${i}`,
+          title: 'Heavy task'.repeat(20),
+        })),
+        children: [
+          ...Array.from({ length: 20 }, (_, i) => makeChild(i, false)),
+          makeChild(99, true),
+        ],
+      } as never,
+      error: null,
+    })
+    try {
+      const updated = await callOperation(s.registry, 'session.update', {
+        session: 'root',
+        stage: 'implementing',
+      })
+      expect(updated.isError).toBeFalsy()
+      const payloadSize = Buffer.byteLength(
+        JSON.stringify(updated.structuredContent),
+        'utf8'
+      )
+      expect(payloadSize).toBeLessThan(4096)
+      expect(updated.structuredContent).toMatchObject({
+        id: 'root',
+        sessionId: 'root',
+        stage: 'implementing',
+        state: 'active',
+        taskCounts: { total: 5, done: 3 },
+      })
+      const openChildren = (
+        updated.structuredContent as {
+          openChildren: Array<{
+            id: string
+            state: string
+            briefKey: string | null
+          }>
+        }
+      ).openChildren
+      expect(openChildren).toHaveLength(20)
+      expect(openChildren[0]).toEqual({
+        id: 'agex_child_00_1234567890',
+        state: 'active',
+        briefKey: 'phase-child-0',
+      })
+      expect(openChildren.some((c) => c.id.includes('99'))).toBe(false)
+      expect(updated.structuredContent).not.toHaveProperty('children')
+      expect(updated.structuredContent).not.toHaveProperty('runSteps')
+    } finally {
+      await s.close()
+    }
+  })
+
+  it('forwards parentId and state in session.list and filters nested trees by parentId', async () => {
+    const s = await setup()
+    s.list.mockResolvedValueOnce({
+      data: {
+        sessions: [
+          {
+            id: 'root',
+            parentId: null,
+            stage: 'implementing',
+            state: 'active',
+            title: 'Root',
+            children: [
+              {
+                id: 'child-live',
+                parentId: 'root',
+                stage: 'implementing',
+                state: 'active',
+                title: 'Live worker',
+              },
+              {
+                id: 'child-ended',
+                parentId: 'root',
+                stage: 'verifying',
+                state: 'ended',
+                title: 'Ended worker',
+              },
+            ],
+          },
+        ],
+      },
+      error: null,
+    } as never)
+    try {
+      const res = await callOperation(s.registry, 'session.list', {
+        parentId: 'root',
+        state: 'all',
+      })
+      expect(s.list).toHaveBeenCalledWith(config.organizationId, {
+        rootId: undefined,
+        parentId: 'root',
+        projectId: undefined,
+        state: 'all',
+      })
+      expect(res.structuredContent).toMatchObject({
+        sessions: [{ id: 'child-live' }, { id: 'child-ended' }],
+      })
+    } finally {
+      await s.close()
+    }
+  })
 })

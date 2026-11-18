@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   stageEvents: vi.fn(),
   recordStage: vi.fn(),
   startLookups: vi.fn(),
+  findOpenRunByIssue: vi.fn(),
   reconcile: vi.fn(),
   replaceWorkers: vi.fn(),
   checkpoint: vi.fn(async () => undefined),
@@ -55,6 +56,7 @@ vi.mock('./agent-session.repository.js', () => ({
   reports: mocks.reports,
   accessRequests: mocks.accessRequests,
   startLookups: mocks.startLookups,
+  findOpenRunByIssue: mocks.findOpenRunByIssue,
   reconcile: mocks.reconcile,
   replaceTaskWorkers: mocks.replaceWorkers,
 }))
@@ -264,6 +266,7 @@ beforeEach(() => {
     type: { id: 'type', key: 'task' },
   }))
   mocks.issue.mockResolvedValue({ id: 'issue' })
+  mocks.findOpenRunByIssue.mockResolvedValue(null)
   mocks.run.mockResolvedValue({ id: 'run' })
   mocks.execution.mockImplementation((input) => {
     rows.push(row(input.id, input))
@@ -1609,5 +1612,128 @@ describe('session activity', () => {
       }),
     })
     delete (tx as { machine?: unknown }).machine
+  })
+
+  it('does not create a local runtime binding when only machineId is supplied on start', async () => {
+    const result = await service.start('org', {
+      title: 'Orchestrator without process observer',
+      projectKey: 'PRJ',
+      machineId: 'mach_only',
+      identity: { harness: 'antigravity', source: 'observed' },
+    })
+    expect(result.error).toBeNull()
+    expect(tx.executionRuntimeBinding.create).not.toHaveBeenCalled()
+    expect(tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
+  })
+
+  it('starts a session with only issueKey and joins an active run on that issue instead of creating a second run', async () => {
+    mocks.findOpenRunByIssue.mockResolvedValue({
+      id: 'run_existing',
+      status: 'planning',
+      startedAt: timestamp - 50n,
+    })
+    rows.push(row('prior-other', { id: 'exec_prior', runId: 'run_existing' }))
+    const result = await service.start('org', {
+      title: 'Follow-up on existing issue',
+      issueKey: 'PRJ-1',
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.startLookups).toHaveBeenCalledWith(
+      'tenant',
+      expect.objectContaining({ issueKey: 'PRJ-1' })
+    )
+    expect(mocks.run).not.toHaveBeenCalled()
+    expect(mocks.execution).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: 'run_existing' }),
+      tx
+    )
+    expect(result.data?.session.runId).toBe('run_existing')
+  })
+
+  it('returns issue-not-found rather than project-required when only an unknown issueKey is passed', async () => {
+    mocks.startLookups.mockResolvedValueOnce({
+      project: null,
+      goal: null,
+      issue: null,
+      state: null,
+      type: null,
+    })
+    const result = await service.start('org', {
+      title: 'Missing issue',
+      issueKey: 'PRJ-404',
+    })
+    expect(result.error?.code).toBe('agent-sessions/issue-not-found')
+  })
+
+  it('filters list by parentId and includes ended children when state is all or ended', async () => {
+    rows.push(
+      row('root'),
+      row('child-live', { parentExecutionId: 'root', delegationDepth: 1 }),
+      row('child-ended', {
+        parentExecutionId: 'root',
+        delegationDepth: 1,
+        status: 'failed',
+        sessionOutcome: 'failed',
+        finishedAt: timestamp,
+      }),
+      row('grandchild', {
+        parentExecutionId: 'child-live',
+        delegationDepth: 2,
+      })
+    )
+    const liveOnly = await service.list('org', { parentId: 'root' })
+    expect(liveOnly.data?.sessions.map((s) => s.id)).toEqual(['child-live'])
+
+    const allChildren = await service.list('org', {
+      parentId: 'root',
+      state: 'all',
+    })
+    expect(allChildren.data?.sessions.map((s) => s.id).sort()).toEqual([
+      'child-ended',
+      'child-live',
+    ])
+
+    const endedOnly = await service.list('org', {
+      parentId: 'root',
+      state: 'ended',
+    })
+    expect(endedOnly.data?.sessions.map((s) => s.id)).toEqual(['child-ended'])
+  })
+
+  it('keeps an orchestrator without process observer alive when a child fails startup_failed', async () => {
+    const started = await service.start('org', {
+      title: 'Live orchestrator',
+      projectKey: 'PRJ',
+      machineId: 'mach_orch',
+      identity: {
+        harness: 'antigravity',
+        role: 'orchestrator',
+        source: 'observed',
+      },
+    })
+    expect(started.error).toBeNull()
+    const parentId = started.data!.session.id
+    rows.push(
+      row('child_crash', {
+        parentExecutionId: parentId,
+        delegationDepth: 1,
+        status: 'failed',
+        sessionOutcome: 'failed',
+        finishedAt: timestamp,
+        runtimeBinding: {
+          provider: '876-daemon',
+          authority: 'observed',
+          runtimeStatus: 'startup_failed',
+          heartbeatAt: null,
+          pid: null,
+        },
+      })
+    )
+    const updated = await service.update('org', parentId, {
+      stage: 'verifying',
+      note: 'handling child crash',
+    })
+    expect(updated.error).toBeNull()
+    expect(updated.data?.state).toBe('active')
   })
 })

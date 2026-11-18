@@ -192,6 +192,25 @@ async function readMcpClientVersion(mcpDir: string): Promise<string | null> {
   }
 }
 
+async function revisionContainsTarget(
+  dir: string,
+  builtRevision: string,
+  targetRef: string
+): Promise<boolean> {
+  const cleanBuilt = builtRevision.trim().replace(/-dirty$/, '')
+  if (!cleanBuilt) return false
+  const targetRev = await gitRevParse(dir, targetRef)
+  if (targetRev && revisionsMatch(cleanBuilt, targetRev)) return true
+  return new Promise((resolve) => {
+    execFile(
+      'git',
+      ['-C', dir, 'merge-base', '--is-ancestor', targetRef, cleanBuilt],
+      { timeout: 5000 },
+      (error) => resolve(!error)
+    )
+  })
+}
+
 export async function inspectMcpBuildCurrency(options: {
   homeDir: string
   env?: Record<string, string | undefined>
@@ -212,10 +231,11 @@ export async function inspectMcpBuildCurrency(options: {
 
   const warnings: string[] = []
   if (
+    mcpDir &&
     builtRevision &&
     builtRevision !== 'dev' &&
     originMain &&
-    !revisionsMatch(builtRevision, originMain)
+    !(await revisionContainsTarget(mcpDir, builtRevision, 'origin/main'))
   ) {
     warnings.push(
       `Built MCP revision (${builtRevision}) is behind checkout origin/main (${originMain}).`

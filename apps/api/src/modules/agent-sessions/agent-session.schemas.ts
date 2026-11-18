@@ -138,6 +138,7 @@ export const endSchema = object({
 })
 export const listSchema = object({
   rootId: z.string().min(1).optional(),
+  parentId: z.string().min(1).optional(),
   projectId: z.string().min(1).optional(),
   state: enumValue('state', ['live', 'ended', 'all']).optional(),
   harness: z.string().min(1).optional(),

@@ -1,3 +1,5 @@
+import { rm } from 'node:fs/promises'
+
 import {
   createDaemonClient,
   daemonPaths,
@@ -18,7 +20,9 @@ import { agentRuntimeProvenance } from '../version.js'
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { daemonEntryOf } from './hook.js'
 import { runDaemon } from './index.js'
+import { readLock, type LockRecord } from './lock.js'
 import { installService, uninstallService } from './service.js'
+import { isProcessAlive } from './watcher.js'
 
 export interface DaemonOutput {
   log(message: string): void
@@ -35,6 +39,39 @@ const TERMINAL = new Set(['exited', 'lost', 'startup_failed', 'cancelled'])
 
 const clientFor = (env: HostEnvironment) =>
   createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
+
+async function waitForDaemonExit(
+  lockFile: string,
+  holder: LockRecord | null,
+  timeoutMs: number
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (holder && holder.pid !== process.pid) {
+      if (!(await isProcessAlive(holder.pid, holder.startTime))) return true
+    } else if (!(await readLock(lockFile))) {
+      return true
+    }
+    await sleep(40)
+  }
+  if (holder && holder.pid !== process.pid) {
+    return !(await isProcessAlive(holder.pid, holder.startTime))
+  }
+  return !(await readLock(lockFile))
+}
+
+function signalPid(
+  pid: number,
+  signal: 'SIGTERM' | 'SIGKILL'
+): 'sent' | 'dead' {
+  try {
+    process.kill(pid, signal)
+    return 'sent'
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ESRCH') return 'dead'
+    throw error
+  }
+}
 
 export async function commandDaemon(
   env: HostEnvironment,
@@ -58,6 +95,19 @@ export async function commandDaemon(
       return 0
     }
     case 'start': {
+      const paths = daemonPaths(env.homeDir, process.env)
+      const holder = await readLock(paths.lock)
+      if (holder && (await isProcessAlive(holder.pid, holder.startTime))) {
+        const ping = await clientFor(env)
+          .call('ping', {}, 500)
+          .catch(() => null)
+        out.log(
+          ping
+            ? `daemon is already running, pid ${holder.pid}; refusing to start a second instance`
+            : `daemon process ${holder.pid} is already alive without a working socket; run eight76 daemon stop first`
+        )
+        return 1
+      }
       const client = await ensureDaemon({
         homeDir: env.homeDir,
         daemonEntry,
@@ -72,13 +122,60 @@ export async function commandDaemon(
       return 0
     }
     case 'stop': {
-      const stopped = await clientFor(env)
-        .call('shutdown', {})
+      const paths = daemonPaths(env.homeDir, process.env)
+      const holder = await readLock(paths.lock)
+      const externalPid =
+        holder !== null && holder.pid !== process.pid ? holder : null
+      const aliveBefore =
+        externalPid !== null &&
+        (await isProcessAlive(externalPid.pid, externalPid.startTime))
+      const socketOk = await clientFor(env)
+        .call('shutdown', {}, 1500)
         .then(
           () => true,
           () => false
         )
-      out.log(stopped ? 'daemon stopping' : 'daemon is not running')
+      if (!socketOk && !aliveBefore) {
+        await rm(paths.socket, { force: true })
+        if (!holder || holder.pid !== process.pid)
+          await rm(paths.lock, { force: true })
+        out.log('daemon is not running')
+        return 0
+      }
+
+      let exited = await waitForDaemonExit(paths.lock, holder, 2500)
+      let signalSent: 'SIGTERM' | 'SIGKILL' | null = null
+      if (!exited && externalPid) {
+        if (signalPid(externalPid.pid, 'SIGTERM') === 'dead') {
+          exited = true
+        } else {
+          signalSent = 'SIGTERM'
+          exited = await waitForDaemonExit(paths.lock, externalPid, 2500)
+        }
+        if (!exited) {
+          if (signalPid(externalPid.pid, 'SIGKILL') === 'dead') {
+            exited = true
+          } else {
+            signalSent = 'SIGKILL'
+            exited = await waitForDaemonExit(paths.lock, externalPid, 1500)
+          }
+        }
+      }
+      if (!exited && externalPid) {
+        out.log(
+          `failed to stop daemon pid ${externalPid.pid} (${signalSent ?? 'shutdown'} timed out)`
+        )
+        return 1
+      }
+      await rm(paths.socket, { force: true })
+      if (!holder || holder.pid !== process.pid) {
+        await rm(paths.lock, { force: true })
+      }
+      out.log(
+        signalSent && externalPid
+          ? `daemon stopped (${signalSent}, pid ${externalPid.pid})`
+          : 'daemon stopping'
+      )
       return 0
     }
     case 'status': {

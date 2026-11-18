@@ -122,7 +122,13 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     assignment: z
       .object({
         task: z.object({ id: z.string(), title: z.string() }).nullable(),
-        brief: z.object({ id: z.string(), title: z.string() }).nullable(),
+        brief: z
+          .object({
+            id: z.string(),
+            key: z.string().optional(),
+            title: z.string(),
+          })
+          .nullable(),
       })
       .optional(),
     runtime: z
@@ -143,6 +149,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     processHeartbeatAt: z.string().nullable().optional(),
     processAuthority: z.enum(RUNTIME_AUTHORITIES).nullable().optional(),
     briefId: z.string().nullable().optional(),
+    briefKey: z.string().nullable().optional(),
     attempt: z.number().int().positive().nullable().optional(),
     nativeRef: z.string().nullable().optional(),
     launchFailed: z.boolean().optional(),

@@ -3,6 +3,8 @@ import {
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
+import { generateId } from '../../platform/ids.js'
+import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -117,6 +119,43 @@ export async function bindDelegationRuntime(
   })
   if (result === 'not-found')
     return { data: null, error: getError('projects/execution-not-found') }
+  if (
+    result === 'conflict' &&
+    input.authority === 'observed' &&
+    input.parentExecutionId === undefined
+  ) {
+    const existing = await repository.retrieveExecutionWithContext?.(
+      tenant.data.id,
+      executionId
+    )
+    if (existing?.runtimeBinding) {
+      const replaceLocalPlaceholder =
+        existing.runtimeBinding.authority === 'observed' &&
+        existing.runtimeBinding.provider === 'local'
+      const timestamp = toDbUnixSeconds(nowUnixSeconds())
+      const updated = await repository.updateProcessRuntime({
+        tenantId: tenant.data.id,
+        runId: execution.runId,
+        executionId,
+        ...(replaceLocalPlaceholder
+          ? {
+              provider: input.provider,
+              authority: input.authority,
+              ...(input.harness ? { harness: input.harness } : {}),
+              ...(input.threadRef !== undefined
+                ? { threadRef: input.threadRef }
+                : {}),
+              ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
+            }
+          : {}),
+        ...(input.pid != null ? { pid: input.pid } : {}),
+        ...(input.machineId != null ? { machineId: input.machineId } : {}),
+        updatedAt: timestamp,
+      })
+      if (updated.kind !== 'not-found')
+        return { data: { bound: true }, error: null }
+    }
+  }
   if (result === 'conflict')
     return {
       data: null,
@@ -247,6 +286,33 @@ export async function updateDelegationRuntime(
         description: `Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
       }),
     }
+  if (
+    (input.runtimeStatus === 'startup_failed' ||
+      input.runtimeStatus === 'lost') &&
+    execution.status === 'queued' &&
+    repository.updateExecutionIfStatus
+  ) {
+    const terminalStatus =
+      input.runtimeStatus === 'startup_failed' ? 'failed' : 'interrupted'
+    await repository.updateExecutionIfStatus(
+      tenant.data.id,
+      executionId,
+      'queued',
+      {
+        status: terminalStatus,
+        finishedAt: timestamp,
+        ...(terminationReason !== undefined ? { terminationReason } : {}),
+        ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
+        updatedAt: timestamp,
+      },
+      {
+        id: generateId('deliveryEvent'),
+        eventType: EXECUTION_STATUS_EVENTS[terminalStatus],
+        actorType: 'system',
+        occurredAt: timestamp,
+      }
+    )
+  }
   if (execution.parentExecutionId) {
     const execContext =
       (await repository.retrieveExecutionWithContext(
