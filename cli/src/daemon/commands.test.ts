@@ -117,6 +117,16 @@ describe('daemon commands', () => {
     await commandWait(host(), out, ['agex_k', '--timeout', '5000'])
   })
 
+  it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID in eight76 children', async () => {
+    await launch('agex_k_env', ['sleep', '30'])
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_other')
+    vi.stubEnv('PROJECTS_PARENT_EXECUTION_ID', 'agex_p')
+    expect(await commandChildren(host(), out, [])).toBe(0)
+    expect(lines[0]).toMatch(/^agex_k_env  /)
+    await commandCancel(host(), out, ['agex_k_env', '--reason', 'done'])
+    await commandWait(host(), out, ['agex_k_env', '--timeout', '5000'])
+  })
+
   it('refuses to wait without an id or --any', async () => {
     expect(await commandWait(host(), out, [])).toBe(2)
   })

@@ -23,6 +23,8 @@ import { delimitUntrusted } from './coordination-tools.js'
 import {
   withSessionActivity,
   getCurrentSession,
+  getRequestSession,
+  noteSessionActivity,
   setCurrentSession,
   getCurrentPidEntry,
   getCurrentPidHomeDir,
@@ -3071,6 +3073,7 @@ export async function handleBriefContext(
     const id = joined.data.execution.id
     executionId = id
     setCurrentSession(id)
+    noteSessionActivity(id)
     attempt = joined.data.attempt
     if (entry) await updatePidEntry(pidHome, entry.pid, { executionId: id })
     // Best effort: a session without a process record yet cannot be marked
@@ -3490,7 +3493,10 @@ export async function handleExecutionContext(
   // execution; the target defaults to the authenticated caller.
   const role = effectiveAuthorityRole(config)
   const caller = effectiveCallerExecutionId(config)
-  const target = parsed.data.execution ?? caller
+  const target =
+    parsed.data.execution ??
+    caller ??
+    (role === 'orchestrator' ? (getRequestSession() ?? null) : null)
   if (target === null) return callerIdentityError()
   if (role !== 'orchestrator' && target !== caller)
     return toolError({

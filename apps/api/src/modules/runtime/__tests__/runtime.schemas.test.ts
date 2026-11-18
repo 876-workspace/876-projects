@@ -29,6 +29,36 @@ describe('runtime schemas', () => {
     ).toThrow()
   })
 
+  it('rejects blank whitespace-only observer registration strings', () => {
+    const blankSession = registerObserverBodySchema.safeParse({
+      externalSessionId: '   ',
+      harnessKey: 'claude-code',
+    })
+    expect(blankSession.success).toBe(false)
+    if (!blankSession.success) {
+      expect(blankSession.error.issues[0]?.path).toEqual(['externalSessionId'])
+    }
+
+    const blankHarness = registerObserverBodySchema.safeParse({
+      externalSessionId: 'native_1',
+      harnessKey: '  ',
+    })
+    expect(blankHarness.success).toBe(false)
+    if (!blankHarness.success) {
+      expect(blankHarness.error.issues[0]?.path).toEqual(['harnessKey'])
+    }
+
+    const blankAdapter = registerObserverBodySchema.safeParse({
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+      adapterInstanceId: ' ',
+    })
+    expect(blankAdapter.success).toBe(false)
+    if (!blankAdapter.success) {
+      expect(blankAdapter.error.issues[0]?.path).toEqual(['adapterInstanceId'])
+    }
+  })
+
   it('bounds credential TTL and heartbeat counters', () => {
     expect(
       mintObserverCredentialBodySchema.parse({ ttlSeconds: 60 }).ttlSeconds

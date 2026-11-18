@@ -65,6 +65,8 @@ describe('runtime binding', () => {
       authority: 'external',
     })
     expect(result.error?.code).toBe('projects/execution-not-found')
+    expect(result.error?.param).toBe('parentExecutionId')
+    expect(result.error?.message).toContain('parentExecutionId')
     expect(repository.bindExecutionRuntime).not.toHaveBeenCalled()
   })
   it('reports a conflicting binding', async () => {
@@ -75,6 +77,44 @@ describe('runtime binding', () => {
       authority: 'projects',
     })
     expect(result.error?.code).toBe('projects/invalid-request')
+    expect(result.error?.param).toBe('executionId')
+    expect(result.error?.message).toContain('executionId')
+  })
+  it('pinpoints the conflicting field when prior binding details exist', async () => {
+    repository.retrieveExecutionWithContext.mockResolvedValueOnce({
+      runtimeBinding: {
+        authority: 'external',
+        provider: 'remote',
+        harness: 'codex-cli',
+      },
+    })
+    repository.bindExecutionRuntime.mockResolvedValue('conflict')
+    const result = await bindDelegationRuntime('org', 'child', {
+      parentExecutionId: 'parent',
+      provider: 'remote',
+      authority: 'projects',
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(result.error?.param).toBe('authority')
+    expect(result.error?.message).toContain('authority')
+  })
+  it('names organizationId when tenant resolution fails', async () => {
+    service.resolveEnabledTenant.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/unauthorized',
+        message: 'Unauthorized',
+        httpStatus: 401,
+      },
+    })
+    const result = await bindDelegationRuntime('  ', 'child', {
+      parentExecutionId: 'parent',
+      provider: 'remote',
+      authority: 'external',
+    })
+    expect(result.error?.code).toBe('projects/unauthorized')
+    expect(result.error?.param).toBe('organizationId')
+    expect(result.error?.message).toContain('organizationId')
   })
   it('accepts external updates and reports ignored terminal or final-report observations', async () => {
     repository.updateExternalRuntime

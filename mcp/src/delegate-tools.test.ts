@@ -118,7 +118,8 @@ describe('MCP delegate tools', () => {
         'delegation.start',
         expect.objectContaining({
           executionId: 'agex_child_456',
-        })
+        }),
+        expect.any(Number)
       )
     } finally {
     }

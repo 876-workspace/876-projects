@@ -90,7 +90,8 @@ function fakeApi(
   briefObjective = 'Complete the task',
   userId: string | null = null,
   policyRetrieve?: () => Promise<
-    { data: { liveCapture: string }; error: null } | { data: null; error: { message: string } }
+    | { data: { liveCapture: string }; error: null }
+    | { data: null; error: { message: string } }
   >,
   /** Which candidate keys the execution rules refuse; everything else is allowed. */
   refusedByRules: string[] = []
@@ -105,7 +106,12 @@ function fakeApi(
   const preferenceQueries: { keys?: string[] }[] = []
   const eligibilityCalls: {
     id: string
-    candidates: { key: string; harness: string; model: string | null; accountRef: string | null }[]
+    candidates: {
+      key: string
+      harness: string
+      model: string | null
+      accountRef: string | null
+    }[]
   }[] = []
   const now = () => Math.floor(Date.now() / 1000)
   const api = {
@@ -145,7 +151,8 @@ function fakeApi(
                           ruleIndex: 0,
                           requirement: 'provider-not-allowed',
                           detail: 'provider deepseek is not allowed',
-                          reason: 'Restricted code stays with frontier providers.',
+                          reason:
+                            'Restricted code stays with frontier providers.',
                         },
                       ],
                     }
@@ -421,13 +428,27 @@ console.log('ran ' + args.join(' '))
   /** Usage dependencies that never read the host's real harness accounts. */
   function hermeticUsage(fake: ReturnType<typeof fakeApi>) {
     return {
-      host: { homeDir: home, pathDirs: [], platform: 'linux' as const, pathSeparator: ':' },
-      ledger: new UsageLedger({ homeDir: home, writeRouteRemote: async (route) => {
-        await fake.api.projects.delivery.routeHealth.upsert(fake.api.organizationId, route)
-        return true
-      } }),
-      budget: new ProbeBudget(join(home, 'budget.json')), lock: localProbeLock(home),
-      run: vi.fn(), reader: async () => null, probe: async () => ({ kind: 'no-probe' as const }),
+      host: {
+        homeDir: home,
+        pathDirs: [],
+        platform: 'linux' as const,
+        pathSeparator: ':',
+      },
+      ledger: new UsageLedger({
+        homeDir: home,
+        writeRouteRemote: async (route) => {
+          await fake.api.projects.delivery.routeHealth.upsert(
+            fake.api.organizationId,
+            route
+          )
+          return true
+        },
+      }),
+      budget: new ProbeBudget(join(home, 'budget.json')),
+      lock: localProbeLock(home),
+      run: vi.fn(),
+      reader: async () => null,
+      probe: async () => ({ kind: 'no-probe' as const }),
     }
   }
 
@@ -454,7 +475,8 @@ console.log('ran ' + args.join(' '))
     const deadline = Date.now() + 10_000
     while (!done() && Date.now() < deadline)
       await new Promise((resolve) => setTimeout(resolve, 50))
-    if (!done()) throw new Error(await readFile(daemonPaths(home, env).log, 'utf8'))
+    if (!done())
+      throw new Error(await readFile(daemonPaths(home, env).log, 'utf8'))
   }
 
   it('retries startup on the same execution without a terminal notice or consuming the fallback', async () => {
@@ -467,12 +489,18 @@ console.log('ran ' + args.join(' '))
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
 
-    await waitFor(() => delivered.some((op) => op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'))
+    await waitFor(() =>
+      delivered.some(
+        (op) =>
+          op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'
+      )
+    )
     expect(fake.upserts).toHaveLength(1)
     expect(fake.upserts[0]).toMatchObject({
       harnessKey: 'codex',
       model: null,
-      bucket: 'codex', accountRef: 'codex-a',
+      bucket: 'codex',
+      accountRef: 'codex-a',
       status: 'suspended',
       reason: 'quota',
       observedByExecutionId: 'exec_initial',
@@ -495,7 +523,9 @@ console.log('ran ' + args.join(' '))
     expect(event).toMatchObject({ executionId: 'exec_initial' })
     expect(fake.created).toHaveLength(0)
     expect(fake.upserts).toHaveLength(1)
-    await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
+    await waitFor(
+      () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+    )
   }, 20_000)
 
   it('skips a denied candidate profile and starts the next allowed one', async () => {
@@ -512,28 +542,50 @@ console.log('ran ' + args.join(' '))
     await nextEvent(client, 'exec_initial')
   }, 20_000)
 
-  it.each(['quota', 'auth'] as const)('watches a live %s line, suspends its scope once and retries before notifying the parent', async (reason) => {
-    const message = reason === 'quota' ? "You've hit your usage limit. Resets in 20h48m" : 'Not logged in. Please run codex login.'
-    await writeFile(join(work, 'fake-harness.js'), `
+  it.each(['quota', 'auth'] as const)(
+    'watches a live %s line, suspends its scope once and retries before notifying the parent',
+    async (reason) => {
+      const message =
+        reason === 'quota'
+          ? "You've hit your usage limit. Resets in 20h48m"
+          : 'Not logged in. Please run codex login.'
+      await writeFile(
+        join(work, 'fake-harness.js'),
+        `
 const args = process.argv.slice(2)
 if (args.includes('gpt-5.4')) {
   process.on('SIGTERM', () => {})
   console.error(${JSON.stringify(message)})
   setInterval(() => {}, 1000)
 } else console.log('finished')
-`)
-    const fake = fakeApi([initial])
-    const client = await startDaemon(fake)
-    await client.call('delegation.start', { executionId: 'exec_initial', cwd: work })
-    await client.call('events.next', { executionId: 'exec_initial', timeoutMs: 5000 })
-    await waitFor(() => fake.launch.revokeDelegationToken.mock.calls.length === 2)
-    expect(fake.upserts).toHaveLength(1)
-    expect(fake.upserts[0]).toMatchObject({ reason, accountRef: 'codex-a', model: null,
-      bucket: reason === 'quota' ? 'codex' : null,
-      resetAt: reason === 'quota' ? expect.any(Number) : null })
-    expect(fake.created).toEqual([])
-    expect(delivered.filter((op) => op.body.endClass === reason)).toEqual([])
-  }, 20_000)
+`
+      )
+      const fake = fakeApi([initial])
+      const client = await startDaemon(fake)
+      await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      await client.call('events.next', {
+        executionId: 'exec_initial',
+        timeoutMs: 5000,
+      })
+      await waitFor(
+        () => fake.launch.revokeDelegationToken.mock.calls.length === 2
+      )
+      expect(fake.upserts).toHaveLength(1)
+      expect(fake.upserts[0]).toMatchObject({
+        reason,
+        accountRef: 'codex-a',
+        model: null,
+        bucket: reason === 'quota' ? 'codex' : null,
+        resetAt: reason === 'quota' ? expect.any(Number) : null,
+      })
+      expect(fake.created).toEqual([])
+      expect(delivered.filter((op) => op.body.endClass === reason)).toEqual([])
+    },
+    20_000
+  )
 
   it('fails with route-unavailable when no candidate is allowed', async () => {
     const fake = fakeApi(
@@ -585,7 +637,12 @@ if (args.includes('gpt-5.4')) {
       cwd: work,
     })
     expect(started).toMatchObject({ ok: true, profile: 'fast' })
-    await waitFor(() => delivered.some((op) => op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'))
+    await waitFor(() =>
+      delivered.some(
+        (op) =>
+          op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'
+      )
+    )
     await nextEvent(client, 'exec_initial')
   }, 20_000)
 
@@ -995,6 +1052,32 @@ if (args.includes('gpt-5.4')) {
       expect(launched.env.OTEL_EXPORTER_OTLP_LOGS_ENDPOINT).toBeUndefined()
       expect(launched.env.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT).toBeUndefined()
       expect(launched.env.OTEL_EXPORTER_OTLP_HEADERS).toBeUndefined()
+    }, 20_000)
+
+    it('strips orchestrator PROJECTS_PARENT_SESSION and PROJECTS_PARENT_EXECUTION_ID from spawned worker env', async () => {
+      env.PROJECTS_PARENT_SESSION = 'claude-code:31fc5ee3-orchestrator'
+      env.PROJECTS_PARENT_EXECUTION_ID = 'agex_orchestrator'
+      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+        profiles: {
+          codex_worker: { harness: 'codex', model: 'gpt-5.1' },
+        },
+      })
+      const fake = fakeApi([{ ...initial, rawProfile: 'codex_worker' }])
+      const client = await startDaemon(fake)
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({ ok: true, profile: 'codex_worker' })
+      await nextEvent(client, 'exec_initial')
+
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { env: Record<string, string> }
+      expect(launched.env.PROJECTS_EXECUTION_ID).toBe('exec_initial')
+      expect(launched.env.PROJECTS_PARENT_SESSION).toBeUndefined()
+      expect(launched.env.PROJECTS_PARENT_EXECUTION_ID).toBeUndefined()
     }, 20_000)
 
     it('preserves caller --output-format text profile args without duplicating --output-format', async () => {

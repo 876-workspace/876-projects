@@ -11,7 +11,9 @@ import {
   registerAgentSessionTools,
   getRequestSession,
   adoptPidSession,
+  noteSessionActivity,
 } from './agent-session-tools.js'
+import { requestClientInfo } from './work-session.js'
 import {
   registerDelegateTools,
   type DelegateToolsOptions,
@@ -64,6 +66,8 @@ export function buildProjectsOperatorClient(
         'x-issue-actor-id',
         config.principal?.grant.executionId ?? 'mcp-client'
       )
+      const activeSession = headers.get('x-876-agent-session')?.trim()
+      if (activeSession) noteSessionActivity(activeSession)
       return fetch(url, { ...options, headers })
     },
     credential: config.delegationToken
@@ -92,6 +96,8 @@ export function buildCaptureProjectsOperatorClient(
         'x-issue-actor-id',
         config.principal?.grant.executionId ?? 'mcp-client'
       )
+      const activeSession = headers.get('x-876-agent-session')?.trim()
+      if (activeSession) noteSessionActivity(activeSession)
       return fetch(url, { ...options, headers })
     },
     credential: createProjectsServiceCredential({
@@ -135,8 +141,15 @@ export function buildProjectsMcpServerWithRegistry(
   )
 
   server.server.oninitialized = () => {
-    void adoptPidSession(server.server.getClientVersion()?.name).catch(
-      (error) => console.error('876 process identity unavailable:', error)
+    void adoptPidSession(
+      server.server.getClientVersion()?.name,
+      process.env,
+      undefined,
+      undefined,
+      process.pid,
+      config.organizationId
+    ).catch((error) =>
+      console.error('876 process identity unavailable:', error)
     )
   }
 
@@ -167,14 +180,34 @@ export function buildProjectsMcpServerWithRegistry(
     noticeOptions
   )
   registerProjectTools(tools, client, config, () => features)
-  registerAgentSessionTools(tools, client, config, () =>
-    server.server.getClientVersion()
+  registerAgentSessionTools(
+    tools,
+    client,
+    config,
+    () => requestClientInfo() ?? server.server.getClientVersion()
   )
   registerDelegateTools(tools, client, config, delegateOptions)
   registerGuidanceResources(server, client, config, () => features)
+  const touchActivity = async (sessionId: string) => {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 1500)
+    timer.unref?.()
+    try {
+      await Promise.race([
+        client.agentSessions.retrieve(config.organizationId, sessionId),
+        new Promise<void>((resolve) => {
+          controller.signal.addEventListener('abort', () => resolve(), {
+            once: true,
+          })
+        }),
+      ])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
   // The gateway tools are the only tools on the server. They sit on the raw
   // server: the operations they dispatch to are already wrapped.
-  registerGatewayTools(server, registry, config, () => features)
+  registerGatewayTools(server, registry, config, () => features, touchActivity)
 
   return { server, registry }
 }

@@ -2,7 +2,30 @@ import { z } from 'zod'
 import { runtimeObserverRegistrationSchema } from '@876/projects/contracts'
 import { runtimeEventIngestSchema } from '@876/projects/runtime/envelope'
 
-export const registerObserverBodySchema = runtimeObserverRegistrationSchema
+const NON_BLANK_OBSERVER_FIELDS = [
+  'projectId',
+  'externalSessionId',
+  'harnessKey',
+  'adapterInstanceId',
+  'machineId',
+  'executionId',
+  'harnessSessionId',
+  'issueId',
+] as const
+
+export const registerObserverBodySchema =
+  runtimeObserverRegistrationSchema.superRefine((body, ctx) => {
+    for (const field of NON_BLANK_OBSERVER_FIELDS) {
+      const value = body[field]
+      if (typeof value === 'string' && value.trim().length === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: 'Must not be blank.',
+        })
+      }
+    }
+  })
 export type RegisterObserverBody = z.infer<typeof registerObserverBodySchema>
 
 export const observerHeartbeatBodySchema = z

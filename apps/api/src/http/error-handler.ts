@@ -3,6 +3,7 @@ import { ZodError } from 'zod'
 
 import { getLogger } from '../platform/logger.js'
 import { getError } from './errors.js'
+import { sendProjectsError } from './result.js'
 
 const log = getLogger('http')
 
@@ -20,6 +21,16 @@ export function errorHandler(
   _next: NextFunction
 ) {
   void _next
+  if (
+    error instanceof SyntaxError &&
+    (error as { type?: unknown }).type === 'entity.parse.failed'
+  ) {
+    return sendProjectsError(res, 'projects/invalid-request', {
+      param: 'body',
+      message: 'Invalid body: Request body must be valid JSON.',
+      description: 'Request body must be valid JSON.',
+    })
+  }
   if (error instanceof ZodError) {
     const invalid = getError('projects/invalid-request')
     return res.status(invalid.httpStatus).json({

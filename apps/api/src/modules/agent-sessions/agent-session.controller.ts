@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
-import { sendProjectsResult } from '../../http/result.js'
+import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import * as service from './agent-session.service.js'
 import {
   startSchema,
@@ -9,43 +9,73 @@ import {
   listSchema,
   paramsSchema,
 } from './agent-session.schemas.js'
-const organization = (req: Request) =>
-  z.string().min(1).parse(req.params.organizationId)
+
+const organizationSchema = z.object({ organizationId: z.string().min(1) })
+
 export async function start(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(startSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
-    await service.start(organization(req), startSchema.parse(req.body)),
+    await service.start(params.data.organizationId, body.data),
     201
   )
 }
 export async function list(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(listSchema, req.query, { rootParam: 'query' })
+  if (query.error !== null) return sendProjectsResult(res, query)
   return sendProjectsResult(
     res,
-    await service.list(organization(req), listSchema.parse(req.query))
+    await service.list(params.data.organizationId, query.data)
   )
 }
 export async function retrieve(req: Request, res: Response) {
-  const p = paramsSchema.parse(req.params)
+  const params = parseRequestInput(paramsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
   return sendProjectsResult(
     res,
-    await service.retrieve(p.organizationId, p.sessionId)
+    await service.retrieve(params.data.organizationId, params.data.sessionId)
   )
 }
 export async function update(req: Request, res: Response) {
-  const p = paramsSchema.parse(req.params)
+  const params = parseRequestInput(paramsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(updateSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
     await service.update(
-      p.organizationId,
-      p.sessionId,
-      updateSchema.parse(req.body)
+      params.data.organizationId,
+      params.data.sessionId,
+      body.data
     )
   )
 }
 export async function end(req: Request, res: Response) {
-  const p = paramsSchema.parse(req.params)
+  const params = parseRequestInput(paramsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(endSchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
-    await service.end(p.organizationId, p.sessionId, endSchema.parse(req.body))
+    await service.end(
+      params.data.organizationId,
+      params.data.sessionId,
+      body.data
+    )
   )
 }

@@ -8,6 +8,7 @@ import { z } from 'zod'
 import {
   guidanceSessionKey,
   nativeWorkSessionKey,
+  requestClientInfo,
   withWorkSession,
 } from './work-session.js'
 
@@ -117,5 +118,24 @@ describe('native work session identity', () => {
     expect(withWorkSession(undefined, nativeWorkSessionKey)).toBe(
       'claude-code-native'
     )
+  })
+
+  it('extracts per-request clientInfo from 2026-07-28 MCP transport envelopes', () => {
+    clearNativeEnvironment()
+    const info = withWorkSession(
+      {
+        mcpReq: {
+          envelope: {
+            'io.modelcontextprotocol/clientInfo': {
+              name: 'claude-code',
+              version: '2.1.4',
+            },
+          },
+        },
+      },
+      requestClientInfo
+    )
+    expect(info).toEqual({ name: 'claude-code', version: '2.1.4' })
+    expect(requestClientInfo()).toBeUndefined()
   })
 })

@@ -5,7 +5,7 @@ import {
   type ObserverCapabilities,
 } from '@876/projects/runtime/capabilities'
 import { getError } from '../../http/errors.js'
-import type { ServiceResult } from '../../http/result.js'
+import { tenantFieldError, type ServiceResult } from '../../http/result.js'
 import { resolveObserverCapabilities } from './runtime.capabilities.js'
 import { nativeHarnessKey } from './runtime.identity.js'
 import {
@@ -78,7 +78,10 @@ export async function registerObserver(
   body = { ...body, harnessKey: nativeHarnessKey(body.harnessKey) }
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
-    return { data: null, error: tenantResolution.error }
+    return {
+      data: null,
+      error: tenantFieldError(tenantResolution.error, organizationId),
+    }
   const tenantId = tenantResolution.data.id
 
   const admission = await authorizeTelemetryWork(organizationId, body)
@@ -94,13 +97,30 @@ export async function registerObserver(
     if (existing.stoppedAt !== null)
       return {
         data: null,
-        error: getError('projects/runtime-observer-conflict'),
+        error: getError('projects/runtime-observer-conflict', {
+          param: 'adapterInstanceId',
+          message: `adapterInstanceId "${existing.adapterInstanceId}" belongs to stopped observer ${existing.id}; register with a new adapterInstanceId.`,
+          description: `Observer ${existing.id} for adapterInstanceId ${existing.adapterInstanceId} has already stopped.`,
+        }),
       }
-    if (!sameObserverIntent(existing, body))
+    if (!sameObserverIntent(existing, body)) {
+      const conflictParam =
+        existing.projectId !== (body.projectId ?? null)
+          ? 'projectId'
+          : 'harnessKey'
+      const reason =
+        conflictParam === 'projectId'
+          ? `projectId "${body.projectId ?? 'null'}" conflicts with existing observer ${existing.id} (projectId "${existing.projectId ?? 'null'}").`
+          : `harnessKey "${body.harnessKey}" conflicts with existing observer ${existing.id} (harnessKey "${existing.harnessKey}").`
       return {
         data: null,
-        error: getError('projects/runtime-observer-conflict'),
+        error: getError('projects/runtime-observer-conflict', {
+          param: conflictParam,
+          message: reason,
+          description: reason,
+        }),
       }
+    }
     const timestamp = now()
     const merged = resolveObserverCapabilities(
       body.harnessKey,
@@ -118,7 +138,11 @@ export async function registerObserver(
     if (!resumed)
       return {
         data: null,
-        error: getError('projects/runtime-observer-not-found'),
+        error: getError('projects/runtime-observer-not-found', {
+          param: 'adapterInstanceId',
+          message: `Observer ${existing.id} for adapterInstanceId "${existing.adapterInstanceId}" could not be resumed.`,
+          description: `Observer ${existing.id} was not found during resume.`,
+        }),
       }
     const bindingError = await bindAdmittedObserver(
       organizationId,
@@ -186,14 +210,21 @@ export async function recordObserverHeartbeat(
 ): Promise<ServiceResult<SerializedRuntimeObserver>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
-    return { data: null, error: tenantResolution.error }
+    return {
+      data: null,
+      error: tenantFieldError(tenantResolution.error, organizationId),
+    }
   const tenantId = tenantResolution.data.id
 
   const existing = await repository.retrieveObserver(tenantId, observerId)
   if (!existing)
     return {
       data: null,
-      error: getError('projects/runtime-observer-not-found'),
+      error: getError('projects/runtime-observer-not-found', {
+        param: 'observerId',
+        message: `observerId "${observerId}" was not found.`,
+        description: `Runtime observer ${observerId} was not found.`,
+      }),
     }
 
   const timestamp = now()
@@ -226,7 +257,11 @@ export async function recordObserverHeartbeat(
   if (!updated)
     return {
       data: null,
-      error: getError('projects/runtime-observer-not-found'),
+      error: getError('projects/runtime-observer-not-found', {
+        param: 'observerId',
+        message: `observerId "${observerId}" was not found.`,
+        description: `Runtime observer ${observerId} was not found.`,
+      }),
     }
   return { data: serializeRuntimeObserver(updated), error: null }
 }
@@ -250,20 +285,31 @@ export async function mintObserverCredential(
 ): Promise<ServiceResult<MintedObserverCredential>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
-    return { data: null, error: tenantResolution.error }
+    return {
+      data: null,
+      error: tenantFieldError(tenantResolution.error, organizationId),
+    }
   const tenantId = tenantResolution.data.id
 
   const observer = await repository.retrieveObserver(tenantId, observerId)
   if (!observer)
     return {
       data: null,
-      error: getError('projects/runtime-observer-not-found'),
+      error: getError('projects/runtime-observer-not-found', {
+        param: 'observerId',
+        message: `observerId "${observerId}" was not found.`,
+        description: `Runtime observer ${observerId} was not found.`,
+      }),
     }
 
   if (observer.stoppedAt !== null)
     return {
       data: null,
-      error: getError('projects/runtime-credential-invalid'),
+      error: getError('projects/runtime-credential-invalid', {
+        param: 'observerId',
+        message: `observerId "${observerId}" has already stopped and cannot mint credentials.`,
+        description: `Runtime observer ${observerId} is stopped.`,
+      }),
     }
   const rawToken =
     OBSERVER_CREDENTIAL_PREFIX + randomBytes(32).toString('base64url')
@@ -355,7 +401,10 @@ export async function revokeObserverCredential(
 ): Promise<ServiceResult<{ revoked: boolean }>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
-    return { data: null, error: tenantResolution.error }
+    return {
+      data: null,
+      error: tenantFieldError(tenantResolution.error, organizationId),
+    }
   const tenantId = tenantResolution.data.id
   const revoked = await repository.revokeObserverCredential(
     tenantId,

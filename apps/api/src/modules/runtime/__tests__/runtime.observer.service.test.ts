@@ -136,6 +136,87 @@ describe('registerObserver', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/runtime-observer-conflict')
+    expect(result.error?.param).toBe('harnessKey')
+    expect(result.error?.message).toContain('harnessKey')
+  })
+
+  it('attributes projectId conflicts when registering an observer', async () => {
+    mocks.findObserverBySession.mockResolvedValue(observerRow())
+
+    const result = await service.registerObserver('org_1', {
+      projectId: 'prj_other',
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+      adapterInstanceId: 'adapter_1',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/runtime-observer-conflict')
+    expect(result.error?.param).toBe('projectId')
+    expect(result.error?.message).toContain('projectId')
+  })
+
+  it('attributes adapterInstanceId when re-registering a stopped observer', async () => {
+    mocks.findObserverBySession.mockResolvedValue(
+      observerRow({ stoppedAt: 2000n })
+    )
+
+    const result = await service.registerObserver('org_1', {
+      projectId: 'prj_1',
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+      adapterInstanceId: 'adapter_1',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/runtime-observer-conflict')
+    expect(result.error?.param).toBe('adapterInstanceId')
+    expect(result.error?.message).toContain('adapterInstanceId')
+  })
+
+  it('attributes observerId on missing observer heartbeat and credential mint', async () => {
+    mocks.retrieveObserver.mockResolvedValue(null)
+
+    const heartbeat = await service.recordObserverHeartbeat(
+      'org_1',
+      'obs_missing',
+      {},
+      { hasMcpActivity: false, hasProcessActivity: false }
+    )
+    expect(heartbeat.data).toBeNull()
+    expect(heartbeat.error?.code).toBe('projects/runtime-observer-not-found')
+    expect(heartbeat.error?.param).toBe('observerId')
+
+    const mint = await service.mintObserverCredential(
+      'org_1',
+      'obs_missing',
+      {}
+    )
+    expect(mint.data).toBeNull()
+    expect(mint.error?.code).toBe('projects/runtime-observer-not-found')
+    expect(mint.error?.param).toBe('observerId')
+  })
+
+  it('attributes organizationId when registerObserver tenant resolution fails', async () => {
+    mocks.resolveEnabledTenant.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/unauthorized',
+        message: 'Unauthorized',
+        httpStatus: 401,
+      },
+    })
+
+    const result = await service.registerObserver('  ', {
+      projectId: 'prj_1',
+      externalSessionId: 'native_1',
+      harnessKey: 'claude-code',
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/unauthorized')
+    expect(result.error?.param).toBe('organizationId')
+    expect(result.error?.message).toContain('organizationId')
   })
 })
 

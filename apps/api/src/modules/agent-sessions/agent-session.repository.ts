@@ -11,11 +11,17 @@ const sessionRun = {
   executions: { some: { sessionTitle: { not: null } } },
 } satisfies Prisma.RunWhereInput
 const sessionExecution = {
-  run: sessionRun,
   OR: [
-    { sessionTitle: { not: null } },
-    { startedAt: { not: null } },
+    {
+      run: sessionRun,
+      OR: [
+        { sessionTitle: { not: null } },
+        { startedAt: { not: null } },
+        { parentExecutionId: { not: null } },
+      ],
+    },
     { parentExecutionId: { not: null } },
+    { children: { some: {} } },
   ],
 } satisfies Prisma.ExecutionWhereInput
 
@@ -27,7 +33,7 @@ export const transaction = <T>(
 export async function replaceTaskWorkers(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  runId: string,
+  _runId: string,
   parentId: string,
   taskId: string,
   ids: string[],
@@ -37,7 +43,6 @@ export async function replaceTaskWorkers(
   const workers = await tx.execution.findMany({
     where: {
       tenantId,
-      runId,
       parentExecutionId: parentId,
       id: { in: unique },
       OR: [{ taskId: null }, { taskId }],
@@ -48,7 +53,6 @@ export async function replaceTaskWorkers(
   await tx.execution.updateMany({
     where: {
       tenantId,
-      runId,
       parentExecutionId: parentId,
       taskId,
       id: { notIn: unique },
@@ -56,24 +60,92 @@ export async function replaceTaskWorkers(
     data: { taskId: null, updatedAt: timestamp },
   })
   await tx.execution.updateMany({
-    where: { tenantId, runId, parentExecutionId: parentId, id: { in: unique } },
+    where: { tenantId, parentExecutionId: parentId, id: { in: unique } },
     data: { taskId, updatedAt: timestamp },
   })
   return true
 }
-export const listRun = (
+
+export async function diagnoseInvalidTaskWorkers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  parentId: string,
+  taskId: string,
+  ids: string[]
+): Promise<string | null> {
+  const unique = [...new Set(ids)]
+  if (unique.length === 0 || typeof tx.execution?.findMany !== 'function')
+    return null
+  const found = await tx.execution.findMany({
+    where: { tenantId, id: { in: unique } },
+    select: { id: true, parentExecutionId: true, taskId: true },
+  })
+  const byId = new Map(found.map((row) => [row.id, row]))
+  const reasons: string[] = []
+  for (const id of unique) {
+    const row = byId.get(id)
+    if (!row) {
+      reasons.push(`${id} was not found in this organization`)
+    } else if (row.parentExecutionId !== parentId) {
+      reasons.push(`${id} is not a direct child of this session`)
+    } else if (row.taskId !== null && row.taskId !== taskId) {
+      reasons.push(`${id} is already linked to another task`)
+    }
+  }
+  return reasons.length > 0 ? `${reasons.join('; ')}.` : null
+}
+
+export async function listRun(
   tx: Prisma.TransactionClient,
   tenantId: string,
   runId: string
-) =>
-  tx.execution.findMany({
+) {
+  const initial = await tx.execution.findMany({
     where: {
       tenantId,
-      run: sessionRun,
-      OR: [{ runId }, { parent: { tenantId, runId } }],
+      OR: [{ runId, ...sessionExecution }, { parent: { tenantId, runId } }],
     },
     include: sessionInclude,
   })
+  if (initial.length === 0) return initial
+  const byId = new Map(initial.map((row) => [row.id, row]))
+  let frontier = initial
+    .filter((row) => row.runId !== runId)
+    .map((row) => row.id)
+  for (let depth = 0; depth < 10; depth++) {
+    const missingParents = [
+      ...new Set(
+        [...byId.values()]
+          .map((row) => row.parentExecutionId)
+          .filter(
+            (parentId): parentId is string =>
+              parentId !== null && !byId.has(parentId)
+          )
+      ),
+    ]
+    if (frontier.length === 0 && missingParents.length === 0) break
+    const or: Prisma.ExecutionWhereInput[] = []
+    if (frontier.length > 0) or.push({ parentExecutionId: { in: frontier } })
+    if (missingParents.length > 0) or.push({ id: { in: missingParents } })
+    const next = await tx.execution.findMany({
+      where: {
+        tenantId,
+        id: { notIn: [...byId.keys()] },
+        OR: or,
+      },
+      include: sessionInclude,
+    })
+    if (next.length === 0) break
+    frontier = []
+    for (const row of next) {
+      if (!byId.has(row.id)) {
+        byId.set(row.id, row)
+        frontier.push(row.id)
+      }
+    }
+  }
+  return [...byId.values()]
+}
 export const retrieve = (
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -553,6 +625,7 @@ export async function reconcile(
   return pending.map((row) => row.id)
 }
 export async function touch(tenantId: string, id: string) {
+  const timestamp = BigInt(Math.floor(Date.now() / 1000))
   await prisma.execution.updateMany({
     where: {
       tenantId,
@@ -561,8 +634,19 @@ export async function touch(tenantId: string, id: string) {
       finishedAt: null,
       status: 'running',
     },
-    data: { lastServerActivityAt: BigInt(Math.floor(Date.now() / 1000)) },
+    data: { lastServerActivityAt: timestamp },
   })
+  if (prisma.executionRuntimeBinding?.updateMany) {
+    await prisma.executionRuntimeBinding.updateMany({
+      where: {
+        tenantId,
+        executionId: id,
+        authority: { not: 'projects' },
+        runtimeStatus: { in: ['starting', 'connected', 'running'] },
+      },
+      data: { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp },
+    })
+  }
 }
 
 export async function findOpenRunByIssue(

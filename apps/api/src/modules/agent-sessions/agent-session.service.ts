@@ -19,7 +19,7 @@ import {
   type ErrorOptions,
   type ProjectsErrorCode,
 } from '../../http/errors.js'
-import type { ServiceResult } from '../../http/result.js'
+import { withErrorField, type ServiceResult } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import {
   resolveEnabledTenant,
@@ -107,7 +107,11 @@ async function execute<T>(
   operation: (tx: Prisma.TransactionClient, tenantId: string) => Promise<T>
 ): Promise<ServiceResult<T>> {
   const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error) return { data: null, error: tenant.error }
+  if (tenant.error)
+    return {
+      data: null,
+      error: withErrorField(tenant.error, 'organizationId'),
+    }
   try {
     return {
       data: await repository.transaction((tx) => operation(tx, tenant.data.id)),
@@ -128,10 +132,11 @@ async function execute<T>(
 async function lockedSession(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  id: string
+  id: string,
+  param = 'sessionId'
 ) {
   const existing = await repository.retrieve(tx, tenantId, id)
-  if (!existing) return fail('agent-sessions/not-found')
+  if (!existing) return fail('agent-sessions/not-found', { param })
   // Use the delivery lock order: Issue, Run, then Executions.
   await tx.$queryRaw(
     Prisma.sql`SELECT id FROM projects_issues WHERE tenant_id = ${tenantId} AND id = ${existing.run.issueId} FOR UPDATE`
@@ -143,7 +148,8 @@ async function lockedSession(
     Prisma.sql`SELECT id FROM projects_executions WHERE tenant_id = ${tenantId} AND run_id = ${existing.runId} ORDER BY id FOR UPDATE`
   )
   const row = (await repository.retrieve(tx, tenantId, id))!
-  if (row.finishedAt || row.sessionOutcome) fail('agent-sessions/ended')
+  if (row.finishedAt || row.sessionOutcome)
+    fail('agent-sessions/ended', { param })
   return row
 }
 /**
@@ -211,14 +217,21 @@ async function replaceTasks(
   if (new Set(workerIds).size !== workerIds.length)
     fail('projects/invalid-request', {
       param: 'tasks.workerExecutionIds',
+      message:
+        'Invalid tasks.workerExecutionIds: A worker may be linked to only one task.',
       description: 'A worker may be linked to only one task.',
     })
+  const canLinkWorkers =
+    row.role === 'orchestrator' ||
+    (!row.parentExecutionId && (!row.role || row.role === 'agent'))
   if (
     tasks.some((task) => task.workerExecutionIds !== undefined) &&
-    row.role !== 'orchestrator'
+    !canLinkWorkers
   )
     fail('projects/invalid-request', {
       param: 'tasks.workerExecutionIds',
+      message:
+        'Invalid tasks.workerExecutionIds: Only an orchestrator can link workers.',
       description: 'Only an orchestrator can link workers.',
     })
   const kept: string[] = []
@@ -246,8 +259,16 @@ async function replaceTasks(
         issue.projectId !== row.run.projectId ||
         issue.deletedAt ||
         issue.archivedAt
-      )
-        return fail('projects/invalid-request')
+      ) {
+        const param = `tasks.${position}.issueId`
+        const description =
+          "Issue must be active and belong to this session's project."
+        return fail('projects/invalid-request', {
+          param,
+          message: `Invalid ${param}: ${description}`,
+          description,
+        })
+      }
       task = { ...task, issueId: issue.id }
     }
     const index = remaining.findIndex(
@@ -327,7 +348,7 @@ async function replaceTasks(
         },
         tx
       )
-      if (!created) fail('agent-sessions/ended')
+      if (!created) fail('agent-sessions/ended', { param: 'sessionId' })
       kept.push(id)
     }
     if (
@@ -341,12 +362,34 @@ async function replaceTasks(
         task.workerExecutionIds,
         timestamp
       ))
-    )
+    ) {
+      const detail = Object.hasOwn(repository, 'diagnoseInvalidTaskWorkers')
+        ? ((await repository.diagnoseInvalidTaskWorkers?.(
+            tx,
+            row.tenantId,
+            row.id,
+            kept.at(-1)!,
+            task.workerExecutionIds
+          )) ?? null)
+        : null
+      const description =
+        detail ??
+        'Each worker must be a direct child of this session and not linked to another task.'
       fail('projects/invalid-request', {
         param: 'tasks.workerExecutionIds',
-        description:
-          'Each worker must be a direct child in this Run and not linked to another task.',
+        message: `Invalid tasks.workerExecutionIds: ${description}`,
+        description,
       })
+    }
+  }
+  if (
+    row.role !== 'orchestrator' &&
+    tasks.some((task) => (task.workerExecutionIds?.length ?? 0) > 0)
+  ) {
+    await tx.execution.update({
+      where: { id: row.id },
+      data: { role: 'orchestrator', updatedAt: timestamp },
+    })
   }
   await tx.runTask.deleteMany({
     where: {
@@ -385,7 +428,7 @@ async function mapped(
     )
     if (fallback) return fallback
   }
-  return fail('agent-sessions/not-found')
+  return fail('agent-sessions/not-found', { param: 'sessionId' })
 }
 /**
  * Five minutes without an observer heartbeat is lost harness telemetry. An
@@ -610,21 +653,38 @@ async function startContext(
   input: StartAgentSessionInput
 ): Promise<StartContext> {
   if (!input.projectId && !input.projectKey && !input.issueKey)
-    return fail('agent-sessions/project-required')
+    return fail('agent-sessions/project-required', { param: 'projectKey' })
   const found = await repository.startLookups(tenantId, input)
   if (
     input.issueKey &&
     !found.issue &&
     (found.project || (!input.projectId && !input.projectKey))
   )
-    return fail('agent-sessions/issue-not-found')
-  if (!found.project) return fail('projects/project-not-found')
-  if (input.goalId && !found.goal) return fail('projects/invalid-request')
+    return fail('agent-sessions/issue-not-found', { param: 'issueKey' })
+  if (!found.project)
+    return fail('projects/project-not-found', {
+      param: input.projectId ? 'projectId' : 'projectKey',
+    })
+  if (input.goalId && !found.goal)
+    return fail('projects/invalid-request', {
+      param: 'goalId',
+      message: 'Invalid goalId: Goal not found in this project.',
+      description: 'Goal not found in this project.',
+    })
   if (input.issueKey && !found.issue)
-    return fail('agent-sessions/issue-not-found')
+    return fail('agent-sessions/issue-not-found', { param: 'issueKey' })
   const { project, issue, state, type } = found
   if (issue) return { project, issue, state: null, type: null }
-  if (!state || !type) return fail('projects/invalid-request')
+  if (!state || !type)
+    return fail('projects/invalid-request', {
+      param: !state ? 'workflowState' : 'workItemType',
+      message: !state
+        ? 'Invalid workflowState: Project has no default workflow state.'
+        : 'Invalid workItemType: Project has no default work item type.',
+      description: !state
+        ? 'Project has no default workflow state.'
+        : 'Project has no default work item type.',
+    })
   return { project, issue: null, state, type }
 }
 function sessionWebUrl(id: string): string {
@@ -646,6 +706,27 @@ function hasRuntimeAttachment(input: StartAgentSessionInput): boolean {
     input.threadRef !== undefined ||
     input.runRef !== undefined
   )
+}
+
+async function refreshObservedRuntimeHeartbeat(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  timestamp: bigint
+) {
+  if (typeof tx.executionRuntimeBinding?.updateMany !== 'function') return
+  await tx.executionRuntimeBinding.updateMany({
+    where: {
+      tenantId,
+      executionId,
+      authority: { not: 'projects' },
+      runtimeStatus: { in: ['starting', 'connected', 'running'] },
+    },
+    data: {
+      heartbeatAt: timestamp,
+      runtimeUpdatedAt: timestamp,
+    },
+  })
 }
 
 async function attachSessionRuntime(
@@ -682,6 +763,9 @@ async function attachSessionRuntime(
     where: { executionId },
   })
   if (existing) {
+    const canRefreshHeartbeat =
+      existing.authority !== 'projects' &&
+      ['starting', 'connected', 'running'].includes(existing.runtimeStatus)
     await tx.executionRuntimeBinding.update({
       where: { executionId },
       data: {
@@ -691,6 +775,17 @@ async function attachSessionRuntime(
         ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
         ...(validMachineId !== undefined ? { machineId: validMachineId } : {}),
         ...(isT3 && existing.provider === 'local' ? { provider: 't3' } : {}),
+        ...(input.identity?.harness !== undefined &&
+        (!existing.harness || input.identity.source === 'observed')
+          ? { harness: input.identity.harness }
+          : {}),
+        ...(input.identity?.model !== undefined &&
+        (!existing.model || input.identity.source === 'observed')
+          ? { model: input.identity.model }
+          : {}),
+        ...(canRefreshHeartbeat
+          ? { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp }
+          : {}),
       },
     })
   } else {
@@ -962,7 +1057,11 @@ export async function start(
   input: StartAgentSessionInput
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error) return { data: null, error: tenant.error }
+  if (tenant.error)
+    return {
+      data: null,
+      error: withErrorField(tenant.error, 'organizationId'),
+    }
   // One implementation of the Brief attempt rules: joinBriefAttempt (D08).
   if (input.briefId) return startOnBrief(organizationId, input.briefId, input)
   let context: StartContext | null = null
@@ -989,6 +1088,20 @@ export async function start(
       : null
 
     if (existingByRef) {
+      await tx.execution.update({
+        where: { id: existingByRef.id },
+        data: {
+          lastServerActivityAt: timestamp,
+          updatedAt: timestamp,
+          ...identityPatch(input.identity, existingByRef),
+        },
+      })
+      await refreshObservedRuntimeHeartbeat(
+        tx,
+        tenantId,
+        existingByRef.id,
+        timestamp
+      )
       await attachSessionRuntime(
         tx,
         tenantId,
@@ -1015,7 +1128,12 @@ export async function start(
     let parent: SessionRow | null = null
     if (input.parent) {
       if ('sessionId' in input.parent) {
-        parent = await lockedSession(tx, tenantId, input.parent.sessionId)
+        parent = await lockedSession(
+          tx,
+          tenantId,
+          input.parent.sessionId,
+          'parent.sessionId'
+        )
       } else {
         const openParent = await findOpenByNativeRef(
           tx,
@@ -1023,9 +1141,17 @@ export async function start(
           input.parent.nativeRef
         )
         if (openParent) {
-          parent = await lockedSession(tx, tenantId, openParent.id)
+          parent = await lockedSession(
+            tx,
+            tenantId,
+            openParent.id,
+            'parent.nativeRef'
+          )
         } else {
-          if (!context) return fail('agent-sessions/project-required')
+          if (!context)
+            return fail('agent-sessions/project-required', {
+              param: 'projectKey',
+            })
           const refHarness = input.parent.nativeRef
             .slice(0, input.parent.nativeRef.indexOf(':'))
             .toLowerCase()
@@ -1054,7 +1180,7 @@ export async function start(
       parent &&
       parent.delegationDepth + 1 > (parent.run.delegationMaxDepth ?? 2)
     )
-      fail('agent-sessions/depth-exceeded')
+      fail('agent-sessions/depth-exceeded', { param: 'parent' })
 
     let runId = parent?.runId
     let projectId = parent?.run.projectId
@@ -1120,7 +1246,7 @@ export async function start(
         stepId: null,
         briefId: null,
         sourceRef: null,
-        harnessSessionId: existingByRef?.harnessSessionId ?? null,
+        harnessSessionId: null,
         // Execution.role is non-nullable; an empty role maps to null in the API.
         // Store the canonical role so report summaries can parse it.
         role: input.identity?.role
@@ -1234,7 +1360,7 @@ export async function retrieve(organizationId: string, id: string) {
     ownerTenantId = tenantId
     endedIds = await repository.reconcile(tx, tenantId, now())
     const row = await repository.retrieve(tx, tenantId, id)
-    if (!row) return fail('agent-sessions/not-found')
+    if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
     return mapped(tx, tenantId, id, row.runId)
   })
   await checkpointEnded(ownerTenantId, endedIds)
@@ -1267,6 +1393,7 @@ export function update(
         ...identityPatch(input.identity, row),
       },
     })
+    await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
     if (input.stage && stageChanged)
       await recordStage(tx, {
         tenantId,
@@ -1311,6 +1438,7 @@ export async function end(
         )
       )
         fail('agent-sessions/unfinished-children', {
+          param: 'acknowledgements',
           details: {
             children: unfinished.map((child) => ({
               id: child.id,

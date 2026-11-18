@@ -38,11 +38,25 @@ export function gatewayError(code: string, text: string): CallToolResult {
   }
 }
 
+import { appendErrorDetails } from '../format.js'
+
+/** Human-readable text carried by any tool result or structured error. */
 export const errorMessage = (result: CallToolResult): string => {
-  const message = (
-    result.structuredContent as { error?: { message?: unknown } } | undefined
-  )?.error?.message
-  if (typeof message === 'string' && message) return message
+  const err = (
+    result.structuredContent as
+      | {
+          error?: {
+            message?: unknown
+            param?: unknown
+            description?: unknown
+            details?: unknown
+          }
+        }
+      | undefined
+  )?.error
+  if (typeof err?.message === 'string' && err.message) {
+    return appendErrorDetails(err.message, err, '; ')
+  }
   const first = (result.content ?? [])[0]
   return first && first.type === 'text' ? first.text : 'Error'
 }

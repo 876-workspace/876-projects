@@ -231,14 +231,23 @@ export async function commandDaemon(
   }
 }
 
-/** The execution of the current session: environment, then pid registry. */
-async function currentExecution(env: HostEnvironment, args: string[]) {
+/** The execution of the current session: flag, parent/execution env, then pid registry. */
+export async function resolveCallingExecutionId(
+  homeDir: string,
+  explicitParent?: string
+): Promise<string | null> {
   return (
-    flag(args, '--parent') ??
-    process.env.PROJECTS_EXECUTION_ID ??
-    (await resolveAncestorEntry(env.homeDir))?.executionId ??
+    explicitParent?.trim() ||
+    process.env.PROJECTS_PARENT_EXECUTION_ID?.trim() ||
+    process.env.PROJECTS_EXECUTION_ID?.trim() ||
+    (await resolveAncestorEntry(homeDir))?.executionId ||
     null
   )
+}
+
+/** The execution of the current session: environment, then pid registry. */
+async function currentExecution(env: HostEnvironment, args: string[]) {
+  return resolveCallingExecutionId(env.homeDir, flag(args, '--parent'))
 }
 
 const terminalLine = (session: AgentSession): DaemonEvent | null => {

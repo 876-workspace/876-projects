@@ -10,10 +10,7 @@ import {
   ensureDaemon,
 } from '@876/projects/agent-daemon'
 import type { DaemonClient } from '@876/projects/agent-daemon'
-import {
-  processStartTime,
-  resolveAncestorEntry,
-} from '@876/projects/agent-lineage'
+import { processStartTime } from '@876/projects/agent-lineage'
 import {
   HARNESS_LAUNCH_PROFILES,
   type HarnessLaunchProfile,
@@ -30,6 +27,7 @@ import {
   STRIPPED_ORCHESTRATOR_VARS,
   buildChildEnv,
 } from './child-env.js'
+import { resolveCallingExecutionId } from './commands.js'
 import {
   buildWorkerPreamble,
   resolveDelegationApi,
@@ -251,7 +249,8 @@ export function buildInteractiveHarnessCommand(
     options.push(profile.modelFlags[0], input.model)
   }
   if (input.effort) {
-    if (profile.effortFlags[0]) options.push(profile.effortFlags[0], input.effort)
+    if (profile.effortFlags[0])
+      options.push(profile.effortFlags[0], input.effort)
     else if (profile.configEffortFlags[0]) {
       options.push(
         profile.configEffortFlags[0],
@@ -274,7 +273,11 @@ export function buildInteractiveHarnessCommand(
     options.push(profile.tap.sessionIdFlag, input.sessionId)
   }
   options.push(...extraArgs)
-  const baseCommand = [profile.binaries[0]!, ...interactiveSubcommands, ...options]
+  const baseCommand = [
+    profile.binaries[0]!,
+    ...interactiveSubcommands,
+    ...options,
+  ]
   const forwarded = input.forwardEnvNames?.length
     ? forwardCodexMcpEnv(baseCommand, input.forwardEnvNames)
     : baseCommand
@@ -420,7 +423,9 @@ async function resolveRunHarness(
   const profiles = await loadProfiles(env, deps)
   const fromStarted = profiles[startedProfile]?.harness
   if (fromStarted) return fromStarted
-  const fromArgProfile = args.profile ? profiles[args.profile]?.harness : undefined
+  const fromArgProfile = args.profile
+    ? profiles[args.profile]?.harness
+    : undefined
   if (fromArgProfile) return fromArgProfile
   if (isKnownHarness(startedProfile)) return startedProfile
   if (isKnownHarness(args.profile)) return args.profile
@@ -539,12 +544,16 @@ async function runDelegated(
   const executionId = created.executionId
   let started
   try {
-    started = await client.call('delegation.start', {
-      executionId,
-      cwd: args.cwd,
-      ...(args.report ? { reportPath: args.report } : {}),
-      ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
-    }, DELEGATION_START_TIMEOUT_MS)
+    started = await client.call(
+      'delegation.start',
+      {
+        executionId,
+        cwd: args.cwd,
+        ...(args.report ? { reportPath: args.report } : {}),
+        ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
+      },
+      DELEGATION_START_TIMEOUT_MS
+    )
   } catch (error) {
     out.log(
       `Could not start ${args.name}: ${error instanceof Error ? error.message : String(error)}`
@@ -564,7 +573,9 @@ async function runDelegated(
   )
   const tap = resolveTapProvenance(harness, false)
   if (args.json) {
-    out.log(JSON.stringify({ ok: true, executionId, state: started.state, tap }))
+    out.log(
+      JSON.stringify({ ok: true, executionId, state: started.state, tap })
+    )
     return 0
   }
   out.log(
@@ -663,7 +674,9 @@ async function runAttached(
     ...MANAGED_TELEMETRY_VARS,
     ...hostNestingVars,
   ])
-  const unsetEnv = [...stripped].filter((key) => childEnv.env[key] === undefined)
+  const unsetEnv = [...stripped].filter(
+    (key) => childEnv.env[key] === undefined
+  )
 
   let launched: { pid: number; startTime?: string | null }
   try {
@@ -797,14 +810,11 @@ export async function commandRun(
   const parentExecutionId =
     args.parent ??
     (await (
-      deps.parentExecutionId ??
-      (async () =>
-        process.env.PROJECTS_EXECUTION_ID ??
-        (await resolveAncestorEntry(env.homeDir))?.executionId)
+      deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
     )())
   if (!parentExecutionId) {
     out.log(
-      'No calling execution found: pass --parent <executionId> or set PROJECTS_EXECUTION_ID.'
+      'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
     )
     return 2
   }

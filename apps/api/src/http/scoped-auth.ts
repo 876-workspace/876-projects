@@ -42,7 +42,7 @@ export async function authorizeProjectsScope(
     scope,
     organizationId: null,
   })
-  if (decision.ok) agentSessionActivity(req, undefined, () => {})
+  if (decision.ok) await agentSessionActivity(req, undefined, () => {})
   return decision
 }
 
@@ -60,7 +60,7 @@ export async function authorizeAnyProjectsScope(
       }
     )
     if (decision.ok) {
-      agentSessionActivity(req, undefined, () => {})
+      await agentSessionActivity(req, undefined, () => {})
       return decision
     }
     last = decision
