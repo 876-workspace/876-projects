@@ -8,6 +8,7 @@ import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
   PREFLIGHT_ERROR_CODES,
+  resolveHarnessModels,
   runPreflight,
   runWorkspaceInstall,
   type PreflightCode,
@@ -31,6 +32,24 @@ describe('runPreflight', () => {
 
   afterEach(async () => {
     await rm(tempDir, { recursive: true, force: true })
+  })
+
+  it('lists models for the account in the profile env, not the default HOME', async () => {
+    const bin = join(tempDir, 'bin')
+    await mkdir(bin, { recursive: true })
+    // A fake agy that prints the models of whichever HOME it runs under.
+    await writeFile(
+      join(bin, 'agy'),
+      '#!/bin/sh\nif [ "$HOME" = "/accounts/four" ]; then echo "claude-sonnet-4-6\tSonnet"; else echo "gemini-4-argon-high\tArgon"; fi\n',
+      { mode: 0o755 }
+    )
+    const h = { ...host, pathDirs: [bin, '/usr/bin'] }
+    const four = await resolveHarnessModels('agy', undefined, h, undefined, {
+      HOME: '/accounts/four',
+    })
+    const plain = await resolveHarnessModels('agy', undefined, h)
+    expect(four).toContain('claude-sonnet-4-6')
+    expect(plain).not.toContain('claude-sonnet-4-6')
   })
 
   it('verifies PREFLIGHT_ERROR_CODES mapping matches guidance/errors.md', () => {
