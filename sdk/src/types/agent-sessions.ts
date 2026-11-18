@@ -111,7 +111,7 @@ export interface AgentSession {
   identity: AgentSessionIdentity
   assignment?: {
     task: { id: string; title: string } | null
-    brief: { id: string; title: string } | null
+    brief: { id: string; key?: string; title: string } | null
   }
   runtime?: {
     provider: string
@@ -130,6 +130,7 @@ export interface AgentSession {
   processHeartbeatAt?: string | null
   processAuthority?: RuntimeAuthority | null
   briefId?: string | null
+  briefKey?: string | null
   attempt?: number | null
   nativeRef?: string | null
   taskCounts: { total: number; done: number }
@@ -345,6 +346,7 @@ export function unfinishedChildren(session: AgentSession): AgentSession[] {
 }
 export interface ListAgentSessionsQuery {
   rootId?: string
+  parentId?: string
   projectId?: string
   state?: 'live' | 'ended' | 'all' // live = active|idle; stalled remains in all/history
   harness?: string

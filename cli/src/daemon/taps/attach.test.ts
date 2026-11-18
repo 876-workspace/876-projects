@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,16 +14,9 @@ import { writeState } from '@876/projects/agent-session-state'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 
 import type { DelegationApi } from '../delegations.js'
-import type {
-  ObservedProcess,
-  ProcessTable,
-  RawProcess,
-} from '../observer.js'
+import type { ObservedProcess, ProcessTable, RawProcess } from '../observer.js'
 import { ObserverTokens } from './observer-tokens.js'
-import {
-  createTranscriptAttacher,
-  type TranscriptAttacher,
-} from './attach.js'
+import { createTranscriptAttacher, type TranscriptAttacher } from './attach.js'
 
 const realSetTimeout = globalThis.setTimeout
 const BASE_NOW = Date.UTC(2026, 10, 15, 4, 0, 0)
@@ -59,7 +59,8 @@ function addProc(
     cpuSeconds: 0.1,
     cpuPercent: null,
     rssBytes: 1024,
-    elapsedSeconds: input.elapsedSeconds === undefined ? 10 : input.elapsedSeconds,
+    elapsedSeconds:
+      input.elapsedSeconds === undefined ? 10 : input.elapsedSeconds,
     cwd: input.cwd === undefined ? '/repo' : input.cwd,
     env: input.env ?? {},
   }
@@ -194,26 +195,25 @@ describe('transcript attacher', () => {
 
     const priorFile = join(claudeDir, 'prior-session.jsonl')
     const activeFile = join(claudeDir, 'active-session.jsonl')
-    const priorContent =
-      `${JSON.stringify({
-        type: 'assistant',
-        sessionId: 'active-session',
-        isSidechain: false,
-        message: {
-          id: 'msg_prior',
-          model: 'claude-fable-5-2',
-          content: [
-            {
-              type: 'tool_use',
-              id: 'tool_prior',
-              name: 'Edit',
-              input: { file_path: '/repo/prior.ts' },
-            },
-          ],
-          usage: { input_tokens: 10, output_tokens: 5 },
-        },
-        timestamp: '2026-11-15T03:59:00.000Z',
-      })}\n`
+    const priorContent = `${JSON.stringify({
+      type: 'assistant',
+      sessionId: 'active-session',
+      isSidechain: false,
+      message: {
+        id: 'msg_prior',
+        model: 'claude-fable-5-2',
+        content: [
+          {
+            type: 'tool_use',
+            id: 'tool_prior',
+            name: 'Edit',
+            input: { file_path: '/repo/prior.ts' },
+          },
+        ],
+        usage: { input_tokens: 10, output_tokens: 5 },
+      },
+      timestamp: '2026-11-15T03:59:00.000Z',
+    })}\n`
 
     await writeFile(priorFile, '{"type":"user","sessionId":"prior-session"}\n')
     await utimes(
@@ -500,11 +500,7 @@ describe('transcript attacher', () => {
 
     const mainFile = join(projectDir, 'sess-main.jsonl')
     await writeFile(mainFile, '{"type":"user","sessionId":"sess-main"}\n')
-    await utimes(
-      mainFile,
-      (BASE_NOW - 1_000) / 1000,
-      (BASE_NOW - 1_000) / 1000
-    )
+    await utimes(mainFile, (BASE_NOW - 1_000) / 1000, (BASE_NOW - 1_000) / 1000)
 
     const queued: RuntimeEventIngest[] = []
     let subagentHookSeen = false
@@ -560,7 +556,9 @@ describe('transcript attacher', () => {
     await vi.advanceTimersByTimeAsync(1_000)
     await waitFor(() => subagentHookSeen && vi.getTimerCount() >= 4)
     await vi.advanceTimersByTimeAsync(2_000)
-    await waitFor(() => queued.some((e) => e.safeAttributes.nativeAgentId === 'sub77'))
+    await waitFor(() =>
+      queued.some((e) => e.safeAttributes.nativeAgentId === 'sub77')
+    )
 
     const subEvents = queued.filter(
       (event) => event.safeAttributes.nativeAgentId === 'sub77'
@@ -616,7 +614,7 @@ describe('transcript attacher', () => {
     await writeState(home, 'hook-sid-1', {
       harness: 'claude-code',
       sessionId: 'exe_from_hook',
-      ...( { transcriptPath: hookExplicitFile } as Record<string, unknown> ),
+      ...({ transcriptPath: hookExplicitFile } as Record<string, unknown>),
     } as Parameters<typeof writeState>[2])
     await mkdir(join(home, '.876', 'pids'), { recursive: true })
     await writeFile(
@@ -700,7 +698,14 @@ describe('transcript attacher', () => {
           message: {
             id: 'm1',
             model: 'claude-fable-5-2',
-            content: [{ type: 'tool_use', id: 'tu1', name: 'Read', input: { file_path: '/repo/a.ts' } }],
+            content: [
+              {
+                type: 'tool_use',
+                id: 'tu1',
+                name: 'Read',
+                input: { file_path: '/repo/a.ts' },
+              },
+            ],
             usage: { input_tokens: 5, output_tokens: 5 },
           },
         })}\n`
@@ -898,5 +903,162 @@ describe('transcript attacher', () => {
     await attacher.reconcile({ table: new Map(), processes: [] })
     expect(forgetSpy).toHaveBeenCalledWith('obs_1')
     expect(revoked).toEqual([])
+  })
+
+  it('stops retrying permanent 4xx observer errors, omits null projectId, and logs once', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'attach-perm-err-'))
+    dirs.push(home)
+    const claudeDir = join(home, '.claude', 'projects', '-repo')
+    await mkdir(claudeDir, { recursive: true })
+    const sessionFile = join(claudeDir, 'rc-sess.jsonl')
+    await writeFile(sessionFile, '{"type":"user","sessionId":"rc-sess"}\n')
+    await utimes(sessionFile, BASE_NOW / 1000, BASE_NOW / 1000)
+
+    const { api } = makeFakeApi()
+    const registerMock = vi.fn<
+      (input: Record<string, unknown>) => Promise<{
+        data: null
+        error: string
+        code: string
+        status: number
+      }>
+    >(async () => ({
+      data: null,
+      error:
+        'The request could not be processed. | code: projects/invalid-request',
+      code: 'projects/invalid-request',
+      status: 400,
+    }))
+    ;(api.launch as { registerObserver: unknown }).registerObserver =
+      registerMock
+    const warns: string[] = []
+    let hookSeen = false
+
+    const attacher = createTranscriptAttacher({
+      homeDir: home,
+      outbox: () => ({ enqueue: async () => undefined }),
+      api: () => api,
+      handleHook: async () => {
+        hookSeen = true
+      },
+      now: () => Date.now(),
+      warn: (msg) => warns.push(msg),
+    })
+    activeAttachers.push(attacher)
+
+    const table: ProcessTable = new Map()
+    const processes: ObservedProcess[] = []
+    addProc(table, processes, {
+      pid: 701,
+      harness: 'claude',
+      args: ['claude', 'rc'],
+      elapsedSeconds: 5,
+      env: { HOME: home, PROJECTS_LIVE_CAPTURE: 'tool-metadata' },
+    })
+
+    await attacher.reconcile({ table, processes })
+
+    await writeFile(
+      sessionFile,
+      `${await readFile(sessionFile, 'utf8')}${JSON.stringify({
+        type: 'assistant',
+        sessionId: 'rc-sess',
+        isSidechain: false,
+        message: {
+          id: 'msg_rc1',
+          model: 'claude-fable-5-2',
+          content: [{ type: 'thinking', thinking: 't' }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      })}\n`
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => registerMock.mock.calls.length === 1)
+    expect(registerMock.mock.calls[0]?.[0]).not.toHaveProperty('projectId')
+
+    // Subsequent flush cycles must NOT spam registerObserver or warnings.
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(registerMock).toHaveBeenCalledTimes(1)
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).toContain('projects/invalid-request')
+  })
+
+  it('backs off exponentially on transient observer failures and logs once', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'attach-transient-err-'))
+    dirs.push(home)
+    const claudeDir = join(home, '.claude', 'projects', '-repo')
+    await mkdir(claudeDir, { recursive: true })
+    const sessionFile = join(claudeDir, 'tr-sess.jsonl')
+    await writeFile(sessionFile, '{"type":"user","sessionId":"tr-sess"}\n')
+    await utimes(sessionFile, BASE_NOW / 1000, BASE_NOW / 1000)
+
+    const { api } = makeFakeApi()
+    const registerMock = vi.fn<
+      (input: Record<string, unknown>) => Promise<{
+        data: null
+        error: string
+        code: string
+        status: number
+      }>
+    >(async () => ({
+      data: null,
+      error: 'Service unavailable | code: projects/service-unavailable',
+      code: 'projects/service-unavailable',
+      status: 503,
+    }))
+    ;(api.launch as { registerObserver: unknown }).registerObserver =
+      registerMock
+    const warns: string[] = []
+    let hookSeen = false
+
+    const attacher = createTranscriptAttacher({
+      homeDir: home,
+      outbox: () => ({ enqueue: async () => undefined }),
+      api: () => api,
+      handleHook: async () => {
+        hookSeen = true
+      },
+      now: () => Date.now(),
+      warn: (msg) => warns.push(msg),
+    })
+    activeAttachers.push(attacher)
+
+    const table: ProcessTable = new Map()
+    const processes: ObservedProcess[] = []
+    addProc(table, processes, {
+      pid: 702,
+      harness: 'claude',
+      args: ['claude', '--session-id', 'tr-sess'],
+      elapsedSeconds: 5,
+      env: { HOME: home, PROJECTS_LIVE_CAPTURE: 'tool-metadata' },
+    })
+
+    await attacher.reconcile({ table, processes })
+
+    await writeFile(
+      sessionFile,
+      `${await readFile(sessionFile, 'utf8')}${JSON.stringify({
+        type: 'assistant',
+        sessionId: 'tr-sess',
+        isSidechain: false,
+        message: {
+          id: 'msg_tr1',
+          model: 'claude-fable-5-2',
+          content: [{ type: 'thinking', thinking: 't' }],
+          usage: { input_tokens: 1, output_tokens: 1 },
+        },
+      })}\n`
+    )
+    await vi.advanceTimersByTimeAsync(1_000)
+    await waitFor(() => hookSeen && vi.getTimerCount() >= 3)
+    await vi.advanceTimersByTimeAsync(2_000)
+    await waitFor(() => registerMock.mock.calls.length === 1)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(registerMock).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(4_000)
+    await waitFor(() => registerMock.mock.calls.length === 2)
+    expect(warns).toHaveLength(1)
   })
 })

@@ -176,9 +176,7 @@ function classifyMintFailure(result: {
   error: string | null
   status?: number
 }): Delivery {
-  const message = oneLine(
-    result.error ?? 'Failed to mint observer credential.'
-  )
+  const message = oneLine(result.error ?? 'Failed to mint observer credential.')
   const status = result.status
   const permanentCode =
     /code:\s*projects\/(?:runtime-observer-not-found|runtime-credential-invalid|not-found|forbidden|unauthorized)\b/i.test(
@@ -210,7 +208,8 @@ async function deliverRuntimeEvents(
   const { observerId, events } = op.body
 
   const mintAndCache = async (): Promise<
-    { cred: ObserverCredential; failure: null } | { cred: null; failure: Delivery }
+    | { cred: ObserverCredential; failure: null }
+    | { cred: null; failure: Delivery }
   > => {
     try {
       const minted = await launch.mintObserverCredential(observerId, {
@@ -451,10 +450,40 @@ export function createDaemonApi(
         })
       }
       let path: string
+      let payload: object = op.body
       switch (op.kind) {
-        case 'bind':
+        case 'bind': {
           path = DAEMON_ENDPOINTS.bind(op.executionId)
+          const raw = op.body as Record<string, unknown>
+          const clean: Record<string, unknown> = { ...raw }
+          if (
+            'pid' in clean &&
+            clean.pid !== null &&
+            (typeof clean.pid !== 'number' ||
+              !Number.isInteger(clean.pid) ||
+              clean.pid <= 0)
+          ) {
+            delete clean.pid
+          }
+          if (
+            'machineId' in clean &&
+            clean.machineId !== null &&
+            (typeof clean.machineId !== 'string' ||
+              clean.machineId.trim().length === 0)
+          ) {
+            delete clean.machineId
+          }
+          if (
+            'threadRef' in clean &&
+            clean.threadRef !== null &&
+            (typeof clean.threadRef !== 'string' ||
+              clean.threadRef.length === 0)
+          ) {
+            delete clean.threadRef
+          }
+          payload = clean
           break
+        }
         case 'runtime-update':
           path = DAEMON_ENDPOINTS.runtimeUpdate(op.executionId)
           break
@@ -476,7 +505,7 @@ export function createDaemonApi(
       }
       const result = await http.post<{ id?: string }>(
         path,
-        op.body,
+        payload,
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
       if (!result.error)
@@ -611,14 +640,15 @@ export async function resolveDaemonApi(
         createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
         credentials.userId,
         {
-        launch: createLaunchProjectsClient(
-          {
-            baseUrl: credentials.baseUrl,
-            organizationId: credentials.organizationId,
-          },
-          { credential: credentials.credential }
-        ),
-      })
+          launch: createLaunchProjectsClient(
+            {
+              baseUrl: credentials.baseUrl,
+              organizationId: credentials.organizationId,
+            },
+            { credential: credentials.credential }
+          ),
+        }
+      )
     : null
 }
 

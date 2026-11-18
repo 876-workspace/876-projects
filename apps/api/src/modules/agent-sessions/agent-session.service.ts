@@ -609,9 +609,15 @@ async function startContext(
   tenantId: string,
   input: StartAgentSessionInput
 ): Promise<StartContext> {
-  if (!input.projectId && !input.projectKey)
+  if (!input.projectId && !input.projectKey && !input.issueKey)
     return fail('agent-sessions/project-required')
   const found = await repository.startLookups(tenantId, input)
+  if (
+    input.issueKey &&
+    !found.issue &&
+    (found.project || (!input.projectId && !input.projectKey))
+  )
+    return fail('agent-sessions/issue-not-found')
   if (!found.project) return fail('projects/project-not-found')
   if (input.goalId && !found.goal) return fail('projects/invalid-request')
   if (input.issueKey && !found.issue)
@@ -638,8 +644,7 @@ function hasRuntimeAttachment(input: StartAgentSessionInput): boolean {
   return (
     Boolean(input.t3Thread) ||
     input.threadRef !== undefined ||
-    input.runRef !== undefined ||
-    input.machineId !== undefined
+    input.runRef !== undefined
   )
 }
 
@@ -672,7 +677,7 @@ async function attachSessionRuntime(
       if (!enrolled) validMachineId = undefined
     }
   }
-  if (!isT3 && input.runRef === undefined && validMachineId === undefined) return
+  if (!isT3 && input.runRef === undefined) return
   const existing = await tx.executionRuntimeBinding.findUnique({
     where: { executionId },
   })
@@ -781,6 +786,70 @@ async function findOpenByNativeRef(
   return null
 }
 
+async function ensureActiveRunForSession(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  options: {
+    projectId: string
+    issueId: string
+    existingIssue: boolean
+    title: string
+    timestamp: bigint
+  }
+): Promise<string> {
+  if (options.existingIssue) {
+    const openRun =
+      (await repository.findOpenRunByIssue?.(tx, tenantId, options.issueId)) ??
+      null
+    if (openRun) {
+      if (openRun.status === 'proposed' || openRun.startedAt == null) {
+        await tx.run.update({
+          where: { id: openRun.id },
+          data: {
+            ...(openRun.status === 'proposed'
+              ? { status: 'implementing' }
+              : {}),
+            ...(openRun.startedAt == null
+              ? { startedAt: options.timestamp }
+              : {}),
+          },
+        })
+      }
+      return openRun.id
+    }
+  }
+  const run = await createRunInTransaction(
+    {
+      id: generateId('run'),
+      tenantId,
+      issueId: options.issueId,
+      projectId: options.projectId,
+      title: options.title,
+      strategy: 'direct',
+      baseBranch: null,
+      workingBranch: null,
+      targets: [],
+      sourceRef: null,
+      createdByUserId: null,
+      planId: null,
+      planRevisionId: null,
+      harnessSessionId: null,
+      executionPattern: null,
+      baseRevision: null,
+      result: null,
+      completionSummary: null,
+      createdAt: options.timestamp,
+      updatedAt: options.timestamp,
+    },
+    tx
+  )
+  await tx.run.update({
+    where: { id: run.id },
+    data: { status: 'implementing', startedAt: options.timestamp },
+  })
+  return run.id
+}
+
 async function createRootSessionFromContext(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -825,41 +894,19 @@ async function createRootSessionFromContext(
       { type: 'agent' }
     )
   }
-  const run = await createRunInTransaction(
-    {
-      id: generateId('run'),
-      tenantId,
-      issueId: issue.id,
-      projectId: project.id,
-      title: options.title,
-      strategy: 'direct',
-      baseBranch: null,
-      workingBranch: null,
-      targets: [],
-      sourceRef: null,
-      createdByUserId: null,
-      planId: null,
-      planRevisionId: null,
-      harnessSessionId: null,
-      executionPattern: null,
-      baseRevision: null,
-      result: null,
-      completionSummary: null,
-      createdAt: options.timestamp,
-      updatedAt: options.timestamp,
-    },
-    tx
-  )
-  await tx.run.update({
-    where: { id: run.id },
-    data: { status: 'implementing', startedAt: options.timestamp },
+  const runId = await ensureActiveRunForSession(tx, tenantId, {
+    projectId: project.id,
+    issueId: issue.id,
+    existingIssue: Boolean(context.issue),
+    title: options.title,
+    timestamp: options.timestamp,
   })
   const executionId = generateId('execution')
   const created = await createExecutionInTransaction(
     {
       id: executionId,
       tenantId,
-      runId: run.id,
+      runId,
       parentExecutionId: null,
       delegationDepth: 0,
       stepId: null,
@@ -897,14 +944,14 @@ async function createRootSessionFromContext(
     tenantId,
     projectId: project.id,
     issueId: issue.id,
-    runId: run.id,
+    runId,
     executionId,
     stage: options.stage ?? 'implementing',
     timestamp: options.timestamp,
   })
   return {
     executionId,
-    runId: run.id,
+    runId,
     projectId: project.id,
     issueId: issue.id,
   }
@@ -924,7 +971,7 @@ export async function start(
   )
   if (
     !hasExplicitParentSessionId &&
-    (Boolean(input.projectId || input.projectKey) ||
+    (Boolean(input.projectId || input.projectKey || input.issueKey) ||
       (!input.parent && !input.briefId && !input.nativeRef))
   ) {
     try {
@@ -978,7 +1025,7 @@ export async function start(
         if (openParent) {
           parent = await lockedSession(tx, tenantId, openParent.id)
         } else {
-          if (!context) fail('agent-sessions/project-required')
+          if (!context) return fail('agent-sessions/project-required')
           const refHarness = input.parent.nativeRef
             .slice(0, input.parent.nativeRef.indexOf(':'))
             .toLowerCase()
@@ -1014,7 +1061,7 @@ export async function start(
     let issueId = parent?.run.issueId
 
     if (!runId) {
-      if (!context) fail('agent-sessions/project-required')
+      if (!context) return fail('agent-sessions/project-required')
       const { project, state, type } = context
       let issue = context.issue
       if (!issue) {
@@ -1039,38 +1086,15 @@ export async function start(
           { type: 'agent' }
         )
       }
-      const run = await createRunInTransaction(
-        {
-          id: generateId('run'),
-          tenantId,
-          issueId: issue.id,
-          projectId: project.id,
-          title: input.title,
-          strategy: 'direct',
-          baseBranch: null,
-          workingBranch: null,
-          targets: [],
-          sourceRef: null,
-          createdByUserId: null,
-          planId: null,
-          planRevisionId: null,
-          harnessSessionId: null,
-          executionPattern: null,
-          baseRevision: null,
-          result: null,
-          completionSummary: null,
-          createdAt: timestamp,
-          updatedAt: timestamp,
-        },
-        tx
-      )
-      runId = run.id
+      runId = await ensureActiveRunForSession(tx, tenantId, {
+        projectId: project.id,
+        issueId: issue.id,
+        existingIssue: Boolean(context.issue),
+        title: input.title,
+        timestamp,
+      })
       projectId = project.id
       issueId = issue.id
-      await tx.run.update({
-        where: { id: runId },
-        data: { status: 'implementing', startedAt: timestamp },
-      })
     }
     if (parent) {
       const roots = sessionTree(
@@ -1435,11 +1459,24 @@ export async function list(
         (query.state === 'ended'
           ? session.state === 'ended'
           : session.state === 'active' || session.state === 'idle'))
+    const limit = Math.min(query.limit ?? 50, 200)
+    const scopedRoots = roots.filter(
+      (root) => !query.rootId || root.id === query.rootId
+    )
+    if (query.parentId) {
+      const children: AgentSession[] = []
+      const collectChildren = (nodes: AgentSession[]) => {
+        for (const node of nodes) {
+          if (node.parentId === query.parentId && matches(node))
+            children.push(node)
+          if (node.children?.length) collectChildren(node.children)
+        }
+      }
+      collectChildren(scopedRoots)
+      return { sessions: children.slice(0, limit) }
+    }
     return {
-      sessions: roots
-        .filter((root) => !query.rootId || root.id === query.rootId)
-        .filter(matches)
-        .slice(0, Math.min(query.limit ?? 50, 200)),
+      sessions: scopedRoots.filter(matches).slice(0, limit),
     }
   })
   await checkpointEnded(ownerTenantId, endedIds)

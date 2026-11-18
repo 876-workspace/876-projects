@@ -20,7 +20,7 @@ export type LaunchTokenInput = {
 
 export type LaunchResult<T> =
   | { data: T; error: null }
-  | { data: null; error: string; status?: number }
+  | { data: null; error: string; status?: number; code?: string }
 
 export type LaunchProjectsClient = {
   issueDelegationToken(
@@ -116,6 +116,7 @@ export function createLaunchProjectsClient(
         error: value.error
           ? formatLaunchError(value.error) || 'Projects returned an error'
           : 'Projects returned no data',
+        ...(value.error?.code ? { code: value.error.code } : {}),
       }
     return { data: select(value.data), error: null }
   }

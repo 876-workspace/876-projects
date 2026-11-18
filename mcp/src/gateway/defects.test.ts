@@ -99,9 +99,10 @@ describe('selectFields on list envelopes', () => {
 
   it('applies the fields inside a single wrapped record', () => {
     expect(
-      selectFields({ run: { id: 'imprun_1', status: 'implementing', title: 'x' } }, [
-        'status',
-      ])
+      selectFields(
+        { run: { id: 'imprun_1', status: 'implementing', title: 'x' } },
+        ['status']
+      )
     ).toEqual({ run: { status: 'implementing' } })
   })
 
@@ -253,5 +254,46 @@ describe('projects_session start', () => {
       expect.objectContaining({ project: 'PROJ', parent: 'agex_1' }),
       extra
     )
+  })
+})
+
+describe('projects_read session list with parentId filter', () => {
+  it('returns direct children (including ended when requested) via projects_read', async () => {
+    const g = await gateway()
+    const listSpy = vi
+      .spyOn(g.operator.agentSessions, 'list')
+      .mockResolvedValue({
+        data: {
+          sessions: [
+            {
+              id: 'child_1',
+              parentId: 'root_1',
+              stage: 'implementing',
+              state: 'ended',
+              title: 'Finished worker',
+            },
+          ],
+        },
+        error: null,
+      } as never)
+
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'session',
+        action: 'list',
+        filter: { parentId: 'root_1', state: 'all' },
+      },
+    })
+
+    expect(result.isError, JSON.stringify(result.content)).not.toBe(true)
+    expect(listSpy).toHaveBeenCalledWith(
+      g.config.organizationId,
+      expect.objectContaining({ parentId: 'root_1', state: 'all' })
+    )
+    expect(textOf(result)).toContain('child_1 — Finished worker (ended)')
+    expect(result.structuredContent).toMatchObject({
+      sessions: [{ id: 'child_1', title: 'Finished worker', state: 'ended' }],
+    })
   })
 })
