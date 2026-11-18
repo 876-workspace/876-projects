@@ -12,6 +12,9 @@ import {
   type DaemonResponse,
 } from './protocol.js'
 
+/** delegation.start resolves routing, fleet, policy and preflight against the API before it answers. */
+export const DELEGATION_START_TIMEOUT_MS = 120_000
+
 export class DaemonCallError extends Error {
   constructor(
     readonly code: string,
