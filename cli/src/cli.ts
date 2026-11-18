@@ -33,7 +33,7 @@ import {
   removeProfile,
   type LaunchProfileEntry,
 } from './daemon/profiles.js'
-import { ensureDaemon } from '@876/projects/agent-daemon'
+import { DELEGATION_START_TIMEOUT_MS, ensureDaemon } from '@876/projects/agent-daemon'
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
 import type { DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
@@ -829,7 +829,7 @@ export async function commandDelegate(
       cwd,
       install,
       maxRuntimeMs,
-    })
+    }, DELEGATION_START_TIMEOUT_MS)
   } catch (err) {
     out.log(
       `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`

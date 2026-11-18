@@ -4,7 +4,11 @@ import { stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-import { daemonPaths, ensureDaemon } from '@876/projects/agent-daemon'
+import {
+  DELEGATION_START_TIMEOUT_MS,
+  daemonPaths,
+  ensureDaemon,
+} from '@876/projects/agent-daemon'
 import type { DaemonClient } from '@876/projects/agent-daemon'
 import {
   processStartTime,
@@ -540,7 +544,7 @@ async function runDelegated(
       cwd: args.cwd,
       ...(args.report ? { reportPath: args.report } : {}),
       ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
-    })
+    }, DELEGATION_START_TIMEOUT_MS)
   } catch (error) {
     out.log(
       `Could not start ${args.name}: ${error instanceof Error ? error.message : String(error)}`
