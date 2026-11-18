@@ -42,3 +42,19 @@ Execution Report → `git status`/`git diff` limited to Owns paths → rerun the
 - 18:05-18:15: #143 (failed launches close their Execution) merged, re-pinned in 876 #971 with SDK artifact 1c6fe0f07b813c8b, API deployed (876-projects-gr466mkwe). Claude profiles need full model ids (`claude-sonnet-5-5`); alias rejection is repair 14.
 - 18:15-18:25: #144 (Grok MCP name, MCP delegate.start timeout) merged. Orchestrator session ended a second time when a worker exited (defect 2, evidence in 01r brief); now agex_2e0825db…. foxy-boxy: main a438c3f4, agent-tools rebuilt, daemon restarted, `eight76 setup` all, doctor clean, profiles agy4-sonnet / agy1-hydrogen / claude-sonnet / claude2-sonnet added.
 - Launcher profiles added on hz-main: `agy4-sonnet` (claude-sonnet-4-6, HOME=/root/agy4-home), `agy1-hydrogen` (gemini-4-hydrogen-xhigh).
+
+## Handoff (2026-11-18 18:58, orchestrator Claude on hz-main)
+
+State:
+- Merged to 876-projects main and deployed (API 876-projects-bvksup17s): #140 enrollment, #141 delegate timeout, #142 fields/agy account model check, #143 ended launches close, #144 Grok MCP name + MCP delegate timeout, #145 no default worker cap (20), #146 Brief 1r items 1-9. 876 monorepo re-pins #970 and #971 merged; **#972 open (pins e7c0c64d) - owner must merge** (auto-merge was blocked).
+- hz-main agent tools rebuilt from this branch; daemon restarted 18:53. foxy-boxy on main a438c3f4 (needs `git pull && pnpm agent-tools:build` again for #145/#146).
+- Accepted: 0a spec (`research/docs-engine-spec.md`), 0b inventory (`research/inventory.md`), Phase 1 wording (charter block in both AGENTS.md, planning skill, planning-folder guidance), 1r items 1-9.
+- Uncommitted in the tree, unreviewed: Phase 2 partial (agy4 attempt: `apps/api/prisma/schema/delivery.prisma`, migration `20261118180000_run_cleanup_receipt`, `http/errors.ts`, `delivery.plan-import.ts`, `delivery.repository.ts`) and Phase 3a partial (crashed: `modules/docs/docs.archive*.ts`, docs controller/routes/schemas, `docs.prisma`, migration `20261118182000_docs_page_archive`). Other sessions' files: `plans/mcp-tool-surface/**`, `scripts/agent-tools/fleet-reap.sh` - never commit.
+
+Blocker: workers launched from the old orchestrator conversation end `startup_failed` (observer registration refused: authorization / "runtime session binding is invalid"), because that conversation's hook presence is tied to ended session agex_9659 and MCP-started sessions have no heartbeat or matching harness binding. Brief 1r items 10-15 (presence for MCP-started sessions, children view, task updates, field-named errors, model aliases, delegate error output) are not done.
+
+Resume in a FRESH orchestrator session (hooks give it correct presence):
+1. Check presence (`projects_context`), record the owner's authorization if missing.
+2. Launch Brief 1r-2 (items 10-15 of `briefs/01r-876-repairs.md`) on agy1-hydrogen.
+3. Relaunch Phase 2 (Brief `ede-02-run-finalize-r2`, claude2-sonnet) and 3a (agy2-argon) on the same Briefs with the partial edits; then 3b, Phase 1 wiring (Brief `ede-01-ecosystem-policy-wiring`), Phases 4-9 per the table above.
+4. Open question for the owner: `delegation.maxDepth` default 2 (fallback 5) came from the same unauthorized brief as the worker cap.
