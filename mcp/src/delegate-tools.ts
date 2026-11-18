@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { ensureDaemon, type DaemonClient } from '@876/projects/agent-daemon'
+import {
+  DELEGATION_START_TIMEOUT_MS,
+  ensureDaemon,
+  type DaemonClient,
+} from '@876/projects/agent-daemon'
 import type { Brief, DelegationRole, DelegationStatus } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
@@ -493,7 +497,7 @@ export function registerDelegateTools(
           cwd: input.cwd,
           install: input.install,
           maxRuntimeMs: input.maxRuntimeMs,
-        })
+        }, DELEGATION_START_TIMEOUT_MS)
       } catch (err) {
         return toolError(
           'projects/daemon-error',

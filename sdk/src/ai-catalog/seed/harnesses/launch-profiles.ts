@@ -407,6 +407,7 @@ export const HARNESS_LAUNCH_PROFILES = {
       format: 'toml',
       key: 'mcp_servers',
       entry: 'stdio',
+      serverName: 'projects876',
     },
   }),
   q: profile('q', ['chat', '--no-interactive'], positional, {
