@@ -516,29 +516,37 @@ describe('mapSession runtimeSummary', () => {
     })
 
     // quota wins over approval, host-busy, delegating, input when no later work event exists
-    const quota = mapSession(parentRow, 'p1', 1_000_000, null, [childOpen], null, {
-      projection: {
-        observerHealth: 'healthy',
-        nativeSessionState: 'awaiting-input',
-        currentActivity: 'Waiting',
-        currentActivityAt: 950n,
-        lastRuntimeEventAt: 950n,
-        quotaStateJson: { reason: 'rate limit' },
-        openTurnStartedAt: null,
-        approvalRequestedAt: 850n,
-        approvalDecidedAt: null,
-        quotaExhaustedAt: 800n,
-      },
-      items: [],
-      events: [
-        {
-          kind: 'observer.heartbeat',
-          occurredAt: 960n,
-          source: 'process',
-          safeAttributesJson: { provenance: 'process' },
+    const quota = mapSession(
+      parentRow,
+      'p1',
+      1_000_000,
+      null,
+      [childOpen],
+      null,
+      {
+        projection: {
+          observerHealth: 'healthy',
+          nativeSessionState: 'awaiting-input',
+          currentActivity: 'Waiting',
+          currentActivityAt: 950n,
+          lastRuntimeEventAt: 950n,
+          quotaStateJson: { reason: 'rate limit' },
+          openTurnStartedAt: null,
+          approvalRequestedAt: 850n,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: 800n,
         },
-      ],
-    })
+        items: [],
+        events: [
+          {
+            kind: 'observer.heartbeat',
+            occurredAt: 960n,
+            source: 'process',
+            safeAttributesJson: { provenance: 'process' },
+          },
+        ],
+      }
+    )
     expect(quota.runtimeSummary?.waiting).toEqual({
       reason: 'quota',
       since: new Date(800 * 1000).toISOString(),
@@ -750,10 +758,8 @@ describe('mapSession runtimeSummary', () => {
     expect(fromEvent.runtimeSummary?.endClass).toBe('oom')
 
     expect(
-      mapSession(
-        row({ id: 'e2', terminationReason: 'auth: bad token' }),
-        'e2'
-      ).runtimeSummary?.endClass
+      mapSession(row({ id: 'e2', terminationReason: 'auth: bad token' }), 'e2')
+        .runtimeSummary?.endClass
     ).toBe('auth')
     expect(
       mapSession(
@@ -762,16 +768,196 @@ describe('mapSession runtimeSummary', () => {
       ).runtimeSummary?.endClass
     ).toBe('killed')
     expect(
-      mapSession(
-        row({ id: 'e4', terminationReason: 'completed: done' }),
-        'e4'
-      ).runtimeSummary?.endClass
+      mapSession(row({ id: 'e4', terminationReason: 'completed: done' }), 'e4')
+        .runtimeSummary?.endClass
     ).toBe('ok')
     expect(
-      mapSession(
-        row({ id: 'e5', sessionOutcome: 'failed' }),
-        'e5'
-      ).runtimeSummary?.endClass
+      mapSession(row({ id: 'e5', sessionOutcome: 'failed' }), 'e5')
+        .runtimeSummary?.endClass
     ).toBe('crash')
+  })
+
+  it('keeps observed/MCP-active sessions live when server/MCP activity is fresher than binding heartbeat', () => {
+    const serverActive = mapSession(
+      row({
+        id: 'obs-server',
+        startedAt: 9_000n,
+        lastServerActivityAt: 10_040n,
+        runtimeBinding: {
+          provider: 'local',
+          authority: 'observed',
+          harness: 'claude-code',
+          model: 'claude-opus-4-6',
+          reasoningEffort: null,
+          accessMode: null,
+          threadRef: null,
+          runRef: null,
+          machineId: null,
+          pid: null,
+          runtimeStatus: 'connected',
+          heartbeatAt: 9_000n,
+          runtimeUpdatedAt: 9_000n,
+          metadata: null,
+        },
+      }),
+      'obs-server',
+      10_050_000
+    )
+    expect(serverActive.state).toBe('active')
+    expect(serverActive.processHeartbeatAt).toBe(
+      new Date(10_040 * 1000).toISOString()
+    )
+
+    const mcpActive = mapSession(
+      row({
+        id: 'obs-mcp',
+        startedAt: 9_000n,
+        lastServerActivityAt: 9_000n,
+        runtimeBinding: {
+          provider: 'local',
+          authority: 'observed',
+          harness: 'claude-code',
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          threadRef: null,
+          runRef: null,
+          machineId: null,
+          pid: null,
+          runtimeStatus: 'connected',
+          heartbeatAt: 9_000n,
+          runtimeUpdatedAt: 9_000n,
+          metadata: null,
+        },
+      }),
+      'obs-mcp',
+      10_050_000,
+      null,
+      [],
+      null,
+      {
+        projection: {
+          observerHealth: null,
+          nativeSessionState: null,
+          currentActivity: null,
+          currentActivityAt: null,
+          lastRuntimeEventAt: null,
+          lastMcpActivityAt: 10_045n,
+          quotaStateJson: null,
+          openTurnStartedAt: null,
+          approvalRequestedAt: null,
+          approvalDecidedAt: null,
+          quotaExhaustedAt: null,
+        },
+        items: [],
+        events: [],
+      }
+    )
+    expect(mcpActive.state).toBe('active')
+    expect(mcpActive.processHeartbeatAt).toBe(
+      new Date(10_045 * 1000).toISOString()
+    )
+
+    const daemonStalled = mapSession(
+      row({
+        id: 'proj-daemon',
+        startedAt: 9_000n,
+        lastServerActivityAt: 10_045n,
+        runtimeBinding: {
+          provider: '876-daemon',
+          authority: 'projects',
+          harness: 'codex',
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          threadRef: null,
+          runRef: null,
+          machineId: 'mach-1',
+          pid: 1234,
+          runtimeStatus: 'running',
+          heartbeatAt: 9_000n,
+          runtimeUpdatedAt: 9_000n,
+          metadata: null,
+        },
+      }),
+      'proj-daemon',
+      10_050_000
+    )
+    expect(daemonStalled.state).toBe('stalled')
+    expect(daemonStalled.processHeartbeatAt).toBe(
+      new Date(9_000 * 1000).toISOString()
+    )
+  })
+
+  it('keeps children under their live root when an earlier ended root shares the Run and serializes cross-Run task workers', () => {
+    const endedOlder = row({
+      id: 'root-ended',
+      runId: 'shared-run',
+      parentExecutionId: null,
+      delegationDepth: 0,
+      createdAt: 100n,
+      startedAt: 100n,
+      finishedAt: 200n,
+      sessionOutcome: 'completed',
+      status: 'completed',
+    })
+    const liveCurrent = row({
+      id: 'root-live',
+      runId: 'shared-run',
+      parentExecutionId: null,
+      delegationDepth: 0,
+      createdAt: 300n,
+      startedAt: 300n,
+      lastServerActivityAt: 310n,
+      role: 'orchestrator',
+      assignedTasks: [
+        {
+          id: 'task-1',
+          tenantId: 'tenant',
+          projectId: 'project',
+          issueId: 'issue',
+          planId: null,
+          goalKey: null,
+          parentTaskId: null,
+          key: null,
+          title: 'Delegate API fix',
+          description: '',
+          status: 'in-progress',
+          position: 0,
+          priority: 'none',
+          origin: 'projects',
+          sourceRef: null,
+          createdByUserId: null,
+          createdByExecutionId: 'root-live',
+          assignedExecutionId: 'root-live',
+          blockingReason: null,
+          startedAt: 300n,
+          completedAt: null,
+          canceledAt: null,
+          revision: 1,
+          createdAt: 300n,
+          updatedAt: 300n,
+        },
+      ],
+    })
+    const crossRunChild = row({
+      id: 'child-cross',
+      runId: 'child-run',
+      parentExecutionId: 'root-live',
+      delegationDepth: 1,
+      taskId: 'task-1',
+      createdAt: 305n,
+      startedAt: 305n,
+      lastServerActivityAt: 310n,
+      role: 'implementer',
+    })
+
+    const roots = sessionTree([endedOlder, liveCurrent, crossRunChild], 315_000)
+    expect(roots.map((s) => s.id)).toEqual(['root-live', 'root-ended'])
+    const live = roots.find((s) => s.id === 'root-live')!
+    expect(live.children?.map((c) => c.id)).toEqual(['child-cross'])
+    expect(live.tasks?.[0]?.workerExecutions?.map((w) => w.id)).toEqual([
+      'child-cross',
+    ])
   })
 })

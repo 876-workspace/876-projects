@@ -89,7 +89,8 @@ async function writeJsonConfig(
     !Array.isArray(serversRaw)
       ? (serversRaw as Record<string, unknown>)
       : {}
-  const current = servers[PROJECTS_MCP_SERVER_NAME]
+  const serverName = profile.serverName ?? PROJECTS_MCP_SERVER_NAME
+  const current = servers[serverName]
   const opencode = serversKey === 'mcp'
   const state = current === undefined ? null : entryState(current, opencode)
   // A launch that works from any directory is respected, canonical or not;
@@ -106,7 +107,7 @@ async function writeJsonConfig(
   if (options.dryRun) return { action: 'configured', detail: 'dry-run' }
   const repaired =
     state === 'broken' ? entryLaunchProblem(current, opencode) : null
-  servers[PROJECTS_MCP_SERVER_NAME] = canonicalEntry(opencode)
+  servers[serverName] = canonicalEntry(opencode)
   parsed[serversKey] = servers
   for (const [key, value] of Object.entries(profile.rootDefaults ?? {}))
     if (!(key in parsed)) parsed[key] = value
@@ -118,13 +119,19 @@ async function writeJsonConfig(
     : { action: 'configured' }
 }
 
-const MCP_TOML_SECTION = `[mcp_servers."${PROJECTS_MCP_SERVER_NAME}"]`
+function tomlServerName(id: HarnessId): string {
+  return HARNESS_LAUNCH_PROFILES[id].mcp?.serverName ?? PROJECTS_MCP_SERVER_NAME
+}
 
-function tomlSection(text: string): { start: number; end: number } | null {
-  const header =
-    /^[ \t]*\[mcp_servers\.(?:"876-projects"|876-projects)\][ \t]*(?:#.*)?$/m.exec(
-      text
-    )
+function tomlSection(
+  text: string,
+  id: HarnessId
+): { start: number; end: number } | null {
+  const name = tomlServerName(id).replace(/-/g, '\\-')
+  const header = new RegExp(
+    `^[ \\t]*\\[mcp_servers\\.(?:"${name}"|${name})\\][ \\t]*(?:#.*)?$`,
+    'm'
+  ).exec(text)
   if (!header) return null
   const start = header.index
   const bodyStart = start + header[0].length
@@ -136,7 +143,7 @@ function tomlSectionStatus(
   text: string,
   id: HarnessId
 ): 'match' | 'broken' | 'mismatch' | 'absent' {
-  const bounds = tomlSection(text)
+  const bounds = tomlSection(text, id)
   if (!bounds) return 'absent'
   const state = registrationStatus(text, id)
   return state === 'registered'
@@ -146,9 +153,9 @@ function tomlSectionStatus(
       : 'mismatch'
 }
 
-function tomlDesiredSection(): string {
+function tomlDesiredSection(id: HarnessId): string {
   const args = CANONICAL_PROJECTS_MCP.args.map((arg) => `"${arg}"`).join(', ')
-  return `${MCP_TOML_SECTION}\ncommand = "${CANONICAL_PROJECTS_MCP.command}"\nargs = [${args}]\n`
+  return `[mcp_servers."${tomlServerName(id)}"]\ncommand = "${CANONICAL_PROJECTS_MCP.command}"\nargs = [${args}]\n`
 }
 
 async function writeTomlConfig(
@@ -182,10 +189,10 @@ async function writeTomlConfig(
   if (status === 'absent') {
     const separator = text.length > 0 && !text.endsWith('\n') ? '\n' : ''
     const gap = text.length > 0 ? '\n' : ''
-    next = `${text}${separator}${gap}${tomlDesiredSection()}`
+    next = `${text}${separator}${gap}${tomlDesiredSection(id)}`
   } else {
-    const { start, end } = tomlSection(text)!
-    next = `${text.slice(0, start)}${tomlDesiredSection()}${text.slice(end)}`
+    const { start, end } = tomlSection(text, id)!
+    next = `${text.slice(0, start)}${tomlDesiredSection(id)}${text.slice(end)}`
   }
   await mkdir(dirname(path), { recursive: true })
   if (exists) await backupFile(path)

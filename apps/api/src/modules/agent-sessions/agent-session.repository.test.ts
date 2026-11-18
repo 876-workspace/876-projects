@@ -1,8 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-const updateMany = vi.hoisted(() => vi.fn())
-vi.mock('../../db/index.js', () => ({ prisma: { execution: { updateMany } } }))
+const { updateMany, bindingUpdateMany } = vi.hoisted(() => ({
+  updateMany: vi.fn(),
+  bindingUpdateMany: vi.fn(),
+}))
+vi.mock('../../db/index.js', () => ({
+  prisma: {
+    execution: { updateMany },
+    executionRuntimeBinding: { updateMany: bindingUpdateMany },
+  },
+}))
 import {
   touch,
+  listRun,
   reconcile,
   buildServerRecoveryReport,
 } from './agent-session.repository.js'
@@ -252,5 +261,50 @@ describe('agent session activity repository', () => {
         ],
       },
     ])
+  })
+
+  it('refreshes non-projects live runtime binding heartbeat when touch updates a session', async () => {
+    updateMany.mockResolvedValueOnce({ count: 1 })
+    bindingUpdateMany.mockResolvedValueOnce({ count: 1 })
+    await touch('tenant', 'exec-live')
+    expect(bindingUpdateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: 'exec-live',
+        authority: { not: 'projects' },
+        runtimeStatus: { in: ['starting', 'connected', 'running'] },
+      },
+      data: {
+        heartbeatAt: expect.any(BigInt),
+        runtimeUpdatedAt: expect.any(BigInt),
+      },
+    })
+  })
+
+  it('expands cross-Run children and ancestors recursively in listRun', async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([
+        { id: 'root', runId: 'run-a', parentExecutionId: null },
+        { id: 'child-b', runId: 'run-b', parentExecutionId: 'root' },
+      ])
+      .mockResolvedValueOnce([
+        { id: 'grandchild-c', runId: 'run-c', parentExecutionId: 'child-b' },
+      ])
+      .mockResolvedValueOnce([])
+    const tx = {
+      execution: { findMany },
+    } as unknown as Prisma.TransactionClient
+
+    const rows = await listRun(tx, 'tenant', 'run-a')
+    expect(rows.map((r) => r.id)).toEqual(['root', 'child-b', 'grandchild-c'])
+    expect(findMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        tenantId: 'tenant',
+        id: { notIn: ['root', 'child-b'] },
+        OR: [{ parentExecutionId: { in: ['child-b'] } }],
+      },
+      include: expect.any(Object),
+    })
   })
 })

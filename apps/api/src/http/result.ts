@@ -1,4 +1,5 @@
 import type { Response } from 'express'
+import type { ZodError, ZodType } from 'zod'
 
 import {
   getError,
@@ -18,10 +19,161 @@ export type ListPayload<T> = {
   totalCount?: number | null
 }
 
+const GENERIC_INVALID_REQUEST_MESSAGE = getError(
+  'projects/invalid-request'
+).message
+
+function clientErrorMessage(error: ProjectsError): string {
+  if (
+    error.code === 'projects/invalid-request' &&
+    error.message === GENERIC_INVALID_REQUEST_MESSAGE &&
+    (error.param || error.description)
+  ) {
+    const detail = error.description ?? 'Invalid value.'
+    return error.param ? `Invalid ${error.param}: ${detail}` : detail
+  }
+  return error.message
+}
+
+export type ParseInputOptions = {
+  rootParam?: string
+}
+
+type ZodIssue = ZodError['issues'][number]
+
+function zodIssuePath(issue: ZodIssue, rootParam: string): string {
+  const segments = issue.path.map(String)
+  if (
+    issue.code === 'unrecognized_keys' &&
+    'keys' in issue &&
+    Array.isArray(issue.keys) &&
+    issue.keys.length > 0
+  ) {
+    segments.push(String(issue.keys[0]))
+  }
+  return segments.length > 0 ? segments.join('.') : rootParam
+}
+
+function zodUnionSummary(issue: ZodIssue): string | null {
+  if (
+    issue.code !== 'invalid_union' ||
+    !('errors' in issue) ||
+    !Array.isArray(issue.errors)
+  )
+    return null
+  const branches: string[] = []
+  for (const branch of issue.errors) {
+    if (!Array.isArray(branch) || branch.length === 0) continue
+    const first = branch[0] as ZodIssue
+    const branchPath = first.path.map(String).join('.')
+    const text = branchPath ? `${branchPath}: ${first.message}` : first.message
+    if (!branches.includes(text)) branches.push(text)
+  }
+  return branches.length > 0 ? branches.join(' or ') : null
+}
+
+function cleanZodReason(issue: ZodIssue, param: string): string {
+  const raw =
+    (issue.message === 'Invalid input' ? zodUnionSummary(issue) : null) ??
+    issue.message
+  const leaf = param.split('.').at(-1) ?? param
+  if (leaf && raw.startsWith(`${leaf}: `)) {
+    return raw.slice(leaf.length + 2)
+  }
+  return raw
+}
+
+/** Converts a Zod validation failure into a field-attributed `projects/invalid-request` error. */
+export function zodErrorToProjectsError(
+  error: ZodError,
+  options: ParseInputOptions = {}
+): ProjectsError {
+  const rootParam = options.rootParam ?? 'body'
+  const issues = error.issues.map((issue) => {
+    const param = zodIssuePath(issue, rootParam)
+    const message = cleanZodReason(issue, param)
+    return {
+      param,
+      code: issue.code,
+      message,
+    }
+  })
+  const first = issues[0] ?? {
+    param: rootParam,
+    code: 'custom',
+    message: 'Request validation failed.',
+  }
+  const description =
+    issues.length > 1
+      ? issues.map((item) => `${item.param}: ${item.message}`).join('; ')
+      : first.message
+  return getError('projects/invalid-request', {
+    param: first.param,
+    message: `Invalid ${first.param}: ${first.message}`,
+    description,
+    details: { issues },
+  })
+}
+
+/** Parses controller input with Zod and returns a field-attributed `ServiceResult` error instead of throwing `ZodError`. */
+export function parseRequestInput<T>(
+  schema: ZodType<T>,
+  input: unknown,
+  options: ParseInputOptions = {}
+): ServiceResult<T> {
+  const parsed = schema.safeParse(input)
+  if (parsed.success) return { data: parsed.data, error: null }
+  return {
+    data: null,
+    error: zodErrorToProjectsError(parsed.error, options),
+  }
+}
+
+/**
+ * Attaches a failing field (`param`) and descriptive message/description to a
+ * registered `ProjectsError` without altering errors that already name a field.
+ */
+export function withErrorField(
+  error: ProjectsError,
+  param: string,
+  detail?: string
+): ProjectsError {
+  const nextParam = error.param ?? param
+  const nextDescription = error.description ?? detail
+  const baseMessage = typeof error.message === 'string' ? error.message : ''
+  const nextMessage =
+    detail && !baseMessage.includes(nextParam)
+      ? detail
+      : error.code === 'projects/invalid-request' &&
+          (!baseMessage || baseMessage === GENERIC_INVALID_REQUEST_MESSAGE)
+        ? `Invalid ${nextParam}: ${nextDescription ?? 'Invalid value.'}`
+        : baseMessage || detail || `Invalid value for ${nextParam}.`
+  return {
+    ...error,
+    param: nextParam,
+    message: nextMessage,
+    ...(nextDescription ? { description: nextDescription } : {}),
+  }
+}
+
+/** Attaches `organizationId` and a field-named message to tenant resolution failures. */
+export function tenantFieldError(
+  error: ProjectsError,
+  organizationId: string
+): ProjectsError {
+  return withErrorField(
+    error,
+    'organizationId',
+    error.code === 'projects/delivery-disabled'
+      ? `Delivery module is disabled for organizationId "${organizationId}".`
+      : `organizationId "${organizationId}" does not have a 876 Projects workspace.`
+  )
+}
+
 export function toClientError(error: ProjectsError) {
   return {
     code: error.code,
-    message: error.message,
+    message: clientErrorMessage(error),
     ...(error.param ? { param: error.param } : {}),
     ...([
       'projects/native-task-sync-unsupported',

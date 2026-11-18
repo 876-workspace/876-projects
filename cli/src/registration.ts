@@ -130,6 +130,8 @@ export function registrationStatus(
   if (!config) return 'unreadable'
   if (profile.forbiddenKeys?.some((key) => key in config)) return 'unreadable'
   const key = profile.key
-  const entry = record(config[key])?.[PROJECTS_MCP_SERVER_NAME]
+  const entry = record(config[key])?.[
+    profile.serverName ?? PROJECTS_MCP_SERVER_NAME
+  ]
   return entryState(entry, profile.entry === 'opencode')
 }

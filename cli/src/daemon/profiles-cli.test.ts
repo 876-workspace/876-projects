@@ -1,7 +1,7 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
 import { readProfilesConfig } from './profiles.js'
@@ -19,6 +19,7 @@ describe('eight76 profiles CLI', () => {
   let env: HostEnvironment
 
   beforeEach(async () => {
+    vi.stubEnv('PATH', '/usr/bin')
     tempHome = await mkdtemp(join(tmpdir(), '876-profiles-cli-'))
     env = {
       homeDir: tempHome,
@@ -29,6 +30,7 @@ describe('eight76 profiles CLI', () => {
   })
 
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await rm(tempHome, { recursive: true, force: true })
   })
 
@@ -199,5 +201,75 @@ describe('eight76 profiles CLI', () => {
     expect(missingOut.lines.join('\n')).toContain(
       'No launch profile named "nonexistent" on this machine.'
     )
+  })
+
+  it('validates model at eight76 profiles add and accepts documented Claude aliases', async () => {
+    const badOut = collector()
+    const badCode = await runCli(
+      [
+        'profiles',
+        'add',
+        'bad-claude',
+        '--harness',
+        'claude',
+        '--model',
+        'nonexistent-model',
+      ],
+      env,
+      badOut
+    )
+    expect(badCode).toBe(1)
+    expect(badOut.lines.join('\n')).toContain(
+      'claude has no model "nonexistent-model". Valid models:'
+    )
+    expect(
+      (await readProfilesConfig(env)).profiles['bad-claude']
+    ).toBeUndefined()
+
+    for (const alias of ['sonnet', 'opus', 'haiku']) {
+      const okOut = collector()
+      const okCode = await runCli(
+        [
+          'profiles',
+          'add',
+          `claude-${alias}`,
+          '--harness',
+          'claude',
+          '--model',
+          alias,
+        ],
+        env,
+        okOut
+      )
+      expect(okCode).toBe(0)
+      expect(
+        (await readProfilesConfig(env)).profiles[`claude-${alias}`]?.model
+      ).toBe(alias)
+    }
+  })
+
+  it('validates agy models against the harness model listing during eight76 profiles add', async () => {
+    const bin = join(tempHome, 'bin')
+    await mkdir(bin, { recursive: true })
+    await writeFile(
+      join(bin, 'agy'),
+      '#!/bin/sh\necho "gemini-3.8-flash-high\tFlash"\n',
+      { mode: 0o755 }
+    )
+    const agyEnv: HostEnvironment = { ...env, pathDirs: [bin, '/usr/bin'] }
+
+    const badOut = collector()
+    const badCode = await runCli(
+      ['profiles', 'add', 'bad-agy', '--harness', 'agy', '--model', 'bogus'],
+      agyEnv,
+      badOut
+    )
+    expect(badCode).toBe(1)
+    expect(badOut.lines.join('\n')).toContain(
+      'agy has no model "bogus". Valid models: gemini-3.8-flash-high.'
+    )
+    expect(
+      (await readProfilesConfig(agyEnv)).profiles['bad-agy']
+    ).toBeUndefined()
   })
 })

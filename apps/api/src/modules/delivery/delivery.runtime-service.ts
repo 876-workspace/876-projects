@@ -3,6 +3,7 @@ import {
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
+import { tenantFieldError } from '../../http/result.js'
 import { generateId } from '../../platform/ids.js'
 import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
@@ -74,6 +75,55 @@ export function canTransitionRuntimeStatus(
     : 'invalid'
 }
 
+function conflictFieldForBind(
+  executionId: string,
+  existingBinding: Record<string, unknown> | null | undefined,
+  input: BindDelegationRuntimeBody
+): { param: string; reason: string } {
+  if (!existingBinding) {
+    return {
+      param: 'executionId',
+      reason: `Execution ${executionId} already has a different runtime binding.`,
+    }
+  }
+  if (existingBinding.authority !== input.authority) {
+    return {
+      param: 'authority',
+      reason: `Execution ${executionId} already has runtime binding authority "${String(existingBinding.authority)}", which conflicts with "${input.authority}".`,
+    }
+  }
+  if (existingBinding.provider !== input.provider) {
+    return {
+      param: 'provider',
+      reason: `Execution ${executionId} already has runtime binding provider "${String(existingBinding.provider)}", which conflicts with "${input.provider}".`,
+    }
+  }
+  const optionalFields = [
+    'taskRef',
+    'threadRef',
+    'runRef',
+    'nodeRef',
+    'harness',
+    'model',
+    'reasoningEffort',
+    'accessMode',
+  ] as const
+  for (const field of optionalFields) {
+    const existingValue = existingBinding[field] ?? null
+    const incomingValue = input[field] ?? null
+    if (existingValue !== incomingValue) {
+      return {
+        param: field,
+        reason: `Execution ${executionId} already has runtime binding ${field} "${String(existingValue)}", which conflicts with "${String(incomingValue)}".`,
+      }
+    }
+  }
+  return {
+    param: 'metadata',
+    reason: `Execution ${executionId} already has different runtime binding metadata.`,
+  }
+}
+
 /** A parent or tenant/daemon credential may bind a child; exact retries are idempotent. */
 export async function bindDelegationRuntime(
   organizationId: string,
@@ -81,17 +131,33 @@ export async function bindDelegationRuntime(
   input: BindDelegationRuntimeBody
 ): Promise<ServiceResult<{ bound: true }>> {
   const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error) return tenant
+  if (tenant.error)
+    return { data: null, error: tenantFieldError(tenant.error, organizationId) }
   const execution = await repository.retrieveExecution(
     tenant.data.id,
     executionId
   )
+  if (!execution)
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param: 'executionId',
+        message: `executionId "${executionId}" was not found.`,
+        description: `Execution ${executionId} was not found.`,
+      }),
+    }
   if (
-    !execution ||
-    (input.parentExecutionId !== undefined &&
-      execution.parentExecutionId !== input.parentExecutionId)
+    input.parentExecutionId !== undefined &&
+    execution.parentExecutionId !== input.parentExecutionId
   )
-    return { data: null, error: getError('projects/execution-not-found') }
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param: 'parentExecutionId',
+        message: `parentExecutionId "${input.parentExecutionId}" does not match execution "${executionId}".`,
+        description: `Execution ${executionId} does not belong to parentExecutionId ${input.parentExecutionId}.`,
+      }),
+    }
   const result = await repository.bindExecutionRuntime({
     tenantId: tenant.data.id,
     runId: execution.runId,
@@ -118,20 +184,39 @@ export async function bindDelegationRuntime(
     },
   })
   if (result === 'not-found')
-    return { data: null, error: getError('projects/execution-not-found') }
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param:
+          input.parentExecutionId !== undefined
+            ? 'parentExecutionId'
+            : 'executionId',
+        message:
+          input.parentExecutionId !== undefined
+            ? `parentExecutionId "${input.parentExecutionId}" did not match execution "${executionId}".`
+            : `executionId "${executionId}" was not found.`,
+        description:
+          input.parentExecutionId !== undefined
+            ? `Execution ${executionId} was not found for parentExecutionId ${input.parentExecutionId}.`
+            : `Execution ${executionId} was not found.`,
+      }),
+    }
+  let existingContext:
+    | Awaited<ReturnType<typeof repository.retrieveExecutionWithContext>>
+    | undefined
   if (
     result === 'conflict' &&
     input.authority === 'observed' &&
     input.parentExecutionId === undefined
   ) {
-    const existing = await repository.retrieveExecutionWithContext?.(
+    existingContext = await repository.retrieveExecutionWithContext?.(
       tenant.data.id,
       executionId
     )
-    if (existing?.runtimeBinding) {
+    if (existingContext?.runtimeBinding) {
       const replaceLocalPlaceholder =
-        existing.runtimeBinding.authority === 'observed' &&
-        existing.runtimeBinding.provider === 'local'
+        existingContext.runtimeBinding.authority === 'observed' &&
+        existingContext.runtimeBinding.provider === 'local'
       const timestamp = toDbUnixSeconds(nowUnixSeconds())
       const updated = await repository.updateProcessRuntime({
         tenantId: tenant.data.id,
@@ -156,13 +241,28 @@ export async function bindDelegationRuntime(
         return { data: { bound: true }, error: null }
     }
   }
-  if (result === 'conflict')
+  if (result === 'conflict') {
+    if (existingContext === undefined) {
+      existingContext = await repository.retrieveExecutionWithContext?.(
+        tenant.data.id,
+        executionId
+      )
+    }
+    const conflict = conflictFieldForBind(
+      executionId,
+      existingContext?.runtimeBinding as
+        Record<string, unknown> | null | undefined,
+      input
+    )
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        description: 'Execution already has a different runtime binding.',
+        param: conflict.param,
+        message: `Invalid ${conflict.param}: ${conflict.reason}`,
+        description: conflict.reason,
       }),
     }
+  }
   return { data: { bound: true }, error: null }
 }
 
@@ -173,31 +273,61 @@ export async function updateDelegationRuntime(
   options: { delegatedExecutionId?: string } = {}
 ): Promise<ServiceResult<{ updated: boolean }>> {
   const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error) return tenant
+  if (tenant.error)
+    return { data: null, error: tenantFieldError(tenant.error, organizationId) }
   if (options.delegatedExecutionId === executionId) {
-    if (
-      (input.runtimeStatus !== undefined &&
-        input.runtimeStatus !== 'connected' &&
-        input.runtimeStatus !== 'running') ||
-      input.status !== undefined ||
-      input.authority !== undefined ||
-      input.exitCode !== undefined ||
-      input.endReason !== undefined ||
-      input.terminationReason !== undefined
-    ) {
-      return { data: null, error: getError('projects/forbidden') }
+    const forbiddenField =
+      input.runtimeStatus !== undefined &&
+      input.runtimeStatus !== 'connected' &&
+      input.runtimeStatus !== 'running'
+        ? 'runtimeStatus'
+        : input.status !== undefined
+          ? 'status'
+          : input.authority !== undefined
+            ? 'authority'
+            : input.exitCode !== undefined
+              ? 'exitCode'
+              : input.endReason !== undefined
+                ? 'endReason'
+                : input.terminationReason !== undefined
+                  ? 'terminationReason'
+                  : null
+    if (forbiddenField !== null) {
+      return {
+        data: null,
+        error: getError('projects/forbidden', {
+          param: forbiddenField,
+          message: `Delegated execution "${executionId}" cannot modify ${forbiddenField}.`,
+          description: `Self-updates cannot set ${forbiddenField}.`,
+        }),
+      }
     }
   }
   const execution = await repository.retrieveExecution(
     tenant.data.id,
     executionId
   )
+  if (!execution)
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param: 'executionId',
+        message: `executionId "${executionId}" was not found.`,
+        description: `Execution ${executionId} was not found.`,
+      }),
+    }
   if (
-    !execution ||
-    (input.parentExecutionId !== undefined &&
-      execution.parentExecutionId !== input.parentExecutionId)
+    input.parentExecutionId !== undefined &&
+    execution.parentExecutionId !== input.parentExecutionId
   )
-    return { data: null, error: getError('projects/execution-not-found') }
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param: 'parentExecutionId',
+        message: `parentExecutionId "${input.parentExecutionId}" does not match execution "${executionId}".`,
+        description: `Execution ${executionId} does not belong to parentExecutionId ${input.parentExecutionId}.`,
+      }),
+    }
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   if (
     input.status !== undefined &&
@@ -215,11 +345,21 @@ export async function updateDelegationRuntime(
       updatedAt: timestamp,
     })
     if (result === 'not-found')
-      return { data: null, error: getError('projects/execution-not-found') }
+      return {
+        data: null,
+        error: getError('projects/execution-not-found', {
+          param: 'parentExecutionId',
+          message: `External runtime binding for executionId "${executionId}" under parentExecutionId "${input.parentExecutionId}" was not found.`,
+          description: `Execution ${executionId} has no runtime binding under parentExecutionId ${input.parentExecutionId}.`,
+        }),
+      }
     if (result === 'conflict')
       return {
         data: null,
         error: getError('projects/invalid-request', {
+          param: 'status',
+          message:
+            'Invalid status: Only external runtime bindings accept external status updates.',
           description: 'Only external runtime bindings accept runtime updates.',
         }),
       }
@@ -270,11 +410,28 @@ export async function updateDelegationRuntime(
     updatedAt: timestamp,
   })
   if (result.kind === 'not-found')
-    return { data: null, error: getError('projects/execution-not-found') }
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param:
+          input.parentExecutionId !== undefined
+            ? 'parentExecutionId'
+            : 'executionId',
+        message:
+          input.parentExecutionId !== undefined
+            ? `parentExecutionId "${input.parentExecutionId}" did not match execution "${executionId}".`
+            : `executionId "${executionId}" was not found.`,
+        description:
+          input.parentExecutionId !== undefined
+            ? `Execution ${executionId} was not found for parentExecutionId ${input.parentExecutionId}.`
+            : `Execution ${executionId} was not found.`,
+      }),
+    }
   if (result.kind === 'terminal')
     return {
       data: null,
       error: getError('projects/runtime-status-terminal', {
+        param: 'runtimeStatus',
         params: { executionId, status: result.currentStatus },
       }),
     }
@@ -283,6 +440,7 @@ export async function updateDelegationRuntime(
       data: null,
       error: getError('projects/invalid-request', {
         param: 'runtimeStatus',
+        message: `Invalid runtimeStatus: Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
         description: `Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
       }),
     }
@@ -361,7 +519,7 @@ export async function updateDelegationRuntime(
     if (input.reportReady)
       await produceChildReportReadyNotice({
         tenantId: tenant.data.id,
-        execution: execContext,
+        execution: { ...execContext, taskId: execContext.taskId ?? null },
         path: input.reportReady.path,
         exited: input.reportReady.exited,
         timestamp,
@@ -374,14 +532,14 @@ export async function updateDelegationRuntime(
     ) {
       await produceChildUnconfirmedNotice({
         tenantId: tenant.data.id,
-        execution: execContext,
+        execution: { ...execContext, taskId: execContext.taskId ?? null },
         timestamp,
       })
     }
     if (input.scopeViolations && input.scopeViolations.length > 0) {
       await produceScopeViolationNotice({
         tenantId: tenant.data.id,
-        execution: execContext,
+        execution: { ...execContext, taskId: execContext.taskId ?? null },
         scopeViolations: input.scopeViolations,
         timestamp,
       })

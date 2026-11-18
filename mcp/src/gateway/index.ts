@@ -1,8 +1,18 @@
-import type { McpServer } from '@modelcontextprotocol/server'
+import type { McpServer, ServerContext } from '@modelcontextprotocol/server'
 
 import type { AgentFeatures } from '@876/projects/agent-configuration'
+import {
+  MCP_ACTIVITY_INTERVAL_MS,
+  adoptSessionForRequest,
+  getRequestSession,
+  isSessionEnded,
+  lastSessionActivity,
+  noteSessionActivity,
+  withSessionActivity,
+} from '../agent-session-tools.js'
 import type { Config } from '../config.js'
 import type { OperationRegistry } from '../operations/index.js'
+import { withWorkSession } from '../work-session.js'
 import { registerContextTool } from './context.js'
 import { registerDescribeTool } from './describe.js'
 import { registerReadTool } from './read.js'
@@ -10,6 +20,65 @@ import { registerSessionTool } from './session.js'
 import type { GatewayDeps } from './tool-definition.js'
 import { registerWorkflowTool } from './workflow.js'
 import { registerWriteTool } from './write.js'
+
+function withGatewaySession(server: McpServer, deps: GatewayDeps): McpServer {
+  return new Proxy(server, {
+    get(target, property, receiver) {
+      if (property !== 'registerTool') {
+        return Reflect.get(target, property, receiver)
+      }
+      const register = target.registerTool.bind(target) as (
+        ...args: unknown[]
+      ) => unknown
+      return (
+        name: string,
+        definition: unknown,
+        handler: (args: unknown, extra: ServerContext) => Promise<unknown>
+      ) =>
+        register(name, definition, (args: unknown, extra: ServerContext) =>
+          withWorkSession(
+            extra,
+            async () => {
+              const adoptedId = await adoptSessionForRequest(
+                deps.config.organizationId
+              )
+              const runWithScope = async () => {
+                const trackedId = getRequestSession()
+                const beforeAt = trackedId
+                  ? lastSessionActivity(trackedId)
+                  : undefined
+                const result = await handler(args, extra)
+                const isError = Boolean(
+                  result &&
+                  typeof result === 'object' &&
+                  'isError' in result &&
+                  (result as { isError?: unknown }).isError
+                )
+                const activeId = getRequestSession()
+                if (
+                  !isError &&
+                  activeId &&
+                  !isSessionEnded(activeId) &&
+                  deps.touchActivity &&
+                  lastSessionActivity(activeId) === beforeAt &&
+                  (beforeAt === undefined ||
+                    Date.now() - beforeAt >= MCP_ACTIVITY_INTERVAL_MS)
+                ) {
+                  noteSessionActivity(activeId)
+                  await deps.touchActivity(activeId).catch(() => undefined)
+                }
+                return result
+              }
+              return adoptedId
+                ? await withSessionActivity(adoptedId, runWithScope)
+                : await runWithScope()
+            },
+            deps.config.organizationId
+          )
+        )
+    },
+  })
+}
 
 /**
  * Register the gateway tools on the raw server (not the wrapped chain: the
@@ -19,13 +88,15 @@ export function registerGatewayTools(
   server: McpServer,
   registry: OperationRegistry,
   config: Config,
-  getFeatures: () => AgentFeatures
+  getFeatures: () => AgentFeatures,
+  touchActivity?: (sessionId: string) => Promise<void>
 ) {
-  const deps: GatewayDeps = { registry, config, getFeatures }
-  registerReadTool(server, deps)
-  registerWriteTool(server, deps)
-  registerDescribeTool(server, deps)
-  registerContextTool(server, deps)
-  registerWorkflowTool(server, deps)
-  registerSessionTool(server, deps)
+  const deps: GatewayDeps = { registry, config, getFeatures, touchActivity }
+  const gatewayServer = withGatewaySession(server, deps)
+  registerReadTool(gatewayServer, deps)
+  registerWriteTool(gatewayServer, deps)
+  registerDescribeTool(gatewayServer, deps)
+  registerContextTool(gatewayServer, deps)
+  registerWorkflowTool(gatewayServer, deps)
+  registerSessionTool(gatewayServer, deps)
 }

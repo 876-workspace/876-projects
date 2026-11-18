@@ -22,6 +22,7 @@ import {
 } from '../../http/session-auth.js'
 
 import {
+  parseRequestInput,
   sendProjectsError,
   sendProjectsList,
   sendProjectsResult,
@@ -1081,27 +1082,37 @@ export async function issueDelegationToken(req: Request, res: Response) {
 }
 
 export async function bindDelegationRuntime(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
+  const params = parseRequestInput(executionParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(bindDelegationRuntimeBodySchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
     await runtimeService.bindDelegationRuntime(
-      params.organizationId,
-      params.executionId,
-      bindDelegationRuntimeBodySchema.parse(req.body)
+      params.data.organizationId,
+      params.data.executionId,
+      body.data
     )
   )
 }
 
 export async function updateDelegationRuntime(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
+  const params = parseRequestInput(executionParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(updateDelegationRuntimeBodySchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   const principal = res.locals.projectsDelegation as
     { executionId?: string } | undefined
   return sendProjectsResult(
     res,
     await runtimeService.updateDelegationRuntime(
-      params.organizationId,
-      params.executionId,
-      updateDelegationRuntimeBodySchema.parse(req.body),
+      params.data.organizationId,
+      params.data.executionId,
+      body.data,
       principal?.executionId
         ? { delegatedExecutionId: principal.executionId }
         : {}
@@ -1352,7 +1363,11 @@ export async function listChecks(req: Request, res: Response) {
   const query = listChecksQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await executionService.listChecks(params.organizationId, params.runId, query),
+    await executionService.listChecks(
+      params.organizationId,
+      params.runId,
+      query
+    ),
     `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/verifications`
   )
 }

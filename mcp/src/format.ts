@@ -98,12 +98,12 @@ import type { GoalDetail } from '@876/projects/contracts'
  */
 export type ToolResult = CallToolResult
 
-export function withToolErrorBoundary<Args>(
-  handler: (args: Args) => Promise<ToolResult>
-): (args: Args) => Promise<ToolResult> {
-  return async (args) => {
+export function withToolErrorBoundary<Args, Rest extends unknown[] = unknown[]>(
+  handler: (args: Args, ...rest: Rest) => Promise<ToolResult>
+): (args: Args, ...rest: Rest) => Promise<ToolResult> {
+  return async (args, ...rest) => {
     try {
-      return await handler(args)
+      return await handler(args, ...rest)
     } catch (error) {
       if (error instanceof z.ZodError) {
         return toolError(
@@ -787,6 +787,65 @@ export function toolSuccess<T>(
   }
 }
 
+/** Append structured `param`, `description`, and validation `details.issues` missing from `message`. */
+export function appendErrorDetails(
+  message: string,
+  error: {
+    param?: unknown
+    description?: unknown
+    details?: unknown
+  },
+  separator = '\n'
+): string {
+  const param = typeof error.param === 'string' ? error.param.trim() : ''
+  const description =
+    typeof error.description === 'string' ? error.description.trim() : ''
+  const showParam = Boolean(param) && !message.includes(param)
+  const showDescription = Boolean(description) && !message.includes(description)
+  const parts: string[] = []
+  if (showParam && showDescription) {
+    parts.push(`Field: ${param} — ${description}`)
+  } else if (showParam) {
+    parts.push(`Field: ${param}`)
+  } else if (showDescription) {
+    parts.push(description)
+  }
+  const issues =
+    error.details &&
+    typeof error.details === 'object' &&
+    'issues' in error.details &&
+    Array.isArray((error.details as { issues?: unknown }).issues)
+      ? (error.details as { issues: unknown[] }).issues
+      : []
+  for (const issue of issues.slice(0, 3)) {
+    if (!issue || typeof issue !== 'object') continue
+    const path =
+      'param' in issue && typeof issue.param === 'string'
+        ? issue.param.trim()
+        : 'path' in issue && typeof issue.path === 'string'
+          ? issue.path.trim()
+          : ''
+    const issueMessage =
+      'message' in issue && typeof issue.message === 'string'
+        ? issue.message.trim()
+        : ''
+    if (!issueMessage) continue
+    if (
+      path === param &&
+      (issueMessage === description || message.includes(issueMessage))
+    ) {
+      continue
+    }
+    const line = path ? `${path}: ${issueMessage}` : issueMessage
+    if (!message.includes(line) && !parts.some((p) => p.includes(line))) {
+      parts.push(line)
+    }
+  }
+  return parts.length > 0
+    ? `${message}${separator}${parts.join(separator)}`
+    : message
+}
+
 export function toolError(
   error:
     | {
@@ -841,6 +900,11 @@ export function toolError(
       )
     : []
 
+  const displayMessage =
+    typeof error !== 'string' && !isUnexpected
+      ? appendErrorDetails(publicMessage, error, '\n')
+      : publicMessage
+
   if (isUnexpected) {
     console.error('876 Projects MCP unexpected tool error:', detail)
   }
@@ -876,7 +940,7 @@ export function toolError(
       {
         type: 'text',
         text: [
-          `Error [${code}]: ${publicMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}${typeof error !== 'string' && ['projects/forbidden', 'auth/forbidden-capability'].includes(code) && error.nextAction ? `\n${error.nextAction}` : ''}`,
+          `Error [${code}]: ${displayMessage}${routeDetails?.success ? `\nOperation: ${routeDetails.data.operation}\n${routeDetails.data.recovery}` : ''}${typeof error !== 'string' && ['projects/forbidden', 'auth/forbidden-capability'].includes(code) && error.nextAction ? `\n${error.nextAction}` : ''}`,
           ...completenessLines,
         ].join('\n'),
       },

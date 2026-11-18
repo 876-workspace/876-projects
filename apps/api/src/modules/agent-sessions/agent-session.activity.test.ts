@@ -86,4 +86,24 @@ describe('agent session activity', () => {
     await middleware(req('foreign'), undefined, next)
     expect(next).toHaveBeenCalledTimes(3)
   })
+  it('extracts organizationId from originalUrl and trims session header when params omit it', async () => {
+    const dependencies = {
+      resolveTenant: vi.fn().mockResolvedValue({ id: 'tenant' }),
+      touch: vi.fn().mockResolvedValue(undefined),
+    }
+    const middleware = createAgentSessionActivity(dependencies)
+    const next = vi.fn()
+    await middleware(
+      {
+        header: () => '  session-trimmed  ',
+        params: {},
+        originalUrl: '/v1/organizations/org-from-url/issues/iss-1?view=full',
+      } as unknown as Request,
+      undefined,
+      next
+    )
+    expect(dependencies.resolveTenant).toHaveBeenCalledWith('org-from-url')
+    expect(dependencies.touch).toHaveBeenCalledWith('tenant', 'session-trimmed')
+    expect(next).toHaveBeenCalledOnce()
+  })
 })

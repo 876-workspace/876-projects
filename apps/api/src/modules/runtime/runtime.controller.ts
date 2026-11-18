@@ -1,7 +1,11 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
-import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
+import {
+  parseRequestInput,
+  sendProjectsError,
+  sendProjectsResult,
+} from '../../http/result.js'
 import {
   mintObserverCredential,
   registerObserver,
@@ -47,21 +51,29 @@ function headerValue(value: unknown): string | null {
 }
 
 export async function receiveOtlpBatch(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const query = otlpQuerySchema.parse(req.query)
+  const params = parseRequestInput(organizationParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(otlpQuerySchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
   const principal = runtimeObserverPrincipal(res)
   const body = req.body as unknown
   if (!(body instanceof Uint8Array)) {
-    sendProjectsError(res, 'projects/runtime-otlp-unsupported-media')
+    sendProjectsError(res, 'projects/runtime-otlp-unsupported-media', {
+      param: 'content-type',
+    })
     return
   }
   const headerSignal = headerValue(req.headers['x-876-otlp-signal'])
   const signal: OtlpSignal | null =
-    query.signal ??
+    query.data.signal ??
     (headerSignal === 'traces' || headerSignal === 'logs' ? headerSignal : null)
   return sendProjectsResult(
     res,
-    await receiveOtlp(params.organizationId, principal.rawToken, {
+    await receiveOtlp(params.data.organizationId, principal.rawToken, {
       contentType:
         headerValue(req.headers['content-type']) ?? OTLP_PROTOBUF_CONTENT_TYPE,
       body,
@@ -74,14 +86,19 @@ export async function receiveOtlpBatch(req: Request, res: Response) {
 }
 
 export async function ingestEventBatch(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
+  const params = parseRequestInput(organizationParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(ingestEventsBodySchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   const principal = runtimeObserverPrincipal(res)
   return sendProjectsResult(
     res,
     await ingestRuntimeEvents(
-      params.organizationId,
+      params.data.organizationId,
       principal.rawToken,
-      ingestEventsBodySchema.parse(req.body)
+      body.data
     ),
     202
   )
@@ -132,11 +149,15 @@ const observerCredentialParamsSchema = z.strictObject({
  * minted against a registered observer instance.
  */
 export async function registerRuntimeObserver(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const body = registerObserverBodySchema.parse(req.body)
+  const params = parseRequestInput(organizationParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(registerObserverBodySchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
-    await registerObserver(params.organizationId, body),
+    await registerObserver(params.data.organizationId, body.data),
     201
   )
 }
@@ -145,14 +166,18 @@ export async function mintRuntimeObserverCredential(
   req: Request,
   res: Response
 ) {
-  const params = observerParamsSchema.parse(req.params)
-  const body = mintObserverCredentialBodySchema.parse(req.body)
+  const params = parseRequestInput(observerParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(mintObserverCredentialBodySchema, req.body)
+  if (body.error !== null) return sendProjectsResult(res, body)
   return sendProjectsResult(
     res,
     await mintObserverCredential(
-      params.organizationId,
-      params.observerId,
-      body
+      params.data.organizationId,
+      params.data.observerId,
+      body.data
     ),
     201
   )
@@ -162,10 +187,16 @@ export async function revokeRuntimeObserverCredential(
   req: Request,
   res: Response
 ) {
-  const params = observerCredentialParamsSchema.parse(req.params)
+  const params = parseRequestInput(observerCredentialParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
   return sendProjectsResult(
     res,
-    await revokeObserverCredential(params.organizationId, params.credentialId),
+    await revokeObserverCredential(
+      params.data.organizationId,
+      params.data.credentialId
+    ),
     200
   )
 }
@@ -178,22 +209,25 @@ export async function revokeRuntimeObserverCredential(
  * this layer cannot observe MCP traffic.
  */
 export async function readExecutionTimeline(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
-  const query = timelineQuerySchema.parse(req.query)
+  const params = parseRequestInput(executionParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(timelineQuerySchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
   const result = await getExecutionTimeline(
-    params.organizationId,
-    params.executionId,
+    params.data.organizationId,
+    params.data.executionId,
     {
-      ...(query.turnId !== undefined ? { turnId: query.turnId } : {}),
-      ...(query.kinds !== undefined ? { kinds: query.kinds } : {}),
-      ...(query.limit !== undefined ? { limit: query.limit } : {}),
-      ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
+      ...(query.data.turnId !== undefined ? { turnId: query.data.turnId } : {}),
+      ...(query.data.kinds !== undefined ? { kinds: query.data.kinds } : {}),
+      ...(query.data.limit !== undefined ? { limit: query.data.limit } : {}),
+      ...(query.data.cursor !== undefined ? { cursor: query.data.cursor } : {}),
     }
   )
-  if (result.error) {
-    sendProjectsError(res, result.error.code)
-    return
-  }
+  if (result.error) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
     {
@@ -212,15 +246,15 @@ export async function readExecutionTimeline(req: Request, res: Response) {
 }
 
 export async function readExecutionTurns(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
+  const params = parseRequestInput(executionParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
   const result = await listExecutionTurns(
-    params.organizationId,
-    params.executionId
+    params.data.organizationId,
+    params.data.executionId
   )
-  if (result.error) {
-    sendProjectsError(res, result.error.code)
-    return
-  }
+  if (result.error) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
     { data: result.data.map(serializeExecutionTurn), error: null },
@@ -229,22 +263,25 @@ export async function readExecutionTurns(req: Request, res: Response) {
 }
 
 export async function readExecutionItems(req: Request, res: Response) {
-  const params = executionParamsSchema.parse(req.params)
-  const query = timelineQuerySchema.parse(req.query)
+  const params = parseRequestInput(executionParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(timelineQuerySchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
   const result = await listExecutionItems(
-    params.organizationId,
-    params.executionId,
+    params.data.organizationId,
+    params.data.executionId,
     {
-      ...(query.turnId !== undefined ? { turnId: query.turnId } : {}),
-      ...(query.kinds !== undefined ? { kinds: query.kinds } : {}),
-      ...(query.limit !== undefined ? { limit: query.limit } : {}),
-      ...(query.cursor !== undefined ? { cursor: query.cursor } : {}),
+      ...(query.data.turnId !== undefined ? { turnId: query.data.turnId } : {}),
+      ...(query.data.kinds !== undefined ? { kinds: query.data.kinds } : {}),
+      ...(query.data.limit !== undefined ? { limit: query.data.limit } : {}),
+      ...(query.data.cursor !== undefined ? { cursor: query.data.cursor } : {}),
     }
   )
-  if (result.error) {
-    sendProjectsError(res, result.error.code)
-    return
-  }
+  if (result.error) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
     {
@@ -260,12 +297,15 @@ export async function readExecutionItems(req: Request, res: Response) {
 }
 
 export async function readTaskRollups(req: Request, res: Response) {
-  const params = runParamsSchema.parse(req.params)
-  const result = await getTaskRollups(params.organizationId, params.runId)
-  if (result.error) {
-    sendProjectsError(res, result.error.code)
-    return
-  }
+  const params = parseRequestInput(runParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const result = await getTaskRollups(
+    params.data.organizationId,
+    params.data.runId
+  )
+  if (result.error) return sendProjectsResult(res, result)
   return sendProjectsResult(
     res,
     { data: result.data.map(serializeTaskRollup), error: null },

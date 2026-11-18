@@ -92,4 +92,52 @@ describe('registered error transport', () => {
       },
     })
   })
+
+  it('upgrades generic invalid-request message when param or description is present', async () => {
+    const app = express()
+    app.get('/field-error', (_req, res) =>
+      sendProjectsResult(res, {
+        data: null,
+        error: {
+          ...getError('projects/invalid-request'),
+          param: 'externalSessionId',
+          description: 'Must be a non-empty string.',
+        },
+      })
+    )
+    const response = await request(app).get('/field-error')
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({
+      data: null,
+      error: {
+        code: 'projects/invalid-request',
+        message: 'Invalid externalSessionId: Must be a non-empty string.',
+        description: 'Must be a non-empty string.',
+        param: 'externalSessionId',
+      },
+    })
+  })
+
+  it('upgrades generic invalid-request message when only param is set', async () => {
+    const app = express()
+    app.get('/param-only', (_req, res) =>
+      sendProjectsResult(res, {
+        data: null,
+        error: {
+          ...getError('projects/invalid-request'),
+          param: 'executionId',
+        },
+      })
+    )
+    const response = await request(app).get('/param-only')
+    expect(response.status).toBe(400)
+    expect(response.body).toEqual({
+      data: null,
+      error: {
+        code: 'projects/invalid-request',
+        message: 'Invalid executionId: Invalid value.',
+        param: 'executionId',
+      },
+    })
+  })
 })

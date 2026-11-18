@@ -26,15 +26,19 @@ import {
   commandChildren,
   commandDaemon,
   commandWait,
+  resolveCallingExecutionId,
 } from './daemon/commands.js'
 import {
   addProfile,
+  launchProfileEntrySchema,
   readProfilesConfig,
   removeProfile,
   type LaunchProfileEntry,
 } from './daemon/profiles.js'
-import { DELEGATION_START_TIMEOUT_MS, ensureDaemon } from '@876/projects/agent-daemon'
-import { resolveAncestorEntry } from '@876/projects/agent-lineage'
+import {
+  DELEGATION_START_TIMEOUT_MS,
+  ensureDaemon,
+} from '@876/projects/agent-daemon'
 import type { DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
 import { commandResume } from './daemon/resume-command.js'
@@ -45,6 +49,7 @@ import { buildNativeWorkerCommand } from './native-worker-command.js'
 import {
   PREFLIGHT_ERROR_CODES,
   runPreflight,
+  validateHarnessModel,
   type PreflightCode,
   type PreflightResult,
 } from './daemon/preflight.js'
@@ -64,6 +69,13 @@ import {
 
 export interface CliOutput {
   log(message: string): void
+  error?(message: string): void
+}
+
+function emitCliError(out: CliOutput, message: string): void {
+  const oneLine = message.replace(/\s+/g, ' ').trim()
+  if (out.error) out.error(oneLine)
+  else console.error(oneLine)
 }
 
 function mcpLabel(state: HarnessMcpState): string {
@@ -349,7 +361,9 @@ function usage(out: CliOutput): number {
   out.log('       eight76 login --org <id> [--project <key>]')
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
-  out.log('       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…')
+  out.log(
+    '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
+  )
   out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
@@ -359,7 +373,7 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
@@ -425,10 +439,10 @@ function usage(out: CliOutput): number {
     '       release impact <unit> [--create-goal]  Show direct and transitive consumers; optionally open a coordinated Goal'
   )
   out.log(
-    '       release verify <unit> <version>        Print the command that checks an artifact\'s sha256'
+    "       release verify <unit> <version>        Print the command that checks an artifact's sha256"
   )
   out.log(
-    '       deploy <unit> --env <env>              Deploy the unit\'s latest release (or --version) and record it'
+    "       deploy <unit> --env <env>              Deploy the unit's latest release (or --version) and record it"
   )
   out.log(
     '               --prod                         Required for --env production'
@@ -583,7 +597,20 @@ export async function commandProfiles(
     }
 
     try {
-      const warnings = await addProfile(env, name, entry)
+      const validated = launchProfileEntrySchema.parse(entry)
+      if (!isT3) {
+        const modelCheck = await validateHarnessModel({
+          harness: validated.harness,
+          model: validated.model,
+          account: validated.account,
+          host: env,
+          profileEnv: validated.env ?? {},
+        })
+        if (!modelCheck.ok) {
+          throw new Error(modelCheck.message)
+        }
+      }
+      const warnings = await addProfile(env, name, validated)
       for (const w of warnings) {
         out.log(w)
       }
@@ -694,7 +721,7 @@ export async function commandDelegate(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
@@ -718,18 +745,21 @@ export async function commandDelegate(
 
   const api = await resolveDelegationApi(env.homeDir)
   if (!api) {
-    out.log('No credentials: run eight76 login or connect first.')
+    const message = 'No credentials: run eight76 login or connect first.'
+    out.log(message)
+    if (json) emitCliError(out, message)
     return 1
   }
 
-  const parentExecutionId =
-    flagValue(args, '--parent') ??
-    process.env.PROJECTS_EXECUTION_ID ??
-    (await resolveAncestorEntry(env.homeDir))?.executionId
+  const parentExecutionId = await resolveCallingExecutionId(
+    env.homeDir,
+    flagValue(args, '--parent')
+  )
   if (!parentExecutionId) {
-    out.log(
-      'No calling execution found: pass --parent <executionId> or set PROJECTS_EXECUTION_ID.'
-    )
+    const message =
+      'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
+    out.log(message)
+    if (json) emitCliError(out, message)
     return 2
   }
 
@@ -758,7 +788,9 @@ export async function commandDelegate(
   )
 
   if (createdRes.error) {
-    out.log(`Error: ${createdRes.error.message}`)
+    const message = `Error: ${createdRes.error.message}`
+    out.log(message)
+    if (json) emitCliError(out, message)
     return 1
   }
   const created = createdRes.data
@@ -801,9 +833,10 @@ export async function commandDelegate(
       routed: created,
     })
     if (!command) {
-      out.log(
+      const message =
         'No launch profile found on this machine to build a worker command from. Add one with eight76 profiles add.'
-      )
+      out.log(message)
+      if (json) emitCliError(out, message)
       return 1
     }
     const summary = [
@@ -824,16 +857,20 @@ export async function commandDelegate(
 
   let startResult
   try {
-    startResult = await client.call('delegation.start', {
-      executionId: created.executionId,
-      cwd,
-      install,
-      maxRuntimeMs,
-    }, DELEGATION_START_TIMEOUT_MS)
-  } catch (err) {
-    out.log(
-      `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`
+    startResult = await client.call(
+      'delegation.start',
+      {
+        executionId: created.executionId,
+        cwd,
+        install,
+        maxRuntimeMs,
+      },
+      DELEGATION_START_TIMEOUT_MS
     )
+  } catch (err) {
+    const message = `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`
+    out.log(message)
+    if (json) emitCliError(out, message)
     return 1
   }
 
@@ -843,12 +880,14 @@ export async function commandDelegate(
         PREFLIGHT_ERROR_CODES[startResult.code as PreflightCode]) ??
       startResult.code ??
       'projects/startup-failed'
+    const line = `Error [${code}]: ${startResult.error || 'Preflight failed.'}`
     if (json) {
       out.log(
         JSON.stringify({ ok: false, code, error: startResult.error }, null, 2)
       )
+      emitCliError(out, line)
     } else {
-      out.log(`Error [${code}]: ${startResult.error}`)
+      out.log(line)
     }
     return 1
   }
@@ -1033,9 +1072,18 @@ export async function runCli(
   }
   if (group === 'usage') {
     const { commandUsage } = await import('./daemon/usage-command.js')
-    return commandUsage(env, out, [command, ...rest].filter((v): v is string => typeof v === 'string'))
+    return commandUsage(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
+    )
   }
-  if (group === 'heavy') return commandHeavy(env, out, [command, ...rest].filter((arg): arg is string => arg !== undefined))
+  if (group === 'heavy')
+    return commandHeavy(
+      env,
+      out,
+      [command, ...rest].filter((arg): arg is string => arg !== undefined)
+    )
   if (group === 'release') {
     return commandRelease(
       env,
@@ -1091,7 +1139,10 @@ if (isMain) {
     const warning = staleCliBuildWarning()
     if (warning) console.error(warning)
   }
-  const out: CliOutput = { log: (message: string) => console.log(message) }
+  const out: CliOutput = {
+    log: (message: string) => console.log(message),
+    error: (message: string) => console.error(message),
+  }
   void runCli(process.argv.slice(2), hostEnvironmentFromProcess(), out).then(
     (code) => {
       process.exitCode = code

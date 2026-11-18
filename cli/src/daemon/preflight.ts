@@ -8,6 +8,8 @@ import {
   CATALOG_LAUNCH_IDS,
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESS_MODELS,
+  SEED_MODELS,
+  deriveHarnessAliases,
 } from '@876/projects/ai-catalog/seed'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
@@ -246,6 +248,88 @@ export interface PreflightResult {
   harnessVersion?: string
 }
 
+/**
+ * Documented CLI model aliases per harness (for example Claude Code's
+ * `sonnet`, `opus`, `haiku`, and `fable` aliases for the latest model).
+ */
+export const HARNESS_MODEL_ALIASES: Partial<
+  Record<HarnessId, Readonly<Record<string, string>>>
+> = {
+  claude: {
+    sonnet: 'claude-sonnet-5-5',
+    opus: 'claude-opus-5-5',
+    haiku: 'claude-haiku-5-5',
+    fable: 'claude-fable-5-1',
+  },
+}
+
+const CATALOG_ALIASES_BY_HARNESS: ReadonlyMap<
+  HarnessId,
+  ReadonlyMap<string, string>
+> = (() => {
+  const map = new Map<HarnessId, Map<string, string>>()
+  const ensure = (id: HarnessId) => {
+    let inner = map.get(id)
+    if (!inner) {
+      inner = new Map()
+      map.set(id, inner)
+    }
+    return inner
+  }
+  for (const entry of deriveHarnessAliases()) {
+    const launchId = entry.harnessKey
+      ? CATALOG_LAUNCH_IDS[entry.harnessKey]
+      : undefined
+    if (launchId && entry.modelKey)
+      ensure(launchId).set(entry.alias.toLowerCase(), entry.modelKey)
+  }
+  return map
+})()
+
+const GLOBAL_MODEL_ALIASES: ReadonlyMap<string, string> = (() => {
+  const map = new Map<string, string>()
+  for (const model of SEED_MODELS) {
+    for (const entry of model.aliases ?? []) {
+      map.set(entry.alias.toLowerCase(), model.key)
+    }
+  }
+  return map
+})()
+
+/**
+ * Resolves a harness's documented CLI model alias or catalog alias to a
+ * concrete model identifier before validation.
+ */
+export function resolveHarnessModelAlias(
+  harnessId: HarnessId,
+  model: string,
+  availableModels?: readonly string[] | null
+): string {
+  const trimmed = model.trim()
+  const lower = trimmed.toLowerCase()
+  if (availableModels) {
+    const exact = availableModels.find((m) => m.toLowerCase() === lower)
+    if (exact) return exact
+  }
+  const docTarget = HARNESS_MODEL_ALIASES[harnessId]?.[lower]
+  if (docTarget) {
+    if (!availableModels) return docTarget
+    const exactTarget = availableModels.find(
+      (m) => m.toLowerCase() === docTarget.toLowerCase()
+    )
+    if (exactTarget) return exactTarget
+    const familyPattern = new RegExp(`(?:^|[-/])${lower}(?:$|[-.])`, 'i')
+    const familyMatch = availableModels.find((m) => familyPattern.test(m))
+    if (familyMatch) return familyMatch
+    return docTarget
+  }
+  const scopedTarget = CATALOG_ALIASES_BY_HARNESS.get(harnessId)?.get(lower)
+  if (scopedTarget) return scopedTarget
+  const globalTarget = GLOBAL_MODEL_ALIASES.get(lower)
+  if (globalTarget) return globalTarget
+  return trimmed
+}
+
 export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
   const models = new Set<string>()
   for (const [catalogKey, launchId] of Object.entries(CATALOG_LAUNCH_IDS)) {
@@ -262,6 +346,18 @@ export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
     if (entry.harnessKey === harnessId) {
       models.add(entry.rawModelIdentifier)
       models.add(entry.modelKey)
+    }
+  }
+  if (harnessId === 'claude') {
+    for (const model of SEED_MODELS) {
+      if (
+        model.providerKey === 'anthropic' &&
+        model.recordClass !== 'restricted' &&
+        (model.lifecycle === 'active' ||
+          model.verificationStatus === 'verified')
+      ) {
+        models.add(model.key)
+      }
     }
   }
   return Array.from(models)
@@ -337,7 +433,12 @@ export async function resolveHarnessModels(
       Array.isArray(cachedData.models) &&
       cachedData.models.length > 0
     ) {
-      return cachedData.models
+      return Array.from(
+        new Set([
+          ...cachedData.models,
+          ...getCatalogModelsForHarness(harnessId),
+        ])
+      )
     }
   } catch {
     // Cache miss or unreadable
@@ -477,6 +578,63 @@ export interface RunPreflightOptions {
   }
 }
 
+/**
+ * Validates that `model` is accepted for `harness` (resolving documented CLI
+ * and catalog aliases before checking available/catalog models).
+ */
+export async function validateHarnessModel(options: {
+  harness: HarnessId
+  model: string
+  account?: string
+  host: HostEnvironment
+  profileEnv?: Record<string, string>
+  listModels?: (
+    harnessId: HarnessId,
+    account?: string
+  ) => Promise<string[] | null>
+}): Promise<
+  | { ok: true; resolvedModel: string }
+  | {
+      ok: false
+      code: 'invalid-model'
+      message: string
+      details: Record<string, unknown>
+    }
+> {
+  const availableModels = await resolveHarnessModels(
+    options.harness,
+    options.account,
+    options.host,
+    options.listModels,
+    options.profileEnv ?? {}
+  )
+  const resolvedModel = resolveHarnessModelAlias(
+    options.harness,
+    options.model,
+    availableModels
+  )
+  if (availableModels && availableModels.length > 0) {
+    const resolvedLower = resolvedModel.toLowerCase()
+    const matches = availableModels.some(
+      (m) => m.toLowerCase() === resolvedLower
+    )
+    if (!matches) {
+      const modelsStr = availableModels.join(', ')
+      return {
+        ok: false,
+        code: 'invalid-model',
+        message: `${options.harness} has no model "${options.model}". Valid models: ${modelsStr}.`,
+        details: {
+          harness: options.harness,
+          model: options.model,
+          validModels: availableModels,
+        },
+      }
+    }
+  }
+  return { ok: true, resolvedModel }
+}
+
 export async function runPreflight(
   options: RunPreflightOptions
 ): Promise<PreflightResult> {
@@ -550,7 +708,9 @@ export async function runPreflight(
         details: eligibility.details,
       }
     const allowed = new Set(eligibility.eligible.map((entry) => entry.name))
-    usageCandidates = usageCandidates?.filter((entry) => allowed.has(entry.name))
+    usageCandidates = usageCandidates?.filter((entry) =>
+      allowed.has(entry.name)
+    )
     if (!allowed.has(profileName)) {
       const next = usageCandidates?.[0] ?? eligibility.eligible[0]!
       profile = next.profile
@@ -717,31 +877,16 @@ export async function runPreflight(
   }
 
   // 7. Model validation check
-  const availableModels = await resolveHarnessModels(
-    profile.harness as HarnessId,
-    profile.account,
+  const modelCheck = await validateHarnessModel({
+    harness: profile.harness as HarnessId,
+    model: profile.model,
+    account: profile.account,
     host,
-    probes.listModels,
-    profile.env ?? {}
-  )
-  if (availableModels && availableModels.length > 0) {
-    const targetModelLower = profile.model.toLowerCase()
-    const matches = availableModels.some(
-      (m) => m.toLowerCase() === targetModelLower
-    )
-    if (!matches) {
-      const modelsStr = availableModels.join(', ')
-      return {
-        ok: false,
-        code: 'invalid-model',
-        message: `${profile.harness} has no model "${profile.model}". Valid models: ${modelsStr}.`,
-        details: {
-          harness: profile.harness,
-          model: profile.model,
-          validModels: availableModels,
-        },
-      }
-    }
+    profileEnv: profile.env ?? {},
+    listModels: probes.listModels,
+  })
+  if (!modelCheck.ok) {
+    return modelCheck
   }
 
   // 8. MCP server availability check

@@ -190,6 +190,37 @@ describe('delegation tokens', () => {
     )
   })
 
+  it('issues a token when the parent sits on another Run (D09 lineage)', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({ id, runId: 'imprun_new', parentExecutionId: null })
+        : executionRow({ runId: 'imprun_old' })
+    )
+    repository.listLiveDelegationTokensByExecution.mockResolvedValue([])
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.error).toBeNull()
+  })
+
+  it('refuses a creator that is not the parent', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_other' ? executionRow({ id }) : executionRow()
+    )
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_other' }
+    )
+    expect(result.error?.code).toBe('projects/execution-not-found')
+  })
+
   it('does not combine capabilities from a grant for another issue', async () => {
     repository.retrieveExecution.mockImplementation(async (_t, id) =>
       id === 'agex_parent' ? executionRow({ id }) : executionRow()
