@@ -348,10 +348,10 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     group: 'delegation',
     label: 'Workers at once',
     description:
-      'How many workers 876 runs at the same time for one orchestrator.',
+      'How many workers 876 runs at the same time for one orchestrator. Set it only to cap a machine or a budget; the default does not limit normal work.',
     scopes: ['organization', 'team', 'project'],
     schema: z.number().int().min(1).max(20),
-    default: 3,
+    default: 20,
     enforced: true,
     agentVisible: false,
   }),
