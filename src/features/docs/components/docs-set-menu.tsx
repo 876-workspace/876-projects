@@ -1,12 +1,17 @@
+'use client'
+
 import Link from 'next/link'
+import type { MouseEvent } from 'react'
 import type { DocsSetMenu } from '@876/projects/contracts'
 
 import {
   docsMenuItemHref,
+  flattenSetMenu,
   selectedMenuItem,
   type DocsMenuItem,
 } from '../docs-catalog.js'
 import { DocsMenuActiveScroll } from './docs-menu-active-scroll.js'
+import { useDocsScroll } from './docs-scroll-context.js'
 
 const rowClass =
   'text-small block rounded-md px-2 py-1.5 [overflow-wrap:anywhere] focus-visible:outline-info focus-visible:outline-2'
@@ -16,6 +21,22 @@ export function docsMenuLabel(item: DocsMenuItem): string {
   return item.label ?? item.title
 }
 
+function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  )
+}
+
+function stripHash(href: string): string {
+  const at = href.indexOf('#')
+  return at === -1 ? href : href.slice(0, at)
+}
+
 /**
  * The left menu of one doc set, the way Stripe's reads (D06): category
  * headings over their resources, Title Case group titles, then items by their
@@ -23,7 +44,9 @@ export function docsMenuLabel(item: DocsMenuItem): string {
  * to at most two lines with the full text in a tooltip, and the menu never
  * scrolls sideways. An item with an `anchor` links to `pageKey#anchor`. The
  * selected page (and anchor) is marked `aria-current="page"` and scrolled into
- * view.
+ * view. In continuous reference mode (spec §5.1, §5.4), the active item follows
+ * scroll-spy and clicking an item already in the DOM window jumps smoothly
+ * with `pushState`.
  */
 export function DocsSetMenuNav({
   menu,
@@ -36,8 +59,25 @@ export function DocsSetMenuNav({
   activePageId?: string
   activeAnchor?: string
 }) {
-  const selected = selectedMenuItem(menu, activePageId, activeAnchor)
+  const { continuous, activeSection, jumpTo } = useDocsScroll()
+  const serverSelected = selectedMenuItem(menu, activePageId, activeAnchor)
+  let selected = serverSelected
+  if (continuous && activeSection?.canonicalHref) {
+    const all = flattenSetMenu(menu)
+    const exact = all.find(
+      (item) => docsMenuItemHref(base, item) === activeSection.canonicalHref
+    )
+    const pathOnly = stripHash(activeSection.canonicalHref)
+    const byPath =
+      exact ??
+      all.find((item) => docsMenuItemHref(base, item) === pathOnly) ??
+      all.find((item) => stripHash(docsMenuItemHref(base, item)) === pathOnly)
+    if (byPath) selected = byPath
+  }
   const isSelected = (item: DocsMenuItem) => item === selected
+  const activeKey = selected
+    ? `${selected.pageId}:${selected.anchor ?? ''}`
+    : null
   return (
     <nav
       aria-label={`${menu.set.label} pages`}
@@ -66,15 +106,37 @@ export function DocsSetMenuNav({
                   {group.items.map((item) => {
                     const active = isSelected(item)
                     const label = docsMenuLabel(item)
+                    const href = docsMenuItemHref(base, item)
                     return (
                       <li
                         key={`${item.pageId}:${item.anchor ?? ''}`}
                         data-depth={item.depth}
                       >
                         <Link
-                          href={docsMenuItemHref(base, item)}
+                          href={href}
                           aria-current={active ? 'page' : undefined}
                           title={label}
+                          onClick={(event) => {
+                            if (!isPlainLeftClick(event)) return
+                            if (continuous) {
+                              if (jumpTo({ href }, 'push')) {
+                                event.preventDefault()
+                                event.currentTarget
+                                  .closest('details')
+                                  ?.removeAttribute('open')
+                              }
+                            } else if (
+                              item.anchor &&
+                              item.pageId === activePageId
+                            ) {
+                              if (jumpTo({ id: item.anchor }, 'push')) {
+                                event.preventDefault()
+                                event.currentTarget
+                                  .closest('details')
+                                  ?.removeAttribute('open')
+                              }
+                            }
+                          }}
                           style={
                             item.depth > 0
                               ? {
@@ -99,7 +161,7 @@ export function DocsSetMenuNav({
           })}
         </div>
       )}
-      {selected ? <DocsMenuActiveScroll /> : null}
+      {selected ? <DocsMenuActiveScroll activeKey={activeKey} /> : null}
     </nav>
   )
 }

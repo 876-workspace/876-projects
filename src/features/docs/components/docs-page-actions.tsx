@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const actionClass =
   'text-fg-muted hover:text-fg text-small focus-visible:outline-info rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -14,6 +14,20 @@ export function DocsPageActions({
   markdownHref: string
 }) {
   const [copied, setCopied] = useState(false)
+  const mountedRef = useRef(true)
+  const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (resetTimerRef.current !== null) {
+        clearTimeout(resetTimerRef.current)
+        resetTimerRef.current = null
+      }
+    }
+  }, [])
+
   return (
     <div className="flex shrink-0 items-center gap-3">
       <button
@@ -21,8 +35,14 @@ export function DocsPageActions({
         className={actionClass}
         onClick={() => {
           void navigator.clipboard.writeText(markdown).then(() => {
+            if (!mountedRef.current) return
             setCopied(true)
-            setTimeout(() => setCopied(false), 2000)
+            if (resetTimerRef.current !== null)
+              clearTimeout(resetTimerRef.current)
+            resetTimerRef.current = setTimeout(() => {
+              resetTimerRef.current = null
+              setCopied(false)
+            }, 2000)
           })
         }}
       >

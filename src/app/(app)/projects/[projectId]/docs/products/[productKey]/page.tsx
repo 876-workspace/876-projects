@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DocsDetail, DocsToc } from '@/features/docs/components/docs-data'
 import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
+import { DocsScrollProvider } from '@/features/docs/components/docs-scroll-context'
 import { DocsSetMenuNav } from '@/features/docs/components/docs-set-menu'
 import { DocsShell } from '@/features/docs/components/docs-shell'
 import {
@@ -15,6 +16,7 @@ import {
   projectDocsBase,
 } from '@/features/docs/docs-catalog'
 import { isDocsPageHidden } from '@/features/docs/docs-page-view'
+import { docsTieredTocEntries } from '@/features/docs/docs-tiers'
 import { unitMetaFromPage } from '@/features/docs/docs-units'
 import {
   loadDocsCatalog,
@@ -78,6 +80,10 @@ export default async function DocsProductPage({ params }: { params: Params }) {
   const overviewMenu = product.sets.some((set) => set.key === 'overview')
     ? await loadDocsSetMenu(orgId, projectId, 'overview', product.key)
     : null
+  const initialActiveId =
+    showOverview && detail
+      ? (docsTieredTocEntries(detail, unit)[0]?.id ?? null)
+      : null
 
   return (
     <div className="projects-page">
@@ -104,50 +110,54 @@ export default async function DocsProductPage({ params }: { params: Params }) {
           </p>
         ) : null}
       </header>
-      <DocsShell
-        nav={
-          overviewMenu?.data ? (
-            <DocsSetMenuNav
-              menu={overviewMenu.data}
-              base={base}
-              activePageId={showOverview ? detail?.page.id : undefined}
-            />
-          ) : (
-            <p className="text-fg-muted text-small px-2 py-1">{product.name}</p>
-          )
-        }
-        toc={
-          showOverview && detail ? (
-            <DocsToc detail={detail} unit={unit} />
-          ) : undefined
-        }
-      >
-        {showOverview && detail ? (
-          <DocsDetail detail={detail} unit={unit} />
-        ) : (
-          <section aria-label="Doc sets">
-            <h2 className="text-fg text-heading font-semibold tracking-tight">
-              Doc sets
-            </h2>
-            {product.sets.length === 0 ? (
-              <p className="text-fg-muted text-small mt-3">No pages yet.</p>
+      <DocsScrollProvider initialActiveId={initialActiveId}>
+        <DocsShell
+          nav={
+            overviewMenu?.data ? (
+              <DocsSetMenuNav
+                menu={overviewMenu.data}
+                base={base}
+                activePageId={showOverview ? detail?.page.id : undefined}
+              />
             ) : (
-              <ul className="mt-3 flex flex-col gap-2">
-                {product.sets.map((set) => (
-                  <li key={set.key} className="text-body">
-                    <Link
-                      href={docsProductSetHref(base, product.key, set.key)}
-                      className="focus-visible:outline-info rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2"
-                    >
-                      {set.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )}
-      </DocsShell>
+              <p className="text-fg-muted text-small px-2 py-1">
+                {product.name}
+              </p>
+            )
+          }
+          toc={
+            showOverview && detail ? (
+              <DocsToc detail={detail} unit={unit} />
+            ) : undefined
+          }
+        >
+          {showOverview && detail ? (
+            <DocsDetail detail={detail} unit={unit} />
+          ) : (
+            <section aria-label="Doc sets">
+              <h2 className="text-fg text-heading font-semibold tracking-tight">
+                Doc sets
+              </h2>
+              {product.sets.length === 0 ? (
+                <p className="text-fg-muted text-small mt-3">No pages yet.</p>
+              ) : (
+                <ul className="mt-3 flex flex-col gap-2">
+                  {product.sets.map((set) => (
+                    <li key={set.key} className="text-body">
+                      <Link
+                        href={docsProductSetHref(base, product.key, set.key)}
+                        className="focus-visible:outline-info rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2"
+                      >
+                        {set.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </DocsShell>
+      </DocsScrollProvider>
     </div>
   )
 }

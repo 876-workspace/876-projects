@@ -23,6 +23,7 @@ afterEach(() => {
   cleanup()
   try {
     window.localStorage.removeItem(DOCS_CODE_LANGUAGE_STORAGE_KEY)
+    window.history.replaceState(null, '', '/')
   } catch {
     // ignore
   }
@@ -626,6 +627,8 @@ describe('Stripe-style reference layouts (16c)', () => {
     ).toBeInTheDocument()
     unmountSecond()
 
+    // Clear the URL query param to simulate a fresh page with no `?lang=`.
+    window.history.replaceState(null, '', '/')
     const getItemSpy = vi
       .spyOn(Storage.prototype, 'getItem')
       .mockImplementation(() => {

@@ -29,10 +29,12 @@ function pageSources(detail: DocsPageDetail): string[] {
 export function DocsAboutPage({
   detail,
   base,
+  label = 'About this page',
   children,
 }: {
   detail: DocsPageDetail
   base: string
+  label?: string
   children?: ReactNode
 }) {
   const inferred = detail.sections.some(
@@ -61,7 +63,7 @@ export function DocsAboutPage({
         >
           ▸
         </span>
-        About this page
+        {label}
       </summary>
       <div className="mt-3 flex flex-col gap-4">
         {verifiedAt !== null ? (

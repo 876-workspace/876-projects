@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from 'react'
 
 import type { DocsPanelExample } from '../docs-page-view.js'
+import { panelExamplesFor, useDocsScroll } from './docs-scroll-context.js'
 
 export const DOCS_CODE_LANGUAGE_STORAGE_KEY = 'docs.codeLanguage'
 const CODE_LANGUAGE_EVENT = 'docs:code-language'
@@ -31,12 +32,34 @@ function writeStoredLanguage(language: string): void {
   }
 }
 
+function readUrlLanguage(): string | null {
+  if (typeof window === 'undefined') return null
+  return new URLSearchParams(window.location.search).get('lang')
+}
+
+/**
+ * Puts the language in the address as `?lang=` without a history entry
+ * (spec §5.4), so a copied link opens on the same tab.
+ */
+export function writeUrlLanguage(language: string): void {
+  try {
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('lang') === language) return
+    url.searchParams.set('lang', language)
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+  } catch {
+    // An address that cannot be rewritten keeps the stored choice only.
+  }
+}
+
 function subscribeLanguage(onChange: () => void): () => void {
   window.addEventListener(CODE_LANGUAGE_EVENT, onChange)
   window.addEventListener('storage', onChange)
+  window.addEventListener('popstate', onChange)
   return () => {
     window.removeEventListener(CODE_LANGUAGE_EVENT, onChange)
     window.removeEventListener('storage', onChange)
+    window.removeEventListener('popstate', onChange)
   }
 }
 
@@ -47,6 +70,11 @@ function subscribeLanguage(onChange: () => void): () => void {
  */
 function useStoredLanguage(): string | null {
   return useSyncExternalStore(subscribeLanguage, readStoredLanguage, () => null)
+}
+
+/** The `?lang=` in the address; it wins over the stored choice. */
+function useUrlLanguage(): string | null {
+  return useSyncExternalStore(subscribeLanguage, readUrlLanguage, () => null)
 }
 
 function matchLanguage(
@@ -99,6 +127,7 @@ export function DocsCodePanel({
 }) {
   const [active, setActive] = useState(0)
   const stored = useStoredLanguage()
+  const fromUrl = useUrlLanguage()
   const [chosen, setChosen] = useState<string | null>(null)
   const languages = [
     ...new Set(
@@ -110,6 +139,7 @@ export function DocsCodePanel({
 
   if (examples.length === 0) return null
   const language =
+    matchLanguage(languages, fromUrl) ??
     matchLanguage(languages, stored) ??
     matchLanguage(languages, chosen) ??
     languages[0] ??
@@ -160,6 +190,7 @@ export function DocsCodePanel({
                   onClick={() => {
                     setChosen(entry)
                     setActive(0)
+                    writeUrlLanguage(entry)
                     writeStoredLanguage(entry)
                   }}
                   className={`focus-visible:outline-info text-small rounded-t-md px-2.5 py-1 focus-visible:outline-2 ${
@@ -234,5 +265,44 @@ export function DocsCodePanel({
         </div>
       ) : null}
     </section>
+  )
+}
+
+/**
+ * The shell's one sticky code panel (spec §5.3): it shows the examples of the
+ * section the reader is on, falling back to the page's, and keeps the chosen
+ * language across sections. A section with no examples of its own shows its
+ * title and a note rather than the previous section's code.
+ */
+export function DocsFollowingCodePanel({
+  fallback,
+}: {
+  fallback: readonly DocsPanelExample[]
+}) {
+  const { sections, activeId } = useDocsScroll()
+  const { sourceId, examples } = panelExamplesFor(sections, activeId, fallback)
+  const source = sourceId
+    ? sections.find((section) => section.id === sourceId)
+    : undefined
+  return (
+    <div
+      key={sourceId ?? 'page'}
+      data-panel-section={sourceId ?? undefined}
+      className="animate-in fade-in transition-opacity duration-150 motion-reduce:animate-none motion-reduce:transition-none"
+    >
+      {examples.length > 0 ? (
+        <DocsCodePanel examples={examples} />
+      ) : source ? (
+        <section
+          aria-label="Code examples"
+          className="border-line text-small rounded-lg border border-dashed px-3 py-3"
+        >
+          <p className="text-fg-muted text-caption font-medium tracking-wide uppercase">
+            {source.title}
+          </p>
+          <p className="text-fg-muted mt-1">No code example for this section.</p>
+        </section>
+      ) : null}
+    </div>
   )
 }
