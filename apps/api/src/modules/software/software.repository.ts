@@ -437,7 +437,7 @@ export function updateBindingLink(
 export function withTransaction<T>(
   fn: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T> {
-  return prisma.$transaction(fn)
+  return prisma.$transaction(fn, { maxWait: 10_000, timeout: 30_000 })
 }
 
 export function findTourIssue(
@@ -867,9 +867,11 @@ export async function createRepositoryChangeWithPaths(
   >
 ) {
   const created = await tx.repositoryChange.create({ data: change })
-  for (const path of paths)
-    await tx.repositoryChangedPath.create({
-      data: { ...path, changeId: created.id },
+  // One insert per change: a commit can touch thousands of paths, and one
+  // statement each outlasts the interactive transaction timeout.
+  if (paths.length > 0)
+    await tx.repositoryChangedPath.createMany({
+      data: paths.map((path) => ({ ...path, changeId: created.id })),
     })
   return created
 }
@@ -894,9 +896,9 @@ export async function replaceRepositoryChangePaths(
     where: { id },
     data: changeUpdate,
   })
-  for (const path of paths)
-    await tx.repositoryChangedPath.create({
-      data: { ...path, changeId: id },
+  if (paths.length > 0)
+    await tx.repositoryChangedPath.createMany({
+      data: paths.map((path) => ({ ...path, changeId: id })),
     })
   return updated
 }

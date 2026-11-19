@@ -228,6 +228,10 @@ vi.mock('../../db/index.js', () => {
         store.changedPaths.push(row)
         return row
       }),
+      createMany: vi.fn(async ({ data }: { data: ChangedPathRow[] }) => {
+        store.changedPaths.push(...data.map((row) => ({ ...row })))
+        return { count: data.length }
+      }),
       deleteMany: vi.fn(async ({ where }: { where: { changeId: string } }) => {
         const initial = store.changedPaths.length
         store.changedPaths = store.changedPaths.filter(
