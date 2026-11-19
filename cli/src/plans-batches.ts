@@ -88,7 +88,9 @@ export function planImportBatches(files: FolderFile[]): PlanImportBatches {
   const pick = (paths: Set<string>) =>
     files.filter((file) => paths.has(file.path))
   const briefNumber = (file: FolderFile) =>
-    file.path.split('/').pop()!.match(/^\d+/)?.[0] ?? file.path
+    String(
+      Number.parseInt(file.path.split('/').pop()!.match(/^\d+/)?.[0] ?? '', 10)
+    ).replace('NaN', file.path)
 
   const batches = [
     ...pack(pick(briefPaths), plan, briefNumber),
@@ -117,6 +119,7 @@ export function mergePlanImportResults(
   const documents = { created: 0, updated: 0, unchanged: 0 }
   const skipped = new Map(notUploaded.map((file) => [file.path, file]))
   const missing: NonNullable<PlanImportResult['missingSections']> = []
+  const seenMissing = new Set<string>()
   for (const result of results) {
     for (const item of result.items) {
       const key = `${item.kind}:${item.path}`
@@ -133,7 +136,12 @@ export function mergePlanImportResults(
     documents.unchanged += result.documents.unchanged
     for (const file of result.documents.notUploaded)
       skipped.set(file.path, file)
-    for (const entry of result.missingSections ?? []) missing.push(entry)
+    for (const entry of result.missingSections ?? []) {
+      const key = JSON.stringify(entry)
+      if (seenMissing.has(key)) continue
+      seenMissing.add(key)
+      missing.push(entry)
+    }
   }
   const last = results[results.length - 1]
   return {

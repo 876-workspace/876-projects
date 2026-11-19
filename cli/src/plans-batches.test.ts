@@ -127,6 +127,18 @@ const result = (over: Partial<PlanImportResult>): PlanImportResult => ({
 })
 
 describe('mergePlanImportResults', () => {
+  it('reports each missing section once when plan.md is in every request', () => {
+    const entry = { document: 'plan.md', section: 'goal' } as never
+    const merged = mergePlanImportResults(
+      [
+        result({ missingSections: [entry] }),
+        result({ missingSections: [entry] }),
+      ],
+      []
+    )
+    expect(merged.missingSections).toHaveLength(1)
+  })
+
   it('adds up documents and keeps the first real action for plan.md', () => {
     const merged = mergePlanImportResults(
       [
