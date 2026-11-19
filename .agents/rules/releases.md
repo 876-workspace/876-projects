@@ -5,7 +5,7 @@ release notes; touching deploy configuration.
 
 **Skip when:** the change touches only docs, plans or tests.
 
-Decisions: `plans/releases-and-shared-rules/decisions/D04`, `D05`, `D06`, `D09`, `D12`, `D15` (Community).
+Decisions: plan releases-and-shared-rules in 876 Projects (D04, D05, D06, D09, D12, D15).
 
 ## Merging is not releasing
 

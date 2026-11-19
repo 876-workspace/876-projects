@@ -197,24 +197,4 @@ Verification: ver_123
       verification: 'ver_123',
     })
   })
-
-  it('attaches reviews onto ParsedReport in parsePlanningFolder for 01d-preference-mcp-report.md', () => {
-    const reportPath = path.resolve(
-      __dirname,
-      '../../plans/preferences-and-planning-records/reports/01d-preference-mcp-report.md'
-    )
-    const content = fs.readFileSync(reportPath, 'utf8')
-    const parsed = parsePlanningFolder([
-      { path: 'reports/01d-preference-mcp-report.md', content },
-    ])
-    expect(parsed.reports).toHaveLength(1)
-    const report = parsed.reports[0]
-    expect(report.reviews).toHaveLength(1)
-    expect(report.reviews[0].attempt).toBe(1)
-    expect(report.reviews[0].verdict).toBe('accepted')
-    expect(report.reviews[0].findings).toHaveLength(2)
-    expect(report.reviews[0].corrections).toHaveLength(2)
-    expect(report.reviews[0].corrections[0].status).toBe('verified')
-    expect(report.reviews[0].corrections[1].status).toBe('verified')
-  })
 })

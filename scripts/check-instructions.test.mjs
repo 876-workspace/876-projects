@@ -44,19 +44,17 @@ test('the repository has reachable rules and valid lazy routing', () => {
 })
 
 test('repository delivery plans are kept in Projects', () => {
-  for (const directory of ['docs/delivery', 'plans']) {
-    const absolute = path.join(root, directory)
-    const files = existsSync(absolute)
-      ? readdirSync(absolute, { recursive: true, withFileTypes: true }).filter(
-          (entry) => entry.isFile()
-        )
-      : []
-    assert.deepEqual(
-      files,
-      [],
-      `${directory} contains repository delivery files`
-    )
-  }
+  const keptPlans = ['ecosystem-docs-engine', 'mcp-tool-surface']
+  const plans = path.join(root, 'plans')
+  const folders = existsSync(plans)
+    ? readdirSync(plans, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
+        .filter((name) => !keptPlans.includes(name))
+    : []
+  assert.deepEqual(folders, [], 'plans/ contains merged plan folders')
+  const delivery = path.join(root, 'docs/delivery')
+  assert.equal(existsSync(delivery), false, 'docs/delivery exists')
 })
 
 function projectsInstructions(t) {

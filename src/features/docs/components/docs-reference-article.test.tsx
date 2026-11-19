@@ -83,7 +83,7 @@ function pageDetail(
   } as unknown as DocsPageDetail
 }
 
-// Fixture F1 (plans/stripe-style-documentation/fixtures/screenshot-fixtures.md).
+// Fixture F1 (plan stripe-style-documentation fixtures).
 const ZOD_PROSE =
   '`GET /api/delivery/fleet` accepts an optional `machine` query parameter (`z.strictObject({ machine: z.string().min(1).optional() })`) and forwards the request abort signal (`request.signal`) to `projects.delivery.fleet.retrieve(auth.orgId, …)`.'
 

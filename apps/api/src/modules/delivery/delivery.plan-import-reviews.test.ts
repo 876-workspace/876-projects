@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { importPlanningFolder } from './delivery.plan-import.js'
 
@@ -103,40 +102,6 @@ describe('plan import of reviews', () => {
     vi.resetAllMocks()
     mocks.importExecutionReview.mockResolvedValue(reviewResult('created'))
     mocks.listExecutionsByRun.mockResolvedValue([])
-  })
-
-  it('imports the real 01d report as one review with two verified findings, then unchanged', async () => {
-    const body = readFileSync(
-      new URL(
-        '../../../../../plans/preferences-and-planning-records/reports/01d-preference-mcp-report.md',
-        import.meta.url
-      ),
-      'utf8'
-    ).replace(/^---[\s\S]*?---\n/, '')
-    const result = await run(body)
-    expect(result.error).toBeNull()
-    const input = mocks.importExecutionReview.mock.calls[0][1]
-    expect(input.execution).toBe('exec_1')
-    expect(input.sourceRef).toBe('plan/reports/01a-child-report.md#review-1')
-    expect(input.verdict).toBe('accepted')
-    expect(input.findings).toHaveLength(2)
-    expect(input.findings.map((f: { status: string }) => f.status)).toEqual([
-      'verified',
-      'verified',
-    ])
-    expect(input.findings[0].evidence[0]).toEqual({
-      kind: 'file',
-      path: 'mcp/src/agent-session-tools.test.ts',
-    })
-    expect(result.data?.items.filter((i) => i.kind === 'review')).toEqual([
-      expect.objectContaining({ action: 'created', id: 'rev_1' }),
-    ])
-
-    mocks.importExecutionReview.mockResolvedValue(reviewResult('unchanged'))
-    const again = await run(body)
-    expect(again.data?.items.filter((i) => i.kind === 'review')).toEqual([
-      expect.objectContaining({ action: 'unchanged' }),
-    ])
   })
 
   it('reports a changed review as a conflict', async () => {

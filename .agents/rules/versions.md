@@ -5,7 +5,7 @@ prefix, or anything named `*Version`, `V1`, `V2`.
 
 **Skip when:** the task touches none of these.
 
-Decision: `plans/releases-and-shared-rules/decisions/D01-everything-is-v0.md` (Community). The platform is pre-release.
+Decision: plan releases-and-shared-rules, decision D01 (876 Projects). The platform is pre-release.
 Everything is version 0.
 
 ## Things called "version"

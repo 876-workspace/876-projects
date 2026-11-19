@@ -1,9 +1,9 @@
 /**
  * Replay of the 2026-11-07/08 delegation incidents against the new system
- * (plans/agent-delegation/briefs/11-incident-replay-suite.md, rows 1–19).
+ * (plan agent-delegation, brief 11-incident-replay-suite in 876 Projects, rows 1–19).
  *
  * Rows decided by the API, MCP or SDK are replayed by tests in those packages
- * and mapped in plans/agent-delegation/reports/11-incident-replay-suite-report.md:
+ * and mapped in the agent-delegation 11-incident-replay-suite report in 876 Projects:
  * 8 (child.exited notice), 9, 10 (route.suspended notice), 12, 13, 14, 15, 18 (MCP appender).
  */
 import { execFileSync, spawnSync } from 'node:child_process'

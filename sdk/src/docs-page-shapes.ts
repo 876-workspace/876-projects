@@ -1,6 +1,6 @@
 import type { DocsUnitKind } from './docs-templates.js'
 
-// Installed verbatim from plans/stripe-style-documentation/guidance/agent-text.md
+// Installed verbatim from the stripe-style-documentation guidance in 876 Projects
 // §3 (page shapes), §4 (good and bad examples) and §5 (checklist). The owner
 // owns this wording (agent-delegation D18): change it there first, never here.
 
