@@ -25,6 +25,7 @@ import {
 } from '../plans/index.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
+import { isTerminalRunStatus } from './delivery.lifecycle.js'
 import * as planService from './delivery.plan-service.js'
 import * as phaseService from './delivery.phase-service.js'
 import * as executionService from './delivery.execution-service.js'
@@ -255,7 +256,10 @@ async function importReview(
 export async function importPlanningFolder(
   organizationId: string,
   projectId: string,
-  input: PlanImportInput
+  input: PlanImportInput & {
+    expectRunId?: string
+    expectPlanId?: string | null
+  }
 ): Promise<ServiceResult<PlanImportResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) {
@@ -305,13 +309,93 @@ export async function importPlanningFolder(
   }
 
   // Step 4: Plan
+  // Check plan/run immutability before ANY plan or document write.
   const planSourceRef = `plan:${input.folder}`
+  // Run, Decision and Execution refs are unique per tenant, so they carry the Project.
+  const runSourceRef = `plan-import:${projectId}:${planSourceRef}`
   const existingPlan = await findPlanBySourceRef(
     tenantId,
     projectId,
     planSourceRef
   )
+  const existingRunBySourceRef = await repository.retrieveProjectRunBySourceRef(
+    tenantId,
+    projectId,
+    runSourceRef
+  )
+  const existingRunByPlan = existingPlan
+    ? await repository.findRunByPlan(tenantId, projectId, existingPlan.id)
+    : null
+
+  if (
+    input.expectRunId &&
+    existingRunBySourceRef &&
+    existingRunBySourceRef.id !== input.expectRunId
+  ) {
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: {
+          reason: `Plan folder ${input.folder} belongs to run ${existingRunBySourceRef.id}, not ${input.expectRunId}.`,
+        },
+      }),
+    }
+  }
+  if (
+    input.expectRunId &&
+    existingRunByPlan &&
+    existingRunByPlan.id !== input.expectRunId
+  ) {
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: {
+          reason: `Plan folder ${input.folder} belongs to run ${existingRunByPlan.id}, not ${input.expectRunId}.`,
+        },
+      }),
+    }
+  }
+  if (input.expectPlanId && existingPlan && existingPlan.id !== input.expectPlanId) {
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: {
+          reason: `plan folder belongs to plan ${existingPlan.id}, not the Run's plan`,
+        },
+      }),
+    }
+  }
+  if (input.expectPlanId && !existingPlan) {
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: {
+          reason: `plan folder ${input.folder} does not belong to the Run's plan ${input.expectPlanId}`,
+        },
+      }),
+    }
+  }
+
+  if (
+    existingPlan?.status === 'completed' ||
+    existingRunBySourceRef?.status === 'completed' ||
+    existingRunByPlan?.status === 'completed'
+  ) {
+    return { data: null, error: getError('plan/completed') }
+  }
+  if (existingPlan) {
+    const completedRun = await repository.findCompletedRunForPlan(
+      tenantId,
+      existingPlan.id
+    )
+    if (completedRun) {
+      return { data: null, error: getError('plan/completed') }
+    }
+  }
+  const existingRun = existingRunBySourceRef ?? existingRunByPlan
+
   let planId: string | null = null
+  let planRevisionId: string | null = null
 
   if (!existingPlan) {
     if (input.dryRun) {
@@ -340,6 +424,7 @@ export async function importPlanningFolder(
       )
       if (createResult.error) return { data: null, error: createResult.error }
       planId = createResult.data.id
+      planRevisionId = createResult.data.page?.currentRevisionId ?? null
       items.push({
         path: 'plan.md',
         kind: 'plan',
@@ -355,6 +440,10 @@ export async function importPlanningFolder(
       existingPlan.id
     )
     if (retrieved.error) return { data: null, error: retrieved.error }
+    planRevisionId =
+      retrieved.data.page.currentRevisionId ??
+      existingPlan.currentRevisionId ??
+      null
     const existingBody = retrieved.data.page.body
     const bodyDiffers = existingBody !== parsed.plan.body
     if (bodyDiffers) {
@@ -389,6 +478,8 @@ export async function importPlanningFolder(
             })
         )
         if (updateResult.error) return { data: null, error: updateResult.error }
+        planRevisionId =
+          updateResult.data.page?.currentRevisionId ?? planRevisionId
         items.push({
           path: 'plan.md',
           kind: 'plan',
@@ -439,8 +530,8 @@ export async function importPlanningFolder(
       const documentResult = await writePlanningFile(
         document.path,
         'document-upsert',
-        async () => ({
-          data: await prisma.$transaction((tx) =>
+        async () => {
+          const action = await prisma.$transaction((tx) =>
             upsertPlanDocument(tx, {
               tenantId,
               planId,
@@ -450,9 +541,12 @@ export async function importPlanningFolder(
               body: document.content,
               now: Math.floor(Date.now() / 1000),
             })
-          ),
-          error: null,
-        })
+          )
+          if (action === 'completed-run') {
+            return { data: null, error: getError('plan/completed') }
+          }
+          return { data: action, error: null }
+        }
       )
       if (documentResult.error) return documentResult
       documents[documentResult.data]++
@@ -460,13 +554,6 @@ export async function importPlanningFolder(
   }
 
   // Step 5: Issue & Run
-  // Run, Decision and Execution refs are unique per tenant, so they carry the Project.
-  const runSourceRef = `plan-import:${projectId}:${planSourceRef}`
-  const existingRun = await repository.retrieveProjectRunBySourceRef(
-    tenantId,
-    projectId,
-    runSourceRef
-  )
   let issueId: string | null = null
 
   if (input.issue) {
@@ -502,22 +589,100 @@ export async function importPlanningFolder(
   let runId: string | null = null
   if (existingRun) {
     runId = existingRun.id
-  } else if (!input.dryRun && issueId) {
-    const createRunResult = await writePlanningFile(
-      'plan.md',
-      'run-create',
-      () =>
-        deliveryService.createRun(organizationId, issueId, {
-          title: parsed.plan.title,
-          sourceRef: runSourceRef,
-          planId: planId ?? undefined,
-          executionPattern: 'orchestrated',
+    // Active Runs follow the latest imported revision of their pinned Plan via
+    // RunPlanAdoption (relation: 'adopted'), preserving immutable adoption history.
+    if (
+      !input.dryRun &&
+      planId &&
+      planRevisionId &&
+      !isTerminalRunStatus(existingRun.status) &&
+      (existingRun.planId === planId || existingRun.planId === null) &&
+      existingRun.planRevisionId !== planRevisionId
+    ) {
+      const adoptResult = await writePlanningFile('plan.md', 'run-update', () =>
+        deliveryService.updateRun(organizationId, existingRun.id, {
+          planId,
+          planRevisionId,
+          expectedCurrentRevisionId: existingRun.planRevisionId ?? null,
+          planAdoptionReason: 'Re-imported planning folder.',
         })
-    )
-    if (createRunResult.error) {
-      return { data: null, error: createRunResult.error }
+      )
+      if (adoptResult.error) {
+        return { data: null, error: adoptResult.error }
+      }
     }
-    runId = createRunResult.data.run.id
+  } else if (!input.dryRun && issueId) {
+    const issueRuns = await repository.listRunsByIssue(tenantId, issueId)
+    const activeRuns = [...issueRuns]
+      .reverse()
+      .filter(
+        (r) =>
+          !isTerminalRunStatus(r.status) &&
+          (!input.expectRunId || r.id === input.expectRunId)
+      )
+    const existingPinnedRun = activeRuns.find(
+      (r) => planId !== null && r.planId === planId
+    )
+    const activePlanlessRun = activeRuns.find((r) => !r.planId)
+
+    if (existingPinnedRun) {
+      runId = existingPinnedRun.id
+      if (
+        planId &&
+        planRevisionId &&
+        existingPinnedRun.planRevisionId !== planRevisionId
+      ) {
+        const adoptResult = await writePlanningFile(
+          'plan.md',
+          'run-update',
+          () =>
+            deliveryService.updateRun(organizationId, existingPinnedRun.id, {
+              planId,
+              planRevisionId,
+              expectedCurrentRevisionId:
+                existingPinnedRun.planRevisionId ?? null,
+              planAdoptionReason: 'Re-imported planning folder.',
+            })
+        )
+        if (adoptResult.error) {
+          return { data: null, error: adoptResult.error }
+        }
+      }
+    } else if (activePlanlessRun) {
+      const attachRunResult = await writePlanningFile(
+        'plan.md',
+        'run-update',
+        () =>
+          deliveryService.updateRun(organizationId, activePlanlessRun.id, {
+            ...(planId ? { planId } : {}),
+            ...(planRevisionId ? { planRevisionId } : {}),
+            expectedCurrentRevisionId: null,
+          })
+      )
+      if (attachRunResult.error) {
+        return { data: null, error: attachRunResult.error }
+      }
+      runId = attachRunResult.data.id
+    } else if (input.expectRunId) {
+      runId = input.expectRunId
+    } else {
+      const createRunResult = await writePlanningFile(
+        'plan.md',
+        'run-create',
+        () =>
+          deliveryService.createRun(organizationId, issueId, {
+            title: parsed.plan.title,
+            sourceRef: runSourceRef,
+            ...(planId ? { planId } : {}),
+            ...(planRevisionId ? { planRevisionId } : {}),
+            executionPattern: 'orchestrated',
+          })
+      )
+      if (createRunResult.error) {
+        return { data: null, error: createRunResult.error }
+      }
+      runId = createRunResult.data.run.id
+    }
   }
 
   // Step 6: Phases

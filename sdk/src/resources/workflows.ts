@@ -1,8 +1,11 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  runFinalizeResultSchema,
   workflowBlueprintSchema,
   type RequestOptions,
+  type RunFinalizeInput,
+  type RunFinalizeResult,
   type WorkflowBlueprint,
 } from '../types.js'
 
@@ -55,6 +58,22 @@ export function createWorkflowsResource(runtime: Runtime) {
           signal: options.signal,
         },
         workflowBlueprintSchema
+      )
+    },
+    runFinalize(
+      organizationId: string,
+      input: RunFinalizeInput & { runId: string },
+      options: RequestOptions = {}
+    ): Promise<import('../types.js').Result<RunFinalizeResult>> {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `/v1/organizations/${encodeURIComponent(organizationId)}/workflows/run.finalize`,
+          body: input,
+          signal: options.signal,
+        },
+        runFinalizeResultSchema
       )
     },
   }

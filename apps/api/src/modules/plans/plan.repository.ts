@@ -17,6 +17,7 @@ export type WriteIssuePlanResult =
     }
   | { status: 'conflict'; currentRevisionId: string | null }
   | { status: 'run-closed' }
+  | { status: 'completed-run' }
   | { status: 'primary-plan'; planId: string }
   | { status: 'invalid'; error: ProjectsError }
   | { status: 'dry-run'; content: ResolvedPlanContent }
@@ -108,6 +109,19 @@ export async function writeIssuePlan(params: {
       plans.find((plan) => plan.status === 'active') ??
       plans.find((plan) => plan.status === 'completed') ??
       plans[0]
+    if (current) {
+      if (current.status === 'completed')
+        return { status: 'completed-run' } as const
+      const completedRun = await tx.run.findFirst({
+        where: {
+          tenantId: params.tenantId,
+          planId: current.id,
+          status: 'completed',
+        },
+        select: { id: true },
+      })
+      if (completedRun) return { status: 'completed-run' } as const
+    }
     if (
       (current && params.expectedRevisionId !== current.currentRevisionId) ||
       (!current && params.expectedRevisionId)

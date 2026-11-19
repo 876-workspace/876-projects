@@ -1,4 +1,10 @@
 import {
+  extractMarkdocLintSignals,
+  validateMarkdoc,
+  type MarkdocLintSignals,
+  type MarkdocValidationError,
+} from '@876/projects/docs-markdoc'
+import {
   DOCS_CHANGE_NOTE_PHRASES,
   DOCS_TEMPLATES,
   DOCS_UNIT_KINDS,
@@ -616,6 +622,8 @@ export function findDocsChangeNotePhrases(text: string): string[] {
 }
 
 function countMarkdownSteps(markdown: string): number {
+  const stepTags = extractMarkdocLintSignals(markdown).stepTagCount
+  if (stepTags > 0) return stepTags
   const text = proseOutsideFences(markdown)
   const listItems =
     text.match(/^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S/gm)?.length ?? 0
@@ -656,8 +664,73 @@ export type DocsUnitLintInput = {
 export const DOCS_UNIT_ESCALATION_LINE =
   'This page failed the documentation checks twice. Fix what you can, keep the page as written, and ask your orchestrator to review it in your report.'
 
+/** Error code returned by `docs.write` when Markdoc validation fails (D03, spec §4). */
+export const DOCS_INVALID_MARKDOC_CODE = 'docs/invalid-markdoc' as const
+
+export type DocsUnitMarkdocError = MarkdocValidationError & {
+  section: string
+}
+
+/**
+ * Validates Markdoc across every authored section of a `docs.write` unit using
+ * `@876/projects/docs-markdoc`'s allowlisted Markdoc schema and returns teaching errors.
+ */
+export function validateDocsUnitMarkdoc(
+  input: Pick<DocsUnitLintInput, 'sections'>
+): DocsUnitMarkdocError[] {
+  const errors: DocsUnitMarkdocError[] = []
+  for (const section of input.sections) {
+    if (section.key === 'fields') continue
+    const body = sectionBody(section)
+    if (!body) continue
+    const heading = sectionHeading(section)
+    const result = validateMarkdoc(body)
+    for (const err of result.errors) {
+      errors.push({ ...err, section: heading })
+    }
+  }
+  return errors
+}
+
+export function formatMarkdocRefusalMessage(
+  errors: ReadonlyArray<DocsUnitMarkdocError>
+): string {
+  const count = errors.length
+  const header =
+    count === 1
+      ? 'Invalid Markdoc content (1 error):'
+      : `Invalid Markdoc content (${count} errors):`
+  const lines = errors.map((err) => `- [${err.section}] ${err.message}`)
+  return [header, ...lines].join('\n')
+}
+
 /** Kinds written for maintainers, whose titles and prose name code (D07). */
 const MAINTAINER_KINDS = new Set<string>(['module', 'symbol', 'runbook'])
+
+/** Kinds belonging to Internals or Operations layers where DW-08 permits code references (spec §4.1). */
+const INTERNALS_OR_OPERATIONS_KINDS = new Set<string>([
+  'module',
+  'symbol',
+  'architecture',
+  'decision',
+  'runbook',
+  'job',
+  'config',
+  'metric',
+  'analytics-report',
+])
+
+const SECRET_PLACEHOLDER = /^<[A-Z][A-Z0-9_]*>$/
+
+function isInternalsOrOperationsPage(
+  kind: DocsUnitKind | null,
+  fields: Record<string, unknown>
+): boolean {
+  if (!kind) return false
+  if (INTERNALS_OR_OPERATIONS_KINDS.has(kind)) return true
+  if (kind === 'endpoint' && fields.audience === 'internal') return true
+  return false
+}
 
 /** Headings every kind may add for its `detail` and `maintainer` fields (D05). */
 const DETAIL_HEADINGS = [
@@ -977,6 +1050,17 @@ export function lintDocsUnit(
       heading: sectionHeading(section),
       body: sectionBody(section),
     }))
+  const keepInlineCodeForDw08 = kind !== 'cli-command' && kind !== 'quickstart'
+  const sectionSignals = new Map<string, MarkdocLintSignals>()
+  const signalsFor = (body: string): MarkdocLintSignals => {
+    const cached = sectionSignals.get(body)
+    if (cached) return cached
+    const computed = extractMarkdocLintSignals(body, {
+      keepInlineCode: keepInlineCodeForDw08,
+    })
+    sectionSignals.set(body, computed)
+    return computed
+  }
   const hidden = nonReaderHeadings(template)
   const readerSections = sections.filter(
     (section) => !hidden.has(normalizeHeading(section.heading))
@@ -1008,7 +1092,7 @@ export function lintDocsUnit(
     }
   }
 
-  // DW-02: credentials, anywhere, fenced code included.
+  // DW-02: credentials, anywhere, fenced code, {% code %}, and Markdoc tag attributes included.
   const secretTexts = [
     { section: 'title', text: input.title ?? '' },
     { section: 'summary', text: input.summary ?? '' },
@@ -1017,10 +1101,12 @@ export function lintDocsUnit(
     ),
     ...sections.map(({ heading, body }) => ({ section: heading, text: body })),
   ]
+  const dw02FlaggedSections = new Set<string>()
   for (const { section, text } of secretTexts) {
     const found = firstMatch(SECRET_PATTERNS, text)
     if (!found) continue
     const prefix = found.slice(0, 8)
+    dw02FlaggedSections.add(section)
     add(
       'DW-02',
       'error',
@@ -1029,6 +1115,47 @@ export function lintDocsUnit(
       `This looks like a secret ("${prefix}…"). Replace it with a placeholder such as <YOUR_API_KEY>. Never write real credentials in documentation.`,
       `Replace "${prefix}…" with <YOUR_API_KEY>.`
     )
+  }
+  // Also inspect parsed Markdoc tag attributes (catches escaped attribute secrets
+  // and non-placeholder defaults on `{% attribute secret=true %}`).
+  for (const { heading, body } of sections) {
+    if (!body) continue
+    const signals = signalsFor(body)
+    for (const signal of signals.secretAttributeValues) {
+      if (signal.isSecretAttrDefault) {
+        if (
+          SECRET_PLACEHOLDER.test(signal.value) ||
+          isDocsPlaceholder(signal.value)
+        ) {
+          continue
+        }
+        if (dw02FlaggedSections.has(heading)) continue
+        dw02FlaggedSections.add(heading)
+        const prefix = signal.value.slice(0, 4)
+        add(
+          'DW-02',
+          'error',
+          heading,
+          `${prefix}…`,
+          `This looks like a secret ("${prefix}…"). Replace it with a placeholder such as <SECRET_VALUE>. Never write real credentials in documentation.`,
+          'Keep the attribute name and type, and replace the secret default with <SECRET_VALUE> or omit default.'
+        )
+        continue
+      }
+      if (dw02FlaggedSections.has(heading)) continue
+      const found = firstMatch(SECRET_PATTERNS, signal.value)
+      if (!found) continue
+      dw02FlaggedSections.add(heading)
+      const prefix = found.slice(0, 8)
+      add(
+        'DW-02',
+        'error',
+        heading,
+        `${prefix}…`,
+        `This looks like a secret ("${prefix}…"). Replace it with a placeholder such as <YOUR_API_KEY>. Never write real credentials in documentation.`,
+        `Replace "${prefix}…" with <YOUR_API_KEY>.`
+      )
+    }
   }
   if (Array.isArray(fields.keys))
     for (const entry of fields.keys) {
@@ -1255,16 +1382,18 @@ export function lintDocsUnit(
       )
   }
 
-  // DW-08: code in reader text. Detail and maintainer fields, fenced code and
-  // the maintainer kinds are exempt (D05).
+  // DW-08: code in reader text. Maintainer kinds are exempt everywhere (D05);
+  // Internals/Operations kinds are exempt only on section bodies so title,
+  // summary and reader fields are still checked; detail/maintainer fields,
+  // fenced code, {% source %}, {% under-the-hood %}, and {% code %} are exempt;
+  // {% callout %} and {% steps %} on Guides/Reference pages refuse raw paths/symbols (spec §4.1).
   if (!kind || !MAINTAINER_KINDS.has(kind)) {
-    const keepInlineCode = kind !== 'cli-command' && kind !== 'quickstart'
-    const codeFinding = (section: string, text: string, strict: boolean) => {
-      const found = firstMatch(
-        CODE_REFERENCES,
-        readerProse(text, keepInlineCode)
-      )
-      if (!found) return
+    const keepInlineCode = keepInlineCodeForDw08
+    const reportCodeFinding = (
+      section: string,
+      found: string,
+      strict: boolean
+    ) => {
       add(
         'DW-08',
         strict ? 'error' : 'warning',
@@ -1273,6 +1402,14 @@ export function lintDocsUnit(
         `${section} contains code or a file reference ("${clip(found)}"). Readers may not read code. Describe what it does in words, and put "${clip(found)}" in sources, enforcedAt or thrownBy.`,
         `Remove "${clip(found)}" from ${section}, say in words what it does, and add it to sources.`
       )
+    }
+    const codeFinding = (section: string, text: string, strict: boolean) => {
+      const found = firstMatch(
+        CODE_REFERENCES,
+        readerProse(text, keepInlineCode)
+      )
+      if (!found) return
+      reportCodeFinding(section, found, strict)
     }
     if (input.title !== undefined) codeFinding('title', input.title, true)
     if (input.summary !== undefined) codeFinding('summary', input.summary, true)
@@ -1289,8 +1426,24 @@ export function lintDocsUnit(
         if (findings.length > before) break
       }
     }
-    for (const { heading, body } of readerSections)
-      codeFinding(heading, body, false)
+    if (!isInternalsOrOperationsPage(kind, fields)) {
+      for (const { heading, body } of readerSections) {
+        if (!body) continue
+        const signals = signalsFor(body)
+        let refusedSection = false
+        for (const strictBlock of signals.strictProse) {
+          const found = firstMatch(CODE_REFERENCES, strictBlock.text)
+          if (!found) continue
+          reportCodeFinding(heading, found, true)
+          refusedSection = true
+          break
+        }
+        if (!refusedSection) {
+          const found = firstMatch(CODE_REFERENCES, signals.readerProse)
+          if (found) reportCodeFinding(heading, found, false)
+        }
+      }
+    }
   }
 
   // DW-09: every parameter, attribute and setting has a type and a sentence.
@@ -1336,7 +1489,9 @@ export function lintDocsUnit(
     if (depth === 'extensive') codeKinds.add('endpoint')
     if (codeKinds.has(kind)) {
       const allBodies = sections.map(({ body }) => body).join('\n')
-      const tagged = /^ {0,3}(?:`{3,}|~{3,})[a-z0-9_+-]+/im.test(allBodies)
+      const tagged =
+        /^ {0,3}(?:`{3,}|~{3,})[a-z0-9_+-]+/im.test(allBodies) ||
+        sections.some(({ body }) => body !== '' && signalsFor(body).hasTaggedCodeTag)
       const bare = /^ {0,3}(?:`{3,}|~{3,})\s*$/m.test(
         allBodies.replace(
           /^ {0,3}(?:`{3,}|~{3,})[a-z0-9_+-]+[^\n]*\n[\s\S]*?^ {0,3}(?:`{3,}|~{3,})\s*$/gim,

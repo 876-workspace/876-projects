@@ -4,6 +4,12 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 
+export type UpsertPlanDocumentResult =
+  | 'created'
+  | 'updated'
+  | 'unchanged'
+  | 'completed-run'
+
 export async function upsertPlanDocument(
   tx: Prisma.TransactionClient,
   input: {
@@ -15,8 +21,18 @@ export async function upsertPlanDocument(
     body: string
     now: number
   }
-): Promise<'created' | 'updated' | 'unchanged'> {
+): Promise<UpsertPlanDocumentResult> {
   const { tenantId, planId, kind, path, title, body, now } = input
+  const plan = await tx.plan.findFirst({
+    where: { id: planId, tenantId },
+    select: { status: true },
+  })
+  if (plan?.status === 'completed') return 'completed-run'
+  const completedRun = await tx.run.findFirst({
+    where: { tenantId, planId, status: 'completed' },
+    select: { id: true },
+  })
+  if (completedRun) return 'completed-run'
   const contentHash = createHash('sha256').update(body, 'utf8').digest('hex')
   const existing = await tx.planDocument.findFirst({
     where: { tenantId, planId, path },

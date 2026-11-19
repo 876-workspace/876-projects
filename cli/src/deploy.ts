@@ -21,6 +21,7 @@ import {
   type ReleaseContext,
   type ShellRunner,
 } from './release.js'
+import { runScopedTempPrefix } from './run-temp.js'
 
 type DeploymentEnvironment = Deployment['environment']
 type DeploymentProvider = Deployment['provider']
@@ -239,9 +240,12 @@ async function runInDetachedWorktree<T>(params: {
   git: NonNullable<DeployCommandDeps['git']>
   ref: string
   unit: ReleaseUnit
+  env?: Record<string, string | undefined>
   fn: (worktreeUnitDir: string) => Promise<T>
 }): Promise<T> {
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'eight76-deploy-'))
+  const tempRoot = fs.mkdtempSync(
+    path.join(os.tmpdir(), runScopedTempPrefix('deploy', params.env))
+  )
   const worktreeDir = path.join(tempRoot, 'worktree')
   await params.git(
     ['worktree', 'add', '--detach', worktreeDir, params.ref],
@@ -429,6 +433,7 @@ async function executeProviderDeploy(params: {
     git: params.git,
     ref,
     unit,
+    env: envVars,
     fn: async (worktreeUnitDir) => {
       const res = await params.exec(cmd, [], {
         cwd: worktreeUnitDir,

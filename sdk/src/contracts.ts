@@ -409,6 +409,13 @@ export {
   usageSummaryQuerySchema,
   usageAccountLimitsSchema,
   usageSummarySchema,
+  cleanupReceiptStepStatusSchema,
+  cleanupReceiptStepSchema,
+  cleanupReceiptSchema,
+  upsertCleanupReceiptInputSchema,
+  runFinalizeClientWorkItemSchema,
+  runFinalizeInputSchema,
+  runFinalizeResultSchema,
 } from './types.js'
 export type {
   ClientError,
@@ -830,6 +837,13 @@ export type {
   UsageSummaryQuery,
   UsageAccountLimits,
   UsageSummary,
+  CleanupReceiptStepStatus,
+  CleanupReceiptStep,
+  CleanupReceipt,
+  UpsertCleanupReceiptInput,
+  RunFinalizeClientWorkItem,
+  RunFinalizeInput,
+  RunFinalizeResult,
 } from './types.js'
 export * from './branch-name.js'
 export * from './layout-rules.js'

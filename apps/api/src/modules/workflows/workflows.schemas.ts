@@ -1,4 +1,12 @@
+import { runFinalizeInputSchema } from '@876/projects/contracts'
 import { z } from 'zod'
+
+export const runFinalizeWorkflowBodySchema = runFinalizeInputSchema.extend({
+  runId: z.string().trim().min(1),
+})
+export type RunFinalizeWorkflowBody = z.infer<
+  typeof runFinalizeWorkflowBodySchema
+>
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),

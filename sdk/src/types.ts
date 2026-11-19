@@ -6843,6 +6843,161 @@ export const planImportInputSchema = z.strictObject({
 })
 export type PlanImportInput = z.infer<typeof planImportInputSchema>
 
+export const cleanupReceiptStepStatusSchema = z.enum([
+  'done',
+  'skipped',
+  'failed',
+])
+export type CleanupReceiptStepStatus = z.infer<
+  typeof cleanupReceiptStepStatusSchema
+>
+
+export const cleanupReceiptStepSchema = z.object({
+  name: z.string().min(1),
+  status: cleanupReceiptStepStatusSchema,
+  detail: z.string().nullable().optional(),
+})
+export type CleanupReceiptStep = z.infer<typeof cleanupReceiptStepSchema>
+
+export const cleanupReceiptSchema = z.object({
+  object: z.literal('projects.cleanup-receipt'),
+  id: z.string(),
+  tenantId: z.string(),
+  runId: z.string(),
+  steps: z.array(cleanupReceiptStepSchema),
+  remaining: z.array(z.string()),
+  recovery: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type CleanupReceipt = z.infer<typeof cleanupReceiptSchema>
+
+export const upsertCleanupReceiptInputSchema = z.strictObject({
+  steps: z.array(cleanupReceiptStepSchema),
+  remaining: z.array(z.string()).optional(),
+  recovery: z.string().nullable().optional(),
+})
+export type UpsertCleanupReceiptInput = z.infer<
+  typeof upsertCleanupReceiptInputSchema
+>
+
+export const runFinalizeClientWorkItemSchema = z.discriminatedUnion('step', [
+  z.object({
+    step: z.literal('children'),
+    runId: z.string(),
+    openChildExecutionIds: z.array(z.string()),
+    nonOwnedOpenChildExecutionIds: z.array(z.string()),
+    allExecutionIds: z.array(z.string()),
+  }),
+  z.object({
+    step: z.literal('worktrees'),
+    runId: z.string(),
+    executionIds: z.array(z.string()),
+  }),
+  z.object({
+    step: z.literal('temp'),
+    runId: z.string(),
+    executionIds: z.array(z.string()),
+  }),
+  z.object({
+    step: z.literal('plan-folder'),
+    runId: z.string(),
+    folder: z.string().nullable(),
+    shouldRemove: z.boolean(),
+    prState: z.enum(['open', 'merged', 'closed']).nullable(),
+    removePlanFolder: z.boolean(),
+    blockedReason: z.string().nullable(),
+  }),
+])
+export type RunFinalizeClientWorkItem = z.infer<
+  typeof runFinalizeClientWorkItemSchema
+>
+
+export const runFinalizeInputSchema = z.strictObject({
+  plan: z
+    .strictObject({
+      folder: z.string().min(1).max(200),
+      files: z
+        .array(
+          z.strictObject({
+            path: z.string().min(1).max(500),
+            content: z.string().max(1000000),
+          })
+        )
+        .max(500),
+      lastImportedAt: z.number().int().optional(),
+    })
+    .nullable()
+    .optional(),
+  planFolder: z.string().min(1).max(500).nullable().optional(),
+  prUrl: z.string().min(1).max(2000).nullable().optional(),
+  prNumber: z.number().int().positive().nullable().optional(),
+  repositoryId: z.string().min(1).nullable().optional(),
+  commits: z
+    .array(
+      z.strictObject({
+        repositoryId: z.string().min(1).optional(),
+        remoteUrl: z.string().min(1).max(2000).optional(),
+        sha: z.string().regex(/^[0-9a-fA-F]{7,64}$/),
+        parentSha: z
+          .string()
+          .regex(/^[0-9a-fA-F]{7,64}$/)
+          .nullable()
+          .optional(),
+        committedAt: z.number().int(),
+        paths: z
+          .array(
+            z.strictObject({
+              path: z.string().min(1).max(1000),
+              oldPath: z.string().min(1).max(1000).nullable().optional(),
+              status: z.enum(['added', 'modified', 'deleted', 'renamed']),
+            })
+          )
+          .max(5000),
+      })
+    )
+    .max(500)
+    .optional(),
+  changedPaths: z
+    .array(
+      z.strictObject({
+        path: z.string().min(1).max(1000),
+        status: z
+          .enum(['added', 'modified', 'deleted', 'renamed'])
+          .optional(),
+        hash: z.string().optional(),
+      })
+    )
+    .max(5000)
+    .optional(),
+  noImpact: z
+    .array(
+      z.strictObject({
+        path: z.string().min(1).max(1000),
+        reason: z.string().min(1).max(2000),
+      })
+    )
+    .max(500)
+    .optional(),
+  removePlanFolder: z.boolean().optional(),
+  clientSteps: z.array(cleanupReceiptStepSchema).optional(),
+  remaining: z.array(z.string()).optional(),
+  dryRun: z.boolean().optional(),
+})
+export type RunFinalizeInput = z.infer<typeof runFinalizeInputSchema>
+
+export const runFinalizeResultSchema = z.object({
+  runId: z.string(),
+  dryRun: z.boolean(),
+  prState: z.enum(['open', 'merged', 'closed']).nullable(),
+  steps: z.array(cleanupReceiptStepSchema),
+  clientWork: z.array(runFinalizeClientWorkItemSchema),
+  remaining: z.array(z.string()),
+  recovery: z.string().nullable(),
+  receipt: cleanupReceiptSchema.nullable(),
+})
+export type RunFinalizeResult = z.infer<typeof runFinalizeResultSchema>
+
 export const usageObservationInputSchema = z.strictObject({
   source: z.enum(['history-scan', 'live-event', 'client-report', 'probe']),
   sourceEventId: z.string().min(1).max(300),

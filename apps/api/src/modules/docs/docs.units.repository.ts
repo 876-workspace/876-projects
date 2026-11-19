@@ -25,8 +25,11 @@ import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { resolveForProject } from '../preferences/index.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import {
+  DOCS_INVALID_MARKDOC_CODE,
   DOCS_UNIT_ESCALATION_LINE,
+  formatMarkdocRefusalMessage,
   lintDocsUnit,
+  validateDocsUnitMarkdoc,
 } from './docs.content-contracts.js'
 
 function parseDocsDepth(value: unknown): DocsDepth {
@@ -51,7 +54,8 @@ async function recordRefusal(
   projectId: string,
   executionId: string | undefined,
   unitKey: string,
-  findings: DocsUnitFinding[]
+  findings: DocsUnitFinding[],
+  extraRuleIds: string[] = []
 ): Promise<string | undefined> {
   if (!executionId) return undefined
   const execution = await tx.execution.findFirst({
@@ -85,9 +89,10 @@ async function recordRefusal(
     projectId,
     unitKey,
     ruleIds: [
-      ...new Set(
-        findings.filter((f) => f.severity === 'error').map((f) => f.ruleId)
-      ),
+      ...new Set([
+        ...extraRuleIds,
+        ...findings.filter((f) => f.severity === 'error').map((f) => f.ruleId),
+      ]),
     ],
   })
   if (earlier < 1) return undefined
@@ -257,8 +262,31 @@ export async function writeBatch(
             Number(a.kind === 'sdk-resource')
         )
         for (const unit of orderedUnits) {
-          // D09: a unit with an error is not stored; the others still are.
+          // D03/D09: refuse invalid Markdoc with `docs/invalid-markdoc` and
+          // teaching errors; a unit with any error is not stored while valid
+          // sibling units in the batch still are.
+          const markdocErrors = validateDocsUnitMarkdoc(unit)
           const findings = lintDocsUnit(unit, DOCS_TEMPLATES[unit.kind], depth)
+          if (markdocErrors.length > 0) {
+            const escalation = await recordRefusal(
+              tx,
+              tenantId,
+              projectId,
+              input.executionId,
+              unit.unitKey,
+              findings,
+              [DOCS_INVALID_MARKDOC_CODE]
+            )
+            errors.push({
+              unitKey: unit.unitKey,
+              code: DOCS_INVALID_MARKDOC_CODE,
+              message: formatMarkdocRefusalMessage(markdocErrors),
+              httpStatus: 422,
+              ...(findings.length > 0 ? { findings } : {}),
+              ...(escalation ? { escalation } : {}),
+            })
+            continue
+          }
           if (findings.some((finding) => finding.severity === 'error')) {
             const refused = getError('projects/invalid-request', {
               message:

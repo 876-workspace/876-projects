@@ -191,6 +191,10 @@ import {
   recordUsageResultSchema,
   recordLimitSnapshotsResultSchema,
   usageSummarySchema,
+  cleanupReceiptSchema,
+  runFinalizeResultSchema,
+  type UpsertCleanupReceiptInput,
+  type RunFinalizeInput,
 } from '../types.js'
 
 function joinFilter(value: string | string[]): string {
@@ -534,6 +538,23 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         runSchema
+      )
+    },
+    finalize(
+      organizationId: string,
+      runId: string,
+      input: RunFinalizeInput = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/finalize`,
+          body: input,
+          signal: options.signal,
+        },
+        runFinalizeResultSchema
       )
     },
     retryIssueLifecycle(
@@ -2997,6 +3018,40 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           planImportResultSchema
+        )
+      },
+    },
+    cleanupReceipts: {
+      retrieve(
+        organizationId: string,
+        ref: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/cleanup-receipts/${encodeURIComponent(ref)}`,
+            signal: options.signal,
+          },
+          cleanupReceiptSchema
+        )
+      },
+      upsert(
+        organizationId: string,
+        runId: string,
+        input: UpsertCleanupReceiptInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/cleanup-receipt`,
+            body: input,
+            signal: options.signal,
+          },
+          cleanupReceiptSchema
         )
       },
     },

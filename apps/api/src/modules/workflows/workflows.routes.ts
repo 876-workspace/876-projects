@@ -17,6 +17,11 @@ export function createWorkflowsRouter(): Router {
     [requireInternalKey, requireModules('projects')],
     controller.putBlueprint
   )
+  router.post(
+    '/workflows/run.finalize',
+    [requireInternalKey, requireModules('delivery')],
+    controller.runFinalize
+  )
 
   return router
 }

@@ -9,6 +9,8 @@ import {
   executionSchema,
   runDocumentationEvidenceSchema,
   decisionAlternativesSchema,
+  cleanupReceiptSchema,
+  type CleanupReceipt,
   type DataLevel,
   type Execution,
   type ExecutionReport,
@@ -890,4 +892,52 @@ export function serializeDeliveryModuleState(
     isEnabled: row?.isEnabled ?? true,
     updatedAt: row ? fromDbUnixSeconds(row.updatedAt) : null,
   }
+}
+
+export function buildCleanupRecovery(
+  runId: string,
+  steps: readonly { name: string; status: 'done' | 'skipped' | 'failed' }[],
+  remaining: readonly string[]
+): string | null {
+  const failedSteps = steps
+    .filter((s) => s.status === 'failed')
+    .map((s) => s.name)
+  const parts: string[] = []
+  if (failedSteps.length > 0) {
+    parts.push(`Resolve failed step(s): ${failedSteps.join(', ')}.`)
+  }
+  if (remaining.length > 0) {
+    parts.push(`Inspect remaining resource(s): ${remaining.join(', ')}.`)
+  }
+  if (parts.length > 0) {
+    parts.push(`Re-run eight76 run finalize --run ${runId}.`)
+  }
+  return parts.length > 0 ? parts.join(' ') : null
+}
+
+export type SerializedCleanupReceipt = CleanupReceipt
+
+export function serializeCleanupReceipt(row: {
+  id: string
+  tenantId: string
+  runId: string
+  steps: unknown
+  remaining: unknown
+  recovery: string | null
+  createdAt: DbTime
+  updatedAt: DbTime
+}): SerializedCleanupReceipt {
+  return cleanupReceiptSchema.parse({
+    object: 'projects.cleanup-receipt',
+    id: row.id,
+    tenantId: row.tenantId,
+    runId: row.runId,
+    steps: Array.isArray(row.steps) ? row.steps : [],
+    remaining: Array.isArray(row.remaining)
+      ? row.remaining.map((item) => String(item))
+      : [],
+    recovery: row.recovery ?? null,
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    updatedAt: fromDbUnixSeconds(row.updatedAt),
+  })
 }

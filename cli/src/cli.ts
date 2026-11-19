@@ -41,6 +41,7 @@ import {
 } from '@876/projects/agent-daemon'
 import type { DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
+import { commandRunFinalize } from './run-finalize.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -377,6 +378,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+  )
+  out.log(
+    '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
   )
   out.log(
     '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
@@ -1008,12 +1012,20 @@ export async function runCli(
       return 1
     }
   }
-  if (group === 'run')
+  if (group === 'run') {
+    if (command === 'finalize') {
+      return commandRunFinalize(
+        env,
+        out,
+        rest.filter((a): a is string => a !== undefined)
+      )
+    }
     return commandRun(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
     )
+  }
   if (group === 'delegate') {
     return commandDelegate(
       env,

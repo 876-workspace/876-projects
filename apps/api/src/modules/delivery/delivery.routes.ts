@@ -260,6 +260,26 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.completeRun
   )
+  router.post(
+    '/delivery/runs/:runId/finalize',
+    [requireInternalKey, requireModules('delivery')],
+    controller.finalizeRun
+  )
+  router.get(
+    '/delivery/runs/:runId/cleanup-receipt',
+    [requireOperatorReadOrInternal, requireModules('delivery')],
+    controller.getCleanupReceipt
+  )
+  router.put(
+    '/delivery/runs/:runId/cleanup-receipt',
+    [requireInternalKey, requireModules('delivery')],
+    controller.upsertCleanupReceipt
+  )
+  router.get(
+    '/delivery/cleanup-receipts/:receiptId',
+    [requireOperatorReadOrInternal, requireModules('delivery')],
+    controller.retrieveCleanupReceipt
+  )
   router.get(
     '/delivery/runs/:runId/context/compact',
     [requireInternalKey, requireModules('delivery')],

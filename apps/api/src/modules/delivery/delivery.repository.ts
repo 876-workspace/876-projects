@@ -3855,3 +3855,154 @@ export async function retrieveLatestReport(
     orderBy: [{ submittedAt: 'desc' }, { sequence: 'desc' }],
   })
 }
+
+/** Returns a completed Run that pins the given plan, or null. Used by plan immutability check. */
+export async function findCompletedRunForPlan(
+  tenantId: string,
+  planId: string
+): Promise<{ id: string; status: string } | null> {
+  const row = await prisma.run.findFirst({
+    where: {
+      tenantId,
+      planId,
+      status: 'completed',
+    },
+    select: { id: true, status: true },
+  })
+  return row
+}
+
+/** Returns the active or completed Run in this Project that pins the given plan, or null. */
+export async function findRunByPlan(
+  tenantId: string,
+  projectId: string,
+  planId: string
+): Promise<RunRow | null> {
+  const rows = await prisma.run.findMany({
+    where: { tenantId, projectId, planId },
+    orderBy: [{ number: 'desc' }, { createdAt: 'desc' }],
+    take: 10,
+  })
+  const active = rows.find(
+    (r) => !['completed', 'failed', 'canceled'].includes(r.status)
+  )
+  const completed = rows.find((r) => r.status === 'completed')
+  return ((active ?? completed) as RunRow | undefined) ?? null
+}
+
+/** Lists runtime binding authority and status for a set of Executions in one tenant. */
+export async function listRuntimeBindingsByExecutionIds(
+  tenantId: string,
+  executionIds: string[]
+): Promise<{ executionId: string; authority: string; runtimeStatus: string }[]> {
+  if (executionIds.length === 0) return []
+  return prisma.executionRuntimeBinding.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    select: { executionId: true, authority: true, runtimeStatus: true },
+  })
+}
+
+export type RunCleanupReceiptRow = {
+  id: string
+  tenantId: string
+  runId: string
+  steps: unknown
+  remaining: unknown
+  recovery: string | null
+  createdAt: bigint
+  updatedAt: bigint
+}
+
+/** Returns the cleanup receipt for a Run, or null if none exists. */
+export async function findCleanupReceipt(
+  tenantId: string,
+  runId: string
+): Promise<RunCleanupReceiptRow | null> {
+  return prisma.runCleanupReceipt.findFirst({
+    where: { tenantId, runId },
+  }) as Promise<RunCleanupReceiptRow | null>
+}
+
+/** Retrieves a cleanup receipt by receipt id or run id. */
+export async function retrieveCleanupReceipt(
+  tenantId: string,
+  ref: string
+): Promise<RunCleanupReceiptRow | null> {
+  return prisma.runCleanupReceipt.findFirst({
+    where: {
+      tenantId,
+      OR: [{ id: ref }, { runId: ref }],
+    },
+  }) as Promise<RunCleanupReceiptRow | null>
+}
+
+/** Upserts the cleanup receipt for a Run (idempotent). */
+export async function upsertCleanupReceipt(params: {
+  id: string
+  tenantId: string
+  runId: string
+  steps: {
+    name: string
+    status: 'done' | 'skipped' | 'failed'
+    detail?: string | null
+  }[]
+  remaining: string[]
+  recovery: string | null
+  now: bigint
+}): Promise<RunCleanupReceiptRow> {
+  return prisma.runCleanupReceipt.upsert({
+    where: { runId: params.runId },
+    create: {
+      id: params.id,
+      tenantId: params.tenantId,
+      runId: params.runId,
+      steps: params.steps,
+      remaining: params.remaining,
+      recovery: params.recovery,
+      createdAt: params.now,
+      updatedAt: params.now,
+    },
+    update: {
+      steps: params.steps,
+      remaining: params.remaining,
+      recovery: params.recovery,
+      updatedAt: params.now,
+    },
+  }) as Promise<RunCleanupReceiptRow>
+}
+
+/** Lists deduplicated changed paths recorded for a Run. */
+export async function listRunChangedPaths(
+  tenantId: string,
+  runId: string
+): Promise<
+  { path: string; status: 'added' | 'modified' | 'deleted' | 'renamed' }[]
+> {
+  const changes = await prisma.repositoryChange.findMany({
+    where: { tenantId, runId, invalidatedAt: null },
+    orderBy: [{ observedAt: 'asc' }, { id: 'asc' }],
+    select: {
+      changedPaths: {
+        select: { path: true, status: true },
+        take: 2000,
+      },
+    },
+  })
+  const byPath = new Map<
+    string,
+    'added' | 'modified' | 'deleted' | 'renamed'
+  >()
+  for (const change of changes) {
+    for (const item of change.changedPaths) {
+      const status =
+        item.status === 'added' ||
+        item.status === 'modified' ||
+        item.status === 'deleted' ||
+        item.status === 'renamed'
+          ? item.status
+          : 'modified'
+      byPath.set(item.path, status)
+    }
+  }
+  return [...byPath.entries()].map(([path, status]) => ({ path, status }))
+}
