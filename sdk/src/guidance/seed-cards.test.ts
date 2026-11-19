@@ -196,6 +196,19 @@ describe('contextual guidance seed', () => {
       ).toBeLessThanOrEqual(120)
     }
   })
+  it('marks projects/planning-folder and projects/progressive-docs as mandatory for organization scope', () => {
+    for (const slug of [
+      'projects/planning-folder',
+      'projects/progressive-docs',
+    ]) {
+      const entry = systemGuidanceSeed.find((e) => e.artifact.slug === slug)
+      expect(entry).toBeDefined()
+      expect(entry?.artifact.scopeType).toBe('organization')
+      expect(entry?.artifact.scopeId).toBeNull()
+      expect(entry?.revision.enforcement).toBe('mandatory')
+    }
+  })
+
   it('no seeded text contains a trigger word', () => {
     const trigger = new RegExp(
       ['ultra' + 'code', 'ultra' + 'think'].join('|'),

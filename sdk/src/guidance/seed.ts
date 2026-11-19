@@ -835,25 +835,34 @@ translate meaning, not word order.`,
   },
 ]
 
+export const ORGANIZATION_REQUIRED_GUIDES: ReadonlySet<string> = new Set([
+  'projects/planning-folder',
+  'projects/progressive-docs',
+])
+
 export const systemGuidanceSeed = [
-  ...guides.map((guide) => ({
-    artifact: guidanceArtifactInputSchema.parse({
-      slug: guide.slug,
-      name: guide.name,
-      description: guide.summary,
-      kind: 'guide',
-      protected: guide.slug === 'projects-core',
-    }),
-    revision: guidanceRevisionInputSchema.parse({
-      bodyMarkdown: guide.body,
-      card: { summary: guide.summary, rules: [] },
-      enforcement: 'optional',
-      applicability: guidanceApplicabilitySchema.parse({}),
-      changeSummary:
-        guide.changeSummary ??
-        'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
-    }),
-  })),
+  ...guides.map((guide) => {
+    const orgRequired = ORGANIZATION_REQUIRED_GUIDES.has(guide.slug)
+    return {
+      artifact: guidanceArtifactInputSchema.parse({
+        slug: guide.slug,
+        name: guide.name,
+        description: guide.summary,
+        kind: 'guide',
+        ...(orgRequired ? { scopeType: 'organization' as const } : {}),
+        protected: guide.slug === 'projects-core',
+      }),
+      revision: guidanceRevisionInputSchema.parse({
+        bodyMarkdown: guide.body,
+        card: { summary: guide.summary, rules: [] },
+        enforcement: orgRequired ? 'mandatory' : 'optional',
+        applicability: guidanceApplicabilitySchema.parse({}),
+        changeSummary:
+          guide.changeSummary ??
+          'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
+      }),
+    }
+  }),
   ...defaults.map((entry) => ({
     artifact: guidanceArtifactInputSchema.parse({
       slug: entry.slug,

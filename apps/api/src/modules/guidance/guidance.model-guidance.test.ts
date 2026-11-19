@@ -12,6 +12,7 @@ const repository = vi.hoisted(() => ({
   create: vi.fn(),
   draft: vi.fn(),
   projectBelongsToTenant: vi.fn(),
+  resolveProjectId: vi.fn(),
   leadTeamId: vi.fn(),
   issueTeamId: vi.fn(),
   recordExposure: vi.fn(),
@@ -129,6 +130,9 @@ beforeEach(() => {
   repository.published.mockResolvedValue(entries)
   repository.publishedVersion.mockResolvedValue(0)
   repository.projectBelongsToTenant.mockResolvedValue(true)
+  repository.resolveProjectId.mockImplementation(
+    async (_tenantId: string, ref: string) => ref
+  )
   repository.leadTeamId.mockResolvedValue(null)
   repository.issueTeamId.mockResolvedValue(null)
   repository.create.mockImplementation(async (v) => v)

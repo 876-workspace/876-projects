@@ -50,9 +50,15 @@ describe('published guidance resolution', () => {
     )
     expect(body).toContain('## Interfaces by kind of software')
   })
-  it('offers current session and unit guidance without presence requirements', () => {
+  it('offers current session and unit guidance with required planning-folder and progressive-docs guides', () => {
     const result = resolve({ harnessKey: 'codex', repoContract: 'current' })
-    expect(result.required).toEqual([])
+    expect(result.required.map((g) => g.slug).sort()).toEqual([
+      'projects/planning-folder',
+      'projects/progressive-docs',
+    ])
+    expect(result.required.every((g) => g.scopeType === 'organization')).toBe(
+      true
+    )
     expect(result.optional.map((g) => g.slug).sort()).toEqual([
       'projects-core',
       'projects/agent-defaults',
@@ -64,9 +70,7 @@ describe('published guidance resolution', () => {
       'projects/delegation',
       'projects/orchestrator-defaults',
       'projects/planning-exhibits',
-      'projects/planning-folder',
       'projects/process',
-      'projects/progressive-docs',
       'projects/worker-defaults',
       'projects/workflows',
     ])
@@ -1069,6 +1073,41 @@ describe('Phase 14a project/repository applicability, source metadata, and D19 s
       lines: 8,
       bytes: 29,
       tokensEstimate: 8,
+    })
+  })
+
+  it('ensures an organization-locked guide wins over a project-scope guide and clears REPO_CONTRACT_STALE when repoContract is current', () => {
+    const lockedOrg = {
+      id: 'g_org_locked',
+      slug: 'projects/planning-folder',
+      scopeType: 'organization' as const,
+      scopeId: 'org_1',
+      organizationId: 'org_1',
+      locked: true,
+    }
+    const projectGuide = {
+      id: 'g_proj_override',
+      slug: 'projects/planning-folder',
+      scopeType: 'project' as const,
+      scopeId: 'prj_1',
+      organizationId: 'org_1',
+      locked: false,
+    }
+    const winner = selectGuidanceWinner([projectGuide, lockedOrg], {
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+    })
+    expect(winner?.id).toBe('g_org_locked')
+
+    const validContract = resolve({ repoContract: 'current' })
+    expect(validContract.warnings.map((w) => w.code)).not.toContain(
+      'REPO_CONTRACT_STALE'
+    )
+
+    const staleContract = resolve({ repoContract: 'stale' })
+    expect(staleContract.warnings).toContainEqual({
+      code: 'REPO_CONTRACT_STALE',
+      message: 'Repository contract is stale; run eight76 doctor.',
     })
   })
 })

@@ -172,6 +172,22 @@ export async function projectBelongsToTenant(
     })) !== null
   )
 }
+/** Resolve a project ID or case-insensitive project key within the tenant. */
+export async function resolveProjectId(
+  tenantId: string,
+  projectRef: string
+): Promise<string | null> {
+  const normalized = projectRef.trim()
+  if (!normalized) return null
+  const row = await prisma.project.findFirst({
+    where: {
+      tenantId,
+      OR: [{ id: normalized }, { key: normalized.toUpperCase() }],
+    },
+    select: { id: true },
+  })
+  return row?.id ?? null
+}
 export async function teamBelongsToTenant(tenantId: string, teamId: string) {
   return (
     (await prisma.team.findFirst({
