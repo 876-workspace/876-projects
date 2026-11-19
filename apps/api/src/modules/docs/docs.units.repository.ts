@@ -22,6 +22,7 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import { getError } from '../../http/errors.js'
 import { publishBatch } from './docs.unit-publication.repository.js'
+import { advanceUnitEntityDocDepth } from './docs.unit-doc-depth.js'
 import { resolveUnitEntity, unitContainerPath } from './docs.unit-entity.js'
 import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { resolveForProject } from '../preferences/index.js'
@@ -512,6 +513,17 @@ export async function writeBatch(
               unitKey: unit.unitKey,
               unitStatus: 'draft',
               sourceAnchors: unit.sources,
+            },
+          })
+          await advanceUnitEntityDocDepth(tx, {
+            tenantId,
+            projectId,
+            page: {
+              id: page.id,
+              entityId: page.entityId ?? target.entityId ?? null,
+              publishedRevisionId:
+                page.publishedRevisionId ?? target.publishedRevisionId ?? null,
+              unitStatus: page.unitStatus ?? target.unitStatus ?? null,
             },
           })
           published.push({

@@ -60,7 +60,9 @@ vi.mock('../../docs/index.js', () => ({
 import {
   SYSTEM_MAP_ENTITY_LIMIT,
   listSystemMapUnitPages,
+  setDocDepth,
 } from '../software.repository.js'
+import type { Prisma } from '../../../db/generated/prisma/client.js'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -161,5 +163,209 @@ describe('software repository system map unit pages', () => {
         }),
       })
     )
+  })
+})
+
+describe('software repository setDocDepth', () => {
+  type EntityRecord = {
+    id: string
+    tenantId: string
+    projectId: string
+    docDepth: 'stub' | 'outline' | 'documented'
+    docPageId: string | null
+    reviewState: 'proposed' | 'accepted'
+    revision: number
+    archivedAt: bigint | null
+    updatedAt: bigint
+  }
+
+  function makeTx(initial: EntityRecord | null) {
+    let stored = initial ? { ...initial } : null
+    const findFirst = vi.fn(
+      async ({
+        where,
+      }: {
+        where: {
+          id: string
+          tenantId: string
+          projectId: string
+          archivedAt: null
+        }
+      }) => {
+        if (
+          !stored ||
+          stored.id !== where.id ||
+          stored.tenantId !== where.tenantId ||
+          stored.projectId !== where.projectId ||
+          stored.archivedAt !== null
+        ) {
+          return null
+        }
+        return { ...stored }
+      }
+    )
+    const update = vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { id: string }
+        data: {
+          docDepth?: 'stub' | 'outline' | 'documented'
+          docPageId?: string | null
+          revision?: { increment: number }
+          updatedAt?: bigint
+        }
+      }) => {
+        if (!stored || stored.id !== where.id)
+          throw new Error(`Unexpected update for ${where.id}`)
+        stored = {
+          ...stored,
+          ...(data.docDepth !== undefined ? { docDepth: data.docDepth } : {}),
+          ...(data.docPageId !== undefined ? { docPageId: data.docPageId } : {}),
+          revision: stored.revision + (data.revision?.increment ?? 0),
+          ...(data.updatedAt !== undefined ? { updatedAt: data.updatedAt } : {}),
+        }
+        return { ...stored }
+      }
+    )
+    return {
+      tx: { softwareEntity: { findFirst, update } } as unknown as Prisma.TransactionClient,
+      findFirst,
+      update,
+      current: () => stored,
+    }
+  }
+
+  it('raises stub to documented and binds docPageId when none is set without changing reviewState', async () => {
+    const { tx, update, current } = makeTx({
+      id: 'ent_1',
+      tenantId: 'ten_1',
+      projectId: 'prj_a',
+      docDepth: 'stub',
+      docPageId: null,
+      reviewState: 'proposed',
+      revision: 1,
+      archivedAt: null,
+      updatedAt: 100n,
+    })
+
+    const result = await setDocDepth(
+      'ten_1',
+      'prj_a',
+      'ent_1',
+      'documented',
+      'dpg_1',
+      tx
+    )
+
+    expect(result).toMatchObject({
+      id: 'ent_1',
+      docDepth: 'documented',
+      docPageId: 'dpg_1',
+      reviewState: 'proposed',
+      revision: 2,
+    })
+    expect(current()?.docDepth).toBe('documented')
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls[0]?.[0].data).not.toHaveProperty('reviewState')
+  })
+
+  it('does not overwrite an existing docPageId when raising depth', async () => {
+    const { tx, update } = makeTx({
+      id: 'ent_1',
+      tenantId: 'ten_1',
+      projectId: 'prj_a',
+      docDepth: 'stub',
+      docPageId: 'dpg_existing',
+      reviewState: 'accepted',
+      revision: 2,
+      archivedAt: null,
+      updatedAt: 100n,
+    })
+
+    const result = await setDocDepth(
+      'ten_1',
+      'prj_a',
+      'ent_1',
+      'documented',
+      'dpg_other',
+      tx
+    )
+
+    expect(result).toMatchObject({
+      docDepth: 'documented',
+      docPageId: 'dpg_existing',
+      revision: 3,
+    })
+    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls[0]?.[0].data).not.toHaveProperty('docPageId')
+  })
+
+  it('leaves an already documented entity with a docPageId untouched and never downgrades', async () => {
+    const { tx, update } = makeTx({
+      id: 'ent_1',
+      tenantId: 'ten_1',
+      projectId: 'prj_a',
+      docDepth: 'documented',
+      docPageId: 'dpg_existing',
+      reviewState: 'accepted',
+      revision: 5,
+      archivedAt: null,
+      updatedAt: 100n,
+    })
+
+    const same = await setDocDepth(
+      'ten_1',
+      'prj_a',
+      'ent_1',
+      'documented',
+      'dpg_other',
+      tx
+    )
+    expect(same).toMatchObject({
+      docDepth: 'documented',
+      docPageId: 'dpg_existing',
+      revision: 5,
+    })
+
+    const downgrade = await setDocDepth(
+      'ten_1',
+      'prj_a',
+      'ent_1',
+      'outline',
+      'dpg_other',
+      tx
+    )
+    expect(downgrade).toMatchObject({
+      docDepth: 'documented',
+      docPageId: 'dpg_existing',
+      revision: 5,
+    })
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('returns null without updating when the entity is missing or archived', async () => {
+    const missing = makeTx(null)
+    expect(
+      await setDocDepth('ten_1', 'prj_a', 'ent_missing', 'documented', 'dpg_1', missing.tx)
+    ).toBeNull()
+    expect(missing.update).not.toHaveBeenCalled()
+
+    const archived = makeTx({
+      id: 'ent_archived',
+      tenantId: 'ten_1',
+      projectId: 'prj_a',
+      docDepth: 'stub',
+      docPageId: null,
+      reviewState: 'accepted',
+      revision: 1,
+      archivedAt: 1700000000n,
+      updatedAt: 100n,
+    })
+    expect(
+      await setDocDepth('ten_1', 'prj_a', 'ent_archived', 'documented', 'dpg_1', archived.tx)
+    ).toBeNull()
+    expect(archived.update).not.toHaveBeenCalled()
   })
 })
