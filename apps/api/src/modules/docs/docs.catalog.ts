@@ -58,6 +58,8 @@ export type CatalogPage = {
   unitKey?: string | null
   /** Who can call an endpoint page (D07); null or absent for other pages. */
   endpoint?: EndpointPlacement | null
+  /** Non-null when archived; excluded unless includeArchived is explicitly true. */
+  archivedAt?: Date | null
 }
 
 /** What a set menu needs from one page beyond its listing row. */
@@ -302,11 +304,15 @@ export function buildCatalog(input: {
   project: DocsCatalog['project']
   entities: readonly CatalogEntity[]
   pages: readonly CatalogPage[]
+  includeArchived?: boolean
 }): DocsCatalog {
+  const pages = input.includeArchived
+    ? input.pages
+    : input.pages.filter((page) => page.archivedAt == null)
   const placer = createPlacer(input.entities)
   const counts = new Map<string | null, Map<DocsSetKey, number>>()
   const placed = new Map<string, Placement>()
-  for (const page of input.pages) {
+  for (const page of pages) {
     const placement = placer.place(page)
     placed.set(page.id, placement)
     const owner = placement.product?.id ?? null
@@ -315,7 +321,7 @@ export function buildCatalog(input: {
     counts.set(owner, perSet)
   }
   const overviews = sortedByNavigation(
-    input.pages.filter((page) => page.unitKind === 'overview')
+    pages.filter((page) => page.unitKind === 'overview')
   )
   const rootIds = new Set(
     input.entities
@@ -325,7 +331,7 @@ export function buildCatalog(input: {
       )
       .map((entity) => entity.id)
   )
-  const docsHome = input.pages.find((page) => page.key === 'docs-home')
+  const docsHome = pages.find((page) => page.key === 'docs-home')
   return {
     object: 'projects.docs-catalog',
     project: input.project,
@@ -362,9 +368,11 @@ export function selectPlacedPages<T extends CatalogPage>(
   placer: Placer,
   pages: readonly T[],
   productId: string | null,
-  setKey: DocsSetKey
+  setKey: DocsSetKey,
+  options: { includeArchived?: boolean } = {}
 ): T[] {
   return pages.filter((page) => {
+    if (!options.includeArchived && page.archivedAt != null) return false
     const placement = placer.place(page)
     return (
       (placement.product?.id ?? null) === productId &&
@@ -520,7 +528,11 @@ function isHandWritten(page: CatalogPage): boolean {
   return page.unitKind === null && page.generator === null
 }
 
-function item(page: CatalogPage, extra: Partial<MenuItem> = {}): MenuItem {
+function item(
+  page: CatalogPage,
+  extra: Partial<MenuItem> = {},
+  includeArchived = false
+): MenuItem {
   const sidebarLabel =
     'fields' in page
       ? text((page as CatalogMenuPage).fields, 'sidebarLabel')
@@ -535,6 +547,9 @@ function item(page: CatalogPage, extra: Partial<MenuItem> = {}): MenuItem {
     operation: null,
     method: null,
     depth: 0,
+    ...(includeArchived
+      ? { archivedAt: page.archivedAt ? page.archivedAt.toISOString() : null }
+      : {}),
     ...extra,
   }
 }
@@ -549,7 +564,14 @@ export function buildSetMenu(input: {
   pages: readonly CatalogMenuPage[]
   /** The Project's config, for the order of top-level Guides. */
   categoryGroups: readonly string[]
+  includeArchived?: boolean
 }): DocsSetMenu {
+  const includeArchived = Boolean(input.includeArchived)
+  const menuItem = (page: CatalogPage, extra: Partial<MenuItem> = {}) =>
+    item(page, extra, includeArchived)
+  const pages = includeArchived
+    ? input.pages
+    : input.pages.filter((page) => page.archivedAt == null)
   const set = docsSetByKey(input.setKey)
   const placer = createPlacer(input.entities)
   const productId = input.product?.id ?? null
@@ -609,7 +631,7 @@ export function buildSetMenu(input: {
       const needsAudience = page.endpoint?.review ?? false
       return [
         review && set.reference ? OTHER_OPERATIONS : groupFor(path || null),
-        item(page, {
+        menuItem(page, {
           label,
           method: method || null,
           operation,
@@ -620,29 +642,27 @@ export function buildSetMenu(input: {
       ]
     })
   }
-  const pagesById = new Map(input.pages.map((page) => [page.id, page]))
-  const resourcePages = input.pages.filter(
-    (page) => page.unitKind === 'sdk-resource'
-  )
+  const pagesById = new Map(pages.map((page) => [page.id, page]))
+  const resourcePages = pages.filter((page) => page.unitKind === 'sdk-resource')
   const sdkGroupOfResource = (page: CatalogMenuPage) =>
     groupRef(text(page.fields, 'name') ?? page.title)
 
   function menuEntry(page: CatalogMenuPage): [GroupRef, MenuItem] {
     switch (set.grouping) {
       case 'none':
-        return [{ key: set.key, title: set.label }, item(page)]
+        return [{ key: set.key, title: set.label }, menuItem(page)]
       case 'area':
-        return [entityGroup(page, 'area', true) ?? GENERAL, item(page)]
+        return [entityGroup(page, 'area', true) ?? GENERAL, menuItem(page)]
       case 'subsystem':
-        return [entityGroup(page, 'subsystem', true) ?? GENERAL, item(page)]
+        return [entityGroup(page, 'subsystem', true) ?? GENERAL, menuItem(page)]
       case 'owner': {
         const owner = text(page.fields, 'owner')
-        return [owner ? groupRef(owner) : GENERAL, item(page)]
+        return [owner ? groupRef(owner) : GENERAL, menuItem(page)]
       }
       case 'command': {
         const usage = text(page.fields, 'usage')
         const word = usage?.split(/\s+/)[1]
-        return [word ? groupRef(word) : GENERAL, item(page)]
+        return [word ? groupRef(word) : GENERAL, menuItem(page)]
       }
       case 'api-resource': {
         const method = text(page.fields, 'method')?.toUpperCase() ?? null
@@ -654,7 +674,7 @@ export function buildSetMenu(input: {
         const object = page.unitKind === 'data-model'
         return [
           group,
-          item(page, {
+          menuItem(page, {
             method,
             operation: object ? 'object' : apiOperation(method, path),
           }),
@@ -662,7 +682,10 @@ export function buildSetMenu(input: {
       }
       case 'sdk-resource': {
         if (page.unitKind === 'sdk-resource')
-          return [sdkGroupOfResource(page), item(page, { operation: 'object' })]
+          return [
+            sdkGroupOfResource(page),
+            menuItem(page, { operation: 'object' }),
+          ]
         const sibling = resourcePages.find(
           (candidate) => page.entityId && candidate.entityId === page.entityId
         )
@@ -672,12 +695,12 @@ export function buildSetMenu(input: {
           : named
             ? groupRef(named)
             : GENERAL
-        return [group, item(page, { operation: sdkOperation(page) })]
+        return [group, menuItem(page, { operation: sdkOperation(page) })]
       }
       case 'tool-group':
         return [
           page.title.includes('_') ? mcpToolGroupFromName(page.title) : GENERAL,
-          item(page),
+          menuItem(page),
         ]
     }
   }
@@ -686,7 +709,7 @@ export function buildSetMenu(input: {
   const push = (group: GroupRef, entry: MenuItem, page: CatalogMenuPage) =>
     drafts.push({ group, item: entry, page })
 
-  for (const page of input.pages) {
+  for (const page of pages) {
     if (page.generator === 'openapi' && page.snapshot?.openapi) {
       for (const operation of page.snapshot.openapi) {
         const kind = apiOperation(operation.method, operation.path)
@@ -706,7 +729,7 @@ export function buildSetMenu(input: {
           review
             ? OTHER_OPERATIONS
             : (apiResourceFromPath(operation.path) ?? GENERAL),
-          item(page, {
+          menuItem(page, {
             title,
             label,
             summary: null,
@@ -725,7 +748,7 @@ export function buildSetMenu(input: {
       for (const error of page.snapshot.errors)
         push(
           { key: 'errors', title: 'Errors' },
-          item(page, {
+          menuItem(page, {
             title: error.code,
             label: errorLabel(error.code),
             summary: error.message,
@@ -739,7 +762,7 @@ export function buildSetMenu(input: {
       for (const tool of page.snapshot.mcpTools)
         push(
           mcpToolGroupFromName(tool.name),
-          item(page, {
+          menuItem(page, {
             title: tool.name,
             label: mcpToolLabel(tool.name, tool.description),
             summary: tool.description,
@@ -750,7 +773,7 @@ export function buildSetMenu(input: {
       for (const operation of page.snapshot.mcpOperations ?? [])
         push(
           groupRef(`Operations: ${titleCase(operation.resource)}`),
-          item(page, {
+          menuItem(page, {
             title: operation.id,
             label: operation.id,
             summary: operation.summary,
@@ -791,7 +814,7 @@ export function buildSetMenu(input: {
   const onCycle = (page: CatalogPage): boolean => {
     const seen = new Set<string>([page.id])
     let current = eligibleParent(page)
-    for (let step = 0; current && step <= input.pages.length; step += 1) {
+    for (let step = 0; current && step <= pages.length; step += 1) {
       if (current.id === page.id) return true
       if (seen.has(current.id)) return false
       seen.add(current.id)
@@ -859,7 +882,7 @@ export function buildSetMenu(input: {
           )
       )
       .flatMap((child) => [
-        { ...(draftOf.get(child.id)?.item ?? item(child)), depth },
+        { ...(draftOf.get(child.id)?.item ?? menuItem(child)), depth },
         ...subtree(child, depth + 1),
       ])
 
@@ -896,7 +919,7 @@ export function buildSetMenu(input: {
     })
 
   if (set.key === 'api-reference') {
-    const basics = basicsGroup(input.pages)
+    const basics = basicsGroup(pages, includeArchived)
     if (basics) groups.unshift(basics)
   }
   return {
@@ -915,7 +938,8 @@ export function buildSetMenu(input: {
 
 /** `Basics` (D28): generated Introduction and Authentication, and Errors when catalogued. */
 function basicsGroup(
-  pages: readonly CatalogMenuPage[]
+  pages: readonly CatalogMenuPage[],
+  includeArchived = false
 ): DocsSetMenu['groups'][number] | null {
   const openapi = sortedByNavigation(
     pages.filter((page) => page.generator === 'openapi')
@@ -928,26 +952,38 @@ function basicsGroup(
     key: 'basics',
     title: 'Basics',
     items: [
-      item(openapi, {
-        title: 'Introduction',
-        label: 'Introduction',
-        summary: null,
-        anchor: 'introduction',
-      }),
-      item(openapi, {
-        title: 'Authentication',
-        label: 'Authentication',
-        summary: null,
-        anchor: 'authentication',
-      }),
+      item(
+        openapi,
+        {
+          title: 'Introduction',
+          label: 'Introduction',
+          summary: null,
+          anchor: 'introduction',
+        },
+        includeArchived
+      ),
+      item(
+        openapi,
+        {
+          title: 'Authentication',
+          label: 'Authentication',
+          summary: null,
+          anchor: 'authentication',
+        },
+        includeArchived
+      ),
       ...(errors
         ? [
-            item(errors, {
-              title: 'Errors',
-              label: 'Errors',
-              summary: null,
-              anchor: 'errors',
-            }),
+            item(
+              errors,
+              {
+                title: 'Errors',
+                label: 'Errors',
+                summary: null,
+                anchor: 'errors',
+              },
+              includeArchived
+            ),
           ]
         : []),
     ],

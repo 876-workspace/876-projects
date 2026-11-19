@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   repositoryFindFirst: vi.fn(),
   repositoryFindMany: vi.fn(),
   executionFindFirst: vi.fn(),
+  projectFindFirst: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -39,6 +40,9 @@ vi.mock('../../db/index.js', () => ({
     },
     execution: {
       findFirst: mocks.executionFindFirst,
+    },
+    project: {
+      findFirst: mocks.projectFindFirst,
     },
     $transaction: async <T>(
       fn: (tx: {
@@ -302,5 +306,20 @@ describe('guidance repository 14a helpers', () => {
       bytes: Buffer.byteLength(body, 'utf8'),
       tokensEstimate: Math.ceil(Buffer.byteLength(body, 'utf8') / 4),
     })
+  })
+
+  it('resolveProjectId resolves by project id or case-insensitive project key', async () => {
+    mocks.projectFindFirst.mockResolvedValueOnce({ id: 'prj_proj' })
+    expect(await repository.resolveProjectId('ten_a', 'proj')).toBe('prj_proj')
+    expect(mocks.projectFindFirst).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'ten_a',
+        OR: [{ id: 'proj' }, { key: 'PROJ' }],
+      },
+      select: { id: true },
+    })
+
+    mocks.projectFindFirst.mockResolvedValueOnce(null)
+    expect(await repository.resolveProjectId('ten_a', 'NOPE')).toBeNull()
   })
 })

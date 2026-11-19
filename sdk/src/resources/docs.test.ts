@@ -6,6 +6,7 @@ import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
 import {
+  docsBulkPagesResultSchema,
   docsCoverageSchema,
   docsMergeResultSchema,
   docsPageDetailSchema,
@@ -337,5 +338,81 @@ describe('docs catalog resource', () => {
       },
       docsSetMenuSchema
     )
+  })
+})
+
+describe('docs bulk archive, restore and delete resource', () => {
+  const resource = createDocsResource(
+    buildRuntime({
+      baseUrl: 'http://localhost:4030',
+      credential: testCredential().credential,
+    })
+  )
+  beforeEach(() => vi.mocked(request).mockReset())
+
+  it('posts archivePages and restorePages to the Phase 3a endpoints', async () => {
+    const signal = new AbortController().signal
+    await resource.archivePages(
+      'org/1',
+      'project/key',
+      { pageIds: ['dpg_1', 'dpg_2'] },
+      { signal }
+    )
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org%2F1/projects/project%2Fkey/docs/pages/archive',
+        body: { pageIds: ['dpg_1', 'dpg_2'] },
+        signal,
+      },
+      docsBulkPagesResultSchema
+    )
+
+    await resource.restorePages('org_1', 'PROJ', { pageIds: ['dpg_1'] })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/PROJ/docs/pages/restore',
+        body: { pageIds: ['dpg_1'] },
+        signal: undefined,
+      },
+      docsBulkPagesResultSchema
+    )
+  })
+
+  it('posts deletePages with confirm: true and rejects missing or false confirm', async () => {
+    await resource.deletePages('org_1', 'PROJ', {
+      pageIds: ['dpg_1'],
+      confirm: true,
+    })
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org_1/projects/PROJ/docs/pages/delete',
+        body: { pageIds: ['dpg_1'], confirm: true },
+        signal: undefined,
+      },
+      docsBulkPagesResultSchema
+    )
+
+    expect(() =>
+      resource.deletePages('org_1', 'PROJ', {
+        pageIds: ['dpg_1'],
+      } as never)
+    ).toThrow()
+    expect(() =>
+      resource.deletePages('org_1', 'PROJ', {
+        pageIds: ['dpg_1'],
+        confirm: false,
+      } as never)
+    ).toThrow()
+    expect(() =>
+      resource.archivePages('org_1', 'PROJ', {
+        pageIds: Array.from({ length: 101 }, (_, i) => `dpg_${i}`),
+      })
+    ).toThrow()
   })
 })

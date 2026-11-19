@@ -64,6 +64,7 @@ function pageDetail(
       projectId: 'prj',
       mode: 'reference',
       audience: 'developer',
+      visibility: 'internal',
       lifecycle: 'active',
       publishedRevisionId: 'rev_1',
       updatedAt: 1_700_000_000,

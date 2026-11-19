@@ -434,7 +434,7 @@ Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, d
     changeSummary: 'Add the planning folder standard',
     body: `# Planning folder
 
-Follow the user's instructions and the repository's own layout for plans when there is one. When there is none and the setting "plans in repo" allows it, use this layout: write planning records into the repository first and upload them to 876 as you go. The folder is where you work; 876 is where the records live afterwards.
+This layout is the plan convention in every repository, unless the user says otherwise. Each run writes a new folder on its feature branch and uploads it to 876 as it goes. The folder is where you work; 876 is where the records live afterwards. Never extend an earlier run's plan: write a new one and link the earlier Plan. Repository docs/ folders and old plan folders are not a convention to copy.
 
     plans/<slug>/                 slug: the outcome in kebab-case, for example sign-in-sessions-and-location
     ├── plan.md                   the design: summary, evidence, decisions index, phases, contracts, risks, resume guide
@@ -455,7 +455,7 @@ Follow the user's instructions and the repository's own layout for plans when th
 
 Always, for work that has a Plan: plan.md, decisions/ and reports/. A solo agent writes one report, named after the plan.
 
-When you delegate: add briefs/ and runbook.md. A phase that is split has an index file and child briefs; write the implementation detail once, in the child briefs.
+When you delegate: add briefs/ and runbook.md; the runbook's status table is the checklist. Size Briefs to the model: Claude and Codex get one full Brief per phase; Gemini gets a phase index with small child briefs, each step naming its file and function and ending with a proving command. Write the implementation detail once, in the child briefs.
 
 Add another folder only when its condition is true:
 
@@ -477,9 +477,11 @@ A worker reads the shared rules and its own Brief. A Brief quotes the Decision s
 
 Upload with the plan.import workflow (or eight76 plans import) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
 
-Remove the folder from the repository only after the final import reports no problems, in a separate pull request, when the user agrees.
+When the delivery is merged, run eight76 run finalize: it imports the folder a final time and cleans up. Delete the folder in the same pull request once the final import reports no problems.
 
 ## After the delivery
+
+The last phase of every plan is documentation. A Gemini writer reads the merged code first and the plan only for names and decisions, writes the pages in the Stripe formula, and publishes them to the owning project with the docs.write workflow. Docs never go into the repository.
 
 Decisions stay linked to the software they govern. Research a Decision cites is shown as its background. Publish a concept page for each term defined in guidance/, and a how-to page for each manual check in verification/ that will be repeated.`,
   },
@@ -833,25 +835,34 @@ translate meaning, not word order.`,
   },
 ]
 
+export const ORGANIZATION_REQUIRED_GUIDES: ReadonlySet<string> = new Set([
+  'projects/planning-folder',
+  'projects/progressive-docs',
+])
+
 export const systemGuidanceSeed = [
-  ...guides.map((guide) => ({
-    artifact: guidanceArtifactInputSchema.parse({
-      slug: guide.slug,
-      name: guide.name,
-      description: guide.summary,
-      kind: 'guide',
-      protected: guide.slug === 'projects-core',
-    }),
-    revision: guidanceRevisionInputSchema.parse({
-      bodyMarkdown: guide.body,
-      card: { summary: guide.summary, rules: [] },
-      enforcement: 'optional',
-      applicability: guidanceApplicabilitySchema.parse({}),
-      changeSummary:
-        guide.changeSummary ??
-        'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
-    }),
-  })),
+  ...guides.map((guide) => {
+    const orgRequired = ORGANIZATION_REQUIRED_GUIDES.has(guide.slug)
+    return {
+      artifact: guidanceArtifactInputSchema.parse({
+        slug: guide.slug,
+        name: guide.name,
+        description: guide.summary,
+        kind: 'guide',
+        ...(orgRequired ? { scopeType: 'organization' as const } : {}),
+        protected: guide.slug === 'projects-core',
+      }),
+      revision: guidanceRevisionInputSchema.parse({
+        bodyMarkdown: guide.body,
+        card: { summary: guide.summary, rules: [] },
+        enforcement: orgRequired ? 'mandatory' : 'optional',
+        applicability: guidanceApplicabilitySchema.parse({}),
+        changeSummary:
+          guide.changeSummary ??
+          'Explain solo and delegated delivery across harnesses with Execution Reports attached to sessions and Runs',
+      }),
+    }
+  }),
   ...defaults.map((entry) => ({
     artifact: guidanceArtifactInputSchema.parse({
       slug: entry.slug,

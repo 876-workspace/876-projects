@@ -236,6 +236,7 @@ export async function computeDocsGaps(input: {
         tenantId: input.tenantId,
         projectId: input.projectId,
         lifecycle: { not: 'archived' },
+        archivedAt: null,
       },
       select: {
         id: true,

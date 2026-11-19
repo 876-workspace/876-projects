@@ -8,6 +8,8 @@ import {
   decisionAlternativesSchema,
   dataLevelSchema,
   executionRulesSchema,
+  upsertCleanupReceiptInputSchema,
+  runFinalizeInputSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -1203,6 +1205,18 @@ export const markNoticesSeenBodySchema = z.strictObject({
 export const upsertRouteHealthBodySchema = upsertRouteHealthInputSchema
 export const listRouteHealthQueryParamsSchema = listRouteHealthQuerySchema
 
+export const cleanupReceiptParamsSchema = z.strictObject({
+  organizationId: z.string().trim().min(1),
+  receiptId: z.string().trim().min(1),
+})
+
+export const upsertCleanupReceiptBodySchema = upsertCleanupReceiptInputSchema
+export const runFinalizeBodySchema = runFinalizeInputSchema
+
+export type UpsertCleanupReceiptBody = z.infer<
+  typeof upsertCleanupReceiptBodySchema
+>
+export type RunFinalizeBody = z.infer<typeof runFinalizeBodySchema>
 export type CreateDelegationBody = z.infer<typeof createDelegationBodySchema>
 export type ListDelegationsQuery = z.infer<typeof listDelegationsQuerySchema>
 export type ListNoticesQuery = z.infer<typeof listNoticesQuerySchema>

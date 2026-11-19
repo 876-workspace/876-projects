@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
+import { runScopedTempPrefix } from './run-temp.js'
+
 export type ChangesetBump = 'patch' | 'minor'
 
 export type ChangesetFileEntry = {
@@ -169,11 +171,14 @@ export type ChangesetIsolation = {
  */
 export function isolateChangesetsForPackages(
   repoRoot: string,
-  chosenPackages: ReadonlySet<string>
+  chosenPackages: ReadonlySet<string>,
+  env: Record<string, string | undefined> = process.env
 ): ChangesetIsolation {
   const changesetDir = path.join(repoRoot, '.changeset')
   const entries = readChangesets(repoRoot)
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'eight76-changesets-'))
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), runScopedTempPrefix('changesets', env))
+  )
 
   const moved: Array<{ file: string; originalPath: string; tempPath: string; originalRaw: string }> = []
   const split: Array<{

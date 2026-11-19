@@ -8,6 +8,8 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   classifyDocsProject,
   isDocsManifest,
+  docsBulkPageIdsSchema,
+  docsBulkPagesResultSchema,
   docsUnitInputSchema,
   docsCheckUnitsResultSchema,
   docsWriteUnitsResultSchema,
@@ -534,6 +536,144 @@ export function registerDocsUnitTools(
       const runId = await resolveRunId(client, config, undefined)
       return toolSuccess(
         `${formatDocsWrite(result.data)}${await docsRequirementLine(client, config, runId)}`,
+        result.data
+      )
+    })
+  )
+
+  server.registerTool(
+    'docs.archive',
+    {
+      outputSchema: docsBulkPagesResultSchema,
+      description: DOCS_TOOL_TEXT.docsArchive.description,
+      inputSchema: lenientSchema(
+        z.strictObject({
+          pageIds: docsBulkPageIdsSchema.describe(
+            DOCS_TOOL_TEXT.docsArchive.pageIds
+          ),
+          project,
+        })
+      ),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      const ref =
+        args.project ?? (process.env.PROJECTS_PROJECT_ID?.trim() || undefined)
+      if (!ref)
+        return toolError(
+          'projects/invalid-request',
+          'Supply project or set PROJECTS_PROJECT_ID.'
+        )
+      const denial = requireWriteCapability(config, 'documentation.manage', {
+        projectId: ref,
+      })
+      if (denial) return denial
+      const result = await client.docs.archivePages(config.organizationId, ref, {
+        pageIds: args.pageIds,
+      })
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `Archived ${result.data.updated.length} page(s); ${result.data.missing.length} missing.`,
+        result.data
+      )
+    })
+  )
+
+  server.registerTool(
+    'docs.restore',
+    {
+      outputSchema: docsBulkPagesResultSchema,
+      description: DOCS_TOOL_TEXT.docsRestore.description,
+      inputSchema: lenientSchema(
+        z.strictObject({
+          pageIds: docsBulkPageIdsSchema.describe(
+            DOCS_TOOL_TEXT.docsRestore.pageIds
+          ),
+          project,
+        })
+      ),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      const ref =
+        args.project ?? (process.env.PROJECTS_PROJECT_ID?.trim() || undefined)
+      if (!ref)
+        return toolError(
+          'projects/invalid-request',
+          'Supply project or set PROJECTS_PROJECT_ID.'
+        )
+      const denial = requireWriteCapability(config, 'documentation.manage', {
+        projectId: ref,
+      })
+      if (denial) return denial
+      const result = await client.docs.restorePages(config.organizationId, ref, {
+        pageIds: args.pageIds,
+      })
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `Restored ${result.data.updated.length} page(s); ${result.data.missing.length} missing.`,
+        result.data
+      )
+    })
+  )
+
+  server.registerTool(
+    'docs.delete',
+    {
+      outputSchema: docsBulkPagesResultSchema,
+      description: DOCS_TOOL_TEXT.docsDelete.description,
+      inputSchema: lenientSchema(
+        z.strictObject({
+          pageIds: docsBulkPageIdsSchema.describe(
+            DOCS_TOOL_TEXT.docsDelete.pageIds
+          ),
+          confirm: z
+            .literal(true)
+            .describe(DOCS_TOOL_TEXT.docsDelete.confirm),
+          project,
+        })
+      ),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (args.confirm !== true)
+        return toolError(
+          'projects/invalid-request',
+          'Permanent page deletion requires confirm: true.'
+        )
+      const ref =
+        args.project ?? (process.env.PROJECTS_PROJECT_ID?.trim() || undefined)
+      if (!ref)
+        return toolError(
+          'projects/invalid-request',
+          'Supply project or set PROJECTS_PROJECT_ID.'
+        )
+      const denial = requireWriteCapability(config, 'documentation.manage', {
+        projectId: ref,
+      })
+      if (denial) return denial
+      const result = await client.docs.deletePages(config.organizationId, ref, {
+        pageIds: args.pageIds,
+        confirm: true,
+      })
+      if (result.error) return toolError(result.error)
+      return toolSuccess(
+        `Deleted ${result.data.updated.length} page(s); ${result.data.missing.length} missing.`,
         result.data
       )
     })

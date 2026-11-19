@@ -1,11 +1,13 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { StatusDot } from '@/design-system/data/status-dot'
 import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
@@ -18,6 +20,7 @@ import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
+import { DocsBulkData } from '@/features/docs/components/docs-bulk-data'
 import { DocsCategorySettings } from '@/features/docs/components/docs-category-settings'
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
@@ -38,6 +41,7 @@ type Props = {
     kind?: string
     review_state?: string
     starting_after?: string
+    includeArchived?: string
   }>
 }
 
@@ -48,14 +52,20 @@ export default async function DocsMaintainPage({
   params,
   searchParams,
 }: Props) {
-  await requireAppAccess({
+  const access = await requireAppAccess({
     module: 'projects',
-    permission: 'docs.maintain',
   })
-  const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
-  const query = await searchParams
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
+  if (!canAccess(access, 'docs.maintain')) {
+    redirect(base)
+  }
+  const { orgId, userId } = await requireProjectsContext()
+  const query = await searchParams
+  const canMaintain =
+    canAccess(access, 'docs.maintain') &&
+    canAccessModule(access, 'documentation')
+  const includeArchived = query.includeArchived === 'true'
   return (
     <div className="projects-page">
       <ProjectBreadcrumb
@@ -63,11 +73,26 @@ export default async function DocsMaintainPage({
         section={{ label: 'Docs', href: base }}
       />
       <ProjectTabs projectId={projectId} />
-      <DocsModeToggle base={base} userId={userId} canMaintain mode="maintain" />
+      <DocsModeToggle
+        base={base}
+        userId={userId}
+        canMaintain={canMaintain}
+        mode="maintain"
+      />
       <ProjectsPageHeader
         title="Maintain"
         description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
       />
+      <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
+        <DocsBulkData
+          orgId={orgId}
+          projectId={projectId}
+          userId={userId}
+          base={base}
+          canMaintain={canMaintain}
+          initialShowArchived={includeArchived}
+        />
+      </Suspense>
       <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
         <SoftwareOverview orgId={orgId} projectId={projectId} />
       </Suspense>

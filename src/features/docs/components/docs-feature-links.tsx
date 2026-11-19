@@ -1,11 +1,19 @@
 import Link from 'next/link'
 
-import type {
-  DocsFeatureLinkField,
-  DocsFeatureReferences,
-} from '../docs-feature-data.js'
+import type { DocsFeatureReferences } from '../docs-feature-data.js'
 import { docsPageHref } from '../docs-tree.js'
 import { docsKeyName } from '../docs-units.js'
+
+export type DocsFeatureLinkField = 'businessRules' | 'dependsOn'
+
+/** The unit keys a feature field lists. */
+export function docsFeatureKeys(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (key): key is string => typeof key === 'string' && key.trim() !== ''
+      )
+    : []
+}
 
 export function DocsFeatureLinks({
   name,

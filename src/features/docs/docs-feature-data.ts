@@ -8,6 +8,12 @@ import { projects } from '@/lib/clients/projects'
 import { docsStoredFields, isDocsPageHidden } from './docs-page-view.js'
 import { docsKeyByEntity } from './docs-tree.js'
 import { isDocsUnitKind, unitMetaFromPage } from './docs-units.js'
+import {
+  docsFeatureKeys,
+  type DocsFeatureLinkField,
+} from './components/docs-feature-links.js'
+
+export { docsFeatureKeys, type DocsFeatureLinkField }
 
 export type DocsFeatureReference = {
   title: string
@@ -19,15 +25,6 @@ export type DocsFeatureReference = {
 }
 
 export type DocsFeatureReferences = Map<string, DocsFeatureReference>
-export type DocsFeatureLinkField = 'businessRules' | 'dependsOn'
-
-export function docsFeatureKeys(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter(
-        (key): key is string => typeof key === 'string' && key.trim() !== ''
-      )
-    : []
-}
 
 /** Published reader references, shared by the two independently streamed blocks. */
 export const loadDocsFeatureReferences = cache(

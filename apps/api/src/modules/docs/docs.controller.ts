@@ -21,9 +21,11 @@ import { docsCollectInputSchema } from '@876/projects/contracts'
 import { collectReference, annotateError } from './docs.collectors.js'
 import { errorAnnotationInputSchema } from '@876/projects/contracts'
 
-import { sendProjectsResult } from '../../http/result.js'
+import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
+import { getError } from '../../http/errors.js'
 import { systemMap as readSystemMap } from '../software/software.system-map.js'
 import { READABLE_DOCS_PROJECT_IDS } from './docs-team-authorization.js'
+import * as archiveService from './docs.archive.js'
 import * as coverageService from './docs.coverage.js'
 import * as projectConfigService from './docs.project-config.js'
 import * as mergeService from './docs.merge.js'
@@ -36,6 +38,10 @@ import {
 } from '../../http/session-auth.js'
 import { approvePage } from './docs.approval.js'
 import {
+  bulkPagesBodySchema,
+  catalogQuerySchema,
+  deletePagesBodySchema,
+  listPagesQuerySchema,
   mergeBodySchema,
   gapsQuerySchema,
   pageKeyQuerySchema,
@@ -85,6 +91,66 @@ export async function approve(req: Request, res: Response) {
       params.projectId,
       params.pageRef,
       getSessionPrincipal(res)?.userId ?? null
+    )
+  )
+}
+
+async function ensureMaintainerReadScope(
+  req: Request,
+  res: Response,
+  organizationId: string
+): Promise<boolean> {
+  const scope = await resolveDocsReadScope(req, res, organizationId)
+  if (scope === 'maintainer') return true
+  sendProjectsResult(res, {
+    data: null,
+    error: getError('projects/docs-approval-forbidden'),
+  })
+  return false
+}
+
+export async function archivePages(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = parseRequestInput(bulkPagesBodySchema, req.body ?? {})
+  if (!body.data) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await archiveService.archivePages(
+      params.organizationId,
+      params.projectId,
+      body.data.pageIds,
+      getSessionPrincipal(res)?.userId ?? null
+    )
+  )
+}
+
+export async function restorePages(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = parseRequestInput(bulkPagesBodySchema, req.body ?? {})
+  if (!body.data) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await archiveService.restorePages(
+      params.organizationId,
+      params.projectId,
+      body.data.pageIds,
+      getSessionPrincipal(res)?.userId ?? null
+    )
+  )
+}
+
+export async function deletePages(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  const body = parseRequestInput(deletePagesBodySchema, req.body ?? {})
+  if (!body.data) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await archiveService.deletePages(
+      params.organizationId,
+      params.projectId,
+      body.data.pageIds,
+      getSessionPrincipal(res)?.userId ?? null,
+      { confirm: body.data.confirm }
     )
   )
 }
@@ -222,6 +288,17 @@ export async function updateProjectConfig(req: Request, res: Response) {
 
 export async function listNav(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
+  const query = listPagesQuerySchema.parse(req.query)
+  if (query.includeArchived) {
+    if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
+      return
+    return sendProjectsResult(
+      res,
+      await reads.listNav(params.organizationId, params.projectId, {
+        includeArchived: true,
+      })
+    )
+  }
   return sendProjectsResult(
     res,
     await reads.listNav(params.organizationId, params.projectId)
@@ -230,6 +307,17 @@ export async function listNav(req: Request, res: Response) {
 
 export async function catalog(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
+  const query = catalogQuerySchema.parse(req.query)
+  if (query.includeArchived) {
+    if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
+      return
+    return sendProjectsResult(
+      res,
+      await reads.readCatalog(params.organizationId, params.projectId, {
+        includeArchived: true,
+      })
+    )
+  }
   return sendProjectsResult(
     res,
     await reads.readCatalog(params.organizationId, params.projectId)
@@ -239,6 +327,20 @@ export async function catalog(req: Request, res: Response) {
 export async function catalogSet(req: Request, res: Response) {
   const params = setMenuParamsSchema.parse(req.params)
   const query = setMenuQuerySchema.parse(req.query)
+  if (query.includeArchived) {
+    if (!(await ensureMaintainerReadScope(req, res, params.organizationId)))
+      return
+    return sendProjectsResult(
+      res,
+      await reads.readSetMenu(
+        params.organizationId,
+        params.projectId,
+        params.setKey,
+        query.product ?? null,
+        { includeArchived: true }
+      )
+    )
+  }
   return sendProjectsResult(
     res,
     await reads.readSetMenu(

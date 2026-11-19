@@ -26,6 +26,7 @@ const repository = vi.hoisted(() => ({
   draft: vi.fn(),
   updateSource: vi.fn(),
   projectBelongsToTenant: vi.fn(),
+  resolveProjectId: vi.fn(),
   serviceActor: vi.fn().mockImplementation((actorId: string) => ({
     actorId,
     serviceAppId: actorId,
@@ -158,6 +159,9 @@ describe('guidance instruction archive API', () => {
       { repositoryId: 'repo_1' },
     ])
     repository.projectBelongsToTenant.mockResolvedValue(true)
+    repository.resolveProjectId.mockImplementation(
+      async (_tenantId: string, ref: string) => ref
+    )
   })
 
   it('creates three artifacts (core, rule, skill) as drafts on first run', async () => {

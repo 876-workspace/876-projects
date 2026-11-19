@@ -51,3 +51,26 @@ export type {
   NativeWorkerCommandInput,
   NativeWorkerTarget,
 } from './native-worker-command.js'
+export {
+  PROJECT_MANIFEST_DIR,
+  PROJECT_MANIFEST_FILENAME,
+  PROJECT_MANIFEST_RELATIVE_PATH,
+  findProjectManifestPath,
+  projectManifestSchema,
+  readProjectManifest,
+  repoContractFromManifest,
+} from './project-manifest.js'
+export type {
+  ProjectManifest,
+  ProjectManifestResult,
+} from './project-manifest.js'
+export {
+  CANONICAL_CHARTER_RELATIVE_PATH,
+  CHARTER_BLOCK_BEGIN_PREFIX,
+  CHARTER_BLOCK_END,
+  checkCharterBlock,
+  extractCharterBlock,
+  findRepoRootForCharter,
+  resolveCanonicalCharterPath,
+} from './charter-block.js'
+export type { CharterBlockCheckResult } from './charter-block.js'

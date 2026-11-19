@@ -11,7 +11,7 @@ export type ResolvedDocsPage = {
   page: DocsPage
 }
 
-const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
+const LIVE_PAGE = { lifecycle: { not: 'archived' }, archivedAt: null } as const
 
 export async function resolvePageRef(
   tenantId: string,
@@ -35,7 +35,8 @@ export async function resolvePageRef(
   if (
     !alias ||
     alias.page.projectId !== projectId ||
-    alias.page.lifecycle === 'archived'
+    alias.page.lifecycle === 'archived' ||
+    alias.page.archivedAt !== null
   ) {
     return null
   }

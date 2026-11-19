@@ -63,18 +63,22 @@ beforeEach(() => {
   vi.resetAllMocks()
   mocks.resolveTenant.mockResolvedValue({ id: 'ten_1' })
   mocks.resolveProject.mockResolvedValue({ id: 'prj_1' })
-  mocks.resolvePlanId.mockResolvedValue({ plan: { id: 'plan_1' } })
+  mocks.resolvePlanId.mockResolvedValue({
+    plan: { id: 'plan_1', status: 'active' },
+  })
   mocks.validateExecutionAuthor.mockResolvedValue(null)
   mocks.repo.countBriefsByPhase.mockResolvedValue(new Map())
   mocks.repo.issueIdsInProject.mockImplementation(
     async (_t: string, _p: string, ids: string[]) => new Set(ids)
   )
   mocks.repo.createPhase.mockImplementation(
-    async (params: { number: number; issueIds: string[] }) =>
-      phaseRow({
+    async (params: { number: number; issueIds: string[] }) => ({
+      status: 'ok' as const,
+      row: phaseRow({
         number: params.number,
         issues: params.issueIds.map((issueId) => ({ issueId })),
-      })
+      }),
+    })
   )
 })
 
@@ -142,9 +146,10 @@ describe('phase issue links', () => {
 
   it('replaces the link set with the de-duplicated Issues', async () => {
     mocks.repo.retrievePhase.mockResolvedValue(phaseRow())
-    mocks.repo.replacePhaseIssues.mockResolvedValue(
-      phaseRow({ issues: [{ issueId: 'iss_1' }, { issueId: 'iss_2' }] })
-    )
+    mocks.repo.replacePhaseIssues.mockResolvedValue({
+      status: 'ok',
+      row: phaseRow({ issues: [{ issueId: 'iss_1' }, { issueId: 'iss_2' }] }),
+    })
     const result = await service.setPhaseIssues(
       'org',
       'prj_1',
@@ -155,6 +160,7 @@ describe('phase issue links', () => {
     expect(result.error).toBeNull()
     expect(mocks.repo.replacePhaseIssues).toHaveBeenCalledWith(
       'ten_1',
+      'plan_1',
       'pphase_1',
       ['iss_1', 'iss_2'],
       expect.any(BigInt)
@@ -196,8 +202,11 @@ describe('phase notes', () => {
 
   it('appends a note and checks the Issue belongs to the project', async () => {
     mocks.repo.createNote.mockImplementation(async (params: object) => ({
-      ...params,
-      createdAt: 5n,
+      status: 'ok' as const,
+      row: {
+        ...params,
+        createdAt: 5n,
+      },
     }))
     const result = await service.addNote('org', 'prj_1', 'plan_1', 'pphase_1', {
       kind: 'checkpoint',
@@ -271,5 +280,82 @@ describe('phase progress', () => {
       failed: 1,
       open: 1,
     })
+  })
+})
+
+describe('plan immutability on phase writes', () => {
+  it('N04: maps transactional completed-run rejections to plan/completed across createPhase, updatePhase, setPhaseIssues, and addNote even when resolvePlan saw active', async () => {
+    mocks.repo.retrievePhase.mockResolvedValue(phaseRow())
+    mocks.repo.maxPhaseNumber.mockResolvedValue(1)
+    mocks.repo.createPhase.mockResolvedValue({ status: 'completed-run' })
+    mocks.repo.updatePhase.mockResolvedValue({ status: 'completed-run' })
+    mocks.repo.replacePhaseIssues.mockResolvedValue({ status: 'completed-run' })
+    mocks.repo.createNote.mockResolvedValue({ status: 'completed-run' })
+
+    const created = await service.createPhase('org', 'prj_1', 'plan_1', {
+      title: 'Blocked',
+    })
+    expect(created.error?.code).toBe('plan/completed')
+    expect(created.error?.httpStatus).toBe(422)
+    expect(mocks.repo.createPhase).toHaveBeenCalledTimes(1)
+
+    const updated = await service.updatePhase(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      { title: 'Blocked' }
+    )
+    expect(updated.error?.code).toBe('plan/completed')
+    expect(mocks.repo.updatePhase).toHaveBeenCalledWith(
+      'ten_1',
+      'plan_1',
+      'pphase_1',
+      expect.objectContaining({ title: 'Blocked' })
+    )
+
+    const linked = await service.setPhaseIssues(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      ['iss_1']
+    )
+    expect(linked.error?.code).toBe('plan/completed')
+    expect(mocks.repo.replacePhaseIssues).toHaveBeenCalledWith(
+      'ten_1',
+      'plan_1',
+      'pphase_1',
+      ['iss_1'],
+      expect.any(BigInt)
+    )
+
+    const noted = await service.addNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      { kind: 'checkpoint', bodyMarkdown: 'Blocked' }
+    )
+    expect(noted.error?.code).toBe('plan/completed')
+    expect(mocks.repo.createNote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'ten_1',
+        planId: 'plan_1',
+        phaseId: 'pphase_1',
+      })
+    )
+  })
+
+  it('rejects phase writes with plan/completed when the plan status itself is completed', async () => {
+    mocks.resolvePlanId.mockResolvedValue({
+      plan: { id: 'plan_1', status: 'completed' },
+    })
+
+    const created = await service.createPhase('org', 'prj_1', 'plan_1', {
+      title: 'Blocked',
+    })
+    expect(created.error?.code).toBe('plan/completed')
+    expect(mocks.repo.createPhase).not.toHaveBeenCalled()
   })
 })

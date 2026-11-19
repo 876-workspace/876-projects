@@ -10,10 +10,12 @@ import {
   missingDocsFields,
   type DocsDepth,
   type DocsProjectProfile,
+  type DocsSourceEvidence,
   type DocsWriteUnitsInput,
   type DocsCheckUnitsInput,
   type DocsApplyPatchInput,
   type DocsUnitFinding,
+  type ProjectSourceObservation,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
@@ -25,8 +27,11 @@ import { lockDocsHierarchy } from './docs.hierarchy.repository.js'
 import { resolveForProject } from '../preferences/index.js'
 import { parseFieldsMarkdown } from './docs.catalog.js'
 import {
+  DOCS_INVALID_MARKDOC_CODE,
   DOCS_UNIT_ESCALATION_LINE,
+  formatMarkdocRefusalMessage,
   lintDocsUnit,
+  validateDocsUnitMarkdoc,
 } from './docs.content-contracts.js'
 
 function parseDocsDepth(value: unknown): DocsDepth {
@@ -51,7 +56,8 @@ async function recordRefusal(
   projectId: string,
   executionId: string | undefined,
   unitKey: string,
-  findings: DocsUnitFinding[]
+  findings: DocsUnitFinding[],
+  extraRuleIds: string[] = []
 ): Promise<string | undefined> {
   if (!executionId) return undefined
   const execution = await tx.execution.findFirst({
@@ -85,9 +91,10 @@ async function recordRefusal(
     projectId,
     unitKey,
     ruleIds: [
-      ...new Set(
-        findings.filter((f) => f.severity === 'error').map((f) => f.ruleId)
-      ),
+      ...new Set([
+        ...extraRuleIds,
+        ...findings.filter((f) => f.severity === 'error').map((f) => f.ruleId),
+      ]),
     ],
   })
   if (earlier < 1) return undefined
@@ -101,6 +108,34 @@ async function recordRefusal(
 
 const key = (value: string) =>
   `unit-${createHash('sha256').update(value).digest('hex').slice(0, 32)}`
+
+/**
+ * Builds a `ProjectSourceObservation` row payload for the `docs-units` source
+ * so `software.sources` (`projectCapabilities`, `listProjectSources`) can parse
+ * it with `projectSourceObservationSchema` without failing on fresh projects.
+ */
+export function docsUnitsSourceObservation(
+  source: DocsSourceEvidence
+): ProjectSourceObservation {
+  return {
+    key: source.key,
+    kind: 'workspace',
+    rootPath: source.rootPath,
+    worktree: source.worktree ?? null,
+    vcs: source.vcs
+      ? {
+          provider: source.vcs.provider,
+          remoteUrl: null,
+          branch: source.vcs.branch,
+          revision: source.vcs.revision,
+        }
+      : null,
+    packageIdentity: null,
+    manifests: [],
+    trust: source.trust,
+    observedAt: source.observedAt,
+  }
+}
 export async function checkState(
   tenantId: string,
   projectId: string,
@@ -129,7 +164,12 @@ export async function checkState(
       where: { tenantId, projectId },
     })
     const rawPages = await tx.docsPage.findMany({
-      where: { tenantId, projectId, unitKey: { not: null } },
+      where: {
+        tenantId,
+        projectId,
+        unitKey: { not: null },
+        archivedAt: null,
+      },
       select: {
         unitKey: true,
         unitKind: true,
@@ -202,6 +242,7 @@ export async function writeBatch(
     trust: 'client-observed' as const,
     observedAt: now,
   }
+  const sourceObservation = docsUnitsSourceObservation(source)
   const accepted: DocsWriteUnitsInput['units'] = []
   const findingsByUnit = new Map<string, DocsUnitFinding[]>()
   const errors: Array<{
@@ -232,10 +273,13 @@ export async function writeBatch(
             projectId,
             key: source.key,
             kind: 'workspace',
-            observation: source,
+            observation: sourceObservation,
             lastObservedAt: BigInt(now),
           },
-          update: { observation: source, lastObservedAt: BigInt(now) },
+          update: {
+            observation: sourceObservation,
+            lastObservedAt: BigInt(now),
+          },
         })
         const config = await tx.docsProjectConfig.findFirst({
           where: { tenantId, projectId },
@@ -252,8 +296,31 @@ export async function writeBatch(
             Number(a.kind === 'sdk-resource')
         )
         for (const unit of orderedUnits) {
-          // D09: a unit with an error is not stored; the others still are.
+          // D03/D09: refuse invalid Markdoc with `docs/invalid-markdoc` and
+          // teaching errors; a unit with any error is not stored while valid
+          // sibling units in the batch still are.
+          const markdocErrors = validateDocsUnitMarkdoc(unit)
           const findings = lintDocsUnit(unit, DOCS_TEMPLATES[unit.kind], depth)
+          if (markdocErrors.length > 0) {
+            const escalation = await recordRefusal(
+              tx,
+              tenantId,
+              projectId,
+              input.executionId,
+              unit.unitKey,
+              findings,
+              [DOCS_INVALID_MARKDOC_CODE]
+            )
+            errors.push({
+              unitKey: unit.unitKey,
+              code: DOCS_INVALID_MARKDOC_CODE,
+              message: formatMarkdocRefusalMessage(markdocErrors),
+              httpStatus: 422,
+              ...(findings.length > 0 ? { findings } : {}),
+              ...(escalation ? { escalation } : {}),
+            })
+            continue
+          }
           if (findings.some((finding) => finding.severity === 'error')) {
             const refused = getError('projects/invalid-request', {
               message:
@@ -285,6 +352,20 @@ export async function writeBatch(
             where: { tenantId, projectId, unitKey: unit.unitKey },
             include: { sections: true },
           })
+          // Policy (F08): never silently write into or unarchive an archived page.
+          if (page && page.archivedAt != null) {
+            const refused = getError('projects/invalid-request', {
+              message:
+                'This documentation page is archived. Restore or delete it before writing to this unit key.',
+            })
+            errors.push({
+              unitKey: unit.unitKey,
+              code: refused.code,
+              message: refused.message,
+              httpStatus: refused.httpStatus,
+            })
+            continue
+          }
           const dot = identity.lastIndexOf('.')
           const entity = page?.entityId
             ? { id: page.entityId }
@@ -393,7 +474,10 @@ export async function writeBatch(
                     mode: DOCS_TEMPLATES[unit.kind].mode,
                     audience: 'developer',
                     visibility: 'internal',
-                    parentPageId: parent?.id,
+                    parentPageId:
+                      parent && parent.archivedAt == null
+                        ? parent.id
+                        : undefined,
                   },
                 }),
             sections,

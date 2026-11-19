@@ -3,6 +3,10 @@ import {
   WORKER_INSTRUCTIONS,
 } from './agent-instructions.js'
 import { vocabularyResourceText } from './vocabulary-instructions.js'
+import {
+  readProjectManifest,
+  repoContractFromManifest,
+} from '@876/agent-runtime'
 import { z } from 'zod'
 import { ResourceTemplate, type McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -54,9 +58,21 @@ export function clearGuidanceCaches() {
 export async function resolveAssignmentGuidance(
   client: ProjectsOperatorClient,
   config: Config,
-  input: Partial<GuidanceResolveInput>
+  input: Partial<GuidanceResolveInput>,
+  cwd: string = process.cwd()
 ) {
-  const repository = input.repository ?? (await readOriginRemoteUrl())
+  const manifest = readProjectManifest(cwd)
+  const manifestProject =
+    manifest.status === 'ok' ? manifest.manifest.project : undefined
+  const repoContract =
+    input.repoContract && input.repoContract !== 'unknown'
+      ? input.repoContract
+      : repoContractFromManifest(manifest)
+  const projectId =
+    input.projectId ??
+    (process.env.PROJECTS_PROJECT_ID?.trim() || undefined) ??
+    manifestProject
+  const repository = input.repository ?? (await readOriginRemoteUrl(cwd))
   const parsed = guidanceResolveInputSchema.parse({
     bundledCoreVersion: GUIDANCE_CORE_VERSION,
     channel: config.guidanceMode === 'canary' ? 'canary' : 'stable',
@@ -64,6 +80,8 @@ export async function resolveAssignmentGuidance(
       ? { executionId: config.principal.grant.executionId }
       : {}),
     ...input,
+    repoContract,
+    ...(projectId ? { projectId } : {}),
     ...(repository ? { repository } : {}),
   })
   const key = JSON.stringify([

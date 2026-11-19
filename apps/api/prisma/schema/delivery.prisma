@@ -107,6 +107,8 @@ model Run {
   dispatchItems      RunDispatchItem[]
   dispatchSupervisors RunDispatchSupervisor[]
 
+  cleanupReceipt     RunCleanupReceipt?
+
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, updatedAt])
@@ -116,6 +118,22 @@ model Run {
   @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@map("projects_runs")
+}
+
+model RunCleanupReceipt {
+  id        String  @id
+  tenantId  String  @map("tenant_id")
+  runId     String  @unique @map("run_id")
+  steps     Json
+  remaining Json    @default("[]")
+  recovery  String?
+  createdAt BigInt  @map("created_at")
+  updatedAt BigInt  @map("updated_at")
+
+  run Run @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, runId])
+  @@map("projects_run_cleanup_receipts")
 }
 
 // Unused since agent delegation (plans/agent-delegation); drop only with explicit approval.

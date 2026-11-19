@@ -59,6 +59,7 @@ function overviewDetail() {
       key: 'projects-api/overview',
       title: 'Projects API overview',
       summary: 'What the API does.',
+      visibility: 'internal',
       lifecycle: 'active',
       publishedRevisionId: 'rev_1',
       updatedAt: 1_700_000_000,

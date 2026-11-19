@@ -14,6 +14,8 @@ describe('upsertPlanDocument', () => {
     const update = vi.fn()
     const create = vi.fn()
     const tx = {
+      plan: { findFirst: vi.fn().mockResolvedValue({ status: 'active' }) },
+      run: { findFirst: vi.fn().mockResolvedValue(null) },
       planDocument: { findFirst, update, create },
     } as unknown as Prisma.TransactionClient
     expect(
@@ -39,6 +41,8 @@ describe('upsertPlanDocument', () => {
     async (metadata) => {
       const update = vi.fn().mockResolvedValue({})
       const tx = {
+        plan: { findFirst: vi.fn().mockResolvedValue({ status: 'active' }) },
+        run: { findFirst: vi.fn().mockResolvedValue(null) },
         planDocument: {
           findFirst: vi.fn().mockResolvedValue({
             id: 'pdoc_1',
@@ -67,6 +71,51 @@ describe('upsertPlanDocument', () => {
       )
     }
   )
+
+  it('refuses document writes when the plan is completed or pinned to a completed Run', async () => {
+    const create = vi.fn()
+    const update = vi.fn()
+
+    const txCompletedPlan = {
+      plan: { findFirst: vi.fn().mockResolvedValue({ status: 'completed' }) },
+      run: { findFirst: vi.fn().mockResolvedValue(null) },
+      planDocument: { findFirst: vi.fn(), create, update },
+    } as unknown as Prisma.TransactionClient
+
+    expect(
+      await upsertPlanDocument(txCompletedPlan, {
+        tenantId: 'ten_1',
+        planId: 'wpg_1',
+        path: 'runbook.md',
+        kind: 'runbook',
+        title: 'Runbook',
+        body: 'body',
+        now: 4,
+      })
+    ).toBe('completed-run')
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+
+    const txCompletedRun = {
+      plan: { findFirst: vi.fn().mockResolvedValue({ status: 'active' }) },
+      run: { findFirst: vi.fn().mockResolvedValue({ id: 'imprun_done' }) },
+      planDocument: { findFirst: vi.fn(), create, update },
+    } as unknown as Prisma.TransactionClient
+
+    expect(
+      await upsertPlanDocument(txCompletedRun, {
+        tenantId: 'ten_1',
+        planId: 'wpg_1',
+        path: 'runbook.md',
+        kind: 'runbook',
+        title: 'Runbook',
+        body: 'body',
+        now: 5,
+      })
+    ).toBe('completed-run')
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+  })
 })
 
 describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(

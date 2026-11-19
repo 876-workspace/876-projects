@@ -11,7 +11,11 @@ import {
   type CatalogMenuPage,
   type CatalogPage,
 } from './docs.catalog.js'
-import { READER_PAGE, STUB_UNIT_PAGE } from './docs.reads.repository.js'
+import {
+  READER_PAGE,
+  READER_PAGE_INCLUDING_ARCHIVED,
+  STUB_UNIT_PAGE,
+} from './docs.reads.repository.js'
 import {
   endpointPlacement,
   operationKey,
@@ -47,13 +51,17 @@ export async function listCatalogEntities(
  */
 export async function listCatalogPages(
   tenantId: string,
-  projectId: string
+  projectId: string,
+  options: { includeArchived?: boolean } = {}
 ): Promise<CatalogPage[]> {
+  const gate = options.includeArchived
+    ? READER_PAGE_INCLUDING_ARCHIVED
+    : READER_PAGE
   const rows = await prisma.docsPage.findMany({
     where: {
       tenantId,
       projectId,
-      AND: [READER_PAGE, { NOT: STUB_UNIT_PAGE }],
+      AND: [gate, { NOT: STUB_UNIT_PAGE }],
     },
     select: {
       id: true,
@@ -66,6 +74,7 @@ export async function listCatalogPages(
       parentPageId: true,
       navigationOrder: true,
       sourceAnchors: true,
+      archivedAt: true,
       sections: {
         where: { visibility: 'internal', owner: { not: 'authored' } },
         select: {

@@ -643,6 +643,15 @@ export const PROJECTS_ERRORS = {
     message: 'The planning folder cannot be imported: {reason}',
     httpStatus: 422 as HttpStatusCode,
   },
+  'plan/completed': {
+    message:
+      'This plan belongs to a completed run and cannot change. Write a new plan in a new folder and link it with the plan.supersede workflow.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/cleanup-receipt-not-found': {
+    message: 'The cleanup receipt could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/run-task-not-found': {
     message: 'The implementation task could not be found.',
     httpStatus: 404 as HttpStatusCode,

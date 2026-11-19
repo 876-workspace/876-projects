@@ -1,19 +1,43 @@
+'use client'
+
 import Link from 'next/link'
+import type { MouseEvent } from 'react'
 import type { DocsSetMenu } from '@876/projects/contracts'
 
 import {
   docsMenuItemHref,
+  docsMenuLabel,
+  flattenSetMenu,
   selectedMenuItem,
   type DocsMenuItem,
+  type DocsTab,
 } from '../docs-catalog.js'
+import {
+  layerForDocSet,
+  withLayerModeHref,
+} from '../docs-layers.js'
+import { useDocsLayerMode } from './docs-layer-context.js'
+import { DocsLayerNav } from './docs-layer-nav.js'
 import { DocsMenuActiveScroll } from './docs-menu-active-scroll.js'
+import { useDocsScroll } from './docs-scroll-context.js'
 
 const rowClass =
   'text-small block rounded-md px-2 py-1.5 [overflow-wrap:anywhere] focus-visible:outline-info focus-visible:outline-2'
 
-/** What the menu shows: the computed label (D06), or the title from older APIs. */
-export function docsMenuLabel(item: DocsMenuItem): string {
-  return item.label ?? item.title
+function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  )
+}
+
+function stripHash(href: string): string {
+  const at = href.indexOf('#')
+  return at === -1 ? href : href.slice(0, at)
 }
 
 /**
@@ -23,24 +47,49 @@ export function docsMenuLabel(item: DocsMenuItem): string {
  * to at most two lines with the full text in a tooltip, and the menu never
  * scrolls sideways. An item with an `anchor` links to `pageKey#anchor`. The
  * selected page (and anchor) is marked `aria-current="page"` and scrolled into
- * view.
+ * view. In continuous reference mode (spec §5.1, §5.4), the active item follows
+ * scroll-spy and clicking an item already in the DOM window jumps smoothly
+ * with `pushState`.
  */
 export function DocsSetMenuNav({
   menu,
   base,
   activePageId,
   activeAnchor,
+  sets,
 }: {
   menu: DocsSetMenu
   base: string
   activePageId?: string
   activeAnchor?: string
+  /** Optional sibling doc sets to group by the four D04 layers in the left nav. */
+  sets?: readonly DocsTab[]
 }) {
-  const selected = selectedMenuItem(menu, activePageId, activeAnchor)
+  const mode = useDocsLayerMode()
+  const layer = layerForDocSet(menu.set.key)
+  const { continuous, activeSection, jumpTo } = useDocsScroll()
+  const serverSelected = selectedMenuItem(menu, activePageId, activeAnchor)
+  let selected = serverSelected
+  if (continuous && activeSection?.canonicalHref) {
+    const all = flattenSetMenu(menu)
+    const exact = all.find(
+      (item) => docsMenuItemHref(base, item) === activeSection.canonicalHref
+    )
+    const pathOnly = stripHash(activeSection.canonicalHref)
+    const byPath =
+      exact ??
+      all.find((item) => docsMenuItemHref(base, item) === pathOnly) ??
+      all.find((item) => stripHash(docsMenuItemHref(base, item)) === pathOnly)
+    if (byPath) selected = byPath
+  }
   const isSelected = (item: DocsMenuItem) => item === selected
-  return (
+  const activeKey = selected
+    ? `${selected.pageId}:${selected.anchor ?? ''}`
+    : null
+  const pageNav = (
     <nav
       aria-label={`${menu.set.label} pages`}
+      data-docs-layer={layer}
       className="min-w-0 overflow-x-hidden"
     >
       {menu.groups.length === 0 ? (
@@ -66,15 +115,38 @@ export function DocsSetMenuNav({
                   {group.items.map((item) => {
                     const active = isSelected(item)
                     const label = docsMenuLabel(item)
+                    const canonicalHref = docsMenuItemHref(base, item)
+                    const href = withLayerModeHref(canonicalHref, mode)
                     return (
                       <li
                         key={`${item.pageId}:${item.anchor ?? ''}`}
                         data-depth={item.depth}
                       >
                         <Link
-                          href={docsMenuItemHref(base, item)}
+                          href={href}
                           aria-current={active ? 'page' : undefined}
                           title={label}
+                          onClick={(event) => {
+                            if (!isPlainLeftClick(event)) return
+                            if (continuous) {
+                              if (jumpTo({ href: canonicalHref }, 'push')) {
+                                event.preventDefault()
+                                event.currentTarget
+                                  .closest('details')
+                                  ?.removeAttribute('open')
+                              }
+                            } else if (
+                              item.anchor &&
+                              item.pageId === activePageId
+                            ) {
+                              if (jumpTo({ id: item.anchor }, 'push')) {
+                                event.preventDefault()
+                                event.currentTarget
+                                  .closest('details')
+                                  ?.removeAttribute('open')
+                              }
+                            }
+                          }}
                           style={
                             item.depth > 0
                               ? {
@@ -99,7 +171,16 @@ export function DocsSetMenuNav({
           })}
         </div>
       )}
-      {selected ? <DocsMenuActiveScroll /> : null}
+      {selected ? <DocsMenuActiveScroll activeKey={activeKey} /> : null}
     </nav>
+  )
+
+  if (!sets || sets.length === 0) return pageNav
+
+  return (
+    <div className="min-w-0 overflow-x-hidden">
+      <DocsLayerNav sets={sets} currentSetKey={menu.set.key} />
+      {pageNav}
+    </div>
   )
 }

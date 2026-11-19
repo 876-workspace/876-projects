@@ -183,6 +183,7 @@ const store = vi.hoisted(() => {
             unitStatus: null,
             sourceAnchors: [],
             lifecycle: 'active',
+            archivedAt: null,
             ...data,
           }
           pages.set(String(row.id), row)
@@ -833,6 +834,94 @@ describe('docs.gaps', () => {
     expect(afterRename.backfillQueue.map((e) => e.entityId)).toEqual([
       heavyEntity.id,
       lightEntity.id,
+    ])
+  })
+
+  it('excludes archived pages when computing docs gaps', async () => {
+    const { tenantId, projectId } = await createScope()
+    const entity = await prisma.softwareEntity.create({
+      data: {
+        id: generateId('softwareEntity'),
+        tenantId,
+        projectId,
+        key: 'archived-gap-service',
+        name: 'Archived Gap Service',
+        kind: 'service',
+        profile: 'application-container',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await bindPath(
+      tenantId,
+      projectId,
+      entity.id,
+      'apps/archived/src/index.ts',
+      0
+    )
+    const page = await prisma.docsPage.create({
+      data: {
+        id: generateId('docsPage'),
+        tenantId,
+        projectId,
+        entityId: entity.id,
+        key: 'overview-archived-gap-service',
+        title: 'Archived Gap Service Overview',
+        mode: 'overview',
+        audience: 'developer',
+        unitKey: 'overview:./archived-gap-service',
+        unitKind: 'overview',
+        unitStatus: 'verified',
+        sourceAnchors: [{ path: 'apps/archived/src/index.ts' }],
+        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    await prisma.docsSection.create({
+      data: {
+        id: generateId('docsSection'),
+        tenantId,
+        projectId,
+        pageId: page.id,
+        key: 'fields',
+        title: 'Fields',
+        order: 0,
+        owner: 'authored',
+        bodyMarkdown: formatFieldsMarkdown({
+          purpose: 'Service overview',
+          type: 'service-api',
+          owners: ['platform'],
+          entryPoints: ['apps/archived/src/index.ts'],
+          capabilities: ['archive'],
+          dependsOn: [],
+          runLocally: ['pnpm dev'],
+        }),
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+
+    const result = await computeDocsGaps({
+      tenantId,
+      projectId,
+      entityId: entity.id,
+      depth: 'basic',
+      limit: 50,
+    })
+    expect(result.totals).toEqual({
+      missing: 1,
+      stub: 0,
+      stale: 0,
+      incomplete: 0,
+      ok: 0,
+    })
+    expect(result.gaps).toEqual([
+      expect.objectContaining({
+        entityId: entity.id,
+        kind: 'overview',
+        state: 'missing',
+      }),
     ])
   })
 })

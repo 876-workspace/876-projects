@@ -36,3 +36,5 @@ export type {
   QualityExecutionRow,
 } from './delivery.quality-source.js'
 export * from './delivery.review-source.js'
+export * from './delivery.run-finalize.js'
+export { findCompletedRunForPlan } from './delivery.repository.js'

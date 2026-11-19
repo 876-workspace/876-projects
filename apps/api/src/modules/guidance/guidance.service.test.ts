@@ -26,6 +26,7 @@ const repository = vi.hoisted(() => ({
     operatorName: actorId,
   })),
   projectBelongsToTenant: vi.fn(),
+  resolveProjectId: vi.fn(),
   teamBelongsToTenant: vi.fn(),
   leadTeamId: vi.fn(),
   issueTeamId: vi.fn(),
@@ -105,6 +106,9 @@ beforeEach(() => {
   })
   repository.wasPublished.mockResolvedValue(true)
   repository.projectBelongsToTenant.mockResolvedValue(true)
+  repository.resolveProjectId.mockImplementation(
+    async (_tenantId: string, ref: string) => ref
+  )
   repository.teamBelongsToTenant.mockResolvedValue(true)
   repository.leadTeamId.mockResolvedValue(null)
   repository.issueTeamId.mockResolvedValue(null)
@@ -143,7 +147,7 @@ describe('tenant-aware guidance reads', () => {
     ).toBe('org')
   })
   it('drops a project that belongs to another tenant', async () => {
-    repository.projectBelongsToTenant.mockResolvedValue(false)
+    repository.resolveProjectId.mockResolvedValue(null)
     expect(
       await service.scopesFor('ten_a', 'org_a', { projectId: 'prj_x' })
     ).toEqual({ organizationId: 'org_a', projectId: undefined, teamIds: [] })
@@ -342,14 +346,27 @@ describe('tenant-aware guidance creation', () => {
     )
   })
 
-  it('drafts seed artifacts including troubleshooting without auto-publishing non-cards', async () => {
-    repository.retrievePlatform.mockImplementation(async (slug: string) => ({
-      id: `art_${slug}`,
-      slug,
-      scopeType: 'system',
-      canaryRevisionId: null,
-      stableRevisionId: null,
-    }))
+  it('auto-publishes cards, projects-core, planning-folder and progressive-docs while keeping troubleshooting as drafts', async () => {
+    repository.retrievePlatform.mockImplementation(
+      async (slug: string, scopeType: string) => {
+        if (
+          scopeType === 'system' &&
+          (slug === 'projects/planning-folder' ||
+            slug === 'projects/progressive-docs')
+        ) {
+          return null
+        }
+        return {
+          id: `art_${slug}`,
+          slug,
+          scopeType,
+          status: 'draft',
+          protected: slug === 'projects-core',
+          canaryRevisionId: null,
+          stableRevisionId: null,
+        }
+      }
+    )
     repository.revisions.mockResolvedValue([])
     repository.draft.mockImplementation(async (guidanceId: string) => ({
       revision: { id: `rev_${guidanceId}`, revision: 1 },
@@ -361,6 +378,18 @@ describe('tenant-aware guidance creation', () => {
     expect(results).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
+          slug: 'projects-core',
+          state: 'drafted',
+        }),
+        expect.objectContaining({
+          slug: 'projects/planning-folder',
+          state: 'drafted',
+        }),
+        expect.objectContaining({
+          slug: 'projects/progressive-docs',
+          state: 'drafted',
+        }),
+        expect.objectContaining({
           slug: 'projects/troubleshooting/route-suspended',
           state: 'drafted',
         }),
@@ -370,11 +399,153 @@ describe('tenant-aware guidance creation', () => {
         }),
       ])
     )
-    const releaseCalls = repository.release.mock.calls
-    for (const [guidanceId] of releaseCalls) {
-      expect(guidanceId).toMatch(/projects\/cards\//)
+    const releasedIds = new Set(
+      repository.release.mock.calls.map(([guidanceId]) => guidanceId)
+    )
+    expect(releasedIds).toContain('art_projects-core')
+    expect(releasedIds).toContain('art_projects/planning-folder')
+    expect(releasedIds).toContain('art_projects/progressive-docs')
+    for (const guidanceId of releasedIds) {
+      expect(guidanceId).toMatch(
+        /^art_(?:projects\/cards\/|projects-core$|projects\/planning-folder$|projects\/progressive-docs$)/
+      )
       expect(guidanceId).not.toMatch(/projects\/troubleshooting\//)
     }
+  })
+
+  it('retires an orphaned system-scope projects/planning-folder artifact when syncing organization-scope required guides', async () => {
+    const seedActor = {
+      actorId: 'system-seed',
+      serviceAppId: 'system-seed',
+      operatorId: null,
+      operatorName: 'system-seed',
+    }
+    repository.serviceActor.mockReturnValue(seedActor)
+    repository.retrievePlatform.mockImplementation(
+      async (slug: string, scopeType: string) => {
+        if (slug === 'projects/planning-folder' && scopeType === 'system') {
+          return {
+            id: 'art_legacy_sys_planning',
+            slug,
+            scopeType: 'system',
+            scopeId: null,
+            status: 'draft',
+            protected: false,
+            canaryRevisionId: null,
+            stableRevisionId: null,
+          }
+        }
+        if (slug === 'projects/planning-folder' && scopeType === 'organization') {
+          return null
+        }
+        if (slug === 'projects/progressive-docs' && scopeType === 'system') {
+          return {
+            id: 'art_legacy_sys_docs_retired',
+            slug,
+            scopeType: 'system',
+            scopeId: null,
+            status: 'retired',
+            protected: false,
+            canaryRevisionId: null,
+            stableRevisionId: null,
+          }
+        }
+        return {
+          id: `art_${scopeType}_${slug}`,
+          slug,
+          scopeType,
+          scopeId: null,
+          status: 'draft',
+          protected: slug === 'projects-core',
+          canaryRevisionId: null,
+          stableRevisionId: null,
+        }
+      }
+    )
+    repository.create.mockImplementation(
+      async (artifact: { slug: string; scopeType: string }) => ({
+        ...artifact,
+        id: `art_created_${artifact.scopeType}_${artifact.slug}`,
+        status: 'draft',
+        canaryRevisionId: null,
+        stableRevisionId: null,
+      })
+    )
+    repository.revisions.mockResolvedValue([])
+    repository.draft.mockImplementation(async (guidanceId: string) => ({
+      revision: { id: `rev_${guidanceId}`, revision: 1 },
+      drift: false,
+    }))
+    repository.release.mockResolvedValue({ error: null })
+
+    await service.syncSeed()
+
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: 'projects/planning-folder',
+        scopeType: 'organization',
+        scopeId: null,
+      }),
+      seedActor
+    )
+    expect(repository.release).toHaveBeenCalledWith(
+      'art_created_organization_projects/planning-folder',
+      'rev_art_created_organization_projects/planning-folder',
+      'promote-stable',
+      seedActor,
+      null
+    )
+    expect(repository.release).toHaveBeenCalledWith(
+      'art_legacy_sys_planning',
+      null,
+      'retire',
+      seedActor,
+      null
+    )
+    expect(repository.release).not.toHaveBeenCalledWith(
+      'art_legacy_sys_docs_retired',
+      expect.anything(),
+      'retire',
+      expect.anything(),
+      expect.anything()
+    )
+  })
+
+  it('resolves project keys from .876/project.json to canonical project IDs in scopesFor and resolve', async () => {
+    repository.resolveProjectId.mockImplementation(
+      async (_tenantId: string, ref: string) =>
+        ref.toUpperCase() === 'PROJ' ? 'prj_proj' : null
+    )
+    repository.leadTeamId.mockResolvedValue('team_lead')
+    repository.published.mockResolvedValue([])
+    agentPreferences.mockResolvedValue([])
+
+    const scopes = await service.scopesFor('ten_a', 'org_a', {
+      projectId: 'PROJ',
+    })
+    expect(scopes).toEqual({
+      organizationId: 'org_a',
+      projectId: 'prj_proj',
+      teamIds: ['team_lead'],
+    })
+
+    await service.resolve(
+      'org_a',
+      guidanceResolveInputSchema.parse({
+        projectId: 'PROJ',
+        repoContract: 'current',
+      })
+    )
+    expect(agentPreferences).toHaveBeenCalledWith('org_a', 'prj_proj')
+
+    const unknownScopes = await service.scopesFor('ten_a', 'org_a', {
+      projectId: 'UNKNOWN',
+    })
+    expect(unknownScopes).toEqual({
+      organizationId: 'org_a',
+      projectId: undefined,
+      teamIds: [],
+    })
   })
 })
 

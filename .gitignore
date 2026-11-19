@@ -71,7 +71,8 @@ cloudflare-env.d.ts
 next-env.d.ts
 
 # ai agents
-.876/
+.876/*
+!.876/project.json
 .codex/*
 !.codex/config.toml
 .codex/session-*.md

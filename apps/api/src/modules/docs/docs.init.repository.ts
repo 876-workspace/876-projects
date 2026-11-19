@@ -160,6 +160,9 @@ export async function applyPlan(input: {
         })
       }
       for (const stub of planned.stubs) {
+        // Policy (F08): intentionally match archived pages too so docs.init
+        // skips them (created: false) instead of unarchiving them or colliding
+        // on the unique (projectId, key) constraint.
         const existing = await tx.docsPage.findFirst({
           where: {
             tenantId,

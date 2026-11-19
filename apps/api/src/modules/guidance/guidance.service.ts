@@ -1,5 +1,6 @@
 import {
   DEFAULT_RULE_SIZE_WARNING_LINES,
+  ORGANIZATION_REQUIRED_GUIDES,
   resolveGuidance,
   selectGuidanceWinner,
   systemGuidanceSeed,
@@ -131,6 +132,14 @@ export async function version(
   }
 }
 
+async function resolveTenantProjectId(
+  tenantId: string,
+  projectRef: string | undefined
+): Promise<string | undefined> {
+  if (!projectRef) return undefined
+  return (await repository.resolveProjectId(tenantId, projectRef)) ?? undefined
+}
+
 export async function scopesFor(
   tenantId: string,
   organizationId: string,
@@ -141,12 +150,8 @@ export async function scopesFor(
     repository?: string
   }
 ): Promise<GuidanceScopes> {
-  // Another tenant's project ID must never match, so it is dropped, not rejected.
-  const projectId =
-    input.projectId &&
-    (await repository.projectBelongsToTenant(tenantId, input.projectId))
-      ? input.projectId
-      : undefined
+  // Another tenant's project ID or key must never match, so it is dropped, not rejected.
+  const projectId = await resolveTenantProjectId(tenantId, input.projectId)
   const lead = projectId
     ? await repository.leadTeamId(tenantId, projectId)
     : null
@@ -302,11 +307,12 @@ export async function resolve(
         context.data.run.executionPattern ?? 'direct'
       ),
     }
-  const projectId =
+  const rawProjectId =
     input.projectId ??
     (input.runId
       ? await repository.runProjectId(tenant.data.id, input.runId)
       : undefined)
+  const projectId = await resolveTenantProjectId(tenant.data.id, rawProjectId)
   const modelGuidance = await modelGuidanceEnabled(organizationId)
   const callerIdentity = execution
     ? await modelIdentity(tenant.data.id, execution.data, modelGuidance)
@@ -963,6 +969,17 @@ export async function release(
       })
     : result.artifact
 }
+const AUTO_PUBLISHED_SEED_SLUGS = new Set([
+  'projects-core',
+  ...ORGANIZATION_REQUIRED_GUIDES,
+])
+
+function isAutoPublishedSeed(slug: string): boolean {
+  return (
+    slug.startsWith('projects/cards/') || AUTO_PUBLISHED_SEED_SLUGS.has(slug)
+  )
+}
+
 export async function syncSeed() {
   const results = []
   for (const entry of systemGuidanceSeed) {
@@ -981,7 +998,8 @@ export async function syncSeed() {
       !existing[0] ||
       guidanceRevisionFingerprint(existing[0]) !==
         guidanceRevisionFingerprint(entry.revision)
-    if (!changed && !artifact.slug.startsWith('projects/cards/')) {
+    const autoPublish = isAutoPublishedSeed(artifact.slug)
+    if (!changed && !autoPublish) {
       results.push({ slug: artifact.slug, state: 'current' })
       continue
     }
@@ -991,11 +1009,7 @@ export async function syncSeed() {
       repository.serviceActor('system-seed'),
       'seed'
     )
-    if (
-      !result.drift &&
-      result.revision &&
-      artifact.slug.startsWith('projects/cards/')
-    ) {
+    if (!result.drift && result.revision && autoPublish) {
       if (artifact.canaryRevisionId !== result.revision.id) {
         const canary = await repository.release(
           artifact.id,
@@ -1017,6 +1031,31 @@ export async function syncSeed() {
         )
         if (stable.error)
           throw new Error(`Guidance seed release failed: ${stable.error}`)
+      }
+    }
+    if (
+      ORGANIZATION_REQUIRED_GUIDES.has(entry.artifact.slug) &&
+      entry.artifact.scopeType === 'organization'
+    ) {
+      const legacySystem = await repository.retrievePlatform(
+        entry.artifact.slug,
+        'system',
+        null
+      )
+      if (
+        legacySystem &&
+        legacySystem.status !== 'retired' &&
+        !legacySystem.protected
+      ) {
+        const retired = await repository.release(
+          legacySystem.id,
+          null,
+          'retire',
+          repository.serviceActor('system-seed'),
+          legacySystem.stableRevisionId
+        )
+        if (retired.error)
+          throw new Error(`Guidance seed retire failed: ${retired.error}`)
       }
     }
     results.push({

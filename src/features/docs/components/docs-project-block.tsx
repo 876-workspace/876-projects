@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import type { DocsCatalog } from '@876/projects/contracts'
 
@@ -8,7 +10,14 @@ import {
   docsProjectSetHref,
   productHasPages,
 } from '../docs-catalog.js'
+import {
+  isSetVisibleInLayerMode,
+  layerForDocSet,
+  withLayerModeHref,
+  type DocsLayerMode,
+} from '../docs-layers.js'
 import { docsPageHref } from '../docs-tree.js'
+import { useDocsLayerMode } from './docs-layer-context.js'
 
 const cardClass =
   'border-line hover:bg-fg/[0.03] focus-visible:outline-info block rounded-lg border p-4 focus-visible:outline-2'
@@ -21,24 +30,32 @@ type Card = {
 }
 
 /** The Project's own cards: Overview, Get started, Guides and any other non-reference set. */
-function startHereCards(catalog: DocsCatalog, base: string): Card[] {
+function startHereCards(
+  catalog: DocsCatalog,
+  base: string,
+  mode: DocsLayerMode
+): Card[] {
   const cards: Card[] = []
   if (catalog.projectOverviewPageKey !== null)
     cards.push({
       key: 'overview',
       title: 'Overview',
       subtitle: null,
-      href: docsPageHref(base, catalog.projectOverviewPageKey),
+      href: withLayerModeHref(
+        docsPageHref(base, catalog.projectOverviewPageKey),
+        mode
+      ),
     })
   for (const set of catalog.projectSets) {
     if (set.reference) continue
+    if (layerForDocSet(set.key) === 'internals') continue
     if (set.key === 'overview' && catalog.projectOverviewPageKey !== null)
       continue
     cards.push({
       key: set.key,
       title: set.label,
       subtitle: null,
-      href: docsProjectSetHref(base, set.key),
+      href: withLayerModeHref(docsProjectSetHref(base, set.key), mode),
     })
   }
   return cards
@@ -49,7 +66,11 @@ function startHereCards(catalog: DocsCatalog, base: string): Card[] {
  * already names the Project, so its own sets show only the set; a product's
  * set names the product once, under the set.
  */
-function referenceCards(catalog: DocsCatalog, base: string): Card[] {
+function referenceCards(
+  catalog: DocsCatalog,
+  base: string,
+  mode: DocsLayerMode
+): Card[] {
   return [
     ...catalog.projectSets
       .filter((set) => set.reference)
@@ -57,7 +78,7 @@ function referenceCards(catalog: DocsCatalog, base: string): Card[] {
         key: `project:${set.key}`,
         title: set.label,
         subtitle: null,
-        href: docsProjectSetHref(base, set.key),
+        href: withLayerModeHref(docsProjectSetHref(base, set.key), mode),
       })),
     ...catalog.products.flatMap((product) =>
       product.sets
@@ -66,7 +87,42 @@ function referenceCards(catalog: DocsCatalog, base: string): Card[] {
           key: `${product.key}:${set.key}`,
           title: set.label,
           subtitle: product.name,
-          href: docsProductSetHref(base, product.key, set.key),
+          href: withLayerModeHref(
+            docsProductSetHref(base, product.key, set.key),
+            mode
+          ),
+        }))
+    ),
+  ]
+}
+
+/** Internals cards shown when "How it's built" mode is active (spec §1, §5.4). */
+function internalsCards(
+  catalog: DocsCatalog,
+  base: string,
+  mode: DocsLayerMode
+): Card[] {
+  if (mode !== 'built') return []
+  return [
+    ...catalog.projectSets
+      .filter((set) => layerForDocSet(set.key) === 'internals')
+      .map((set) => ({
+        key: `project:${set.key}`,
+        title: set.label,
+        subtitle: null,
+        href: withLayerModeHref(docsProjectSetHref(base, set.key), mode),
+      })),
+    ...catalog.products.flatMap((product) =>
+      product.sets
+        .filter((set) => layerForDocSet(set.key) === 'internals')
+        .map((set) => ({
+          key: `${product.key}:${set.key}`,
+          title: set.label,
+          subtitle: product.name,
+          href: withLayerModeHref(
+            docsProductSetHref(base, product.key, set.key),
+            mode
+          ),
         }))
     ),
   ]
@@ -111,10 +167,12 @@ export function DocsProjectBlock({
   /** Makes the Project name a link (the hub links it to the Project's Docs). */
   headingHref?: string
 }) {
+  const mode = useDocsLayerMode()
   if (!catalogHasPages(catalog)) return null
-  const start = startHereCards(catalog, base)
+  const start = startHereCards(catalog, base, mode)
   const products = catalog.products.filter(productHasPages)
-  const reference = referenceCards(catalog, base)
+  const reference = referenceCards(catalog, base, mode)
+  const internals = internalsCards(catalog, base, mode)
   const headingId = `docs-project-${catalog.project.id}`
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-5">
@@ -124,7 +182,10 @@ export function DocsProjectBlock({
           className="text-fg text-heading font-semibold tracking-tight"
         >
           {headingHref ? (
-            <Link href={headingHref} className="hover:underline">
+            <Link
+              href={withLayerModeHref(headingHref, mode)}
+              className="hover:underline"
+            >
               {catalog.project.name}
             </Link>
           ) : (
@@ -142,40 +203,49 @@ export function DocsProjectBlock({
       ) : null}
       {products.length > 0 ? (
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {products.map((product) => (
-            <li
-              key={product.entityId}
-              className="border-line rounded-lg border p-4"
-            >
-              <Link
-                href={docsProductHref(base, product.key)}
-                className="text-fg text-body focus-visible:outline-info block font-medium hover:underline focus-visible:outline-2"
+          {products.map((product) => {
+            const visibleSets = product.sets.filter((set) =>
+              isSetVisibleInLayerMode(set.key, mode)
+            )
+            return (
+              <li
+                key={product.entityId}
+                className="border-line rounded-lg border p-4"
               >
-                {product.name}
-              </Link>
-              {product.summary ? (
-                <p className="text-fg-muted text-small mt-0.5 line-clamp-2">
-                  {product.summary}
-                </p>
-              ) : null}
-              <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-                {product.sets.map((set) => (
-                  <li key={set.key}>
-                    <Link
-                      href={
-                        set.key === 'overview'
-                          ? docsProductHref(base, product.key)
-                          : docsProductSetHref(base, product.key, set.key)
-                      }
-                      className="text-small focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2"
-                    >
-                      {set.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
+                <Link
+                  href={withLayerModeHref(
+                    docsProductHref(base, product.key),
+                    mode
+                  )}
+                  className="text-fg text-body focus-visible:outline-info block font-medium hover:underline focus-visible:outline-2"
+                >
+                  {product.name}
+                </Link>
+                {product.summary ? (
+                  <p className="text-fg-muted text-small mt-0.5 line-clamp-2">
+                    {product.summary}
+                  </p>
+                ) : null}
+                <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
+                  {visibleSets.map((set) => (
+                    <li key={set.key}>
+                      <Link
+                        href={withLayerModeHref(
+                          set.key === 'overview'
+                            ? docsProductHref(base, product.key)
+                            : docsProductSetHref(base, product.key, set.key),
+                          mode
+                        )}
+                        className="text-small focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2"
+                      >
+                        {set.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            )
+          })}
         </ul>
       ) : null}
       {reference.length > 0 ? (
@@ -184,6 +254,14 @@ export function DocsProjectBlock({
             Reference
           </h3>
           <CardGrid cards={reference} />
+        </div>
+      ) : null}
+      {internals.length > 0 ? (
+        <div data-docs-layer="internals">
+          <h3 className="text-fg-muted text-caption mb-2 font-medium tracking-wide uppercase">
+            Internals
+          </h3>
+          <CardGrid cards={internals} />
         </div>
       ) : null}
     </section>

@@ -102,7 +102,14 @@ async function resolvePlan(
   organizationId: string,
   projectRef: string,
   planId: string
-): Promise<Result<{ tenantId: string; projectId: string; planId: string }>> {
+): Promise<
+  Result<{
+    tenantId: string
+    projectId: string
+    planId: string
+    planStatus: string | null
+  }>
+> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
@@ -117,6 +124,7 @@ async function resolvePlan(
       tenantId: tenant.id,
       projectId: project.id,
       planId: resolved.plan.id,
+      planStatus: resolved.plan.status ?? null,
     },
     error: null,
   }
@@ -211,6 +219,9 @@ export async function createPhase(
   const plan = await resolvePlan(organizationId, projectRef, planId)
   if (plan.error) return plan
   const { tenantId, projectId } = plan.data
+  if (plan.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
   const issueIds = [...new Set(input.issueIds ?? [])]
   const linkError = await validateIssueLinks(tenantId, projectId, issueIds)
   if (linkError) return { data: null, error: linkError }
@@ -249,8 +260,12 @@ export async function createPhase(
     )
       return { data: null, error: conflict }
     try {
+      const created = await repository.createPhase(build(input.number))
+      if (created.status === 'completed-run') {
+        return { data: null, error: getError('plan/completed') }
+      }
       return {
-        data: serializePhase(await repository.createPhase(build(input.number))),
+        data: serializePhase(created.row),
         error: null,
       }
     } catch (error) {
@@ -264,8 +279,12 @@ export async function createPhase(
     const next =
       (await repository.maxPhaseNumber(tenantId, plan.data.planId)) + 1
     try {
+      const created = await repository.createPhase(build(next))
+      if (created.status === 'completed-run') {
+        return { data: null, error: getError('plan/completed') }
+      }
       return {
-        data: serializePhase(await repository.createPhase(build(next))),
+        data: serializePhase(created.row),
         error: null,
       }
     } catch (error) {
@@ -289,14 +308,28 @@ export async function updatePhase(
     phaseId
   )
   if (resolved.error) return resolved
-  const row = await repository.updatePhase(resolved.data.phase.id, {
-    ...input,
-    updatedAt: toDbUnixSeconds(nowUnixSeconds()),
-  })
+  if (resolved.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
+  const updated = await repository.updatePhase(
+    resolved.data.tenantId,
+    resolved.data.planId,
+    resolved.data.phase.id,
+    {
+      ...input,
+      updatedAt: toDbUnixSeconds(nowUnixSeconds()),
+    }
+  )
+  if (updated.status === 'completed-run') {
+    return { data: null, error: getError('plan/completed') }
+  }
   const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
-    row.id,
+    updated.row.id,
   ])
-  return { data: serializePhase(row, counts.get(row.id)), error: null }
+  return {
+    data: serializePhase(updated.row, counts.get(updated.row.id)),
+    error: null,
+  }
 }
 
 /** Replaces the phase's Issue links with exactly `issueIds`. */
@@ -314,6 +347,9 @@ export async function setPhaseIssues(
     phaseId
   )
   if (resolved.error) return resolved
+  if (resolved.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
   const unique = [...new Set(issueIds)]
   const linkError = await validateIssueLinks(
     resolved.data.tenantId,
@@ -321,16 +357,23 @@ export async function setPhaseIssues(
     unique
   )
   if (linkError) return { data: null, error: linkError }
-  const row = await repository.replacePhaseIssues(
+  const updated = await repository.replacePhaseIssues(
     resolved.data.tenantId,
+    resolved.data.planId,
     resolved.data.phase.id,
     unique,
     toDbUnixSeconds(nowUnixSeconds())
   )
+  if (updated.status === 'completed-run') {
+    return { data: null, error: getError('plan/completed') }
+  }
   const counts = await repository.countBriefsByPhase(resolved.data.tenantId, [
-    row.id,
+    updated.row.id,
   ])
-  return { data: serializePhase(row, counts.get(row.id)), error: null }
+  return {
+    data: serializePhase(updated.row, counts.get(updated.row.id)),
+    error: null,
+  }
 }
 
 /** Notes are append-only: this module exposes no update or delete. */
@@ -349,6 +392,9 @@ export async function addNote(
   )
   if (resolved.error) return resolved
   const { tenantId, projectId } = resolved.data
+  if (resolved.data.planStatus === 'completed') {
+    return { data: null, error: getError('plan/completed') }
+  }
   if (input.issueId) {
     const linkError = await validateIssueLinks(tenantId, projectId, [
       input.issueId,
@@ -362,9 +408,10 @@ export async function addNote(
     input.authorExecutionId
   )
   if (invalidAuthor) return { data: null, error: invalidAuthor }
-  const row = await repository.createNote({
+  const created = await repository.createNote({
     id: generateId('phaseNote'),
     tenantId,
+    planId: resolved.data.planId,
     phaseId: resolved.data.phase.id,
     kind: input.kind,
     bodyMarkdown: input.bodyMarkdown,
@@ -373,7 +420,10 @@ export async function addNote(
     authorUserId: input.authorUserId ?? null,
     createdAt: toDbUnixSeconds(nowUnixSeconds()),
   })
-  return { data: serializeNote(row), error: null }
+  if (created.status === 'completed-run') {
+    return { data: null, error: getError('plan/completed') }
+  }
+  return { data: serializeNote(created.row), error: null }
 }
 
 /** Newest first. */

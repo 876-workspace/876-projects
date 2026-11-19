@@ -5,6 +5,7 @@ import {
   decodeSegment,
   docsBreadcrumb,
   docsMenuItemHref,
+  docsMenuLabel,
   docsSetHref,
   flattenSetMenu,
   menuPageIds,
@@ -39,6 +40,16 @@ describe('doc set routes', () => {
     expect(docsMenuItemHref(base, object!)).toBe(`${base}/projects-api/issues`)
     expect(docsMenuItemHref(base, create!)).toBe(
       `${base}/projects-api/issues#issues-create`
+    )
+  })
+
+  it('prefers computed menu label and falls back to title', () => {
+    const [object] = flattenSetMenu(menuFixture())
+    expect(docsMenuLabel({ ...object!, label: 'Computed label' })).toBe(
+      'Computed label'
+    )
+    expect(docsMenuLabel({ ...object!, label: undefined })).toBe(
+      'The Issue object'
     )
   })
 })

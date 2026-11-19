@@ -108,6 +108,7 @@ export const docsPageSchema = z.object({
   navigationOrder: z.number().nullable(),
   publishedRevisionId: z.string().nullable(),
   structureVersion: z.number().int().positive().default(1),
+  archivedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -538,6 +539,7 @@ export const docsNavPageSchema = z.strictObject({
   unitStatus: z.string().nullable().optional(),
   parentPageId: z.string().nullable(),
   navigationOrder: z.number().nullable(),
+  archivedAt: z.iso.datetime({ offset: true }).nullable().optional(),
 })
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 
@@ -652,3 +654,24 @@ export const docsMergeResultSchema = z.strictObject({
   warnings: z.array(z.string()),
 })
 export type DocsMergeResult = z.infer<typeof docsMergeResultSchema>
+
+export const docsBulkPageIdsSchema = z
+  .array(z.string().trim().min(1))
+  .min(1)
+  .max(100)
+
+export const docsBulkPagesInputSchema = z.strictObject({
+  pageIds: docsBulkPageIdsSchema,
+})
+export type DocsBulkPagesInput = z.infer<typeof docsBulkPagesInputSchema>
+
+export const docsDeletePagesInputSchema = docsBulkPagesInputSchema.extend({
+  confirm: z.literal(true),
+})
+export type DocsDeletePagesInput = z.infer<typeof docsDeletePagesInputSchema>
+
+export const docsBulkPagesResultSchema = z.strictObject({
+  updated: z.array(z.string()),
+  missing: z.array(z.string()),
+})
+export type DocsBulkPagesResult = z.infer<typeof docsBulkPagesResultSchema>

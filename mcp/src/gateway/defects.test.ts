@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -184,21 +187,27 @@ describe('gateway live findings', () => {
 
   it('says which context sections had nothing, and why', async () => {
     const g = await gateway()
-    const result = await handleContext(
-      {
-        registry: g.registry,
-        config: g.config,
-        getFeatures: () => ({}) as never,
-      },
-      { include: ['run', 'handoff', 'project'] },
-      extra
-    )
-    const text = textOf(result)
-    expect(text).toContain('## Run')
-    expect(text).toContain('## Handoff')
-    expect(text).toContain('## Project')
-    expect(text).toContain('The project for this work is unknown.')
-    expect(text).toMatch(/Run[\s\S]*needs a Run, which comes from a Brief/)
+    const emptyDir = mkdtempSync(join(tmpdir(), 'mcp-defects-no-manifest-'))
+    vi.spyOn(process, 'cwd').mockReturnValue(emptyDir)
+    try {
+      const result = await handleContext(
+        {
+          registry: g.registry,
+          config: g.config,
+          getFeatures: () => ({}) as never,
+        },
+        { include: ['run', 'handoff', 'project'] },
+        extra
+      )
+      const text = textOf(result)
+      expect(text).toContain('## Run')
+      expect(text).toContain('## Handoff')
+      expect(text).toContain('## Project')
+      expect(text).toContain('The project for this work is unknown.')
+      expect(text).toMatch(/Run[\s\S]*needs a Run, which comes from a Brief/)
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true })
+    }
   })
 
   it('returns an error when a section reports a rejected credential', async () => {

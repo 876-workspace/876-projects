@@ -283,6 +283,7 @@ export async function evaluateRunDocs(
         projectId,
         unitKey: { not: null },
         lifecycle: { not: 'archived' },
+        archivedAt: null,
       },
       select: {
         id: true,
@@ -580,6 +581,7 @@ export async function docsPublishedByExecution(
       projectId,
       id: { in: [...new Set(revisions.map((revision) => revision.pageId))] },
       unitKey: { not: null },
+      archivedAt: null,
     },
     select: {
       unitKey: true,

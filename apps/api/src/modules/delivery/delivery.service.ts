@@ -60,13 +60,14 @@ async function validateRunPlanPin(
   // projection contains only one primary Issue.
   const plan = await plans.retrieve(organizationId, projectId, planId)
   if (plan.error) return plan.error
+  const issueLinks = plan.data.associations.filter(
+    (link) =>
+      link.targetType === 'issue' &&
+      (link.relation === 'plans' || link.relation === 'primary_plan')
+  )
   if (
-    plan.data.associations.some(
-      (link) =>
-        link.targetType === 'issue' &&
-        link.targetId === issueId &&
-        (link.relation === 'plans' || link.relation === 'primary_plan')
-    )
+    issueLinks.some((link) => link.targetId === issueId) ||
+    (issueLinks.length === 0 && snapshot.data.page.issueId === null)
   )
     return null
   return getError('projects/invalid-request', {
@@ -80,9 +81,12 @@ import type {
   UpdateCriterionBody,
   UpdateRepositoryBody,
   UpdateRunBody,
+  UpsertCleanupReceiptBody,
 } from './delivery.schemas.js'
 import {
+  buildCleanupRecovery,
   serializeAcceptanceCriterion,
+  serializeCleanupReceipt,
   serializeDeliveryModuleState,
   serializeRun,
   serializeRunPlanAdoption,
@@ -90,6 +94,7 @@ import {
   serializeRepository,
   type RunRow,
   type SerializedAcceptanceCriterion,
+  type SerializedCleanupReceipt,
   type SerializedDeliveryModuleState,
   type SerializedRun,
   type SerializedProjectRepository,
@@ -1062,4 +1067,73 @@ export function createExecutionInTransaction(
   transaction: Prisma.TransactionClient
 ) {
   return repository.createExecution(params, transaction)
+}
+
+export async function getCleanupReceipt(
+  organizationId: string,
+  runId: string,
+  readAuthority: 'product' | 'operator' = 'product'
+): Promise<ServiceResult<SerializedCleanupReceipt>> {
+  const resolved = await (
+    readAuthority === 'operator' ? resolveTenant : resolveEnabledTenant
+  )(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const run = await resolveRun(resolved.data.id, runId)
+  if (run.error !== null) return run
+  const row = await repository.findCleanupReceipt(resolved.data.id, run.data.id)
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/cleanup-receipt-not-found'),
+    }
+  return { data: serializeCleanupReceipt(row), error: null }
+}
+
+export async function retrieveCleanupReceipt(
+  organizationId: string,
+  ref: string,
+  readAuthority: 'product' | 'operator' = 'product'
+): Promise<ServiceResult<SerializedCleanupReceipt>> {
+  const resolved = await (
+    readAuthority === 'operator' ? resolveTenant : resolveEnabledTenant
+  )(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const row = await repository.retrieveCleanupReceipt(resolved.data.id, ref)
+  if (!row)
+    return {
+      data: null,
+      error: getError('projects/cleanup-receipt-not-found'),
+    }
+  return { data: serializeCleanupReceipt(row), error: null }
+}
+
+export async function upsertCleanupReceipt(
+  organizationId: string,
+  runId: string,
+  body: UpsertCleanupReceiptBody
+): Promise<ServiceResult<SerializedCleanupReceipt>> {
+  const resolved = await resolveEnabledTenant(organizationId)
+  if (resolved.error !== null) return { data: null, error: resolved.error }
+  const run = await resolveRun(resolved.data.id, runId)
+  if (run.error !== null) return run
+  const existing = await repository.findCleanupReceipt(
+    resolved.data.id,
+    run.data.id
+  )
+  const remaining = body.remaining ?? []
+  const recovery =
+    body.recovery !== undefined
+      ? body.recovery
+      : buildCleanupRecovery(run.data.id, body.steps, remaining)
+  const timestamp = now()
+  const row = await repository.upsertCleanupReceipt({
+    id: existing?.id ?? generateId('runCleanupReceipt'),
+    tenantId: resolved.data.id,
+    runId: run.data.id,
+    steps: body.steps,
+    remaining,
+    recovery,
+    now: timestamp,
+  })
+  return { data: serializeCleanupReceipt(row), error: null }
 }

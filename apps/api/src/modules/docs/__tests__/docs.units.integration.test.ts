@@ -14,6 +14,7 @@ import { checkUnits, writeUnits } from '../docs.units.js'
 import type { DocsWriteUnitsInput } from '@876/projects/contracts'
 import * as preferences from '../../preferences/index.js'
 import { retrieveDetail, search } from '../docs.reads.js'
+import { getProjectConfig } from '../docs.project-config.js'
 import { approvePending } from '../docs.approval.repository.js'
 import { getProjectDocsReadiness } from '../../projects/project-docs.service.js'
 import { getProjectProgress } from '../../projects/project-progress.service.js'
@@ -378,6 +379,20 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       })
       expect(conflict.error).not.toBeNull()
       expect(await prisma.docsRevision.count({ where: { projectId } })).toBe(1)
+    })
+    it('returns project config without 400 after docs.write on a fresh project (D2)', async () => {
+      const written = await writeUnits(organizationId, projectId, {
+        batchId: 'fresh-project-config',
+        units: [unit],
+      })
+      expect(written.error).toBeNull()
+      expect(written.data?.published).toHaveLength(1)
+
+      const config = await getProjectConfig(organizationId, projectId)
+      expect(config.error).toBeNull()
+      expect(config.data).toMatchObject({
+        object: 'projects.docs-project-config',
+      })
     })
   }
 )

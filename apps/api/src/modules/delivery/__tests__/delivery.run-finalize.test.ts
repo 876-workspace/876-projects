@@ -1,0 +1,660 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getError } from '../../../http/errors.js'
+
+const mocks = vi.hoisted(() => ({
+  resolveEnabledTenant: vi.fn(),
+  resolveRun: vi.fn(),
+  importPlanningFolder: vi.fn(),
+  findPlanBySourceRef: vi.fn(),
+  listPlanDocuments: vi.fn(),
+  listDecisionsByRun: vi.fn(),
+  listDecisionsByScope: vi.fn(),
+  listRunChangedPaths: vi.fn(),
+  listExecutionsByRun: vi.fn(),
+  listRuntimeBindingsByExecutionIds: vi.fn(),
+  findCleanupReceipt: vi.fn(),
+  retrieveCleanupReceipt: vi.fn(),
+  upsertCleanupReceipt: vi.fn(),
+  recordCommit: vi.fn(),
+  resolveChangeRepository: vi.fn(),
+  findRunPullRequest: vi.fn(),
+  devLinksList: vi.fn(),
+  devLinksCreate: vi.fn(),
+  reconcilePullRequest: vi.fn(),
+  getStoredPullRequest: vi.fn(),
+  checkUnits: vi.fn(),
+}))
+
+vi.mock('../delivery.service.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../delivery.service.js')>()
+  return {
+    ...actual,
+    resolveEnabledTenant: mocks.resolveEnabledTenant,
+    resolveRun: mocks.resolveRun,
+  }
+})
+
+vi.mock('../delivery.plan-import.js', () => ({
+  importPlanningFolder: mocks.importPlanningFolder,
+}))
+
+vi.mock('../../plans/index.js', () => ({
+  findPlanBySourceRef: mocks.findPlanBySourceRef,
+}))
+
+vi.mock('../../plans/plans.service.js', () => ({
+  listPlanDocuments: mocks.listPlanDocuments,
+}))
+
+vi.mock('../delivery.repository.js', () => ({
+  listDecisionsByRun: mocks.listDecisionsByRun,
+  listDecisionsByScope: mocks.listDecisionsByScope,
+  listRunChangedPaths: mocks.listRunChangedPaths,
+  listExecutionsByRun: mocks.listExecutionsByRun,
+  listRuntimeBindingsByExecutionIds: mocks.listRuntimeBindingsByExecutionIds,
+  findCleanupReceipt: mocks.findCleanupReceipt,
+  retrieveCleanupReceipt: mocks.retrieveCleanupReceipt,
+  upsertCleanupReceipt: mocks.upsertCleanupReceipt,
+}))
+
+vi.mock('../delivery.attribution.js', () => ({
+  recordCommit: mocks.recordCommit,
+  resolveChangeRepository: mocks.resolveChangeRepository,
+}))
+
+vi.mock('../../development-links/development-links.service.js', () => ({
+  canonicalExternalId: (kind: string, url: string) => {
+    const m = /\/pull\/(\d+)$/.exec(url)
+    return kind === 'pull-request' && m ? m[1]! : null
+  },
+  findRunPullRequest: mocks.findRunPullRequest,
+  list: mocks.devLinksList,
+  create: mocks.devLinksCreate,
+}))
+
+vi.mock('../../code/code.service.js', () => ({
+  reconcilePullRequest: mocks.reconcilePullRequest,
+  getStoredPullRequest: mocks.getStoredPullRequest,
+}))
+
+vi.mock('../../docs/docs.units.js', () => ({
+  checkUnits: mocks.checkUnits,
+}))
+
+import { finalizeRun } from '../delivery.run-finalize.js'
+
+const ORG_ID = 'org_1'
+const TENANT_ID = 'ten_1'
+const RUN_ID = 'imprun_1'
+const PROJECT_ID = 'prj_1'
+const ISSUE_ID = 'iss_1'
+
+function makeRun(overrides: Record<string, unknown> = {}) {
+  return {
+    id: RUN_ID,
+    tenantId: TENANT_ID,
+    projectId: PROJECT_ID,
+    issueId: ISSUE_ID,
+    planId: 'plan_1',
+    status: 'verifying',
+    ...overrides,
+  }
+}
+
+describe('delivery.run-finalize', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    mocks.resolveEnabledTenant.mockResolvedValue({
+      data: { id: TENANT_ID },
+      error: null,
+    })
+    mocks.resolveRun.mockResolvedValue({ data: makeRun(), error: null })
+    mocks.importPlanningFolder.mockResolvedValue({
+      data: {
+        planId: 'plan_1',
+        runId: RUN_ID,
+        issueId: ISSUE_ID,
+        items: [{ path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'plan_1' }],
+        problems: [],
+        documents: { created: 0, updated: 0, unchanged: 0, notUploaded: [] },
+        skippedTools: false,
+      },
+      error: null,
+    })
+    mocks.findPlanBySourceRef.mockResolvedValue({ id: 'plan_1' })
+    mocks.listPlanDocuments.mockResolvedValue({ data: { data: [] }, error: null })
+    mocks.listDecisionsByRun.mockResolvedValue([])
+    mocks.listDecisionsByScope.mockResolvedValue([
+      {
+        id: 'dec_1',
+        number: 1,
+        sourceRef: 'decision:prj_1:my-plan/D01',
+      },
+    ])
+    mocks.listRunChangedPaths.mockResolvedValue([
+      { path: 'apps/api/src/index.ts', status: 'modified' },
+    ])
+    mocks.listExecutionsByRun.mockResolvedValue([
+      { id: 'agex_root', runId: RUN_ID, parentExecutionId: null, status: 'running' },
+      { id: 'agex_child_1', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'running' },
+      { id: 'agex_child_done', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'completed' },
+    ])
+    mocks.listRuntimeBindingsByExecutionIds.mockResolvedValue([
+      { executionId: 'agex_child_1', authority: 'projects', runtimeStatus: 'running' },
+    ])
+    mocks.findCleanupReceipt.mockResolvedValue(null)
+    mocks.upsertCleanupReceipt.mockImplementation(async (params) => ({
+      ...params,
+      createdAt: params.now,
+      updatedAt: params.now,
+    }))
+    mocks.recordCommit.mockResolvedValue({ data: { id: 'chg_1' }, error: null })
+    mocks.resolveChangeRepository.mockResolvedValue({ id: 'repo_1' })
+    mocks.findRunPullRequest.mockResolvedValue(null)
+    mocks.devLinksList.mockResolvedValue({ data: [], error: null })
+    mocks.devLinksCreate.mockResolvedValue({
+      data: { id: 'dl_1', state: 'open' },
+      error: null,
+    })
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+    mocks.getStoredPullRequest.mockResolvedValue({
+      data: null,
+      error: getError('projects/github-pull-request-not-found'),
+    })
+    mocks.checkUnits.mockResolvedValue({
+      data: { requirements: [], rejected: [] },
+      error: null,
+    })
+  })
+
+  it('runs server-side steps 1-4 and 9 in order, returns clientWork 5-8, and updates the same receipt idempotently on re-run', async () => {
+    const input = {
+      plan: {
+        folder: 'my-plan',
+        files: [
+          { path: 'plan.md', content: '# My Plan\n\nRun: imprun_1' },
+          {
+            path: 'decisions/D01-choice.md',
+            content: '---\nid: D01\nstatus: accepted\n---\n# D01: Choice\n\n## Decision\n\nDo X.',
+          },
+        ],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+      commits: [
+        {
+          sha: 'abcdef1234567',
+          parentSha: null,
+          committedAt: 1700000000,
+          remoteUrl: 'https://github.com/876/repo.git',
+          paths: [{ path: 'apps/api/src/index.ts', status: 'modified' as const }],
+        },
+      ],
+    }
+
+    const first = await finalizeRun(ORG_ID, RUN_ID, input)
+    expect(first.error).toBeNull()
+    expect(first.data?.prState).toBe('merged')
+    expect(first.data?.steps.map((s) => s.name)).toEqual([
+      'plan-import',
+      'decisions',
+      'links',
+      'docs-check',
+      'children',
+      'worktrees',
+      'temp',
+      'plan-folder',
+      'receipt',
+    ])
+    expect(first.data?.steps.slice(0, 4).every((s) => s.status === 'done')).toBe(
+      true
+    )
+    expect(first.data?.steps[8]?.status).toBe('done')
+    expect(first.data?.clientWork).toEqual([
+      {
+        step: 'children',
+        runId: RUN_ID,
+        openChildExecutionIds: ['agex_child_1'],
+        nonOwnedOpenChildExecutionIds: [],
+        allExecutionIds: ['agex_root', 'agex_child_1', 'agex_child_done'],
+      },
+      {
+        step: 'worktrees',
+        runId: RUN_ID,
+        executionIds: ['agex_root', 'agex_child_1', 'agex_child_done'],
+      },
+      {
+        step: 'temp',
+        runId: RUN_ID,
+        executionIds: ['agex_root', 'agex_child_1', 'agex_child_done'],
+      },
+      {
+        step: 'plan-folder',
+        runId: RUN_ID,
+        folder: 'plans/my-plan',
+        shouldRemove: true,
+        prState: 'merged',
+        removePlanFolder: false,
+        blockedReason: null,
+      },
+    ])
+
+    const receiptId = first.data?.receipt?.id
+    expect(receiptId).toMatch(/^rcr_/)
+
+    // Re-running finalize updates the exact same receipt ID and drops stale remaining entries
+    mocks.findCleanupReceipt.mockResolvedValue({
+      id: receiptId!,
+      tenantId: TENANT_ID,
+      runId: RUN_ID,
+      steps: [],
+      remaining: ['/worktrees/previously-dirty'],
+      recovery: 'old recovery',
+      createdAt: 100n,
+      updatedAt: 100n,
+    })
+
+    const second = await finalizeRun(ORG_ID, RUN_ID, input)
+    expect(second.error).toBeNull()
+    expect(second.data?.receipt?.id).toBe(receiptId)
+    expect(second.data?.remaining).toEqual([])
+  })
+
+  it('performs no mutations in dryRun mode (no commit write, no dev link write, no reconcile, no noImpact write, no receipt write)', async () => {
+    mocks.getStoredPullRequest.mockResolvedValue({
+      data: { state: 'open' },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+      commits: [
+        {
+          sha: 'abcdef1234567',
+          committedAt: 1700000000,
+          paths: [{ path: 'apps/api/src/index.ts', status: 'modified' }],
+        },
+      ],
+      noImpact: [{ path: 'apps/api/src/index.ts', reason: 'Internal refactor' }],
+      dryRun: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.dryRun).toBe(true)
+    expect(result.data?.prState).toBe('open')
+    expect(result.data?.receipt).toBeNull()
+    expect(mocks.recordCommit).not.toHaveBeenCalled()
+    expect(mocks.devLinksCreate).not.toHaveBeenCalled()
+    expect(mocks.reconcilePullRequest).not.toHaveBeenCalled()
+    expect(mocks.upsertCleanupReceipt).not.toHaveBeenCalled()
+    // checkUnits is called without noImpact writes during dryRun, and non-deleted statuses are omitted
+    expect(mocks.checkUnits).toHaveBeenCalledWith(
+      ORG_ID,
+      PROJECT_ID,
+      expect.objectContaining({
+        paths: [{ path: 'apps/api/src/index.ts' }],
+        runId: RUN_ID,
+      })
+    )
+    expect(mocks.checkUnits).toHaveBeenCalledWith(
+      ORG_ID,
+      PROJECT_ID,
+      expect.not.objectContaining({ noImpact: expect.anything() })
+    )
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: false, prState: 'open' })
+  })
+
+  it('fails decisions step and blocks plan-folder deletion when a decisions/D*.md file is missing as a Decision record', async () => {
+    mocks.listDecisionsByScope.mockResolvedValue([])
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [
+          { path: 'plan.md', content: '# My Plan' },
+          {
+            path: 'decisions/D02-missing.md',
+            content: '---\nid: D02\nstatus: accepted\n---\n# D02: Missing\n\n## Decision\n\nBody.',
+          },
+        ],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.steps.find((s) => s.name === 'decisions')?.status).toBe(
+      'failed'
+    )
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      blockedReason:
+        'plan-import or decisions failed; refusing to delete plan folder',
+    })
+    expect(result.data?.recovery).toContain('decisions')
+  })
+
+  it('fails docs-check when open requirements or rejected no-impact reasons exist', async () => {
+    mocks.checkUnits.mockResolvedValue({
+      data: {
+        requirements: [{ id: 'req_1', status: 'open' }],
+        rejected: [{ path: 'apps/api/src/index.ts', message: 'Invalid reason' }],
+      },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {})
+    expect(result.error).toBeNull()
+    const docsStep = result.data?.steps.find((s) => s.name === 'docs-check')
+    expect(docsStep?.status).toBe('failed')
+    expect(docsStep?.detail).toContain('1 open')
+    expect(docsStep?.detail).toContain('1 rejected')
+  })
+
+  it('never assumes a PR is merged when reconcile returns open or github is not connected', async () => {
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: null,
+      error: getError('projects/github-repository-not-connected'),
+    })
+    mocks.devLinksCreate.mockResolvedValue({
+      data: { id: 'dl_1', state: null },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/99',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.prState).toBeNull()
+    expect(result.data?.steps.find((s) => s.name === 'links')?.status).toBe(
+      'done'
+    )
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      prState: null,
+    })
+  })
+
+  it('separates externally launched open children into nonOwnedOpenChildExecutionIds and remaining', async () => {
+    mocks.listExecutionsByRun.mockResolvedValue([
+      { id: 'agex_root', runId: RUN_ID, parentExecutionId: null, status: 'running' },
+      { id: 'agex_owned', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'running' },
+      { id: 'agex_t3', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'running' },
+    ])
+    mocks.listRuntimeBindingsByExecutionIds.mockResolvedValue([
+      { executionId: 'agex_owned', authority: 'projects', runtimeStatus: 'running' },
+      { executionId: 'agex_t3', authority: 'external', runtimeStatus: 'running' },
+    ])
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {})
+    expect(result.error).toBeNull()
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'children')
+    ).toEqual({
+      step: 'children',
+      runId: RUN_ID,
+      openChildExecutionIds: ['agex_owned'],
+      nonOwnedOpenChildExecutionIds: ['agex_t3'],
+      allExecutionIds: ['agex_root', 'agex_owned', 'agex_t3'],
+    })
+    expect(result.data?.remaining).toContain('execution:agex_t3')
+  })
+
+  it('skips plan-import cleanly when re-running finalize on an already-completed Run with its own immutable plan', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'completed', planId: 'plan_1' }),
+      error: null,
+    })
+    mocks.importPlanningFolder.mockResolvedValue({
+      data: null,
+      error: getError('plan/completed'),
+    })
+    mocks.findPlanBySourceRef.mockResolvedValue({ id: 'plan_1' })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(result.error).toBeNull()
+    expect(
+      result.data?.steps.find((s) => s.name === 'plan-import')?.status
+    ).toBe('skipped')
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: true, blockedReason: null })
+  })
+
+  it('fails plan-import and blocks plan-folder deletion when given a DIFFERENT completed run plan folder', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'completed', planId: 'plan_1' }),
+      error: null,
+    })
+    mocks.importPlanningFolder.mockResolvedValue({
+      data: null,
+      error: getError('plan/completed'),
+    })
+    mocks.findPlanBySourceRef.mockResolvedValue({ id: 'plan_other' })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'other-plan',
+        files: [{ path: 'plan.md', content: '# Other Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(result.error).toBeNull()
+    expect(
+      result.data?.steps.find((s) => s.name === 'plan-import')?.status
+    ).toBe('failed')
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: false })
+  })
+
+  it('refuses plan-folder deletion when PR state is stored merged with no repo (not reconciled)', async () => {
+    mocks.findRunPullRequest.mockResolvedValue({
+      url: 'https://github.com/876/repo/pull/42',
+      repositoryId: null,
+      state: 'merged',
+    })
+    mocks.resolveChangeRepository.mockResolvedValue(null)
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.reconcilePullRequest).not.toHaveBeenCalled()
+    expect(result.data?.prState).toBe('merged')
+    expect(result.data?.steps.find((s) => s.name === 'links')?.detail).toContain(
+      'PR state: merged (stored, not reconciled)'
+    )
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      prState: 'merged',
+    })
+  })
+
+  it('allows plan-folder deletion only when code.reconcile confirms merged, and keeps folder when reconcile returns open', async () => {
+    mocks.reconcilePullRequest.mockResolvedValueOnce({
+      data: { state: 'merged' },
+      error: null,
+    })
+
+    const mergedRes = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(mergedRes.error).toBeNull()
+    expect(
+      mergedRes.data?.steps.find((s) => s.name === 'links')?.detail
+    ).toContain('PR state: merged (reconciled)')
+    expect(
+      mergedRes.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: true, prState: 'merged' })
+
+    mocks.reconcilePullRequest.mockResolvedValueOnce({
+      data: { state: 'open' },
+      error: null,
+    })
+
+    const openRes = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(openRes.error).toBeNull()
+    expect(openRes.data?.prState).toBe('open')
+    expect(
+      openRes.data?.steps.find((s) => s.name === 'links')?.detail
+    ).toContain('PR state: open (reconciled)')
+    expect(
+      openRes.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: false, prState: 'open' })
+  })
+
+  it('does not delete plan-folder on stored merged fallback after reconcile error and ignores issue PR links with runId null', async () => {
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: null,
+      error: getError('projects/github-repository-not-connected'),
+    })
+    mocks.getStoredPullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+
+    const fallbackRes = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(fallbackRes.error).toBeNull()
+    expect(fallbackRes.data?.prState).toBe('merged')
+    expect(
+      fallbackRes.data?.steps.find((s) => s.name === 'links')?.detail
+    ).toContain('PR state: merged (stored, not reconciled)')
+    expect(
+      fallbackRes.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: false, prState: 'merged' })
+
+    // Issue-level PR link with runId: null must NOT be treated as belonging to this Run
+    mocks.findRunPullRequest.mockResolvedValue(null)
+    mocks.devLinksList.mockResolvedValue({
+      data: [
+        {
+          kind: 'pull-request',
+          runId: null,
+          url: 'https://github.com/876/repo/pull/77',
+          repositoryId: 'repo_1',
+          state: 'merged',
+        },
+      ],
+      error: null,
+    })
+    mocks.reconcilePullRequest.mockClear()
+
+    const unlinkedRes = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+    })
+
+    expect(unlinkedRes.error).toBeNull()
+    expect(unlinkedRes.data?.prState).toBeNull()
+    expect(mocks.reconcilePullRequest).not.toHaveBeenCalled()
+    expect(
+      unlinkedRes.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({ shouldRemove: false, prState: null })
+  })
+
+  it('N06: fails plan-import and blocks plan-folder deletion when a Run pins plan A and the folder resolves to plan B', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ planId: 'plan_A' }),
+      error: null,
+    })
+    mocks.importPlanningFolder.mockResolvedValue({
+      data: {
+        planId: 'plan_B',
+        runId: RUN_ID,
+        issueId: ISSUE_ID,
+        items: [{ path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'plan_B' }],
+        problems: [],
+        documents: { created: 0, updated: 0, unchanged: 0, notUploaded: [] },
+        skippedTools: false,
+      },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'plan-b',
+        files: [{ path: 'plan.md', content: '# Plan B' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.importPlanningFolder).toHaveBeenCalledWith(
+      ORG_ID,
+      PROJECT_ID,
+      expect.objectContaining({
+        folder: 'plan-b',
+        expectRunId: RUN_ID,
+        expectPlanId: 'plan_A',
+      })
+    )
+    expect(result.data?.steps.find((s) => s.name === 'plan-import')).toEqual({
+      name: 'plan-import',
+      status: 'failed',
+      detail: "plan folder belongs to plan plan_B, not the Run's plan",
+    })
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      blockedReason:
+        'plan-import or decisions failed; refusing to delete plan folder',
+    })
+    // Must keep checking decisions against plan_A, NOT plan_B
+    expect(mocks.listDecisionsByScope).toHaveBeenCalledWith(TENANT_ID, {
+      planId: 'plan_A',
+    })
+  })
+})

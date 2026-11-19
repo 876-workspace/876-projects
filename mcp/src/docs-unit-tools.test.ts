@@ -38,14 +38,25 @@ function registry() {
     startingAfter?: string
     paths?: string[]
     units?: unknown[]
-  }) => Promise<{ isError?: boolean; content: { text: string }[] }>
+    pageIds?: string[]
+    confirm?: boolean
+  }) => Promise<{
+    isError?: boolean
+    content: { text: string }[]
+    structuredContent?: unknown
+  }>
   const tools = new Map<
     string,
     {
       definition: {
         inputSchema: z.ZodType
         description: string
-        annotations?: { readOnlyHint?: boolean }
+        annotations?: {
+          readOnlyHint?: boolean
+          destructiveHint?: boolean
+          idempotentHint?: boolean
+          openWorldHint?: boolean
+        }
       }
       handler: Handler
     }
@@ -56,7 +67,12 @@ function registry() {
       definition: {
         inputSchema: z.ZodType
         description: string
-        annotations?: { readOnlyHint?: boolean }
+        annotations?: {
+          readOnlyHint?: boolean
+          destructiveHint?: boolean
+          idempotentHint?: boolean
+          openWorldHint?: boolean
+        }
       },
       handler: Handler
     ) => tools.set(name, { definition, handler }),
@@ -769,4 +785,123 @@ it('prints the shared checklist once across the templates in docs.check', () => 
   expect(text.split('Before you call docs.write').length).toBe(2)
   expect(text).toContain('ENDPOINT SHAPE')
   expect(text).toContain('endpoint fields')
+})
+
+it('registers docs.archive, docs.restore and docs.delete with matching policy, annotations and bounds', () => {
+  const { client } = createClient()
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+
+  for (const [name, textKey, destructive, idempotent] of [
+    ['docs.archive', 'docsArchive', false, true],
+    ['docs.restore', 'docsRestore', false, true],
+    ['docs.delete', 'docsDelete', true, false],
+  ] as const) {
+    const def = tools.get(name)!.definition
+    expect(def.description).toBe(DOCS_TOOL_TEXT[textKey].description)
+    expect(def.annotations).toEqual({
+      readOnlyHint: false,
+      destructiveHint: destructive,
+      idempotentHint: idempotent,
+      openWorldHint: false,
+    })
+    expect(MCP_TOOL_POLICY[name]).toEqual({
+      access: 'write',
+      capability: 'documentation.manage',
+      resource: 'Project',
+    })
+  }
+
+  const archiveSchema = tools.get('docs.archive')!.definition.inputSchema
+  expect(archiveSchema.safeParse({ pageIds: ['dpg_1'] }).success).toBe(true)
+  expect(archiveSchema.safeParse({ pageIds: [] }).success).toBe(false)
+  expect(
+    archiveSchema.safeParse({
+      pageIds: Array.from({ length: 101 }, (_, i) => `dpg_${i}`),
+    }).success
+  ).toBe(false)
+
+  const deleteSchema = tools.get('docs.delete')!.definition.inputSchema
+  expect(deleteSchema.safeParse({ pageIds: ['dpg_1'] }).success).toBe(false)
+  expect(
+    deleteSchema.safeParse({ pageIds: ['dpg_1'], confirm: false }).success
+  ).toBe(false)
+  expect(
+    deleteSchema.safeParse({ pageIds: ['dpg_1'], confirm: true }).success
+  ).toBe(true)
+})
+
+it('routes docs.archive, docs.restore and docs.delete through client.docs and refuses unconfirmed delete or unauthorized workers', async () => {
+  const { client } = createClient()
+  const archiveSpy = vi
+    .spyOn(client.docs, 'archivePages')
+    .mockResolvedValue({ data: { updated: ['dpg_1'], missing: [] }, error: null })
+  const restoreSpy = vi
+    .spyOn(client.docs, 'restorePages')
+    .mockResolvedValue({ data: { updated: ['dpg_1'], missing: ['dpg_2'] }, error: null })
+  const deleteSpy = vi
+    .spyOn(client.docs, 'deletePages')
+    .mockResolvedValue({ data: { updated: ['dpg_1'], missing: [] }, error: null })
+
+  const { server, tools } = registry()
+  registerDocsUnitTools(server, client, config)
+
+  const archived = await tools.get('docs.archive')!.handler({
+    project: 'PROJ',
+    pageIds: ['dpg_1'],
+  })
+  expect(archived.isError).not.toBe(true)
+  expect(archiveSpy).toHaveBeenCalledWith(config.organizationId, 'PROJ', {
+    pageIds: ['dpg_1'],
+  })
+  expect(archived.content[0]!.text).toBe('Archived 1 page(s); 0 missing.')
+
+  const restored = await tools.get('docs.restore')!.handler({
+    project: 'PROJ',
+    pageIds: ['dpg_1', 'dpg_2'],
+  })
+  expect(restored.isError).not.toBe(true)
+  expect(restoreSpy).toHaveBeenCalledWith(config.organizationId, 'PROJ', {
+    pageIds: ['dpg_1', 'dpg_2'],
+  })
+  expect(restored.content[0]!.text).toBe('Restored 1 page(s); 1 missing.')
+
+  const unconfirmed = await tools.get('docs.delete')!.handler({
+    project: 'PROJ',
+    pageIds: ['dpg_1'],
+    confirm: false,
+  })
+  expect(unconfirmed.isError).toBe(true)
+  expect(unconfirmed.content[0]!.text).toContain('confirm: true')
+  expect(deleteSpy).not.toHaveBeenCalled()
+
+  const deleted = await tools.get('docs.delete')!.handler({
+    project: 'PROJ',
+    pageIds: ['dpg_1'],
+    confirm: true,
+  })
+  expect(deleted.isError).not.toBe(true)
+  expect(deleteSpy).toHaveBeenCalledWith(config.organizationId, 'PROJ', {
+    pageIds: ['dpg_1'],
+    confirm: true,
+  })
+  expect(deleted.content[0]!.text).toBe('Deleted 1 page(s); 0 missing.')
+
+  const workerRegistry = registry()
+  registerDocsUnitTools(workerRegistry.server, client, {
+    ...config,
+    principal: {
+      role: 'worker',
+      grant: { projectId: 'PROJ', executionId: 'exec_1' },
+      capabilities: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  })
+  archiveSpy.mockClear()
+  const denied = await workerRegistry.tools.get('docs.archive')!.handler({
+    project: 'PROJ',
+    pageIds: ['dpg_1'],
+  })
+  expect(denied.isError).toBe(true)
+  expect(archiveSpy).not.toHaveBeenCalled()
 })

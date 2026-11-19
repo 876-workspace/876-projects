@@ -17,6 +17,13 @@ export function createDocsRouter(): Router {
     docsTeamAuthorization(),
     controller.approve
   )
+  const maintainPagesAccess = [
+    requireInternalKeyOrSession({ module: 'documentation' }),
+    docsTeamAuthorization(),
+  ]
+  router.post('/pages/archive', maintainPagesAccess, controller.archivePages)
+  router.post('/pages/restore', maintainPagesAccess, controller.restorePages)
+  router.post('/pages/delete', maintainPagesAccess, controller.deletePages)
   const docsAccess = [
     requireInternalKey,
     requireModules('documentation'),

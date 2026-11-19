@@ -2,6 +2,8 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   changes: vi.fn(),
   pages: vi.fn(),
+  revisions: vi.fn(),
+  reqResolutions: vi.fn(),
   entities: vi.fn(),
   owners: vi.fn(),
   pathsForEntities: vi.fn(),
@@ -15,6 +17,8 @@ vi.mock('../../../db/index.js', () => ({
   prisma: {
     repositoryChange: { findMany: mocks.changes },
     docsPage: { findMany: mocks.pages },
+    docsRevision: { findMany: mocks.revisions },
+    docsRequirementResolution: { findMany: mocks.reqResolutions },
     docsProjectConfig: { findFirst: vi.fn(async () => null) },
     run: { findFirst: mocks.runFindFirst },
     softwareEntity: { findMany: mocks.entities },
@@ -33,13 +37,19 @@ vi.mock('../docs.requirements.repository.js', () => ({
   resolutionsForRun: mocks.resolutions,
   runIsFeature: mocks.feature,
 }))
-import { docsDebtForRun, evaluateRunDocs } from '../docs.reconcile.js'
+import {
+  docsDebtForRun,
+  docsPublishedByExecution,
+  evaluateRunDocs,
+} from '../docs.reconcile.js'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.changes.mockResolvedValue([
     { observedAt: 200n, changedPaths: [{ path: 'src/users.routes.ts' }] },
   ])
   mocks.pages.mockResolvedValue([])
+  mocks.revisions.mockResolvedValue([])
+  mocks.reqResolutions.mockResolvedValue([])
   mocks.entities.mockResolvedValue([])
   mocks.owners.mockResolvedValue([])
   mocks.pathsForEntities.mockResolvedValue(new Map())
@@ -264,4 +274,67 @@ it('derives and writes entity docDepth from gaps when a Run touches bound paths'
     'swent_app',
     'outline'
   )
+})
+
+it('excludes archived pages in evaluateRunDocs and docsPublishedByExecution', async () => {
+  const archivedPage = {
+    id: 'page_archived',
+    entityId: 'entity',
+    unitKey: 'endpoint:api/users',
+    unitKind: 'endpoint',
+    unitStatus: 'verified',
+    sourceAnchors: [{ path: 'src/users.routes.ts' }],
+    publishedRevisionId: 'rev_1',
+    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+    updatedAt: 300n,
+    sections: [],
+  }
+  const livePage = {
+    id: 'page_live',
+    entityId: 'entity',
+    unitKey: 'endpoint:api/live',
+    unitKind: 'endpoint',
+    unitStatus: 'verified',
+    sourceAnchors: [{ path: 'src/other.routes.ts' }],
+    publishedRevisionId: 'rev_2',
+    archivedAt: null,
+    updatedAt: 300n,
+    sections: [],
+  }
+  mocks.pages.mockImplementation(
+    async ({ where }: { where: { archivedAt?: unknown } }) =>
+      where.archivedAt === null
+        ? [archivedPage, livePage].filter((p) => p.archivedAt === null)
+        : [archivedPage, livePage]
+  )
+
+  const evalResult = await evaluateRunDocs('tenant', 'project', 'run')
+  expect(mocks.pages).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({
+        lifecycle: { not: 'archived' },
+        archivedAt: null,
+      }),
+    })
+  )
+  expect(evalResult.units.missing).toEqual(['src/users.routes.ts'])
+  expect(evalResult.evidence).toEqual([])
+
+  mocks.pages.mockClear()
+  mocks.revisions.mockResolvedValueOnce([
+    { pageId: 'page_archived' },
+    { pageId: 'page_live' },
+  ])
+  const published = await docsPublishedByExecution(
+    'tenant',
+    'project',
+    'run',
+    'exec_1'
+  )
+  expect(mocks.pages).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: expect.objectContaining({ archivedAt: null }),
+    })
+  )
+  expect(published.pages.map((p) => p.unitKey)).toEqual(['endpoint:api/live'])
 })

@@ -443,4 +443,143 @@ describe('guidance sync/check/diff CLI', () => {
     )
     expect(broken).toEqual([{ target: './actually-missing.md' }])
   })
+
+  it('fails guidance check --strict when AGENTS.md charter block differs or is missing, and passes when it matches', async () => {
+    const repoDir = makeTempRepo()
+    const canonicalDir = makeTempRepo()
+    const canonicalCharter = [
+      '<!-- BEGIN:876-ecosystem (synced from 876-projects; edit there, then run eight76 guidance sync) -->',
+      '',
+      '## 876 ecosystem rules',
+      '',
+      'Presence first.',
+      '',
+      '<!-- END:876-ecosystem -->',
+    ].join('\n')
+    const canonicalPath = path.join(canonicalDir, 'charter-block.md')
+    fs.writeFileSync(canonicalPath, canonicalCharter + '\n', 'utf8')
+
+    const recordedChecks: Array<{ result: string; findings: unknown[] }> = []
+    const fakeApi = {
+      organizationId: 'org_1',
+      baseUrl: 'http://projects.test',
+      projects: {
+        guidance: {
+          forRepository: vi.fn(async () => ({
+            data: {
+              organizationId: 'org_1',
+              repositoryId: 'repo_1',
+              channel: 'stable',
+              files: [],
+            },
+            error: null,
+          })),
+          recordStandardsCheck: vi.fn(
+            async (
+              _org: string,
+              repositoryId: string,
+              input: { result: string; findings: unknown[] }
+            ) => {
+              recordedChecks.push(input)
+              return {
+                data: {
+                  id: 'ver_charter',
+                  repositoryId,
+                  result: input.result,
+                  status: input.result === 'clean' ? 'passed' : 'failed',
+                  findingCount: input.findings.length,
+                  verifiedAt: 1700000000,
+                },
+                error: null,
+              }
+            }
+          ),
+        },
+      },
+    } as unknown as DelegationApi
+    const fakeGit: GitRunner = (args) => {
+      if (args[0] === 'rev-parse') return repoDir
+      if (args[0] === 'remote') return 'git@github.com:876/sample.git\n'
+      throw new Error(`Unexpected git args: ${args.join(' ')}`)
+    }
+
+    // 1. Matching charter block passes --strict
+    fs.writeFileSync(
+      path.join(repoDir, 'AGENTS.md'),
+      `# Sample\n\n${canonicalCharter}\n`,
+      'utf8'
+    )
+    const cleanOut = mockOutput()
+    expect(
+      await commandGuidanceCheck(['--strict', '--repo', repoDir], {
+        env: fakeEnv,
+        out: cleanOut,
+        api: fakeApi,
+        git: fakeGit,
+        canonicalCharterPath: canonicalPath,
+      })
+    ).toBe(0)
+    expect(recordedChecks.at(-1)?.result).toBe('clean')
+
+    // 2. Edited charter block fails --strict (and exits 0 without --strict)
+    fs.writeFileSync(
+      path.join(repoDir, 'AGENTS.md'),
+      `# Sample\n\n${canonicalCharter.replace('Presence first.', 'Presence optional.')}\n`,
+      'utf8'
+    )
+    const driftStrictOut = mockOutput()
+    expect(
+      await commandGuidanceCheck(['--strict', '--repo', repoDir], {
+        env: fakeEnv,
+        out: driftStrictOut,
+        api: fakeApi,
+        git: fakeGit,
+        canonicalCharterPath: canonicalPath,
+      })
+    ).toBe(1)
+    expect(driftStrictOut.lines).toContain(
+      'edited  AGENTS.md (876 ecosystem charter block differs from canonical)'
+    )
+    expect(recordedChecks.at(-1)).toMatchObject({
+      result: 'findings',
+      findings: [
+        expect.objectContaining({
+          kind: 'edited',
+          path: 'AGENTS.md',
+          slug: '876-ecosystem',
+        }),
+      ],
+    })
+
+    const driftNonStrictOut = mockOutput()
+    expect(
+      await commandGuidanceCheck(['--repo', repoDir], {
+        env: fakeEnv,
+        out: driftNonStrictOut,
+        api: fakeApi,
+        git: fakeGit,
+        canonicalCharterPath: canonicalPath,
+      })
+    ).toBe(0)
+
+    // 3. Missing charter block fails --strict
+    fs.writeFileSync(
+      path.join(repoDir, 'AGENTS.md'),
+      '# Sample\nNo charter block here.\n',
+      'utf8'
+    )
+    const missingOut = mockOutput()
+    expect(
+      await commandGuidanceCheck(['--strict', '--repo', repoDir], {
+        env: fakeEnv,
+        out: missingOut,
+        api: fakeApi,
+        git: fakeGit,
+        canonicalCharterPath: canonicalPath,
+      })
+    ).toBe(1)
+    expect(missingOut.lines).toContain(
+      'missing AGENTS.md (876 ecosystem charter block missing)'
+    )
+  })
 })

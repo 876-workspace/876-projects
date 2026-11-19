@@ -30,6 +30,7 @@ vi.mock('../plans/plan-phases.service.js', () => ({
 }))
 vi.mock('./delivery.service.js', () => ({
   createRun: async () => ({ data: { run: { id: 'run_1' } }, error: null }),
+  updateRun: async () => ({ data: { id: 'run_1' }, error: null }),
 }))
 vi.mock('./delivery.plan-service.js', () => ({
   createBrief: async (_o: string, _r: string, body: { key: string }) => ({
@@ -58,6 +59,9 @@ vi.mock('../run-tasks/index.js', () => ({ retrieveTask: mocks.retrieveTask }))
 vi.mock('./delivery.repository.js', () => ({
   retrieveProjectInTenant: async () => ({ id: 'prj_1' }),
   retrieveProjectRunBySourceRef: async () => null,
+  findRunByPlan: async () => null,
+  listRunsByIssue: async () => [],
+  findCompletedRunForPlan: async () => null,
   countBriefExecutions: async () => 0,
   listDependenciesByRun: async () => [],
   findPlanDecisionBySourceRef: async () => null,

@@ -49,7 +49,9 @@ describe('operation registry', () => {
     const { client, registry, close } = await connected()
     try {
       expect((await client.listTools()).tools).toHaveLength(6)
-      expect(registry.list()).toHaveLength(legacyTools.length)
+      expect(registry.list()).toHaveLength(
+        Object.keys(OPERATION_CATALOG).length
+      )
       expect(registry.list().filter((op) => op.pack)).toHaveLength(0)
     } finally {
       await close()
@@ -63,9 +65,15 @@ describe('operation registry', () => {
       expect([...registered].sort()).toEqual(Object.keys(OPERATION_CATALOG))
       expect(
         Object.values(OPERATION_CATALOG)
-          .map((entry) => entry.legacy)
+          .flatMap((entry) => (entry.legacy ? [entry.legacy] : []))
           .sort()
       ).toEqual([...legacyTools].sort())
+      expect(
+        Object.entries(OPERATION_CATALOG)
+          .filter(([, entry]) => !entry.legacy)
+          .map(([name]) => name)
+          .sort()
+      ).toEqual(['docs.archive', 'docs.delete', 'docs.restore'])
       for (const op of registry.list()) {
         expect(op.id).toBe(op.registeredName)
         expect(op.route).toBe(OPERATION_CATALOG[op.registeredName]!.route)

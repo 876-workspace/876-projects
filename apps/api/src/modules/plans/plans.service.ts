@@ -271,6 +271,9 @@ export async function writeIssuePlan(
       ? { data: dryRunResult({ data: null, error }), error: null }
       : { data: null, error }
   }
+  if (result.status === 'completed-run') {
+    return { data: null, error: getError('plan/completed') }
+  }
   if (result.status === 'conflict')
     return {
       data: null,
@@ -472,6 +475,8 @@ export async function update(
         description: 'Use projects_write resource issue_plan action update to revise a canonical Issue Plan.',
       }),
     }
+  if (current.data.status === 'completed')
+    return { data: null, error: getError('plan/completed') }
   const authorError = await collaboration.validateExecutionAuthor(
     organizationId,
     current.data.projectId,
@@ -573,6 +578,8 @@ export async function update(
   )
   if (written.status === 'not-found')
     return { data: null, error: getError('projects/plan-not-found') }
+  if (written.status === 'completed-run')
+    return { data: null, error: getError('plan/completed') }
   if (written.status === 'invalid-status') {
     const error = getError('projects/invalid-request', {
       param: 'status',

@@ -4,6 +4,7 @@ import {
   readConnectAccessToken,
   readCredentials,
 } from './credentials.js'
+import { readProjectManifest } from '../project-manifest.js'
 import { appendFile, readFile } from 'node:fs/promises'
 import {
   findHarnessPid,
@@ -345,6 +346,8 @@ export { GUIDANCE_NUDGE }
 export interface HookDeps {
   homeDir: string
   env: Record<string, string | undefined>
+  /** Working directory of the hooked harness; resolves `.876/project.json`. */
+  cwd?: string
   /** Overridable for tests; defaults to the credentials file + HTTP client. */
   api?: HookSessionApi | null
   timeoutMs?: number
@@ -643,14 +646,27 @@ async function handle(
     title: string,
     parent?: AgentSessionParentInput,
     plan?: string[]
-  ) => {
+  ): Promise<string | undefined> => {
     if (state.sessionId || !api) return
     // Scoped delegated hooks must only update their launcher-created execution.
     if (deps.env.PROJECTS_DELEGATION_TOKEN) return
     const projectId = deps.env.PROJECTS_PROJECT_ID?.trim()
+    const manifestResult =
+      !parent && !projectId && !deps.env.PROJECTS_PROJECT_KEY?.trim() && deps.cwd
+        ? readProjectManifest(deps.cwd)
+        : null
+    if (manifestResult?.status === 'invalid') {
+      return `.876/project.json invalid: ${manifestResult.error}`
+    }
+    const manifestProject =
+      manifestResult?.status === 'ok'
+        ? manifestResult.manifest.project
+        : undefined
     const projectKey =
       deps.env.PROJECTS_PROJECT_KEY?.trim() ||
-      (!projectId ? (await readCredentials(homeDir))?.projectKey : undefined)
+      (!projectId
+        ? (manifestProject ?? (await readCredentials(homeDir))?.projectKey)
+        : undefined)
     if (!parent && !projectId && !projectKey) return
     await withSessionStateLock(
       homeDir,
@@ -1192,13 +1208,13 @@ async function handle(
         todos.find((t) => t.status === 'in_progress') ??
         todos.find((t) => t.status === 'pending') ??
         todos[0]!
-      await ensureSession(
+      const diagnostic = await ensureSession(
         lead.title,
         undefined,
         todos.map((t) => t.title)
       )
       if (state.sessionId) await api.update(state.sessionId, { tasks: todos })
-      return ''
+      return diagnostic ? contextOutput(harness, event.kind, diagnostic) : ''
     }
     case 'subagent-start': {
       if (!api || !state.sessionId) return ''

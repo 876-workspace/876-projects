@@ -143,6 +143,21 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     capability: 'documentation.manage',
     resource: 'Project',
   },
+  'docs.archive': {
+    access: 'write',
+    capability: 'documentation.manage',
+    resource: 'Project',
+  },
+  'docs.restore': {
+    access: 'write',
+    capability: 'documentation.manage',
+    resource: 'Project',
+  },
+  'docs.delete': {
+    access: 'write',
+    capability: 'documentation.manage',
+    resource: 'Project',
+  },
   'docs.init': {
     access: 'write',
     capability: 'documentation.manage',

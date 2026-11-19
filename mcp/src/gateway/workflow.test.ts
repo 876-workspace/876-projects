@@ -136,6 +136,7 @@ describe('projects_workflow', () => {
     const g = await gateway()
     for (const name of [
       'delegate.cancel',
+      'docs.delete',
       'plan.supersede',
       'run.complete',
       'execution.report_promote',
@@ -155,6 +156,107 @@ describe('projects_workflow', () => {
       expect(handler.mock.calls[0]![0], name).toBe(name)
       handler.mockRestore()
     }
+  })
+
+  it('refuses docs.delete without confirm and routes docs.archive, docs.restore and confirmed docs.delete to Phase 3a endpoints', async () => {
+    const g = await gateway()
+    const requests: Array<{ url: string; method?: string; body?: unknown }> = []
+    g.fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url.includes('/guidance/version')) {
+        return Response.json({
+          data: { object: 'guidance-version', channel: 'stable', version: 1 },
+          error: null,
+        })
+      }
+      if (url.includes('/docs/pages/')) {
+        requests.push({
+          url,
+          method: init?.method,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        })
+        return Response.json({
+          data: { updated: ['dpg_1'], missing: ['dpg_missing'] },
+          error: null,
+        })
+      }
+      return Response.json({
+        data: { object: 'list', data: [] },
+        error: null,
+      })
+    })
+
+    const refused = await run(g, {
+      name: 'docs.delete',
+      input: { project: 'PROJ', pageIds: ['dpg_1'] },
+    })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain('docs.delete cannot be undone')
+    expect(requests).toHaveLength(0)
+
+    const refusedFalse = await run(g, {
+      name: 'docs.delete',
+      confirm: false,
+      input: { project: 'PROJ', pageIds: ['dpg_1'], confirm: true },
+    })
+    expect(refusedFalse.isError).toBe(true)
+    expect(textOf(refusedFalse)).toContain('docs.delete cannot be undone')
+    expect(requests).toHaveLength(0)
+
+    const refusedInnerFalse = await run(g, {
+      name: 'docs.delete',
+      confirm: true,
+      input: { project: 'PROJ', pageIds: ['dpg_1'], confirm: false },
+    })
+    expect(refusedInnerFalse.isError).toBe(true)
+    expect(requests).toHaveLength(0)
+
+    const archived = await run(g, {
+      name: 'docs.archive',
+      input: { project: 'PROJ', pageIds: ['dpg_1', 'dpg_missing'] },
+    })
+    expect(archived.isError).not.toBe(true)
+    expect(textOf(archived)).toContain('docs.archive: done')
+    expect(textOf(archived)).toContain('Archived 1 page(s); 1 missing.')
+    expect(archived.structuredContent).toEqual({
+      updated: ['dpg_1'],
+      missing: ['dpg_missing'],
+    })
+
+    const restored = await run(g, {
+      name: 'docs.restore',
+      input: { project: 'PROJ', pageIds: ['dpg_1'] },
+    })
+    expect(restored.isError).not.toBe(true)
+    expect(textOf(restored)).toContain('docs.restore: done')
+    expect(textOf(restored)).toContain('Restored 1 page(s); 1 missing.')
+
+    const deleted = await run(g, {
+      name: 'docs.delete',
+      confirm: true,
+      input: { project: 'PROJ', pageIds: ['dpg_1'] },
+    })
+    expect(deleted.isError).not.toBe(true)
+    expect(textOf(deleted)).toContain('docs.delete: done')
+    expect(textOf(deleted)).toContain('Deleted 1 page(s); 1 missing.')
+
+    expect(requests).toEqual([
+      {
+        url: `${g.config.apiUrl}/v1/organizations/${g.config.organizationId}/projects/PROJ/docs/pages/archive`,
+        method: 'POST',
+        body: { pageIds: ['dpg_1', 'dpg_missing'] },
+      },
+      {
+        url: `${g.config.apiUrl}/v1/organizations/${g.config.organizationId}/projects/PROJ/docs/pages/restore`,
+        method: 'POST',
+        body: { pageIds: ['dpg_1'] },
+      },
+      {
+        url: `${g.config.apiUrl}/v1/organizations/${g.config.organizationId}/projects/PROJ/docs/pages/delete`,
+        method: 'POST',
+        body: { pageIds: ['dpg_1'], confirm: true },
+      },
+    ])
   })
 
   it('previews with a native dryRun flag, or validates only', async () => {

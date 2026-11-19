@@ -19,10 +19,11 @@ const NAV_SELECT = {
   unitStatus: true,
   parentPageId: true,
   navigationOrder: true,
+  archivedAt: true,
   entity: { select: { docDepth: true } },
 } as const
 
-const LIVE_PAGE = { lifecycle: { not: 'archived' } } as const
+const LIVE_PAGE = { lifecycle: { not: 'archived' }, archivedAt: null } as const
 const PUBLISHED_PAGE = { publishedRevisionId: { not: null } } as const
 // the docs.init workflow stub pages have no revision and sit on a proposed stub entity; they
 // stay listed and openable so readers see what is mapped but not yet written.
@@ -30,12 +31,11 @@ export const STUB_UNIT_PAGE = {
   unitStatus: 'stub',
   unitKey: { not: null },
 } as const
-export const READER_PAGE = {
+export const READER_PAGE_INCLUDING_ARCHIVED = {
   // The Projects reader is an internal project surface. Customer-visible
   // content belongs to the separately permissioned customer portal and must
   // never flow through these project-member reads.
   visibility: 'internal',
-  ...LIVE_PAGE,
   OR: [
     STUB_UNIT_PAGE,
     {
@@ -51,6 +51,11 @@ export const READER_PAGE = {
       ],
     },
   ],
+} satisfies Prisma.DocsPageWhereInput
+export const READER_PAGE = {
+  visibility: 'internal',
+  ...LIVE_PAGE,
+  OR: READER_PAGE_INCLUDING_ARCHIVED.OR,
 } satisfies Prisma.DocsPageWhereInput
 
 export function relevantPageIds(
@@ -94,10 +99,14 @@ export async function listReaderPages(
   tenantId: string,
   projectId: string,
   filter: Prisma.DocsPageWhereInput = {},
-  limit = 500
+  limit = 500,
+  options: { includeArchived?: boolean } = {}
 ) {
+  const gate = options.includeArchived
+    ? READER_PAGE_INCLUDING_ARCHIVED
+    : READER_PAGE
   return prisma.docsPage.findMany({
-    where: { AND: [READER_PAGE, filter], tenantId, projectId },
+    where: { AND: [gate, filter], tenantId, projectId },
     select: NAV_SELECT,
     orderBy: [{ navigationOrder: 'asc' }, { key: 'asc' }],
     take: Math.min(Math.max(limit, 1), 500),
@@ -329,6 +338,7 @@ export function listEntityDocs(
       tenantId,
       projectId,
       lifecycle: 'active',
+      archivedAt: null,
       OR: [{ entityId }, ...(docPageId ? [{ id: docPageId }] : [])],
     },
     select: { id: true, key: true, title: true },
@@ -353,6 +363,7 @@ function projectUnitPageScope(tenantId: string, projectId: string) {
     tenantId,
     projectId,
     lifecycle: 'active',
+    archivedAt: null,
     unitKind: { not: null },
   }
 }

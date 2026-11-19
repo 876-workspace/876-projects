@@ -1,17 +1,33 @@
 import { readFile, stat } from 'node:fs/promises'
 import {
+  createProjectsClient,
+  createProjectsServiceCredential,
+} from '@876/projects'
+import {
   formatBuildProvenance,
   type BuildCurrency,
 } from '@876/projects/agent-tools/build-provenance'
 import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
 import type { AgentToolsBuilds } from '../build-currency.js'
-
+import {
+  checkCharterBlock,
+  findRepoRootForCharter,
+} from '../charter-block.js'
 import type { HostEnvironment } from '../env.js'
 import {
+  readProjectManifest,
+  type ProjectManifest,
+} from '../project-manifest.js'
+import { cliClientIdentity } from '../version.js'
+import {
+  createConnectServiceCredential,
   credentialsPath,
+  readConnectAccessToken,
   readCredentials,
   readCredentialsFile,
   validatePlatformKey,
+  type ConnectSession,
+  type Credentials,
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
 import {
@@ -25,6 +41,13 @@ export interface DoctorCheck {
   name: string
   ok: boolean
   detail: string
+}
+
+export interface DoctorOptions {
+  /** Working directory for repository checks (`project manifest`, `charter block`). */
+  cwd?: string
+  /** Override path to the canonical charter block file; pass `null` to treat it as unreachable. */
+  canonicalCharterPath?: string | null
 }
 
 async function readOptional(path: string): Promise<string | null> {
@@ -42,7 +65,9 @@ export async function runDoctor(
   fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
   now: () => number = epochSeconds,
   /** Build currency to report; `eight76 doctor` passes it, `connect` does not. */
-  builds: AgentToolsBuilds | null = null
+  builds: AgentToolsBuilds | null = null,
+  /** Repository checks; `eight76 doctor` passes `{ cwd }`, `connect` does not. */
+  options?: DoctorOptions
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = []
   const file = await readCredentialsFile(env.homeDir)
@@ -166,6 +191,95 @@ export async function runDoctor(
       })
     }
   }
+  if (options?.cwd) {
+    const manifestResult = readProjectManifest(options.cwd)
+    if (manifestResult.status === 'missing') {
+      checks.push({
+        name: 'project manifest',
+        ok: false,
+        detail:
+          'missing (.876/project.json not found); create .876/project.json with organization, project, and profile',
+      })
+    } else if (manifestResult.status === 'invalid') {
+      checks.push({
+        name: 'project manifest',
+        ok: false,
+        detail: `invalid (${manifestResult.path}): ${manifestResult.error}`,
+      })
+    } else {
+      const { manifest } = manifestResult
+      const lookup = await verifyManifestProject(
+        manifest,
+        creds,
+        connect,
+        env,
+        fetchImpl,
+        now
+      )
+      if (lookup.ok) {
+        checks.push({
+          name: 'project manifest',
+          ok: true,
+          detail: `${lookup.key} (${lookup.name}) in ${manifest.organization} (profile ${manifest.profile})`,
+        })
+      } else if (lookup.notFound) {
+        checks.push({
+          name: 'project manifest',
+          ok: false,
+          detail: `project "${manifest.project}" not found in organization ${manifest.organization} (${manifestResult.path})`,
+        })
+      } else {
+        checks.push({
+          name: 'project manifest',
+          ok: false,
+          detail: `valid (${manifest.project} in ${manifest.organization}), but project lookup failed: ${lookup.error}`,
+        })
+      }
+    }
+
+    const repoRoot =
+      manifestResult.status === 'missing'
+        ? findRepoRootForCharter(options.cwd)
+        : manifestResult.repoRoot
+    const charter = checkCharterBlock(repoRoot, options.canonicalCharterPath)
+    switch (charter.status) {
+      case 'matches':
+        checks.push({
+          name: 'charter block',
+          ok: true,
+          detail: `present and matches canonical (${charter.canonicalPath})`,
+        })
+        break
+      case 'present-unverified':
+        checks.push({
+          name: 'charter block',
+          ok: true,
+          detail: `present in ${charter.agentsPath} (canonical charter file not reachable)`,
+        })
+        break
+      case 'differs':
+        checks.push({
+          name: 'charter block',
+          ok: false,
+          detail: `AGENTS.md charter block differs from canonical (${charter.canonicalPath}); copy the block from the canonical file`,
+        })
+        break
+      case 'missing-block':
+        checks.push({
+          name: 'charter block',
+          ok: false,
+          detail: `missing 876-ecosystem charter block in ${charter.agentsPath}`,
+        })
+        break
+      case 'missing-file':
+        checks.push({
+          name: 'charter block',
+          ok: false,
+          detail: `AGENTS.md not found in ${repoRoot}`,
+        })
+        break
+    }
+  }
   return checks
 
   function expired(ttl: number, refreshable: boolean): boolean {
@@ -196,6 +310,88 @@ export async function runDoctor(
 /** Current and installed-package builds pass; stale or missing ones need `agent-tools:build`. */
 function isBuildOk(currency: BuildCurrency): boolean {
   return currency.status === 'current' || currency.status === 'unknown'
+}
+
+type ManifestProjectLookup =
+  | { ok: true; id: string; key: string; name: string }
+  | { ok: false; notFound: true }
+  | { ok: false; notFound?: false; error: string }
+
+async function verifyManifestProject(
+  manifest: ProjectManifest,
+  creds: Credentials | null,
+  connect: ConnectSession | null,
+  env: HostEnvironment,
+  fetchImpl: typeof fetch,
+  now: () => number
+): Promise<ManifestProjectLookup> {
+  let baseUrl: string
+  let credential
+  if (connect) {
+    const token = await readConnectAccessToken(env.homeDir, {
+      fetch: fetchImpl,
+      now,
+    })
+    if (!token) {
+      return {
+        ok: false,
+        error: 'connect access token missing or could not be refreshed',
+      }
+    }
+    baseUrl = connect.projectsApiUrl ?? connect.origin
+    credential = createConnectServiceCredential(async () => token.accessToken)
+  } else if (creds) {
+    baseUrl = creds.projectsApiUrl ?? creds.apiUrl
+    credential = createProjectsServiceCredential({
+      secretKey: creds.apiKey,
+      baseUrl,
+      fetch: fetchImpl,
+    })
+  } else {
+    return {
+      ok: false,
+      error: 'credentials missing; run eight76 connect or eight76 login',
+    }
+  }
+
+  const client = createProjectsClient({
+    baseUrl,
+    credential,
+    fetch: fetchImpl,
+    client: cliClientIdentity(),
+  })
+
+  try {
+    let startingAfter: string | undefined
+    const needleUpper = manifest.project.toUpperCase()
+    do {
+      const listed = await client.projects.list(manifest.organization, {
+        limit: 100,
+        includeArchived: true,
+        ...(startingAfter ? { startingAfter } : {}),
+        signal: AbortSignal.timeout(5000),
+      })
+      if (listed.error) {
+        return { ok: false, error: listed.error.message }
+      }
+      const match = listed.data.data.find(
+        (project) =>
+          project.id === manifest.project ||
+          project.key.toUpperCase() === needleUpper
+      )
+      if (match) {
+        return { ok: true, id: match.id, key: match.key, name: match.name }
+      }
+      if (!listed.data.has_more) break
+      startingAfter = listed.data.data.at(-1)?.id
+    } while (startingAfter)
+    return { ok: false, notFound: true }
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
 }
 
 export const renderCheck = (c: DoctorCheck) =>

@@ -17,7 +17,20 @@ import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as collectorsRepository from './docs.collectors.repository.js'
 import * as repository from './docs.generators.repository.js'
+import { buildReferenceFormulaBody } from './docs.reference-generators.js'
 import type { PublicationInput } from './docs.publication.repository.js'
+
+export {
+  buildCliFormula,
+  buildErrorCatalogFormula,
+  buildMcpToolFormula,
+  buildOpenApiFormula,
+  buildPrismaCollectorFormula,
+  buildReferenceFormulaBody,
+  buildSchemaFormula,
+  buildTypeDocCollectorFormula,
+  buildTypeDocFormula,
+} from './docs.reference-generators.js'
 
 /** TypeDoc snapshots populate generator-owned fields on sdk-resource and sdk-method unit pages while preserving agent-owned fields and prose. */
 export async function refreshGeneratedTypedoc(
@@ -463,10 +476,14 @@ export async function refreshGeneratedSections(
       result.skipped.push(item.sectionId)
       continue
     }
+    const formulaBodyMarkdown = buildReferenceFormulaBody(
+      generated.generator,
+      item.snapshot
+    )
     const updated = await repository.refreshSection(
       item.sectionId,
       {
-        bodyMarkdown: generated.bodyMarkdown,
+        bodyMarkdown: formulaBodyMarkdown || generated.bodyMarkdown,
         version: section.version + 1,
         sourceFingerprint: generated.fingerprint,
         verifiedRevision: input.verifiedSha,

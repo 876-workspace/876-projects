@@ -64,6 +64,31 @@ export async function phaseNumberExists(
   )
 }
 
+export type PlanPhaseWriteResult<T> =
+  | { status: 'ok'; row: T }
+  | { status: 'completed-run' }
+
+/**
+ * Checks plan status and completed Run membership inside the write transaction
+ * so a Run completing concurrently cannot race a phase or note write.
+ */
+async function isPlanImmutableInTx(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  planId: string
+): Promise<boolean> {
+  const plan = await tx.plan.findFirst({
+    where: { id: planId, tenantId },
+    select: { status: true },
+  })
+  if (plan?.status === 'completed') return true
+  const completedRun = await tx.run.findFirst({
+    where: { tenantId, planId, status: 'completed' },
+    select: { id: true },
+  })
+  return Boolean(completedRun)
+}
+
 /** Issue ids that exist, are not deleted and belong to the project. */
 export async function issueIdsInProject(
   tenantId: string,
@@ -92,26 +117,34 @@ export async function createPhase(params: {
   createdByExecutionId: string | null
   issueIds: string[]
   createdAt: bigint
-}): Promise<PlanPhaseRow> {
+}): Promise<PlanPhaseWriteResult<PlanPhaseRow>> {
   const { issueIds, createdAt, ...data } = params
-  return prisma.planPhase.create({
-    data: {
-      ...data,
-      createdAt,
-      updatedAt: createdAt,
-      issues: {
-        create: issueIds.map((issueId) => ({
-          issueId,
-          tenantId: params.tenantId,
-          createdAt,
-        })),
+  return prisma.$transaction(async (tx) => {
+    if (await isPlanImmutableInTx(tx, params.tenantId, params.planId)) {
+      return { status: 'completed-run' } as const
+    }
+    const row = await tx.planPhase.create({
+      data: {
+        ...data,
+        createdAt,
+        updatedAt: createdAt,
+        issues: {
+          create: issueIds.map((issueId) => ({
+            issueId,
+            tenantId: params.tenantId,
+            createdAt,
+          })),
+        },
       },
-    },
-    include: withIssues,
+      include: withIssues,
+    })
+    return { status: 'ok', row } as const
   })
 }
 
-export function updatePhase(
+export async function updatePhase(
+  tenantId: string,
+  planId: string,
   id: string,
   data: {
     title?: string
@@ -120,21 +153,31 @@ export function updatePhase(
     position?: number
     updatedAt: bigint
   }
-): Promise<PlanPhaseRow> {
-  return prisma.planPhase.update({
-    where: { id },
-    data,
-    include: withIssues,
+): Promise<PlanPhaseWriteResult<PlanPhaseRow>> {
+  return prisma.$transaction(async (tx) => {
+    if (await isPlanImmutableInTx(tx, tenantId, planId)) {
+      return { status: 'completed-run' } as const
+    }
+    const row = await tx.planPhase.update({
+      where: { id },
+      data,
+      include: withIssues,
+    })
+    return { status: 'ok', row } as const
   })
 }
 
 export async function replacePhaseIssues(
   tenantId: string,
+  planId: string,
   phaseId: string,
   issueIds: string[],
   timestamp: bigint
-): Promise<PlanPhaseRow> {
+): Promise<PlanPhaseWriteResult<PlanPhaseRow>> {
   return prisma.$transaction(async (tx) => {
+    if (await isPlanImmutableInTx(tx, tenantId, planId)) {
+      return { status: 'completed-run' } as const
+    }
     await tx.planPhaseIssue.deleteMany({ where: { tenantId, phaseId } })
     if (issueIds.length > 0)
       await tx.planPhaseIssue.createMany({
@@ -145,17 +188,19 @@ export async function replacePhaseIssues(
           createdAt: timestamp,
         })),
       })
-    return tx.planPhase.update({
+    const row = await tx.planPhase.update({
       where: { id: phaseId },
       data: { updatedAt: timestamp },
       include: withIssues,
     })
+    return { status: 'ok', row } as const
   })
 }
 
-export function createNote(params: {
+export async function createNote(params: {
   id: string
   tenantId: string
+  planId: string
   phaseId: string
   kind: string
   bodyMarkdown: string
@@ -163,8 +208,15 @@ export function createNote(params: {
   authorExecutionId: string | null
   authorUserId: string | null
   createdAt: bigint
-}): Promise<PhaseNoteRow> {
-  return prisma.phaseNote.create({ data: params })
+}): Promise<PlanPhaseWriteResult<PhaseNoteRow>> {
+  const { planId, ...data } = params
+  return prisma.$transaction(async (tx) => {
+    if (await isPlanImmutableInTx(tx, params.tenantId, planId)) {
+      return { status: 'completed-run' } as const
+    }
+    const row = await tx.phaseNote.create({ data })
+    return { status: 'ok', row } as const
+  })
 }
 
 export function listNotes(

@@ -52,6 +52,16 @@ export const errorCatalogEntrySchema = z.strictObject({
     .enum(['active', 'deprecated', 'renamed', 'removed'])
     .default('active'),
   renamedTo: z.string().max(300).nullable().optional(),
+  thrownBy: z
+    .array(
+      z.strictObject({
+        path: z.string().min(1).max(1024),
+        symbol: z.string().min(1).max(300).optional(),
+        line: z.number().int().positive().optional(),
+      })
+    )
+    .max(50)
+    .optional(),
   annotation: errorAnnotationSchema.optional(),
   annotationProvenance: docsProvenanceSchema.optional(),
 })
@@ -119,9 +129,22 @@ export const errorAnnotationResultSchema = z.object({
 
 const mcpToolSnapshotSchema = z.strictObject({
   name: z.string().min(1),
+  title: z.string().max(300).nullable().optional(),
   description: z.string().nullable().optional(),
   inputSchema: z.unknown().optional(),
   outputSchema: z.unknown().optional(),
+  sequencing: z.string().max(4000).nullable().optional(),
+  sideEffects: z.array(z.string().min(1).max(2000)).max(50).optional(),
+  examples: z
+    .array(
+      z.strictObject({
+        title: z.string().min(1).max(200).optional(),
+        input: z.unknown(),
+        output: z.unknown().optional(),
+      })
+    )
+    .max(20)
+    .optional(),
 })
 export type McpToolSnapshot = z.infer<typeof mcpToolSnapshotSchema>
 
@@ -149,11 +172,38 @@ const openApiOperationSnapshotSchema = z.strictObject({
   method: z.string().min(1),
   path: z.string().min(1),
   summary: z.string().nullable().optional(),
+  description: z.string().max(10000).nullable().optional(),
+  auth: z.string().max(2000).nullable().optional(),
+  dataScope: z.string().max(2000).nullable().optional(),
+  deprecated: z.boolean().optional(),
   scopes: z.array(z.string()).optional(),
   parameters: z.unknown().optional(),
   requestBody: z.unknown().optional(),
   responses: z.unknown().optional(),
   security: z.unknown().optional(),
+  errors: z
+    .array(
+      z.strictObject({
+        code: z.string().min(1).max(300),
+        status: z.number().int().min(100).max(599).optional(),
+        retryable: z.boolean().optional(),
+        trigger: z.string().max(2000).optional(),
+      })
+    )
+    .max(200)
+    .optional(),
+  sideEffects: z.array(z.string().min(1).max(2000)).max(50).optional(),
+  examples: z
+    .array(
+      z.strictObject({
+        language: z.string().min(1).max(80),
+        title: z.string().min(1).max(200).optional(),
+        code: z.string().max(20000),
+        response: z.string().max(20000).optional(),
+      })
+    )
+    .max(30)
+    .optional(),
 })
 export type OpenApiOperationSnapshot = z.infer<
   typeof openApiOperationSnapshotSchema
@@ -181,6 +231,55 @@ const typeDocSymbolSnapshotSchema = z.strictObject({
     .optional(),
   signature: z.string().min(1).max(8000),
   description: z.string().max(5000).nullable().optional(),
+  since: z.string().max(200).nullable().optional(),
+  async: z.boolean().optional(),
+  deprecated: z.boolean().optional(),
+  parameters: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(200),
+        type: z.string().min(1).max(2000),
+        required: z.boolean().optional(),
+        nullable: z.boolean().optional(),
+        default: z.union([z.string(), z.number(), z.boolean()]).nullable().optional(),
+        description: z.string().max(5000).nullable().optional(),
+      })
+    )
+    .max(200)
+    .optional(),
+  returns: z
+    .union([
+      z.string().max(5000),
+      z.strictObject({
+        type: z.string().min(1).max(2000),
+        description: z.string().max(5000).nullable().optional(),
+        fields: z.unknown().optional(),
+        example: z.unknown().optional(),
+      }),
+    ])
+    .nullable()
+    .optional(),
+  errors: z
+    .array(
+      z.strictObject({
+        code: z.string().min(1).max(300),
+        when: z.string().max(2000).optional(),
+      })
+    )
+    .max(100)
+    .optional(),
+  examples: z
+    .array(
+      z.strictObject({
+        language: z.string().min(1).max(80),
+        title: z.string().min(1).max(200).optional(),
+        code: z.string().max(20000),
+        response: z.string().max(20000).optional(),
+      })
+    )
+    .max(30)
+    .optional(),
+  source: z.string().max(1024).nullable().optional(),
 })
 export type TypeDocSymbolSnapshot = z.infer<typeof typeDocSymbolSnapshotSchema>
 
@@ -193,8 +292,39 @@ export type TypeDocSnapshot = z.infer<typeof typeDocSnapshotSchema>
 const cliCommandSnapshotSchema = z.strictObject({
   name: z.string().min(1).max(300),
   description: z.string().max(5000).nullable().optional(),
+  usage: z.string().max(1000).nullable().optional(),
   args: z.unknown().optional(),
   options: z.unknown().optional(),
+  env: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(200),
+        required: z.boolean().optional(),
+        description: z.string().max(2000).optional(),
+      })
+    )
+    .max(100)
+    .optional(),
+  exitCodes: z
+    .array(
+      z.strictObject({
+        code: z.number().int().min(0).max(255),
+        meaning: z.string().min(1).max(2000),
+      })
+    )
+    .max(50)
+    .optional(),
+  examples: z
+    .array(
+      z.strictObject({
+        language: z.string().min(1).max(80).optional(),
+        title: z.string().min(1).max(200).optional(),
+        code: z.string().max(20000),
+        output: z.string().max(20000).optional(),
+      })
+    )
+    .max(20)
+    .optional(),
   output: z.unknown().optional(),
 })
 export type CliCommandSnapshot = z.infer<typeof cliCommandSnapshotSchema>
@@ -210,6 +340,8 @@ const configPropertySnapshotSchema = z.strictObject({
   type: z.string().min(1).max(120),
   required: z.boolean().optional(),
   default: z.unknown().optional(),
+  secret: z.boolean().optional(),
+  scope: z.string().max(200).nullable().optional(),
   description: z.string().max(2000).nullable().optional(),
 })
 export type ConfigPropertySnapshot = z.infer<
@@ -232,6 +364,13 @@ const dataFieldSnapshotSchema = z.strictObject({
   name: z.string().min(1).max(300),
   type: z.string().min(1).max(300),
   required: z.boolean().optional(),
+  nullable: z.boolean().optional(),
+  list: z.boolean().optional(),
+  default: z.union([z.string(), z.number(), z.boolean()]).nullable().optional(),
+  attributes: z.array(z.string().max(2000)).max(50).optional(),
+  secondary: z.boolean().optional(),
+  pii: z.boolean().optional(),
+  secret: z.boolean().optional(),
   constraints: z.unknown().optional(),
   description: z.string().max(2000).nullable().optional(),
 })
@@ -239,8 +378,36 @@ export type DataFieldSnapshot = z.infer<typeof dataFieldSnapshotSchema>
 
 const dataModelSnapshotSchema = z.strictObject({
   name: z.string().min(1).max(300),
+  table: z.string().max(200).nullable().optional(),
+  owner: z.string().max(300).nullable().optional(),
   description: z.string().max(5000).nullable().optional(),
   fields: z.array(dataFieldSnapshotSchema).max(1000),
+  relations: z
+    .array(
+      z.strictObject({
+        field: z.string().min(1).max(200),
+        target: z.string().min(1).max(200),
+        onDelete: z.string().max(200).nullable().optional(),
+      })
+    )
+    .max(200)
+    .optional(),
+  indexes: z
+    .array(
+      z.union([
+        z.string().min(1).max(500),
+        z.strictObject({
+          kind: z.enum(['index', 'unique', 'id']),
+          fields: z.array(z.string().min(1).max(200)).min(1).max(50),
+        }),
+      ])
+    )
+    .max(200)
+    .optional(),
+  constraints: z.array(z.string().min(1).max(500)).max(200).optional(),
+  dataHandling: z.string().max(5000).nullable().optional(),
+  source: z.string().max(1024).nullable().optional(),
+  example: z.unknown().optional(),
 })
 export type DataModelSnapshot = z.infer<typeof dataModelSnapshotSchema>
 

@@ -13,6 +13,7 @@ export function listUnitPagesWithFields(tenantId: string, projectId: string) {
       tenantId,
       projectId,
       lifecycle: 'active',
+      archivedAt: null,
       unitKey: { not: null },
       unitKind: { not: null },
     },

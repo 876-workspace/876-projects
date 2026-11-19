@@ -1,8 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react'
 import {
   referenceSnapshotSchema,
+  type CliCommandSnapshot,
+  type DataModelSnapshot,
+  type DocsPageDetail,
   type DocsSection,
+  type McpOperationSnapshot,
   type OpenApiOperationSnapshot,
+  type TypeDocSymbolSnapshot,
 } from '@876/projects/contracts'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { DocsCodeExample } from '../docs-units.js'
@@ -20,7 +25,14 @@ import {
 import { DocsFields } from './docs-fields.js'
 import { DocsApiExplorer } from './docs-api-explorer.js'
 import { DocsCodePanel } from './docs-code-panel.js'
+import { DocsErrorCatalog } from './docs-error-catalog.js'
+import { DocsBuiltDisclosure } from './docs-layer-context.js'
+import { DocsOperationStream } from './docs-operation-stream.js'
+import { DocsParameterList } from './docs-parameter-list.js'
+import { DocsScrollSection } from './docs-scroll-context.js'
 import { DocsSectionBody } from './docs-section-body.js'
+
+export { DocsParameterList }
 
 export const DOCS_REFERENCE_RENDERER_VERSION = '1'
 
@@ -245,12 +257,115 @@ function SampleBlock({ label, value }: { label: string; value: unknown }) {
   )
 }
 
+function schemaConstraintText(schema: Record<string, unknown>): string | null {
+  const parts: string[] = []
+  if (typeof schema.format === 'string') parts.push(`format: ${schema.format}`)
+  for (const key of [
+    'minimum',
+    'maximum',
+    'minLength',
+    'maxLength',
+    'pattern',
+    'minItems',
+    'maxItems',
+  ]) {
+    if (schema[key] !== undefined) parts.push(`${key}: ${valueText(schema[key])}`)
+  }
+  return parts.length > 0 ? parts.join(', ') : null
+}
+
+function schemaToParameterRows(
+  schema: unknown,
+  document?: unknown,
+  options: { sortIdFirst?: boolean } = {}
+): DocsParameterRow[] {
+  const out: DocsParameterRow[] = []
+  const visited = new Set<string>()
+  function visit(
+    input: unknown,
+    depth: number,
+    requiredNames: readonly string[]
+  ): void {
+    if (out.length >= 200 || depth > 8) return
+    const raw = record(input)
+    if (raw && typeof raw.$ref === 'string') {
+      if (visited.has(`${raw.$ref}@${depth}`)) return
+      visited.add(`${raw.$ref}@${depth}`)
+    }
+    const resolved = resolveReference(input, document ?? schema)
+    if (!resolved) return
+    const properties = record(resolved.properties)
+    if (!properties) return
+    const required = Array.isArray(resolved.required)
+      ? resolved.required.filter(
+          (name): name is string => typeof name === 'string'
+        )
+      : requiredNames
+    const entries = Object.entries(properties)
+    if (options.sortIdFirst && depth === 0) {
+      entries.sort(([a], [b]) => {
+        if (a === 'id' && b !== 'id') return -1
+        if (b === 'id' && a !== 'id') return 1
+        return a.localeCompare(b)
+      })
+    }
+    for (const [name, childRaw] of entries) {
+      if (out.length >= 200) return
+      const prop = resolveReference(childRaw, document ?? schema) ?? {}
+      const values = Array.isArray(prop.enum)
+        ? prop.enum.map((entry) => ({
+            value: valueText(entry),
+            meaning: null,
+          }))
+        : []
+      const nullable =
+        prop.nullable === true ||
+        (Array.isArray(prop.type) && prop.type.includes('null'))
+      const isSecret = prop.secret === true || prop['x-secret'] === true
+      const isSecondary =
+        prop.secondary === true || prop['x-secondary'] === true
+      const isPii = prop.pii === true || prop['x-pii'] === true
+      out.push({
+        name,
+        type: schemaType(prop),
+        required: required.includes(name),
+        defaultValue: isSecret
+          ? '<SECRET_VALUE>'
+          : prop.default !== undefined
+            ? valueText(prop.default)
+            : null,
+        description: typeof prop.description === 'string' ? prop.description : '',
+        values,
+        nullable,
+        expandable: prop.expandable === true || prop['x-expandable'] === true,
+        depth,
+        ...(isSecondary ? { secondary: true } : {}),
+        ...(isSecret ? { secret: true } : {}),
+        ...(isPii ? { pii: true } : {}),
+        ...(prop.deprecated === true ? { deprecated: true } : {}),
+        ...(schemaConstraintText(prop)
+          ? { constraints: schemaConstraintText(prop) }
+          : {}),
+      })
+      if (record(prop.properties)) {
+        visit(prop, depth + 1, [])
+      } else if (prop.type === 'array' && record(prop.items)?.properties) {
+        visit(prop.items, depth + 1, [])
+      }
+    }
+  }
+  visit(schema, 0, [])
+  return out
+}
+
 function SchemaContent({
   content,
   document,
+  variant = 'attribute',
 }: {
   content: unknown
   document?: unknown
+  variant?: 'parameter' | 'attribute'
 }) {
   const body = record(content)
   if (!body)
@@ -262,10 +377,15 @@ function SchemaContent({
     <>
       {entries.map(([mediaType, media]) => {
         const mediaBody = record(media) ?? {}
+        const rows = schemaToParameterRows(mediaBody.schema, document)
         return (
           <div key={mediaType}>
             <h5 className="text-caption mt-3 font-mono">{mediaType}</h5>
-            <PropertyTable schema={mediaBody.schema} document={document} />
+            {rows.length > 0 ? (
+              <DocsParameterList rows={rows} variant={variant} />
+            ) : (
+              <PropertyTable schema={mediaBody.schema} document={document} />
+            )}
             <SampleBlock label="Example" value={mediaBody.example} />
             {mediaBody.example === undefined &&
             Array.isArray(mediaBody.examples) &&
@@ -321,29 +441,238 @@ function buildSchemaSample(
   return undefined
 }
 
-export function ReferenceExamples({ schema }: { schema: unknown }) {
-  const rec = record(schema)
+/**
+ * Builds code-panel examples for one MCP tool from its explicit examples or
+ * input/output schemas (spec §3.1 #6, §5.3).
+ */
+export function buildMcpToolExamples(tool: {
+  name: string
+  inputSchema?: unknown
+  outputSchema?: unknown
+  examples?: Array<{ title?: string; input: unknown; output?: unknown }>
+}): DocsPanelExample[] {
+  const outRec = record(tool.outputSchema)
+  const rawOutput =
+    outRec?.example !== undefined
+      ? outRec.example
+      : Array.isArray(outRec?.examples) && outRec.examples.length > 0
+        ? outRec.examples[0]
+        : record(outRec?.properties)
+          ? buildSchemaSample(tool.outputSchema)
+          : undefined
+  const fallbackResponse =
+    rawOutput !== undefined
+      ? typeof rawOutput === 'string'
+        ? rawOutput
+        : JSON.stringify(rawOutput, null, 2)
+      : undefined
+  if (tool.examples && tool.examples.length > 0) {
+    return tool.examples.slice(0, 10).map((example, index) => {
+      const response =
+        example.output !== undefined
+          ? typeof example.output === 'string'
+            ? example.output
+            : JSON.stringify(example.output, null, 2)
+          : fallbackResponse
+      return {
+        language: 'json',
+        title:
+          example.title ??
+          (tool.examples!.length === 1 ? 'Examples' : `Example ${index + 1}`),
+        code:
+          typeof example.input === 'string'
+            ? example.input
+            : JSON.stringify(example.input, null, 2),
+        call: tool.name,
+        ...(response ? { response } : {}),
+      }
+    })
+  }
+  const rec = record(tool.inputSchema)
   const rawExamples = Array.isArray(rec?.examples)
     ? (rec!.examples as unknown[])
     : rec?.example !== undefined
       ? [rec.example]
       : record(rec?.properties)
-        ? [buildSchemaSample(schema)].filter((item) => item !== undefined)
+        ? [buildSchemaSample(tool.inputSchema)].filter(
+            (item) => item !== undefined
+          )
         : []
-  if (!rawExamples.length) return null
-  return (
-    <details className="border-line mt-3 rounded border p-3" open>
-      <summary className="text-small cursor-pointer">Examples</summary>
-      {rawExamples.slice(0, 10).map((example, index) => (
-        <pre
-          key={index}
-          className="bg-fg/[0.04] text-caption mt-2 overflow-x-auto rounded p-3"
-        >
-          {JSON.stringify(example, null, 2)}
-        </pre>
-      ))}
-    </details>
-  )
+  if (rawExamples.length === 0) return []
+  return rawExamples.slice(0, 10).map((example, index) => ({
+    language: 'json',
+    title: rawExamples.length === 1 ? 'Examples' : `Example ${index + 1}`,
+    code:
+      typeof example === 'string' ? example : JSON.stringify(example, null, 2),
+    call: tool.name,
+    ...(fallbackResponse ? { response: fallbackResponse } : {}),
+  }))
+}
+
+/** Builds code-panel examples for one MCP registry operation (spec §3.1 #6). */
+export function buildMcpOperationExamples(
+  operation: McpOperationSnapshot
+): DocsPanelExample[] {
+  if (operation.cli) {
+    return [
+      {
+        language: 'bash',
+        title: 'CLI',
+        code: operation.cli,
+        call: operation.id,
+      },
+    ]
+  }
+  const sample = buildSchemaSample(operation.inputSchema)
+  if (sample === undefined) return []
+  return [
+    {
+      language: 'json',
+      title: 'Arguments',
+      code: typeof sample === 'string' ? sample : JSON.stringify(sample, null, 2),
+      call: operation.id,
+    },
+  ]
+}
+
+/** Builds code-panel sample JSON for one OpenAPI component schema (§3.1 #1). */
+export function buildOpenApiResourceExamples(
+  name: string,
+  schema: unknown,
+  document?: unknown
+): DocsPanelExample[] {
+  const sample = buildSchemaSample(schema, document)
+  if (sample === undefined) return []
+  return [
+    {
+      language: 'json',
+      title: `The ${name} object`,
+      code: typeof sample === 'string' ? sample : JSON.stringify(sample, null, 2),
+    },
+  ]
+}
+
+/** Builds code-panel examples for one TypeDoc symbol (§3.1 #3). */
+export function buildTypeDocSymbolExamples(
+  symbol: TypeDocSymbolSnapshot
+): DocsPanelExample[] {
+  const returnsObj = record(symbol.returns)
+  const rawReturnExample = returnsObj?.example
+  const fallbackResponse =
+    rawReturnExample !== undefined
+      ? typeof rawReturnExample === 'string'
+        ? rawReturnExample
+        : JSON.stringify(rawReturnExample, null, 2)
+      : undefined
+  if (symbol.examples && symbol.examples.length > 0) {
+    return symbol.examples.map((ex) => ({
+      language: ex.language,
+      title: ex.title ?? ex.language,
+      code: ex.code,
+      call: symbol.signature,
+      ...(ex.response ?? fallbackResponse
+        ? { response: ex.response ?? fallbackResponse }
+        : {}),
+    }))
+  }
+  return [
+    {
+      language: 'ts',
+      title: 'Signature',
+      code: symbol.signature,
+      call: symbol.signature,
+      ...(fallbackResponse ? { response: fallbackResponse } : {}),
+    },
+  ]
+}
+
+/** Builds code-panel sample JSON for one Prisma / schema entity (§3.1 #1 & §3.3 #9). */
+export function buildDataModelExamples(
+  model: DataModelSnapshot
+): DocsPanelExample[] {
+  if (model.example !== undefined) {
+    return [
+      {
+        language: 'json',
+        title: `The ${model.name} object`,
+        code:
+          typeof model.example === 'string'
+            ? model.example
+            : JSON.stringify(model.example, null, 2),
+        ...(model.table ? { call: model.table } : {}),
+      },
+    ]
+  }
+  if (model.fields.length === 0) return []
+  const sample: Record<string, unknown> = {}
+  for (const field of model.fields) {
+    if (field.secret) {
+      sample[field.name] = '<SECRET_VALUE>'
+      continue
+    }
+    if (field.default !== undefined && field.default !== null) {
+      sample[field.name] = field.default
+      continue
+    }
+    const lower = field.type.toLowerCase()
+    if (field.list || lower.endsWith('[]') || lower.startsWith('array'))
+      sample[field.name] = []
+    else if (lower === 'boolean' || lower === 'bool') sample[field.name] = false
+    else if (
+      lower === 'number' ||
+      lower === 'int' ||
+      lower === 'integer' ||
+      lower === 'float' ||
+      lower === 'bigint' ||
+      lower === 'decimal'
+    )
+      sample[field.name] = 0
+    else if (lower === 'json' || lower === 'object') sample[field.name] = {}
+    else sample[field.name] = `<${field.name}>`
+  }
+  return [
+    {
+      language: 'json',
+      title: `The ${model.name} object`,
+      code: JSON.stringify(sample, null, 2),
+      ...(model.table ? { call: model.table } : {}),
+    },
+  ]
+}
+
+/** Builds code-panel examples for one CLI command (§3.1 #7). */
+export function buildCliCommandExamples(
+  bin: string | null | undefined,
+  command: CliCommandSnapshot
+): DocsPanelExample[] {
+  const usage =
+    command.usage?.trim() || (bin ? `${bin} ${command.name}` : command.name)
+  const fallbackOutput =
+    command.output !== undefined && command.output !== null
+      ? typeof command.output === 'string'
+        ? command.output
+        : JSON.stringify(command.output, null, 2)
+      : undefined
+  if (command.examples && command.examples.length > 0) {
+    return command.examples.map((ex) => ({
+      language: ex.language ?? 'bash',
+      title: ex.title ?? 'Usage',
+      code: ex.code,
+      call: usage,
+      ...(ex.output ?? fallbackOutput
+        ? { response: ex.output ?? fallbackOutput }
+        : {}),
+    }))
+  }
+  return [
+    {
+      language: 'bash',
+      title: 'Usage',
+      code: usage,
+      call: usage,
+      ...(fallbackOutput ? { response: fallbackOutput } : {}),
+    },
+  ]
 }
 
 function extractMediaExample(
@@ -483,38 +812,6 @@ function buildOpenApiCurl(
   return lines.join(' \\\n')
 }
 
-function parametersToSchema(
-  parameters: readonly unknown[],
-  document: unknown
-): Record<string, unknown> {
-  const properties: Record<string, unknown> = {}
-  const required: string[] = []
-  for (const rawParam of parameters) {
-    const item = resolveReference(rawParam, document) ?? {}
-    const name = typeof item.name === 'string' ? item.name : null
-    if (!name) continue
-    const schema = resolveReference(item.schema, document) ?? { type: 'string' }
-    const descriptionParts: string[] = []
-    if (typeof item.description === 'string' && item.description.trim())
-      descriptionParts.push(item.description.trim())
-    else if (
-      typeof schema.description === 'string' &&
-      schema.description.trim()
-    )
-      descriptionParts.push(schema.description.trim())
-    if (typeof item.in === 'string' && item.in.trim())
-      descriptionParts.push(`Location: ${item.in.trim()}.`)
-    properties[name] = {
-      ...schema,
-      ...(descriptionParts.length > 0
-        ? { description: descriptionParts.join(' ') }
-        : {}),
-    }
-    if (item.required === true) required.push(name)
-  }
-  return { type: 'object', properties, required }
-}
-
 function normalizeSignatureKey(raw: string): string {
   return raw
     .split('(')[0]!
@@ -553,6 +850,298 @@ export type DocsSdkMethodExamples = {
   examples: readonly DocsCodeExample[]
 }
 
+function openApiDocSdkMethods(
+  doc: Record<string, unknown> | undefined
+): DocsSdkMethodExamples[] {
+  return Array.isArray(doc?.['x-sdk-methods'])
+    ? (doc['x-sdk-methods'] as unknown[]).flatMap((entry) => {
+        const rec = record(entry)
+        if (
+          !rec ||
+          typeof rec.signature !== 'string' ||
+          !Array.isArray(rec.examples)
+        )
+          return []
+        return [
+          {
+            signature: rec.signature,
+            examples: rec.examples as DocsCodeExample[],
+          },
+        ]
+      })
+    : []
+}
+
+/** Builds code-panel examples for one OpenAPI operation (spec §5.3). */
+export function buildOpenApiOperationExamples(
+  operation: OpenApiOperationSnapshot,
+  doc: Record<string, unknown> | undefined,
+  sdkMethods: readonly DocsSdkMethodExamples[] = []
+): DocsPanelExample[] {
+  const curlCode = buildOpenApiCurl(operation, doc)
+  const firstResponseExample = extractFirstResponseExample(
+    operation.responses,
+    doc
+  )
+  const methodUpper = operation.method.toUpperCase()
+  const matchedSdkExamples = sdkMethods
+    .filter((method) =>
+      signatureMatchesOperation(method.signature, operation.operationId)
+    )
+    .flatMap((method) =>
+      method.examples.map((ex) => ({
+        ...ex,
+        method: methodUpper,
+        path: operation.path,
+        call: method.signature,
+        response: ex.response ?? firstResponseExample,
+      }))
+    )
+  const directExamples = (operation.examples ?? []).map((ex) => ({
+    language: ex.language,
+    title: ex.title ?? ex.language,
+    code: ex.code,
+    method: methodUpper,
+    path: operation.path,
+    ...(ex.response ?? firstResponseExample
+      ? { response: ex.response ?? firstResponseExample }
+      : {}),
+  }))
+  const statuses = Object.keys(record(operation.responses) ?? {})
+  return [
+    {
+      language: 'curl',
+      title: openApiBaseUrl(doc)?.local ? 'Local development' : 'Request',
+      code: curlCode,
+      method: methodUpper,
+      path: operation.path,
+      ...(firstResponseExample ? { response: firstResponseExample } : {}),
+    },
+    ...directExamples,
+    ...matchedSdkExamples,
+  ].map((example) => (statuses.length ? { ...example, statuses } : example))
+}
+
+function openApiHasIntroOrAuth(
+  doc: Record<string, unknown> | undefined,
+  operations: readonly OpenApiOperationSnapshot[]
+): boolean {
+  const info = record(doc?.info)
+  const hasDesc =
+    typeof info?.description === 'string' && info.description.trim() !== ''
+  const hasServers =
+    Array.isArray(doc?.servers) &&
+    doc.servers.some((raw) => {
+      const server = record(raw)
+      return (
+        typeof server?.url === 'string' &&
+        server.url.trim() !== '' &&
+        (!isLocalDevelopmentUrl(server.url) ||
+          (typeof server.description === 'string' &&
+            /\blocal development\b/i.test(server.description)))
+      )
+    })
+  const rawSchemes =
+    record(record(doc?.components)?.securitySchemes) ??
+    record(doc?.securitySchemes) ??
+    {}
+  const hasSchemes = Object.keys(rawSchemes).length > 0
+  const hasScopes = operations.some((op) => (op.scopes?.length ?? 0) > 0)
+  return hasDesc || hasServers || hasSchemes || hasScopes
+}
+
+function openApiComponentSchemas(
+  doc: Record<string, unknown> | undefined
+): Array<[string, Record<string, unknown>]> {
+  const schemas = record(record(doc?.components)?.schemas)
+  if (!schemas) return []
+  return Object.entries(schemas)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([name, raw]) => {
+      const resolved = resolveReference(raw, doc)
+      if (!resolved || !record(resolved.properties)) return []
+      return [[name, resolved] as [string, Record<string, unknown>]]
+    })
+}
+
+function openApiParameterGroups(
+  parameters: readonly unknown[],
+  document: unknown
+): Array<{ location: string; title: string; rows: DocsParameterRow[] }> {
+  const byLocation = new Map<string, DocsParameterRow[]>()
+  for (const rawParam of parameters) {
+    const item = resolveReference(rawParam, document) ?? {}
+    const name = typeof item.name === 'string' ? item.name : null
+    if (!name) continue
+    const schema = resolveReference(item.schema, document) ?? { type: 'string' }
+    const loc =
+      typeof item.in === 'string' && item.in.trim()
+        ? item.in.trim().toLowerCase()
+        : 'other'
+    const description =
+      typeof item.description === 'string' && item.description.trim()
+        ? item.description.trim()
+        : typeof schema.description === 'string' && schema.description.trim()
+          ? schema.description.trim()
+          : ''
+    const values = Array.isArray(schema.enum)
+      ? schema.enum.map((entry) => ({ value: valueText(entry), meaning: null }))
+      : []
+    const row: DocsParameterRow = {
+      name,
+      type: schemaType(schema),
+      required: item.required === true,
+      defaultValue:
+        schema.default !== undefined ? valueText(schema.default) : null,
+      description,
+      values,
+      nullable:
+        schema.nullable === true ||
+        (Array.isArray(schema.type) && schema.type.includes('null')),
+      expandable: schema.expandable === true,
+      depth: 0,
+      ...(item.deprecated === true || schema.deprecated === true
+        ? { deprecated: true }
+        : {}),
+      ...(schemaConstraintText(schema)
+        ? { constraints: schemaConstraintText(schema) }
+        : {}),
+    }
+    const nested = record(schema.properties)
+      ? schemaToParameterRows(schema, document).map((child) => ({
+          ...child,
+          depth: child.depth + 1,
+        }))
+      : []
+    const list = byLocation.get(loc) ?? []
+    list.push(row, ...nested)
+    byLocation.set(loc, list)
+  }
+  const order: Array<[string, string]> = [
+    ['path', 'Path'],
+    ['query', 'Query'],
+    ['header', 'Header'],
+    ['cookie', 'Cookie'],
+    ['other', 'Other'],
+  ]
+  return order.flatMap(([loc, title]) => {
+    const rows = byLocation.get(loc)
+    return rows?.length ? [{ location: loc, title, rows }] : []
+  })
+}
+
+/**
+ * Initial code-panel examples from a page's generated reference snapshot
+ * (`openapi`, `mcp-tool-registry`, `typedoc`, `schema`, `cli`) so the server
+ * render shows the first section's code without JS (spec §5.3).
+ */
+export function docsGeneratedCodeExamples(
+  detail: DocsPageDetail
+): DocsPanelExample[] {
+  for (const section of detail.sections) {
+    if (!section.generated) continue
+    const parsed = referenceSnapshotSchema.safeParse({
+      rendererKey: section.generated.rendererKey,
+      snapshot: section.generated.snapshot,
+    })
+    if (!parsed.success) continue
+    if (parsed.data.rendererKey === 'openapi') {
+      const { document: doc, operations } = parsed.data.snapshot
+      if (openApiHasIntroOrAuth(doc, operations)) return []
+      const objects = openApiComponentSchemas(doc)
+      if (objects.length > 0) {
+        const objectExamples = buildOpenApiResourceExamples(
+          objects[0]![0],
+          objects[0]![1],
+          doc
+        )
+        if (objectExamples.length > 0) return objectExamples
+      }
+      if (operations.length === 0) continue
+      return buildOpenApiOperationExamples(
+        operations[0]!,
+        doc,
+        openApiDocSdkMethods(doc)
+      )
+    }
+    if (parsed.data.rendererKey === 'mcp-tool-registry') {
+      const firstTool = parsed.data.snapshot.tools[0]
+      if (firstTool) {
+        const examples = buildMcpToolExamples(firstTool)
+        if (examples.length > 0) return examples
+      }
+      const firstOp = parsed.data.snapshot.operations?.[0]
+      if (firstOp) {
+        const examples = buildMcpOperationExamples(firstOp)
+        if (examples.length > 0) return examples
+      }
+    }
+    if (parsed.data.rendererKey === 'typedoc') {
+      const first = parsed.data.snapshot.symbols[0]
+      if (first) return buildTypeDocSymbolExamples(first)
+    }
+    if (parsed.data.rendererKey === 'schema') {
+      const first = parsed.data.snapshot.models[0]
+      if (first) {
+        const examples = buildDataModelExamples(first)
+        if (examples.length > 0) return examples
+      }
+    }
+    if (parsed.data.rendererKey === 'cli') {
+      const first = parsed.data.snapshot.commands[0]
+      if (first)
+        return buildCliCommandExamples(parsed.data.snapshot.bin, first)
+    }
+  }
+  return []
+}
+
+/** Whether any section on the page has a generated snapshot with code examples. */
+export function hasGeneratedCodeExamples(detail: DocsPageDetail): boolean {
+  for (const section of detail.sections) {
+    if (!section.generated) continue
+    const parsed = referenceSnapshotSchema.safeParse({
+      rendererKey: section.generated.rendererKey,
+      snapshot: section.generated.snapshot,
+    })
+    if (!parsed.success) continue
+    if (
+      parsed.data.rendererKey === 'openapi' &&
+      (parsed.data.snapshot.operations.length > 0 ||
+        openApiComponentSchemas(parsed.data.snapshot.document).length > 0)
+    )
+      return true
+    if (
+      parsed.data.rendererKey === 'mcp-tool-registry' &&
+      (parsed.data.snapshot.tools.some(
+        (tool) => buildMcpToolExamples(tool).length > 0
+      ) ||
+        (parsed.data.snapshot.operations ?? []).some(
+          (op) => buildMcpOperationExamples(op).length > 0
+        ))
+    )
+      return true
+    if (
+      parsed.data.rendererKey === 'typedoc' &&
+      parsed.data.snapshot.symbols.length > 0
+    )
+      return true
+    if (
+      parsed.data.rendererKey === 'schema' &&
+      parsed.data.snapshot.models.some(
+        (model) => buildDataModelExamples(model).length > 0
+      )
+    )
+      return true
+    if (
+      parsed.data.rendererKey === 'cli' &&
+      parsed.data.snapshot.commands.length > 0
+    )
+      return true
+  }
+  return false
+}
+
 /**
  * Storybook links render only when the deployment explicitly configures a
  * hosted Storybook base URL. A component name is never enough to invent a
@@ -560,7 +1149,10 @@ export type DocsSdkMethodExamples = {
  * deployment can configure the base URL without a bundle change.
  */
 function storybookBaseUrl(): string | null {
-  const raw = process.env.DOCS_STORYBOOK_BASE_URL
+  const raw =
+    typeof process !== 'undefined'
+      ? process.env.DOCS_STORYBOOK_BASE_URL
+      : undefined
   if (!raw || !/^https:\/\//.test(raw)) return null
   return raw
 }
@@ -568,10 +1160,16 @@ function storybookBaseUrl(): string | null {
 export function DocsReference({
   generated,
   errorsHref,
+  pageHref,
+  idPrefix = '',
   sdkMethods = [],
 }: {
   generated: NonNullable<DocsSection['generated']>
   errorsHref?: string
+  /** Canonical URL of the enclosing page, used to register `#anchor` hrefs. */
+  pageHref?: string
+  /** Optional prefix for generic intro/auth ids when sharing DOM in continuous mode. */
+  idPrefix?: string
   sdkMethods?: readonly DocsSdkMethodExamples[]
 }) {
   let content: ReactNode
@@ -599,138 +1197,171 @@ export function DocsReference({
     const reference = parsed
     switch (reference.rendererKey) {
       case 'error-catalog': {
-        const entries = reference.snapshot.errors
-        const documented = entries.filter(
-          (entry) =>
-            entry.annotation?.meaning &&
-            entry.annotation.trigger &&
-            entry.annotation.recovery
-        ).length
+        content = <DocsErrorCatalog entries={reference.snapshot.errors} />
+        break
+      }
+      case 'mcp-tool-registry': {
+        const tools = reference.snapshot.tools
+        const operations = reference.snapshot.operations ?? []
+        const streamIds = [
+          ...tools.map((tool) => tool.name),
+          ...operations.map((op) => op.id),
+        ]
         content = (
-          <div>
-            <p className="text-fg-muted text-caption">
-              {entries.length} errors · {documented} documented ·{' '}
-              {entries.length - documented} need descriptions
-            </p>
-            {[...new Set(entries.map((entry) => entry.domain))]
-              .sort()
-              .map((domain) => (
-                <section key={domain} className="mt-6">
-                  <h3 className="text-fg font-medium">{domain}</h3>
-                  {entries
-                    .filter((entry) => entry.domain === domain)
-                    .map((entry) => (
-                      <section
-                        key={entry.code}
-                        id={entry.code}
-                        className="border-line mt-4 border-t pt-4"
-                      >
-                        <h4 className="text-small font-mono">
-                          <a href={`#${encodeURIComponent(entry.code)}`}>
-                            {entry.code}
-                          </a>
+          <DocsOperationStream ids={streamIds}>
+            {tools.map((tool) => {
+              const toolExamples = buildMcpToolExamples(tool)
+              const inputRows = schemaToParameterRows(tool.inputSchema)
+              const outputRows = tool.outputSchema
+                ? schemaToParameterRows(tool.outputSchema)
+                : []
+              return (
+                <DocsScrollSection
+                  key={tool.name}
+                  id={tool.name}
+                  title={tool.name}
+                  depth={3}
+                  canonicalHref={
+                    pageHref
+                      ? `${pageHref}#${encodeURIComponent(tool.name)}`
+                      : undefined
+                  }
+                  examples={toolExamples}
+                  className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                >
+                  <div className="min-w-0" data-column="centre">
+                    <h3 className="text-heading font-mono font-semibold">
+                      {tool.name}
+                    </h3>
+                    {tool.title && tool.title !== tool.name ? (
+                      <p className="text-fg-muted text-caption mt-0.5">
+                        {tool.title}
+                      </p>
+                    ) : null}
+                    {tool.description ? (
+                      <p className="text-small mt-2 leading-relaxed whitespace-pre-line">
+                        {tool.description}
+                      </p>
+                    ) : (
+                      <p className="text-fg-muted text-small mt-2">
+                        Not documented yet
+                      </p>
+                    )}
+                    <h4 className="text-small mt-4 font-medium">Input</h4>
+                    {inputRows.length > 0 ? (
+                      <DocsParameterList rows={inputRows} variant="parameter" />
+                    ) : (
+                      <PropertyTable schema={tool.inputSchema} />
+                    )}
+                    {tool.outputSchema ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">Output</h4>
+                        {outputRows.length > 0 ? (
+                          <DocsParameterList
+                            rows={outputRows}
+                            variant="attribute"
+                          />
+                        ) : (
+                          <PropertyTable schema={tool.outputSchema} />
+                        )}
+                      </>
+                    ) : null}
+                    {tool.sequencing ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">
+                          Sequencing &amp; preconditions
                         </h4>
-                        <p>{entry.message}</p>
-                        {entry.renamedTo ? (
-                          <p>
-                            Replaced by{' '}
-                            {entries.some(
-                              (candidate) => candidate.code === entry.renamedTo
-                            ) ? (
-                              <a
-                                className="underline"
-                                href={`#${encodeURIComponent(entry.renamedTo)}`}
-                              >
-                                {entry.renamedTo}
-                              </a>
-                            ) : (
-                              <code>{entry.renamedTo}</code>
-                            )}
-                            .
-                          </p>
-                        ) : null}
-                        <p className="text-fg-muted text-caption">
-                          {entry.status ?? 'No HTTP status'} · {entry.state}
-                          {entry.retryable === null
-                            ? ''
-                            : entry.retryable
-                              ? ' · Retryable'
-                              : ' · Not retryable'}
+                        <p className="text-small mt-1 leading-relaxed">
+                          {tool.sequencing}
                         </p>
-                        {entry.annotation?.meaning ? (
-                          <p className="mt-2">{entry.annotation.meaning}</p>
-                        ) : null}
-                        {entry.annotationProvenance?.origin ===
-                          'agent-inferred' &&
-                        entry.annotationProvenance.reviewState !==
-                          'reviewed' ? (
-                          <p className="text-fg-muted text-caption">Inferred</p>
-                        ) : null}
-                        {entry.annotation?.trigger ? (
-                          <p className="mt-2">
-                            Trigger: {entry.annotation.trigger}
-                          </p>
-                        ) : null}
-                        <p className="mt-2">
-                          {entry.annotation?.recovery
-                            ? `Recovery: ${entry.annotation.recovery}`
-                            : 'Needs a recovery description.'}
-                        </p>
-                        {entry.annotation?.notes ? (
-                          <p className="text-fg-muted mt-2">
-                            {entry.annotation.notes}
-                          </p>
-                        ) : null}
-                      </section>
-                    ))}
-                </section>
-              ))}
-          </div>
+                      </>
+                    ) : null}
+                    {tool.sideEffects && tool.sideEffects.length > 0 ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">
+                          Side effects
+                        </h4>
+                        <ul className="text-small mt-1 list-disc pl-5">
+                          {tool.sideEffects.map((effect, index) => (
+                            <li key={index} className="my-0.5">
+                              {effect}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
+                  </div>
+                  {toolExamples.length > 0 ? (
+                    <div className="mt-4 min-w-0 xl:hidden" data-column="right">
+                      <DocsCodePanel examples={toolExamples} />
+                    </div>
+                  ) : null}
+                </DocsScrollSection>
+              )
+            })}
+            {operations.map((operation) => {
+              const opExamples = buildMcpOperationExamples(operation)
+              const inputRows = schemaToParameterRows(operation.inputSchema)
+              return (
+                <DocsScrollSection
+                  key={operation.id}
+                  id={operation.id}
+                  title={operation.id}
+                  depth={3}
+                  canonicalHref={
+                    pageHref
+                      ? `${pageHref}#${encodeURIComponent(operation.id)}`
+                      : undefined
+                  }
+                  examples={opExamples}
+                  className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                >
+                  <div className="min-w-0" data-column="centre">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <h3 className="text-heading font-mono font-semibold">
+                        {operation.id}
+                      </h3>
+                      <span className="bg-fg/[0.06] text-fg-muted text-caption rounded px-1.5 py-0.5 font-mono">
+                        {operation.route}
+                      </span>
+                      <span className="border-line text-fg-muted text-caption rounded border px-1.5 py-0.5">
+                        {operation.effect}
+                      </span>
+                    </div>
+                    <p className="text-small mt-2 leading-relaxed">
+                      {operation.summary}
+                    </p>
+                    {operation.cli ? (
+                      <p className="text-caption text-fg-muted mt-1 font-mono">
+                        CLI: <code>{operation.cli}</code>
+                      </p>
+                    ) : null}
+                    {inputRows.length > 0 ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">Input</h4>
+                        <DocsParameterList
+                          rows={inputRows}
+                          variant="parameter"
+                        />
+                      </>
+                    ) : null}
+                  </div>
+                  {opExamples.length > 0 ? (
+                    <div className="mt-4 min-w-0 xl:hidden" data-column="right">
+                      <DocsCodePanel examples={opExamples} />
+                    </div>
+                  ) : null}
+                </DocsScrollSection>
+              )
+            })}
+          </DocsOperationStream>
         )
         break
       }
-      case 'mcp-tool-registry':
-        content = reference.snapshot.tools.map((tool) => (
-          <section
-            key={tool.name}
-            id={tool.name}
-            data-columns="2"
-            className="border-line mt-6 grid grid-cols-1 gap-6 border-t pt-6 first:border-t-0 first:pt-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"
-          >
-            <div className="min-w-0" data-column="centre">
-              <h3 className="text-heading font-mono font-semibold">
-                {tool.name}
-              </h3>
-              {tool.description ? (
-                <p className="text-small mt-2 leading-relaxed whitespace-pre-line">
-                  {tool.description}
-                </p>
-              ) : (
-                <p className="text-fg-muted text-small mt-2">
-                  Not documented yet
-                </p>
-              )}
-              <h4 className="text-small mt-4 font-medium">Input</h4>
-              <PropertyTable schema={tool.inputSchema} />
-              {tool.outputSchema ? (
-                <>
-                  <h4 className="text-small mt-4 font-medium">Output</h4>
-                  <PropertyTable schema={tool.outputSchema} />
-                </>
-              ) : null}
-            </div>
-            <div
-              className="min-w-0 xl:sticky xl:top-4 xl:self-start"
-              data-column="right"
-            >
-              <ReferenceExamples schema={tool.inputSchema} />
-            </div>
-          </section>
-        ))
-        break
       case 'openapi': {
         const doc = reference.snapshot.document
         const operations = reference.snapshot.operations
+        const resourceSchemas = openApiComponentSchemas(doc)
         const info = record(doc?.info)
         const infoTitle =
           typeof info?.title === 'string' && info.title.trim()
@@ -799,31 +1430,25 @@ export function DocsReference({
         const showAuthentication =
           schemeEntries.length > 0 || scopeOperations.size > 0
 
-        const docSdkMethods: DocsSdkMethodExamples[] = Array.isArray(
-          doc?.['x-sdk-methods']
-        )
-          ? (doc['x-sdk-methods'] as unknown[]).flatMap((entry) => {
-              const rec = record(entry)
-              if (
-                !rec ||
-                typeof rec.signature !== 'string' ||
-                !Array.isArray(rec.examples)
-              )
-                return []
-              return [
-                {
-                  signature: rec.signature,
-                  examples: rec.examples as DocsCodeExample[],
-                },
-              ]
-            })
-          : []
-        const allSdkMethods = [...sdkMethods, ...docSdkMethods]
+        const allSdkMethods = [...sdkMethods, ...openApiDocSdkMethods(doc)]
+        const introId = `${idPrefix}introduction`
+        const authId = `${idPrefix}authentication`
+        const streamIds = [
+          ...resourceSchemas.map(([name]) => `object-${name}`),
+          ...operations.map((op) => op.operationId),
+        ]
 
         content = (
           <>
             {showIntroduction ? (
-              <section id="introduction" className="mt-5">
+              <DocsScrollSection
+                id={introId}
+                title={infoTitle || 'Introduction'}
+                depth={3}
+                canonicalHref={pageHref ? `${pageHref}#${introId}` : undefined}
+                examples={[]}
+                className="mt-5 scroll-mt-24"
+              >
                 <h3 className="text-heading font-semibold">
                   {infoTitle || 'Introduction'}
                 </h3>
@@ -841,10 +1466,17 @@ export function DocsReference({
                     ))}
                   </ul>
                 ) : null}
-              </section>
+              </DocsScrollSection>
             ) : null}
             {showAuthentication ? (
-              <section id="authentication" className="mt-6">
+              <DocsScrollSection
+                id={authId}
+                title="Authentication"
+                depth={3}
+                canonicalHref={pageHref ? `${pageHref}#${authId}` : undefined}
+                examples={[]}
+                className="mt-6 scroll-mt-24"
+              >
                 <h3 className="text-heading font-semibold">Authentication</h3>
                 {schemeEntries.length > 0 ? (
                   <ReferenceTable
@@ -868,230 +1500,339 @@ export function DocsReference({
                     ])}
                   />
                 ) : null}
-              </section>
+              </DocsScrollSection>
             ) : null}
-            {operations.map((operation) => {
-              const pathItem = record(record(doc?.paths)?.[operation.path])
-              const docOp = record(pathItem?.[operation.method.toLowerCase()])
-              const docDescription =
-                typeof docOp?.description === 'string' &&
-                docOp.description.trim()
-                  ? docOp.description.trim()
-                  : null
-              const descriptionText =
-                docDescription ??
-                (typeof operation.summary === 'string' &&
-                operation.summary.trim()
-                  ? operation.summary.trim()
-                  : null)
-
-              const responses = Object.entries(
-                record(operation.responses) ?? {}
-              ).map(
-                ([status, response]) =>
-                  [status, resolveReference(response, doc)] as const
-              )
-              const successResponses = responses.filter(([status]) =>
-                /^2/.test(status)
-              )
-              const errorResponses = responses.filter(([status]) =>
-                /^[45]/.test(status)
-              )
-              const otherResponses = responses.filter(
-                ([status]) => !/^2/.test(status) && !/^[45]/.test(status)
-              )
-              const renderResponse = ([
-                status,
-                response,
-              ]: (typeof responses)[number]) => (
-                <details
-                  key={status}
-                  className="border-line mt-2 rounded border p-3"
-                  open={/^2/.test(status)}
-                >
-                  <summary className="text-small cursor-pointer font-medium">
-                    <span
-                      className={`text-tiny mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
-                        /^2/.test(status)
-                          ? 'bg-fg/[0.08]'
-                          : /^[45]/.test(status)
-                            ? 'bg-bad-soft'
-                            : 'bg-fg/[0.05]'
-                      }`}
-                    >
-                      {status}
-                    </span>
-                    {record(response)?.description
-                      ? valueText(record(response)!.description)
-                      : ''}
-                  </summary>
-                  <SchemaContent
-                    content={record(response)?.content}
-                    document={doc}
-                  />
-                  {errorsHref &&
-                  Array.isArray(record(response)?.['x-error-codes']) ? (
-                    <ul>
-                      {(record(response)!['x-error-codes'] as unknown[])
-                        .filter(
-                          (code): code is string => typeof code === 'string'
-                        )
-                        .map((code) => (
-                          <li key={code}>
-                            <a
-                              className="underline"
-                              href={`${errorsHref}#${encodeURIComponent(code)}`}
-                            >
-                              {code}
-                            </a>
-                          </li>
-                        ))}
-                    </ul>
-                  ) : null}
-                </details>
-              )
-
-              const curlCode = buildOpenApiCurl(operation, doc)
-              const firstResponseExample = extractFirstResponseExample(
-                operation.responses,
-                doc
-              )
-              const methodUpper = operation.method.toUpperCase()
-              const matchedSdkExamples = allSdkMethods
-                .filter((method) =>
-                  signatureMatchesOperation(
-                    method.signature,
-                    operation.operationId
-                  )
+            <DocsOperationStream ids={streamIds}>
+              {resourceSchemas.map(([schemaName, resolvedSchema]) => {
+                const sectionId = `object-${schemaName}`
+                const objectExamples = buildOpenApiResourceExamples(
+                  schemaName,
+                  resolvedSchema,
+                  doc
                 )
-                .flatMap((method) =>
-                  method.examples.map((ex) => ({
-                    ...ex,
-                    method: methodUpper,
-                    path: operation.path,
-                    call: method.signature,
-                    response: ex.response ?? firstResponseExample,
-                  }))
-                )
-              const statuses = responses.map(([status]) => status)
-              const operationExamples: DocsPanelExample[] = [
-                {
-                  language: 'curl',
-                  title: openApiBaseUrl(doc)?.local
-                    ? 'Local development'
-                    : 'Request',
-                  code: curlCode,
-                  method: methodUpper,
-                  path: operation.path,
-                  ...(firstResponseExample
-                    ? { response: firstResponseExample }
-                    : {}),
-                },
-                ...matchedSdkExamples,
-              ].map((example) =>
-                statuses.length ? { ...example, statuses } : example
-              )
-
-              return (
-                <section
-                  key={operation.operationId}
-                  id={operation.operationId}
-                  data-columns="2"
-                  className="border-line mt-6 grid grid-cols-1 gap-6 border-t pt-6 first:border-t-0 first:pt-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]"
-                >
-                  <div className="min-w-0" data-column="centre">
-                    <h3 className="text-heading font-semibold">
-                      {operation.summary || operation.operationId}
-                    </h3>
-                    {descriptionText ? (
-                      <p className="text-small mt-2">{descriptionText}</p>
-                    ) : (
-                      <p className="text-fg-muted text-small mt-2">
-                        Not documented yet
-                      </p>
-                    )}
-                    {operation.scopes?.length ? (
-                      <p className="text-caption mt-2">
-                        Required scopes: {operation.scopes.join(', ')}
-                      </p>
-                    ) : null}
-                    {Array.isArray(operation.parameters) &&
-                    operation.parameters.length ? (
-                      <>
-                        <h4 className="text-small mt-4 font-medium">
-                          Parameters
-                        </h4>
-                        <PropertyTable
-                          schema={parametersToSchema(operation.parameters, doc)}
-                          document={doc}
-                        />
-                      </>
-                    ) : null}
-                    {operation.requestBody ? (
-                      <>
-                        <h4 className="text-small mt-4 font-medium">Request</h4>
-                        <SchemaContent
-                          content={
-                            resolveReference(operation.requestBody, doc)
-                              ?.content
-                          }
-                          document={doc}
-                        />
-                      </>
-                    ) : null}
-                    {successResponses.length + errorResponses.length > 0 ? (
-                      <>
-                        <h4 className="text-small mt-4 font-medium">
-                          Responses
-                        </h4>
-                        <p className="text-fg-muted text-caption mt-1">
-                          {successResponses.length} success
-                          {errorResponses.length
-                            ? ` · ${errorResponses.length} error cases`
-                            : ''}
+                const rows = schemaToParameterRows(resolvedSchema, doc, {
+                  sortIdFirst: true,
+                })
+                return (
+                  <DocsScrollSection
+                    key={sectionId}
+                    id={sectionId}
+                    title={`The ${schemaName} object`}
+                    depth={3}
+                    canonicalHref={
+                      pageHref
+                        ? `${pageHref}#${encodeURIComponent(sectionId)}`
+                        : undefined
+                    }
+                    examples={objectExamples}
+                    className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                  >
+                    <div className="min-w-0" data-column="centre">
+                      <h3 className="text-heading font-semibold">
+                        The {schemaName} object
+                      </h3>
+                      {typeof resolvedSchema.description === 'string' &&
+                      resolvedSchema.description.trim() ? (
+                        <p className="text-small mt-2">
+                          {resolvedSchema.description}
                         </p>
-                        {successResponses.map(renderResponse)}
-                        {otherResponses.map(renderResponse)}
-                        {errorResponses.length ? (
-                          <>
+                      ) : null}
+                      {rows.length > 0 ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Attributes
+                          </h4>
+                          <DocsParameterList rows={rows} variant="attribute" />
+                        </>
+                      ) : null}
+                    </div>
+                    {objectExamples.length > 0 ? (
+                      <div
+                        className="mt-4 min-w-0 xl:hidden"
+                        data-column="right"
+                      >
+                        <DocsCodePanel examples={objectExamples} />
+                      </div>
+                    ) : null}
+                  </DocsScrollSection>
+                )
+              })}
+              {operations.map((operation) => {
+                const pathItem = record(record(doc?.paths)?.[operation.path])
+                const docOp = record(pathItem?.[operation.method.toLowerCase()])
+                const docDescription =
+                  typeof docOp?.description === 'string' &&
+                  docOp.description.trim()
+                    ? docOp.description.trim()
+                    : null
+                const descriptionText =
+                  (typeof operation.description === 'string' &&
+                  operation.description.trim()
+                    ? operation.description.trim()
+                    : null) ??
+                  docDescription ??
+                  (typeof operation.summary === 'string' &&
+                  operation.summary.trim()
+                    ? operation.summary.trim()
+                    : null)
+
+                const paramGroups = Array.isArray(operation.parameters)
+                  ? openApiParameterGroups(operation.parameters, doc)
+                  : []
+
+                const responses = Object.entries(
+                  record(operation.responses) ?? {}
+                ).map(
+                  ([status, response]) =>
+                    [status, resolveReference(response, doc)] as const
+                )
+                const successResponses = responses.filter(([status]) =>
+                  /^2/.test(status)
+                )
+                const errorResponses = responses.filter(([status]) =>
+                  /^[45]/.test(status)
+                )
+                const otherResponses = responses.filter(
+                  ([status]) => !/^2/.test(status) && !/^[45]/.test(status)
+                )
+                const renderResponse = ([
+                  status,
+                  response,
+                ]: (typeof responses)[number]) => (
+                  <details
+                    key={status}
+                    className="border-line mt-2 rounded border p-3"
+                    open={/^2/.test(status)}
+                  >
+                    <summary className="text-small cursor-pointer font-medium">
+                      <span
+                        className={`text-tiny mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
+                          /^2/.test(status)
+                            ? 'bg-fg/[0.08]'
+                            : /^[45]/.test(status)
+                              ? 'bg-bad-soft'
+                              : 'bg-fg/[0.05]'
+                        }`}
+                      >
+                        {status}
+                      </span>
+                      {record(response)?.description
+                        ? valueText(record(response)!.description)
+                        : ''}
+                    </summary>
+                    <SchemaContent
+                      content={record(response)?.content}
+                      document={doc}
+                    />
+                    {errorsHref &&
+                    Array.isArray(record(response)?.['x-error-codes']) ? (
+                      <ul>
+                        {(record(response)!['x-error-codes'] as unknown[])
+                          .filter(
+                            (code): code is string => typeof code === 'string'
+                          )
+                          .map((code) => (
+                            <li key={code}>
+                              <a
+                                className="underline"
+                                href={`${errorsHref}#${encodeURIComponent(code)}`}
+                              >
+                                {code}
+                              </a>
+                            </li>
+                          ))}
+                      </ul>
+                    ) : null}
+                  </details>
+                )
+
+                const operationExamples = buildOpenApiOperationExamples(
+                  operation,
+                  doc,
+                  allSdkMethods
+                )
+
+                return (
+                  <DocsScrollSection
+                    key={operation.operationId}
+                    id={operation.operationId}
+                    title={operation.summary || operation.operationId}
+                    depth={3}
+                    canonicalHref={
+                      pageHref
+                        ? `${pageHref}#${encodeURIComponent(operation.operationId)}`
+                        : undefined
+                    }
+                    examples={operationExamples}
+                    className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                  >
+                    <div className="min-w-0" data-column="centre">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="text-heading font-semibold">
+                          {operation.summary || operation.operationId}
+                        </h3>
+                        {operation.deprecated ? (
+                          <span className="border-line text-fg-muted text-caption rounded border px-1.5 py-0.5 line-through">
+                            Deprecated
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-fg-muted text-caption mt-1 font-mono break-all">
+                        <code>
+                          {`${operation.method.toUpperCase()} ${operation.path}`}
+                        </code>
+                      </p>
+                      {operation.auth || operation.dataScope ? (
+                        <p className="text-fg-muted text-caption mt-1">
+                          {[operation.auth, operation.dataScope]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      ) : null}
+                      {descriptionText ? (
+                        <p className="text-small mt-2">{descriptionText}</p>
+                      ) : (
+                        <p className="text-fg-muted text-small mt-2">
+                          Not documented yet
+                        </p>
+                      )}
+                      {operation.scopes?.length ? (
+                        <p className="text-caption mt-2">
+                          Required scopes: {operation.scopes.join(', ')}
+                        </p>
+                      ) : null}
+                      {paramGroups.length > 0 ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Parameters
+                          </h4>
+                          {paramGroups.map((group) => (
+                            <div key={group.location} className="mt-2">
+                              <h5 className="text-fg-muted text-caption font-medium tracking-wide uppercase">
+                                {group.title}
+                              </h5>
+                              <DocsParameterList
+                                rows={group.rows}
+                                variant="parameter"
+                              />
+                            </div>
+                          ))}
+                        </>
+                      ) : null}
+                      {operation.requestBody ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Request
+                          </h4>
+                          <SchemaContent
+                            content={
+                              resolveReference(operation.requestBody, doc)
+                                ?.content
+                            }
+                            document={doc}
+                            variant="parameter"
+                          />
+                        </>
+                      ) : null}
+                      {successResponses.length + errorResponses.length > 0 ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Responses
+                          </h4>
+                          <p className="text-fg-muted text-caption mt-1">
+                            {successResponses.length} success
+                            {errorResponses.length
+                              ? ` · ${errorResponses.length} error cases`
+                              : ''}
+                          </p>
+                          {successResponses.map(renderResponse)}
+                          {otherResponses.map(renderResponse)}
+                          {errorResponses.length ? (
+                            <>
+                              <h5 className="text-fg-muted text-caption mt-3 font-medium tracking-wide uppercase">
+                                Errors
+                              </h5>
+                              {errorResponses.map(renderResponse)}
+                            </>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {operation.errors && operation.errors.length > 0 ? (
+                        <>
+                          {errorResponses.length === 0 ? (
                             <h5 className="text-fg-muted text-caption mt-3 font-medium tracking-wide uppercase">
                               Errors
                             </h5>
-                            {errorResponses.map(renderResponse)}
-                          </>
-                        ) : null}
-                      </>
-                    ) : null}
-                    {Array.isArray(operation.security) &&
-                    operation.security.length ? (
-                      <>
-                        <h4 className="text-small mt-4 font-medium">
-                          Authentication
-                        </h4>
-                        <ul className="text-small mt-2">
-                          {operation.security.map((security, index) => (
-                            <li key={index}>
-                              {Object.entries(record(security) ?? {})
-                                .map(
-                                  ([scheme, scopes]) =>
-                                    `${scheme}${Array.isArray(scopes) && scopes.length ? ` (scopes: ${scopes.join(', ')})` : ''}`
-                                )
-                                .join(' + ') || 'Anonymous access'}
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    ) : null}
-                  </div>
-                  <div
-                    className="min-w-0 xl:sticky xl:top-4 xl:self-start"
-                    data-column="right"
-                  >
-                    <DocsCodePanel examples={operationExamples} />
-                  </div>
-                </section>
-              )
-            })}
+                          ) : null}
+                          <ul className="text-small mt-2 flex flex-col gap-1.5">
+                            {operation.errors.map((err) => (
+                              <li key={err.code}>
+                                {errorsHref ? (
+                                  <a
+                                    className="font-mono underline"
+                                    href={`${errorsHref}#${encodeURIComponent(err.code)}`}
+                                  >
+                                    {err.code}
+                                  </a>
+                                ) : (
+                                  <InlineCode>{err.code}</InlineCode>
+                                )}
+                                {err.trigger ? (
+                                  <span className="text-fg-muted ml-2">
+                                    {err.trigger}
+                                  </span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : null}
+                      {operation.sideEffects &&
+                      operation.sideEffects.length > 0 ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Side effects
+                          </h4>
+                          <ul className="text-small mt-1 list-disc pl-5">
+                            {operation.sideEffects.map((effect, index) => (
+                              <li key={index} className="my-0.5">
+                                {effect}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : null}
+                      {Array.isArray(operation.security) &&
+                      operation.security.length ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Authentication
+                          </h4>
+                          <ul className="text-small mt-2">
+                            {operation.security.map((security, index) => (
+                              <li key={index}>
+                                {Object.entries(record(security) ?? {})
+                                  .map(
+                                    ([scheme, scopes]) =>
+                                      `${scheme}${Array.isArray(scopes) && scopes.length ? ` (scopes: ${scopes.join(', ')})` : ''}`
+                                  )
+                                  .join(' + ') || 'Anonymous access'}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : null}
+                    </div>
+                    <div
+                      className="mt-4 min-w-0 xl:hidden"
+                      data-column="right"
+                    >
+                      <DocsCodePanel examples={operationExamples} />
+                    </div>
+                  </DocsScrollSection>
+                )
+              })}
+            </DocsOperationStream>
             {doc ? <DocsApiExplorer document={doc} /> : null}
           </>
         )
@@ -1101,49 +1842,182 @@ export function DocsReference({
         content = reference.snapshot.schemas.map((schema) => (
           <section key={schema.name} className="mt-5">
             <h3 className="font-medium">{schema.name}</h3>
-            <ReferenceTable
-              headings={[
-                'Key',
-                'Type',
-                'Requirement',
-                'Default',
-                'Description',
-              ]}
-              rows={schema.properties.map((property) => [
-                <code key="key">{property.key}</code>,
-                property.type,
-                property.required ? 'Required' : 'Optional',
-                valueText(property.default),
-                property.description,
-              ])}
+            {schema.description ? (
+              <p className="text-small text-fg-muted mt-1">
+                {schema.description}
+              </p>
+            ) : null}
+            <DocsParameterList
+              variant="parameter"
+              rows={schema.properties.map((property) => ({
+                name: property.key,
+                type: property.type,
+                required: property.required === true,
+                defaultValue:
+                  property.default !== undefined
+                    ? valueText(property.default)
+                    : null,
+                description: [
+                  property.description ?? '',
+                  property.scope ? `Scope: ${property.scope}.` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+                values: [],
+                nullable: false,
+                expandable: false,
+                depth: 0,
+                ...(property.secret ? { secret: true } : {}),
+              }))}
             />
           </section>
         ))
         break
-      case 'schema':
-        content = reference.snapshot.models.map((model) => (
-          <section key={model.name} className="mt-5">
-            <h3 className="font-medium">{model.name}</h3>
-            <ReferenceTable
-              headings={[
-                'Field',
-                'Type',
-                'Requirement',
-                'Description',
-                'Constraints',
-              ]}
-              rows={model.fields.map((field) => [
-                <code key="name">{field.name}</code>,
-                field.type,
-                field.required ? 'Required' : 'Optional',
-                field.description,
-                valueText(field.constraints),
-              ])}
-            />
-          </section>
-        ))
+      case 'schema': {
+        const models = reference.snapshot.models
+        content = (
+          <DocsOperationStream ids={models.map((model) => model.name)}>
+            {models.map((model) => {
+              const modelExamples = buildDataModelExamples(model)
+              const sortedFields = [...model.fields].sort((a, b) => {
+                if (a.name === 'id' && b.name !== 'id') return -1
+                if (b.name === 'id' && a.name !== 'id') return 1
+                return a.name.localeCompare(b.name)
+              })
+              const fieldRows: DocsParameterRow[] = sortedFields.map(
+                (field) => ({
+                  name: field.name,
+                  type:
+                    field.list && !field.type.endsWith('[]')
+                      ? `${field.type}[]`
+                      : field.type,
+                  required: field.required === true,
+                  defaultValue:
+                    field.default !== undefined && field.default !== null
+                      ? valueText(field.default)
+                      : null,
+                  description: field.description ?? '',
+                  values: [],
+                  nullable: field.nullable === true,
+                  expandable: false,
+                  depth: 0,
+                  ...(field.secondary ? { secondary: true } : {}),
+                  ...(field.secret ? { secret: true } : {}),
+                  ...(field.pii ? { pii: true } : {}),
+                  ...(field.constraints !== undefined
+                    ? { constraints: valueText(field.constraints) }
+                    : {}),
+                })
+              )
+              const indexLabels = (model.indexes ?? []).map((idx) =>
+                typeof idx === 'string'
+                  ? idx
+                  : `${idx.kind}(${idx.fields.join(', ')})`
+              )
+              return (
+                <DocsScrollSection
+                  key={model.name}
+                  id={model.name}
+                  title={`The ${model.name} entity`}
+                  depth={3}
+                  canonicalHref={
+                    pageHref
+                      ? `${pageHref}#${encodeURIComponent(model.name)}`
+                      : undefined
+                  }
+                  examples={modelExamples}
+                  className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                >
+                  <div className="min-w-0" data-column="centre">
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <h3 className="text-heading font-semibold">
+                        {model.name}
+                      </h3>
+                      {model.table ? (
+                        <code className="bg-fg/[0.06] text-fg-muted text-caption rounded px-1.5 py-0.5 font-mono">
+                          {model.table}
+                        </code>
+                      ) : null}
+                      {model.owner ? (
+                        <span className="border-line text-fg-muted text-caption rounded border px-1.5 py-0.5">
+                          {model.owner}
+                        </span>
+                      ) : null}
+                    </div>
+                    {model.description ? (
+                      <p className="text-small mt-2 leading-relaxed">
+                        {model.description}
+                      </p>
+                    ) : null}
+                    <h4 className="text-small mt-4 font-medium">Attributes</h4>
+                    <DocsParameterList rows={fieldRows} variant="attribute" />
+                    {model.relations && model.relations.length > 0 ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">
+                          Relations
+                        </h4>
+                        <ReferenceTable
+                          headings={['Field', 'Target', 'On delete']}
+                          rows={model.relations.map((rel) => [
+                            <code key="field">{rel.field}</code>,
+                            <code key="target">{rel.target}</code>,
+                            rel.onDelete ?? '—',
+                          ])}
+                        />
+                      </>
+                    ) : null}
+                    {(indexLabels.length > 0 ||
+                      (model.constraints && model.constraints.length > 0)) ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">
+                          Indexes &amp; Constraints
+                        </h4>
+                        <ul className="text-small mt-2 list-disc pl-5 font-mono">
+                          {indexLabels.map((idx, index) => (
+                            <li key={`idx-${index}`}>{idx}</li>
+                          ))}
+                          {(model.constraints ?? []).map((constraint, index) => (
+                            <li key={`con-${index}`}>{constraint}</li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : null}
+                    {model.dataHandling ? (
+                      <>
+                        <h4 className="text-small mt-4 font-medium">
+                          What we store
+                        </h4>
+                        <p className="text-small mt-1 leading-relaxed">
+                          {model.dataHandling}
+                        </p>
+                      </>
+                    ) : null}
+                    {model.source ? (
+                      <DocsBuiltDisclosure
+                        summary="Under the hood"
+                        className="border-line mt-4 rounded border px-3 py-2"
+                        summaryClassName="text-fg-muted text-caption cursor-pointer font-medium"
+                      >
+                        <p className="text-caption mt-2 font-mono">
+                          {model.source}
+                        </p>
+                      </DocsBuiltDisclosure>
+                    ) : null}
+                  </div>
+                  {modelExamples.length > 0 ? (
+                    <div className="mt-4 min-w-0 xl:hidden" data-column="right">
+                      <DocsCodePanel examples={modelExamples} />
+                    </div>
+                  ) : null}
+                </DocsScrollSection>
+              )
+            })}
+          </DocsOperationStream>
+        )
         break
-      case 'typedoc':
+      }
+      case 'typedoc': {
+        const symbols = reference.snapshot.symbols
         content = (
           <>
             {reference.snapshot.package ? (
@@ -1151,60 +2025,278 @@ export function DocsReference({
                 {reference.snapshot.package}
               </p>
             ) : null}
-            {reference.snapshot.symbols.map((symbol) => (
-              <section key={symbol.name} className="mt-5">
-                <h3 className="font-mono font-medium">
-                  {symbol.name}
-                  {symbol.kind ? (
-                    <span className="text-fg-muted text-caption ml-2 font-medium">
-                      {symbol.kind}
-                    </span>
-                  ) : null}
-                </h3>
-                <pre className="bg-fg/[0.04] text-small mt-2 overflow-x-auto rounded p-3">
-                  {symbol.signature}
-                </pre>
-                {symbol.description ? (
-                  <p className="text-small mt-2">{symbol.description}</p>
-                ) : (
-                  <p className="text-fg-muted text-small mt-2">
-                    Not documented yet
-                  </p>
-                )}
-              </section>
-            ))}
+            <DocsOperationStream ids={symbols.map((symbol) => symbol.name)}>
+              {symbols.map((symbol) => {
+                const symbolExamples = buildTypeDocSymbolExamples(symbol)
+                const paramRows: DocsParameterRow[] = (
+                  symbol.parameters ?? []
+                ).map((param) => ({
+                  name: param.name,
+                  type: param.type,
+                  required: param.required !== false,
+                  defaultValue:
+                    param.default !== undefined && param.default !== null
+                      ? valueText(param.default)
+                      : null,
+                  description: param.description ?? '',
+                  values: [],
+                  nullable: param.nullable === true,
+                  expandable: false,
+                  depth: param.name.includes('.')
+                    ? param.name.split('.').length - 1
+                    : 0,
+                }))
+                const returnsObj = record(symbol.returns)
+                const returnsType =
+                  typeof symbol.returns === 'string'
+                    ? symbol.returns
+                    : typeof returnsObj?.type === 'string'
+                      ? returnsObj.type
+                      : null
+                const returnsDesc =
+                  typeof returnsObj?.description === 'string'
+                    ? returnsObj.description
+                    : null
+                const returnsRows = returnsObj?.fields
+                  ? schemaToParameterRows(returnsObj.fields)
+                  : []
+                const hasRichExamples = Boolean(
+                  symbol.examples?.length || returnsObj?.example !== undefined
+                )
+                return (
+                  <DocsScrollSection
+                    key={symbol.name}
+                    id={symbol.name}
+                    title={symbol.name}
+                    depth={3}
+                    canonicalHref={
+                      pageHref
+                        ? `${pageHref}#${encodeURIComponent(symbol.name)}`
+                        : undefined
+                    }
+                    examples={symbolExamples}
+                    className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                  >
+                    <div className="min-w-0" data-column="centre">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <h3 className="font-mono font-medium">
+                          {symbol.name}
+                          {symbol.kind ? (
+                            <span className="text-fg-muted text-caption ml-2 font-medium">
+                              {symbol.kind}
+                            </span>
+                          ) : null}
+                        </h3>
+                        {symbol.since ? (
+                          <span className="border-line text-fg-muted text-caption rounded border px-1.5 py-0.5">
+                            Available since {symbol.since}
+                          </span>
+                        ) : null}
+                        {symbol.deprecated ? (
+                          <span className="border-line text-fg-muted text-caption rounded border px-1.5 py-0.5 line-through">
+                            Deprecated
+                          </span>
+                        ) : null}
+                      </div>
+                      <pre className="bg-fg/[0.04] text-small mt-2 overflow-x-auto rounded p-3">
+                        {symbol.signature}
+                      </pre>
+                      {symbol.description ? (
+                        <p className="text-small mt-2">{symbol.description}</p>
+                      ) : (
+                        <p className="text-fg-muted text-small mt-2">
+                          Not documented yet
+                        </p>
+                      )}
+                      {paramRows.length > 0 ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Parameters
+                          </h4>
+                          <DocsParameterList
+                            rows={paramRows}
+                            variant="parameter"
+                          />
+                        </>
+                      ) : null}
+                      {returnsType || returnsDesc ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Returns
+                          </h4>
+                          <p className="text-small mt-1">
+                            {returnsType ? (
+                              <InlineCode>{returnsType}</InlineCode>
+                            ) : null}
+                            {returnsDesc ? (
+                              <span className="ml-2">{returnsDesc}</span>
+                            ) : null}
+                          </p>
+                          {returnsRows.length > 0 ? (
+                            <DocsParameterList
+                              rows={returnsRows}
+                              variant="attribute"
+                            />
+                          ) : null}
+                        </>
+                      ) : null}
+                      {symbol.errors && symbol.errors.length > 0 ? (
+                        <>
+                          <h4 className="text-small mt-4 font-medium">
+                            Errors
+                          </h4>
+                          <ul className="text-small mt-2 flex flex-col gap-1.5">
+                            {symbol.errors.map((err, index) => (
+                              <li key={`${err.code}-${index}`}>
+                                <InlineCode>{err.code}</InlineCode>
+                                {err.when ? (
+                                  <span className="ml-2">{err.when}</span>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      ) : null}
+                      {symbol.source ? (
+                        <DocsBuiltDisclosure
+                          summary="Under the hood"
+                          className="border-line mt-4 rounded border px-3 py-2"
+                          summaryClassName="text-fg-muted text-caption cursor-pointer font-medium"
+                        >
+                          <p className="text-caption mt-2 font-mono">
+                            {symbol.source}
+                          </p>
+                        </DocsBuiltDisclosure>
+                      ) : null}
+                    </div>
+                    {hasRichExamples ? (
+                      <div
+                        className="mt-4 min-w-0 xl:hidden"
+                        data-column="right"
+                      >
+                        <DocsCodePanel examples={symbolExamples} />
+                      </div>
+                    ) : null}
+                  </DocsScrollSection>
+                )
+              })}
+            </DocsOperationStream>
           </>
         )
         break
-      case 'cli':
-        content = reference.snapshot.commands.map((command) => (
-          <section key={command.name} className="mt-5">
-            <h3 className="font-mono font-medium">
-              {reference.snapshot.bin} {command.name}
-            </h3>
-            {command.description ? (
-              <p className="text-small mt-2">{command.description}</p>
-            ) : (
-              <p className="text-fg-muted text-small mt-2">
-                Not documented yet
-              </p>
-            )}
-            {command.args ? (
-              <>
-                <h4 className="text-small mt-3">Arguments</h4>
-                <CommandFields fields={command.args} />
-              </>
-            ) : null}
-            {command.options ? (
-              <>
-                <h4 className="text-small mt-3">Options</h4>
-                <CommandFields fields={command.options} />
-              </>
-            ) : null}
-            <SampleBlock label="Output" value={command.output} />
-          </section>
-        ))
+      }
+      case 'cli': {
+        const commands = reference.snapshot.commands
+        content = (
+          <DocsOperationStream ids={commands.map((command) => command.name)}>
+            {commands.map((command) => {
+              const cmdExamples = buildCliCommandExamples(
+                reference.snapshot.bin,
+                command
+              )
+              const inlineExamples = command.examples?.length
+                ? cmdExamples
+                : cmdExamples.map((example) => ({
+                    ...example,
+                    response: undefined,
+                  }))
+              return (
+                <DocsScrollSection
+                  key={command.name}
+                  id={command.name}
+                  title={
+                    reference.snapshot.bin
+                      ? `${reference.snapshot.bin} ${command.name}`
+                      : command.name
+                  }
+                  depth={3}
+                  canonicalHref={
+                    pageHref
+                      ? `${pageHref}#${encodeURIComponent(command.name)}`
+                      : undefined
+                  }
+                  examples={cmdExamples}
+                  className="border-line mt-6 scroll-mt-24 border-t pt-6 first:border-t-0 first:pt-0"
+                >
+                  <div className="min-w-0" data-column="centre">
+                    <h3 className="font-mono font-medium">
+                      {reference.snapshot.bin} {command.name}
+                    </h3>
+                    {command.usage ? (
+                      <pre className="bg-fg/[0.04] text-small mt-2 overflow-x-auto rounded p-2.5 font-mono">
+                        {command.usage}
+                      </pre>
+                    ) : null}
+                    {command.description ? (
+                      <p className="text-small mt-2">{command.description}</p>
+                    ) : (
+                      <p className="text-fg-muted text-small mt-2">
+                        Not documented yet
+                      </p>
+                    )}
+                    {command.args ? (
+                      <>
+                        <h4 className="text-small mt-3 font-medium">
+                          Arguments
+                        </h4>
+                        <CommandFields fields={command.args} />
+                      </>
+                    ) : null}
+                    {command.options ? (
+                      <>
+                        <h4 className="text-small mt-3 font-medium">Options</h4>
+                        <CommandFields fields={command.options} />
+                      </>
+                    ) : null}
+                    {command.env && command.env.length > 0 ? (
+                      <>
+                        <h4 className="text-small mt-3 font-medium">
+                          Environment
+                        </h4>
+                        <DocsParameterList
+                          variant="parameter"
+                          rows={command.env.map((entry) => ({
+                            name: entry.name,
+                            type: 'string',
+                            required: entry.required === true,
+                            defaultValue: null,
+                            description: entry.description ?? '',
+                            values: [],
+                            nullable: false,
+                            expandable: false,
+                            depth: 0,
+                          }))}
+                        />
+                      </>
+                    ) : null}
+                    {command.exitCodes && command.exitCodes.length > 0 ? (
+                      <>
+                        <h4 className="text-small mt-3 font-medium">
+                          Exit codes
+                        </h4>
+                        <ReferenceTable
+                          headings={['Code', 'Meaning']}
+                          rows={command.exitCodes.map((row) => [
+                            <code key="code">{row.code}</code>,
+                            row.meaning,
+                          ])}
+                        />
+                      </>
+                    ) : null}
+                    <SampleBlock label="Output" value={command.output} />
+                  </div>
+                  {command.examples?.length ? (
+                    <div className="mt-4 min-w-0 xl:hidden" data-column="right">
+                      <DocsCodePanel examples={inlineExamples} />
+                    </div>
+                  ) : null}
+                </DocsScrollSection>
+              )
+            })}
+          </DocsOperationStream>
+        )
         break
+      }
       case 'job-registry':
         content = reference.snapshot.jobs.map((job) => (
           <section key={job.name} className="mt-5">
@@ -1283,97 +2375,6 @@ function InlineCode({ children }: { children: ReactNode }) {
     <code className="bg-fg/[0.06] rounded px-1.5 py-0.5 font-mono text-[0.85em] break-words">
       {children}
     </code>
-  )
-}
-
-/**
- * Stripe's parameter list: one row per parameter or attribute with its name,
- * type, "Required" or "Optional" (parameters) or flags (attributes), the
- * description, the default, and each allowed value with its meaning.
- * Children are indented under their parent. It wraps; it never scrolls
- * sideways.
- */
-export function DocsParameterList({
-  rows,
-  variant = 'parameter',
-}: {
-  rows: readonly DocsParameterRow[]
-  variant?: 'parameter' | 'attribute'
-}) {
-  if (rows.length === 0) return null
-  return (
-    <ul
-      className="border-line divide-line my-2 min-w-0 divide-y border-y"
-      data-testid="docs-parameter-list"
-    >
-      {rows.map((row, index) => {
-        const flags = [
-          row.nullable ? 'Nullable' : null,
-          row.expandable ? 'Expandable' : null,
-        ].filter((flag): flag is string => flag !== null)
-        return (
-          <li
-            key={`${row.name}-${index}`}
-            data-depth={row.depth}
-            data-parameter={row.name}
-            style={
-              row.depth > 0
-                ? { paddingLeft: `${row.depth * 1.25}rem` }
-                : undefined
-            }
-            className="min-w-0 py-3"
-          >
-            <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <code className="text-fg text-small font-mono font-semibold break-all">
-                {row.name}
-              </code>
-              {row.type ? (
-                <span className="text-fg-muted text-caption font-mono break-all">
-                  {row.type}
-                </span>
-              ) : null}
-              {variant === 'parameter' ? (
-                <span
-                  className={`text-caption ${row.required ? 'text-fg font-medium' : 'text-fg-muted'}`}
-                >
-                  {row.required ? 'Required' : 'Optional'}
-                </span>
-              ) : null}
-              {flags.map((flag) => (
-                <span key={flag} className="text-fg-muted text-caption">
-                  {flag}
-                </span>
-              ))}
-            </p>
-            {row.description ? (
-              <p className="text-small mt-1 leading-relaxed">
-                {row.description}
-              </p>
-            ) : null}
-            {row.defaultValue !== null ? (
-              <p className="text-fg-muted text-caption mt-1">
-                Default: <InlineCode>{row.defaultValue}</InlineCode>
-              </p>
-            ) : null}
-            {row.values.length > 0 ? (
-              <div className="mt-2">
-                <p className="text-fg-muted text-caption">Possible values</p>
-                <ul className="text-small mt-1 flex flex-col gap-1">
-                  {row.values.map((value) => (
-                    <li key={value.value}>
-                      <InlineCode>{value.value}</InlineCode>
-                      {value.meaning ? (
-                        <span className="text-fg-muted"> {value.meaning}</span>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </li>
-        )
-      })}
-    </ul>
   )
 }
 

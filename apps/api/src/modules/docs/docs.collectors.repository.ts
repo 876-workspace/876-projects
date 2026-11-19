@@ -251,6 +251,7 @@ export async function ensureReferenceSection(
     let parent = await tx.docsPage.findUnique({
       where: { projectId_key: { projectId, key: 'api' } },
     })
+    if (parent && parent.archivedAt != null) return null
     if (!parent)
       parent = await tx.docsPage.create({
         data: {
@@ -274,7 +275,8 @@ export async function ensureReferenceSection(
       page &&
       (page.tenantId !== tenantId ||
         page.entityId !== entityId ||
-        page.lifecycle !== 'active')
+        page.lifecycle !== 'active' ||
+        page.archivedAt != null)
     )
       return null
     if (!page)
@@ -556,7 +558,10 @@ export async function prepareTypedocReferences(
         ? (previous as Record<string, unknown>)
         : null
     if (
-      (page && (page.lifecycle !== 'active' || page.unitKind !== item.kind)) ||
+      (page &&
+        (page.lifecycle !== 'active' ||
+          page.archivedAt != null ||
+          page.unitKind !== item.kind)) ||
       (fields &&
         (!fields.generatedSource ||
           fields.generatedSource.generator !== 'typedoc' ||
@@ -804,7 +809,9 @@ export async function prepareSchemaReferences(
         : null
     if (
       (page &&
-        (page.lifecycle !== 'active' || page.unitKind !== 'data-model')) ||
+        (page.lifecycle !== 'active' ||
+          page.archivedAt != null ||
+          page.unitKind !== 'data-model')) ||
       (fields &&
         (!fields.generatedSource ||
           fields.generatedSource.generator !== 'schema' ||

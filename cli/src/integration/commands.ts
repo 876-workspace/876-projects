@@ -208,7 +208,8 @@ export async function runIntegrationCommand(
         env,
         io.fetch,
         undefined,
-        inspectAgentToolsBuilds()
+        inspectAgentToolsBuilds(),
+        { cwd: io.cwd }
       )
       for (const c of checks) io.log(renderCheck(c))
       return checks.every((c) => c.ok) ? 0 : 1
@@ -227,6 +228,7 @@ export async function runIntegrationCommand(
           return runHook(harness as HookHarness, event, await io.readStdin(), {
             homeDir: env.homeDir,
             env: io.env,
+            cwd: io.cwd,
           })
         })()
         const out = await Promise.race([

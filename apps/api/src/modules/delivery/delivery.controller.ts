@@ -131,8 +131,12 @@ import {
   operatorActorBodySchema,
   updateStepBodySchema,
   listChecksQuerySchema,
+  cleanupReceiptParamsSchema,
+  upsertCleanupReceiptBodySchema,
+  runFinalizeBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+import { finalizeRun as finalizeRunService } from './delivery.run-finalize.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
 
 export async function applyRunWorkflow(req: Request, res: Response) {
@@ -1639,4 +1643,53 @@ export async function getAttribution(req: Request, res: Response) {
     query
   )
   return sendProjectsResult(res, result)
+}
+
+export async function getCleanupReceipt(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getCleanupReceipt(
+      params.organizationId,
+      params.runId,
+      isOperatorRead(req, res) ? 'operator' : 'product'
+    )
+  )
+}
+
+export async function retrieveCleanupReceipt(req: Request, res: Response) {
+  const params = cleanupReceiptParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.retrieveCleanupReceipt(
+      params.organizationId,
+      params.receiptId,
+      isOperatorRead(req, res) ? 'operator' : 'product'
+    )
+  )
+}
+
+export async function upsertCleanupReceipt(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const body = upsertCleanupReceiptBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await service.upsertCleanupReceipt(
+      params.organizationId,
+      params.runId,
+      body
+    )
+  )
+}
+
+export async function finalizeRun(req: Request, res: Response) {
+  const params = runParamsSchema.parse(req.params)
+  const body =
+    req.body === undefined || req.body === null
+      ? {}
+      : runFinalizeBodySchema.parse(req.body)
+  return sendProjectsResult(
+    res,
+    await finalizeRunService(params.organizationId, params.runId, body)
+  )
 }

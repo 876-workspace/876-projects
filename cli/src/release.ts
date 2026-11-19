@@ -28,6 +28,7 @@ import type { CliOutput } from './cli.js'
 import { resolveDelegationApi, type DelegationApi } from './daemon/delegations.js'
 import type { HostEnvironment } from './env.js'
 import { readCredentials, readCredentialsFile } from './integration/credentials.js'
+import { runScopedTempPrefix } from './run-temp.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -922,7 +923,12 @@ async function commandReleasePrepare(
         out.log(`Error: commit ${atSha} is not on main.`)
         return 1
       }
-      tempWorktree = fs.mkdtempSync(path.join(os.tmpdir(), 'eight76-prepare-at-'))
+      tempWorktree = fs.mkdtempSync(
+        path.join(
+          os.tmpdir(),
+          runScopedTempPrefix('prepare-at', deps.env ?? process.env)
+        )
+      )
       await git(['worktree', 'add', '--detach', tempWorktree, atSha], ctx.repoRoot)
       workRoot = tempWorktree
     } else {
@@ -1127,7 +1133,11 @@ async function commandReleasePrepare(
     )
 
     if (chosenPackages.size > 0 && hasRelevantChangesets) {
-      const isolation = isolateChangesetsForPackages(workRoot, chosenPackages)
+      const isolation = isolateChangesetsForPackages(
+        workRoot,
+        chosenPackages,
+        deps.env ?? process.env
+      )
       let versionSucceeded = false
       try {
         if (pre) {
@@ -1487,7 +1497,9 @@ async function commandReleasePublish(
 
     let artifact: ReleaseArtifact
     if (isPackage) {
-      const packTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'eight76-pack-'))
+      const packTmp = fs.mkdtempSync(
+        path.join(os.tmpdir(), runScopedTempPrefix('pack', deps.env ?? process.env))
+      )
       try {
         const packRes = await exec(
           'pnpm',

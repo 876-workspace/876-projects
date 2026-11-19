@@ -320,7 +320,7 @@ export function resolveGuidance(
   if (input.repoContract !== 'current')
     result.warnings.push({
       code: 'REPO_CONTRACT_STALE',
-      message: `Repository contract is ${input.repoContract}; run 876 projects doctor.`,
+      message: `Repository contract is ${input.repoContract}; run eight76 doctor.`,
     })
   if (identity || input.model) {
     const requested = input.model ?? identity?.modelKey ?? null

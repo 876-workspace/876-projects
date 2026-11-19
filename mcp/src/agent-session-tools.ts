@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { readProjectManifest } from '@876/agent-runtime'
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   findHarnessPid,
@@ -491,7 +492,23 @@ export function registerAgentSessionTools(
             const resolvedEffort = a.parent
               ? a.reasoningEffort
               : (a.reasoningEffort ?? discovered.reasoningEffort)
-            const project = a.project ?? process.env.PROJECTS_PROJECT_ID
+            const envProject =
+              process.env.PROJECTS_PROJECT_ID?.trim() || undefined
+            const manifestResult =
+              !a.project && !a.issue && !a.parent && !envProject
+                ? readProjectManifest(process.cwd())
+                : null
+            if (manifestResult?.status === 'invalid')
+              return toolError(
+                'projects/invalid-manifest',
+                `Invalid project manifest (${manifestResult.path}): ${manifestResult.error}`
+              )
+            const project =
+              a.project ??
+              envProject ??
+              (manifestResult?.status === 'ok'
+                ? manifestResult.manifest.project
+                : undefined)
             const threadRef = readT3EnvThreadRef(process.env)
             const t3Thread =
               Boolean(threadRef) ||

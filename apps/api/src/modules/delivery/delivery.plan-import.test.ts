@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   planPhasesCreatePhase: vi.fn(),
   planPhasesListPhases: vi.fn(),
   deliveryCreateRun: vi.fn(),
+  deliveryUpdateRun: vi.fn(),
   planServiceCreateBrief: vi.fn(),
   planServiceUpdateBrief: vi.fn(),
   planServiceListBriefs: vi.fn(),
@@ -31,6 +32,9 @@ const mocks = vi.hoisted(() => ({
   repositoryRetrieveProjectInTenant: vi.fn(),
   repositoryFindPlanBySourceRef: vi.fn(),
   repositoryRetrieveProjectRunBySourceRef: vi.fn(),
+  repositoryFindRunByPlan: vi.fn(),
+  repositoryListRunsByIssue: vi.fn(),
+  repositoryFindCompletedRunForPlan: vi.fn(),
   repositoryCountBriefExecutions: vi.fn(),
   repositoryListDependenciesByRun: vi.fn(),
   repositoryFindPlanDecisionBySourceRef: vi.fn(),
@@ -43,6 +47,12 @@ vi.mock('../../db/index.js', () => ({
   prisma: {
     $transaction: async (fn: (tx: unknown) => unknown) =>
       fn({
+        plan: {
+          findFirst: async () => ({ status: 'active' }),
+        },
+        run: {
+          findFirst: async () => null,
+        },
         planDocument: {
           findFirst: async ({ where }: { where: { path: string } }) =>
             mocks.documents.get(where.path) ?? null,
@@ -99,6 +109,7 @@ vi.mock('../plans/plan-phases.service.js', () => ({
 
 vi.mock('./delivery.service.js', () => ({
   createRun: mocks.deliveryCreateRun,
+  updateRun: mocks.deliveryUpdateRun,
 }))
 
 vi.mock('./delivery.plan-service.js', () => ({
@@ -125,6 +136,9 @@ vi.mock('./delivery.report-service.js', () => ({
 vi.mock('./delivery.repository.js', () => ({
   retrieveProjectInTenant: mocks.repositoryRetrieveProjectInTenant,
   retrieveProjectRunBySourceRef: mocks.repositoryRetrieveProjectRunBySourceRef,
+  findRunByPlan: mocks.repositoryFindRunByPlan,
+  listRunsByIssue: mocks.repositoryListRunsByIssue,
+  findCompletedRunForPlan: mocks.repositoryFindCompletedRunForPlan,
   countBriefExecutions: mocks.repositoryCountBriefExecutions,
   listDependenciesByRun: mocks.repositoryListDependenciesByRun,
   findPlanDecisionBySourceRef: mocks.repositoryFindPlanDecisionBySourceRef,
@@ -175,9 +189,13 @@ describe('delivery.plan-import', () => {
     mocks.repositoryRetrieveProjectInTenant.mockResolvedValue({ id: projectId })
     mocks.issuesCreate.mockResolvedValue(ok({ id: 'iss_1' }))
     mocks.deliveryCreateRun.mockResolvedValue(ok({ run: { id: 'run_1' } }))
+    mocks.deliveryUpdateRun.mockResolvedValue(ok({ id: 'run_attached' }))
     mocks.repositoryListDependenciesByRun.mockResolvedValue([])
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue(null)
     mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue(null)
+    mocks.repositoryFindRunByPlan.mockResolvedValue(null)
+    mocks.repositoryListRunsByIssue.mockResolvedValue([])
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(null)
     mocks.repositoryFindPlanDecisionBySourceRef.mockResolvedValue(null)
     mocks.repositoryRetrieveRunExecutionBySourceRef.mockResolvedValue(null)
     mocks.repositoryListImportedReports.mockResolvedValue([])
@@ -1374,5 +1392,300 @@ describe('delivery.plan-import', () => {
     expect(result.error?.code).toBe('projects/plan-import-invalid')
     expect(result.error?.message).toContain('plan.md is missing.')
     expect(result.error?.httpStatus).toBe(422)
+  })
+
+  it('15. passes planRevisionId of the just-written plan to deliveryService.createRun', async () => {
+    mocks.plansCreate.mockResolvedValue(
+      ok({ id: 'plan_new', page: { currentRevisionId: 'prv_initial_1' } })
+    )
+    mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+    mocks.planServiceListBriefs.mockResolvedValue(ok([]))
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'fresh-plan',
+      files: [{ path: 'plan.md', content: '# Fresh Plan\n\nBody.' }],
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.deliveryCreateRun).toHaveBeenCalledWith(
+      orgId,
+      'iss_1',
+      expect.objectContaining({
+        planId: 'plan_new',
+        planRevisionId: 'prv_initial_1',
+        sourceRef: 'plan-import:prj_test:plan:fresh-plan',
+      })
+    )
+    expect(mocks.deliveryUpdateRun).not.toHaveBeenCalled()
+  })
+
+  it('16. attaches plan and revision to an existing active planless Run instead of creating a second Run', async () => {
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_orch', projectId })
+    )
+    mocks.plansCreate.mockResolvedValue(
+      ok({ id: 'plan_orch', page: { currentRevisionId: 'prv_orch_1' } })
+    )
+    mocks.repositoryListRunsByIssue.mockResolvedValue([
+      {
+        id: 'imprun_old_done',
+        status: 'completed',
+        planId: 'plan_earlier',
+        issueId: 'iss_orch',
+      },
+      {
+        id: 'imprun_orch_active',
+        status: 'implementing',
+        planId: null,
+        issueId: 'iss_orch',
+      },
+    ])
+    mocks.deliveryUpdateRun.mockResolvedValue(ok({ id: 'imprun_orch_active' }))
+    mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+    mocks.planServiceListBriefs.mockResolvedValue(ok([]))
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'orch-plan',
+      issue: 'PROJ-250',
+      files: [{ path: 'plan.md', content: '# Orch Plan\n\nBody.' }],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.runId).toBe('imprun_orch_active')
+    expect(mocks.deliveryCreateRun).not.toHaveBeenCalled()
+    expect(mocks.deliveryUpdateRun).toHaveBeenCalledWith(
+      orgId,
+      'imprun_orch_active',
+      {
+        planId: 'plan_orch',
+        planRevisionId: 'prv_orch_1',
+        expectedCurrentRevisionId: null,
+      }
+    )
+  })
+
+  it('17. refuses plan.import with plan/completed when the Plan belongs to a completed Run', async () => {
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_done',
+      status: 'active',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue({
+      id: 'imprun_done',
+      status: 'completed',
+    })
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'completed-plan',
+      files: [{ path: 'plan.md', content: '# Completed Plan\n\nAttempt edit.' }],
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('plan/completed')
+    expect(result.error?.message).toBe(
+      'This plan belongs to a completed run and cannot change. Write a new plan in a new folder and link it with the plan.supersede workflow.'
+    )
+    expect(mocks.plansUpdate).not.toHaveBeenCalled()
+    expect(mocks.deliveryCreateRun).not.toHaveBeenCalled()
+  })
+
+  it('18. returns plan/completed BEFORE plan or document writes when only the runSourceRef match is completed', async () => {
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_active_row',
+      status: 'active',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(null)
+    mocks.repositoryFindRunByPlan.mockResolvedValue(null)
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'imprun_done_by_ref',
+      status: 'completed',
+      issueId: 'iss_1',
+    })
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: '# Old body', currentRevisionId: 'rev_1' } })
+    )
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'completed-by-ref',
+      files: [
+        { path: 'plan.md', content: '# Mutated body\n\nShould never write.' },
+        { path: 'runbook.md', content: '# Mutated runbook' },
+      ],
+    })
+
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('plan/completed')
+    expect(mocks.plansUpdate).not.toHaveBeenCalled()
+    expect(mocks.documentCreate).not.toHaveBeenCalled()
+    expect(mocks.documentUpdate).not.toHaveBeenCalled()
+  })
+
+  it('19. re-pins an active pinned Run to the new planRevisionId on re-import when plan.md changed', async () => {
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_1',
+      status: 'active',
+      currentRevisionId: 'rev_1',
+      updatedAt: 1000n,
+    })
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: '# Old Plan', currentRevisionId: 'rev_1' } })
+    )
+    mocks.plansUpdate.mockResolvedValue(
+      ok({ id: 'plan_1', page: { currentRevisionId: 'rev_2' } })
+    )
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'imprun_active_1',
+      issueId: 'iss_1',
+      status: 'implementing',
+      planId: 'plan_1',
+      planRevisionId: 'rev_1',
+    })
+    mocks.deliveryUpdateRun.mockResolvedValue(ok({ id: 'imprun_active_1' }))
+    mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+    mocks.planServiceListBriefs.mockResolvedValue(ok([]))
+
+    const updated = await importPlanningFolder(orgId, projectId, {
+      folder: 'repin-plan',
+      files: [{ path: 'plan.md', content: '# Revised Plan\n\nNew content.' }],
+    })
+
+    expect(updated.error).toBeNull()
+    expect(updated.data?.runId).toBe('imprun_active_1')
+    expect(mocks.deliveryUpdateRun).toHaveBeenCalledWith(
+      orgId,
+      'imprun_active_1',
+      {
+        planId: 'plan_1',
+        planRevisionId: 'rev_2',
+        expectedCurrentRevisionId: 'rev_1',
+        planAdoptionReason: 'Re-imported planning folder.',
+      }
+    )
+
+    // When planRevisionId is already current, updateRun is NOT called
+    mocks.deliveryUpdateRun.mockClear()
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({
+        page: {
+          body: '# Revised Plan\n\nNew content.',
+          currentRevisionId: 'rev_2',
+        },
+      })
+    )
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'imprun_active_1',
+      issueId: 'iss_1',
+      status: 'implementing',
+      planId: 'plan_1',
+      planRevisionId: 'rev_2',
+    })
+
+    const unchanged = await importPlanningFolder(orgId, projectId, {
+      folder: 'repin-plan',
+      files: [{ path: 'plan.md', content: '# Revised Plan\n\nNew content.' }],
+    })
+
+    expect(unchanged.error).toBeNull()
+    expect(mocks.deliveryUpdateRun).not.toHaveBeenCalled()
+
+    // Also covers existingPinnedRun discovered via listRunsByIssue when sourceRef/findRunByPlan miss
+    mocks.deliveryUpdateRun.mockClear()
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue(null)
+    mocks.repositoryFindRunByPlan.mockResolvedValue(null)
+    mocks.issuesRetrieve.mockResolvedValue(ok({ id: 'iss_1', projectId }))
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: '# Revised Plan\n\nNew content.', currentRevisionId: 'rev_2' } })
+    )
+    mocks.plansUpdate.mockResolvedValue(
+      ok({ id: 'plan_1', page: { currentRevisionId: 'rev_3' } })
+    )
+    mocks.repositoryListRunsByIssue.mockResolvedValue([
+      {
+        id: 'imprun_pinned_issue',
+        issueId: 'iss_1',
+        status: 'implementing',
+        planId: 'plan_1',
+        planRevisionId: 'rev_2',
+      },
+    ])
+
+    const repinnedViaIssue = await importPlanningFolder(orgId, projectId, {
+      folder: 'repin-plan',
+      issue: 'PROJ-1',
+      files: [{ path: 'plan.md', content: '# Revised Plan v3\n\nMore updates.' }],
+    })
+
+    expect(repinnedViaIssue.error).toBeNull()
+    expect(repinnedViaIssue.data?.runId).toBe('imprun_pinned_issue')
+    expect(mocks.deliveryUpdateRun).toHaveBeenCalledWith(
+      orgId,
+      'imprun_pinned_issue',
+      {
+        planId: 'plan_1',
+        planRevisionId: 'rev_3',
+        expectedCurrentRevisionId: 'rev_2',
+        planAdoptionReason: 'Re-imported planning folder.',
+      }
+    )
+  })
+
+  it('20. N06: refuses import before any plan, document, or run writes when expectRunId or expectPlanId mismatches', async () => {
+    // 1. existingRunBySourceRef belongs to a different active Run -> error before any writes
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_B',
+      status: 'active',
+      currentRevisionId: 'rev_b1',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'imprun_B',
+      issueId: 'iss_2',
+      status: 'implementing',
+      planId: 'plan_B',
+      planRevisionId: 'rev_b1',
+    })
+
+    const wrongRun = await importPlanningFolder(orgId, projectId, {
+      folder: 'plan-b',
+      files: [
+        { path: 'plan.md', content: '# Plan B\n\nMutated body.' },
+        { path: 'runbook.md', content: '# Mutated runbook' },
+      ],
+      expectRunId: 'imprun_A',
+    })
+
+    expect(wrongRun.data).toBeNull()
+    expect(wrongRun.error?.code).toBe('projects/plan-import-invalid')
+    expect(wrongRun.error?.message).toContain('imprun_B')
+    expect(wrongRun.error?.message).toContain('imprun_A')
+    expect(mocks.plansUpdate).not.toHaveBeenCalled()
+    expect(mocks.documentCreate).not.toHaveBeenCalled()
+    expect(mocks.documentUpdate).not.toHaveBeenCalled()
+    expect(mocks.deliveryUpdateRun).not.toHaveBeenCalled()
+
+    // 2. expectPlanId mismatches existingPlan -> error before any writes
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue(null)
+    mocks.repositoryFindRunByPlan.mockResolvedValue(null)
+
+    const wrongPlan = await importPlanningFolder(orgId, projectId, {
+      folder: 'plan-b',
+      files: [
+        { path: 'plan.md', content: '# Plan B\n\nMutated body.' },
+        { path: 'runbook.md', content: '# Mutated runbook' },
+      ],
+      expectRunId: 'imprun_A',
+      expectPlanId: 'plan_A',
+    })
+
+    expect(wrongPlan.data).toBeNull()
+    expect(wrongPlan.error?.code).toBe('projects/plan-import-invalid')
+    expect(wrongPlan.error?.message).toContain(
+      "plan folder belongs to plan plan_B, not the Run's plan"
+    )
+    expect(mocks.plansUpdate).not.toHaveBeenCalled()
+    expect(mocks.documentCreate).not.toHaveBeenCalled()
+    expect(mocks.documentUpdate).not.toHaveBeenCalled()
+    expect(mocks.deliveryUpdateRun).not.toHaveBeenCalled()
   })
 })

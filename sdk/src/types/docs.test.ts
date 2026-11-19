@@ -13,6 +13,7 @@ import {
   docsRigorSchema,
   docsGeneratedSourceSchema,
   docsLifecycleSchema,
+  docsNavPageSchema,
   docsPageListSchema,
   docsPageModeSchema,
   docsPageSchema,
@@ -125,6 +126,48 @@ describe('docs contracts', () => {
         publishedAt: null,
       })
     ).toMatchObject({ state: 'draft' })
+  })
+
+  it('accepts optional nullable ISO archivedAt on docsPageSchema and docsNavPageSchema', () => {
+    const navPage = {
+      id: 'docpage_test_1',
+      key: 'live-overview',
+      title: 'Live overview',
+      summary: null,
+      mode: 'overview',
+      lifecycle: 'active',
+      entityId: null,
+      parentPageId: null,
+      navigationOrder: 0,
+    } as const
+    const archivedAt = '2026-11-18T18:20:00.000Z'
+
+    expect(docsPageSchema.parse(page).archivedAt).toBeUndefined()
+    expect(docsPageSchema.parse({ ...page, archivedAt: null }).archivedAt).toBeNull()
+    expect(docsPageSchema.parse({ ...page, archivedAt }).archivedAt).toBe(
+      archivedAt
+    )
+    expect(
+      docsPageSchema.safeParse({ ...page, archivedAt: 'not-an-iso-date' }).success
+    ).toBe(false)
+    expect(
+      docsPageSchema.safeParse({ ...page, archivedAt: 1792199000 }).success
+    ).toBe(false)
+
+    expect(docsNavPageSchema.parse(navPage).archivedAt).toBeUndefined()
+    expect(
+      docsNavPageSchema.parse({ ...navPage, archivedAt: null }).archivedAt
+    ).toBeNull()
+    expect(docsNavPageSchema.parse({ ...navPage, archivedAt }).archivedAt).toBe(
+      archivedAt
+    )
+    expect(
+      docsNavPageSchema.safeParse({ ...navPage, archivedAt: 'not-an-iso-date' })
+        .success
+    ).toBe(false)
+    expect(
+      docsNavPageSchema.safeParse({ ...navPage, archivedAt: 1792199000 }).success
+    ).toBe(false)
   })
 
   it('rejects unknown modes, owners, states, and visibilities', () => {

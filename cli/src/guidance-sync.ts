@@ -12,7 +12,9 @@ import type {
 import { standardsCheckLockSchema } from '@876/projects'
 
 import { resolveDelegationApi, type DelegationApi } from './daemon/delegations.js'
+import { checkCharterBlock } from './charter-block.js'
 import type { HostEnvironment } from './env.js'
+import { PROJECT_MANIFEST_RELATIVE_PATH } from './project-manifest.js'
 import {
   defaultGitRunner,
   type CliOutput,
@@ -31,6 +33,7 @@ export type GuidanceSyncDeps = {
   cwd?: string
   now?: () => Date
   runCheckInstructions?: (repoRoot: string) => { ok: boolean; output: string }
+  canonicalCharterPath?: string | null
 }
 
 type ParsedSharedFile =
@@ -691,6 +694,37 @@ export async function commandGuidanceCheck(
         revision: item.revision,
       })
       outputLines.push(`missing ${relPath}`)
+    }
+  }
+
+  // Check the 876-ecosystem charter block in AGENTS.md when the repo carries AGENTS.md or a project manifest.
+  const hasAgentsFile = fs.existsSync(path.join(repoRoot, 'AGENTS.md'))
+  const hasManifest = fs.existsSync(
+    path.join(repoRoot, PROJECT_MANIFEST_RELATIVE_PATH)
+  )
+  if (hasAgentsFile || hasManifest) {
+    const charter = checkCharterBlock(repoRoot, deps.canonicalCharterPath)
+    if (charter.status === 'differs') {
+      findings.push({
+        kind: 'edited',
+        path: 'AGENTS.md',
+        slug: '876-ecosystem',
+        message: '876 ecosystem charter block differs from canonical.',
+      })
+      outputLines.push(
+        'edited  AGENTS.md (876 ecosystem charter block differs from canonical)'
+      )
+    } else if (
+      charter.status === 'missing-block' ||
+      charter.status === 'missing-file'
+    ) {
+      findings.push({
+        kind: 'missing',
+        path: 'AGENTS.md',
+        slug: '876-ecosystem',
+        message: '876 ecosystem charter block is missing from AGENTS.md.',
+      })
+      outputLines.push('missing AGENTS.md (876 ecosystem charter block missing)')
     }
   }
 

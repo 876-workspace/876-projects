@@ -240,6 +240,7 @@ export type UpdatePlanResult =
   | { status: 'ok' }
   | { status: 'conflict'; currentRevisionId: string | null }
   | { status: 'invalid-status'; error: string }
+  | { status: 'completed-run' }
   | { status: 'dry-run' }
   | { status: 'not-found' }
 
@@ -277,6 +278,17 @@ export async function updatePlan(
       FOR UPDATE
     `
     if (!locked[0]) return { status: 'not-found' } as const
+    if (locked[0].status === 'completed')
+      return { status: 'completed-run' } as const
+    const completedRun = await tx.run.findFirst({
+      where: {
+        tenantId,
+        planId,
+        status: 'completed',
+      },
+      select: { id: true },
+    })
+    if (completedRun) return { status: 'completed-run' } as const
     if (locked[0].currentRevisionId !== expectedRevisionId) {
       return {
         status: 'conflict',

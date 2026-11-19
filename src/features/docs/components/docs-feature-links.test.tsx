@@ -41,6 +41,7 @@ function detailOf(
       unitStatus: 'verified',
       entityId: null,
       mode: 'explanation',
+      visibility: 'internal',
       lifecycle: 'active',
       publishedRevisionId: 'rev_1',
       updatedAt: 1_700_000_000,

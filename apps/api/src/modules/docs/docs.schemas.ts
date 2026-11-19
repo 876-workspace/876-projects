@@ -19,6 +19,13 @@ export const pageRefParamsSchema = projectParamsSchema.extend({
   pageRef: z.string().trim().min(1).max(320),
 })
 
+export const MAX_BULK_PAGE_IDS = 100
+
+const optionalBooleanQuery = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true')
+  .optional()
+
 export const summariesQuerySchema = z.strictObject({
   issueId: z.string().trim().min(1).optional(),
   runId: z.string().trim().min(1).optional(),
@@ -29,12 +36,32 @@ export const summariesQuerySchema = z.strictObject({
 
 export type SummariesQuery = z.infer<typeof summariesQuerySchema>
 
+export const listPagesQuerySchema = z.strictObject({
+  includeArchived: optionalBooleanQuery,
+})
+
+export const catalogQuerySchema = z.strictObject({
+  includeArchived: optionalBooleanQuery,
+})
+
+export const bulkPageIdsSchema = z
+  .array(z.string().trim().min(1))
+  .min(1)
+  .max(MAX_BULK_PAGE_IDS)
+
+export const bulkPagesBodySchema = z.strictObject({
+  pageIds: bulkPageIdsSchema,
+})
+
+export const deletePagesBodySchema = bulkPagesBodySchema.extend({
+  confirm: z.literal(true, {
+    error: 'Permanent page deletion requires confirm: true.',
+  }),
+})
+
 export const pageKeyQuerySchema = z.strictObject({
   key: z.string().trim().min(1).max(320),
-  includePending: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
+  includePending: optionalBooleanQuery,
 })
 
 export const pageDetailQuerySchema = pageKeyQuerySchema.omit({ key: true })
@@ -57,4 +84,5 @@ export const setMenuParamsSchema = projectParamsSchema.extend({
 
 export const setMenuQuerySchema = z.strictObject({
   product: z.string().trim().min(1).max(200).optional(),
+  includeArchived: optionalBooleanQuery,
 })

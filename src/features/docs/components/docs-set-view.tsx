@@ -3,12 +3,13 @@ import type { DocsCatalog, DocsSetMenu } from '@876/projects/contracts'
 
 import {
   docsMenuItemHref,
+  docsMenuLabel,
   findCatalogProduct,
   productTabs,
   projectTabs,
 } from '../docs-catalog.js'
 import { DocsReaderHeader } from './docs-reader-header.js'
-import { DocsSetMenuNav, docsMenuLabel } from './docs-set-menu.js'
+import { DocsSetMenuNav } from './docs-set-menu.js'
 import { DocsShell } from './docs-shell.js'
 
 /**
@@ -48,7 +49,7 @@ export function DocsSetView({
         canMaintain={canMaintain}
       />
       <DocsShell
-        nav={<DocsSetMenuNav menu={menu} base={base} />}
+        nav={<DocsSetMenuNav menu={menu} base={base} sets={sets} />}
         reference={menu.set.reference}
       >
         <h1 className="text-fg text-heading font-semibold tracking-tight">

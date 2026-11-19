@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { CallToolResult } from '@modelcontextprotocol/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -453,5 +456,96 @@ describe('projects_context', () => {
     expect((result.content as { text: string }[]).map((c) => c.text)).toContain(
       'Guidance updated: projects/process.'
     )
+  })
+
+  it('resolves project, docs and guidance repoContract from .876/project.json and reports invalid manifests', async () => {
+    const validDir = mkdtempSync(join(tmpdir(), 'mcp-ctx-valid-'))
+    const missingDir = mkdtempSync(join(tmpdir(), 'mcp-ctx-missing-'))
+    const invalidDir = mkdtempSync(join(tmpdir(), 'mcp-ctx-invalid-'))
+    mkdirSync(join(validDir, '.876'), { recursive: true })
+    writeFileSync(
+      join(validDir, '.876', 'project.json'),
+      JSON.stringify({
+        organization: 'org_test_123',
+        project: 'INV',
+        profile: 'standard-development',
+      })
+    )
+    mkdirSync(join(invalidDir, '.876'), { recursive: true })
+    writeFileSync(join(invalidDir, '.876', 'project.json'), '{not-json')
+
+    const g = await connectedGateway(orchestrator)
+    close = g.close
+    try {
+      const stubs = stubAll(g, 3)
+
+      // Valid manifest: project, docs and guidance resolve INV + repoContract=current.
+      const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(validDir)
+      const fromManifest = await g.client.callTool({
+        name: 'projects_context',
+        arguments: { paths: ['apps/api/src'] },
+      })
+      expect(fromManifest.isError).not.toBe(true)
+      expect(stubs.overview).toHaveBeenLastCalledWith(
+        { project: 'INV' },
+        expect.anything()
+      )
+      expect(stubs.software).toHaveBeenLastCalledWith(
+        { projectId: 'INV', path: 'apps/api/src' },
+        expect.anything()
+      )
+      expect(stubs.resolve).toHaveBeenLastCalledWith(
+        expect.objectContaining({ repoContract: 'current', projectId: 'INV' }),
+        expect.anything()
+      )
+
+      // Env var overrides manifest project.
+      vi.stubEnv('PROJECTS_PROJECT_ID', 'ENV_PROJ')
+      await g.client.callTool({ name: 'projects_context', arguments: {} })
+      expect(stubs.overview).toHaveBeenLastCalledWith(
+        { project: 'ENV_PROJ' },
+        expect.anything()
+      )
+      vi.stubEnv('PROJECTS_PROJECT_ID', '')
+
+      // Missing manifest: docs reports PROJECT_UNKNOWN and guidance gets repoContract=missing.
+      cwdSpy.mockReturnValue(missingDir)
+      const fromMissing = await g.client.callTool({
+        name: 'projects_context',
+        arguments: { paths: ['apps/api/src'] },
+      })
+      expect(textOf(fromMissing)).toContain(
+        'Unavailable: The project for this work is unknown.'
+      )
+      expect(stubs.resolve).toHaveBeenLastCalledWith(
+        expect.objectContaining({ repoContract: 'missing' }),
+        expect.anything()
+      )
+      expect(
+        (stubs.resolve.mock.calls.at(-1)?.[0] as Record<string, unknown>)
+          ?.projectId
+      ).toBeUndefined()
+
+      // Invalid manifest: project & docs surface explicit manifest error and guidance gets stale.
+      cwdSpy.mockReturnValue(invalidDir)
+      const fromInvalid = await g.client.callTool({
+        name: 'projects_context',
+        arguments: { paths: ['apps/api/src'] },
+      })
+      expect(textOf(fromInvalid)).toContain(
+        '## Project\nUnavailable: Invalid project manifest ('
+      )
+      expect(textOf(fromInvalid)).toContain(
+        '## Docs\nUnavailable: Invalid project manifest ('
+      )
+      expect(stubs.resolve).toHaveBeenLastCalledWith(
+        expect.objectContaining({ repoContract: 'stale' }),
+        expect.anything()
+      )
+    } finally {
+      rmSync(validDir, { recursive: true, force: true })
+      rmSync(missingDir, { recursive: true, force: true })
+      rmSync(invalidDir, { recursive: true, force: true })
+    }
   })
 })

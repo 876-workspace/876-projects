@@ -34,6 +34,23 @@ export const DOCS_TOOL_TEXT = {
     description:
       'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from the docs.check workflow; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Idempotent per batch.',
   },
+  docsArchive: {
+    description:
+      'Archive up to 100 Docs pages in bulk (reversible). Archived pages are hidden from readers.',
+    pageIds: 'Up to 100 Docs page IDs to archive.',
+  },
+  docsRestore: {
+    description:
+      'Restore up to 100 previously archived Docs pages in bulk so they appear to readers again.',
+    pageIds: 'Up to 100 archived Docs page IDs to restore.',
+  },
+  docsDelete: {
+    description:
+      'Permanently delete up to 100 Docs pages and their revisions in bulk. Destructive; cannot be undone and requires confirm: true.',
+    pageIds: 'Up to 100 Docs page IDs to permanently delete.',
+    confirm:
+      'Must be true to permanently delete the pages and their revisions.',
+  },
   docsInit: {
     modules:
       'Product modules the application declares in a catalog: parts an organization can switch on or buy. Each becomes a Product Area. Pass key, label and, when the catalog has one, description. Omit when the application declares none.',
