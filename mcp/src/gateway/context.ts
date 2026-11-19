@@ -1,3 +1,7 @@
+import {
+  readProjectManifest,
+  repoContractFromManifest,
+} from '@876/agent-runtime'
 import type {
   CallToolResult,
   McpServer,
@@ -305,10 +309,21 @@ async function buildContext(
   const assignmentData = assignment?.isError
     ? undefined
     : assignment?.structuredContent
+  const manifestResult = readProjectManifest(process.cwd())
+  const manifestError =
+    manifestResult.status === 'invalid'
+      ? `Invalid project manifest (${manifestResult.path}): ${manifestResult.error}`
+      : undefined
+  const manifestProject =
+    manifestResult.status === 'ok'
+      ? manifestResult.manifest.project
+      : undefined
+  const envProject = process.env.PROJECTS_PROJECT_ID?.trim() || undefined
   const issueProject =
     stringAt(findKey(assignmentData, 'issue'), ['projectId']) ??
     stringAt(findKey(assignmentData, 'issue'), ['projectKey']) ??
-    process.env.PROJECTS_PROJECT_ID
+    envProject ??
+    manifestProject
   const runId = stringAt(findKey(assignmentData, 'run'), ['id'])
   const planId = stringAt(findKey(assignmentData, 'run'), ['planId'])
   const phaseId = stringAt(findKey(assignmentData, 'brief'), ['phaseId'])
@@ -325,7 +340,9 @@ async function buildContext(
         )
         if (result && !result.isError) return built(result, detail)
       }
-      if (!issueProject) return undefined
+      if (!issueProject) {
+        return manifestError ? unavailable(manifestError) : undefined
+      }
       return fromResult(
         await run(deps, extra, 'context.project', {
           project: issueProject,
@@ -341,7 +358,10 @@ async function buildContext(
           )
         : undefined,
     guidance: async () => {
-      const resolved = await run(deps, extra, 'context.guidance', {})
+      const resolved = await run(deps, extra, 'context.guidance', {
+        repoContract: repoContractFromManifest(manifestResult),
+        ...(issueProject ? { projectId: issueProject } : {}),
+      })
       const defaults = ROLE_DEFAULTS[role]
       const live = await run(deps, extra, 'guidance.get', {
         slug: defaults.slug,
@@ -364,7 +384,7 @@ async function buildContext(
     },
     docs: async () => {
       if (!args.paths?.length) return undefined
-      if (!issueProject) return unavailable(PROJECT_UNKNOWN)
+      if (!issueProject) return unavailable(manifestError ?? PROJECT_UNKNOWN)
       const results: CallToolResult[] = []
       for (const path of args.paths)
         results.push(

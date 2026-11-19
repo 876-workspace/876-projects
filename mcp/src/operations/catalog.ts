@@ -15,8 +15,8 @@ export type CatalogEntry = {
 
 /** What the catalog stores per operation; the id is its key. */
 export type CatalogRecord = Omit<CatalogEntry, 'id'> & {
-  /** The tool's name before it was registered under its operation id. */
-  legacy: string
+  /** The tool's name before it was registered under its operation id, if one existed. */
+  legacy?: string
 }
 
 /** Operation id -> route, effect and CLI command, sorted by id. */
@@ -397,6 +397,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'docs_annotate_error',
   },
+  'docs.archive': {
+    route: 'workflow',
+    effect: 'write',
+  },
   'docs.check': {
     route: 'workflow',
     effect: 'write',
@@ -407,6 +411,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'docs_collect_reference',
   },
+  'docs.delete': {
+    route: 'workflow',
+    effect: 'destructive',
+  },
   'docs.draft': {
     route: 'workflow',
     effect: 'read',
@@ -416,6 +424,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'workflow',
     effect: 'write',
     legacy: 'docs_init',
+  },
+  'docs.restore': {
+    route: 'workflow',
+    effect: 'write',
   },
   'docs.write': {
     route: 'workflow',

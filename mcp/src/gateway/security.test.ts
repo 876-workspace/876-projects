@@ -766,7 +766,12 @@ describe('irreversible actions', () => {
     const writes = g.registry
       .list()
       .filter((op) => op.route === 'write' && CONFIRM_ACTIONS.has(op.action))
-    const workflows = ['delegate.cancel', 'plan.supersede', 'run.complete']
+    const workflows = [
+      'delegate.cancel',
+      'docs.delete',
+      'plan.supersede',
+      'run.complete',
+    ]
       .map((id) => g.registry.get(id))
       .filter(
         (op): op is Operation => op !== undefined && op.route === 'workflow'

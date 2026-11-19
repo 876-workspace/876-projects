@@ -234,8 +234,8 @@ describe('tool surface budget (D07)', () => {
     const map = legacyOperationMap as Record<string, string>
     expect(Object.keys(map).sort()).toEqual([...legacyTools].sort())
     const byLegacy = new Map(
-      Object.entries(OPERATION_CATALOG).map(
-        ([id, entry]) => [entry.legacy, { id, ...entry }] as const
+      Object.entries(OPERATION_CATALOG).flatMap(([id, entry]) =>
+        entry.legacy ? [[entry.legacy, { id, ...entry }] as const] : []
       )
     )
     for (const name of legacyTools) {

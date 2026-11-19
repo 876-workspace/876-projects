@@ -55,6 +55,7 @@ export type WorkflowArgs = z.infer<typeof workflowInputSchema>
 /** Workflows that cannot be undone and so need `confirm: true`. */
 const CONFIRM_WORKFLOWS = new Set([
   'delegate.cancel',
+  'docs.delete',
   'plan.supersede',
   'run.complete',
   'execution.report_promote',
@@ -113,7 +114,13 @@ export async function handleWorkflow(
     }
   }
 
-  const input = (args.input ?? {}) as Json
+  const rawInput = (args.input ?? {}) as Json
+  const input =
+    args.confirm === true &&
+    'confirm' in op.inputSchema.shape &&
+    rawInput.confirm === undefined
+      ? { ...rawInput, confirm: true }
+      : rawInput
   const native = ['dryRun', 'preview'].find(
     (field) => field in op.inputSchema.shape
   )

@@ -73,6 +73,9 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(composed).not.toContain('PhaseSoftwareEntity')
     expect(composed).not.toContain('projectGoal')
     expect(composed).toContain('## Progressive software documentation')
+    expect(composed).toContain('docs.archive')
+    expect(composed).toContain('docs.restore')
+    expect(composed).toContain('docs.delete')
     expect(composed).toContain('## Agent workflow reports')
     expect(composed).toContain('never to a standalone Issue')
     expect(AGENT_INSTRUCTIONS).toContain(

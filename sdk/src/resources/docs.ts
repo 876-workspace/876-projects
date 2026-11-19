@@ -36,7 +36,10 @@ import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import type { RequestOptions } from '../types.js'
 import {
+  docsBulkPagesInputSchema,
+  docsBulkPagesResultSchema,
   docsCoverageSchema,
+  docsDeletePagesInputSchema,
   docsApplyPatchInputSchema,
   docsApplyPatchResultSchema,
   docsMergeInputSchema,
@@ -48,6 +51,8 @@ import {
   docsReviewDraftSchema,
   docsRevisionSchema,
   docsSearchResultListSchema,
+  type DocsBulkPagesInput,
+  type DocsDeletePagesInput,
   type DocsMergeInput,
   type DocsProjectConfigInput,
   type DocsPageReadOptions,
@@ -323,6 +328,57 @@ export function createDocsResource(runtime: Runtime) {
           signal: options.signal,
         },
         docsApplyPatchResultSchema
+      )
+    },
+    archivePages(
+      organizationId: string,
+      projectId: string,
+      input: DocsBulkPagesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/archive`,
+          body: docsBulkPagesInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsBulkPagesResultSchema
+      )
+    },
+    restorePages(
+      organizationId: string,
+      projectId: string,
+      input: DocsBulkPagesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/restore`,
+          body: docsBulkPagesInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsBulkPagesResultSchema
+      )
+    },
+    deletePages(
+      organizationId: string,
+      projectId: string,
+      input: DocsDeletePagesInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId, projectId)}/pages/delete`,
+          body: docsDeletePagesInputSchema.parse(input),
+          signal: options.signal,
+        },
+        docsBulkPagesResultSchema
       )
     },
     coverage(

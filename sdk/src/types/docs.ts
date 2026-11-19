@@ -654,3 +654,24 @@ export const docsMergeResultSchema = z.strictObject({
   warnings: z.array(z.string()),
 })
 export type DocsMergeResult = z.infer<typeof docsMergeResultSchema>
+
+export const docsBulkPageIdsSchema = z
+  .array(z.string().trim().min(1))
+  .min(1)
+  .max(100)
+
+export const docsBulkPagesInputSchema = z.strictObject({
+  pageIds: docsBulkPageIdsSchema,
+})
+export type DocsBulkPagesInput = z.infer<typeof docsBulkPagesInputSchema>
+
+export const docsDeletePagesInputSchema = docsBulkPagesInputSchema.extend({
+  confirm: z.literal(true),
+})
+export type DocsDeletePagesInput = z.infer<typeof docsDeletePagesInputSchema>
+
+export const docsBulkPagesResultSchema = z.strictObject({
+  updated: z.array(z.string()),
+  missing: z.array(z.string()),
+})
+export type DocsBulkPagesResult = z.infer<typeof docsBulkPagesResultSchema>

@@ -69,6 +69,15 @@ async function connect(name: PrincipalName = 'agent') {
     }
   )
   mockApiFor(operator.client)
+  operator.fetchMock.mockImplementation(async () =>
+    Response.json(
+      {
+        data: null,
+        error: { code: 'projects/not-found', message: 'Not found' },
+      },
+      { status: 404 }
+    )
+  )
   vi.spyOn(operator.client.issues, 'retrieve').mockImplementation(
     async (_organization, key) => {
       const issue = issueByKey(key)

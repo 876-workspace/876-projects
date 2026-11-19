@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
-import { afterAll, describe, expect, it } from 'vitest'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { afterAll, describe, expect, it, vi } from 'vitest'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { config, createClient } from './handlers.test-fixtures.js'
@@ -15,7 +15,11 @@ import {
 } from '@876/projects/guidance'
 import { guidanceBodyDigest } from '@876/projects/guidance/digest'
 import { issueDevelopmentLinksOutputSchema } from './schemas.js'
-import { clearGuidanceCaches, targetLines } from './guidance-tools.js'
+import {
+  clearGuidanceCaches,
+  resolveAssignmentGuidance,
+  targetLines,
+} from './guidance-tools.js'
 import { DEFAULT_FEATURES } from './feature-policy.js'
 
 describe('guidance protocol and populated contracts', () => {
@@ -990,5 +994,178 @@ describe('targetLines', () => {
     expect(targetLines([])).toEqual([])
     expect(targetLines(undefined)).toEqual([])
     expect(targetLines(null)).toEqual([])
+  })
+})
+
+describe('project manifest resolution in resolveAssignmentGuidance', () => {
+  const manifestDirs: string[] = []
+  afterAll(async () => {
+    for (const dir of manifestDirs)
+      await rm(dir, { recursive: true, force: true })
+  })
+
+  function okResolveFetch(bodies: Array<Record<string, unknown>>) {
+    return async (url: unknown, init?: RequestInit) => {
+      if (String(url).includes('/guidance/version')) {
+        return new Response(
+          JSON.stringify({
+            data: { object: 'guidance-version', channel: 'stable', version: 1 },
+            error: null,
+          }),
+          { headers: { 'content-type': 'application/json' } }
+        )
+      }
+      bodies.push(
+        JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+      )
+      return new Response(
+        JSON.stringify({
+          data: {
+            compliance: {
+              tasks: 'unknown',
+              evidence: 'unknown',
+              docs: 'not-required',
+            },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [],
+            optional: [],
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    }
+  }
+
+  it('derives repoContract and projectId from .876/project.json and handles missing, invalid and explicit overrides', async () => {
+    const validDir = await mkdtemp(join(tmpdir(), '876-manifest-valid-'))
+    const missingDir = await mkdtemp(join(tmpdir(), '876-manifest-missing-'))
+    const invalidDir = await mkdtemp(join(tmpdir(), '876-manifest-invalid-'))
+    manifestDirs.push(validDir, missingDir, invalidDir)
+
+    await mkdir(join(validDir, '.876'), { recursive: true })
+    await writeFile(
+      join(validDir, '.876', 'project.json'),
+      JSON.stringify({
+        organization: 'org_test_123',
+        project: 'INV',
+        profile: 'standard-development',
+      })
+    )
+    await mkdir(join(invalidDir, '.876'), { recursive: true })
+    await writeFile(
+      join(invalidDir, '.876', 'project.json'),
+      JSON.stringify({
+        organization: 'org_test_123',
+        project: 'INV',
+        profile: 'standard-development',
+        version: 1,
+      })
+    )
+
+    const { client: operator, fetchMock } = createClient()
+    const bodies: Array<Record<string, unknown>> = []
+    fetchMock.mockImplementation(okResolveFetch(bodies))
+    clearGuidanceCaches()
+
+    await resolveAssignmentGuidance(operator, config, {}, validDir)
+    expect(bodies[0]).toMatchObject({
+      repoContract: 'current',
+      projectId: 'INV',
+    })
+
+    await resolveAssignmentGuidance(operator, config, {}, missingDir)
+    expect(bodies[1]).toMatchObject({ repoContract: 'missing' })
+    expect(bodies[1]?.projectId).toBeUndefined()
+
+    await resolveAssignmentGuidance(operator, config, {}, invalidDir)
+    expect(bodies[2]).toMatchObject({ repoContract: 'stale' })
+    expect(bodies[2]?.projectId).toBeUndefined()
+
+    await resolveAssignmentGuidance(
+      operator,
+      config,
+      { repoContract: 'edited-by-hand', projectId: 'EXPLICIT' },
+      validDir
+    )
+    expect(bodies[3]).toMatchObject({
+      repoContract: 'edited-by-hand',
+      projectId: 'EXPLICIT',
+    })
+
+    // Through MCP operation dispatch, guidanceResolveInputSchema defaults repoContract to
+    // 'unknown'; resolveAssignmentGuidance must still resolve 'current' from .876/project.json.
+    clearGuidanceCaches()
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(validDir)
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operator
+    )
+    try {
+      const toolResult = await callOperation(registry, 'context.guidance', {})
+      expect(toolResult.isError).not.toBe(true)
+      expect(bodies[4]).toMatchObject({
+        repoContract: 'current',
+        projectId: 'INV',
+      })
+    } finally {
+      cwdSpy.mockRestore()
+      await server.close()
+    }
+  })
+})
+
+describe('PROJECTS_PROJECT_ID priority in resolveAssignmentGuidance', () => {
+  it('lets the environment project win over the manifest project', async () => {
+    const dir = await mkdtemp(join(tmpdir(), '876-manifest-env-'))
+    try {
+      await mkdir(join(dir, '.876'), { recursive: true })
+      await writeFile(
+        join(dir, '.876', 'project.json'),
+        JSON.stringify({
+          organization: 'org_test_123',
+          project: 'INV',
+          profile: 'standard-development',
+        })
+      )
+      const { client: operator, fetchMock } = createClient()
+      const bodies: Array<Record<string, unknown>> = []
+      fetchMock.mockImplementation(async (url: unknown, init?: RequestInit) => {
+        if (String(url).includes('/guidance/version')) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                object: 'guidance-version',
+                channel: 'stable',
+                version: 1,
+              },
+              error: null,
+            }),
+            { headers: { 'content-type': 'application/json' } }
+          )
+        }
+        bodies.push(
+          JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        )
+        return new Response(JSON.stringify({ data: null, error: null }), {
+          headers: { 'content-type': 'application/json' },
+        })
+      })
+      clearGuidanceCaches()
+      vi.stubEnv('PROJECTS_PROJECT_ID', 'OTHER')
+      await resolveAssignmentGuidance(operator, config, {}, dir).catch(
+        () => undefined
+      )
+      expect(bodies[0]).toMatchObject({ projectId: 'OTHER' })
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(dir, { recursive: true, force: true })
+    }
   })
 })

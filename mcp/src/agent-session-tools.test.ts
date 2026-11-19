@@ -1405,4 +1405,86 @@ describe('bundled role defaults', () => {
       await server.close()
     }
   })
+
+  it('resolves projectKey from .876/project.json on session.start and rejects invalid manifests', async () => {
+    const validDir = mkdtempSync(join(tmpdir(), 'mcp-session-manifest-ok-'))
+    const invalidDir = mkdtempSync(join(tmpdir(), 'mcp-session-manifest-bad-'))
+    const missingDir = mkdtempSync(join(tmpdir(), 'mcp-session-manifest-none-'))
+    mkdirSync(join(validDir, '.876'), { recursive: true })
+    writeFileSync(
+      join(validDir, '.876', 'project.json'),
+      JSON.stringify({
+        organization: 'org_test_123',
+        project: 'INV',
+        profile: 'standard-development',
+      })
+    )
+    mkdirSync(join(invalidDir, '.876'), { recursive: true })
+    writeFileSync(
+      join(invalidDir, '.876', 'project.json'),
+      JSON.stringify({ project: 'INV' })
+    )
+
+    const s = await setup()
+    const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(validDir)
+    try {
+      const fromManifest = await callOperation(s.registry, 'session.start', {
+        title: 'From manifest',
+      })
+      expect(fromManifest.isError).not.toBe(true)
+      expect(s.start).toHaveBeenLastCalledWith(
+        config.organizationId,
+        expect.objectContaining({ projectKey: 'INV' })
+      )
+
+      // Child sessions with parent skip manifest lookup.
+      setCurrentSession(undefined)
+      s.start.mockClear()
+      await callOperation(s.registry, 'session.start', {
+        title: 'Child worker',
+        parent: 'root',
+      })
+      expect(s.start.mock.calls[0]?.[1]).not.toHaveProperty('projectKey')
+      expect(s.start.mock.calls[0]?.[1]).not.toHaveProperty('projectId')
+
+      // Invalid manifest fails explicitly without calling API.
+      cwdSpy.mockReturnValue(invalidDir)
+      setCurrentSession(undefined)
+      s.start.mockClear()
+      const invalid = await callOperation(s.registry, 'session.start', {
+        title: 'Broken manifest',
+      })
+      expect(invalid.isError).toBe(true)
+      expect(textOf(invalid)).toContain('projects/invalid-manifest')
+      expect(textOf(invalid)).toContain('Invalid project manifest')
+      expect(s.start).not.toHaveBeenCalled()
+
+      // Explicit project bypasses invalid manifest.
+      const explicit = await callOperation(s.registry, 'session.start', {
+        title: 'Explicit project',
+        project: 'PROJ',
+      })
+      expect(explicit.isError).not.toBe(true)
+      expect(s.start).toHaveBeenLastCalledWith(
+        config.organizationId,
+        expect.objectContaining({ projectKey: 'PROJ' })
+      )
+
+      // Missing manifest leaves projectKey omitted.
+      cwdSpy.mockReturnValue(missingDir)
+      setCurrentSession(undefined)
+      s.start.mockClear()
+      const missing = await callOperation(s.registry, 'session.start', {
+        title: 'Unenrolled repo',
+      })
+      expect(missing.isError).not.toBe(true)
+      expect(s.start.mock.calls[0]?.[1]).not.toHaveProperty('projectKey')
+    } finally {
+      cwdSpy.mockRestore()
+      await s.close()
+      rmSync(validDir, { recursive: true, force: true })
+      rmSync(invalidDir, { recursive: true, force: true })
+      rmSync(missingDir, { recursive: true, force: true })
+    }
+  })
 })
