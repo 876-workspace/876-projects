@@ -10,8 +10,8 @@ type FolderFile = { path: string; content: string }
  * (every record carries a source reference), so each group can be sent on its
  * own and the results merged.
  */
-export const BATCH_MAX_FILES = 12
-export const BATCH_MAX_BYTES = 600 * 1024
+export const BATCH_MAX_FILES = 4
+export const BATCH_MAX_BYTES = 200 * 1024
 /** A folder at or below this size goes in a single request. */
 const SINGLE_REQUEST_MAX_FILES = 20
 const SINGLE_REQUEST_MAX_BYTES = 400 * 1024
