@@ -19,6 +19,15 @@ export type ServiceCredential = {
     | { data: Record<string, string>; error: null }
     | { data: null; error: AppError }
   >
+  /** Drops a token the API rejected so the next call exchanges a fresh one. */
+  discard?(accessToken: string): Promise<void>
+}
+
+/** Optional durable cache so short-lived processes reuse issued tokens. */
+export type ServiceTokenStore = {
+  read(key: string): Promise<ServiceToken | null>
+  write(key: string, token: ServiceToken): Promise<void>
+  remove(key: string): Promise<void>
 }
 
 type HeaderResult = Awaited<ReturnType<ServiceCredential['headersFor']>>
@@ -29,6 +38,7 @@ export function createServiceCredential(options: {
   fetch?: typeof fetch
   now?: () => number
   validateSecretKey?: (key: string) => boolean
+  tokenStore?: ServiceTokenStore
 }): ServiceCredential {
   const apiUrl = options.apiUrl?.trim()
   const now = options.now ?? (() => Math.floor(Date.now() / 1000))
@@ -120,6 +130,7 @@ export function createServiceCredential(options: {
         'token exchange returned an invalid token'
       )
     cache.set(key, parsed.data)
+    await options.tokenStore?.write(key, parsed.data).catch(() => undefined)
     return headers(parsed.data)
   }
 
@@ -141,15 +152,25 @@ export function createServiceCredential(options: {
       cache.delete(key)
       const inFlight = pending.get(key)
       if (inFlight) return inFlight
-      const refresh = exchange(
-        audience,
-        organizationId,
-        key,
-        secretKey,
-        apiUrl
-      ).finally(() => pending.delete(key))
+      const refresh = (async () => {
+        const stored = await options.tokenStore
+          ?.read(key)
+          .catch(() => null)
+        if (stored && stored.audience === audience && now() < stored.expiresAt - 60) {
+          cache.set(key, stored)
+          return headers(stored)
+        }
+        return exchange(audience, organizationId, key, secretKey, apiUrl)
+      })().finally(() => pending.delete(key))
       pending.set(key, refresh)
       return refresh
+    },
+    async discard(accessToken) {
+      for (const [key, token] of cache) {
+        if (token.accessToken !== accessToken) continue
+        cache.delete(key)
+        await options.tokenStore?.remove(key).catch(() => undefined)
+      }
     },
   }
 }

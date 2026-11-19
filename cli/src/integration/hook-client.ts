@@ -11,6 +11,10 @@ import type { ServiceCredential } from '@876/projects/shared/core/service-auth/c
 
 import type { Credentials } from './credentials.js'
 import { cliClientIdentity } from '../version.js'
+import {
+  createFileServiceTokenStore,
+  retryRejectedServiceToken,
+} from './service-token-store.js'
 
 export interface HookIdentity {
   harness?: string
@@ -221,7 +225,9 @@ export type HookDelegationCredentials = {
 /** Builds a hook client from a legacy API key or a delegation token. */
 export function createHookSessionApi(
   credentials: Credentials | HookDelegationCredentials,
-  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis)
+  fetchImpl: typeof fetch = globalThis.fetch.bind(globalThis),
+  /** When set, issued service tokens persist across hook processes. */
+  homeDir?: string
 ): HookSessionApi {
   const credential: ServiceCredential =
     'delegationToken' in credentials
@@ -235,6 +241,14 @@ export function createHookSessionApi(
           secretKey: credentials.apiKey,
           baseUrl: credentials.projectsApiUrl,
           fetch: fetchImpl,
+          tokenStore:
+            homeDir === undefined
+              ? undefined
+              : createFileServiceTokenStore({
+                  homeDir,
+                  baseUrl: credentials.projectsApiUrl,
+                  secretKey: credentials.apiKey,
+                }),
         })
   return createHookClient(
     {
@@ -242,6 +256,6 @@ export function createHookSessionApi(
       organizationId: credentials.organizationId,
       credential,
     },
-    fetchImpl
+    retryRejectedServiceToken(credential, fetchImpl)
   )
 }
