@@ -2023,6 +2023,22 @@ export async function updateProcessRuntime(params: {
           },
         })
       }
+      const endedStatus = executionStatusForEndedRuntime(
+        nextStatus,
+        execution.status
+      )
+      if (endedStatus && nextStatus !== currentStatus) {
+        // A launch that ended before or while running must leave the open set,
+        // or it keeps counting against the delegation limit forever.
+        await tx.execution.update({
+          where: { id: execution.id },
+          data: {
+            status: endedStatus,
+            finishedAt: params.updatedAt,
+            updatedAt: params.updatedAt,
+          },
+        })
+      }
       if (
         (nextStatus === 'connected' || nextStatus === 'running') &&
         execution.status === 'queued'
@@ -2040,6 +2056,19 @@ export async function updateProcessRuntime(params: {
     }
   )
   return result ?? { kind: 'not-found' as const }
+}
+
+/** The Execution status for a runtime that ended without a report, or null to leave it. */
+export function executionStatusForEndedRuntime(
+  runtimeStatus: string,
+  executionStatus: string
+): 'interrupted' | 'canceled' | 'failed' | null {
+  if (executionStatus !== 'queued' && executionStatus !== 'running') return null
+  if (runtimeStatus === 'cancelled') return 'canceled'
+  if (runtimeStatus === 'lost') return 'interrupted'
+  if (runtimeStatus === 'startup_failed')
+    return executionStatus === 'queued' ? 'interrupted' : 'failed'
+  return null
 }
 
 /** Apply external runtime observations while holding the Run lock shared by report writes. */
