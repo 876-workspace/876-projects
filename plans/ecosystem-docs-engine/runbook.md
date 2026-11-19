@@ -23,13 +23,13 @@ Execution Report → `git status`/`git diff` limited to Owns paths → rerun the
 |---|---|---|---|---|---|
 | 0a | impbrf_371a9e66… | agy1-hydrogen | agex_e9503355… | accepted | 9c4f… (spec) |
 | 0b | impbrf_d551db53… | agy3-argon | agex_2717c016… | accepted | 9c96cf21 |
-| 1 | — | orchestrator (wording) | — | wording done, uncommitted; wiring Brief after Phase 2 | |
+| 1 | impbrf_281df528… | wording: orchestrator; wiring: agy3 Neon xhigh | direct agy | wording done; wiring running | |
 | 1r | impbrf_565694ee… | agy1-hydrogen | agex_925cf68e… | running | |
-| 2 | impbrf_612b3147… | agy4-sonnet → claude2-sonnet (agy4 weekly quota out until 2026-11-25) | agex_8f4d6526… (partial) → agex_6336a1ab… (startup_failed) → agex_be3eaea1… | running | |
-| 3a | impbrf_c9407d5e… | agy2-argon | agex_526dc64c… | running | |
-| 3b | impbrf_d4570afb… | agy2-argon | | after 3a | |
-| 4 | | | | pending | |
-| 5 | | | | pending | |
+| 2 | impbrf_612b3147… | agy3 Neon xhigh (whole phase) → agy3/claude2 Sonnet reviews ×3, Neon fixes ×3 | direct agy (PROJ-265) | accepted | a585b1c4 |
+| 3a | impbrf_c9407d5e… | agy2 Neon xhigh (chunk) → agy2 Sonnet review, Neon fix | direct agy (PROJ-265) | accepted (F03 mcp registration, SDK archivedAt types, software.repository filter open) | bbd0cffb |
+| 3b | impbrf_d4570afb… | agy2 Neon xhigh → agy3 Sonnet review, Neon fix | direct agy (PROJ-265) | accepted | (next commit) |
+| 4 | briefs/04-reader.md | agy1 Opus (quota out) → agy1 Neon xhigh → agy2 Sonnet review, Neon fix | direct agy | accepted (browser check in Phase 8) | f72b83f5 |
+| 5 | briefs/05a, 05b | 5a agy1 Neon → agy3 Sonnet review, Neon fix; 5b agy1 Neon | direct agy | 5a accepted (a585b1c4); 5b running | |
 | 6 | | | | pending | |
 | 7 | | | | pending | |
 | 8 | | | | pending | |
@@ -58,3 +58,11 @@ Resume in a FRESH orchestrator session (hooks give it correct presence):
 2. Launch Brief 1r-2 (items 10-15 of `briefs/01r-876-repairs.md`) on agy1-hydrogen.
 3. Relaunch Phase 2 (Brief `ede-02-run-finalize-r2`, claude2-sonnet) and 3a (agy2-argon) on the same Briefs with the partial edits; then 3b, Phase 1 wiring (Brief `ede-01-ecosystem-policy-wiring`), Phases 4-9 per the table above.
 4. Open question for the owner: `delegation.maxDepth` default 2 (fallback 5) came from the same unauthorized brief as the worker cap.
+
+- 2026-11-18 20:10: #972 merged by orchestrator on owner instruction. Owner delegated the maxDepth choice: keep default 2 (orchestrator -> worker -> sub-worker); deeper nesting only burns usage. No code change.
+- 2026-11-18 21:45: Brief 1r items 10-15 (agex_63f0f94f, agy1-hydrogen) accepted with orchestrator fixes: cross-Run delegation tokens (D09), Grok MCP name in registration/sync, hermetic MCP identity tests. Committed aa570e71 on this branch; merged to main as 876-projects #147 (e3819721). Monorepo re-pin 876 #973 open - owner must merge (merge blocked by permission check); then prebuilt API deploy per plans/preferences-and-planning-records/briefs/final-hosted-fix-handoff.md (vercel.mjs build api, deploy --prebuilt --archive=tgz --scope efesto1). Not deployed yet.
+- Phase 2 (agex_32878b15, lost) and 3a (agex_8deb21d6, exit 3) died: Argon weekly quota exhausted on agy2 and agy3 until 2026-11-25. Partial edits remain uncommitted in the tree. Defects filed as PROJ-251..258, 260, 261 (label dogfood).
+
+- 2026-11-19 00:03: Neon trial (owner request). Phase 2 whole on agy3 Neon xhigh, 3a chunk on agy2 Neon xhigh; Opus orchestrator reviews critically; if quality is below Opus, Opus implements and Neon fixes with detailed fix Briefs. Baseline Gemini weekly used: agy2 7.2% (5h 0%), agy3 0.1% (5h 0.5%). agy4 profiles removed (account retired). Launched agy directly because delegate.start fails (PROJ-265). Reports go to reports/*-neon-report.md.
+
+- 2026-11-19 ~02:30: Neon trial result. Neon xhigh writes complete, honest work; misses edge, safety and performance cases that one Sonnet review catches (two to three rounds on deletion-safety code). Cost: 3a chunk ~6% weekly / 19% of 5h Gemini; Phase 2 whole ~9% weekly / 29% of 5h. agy Opus is banned (owner rule); agy1-3 Claude quota is exhausted until ~2026-11-25, so reviews moved to claude2 Sonnet. agy4 retired.

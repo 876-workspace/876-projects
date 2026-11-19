@@ -7,5 +7,5 @@ Role: implementer. Model: Gemini Argon high (small Brief). Owns: `apps/api/src/m
 
 ## Steps
 1. Find where a project's enabled modules and the docs approval setting default (`grep -rn "approval" apps/api/src/modules/docs/docs.project-config*.ts` and the module-state module). Set the docs module default to enabled and approval default to off. Prove: the existing tests for those files pass after updating expected defaults.
-2. Migration file `<timestamp>_docs_default_on` that enables the docs module and turns approval off for every existing project that has no explicit setting. Prove: `pnpm --filter ./apps/api prisma validate`.
+2. Migration file `<timestamp>_docs_default_on` that enables the docs module and turns approval off for every existing project that has no explicit setting. Prove: `pnpm --filter ./apps/api exec prisma validate`.
 3. Add a test: a new project has docs enabled and approval off. Prove: `pnpm vitest run` on the touched test files and `pnpm tsc --noEmit -p apps/api`.

@@ -21,3 +21,6 @@ Role: implementer. Model: Claude Sonnet (full Brief). Owns: `cli/src/**` (doctor
 
 ## Report
 Root cause of `GUIDANCE_NOT_RESOLVED`, files changed, checks as observed. Never commit.
+
+## Continuation (2026-11-19, Gemini Neon xhigh)
+`mcp/**` belongs to another orchestrator's run (mcp-tool-surface): do NOT edit it. Do the cli, guidance module, sdk guidance and `.876/project.json` parts; for the MCP context-resolution part write the exact change (file, function, code) in your report under "Notes for the orchestrator". Other workers are in `src/features/docs/**` and `apps/api/src/modules/docs/**`, `module-state/**`: do not touch them. Phase 2 (`cli/src/run-finalize*.ts`) is committed; do not change it.

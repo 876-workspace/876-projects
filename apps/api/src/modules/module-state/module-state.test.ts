@@ -49,6 +49,44 @@ describe('module-state service', () => {
     ).toBe(true)
   })
 
+  it('enables documentation by default while keeping clients, delivery, time and finance optional', async () => {
+    const states = await service.listModuleStates('org_1', [
+      'projects',
+      'issues',
+      'documentation',
+      'client-portal',
+      'delivery',
+      'time-tracking',
+      'project-finance',
+    ])
+    expect(states.error).toBeNull()
+    expect(
+      states.data?.find((row) => row.module === 'documentation')
+    ).toMatchObject({
+      module: 'documentation',
+      isEnabled: true,
+      entitled: true,
+      effective: true,
+      updatedBy: null,
+      updatedAt: null,
+    })
+    // D07 keeps these modules optional without yet requiring them to default off;
+    // PROJECTS_MODULE_CATALOG currently defaults them on (`isEnabled: true`).
+    for (const moduleKey of [
+      'client-portal',
+      'delivery',
+      'time-tracking',
+      'project-finance',
+    ]) {
+      const row = states.data?.find((item) => item.module === moduleKey)
+      expect(row).toMatchObject({
+        module: moduleKey,
+        optional: true,
+        isEnabled: true,
+      })
+    }
+  })
+
   it('reports a missing tenant instead of inventing state', async () => {
     tenantsIndex.resolveTenant.mockResolvedValueOnce(null)
     const result = await service.listModuleStates('org_missing')
