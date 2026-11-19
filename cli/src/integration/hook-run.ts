@@ -372,7 +372,8 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
       : null
   }
   const legacy = await readCredentials(deps.homeDir)
-  if (legacy) return createHookSessionApi(legacy)
+  if (legacy)
+    return createHookSessionApi(legacy, undefined, deps.homeDir)
   // No platform key on this machine: fall back to the OAuth connect session,
   // whose per-read access token helper refreshes and persists on expiry.
   try {
