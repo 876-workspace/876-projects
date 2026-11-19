@@ -521,9 +521,7 @@ const OPERATION_RANK: Record<DocsMenuOperation, number> = {
   delete: 5,
 }
 
-type MenuItem = DocsSetMenu['groups'][number]['items'][number] & {
-  archivedAt?: string | null
-}
+type MenuItem = DocsSetMenu['groups'][number]['items'][number]
 type Draft = { group: GroupRef; item: MenuItem; page: CatalogMenuPage | null }
 
 function isHandWritten(page: CatalogPage): boolean {

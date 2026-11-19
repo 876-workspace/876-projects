@@ -149,4 +149,66 @@ describe('docs catalog contracts', () => {
       }).success
     ).toBe(false)
   })
+  it('accepts optional nullable ISO archivedAt on set menu items', () => {
+    const base = {
+      object: 'projects.docs-set' as const,
+      product: null,
+      set: { key: 'api-reference' as const, label: 'API reference', reference: true },
+    }
+    const entry = {
+      pageId: 'pg_1',
+      pageKey: 'api/issues',
+      title: 'Issues',
+      summary: null,
+      anchor: null,
+      operation: null,
+      method: null,
+      depth: 0,
+    }
+    const archivedAt = '2026-11-18T18:20:00.000Z'
+
+    const parsed = docsSetMenuSchema.parse({
+      ...base,
+      groups: [
+        {
+          key: 'general',
+          title: 'General',
+          items: [
+            entry,
+            { ...entry, pageId: 'pg_2', archivedAt: null },
+            { ...entry, pageId: 'pg_3', archivedAt },
+          ],
+        },
+      ],
+    })
+    expect(parsed.groups[0]?.items.map((item) => item.archivedAt)).toEqual([
+      undefined,
+      null,
+      archivedAt,
+    ])
+    expect(
+      docsSetMenuSchema.safeParse({
+        ...base,
+        groups: [
+          {
+            key: 'general',
+            title: 'General',
+            items: [{ ...entry, archivedAt: 'not-a-timestamp' }],
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      docsSetMenuSchema.safeParse({
+        ...base,
+        groups: [
+          {
+            key: 'general',
+            title: 'General',
+            items: [{ ...entry, archivedAt: 1792199000 }],
+          },
+        ],
+      }).success
+    ).toBe(false)
+  })
 })

@@ -1250,6 +1250,7 @@ export async function listSystemMapUnitPages(
       tenantId,
       unitKind,
       entityId: { in: entityIds },
+      archivedAt: null,
     },
     select: {
       entityId: true,

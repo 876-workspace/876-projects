@@ -108,6 +108,7 @@ export const docsPageSchema = z.object({
   navigationOrder: z.number().nullable(),
   publishedRevisionId: z.string().nullable(),
   structureVersion: z.number().int().positive().default(1),
+  archivedAt: z.iso.datetime({ offset: true }).nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -538,6 +539,7 @@ export const docsNavPageSchema = z.strictObject({
   unitStatus: z.string().nullable().optional(),
   parentPageId: z.string().nullable(),
   navigationOrder: z.number().nullable(),
+  archivedAt: z.iso.datetime({ offset: true }).nullable().optional(),
 })
 export type DocsNavPage = z.infer<typeof docsNavPageSchema>
 

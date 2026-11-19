@@ -418,3 +418,33 @@ Addressed review findings F01–F11 from `plans/ecosystem-docs-engine/reports/03
 | `pnpm --filter @876/projects-api exec eslint --config eslint.config.mjs src/modules/docs/__tests__/docs.archive-exclusions.test.ts src/modules/docs/__tests__/docs.unit-publication.repository.test.ts` | Passed (exit 0): 0 errors, 0 warnings | observed |
 | `fleet-reap` | Exit 0: reported only `hz-main disk / at 90% (limit 85%)`; no leftover sessions/processes | observed |
 | DB-backed docs tests (`pnpm test:api:docs-db`) | Not run (shared rules prohibit running migrations against shared databases) | not run |
+
+## Follow-ups (2026-11-19)
+
+Completed the two remaining Phase 3a follow-ups from F01 (`software.repository.ts`) and F02 (`sdk` types + docs module cleanup):
+
+### Changes
+
+- **F01 (`apps/api/src/modules/software/software.repository.ts`):** Added `archivedAt: null` to the `prisma.docsPage.findMany` `where` clause in `listSystemMapUnitPages` so archived overview and workflow unit pages are excluded from the system map.
+- **F01 test (`apps/api/src/modules/software/__tests__/software.repository.test.ts`):** Added unit test verifying `listSystemMapUnitPages` passes `archivedAt: null` and excludes archived docs pages for both `'overview'` and `'workflow'` unit kinds while still parsing fields for live pages.
+- **F02 SDK (`sdk/src/types/docs.ts`):** Added optional nullable ISO-8601 datetime `archivedAt: z.iso.datetime({ offset: true }).nullable().optional()` to `docsPageSchema` and `docsNavPageSchema` (which updates the inferred `DocsNavPage` type), matching what the API emits when `includeArchived=true`.
+- **F02 SDK (`sdk/src/types/docs-catalog.ts`):** Added optional nullable ISO-8601 datetime `archivedAt: z.iso.datetime({ offset: true }).nullable().optional()` to the set menu item schema inside `docsSetMenuSchema`.
+- **F02 SDK tests (`sdk/src/types/docs.test.ts`, `sdk/src/types/docs-catalog.test.ts`):** Added tests verifying `docsPageSchema`, `docsNavPageSchema`, and `docsSetMenuSchema` items accept omitted `archivedAt`, `archivedAt: null`, and ISO datetime strings (preserving them in parsed output) while rejecting non-ISO strings and numeric timestamps.
+- **F02 API cleanup (`apps/api/src/modules/docs/docs.reads.ts`):** Removed temporary `DocsNavPageWithArchive` intersection type and `toNavPage` overloads; `toNavPage` and `listNav` now return `DocsNavPage` / `ServiceResult<DocsNavPage[]>` directly.
+- **F02 API cleanup (`apps/api/src/modules/docs/docs.catalog.ts`):** Removed `& { archivedAt?: string | null }` intersection from `type MenuItem = DocsSetMenu['groups'][number]['items'][number]`.
+- **F02 API test cleanup (`apps/api/src/modules/docs/__tests__/docs.archive.test.ts`):** Removed the casts that worked around missing SDK `archivedAt` types (`maintainerNav.body.data as Array<...>`, `maintainerMenu.body.data as { ... }`, `(maintainerNav.body.data as { id: string }[])`, and `(i as { archivedAt?: string | null }).archivedAt`), validating `includeArchived=true` responses directly through `docsNavPageSchema.array().parse(...)` and `docsSetMenuSchema.parse(...)`.
+
+### Verification (Follow-ups)
+
+| Command | Result | Status |
+|---|---|---|
+| `pnpm --filter @876/projects-api exec vitest run --config vitest.config.ts src/modules/docs/__tests__/` | Passed (exit 0): 38 test files passed, 4 DB-guarded files skipped (426 tests passed, 39 skipped, 0 failed) | observed |
+| `pnpm --filter @876/projects-api exec vitest run --config vitest.config.ts src/modules/software/__tests__/software.repository.test.ts` | Passed (exit 0): 1 test file passed, 1 test passed | observed |
+| `pnpm --filter @876/projects-api exec vitest run --config vitest.config.ts src/modules/software/__tests__/software.repository.test.ts src/modules/software/__tests__/software-relations.repository.test.ts src/modules/software/__tests__/software.system-map.test.ts` | Passed (exit 0): 3 test files passed, 8 tests passed | observed |
+| `pnpm --filter @876/projects exec vitest run src/types` | Passed (exit 0): 8 test files passed, 119 tests passed | observed |
+| `pnpm --filter @876/projects exec vitest run src/resources/docs.test.ts` | Passed (exit 0): 1 test file passed, 16 tests passed | observed |
+| `pnpm --filter @876/projects typecheck` | Failed (exit 134): Node default 2 GB heap OOM | observed |
+| `NODE_OPTIONS="--max-old-space-size=4096" pnpm --filter @876/projects typecheck` | Exit 2 with 1 pre-existing error in untouched `src/resources/reviews.test.ts:83`; **0 errors in `sdk/src/types/**` and all touched files** | observed |
+| `NODE_OPTIONS="--max-old-space-size=5120" pnpm --filter @876/projects-api typecheck` | Exit 2 with 266 pre-existing errors across untouched files; **0 errors in any file created or modified in this follow-up** | observed |
+| `pnpm --filter @876/projects-api exec eslint --config eslint.config.mjs src/modules/software/software.repository.ts src/modules/software/__tests__/software.repository.test.ts src/modules/docs/docs.reads.ts src/modules/docs/docs.catalog.ts src/modules/docs/__tests__/docs.archive.test.ts` | Exit 1 with 1 pre-existing `no-restricted-syntax` error on untouched `software.repository.ts:1248` (`prisma.docsPage.findMany`); **0 errors and 0 warnings on all other touched/created files** | observed |
+| `pnpm --filter @876/projects exec eslint src/types/docs.ts src/types/docs.test.ts src/types/docs-catalog.ts src/types/docs-catalog.test.ts` | Passed (exit 0): 0 errors, 5 pre-existing unused-import warnings in `src/types/docs.test.ts` | observed |

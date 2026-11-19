@@ -109,15 +109,6 @@ type NavRow = {
   entity?: { docDepth: string } | null
 }
 
-/**
- * Nav item with optional ISO archivedAt when `includeArchived` is requested.
- * Default reader calls omit `archivedAt` until `sdk/src/types/docs.ts`
- * (`docsNavPageSchema`, which is `z.strictObject`) adds `archivedAt`.
- */
-export type DocsNavPageWithArchive = DocsNavPage & {
-  archivedAt?: string | null
-}
-
 function anchorPaths(value: unknown): string[] {
   if (!Array.isArray(value)) return []
   return [
@@ -133,19 +124,7 @@ function anchorPaths(value: unknown): string[] {
   ]
 }
 
-function toNavPage(row: NavRow): DocsNavPage
-function toNavPage(
-  row: NavRow,
-  includeArchived: true
-): DocsNavPage & { archivedAt: string | null }
-function toNavPage(
-  row: NavRow,
-  includeArchived?: boolean
-): DocsNavPageWithArchive
-function toNavPage(
-  row: NavRow,
-  includeArchived = false
-): DocsNavPageWithArchive {
+function toNavPage(row: NavRow, includeArchived = false): DocsNavPage {
   const base: DocsNavPage = {
     id: row.id,
     key: row.key,
@@ -298,7 +277,7 @@ export async function listNav(
   organizationId: string,
   projectRef: string,
   options: { includeArchived?: boolean } = {}
-): Promise<ServiceResult<DocsNavPageWithArchive[]>> {
+): Promise<ServiceResult<DocsNavPage[]>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const includeArchived = Boolean(options.includeArchived)

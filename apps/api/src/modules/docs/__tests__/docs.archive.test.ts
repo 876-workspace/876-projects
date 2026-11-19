@@ -584,12 +584,10 @@ describe('docs archive, restore and delete API', () => {
       .set(SERVICE_MAINTAINER)
     expect(maintainerNav.status).toBe(200)
     expect(
-      (
-        maintainerNav.body.data as Array<{
-          id: string
-          archivedAt?: string | null
-        }>
-      ).map((p) => ({ id: p.id, archivedAt: p.archivedAt }))
+      docsNavPageSchema
+        .array()
+        .parse(maintainerNav.body.data)
+        .map((p) => ({ id: p.id, archivedAt: p.archivedAt }))
     ).toEqual([
       { id: 'dpg_1', archivedAt: archivedPage.archivedAt!.toISOString() },
       { id: 'dpg_2', archivedAt: null },
@@ -616,19 +614,11 @@ describe('docs archive, restore and delete API', () => {
       )
       .set(SERVICE_MAINTAINER)
     expect(maintainerMenu.status).toBe(200)
+    const parsedMaintainerMenu = docsSetMenuSchema.parse(
+      maintainerMenu.body.data
+    )
     expect(
-      docsSetMenuSchema
-        .parse(maintainerMenu.body.data)
-        .groups.flatMap((group) => group.items.map((item) => item.pageId))
-    ).toEqual(['dpg_1', 'dpg_2'])
-    expect(
-      (
-        maintainerMenu.body.data as {
-          groups: Array<{
-            items: Array<{ pageId: string; archivedAt?: string | null }>
-          }>
-        }
-      ).groups.flatMap((group) =>
+      parsedMaintainerMenu.groups.flatMap((group) =>
         group.items.map((item) => ({
           pageId: item.pageId,
           archivedAt: item.archivedAt,
@@ -770,7 +760,10 @@ describe('docs archive, restore and delete API', () => {
       .set(SERVICE_MAINTAINER)
     expect(maintainerNav.status).toBe(200)
     expect(
-      (maintainerNav.body.data as { id: string }[]).map((p) => p.id)
+      docsNavPageSchema
+        .array()
+        .parse(maintainerNav.body.data)
+        .map((p) => p.id)
     ).toEqual(['dpg_2'])
   })
 
@@ -1161,7 +1154,7 @@ describe('pure catalog archivedAt filtering', () => {
       withArchivedMenu.groups.flatMap((g) =>
         g.items.map((i) => ({
           pageId: i.pageId,
-          archivedAt: (i as { archivedAt?: string | null }).archivedAt,
+          archivedAt: i.archivedAt,
         }))
       )
     ).toEqual([

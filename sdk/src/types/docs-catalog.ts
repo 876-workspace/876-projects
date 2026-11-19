@@ -93,6 +93,8 @@ export const docsSetMenuSchema = z.object({
           audience: docsEndpointAudienceSchema.nullable().optional(),
           /** Why Maintain should look at this item: no reader label, or a guessed audience. */
           review: z.enum(['label', 'audience']).nullable().optional(),
+          /** ISO-8601 timestamp when the page was archived, or null when active; emitted with includeArchived=true. */
+          archivedAt: z.iso.datetime({ offset: true }).nullable().optional(),
         })
       ),
     })
