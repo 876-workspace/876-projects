@@ -347,7 +347,7 @@ export async function plansImportCommand(
         `Importing ${folderName}: group ${index + 1} of ${batches.length}`
       )
     }
-    const res = await api.projects.delivery.planImports.create(
+    let res = await api.projects.delivery.planImports.create(
       api.organizationId,
       projectId,
       {
@@ -358,6 +358,26 @@ export async function plansImportCommand(
         lastImportedAt,
       }
     )
+    // A group is idempotent, so a transient server failure (a slow database
+    // transaction, a function timeout) is retried before the import stops.
+    for (
+      let attempt = 1;
+      res.error && isTransientImportError(res.error.code) && attempt < 4;
+      attempt++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, attempt * 3000))
+      res = await api.projects.delivery.planImports.create(
+        api.organizationId,
+        projectId,
+        {
+          folder: folderName,
+          files: batch,
+          issue,
+          dryRun,
+          lastImportedAt,
+        }
+      )
+    }
     if (res.error) {
       deps.print(`Could not import ${folderName}: ${res.error.message}`)
       // TODO(guidance): Planning-folder API error code and details output format.
@@ -759,4 +779,10 @@ export async function plansExportCommand(
   }
 
   return 0
+}
+
+function isTransientImportError(code: string | undefined) {
+  return (
+    code === 'projects/internal-error' || code === 'projects/invalid-response'
+  )
 }
