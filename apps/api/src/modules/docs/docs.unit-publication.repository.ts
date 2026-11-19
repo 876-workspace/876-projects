@@ -78,11 +78,22 @@ async function validateBatch(
         'Batch targets must resolve to distinct Project pages.'
       )
     targets.add(key)
-    if (
-      patch.createPage &&
-      (await tx.docsPage.findFirst({ where: { projectId, key } }))
-    )
-      throw new PublicationEvidenceError('New page key already exists.')
+    if (page && page.archivedAt != null)
+      throw new PublicationEvidenceError(
+        'Cannot write to an archived documentation page. Restore or delete it first.'
+      )
+    if (patch.createPage) {
+      const existingByKey = await tx.docsPage.findFirst({
+        where: { tenantId, projectId, key },
+        select: { id: true, archivedAt: true },
+      })
+      if (existingByKey)
+        throw new PublicationEvidenceError(
+          existingByKey.archivedAt != null
+            ? 'An archived documentation page already uses this key. Restore or delete it first.'
+            : 'New page key already exists.'
+        )
+    }
     if (patch.pageRef && !page)
       throw new PublicationEvidenceError('Page must belong to this Project.')
     const parentId =

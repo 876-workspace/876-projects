@@ -25,7 +25,7 @@ export async function countUnitReadiness(
             AND r.page_id = p.id AND r.state = 'draft' AND r.awaiting_approval) AS "awaitingApproval"
       FROM projects_docs_pages p
       WHERE p.tenant_id = ${tenantId} AND p.project_id IN (${Prisma.join(projectIds)})
-        AND p.lifecycle = 'active' AND p.unit_kind IS NOT NULL
+        AND p.lifecycle = 'active' AND p.archived_at IS NULL AND p.unit_kind IS NOT NULL
     ) facts
     GROUP BY "projectId", "unitStatus", "hasPublishedContent", "awaitingApproval"
   `)

@@ -149,6 +149,7 @@ export async function knownForPaths(
         projectId,
         entityId: { in: entityIds },
         lifecycle: 'active',
+        archivedAt: null,
         unitKey: { not: null },
         unitKind: { not: null },
       },

@@ -105,7 +105,17 @@ type NavRow = {
   unitStatus?: string | null
   parentPageId: string | null
   navigationOrder: number | null
+  archivedAt?: Date | null
   entity?: { docDepth: string } | null
+}
+
+/**
+ * Nav item with optional ISO archivedAt when `includeArchived` is requested.
+ * Default reader calls omit `archivedAt` until `sdk/src/types/docs.ts`
+ * (`docsNavPageSchema`, which is `z.strictObject`) adds `archivedAt`.
+ */
+export type DocsNavPageWithArchive = DocsNavPage & {
+  archivedAt?: string | null
 }
 
 function anchorPaths(value: unknown): string[] {
@@ -123,8 +133,20 @@ function anchorPaths(value: unknown): string[] {
   ]
 }
 
-function toNavPage(row: NavRow): DocsNavPage {
-  return {
+function toNavPage(row: NavRow): DocsNavPage
+function toNavPage(
+  row: NavRow,
+  includeArchived: true
+): DocsNavPage & { archivedAt: string | null }
+function toNavPage(
+  row: NavRow,
+  includeArchived?: boolean
+): DocsNavPageWithArchive
+function toNavPage(
+  row: NavRow,
+  includeArchived = false
+): DocsNavPageWithArchive {
+  const base: DocsNavPage = {
     id: row.id,
     key: row.key,
     title: row.title,
@@ -138,6 +160,11 @@ function toNavPage(row: NavRow): DocsNavPage {
     parentPageId: row.parentPageId,
     navigationOrder: row.navigationOrder,
     incomplete: row.entity?.docDepth === 'outline',
+  }
+  if (!includeArchived) return base
+  return {
+    ...base,
+    archivedAt: row.archivedAt ? row.archivedAt.toISOString() : null,
   }
 }
 
@@ -269,24 +296,37 @@ export async function docsPageExists(
 
 export async function listNav(
   organizationId: string,
-  projectRef: string
-): Promise<ServiceResult<DocsNavPage[]>> {
+  projectRef: string,
+  options: { includeArchived?: boolean } = {}
+): Promise<ServiceResult<DocsNavPageWithArchive[]>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
-  const rows = await repository.listReaderPages(
-    scope.data.tenant.id,
-    scope.data.project.id
-  )
+  const includeArchived = Boolean(options.includeArchived)
+  const rows = includeArchived
+    ? await repository.listReaderPages(
+        scope.data.tenant.id,
+        scope.data.project.id,
+        {},
+        500,
+        { includeArchived: true }
+      )
+    : await repository.listReaderPages(
+        scope.data.tenant.id,
+        scope.data.project.id
+      )
   const visibleIds = new Set(rows.map((row) => row.id))
   return {
     data: rows.map((row) =>
-      toNavPage({
-        ...row,
-        parentPageId:
-          row.parentPageId && visibleIds.has(row.parentPageId)
-            ? row.parentPageId
-            : null,
-      })
+      toNavPage(
+        {
+          ...row,
+          parentPageId:
+            row.parentPageId && visibleIds.has(row.parentPageId)
+              ? row.parentPageId
+              : null,
+        },
+        includeArchived
+      )
     ),
     error: null,
   }
@@ -295,14 +335,19 @@ export async function listNav(
 /** Products, their doc sets and counts, and the Project's own pages (D27). */
 export async function readCatalog(
   organizationId: string,
-  projectRef: string
+  projectRef: string,
+  options: { includeArchived?: boolean } = {}
 ): Promise<ServiceResult<DocsCatalog>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
   const [entities, pages] = await Promise.all([
     catalogRepository.listCatalogEntities(tenant.id, project.id),
-    catalogRepository.listCatalogPages(tenant.id, project.id),
+    options.includeArchived
+      ? catalogRepository.listCatalogPages(tenant.id, project.id, {
+          includeArchived: true,
+        })
+      : catalogRepository.listCatalogPages(tenant.id, project.id),
   ])
   return {
     data: buildCatalog({
@@ -314,6 +359,7 @@ export async function readCatalog(
       },
       entities,
       pages,
+      includeArchived: options.includeArchived,
     }),
     error: null,
   }
@@ -324,7 +370,8 @@ export async function readSetMenu(
   organizationId: string,
   projectRef: string,
   setRef: string,
-  productKey: string | null
+  productKey: string | null,
+  options: { includeArchived?: boolean } = {}
 ): Promise<ServiceResult<DocsSetMenu>> {
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
@@ -334,7 +381,11 @@ export async function readSetMenu(
     return { data: null, error: getError('projects/not-found') }
   const [entities, pages] = await Promise.all([
     catalogRepository.listCatalogEntities(tenant.id, project.id),
-    catalogRepository.listCatalogPages(tenant.id, project.id),
+    options.includeArchived
+      ? catalogRepository.listCatalogPages(tenant.id, project.id, {
+          includeArchived: true,
+        })
+      : catalogRepository.listCatalogPages(tenant.id, project.id),
   ])
   const placer = createPlacer(entities)
   const product = productKey
@@ -347,7 +398,8 @@ export async function readSetMenu(
     placer,
     pages,
     product?.id ?? null,
-    setKey.data
+    setKey.data,
+    { includeArchived: options.includeArchived }
   )
   const config =
     !product && setKey.data === 'guides'
@@ -364,6 +416,7 @@ export async function readSetMenu(
         selected
       ),
       categoryGroups: config?.data?.categoryGroups ?? [],
+      includeArchived: options.includeArchived,
     }),
     error: null,
   }
@@ -393,6 +446,9 @@ export async function retrieveDetail(
   const scope = await resolveScope(organizationId, projectRef)
   if (!scope.data) return scope
   const { tenant, project } = scope.data
+  // Archived pages are excluded by resolvePageRef (LIVE_PAGE) and
+  // getPageWithSections/getPendingPageWithSections (READER_PAGE/LIVE_PAGE).
+  // retrieveDetail has no includeArchived preview path in this phase.
   const resolved = await pages.resolvePageRef(tenant.id, project.id, pageRef)
   if (!resolved)
     return { data: null, error: getError('projects/docs-page-not-found') }

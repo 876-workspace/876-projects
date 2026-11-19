@@ -129,7 +129,12 @@ export async function checkState(
       where: { tenantId, projectId },
     })
     const rawPages = await tx.docsPage.findMany({
-      where: { tenantId, projectId, unitKey: { not: null } },
+      where: {
+        tenantId,
+        projectId,
+        unitKey: { not: null },
+        archivedAt: null,
+      },
       select: {
         unitKey: true,
         unitKind: true,
@@ -285,6 +290,20 @@ export async function writeBatch(
             where: { tenantId, projectId, unitKey: unit.unitKey },
             include: { sections: true },
           })
+          // Policy (F08): never silently write into or unarchive an archived page.
+          if (page && page.archivedAt != null) {
+            const refused = getError('projects/invalid-request', {
+              message:
+                'This documentation page is archived. Restore or delete it before writing to this unit key.',
+            })
+            errors.push({
+              unitKey: unit.unitKey,
+              code: refused.code,
+              message: refused.message,
+              httpStatus: refused.httpStatus,
+            })
+            continue
+          }
           const dot = identity.lastIndexOf('.')
           const entity = page?.entityId
             ? { id: page.entityId }
@@ -393,7 +412,10 @@ export async function writeBatch(
                     mode: DOCS_TEMPLATES[unit.kind].mode,
                     audience: 'developer',
                     visibility: 'internal',
-                    parentPageId: parent?.id,
+                    parentPageId:
+                      parent && parent.archivedAt == null
+                        ? parent.id
+                        : undefined,
                   },
                 }),
             sections,

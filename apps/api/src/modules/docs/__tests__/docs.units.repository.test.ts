@@ -96,6 +96,12 @@ it('does not create a configuration on a read without profile', async () => {
     pages: [],
   })
   expect(tx.docsProjectConfig.upsert).not.toHaveBeenCalled()
+  expect(tx.docsPage.findMany.mock.calls[0]?.[0].where).toEqual({
+    tenantId: 't',
+    projectId: 'p',
+    unitKey: { not: null },
+    archivedAt: null,
+  })
   expect(tx.docsPage.findMany.mock.calls[0]?.[0].select).toEqual({
     unitKey: true,
     unitKind: true,
@@ -324,5 +330,46 @@ it('records each refusal on the Execution and escalates on the second', async ()
   expect(
     tx.activityEvent.create.mock.calls.map(([args]) => args.data.eventType)
   ).toEqual(['docs.unit-refused', 'docs.unit-refused', 'docs.unit-escalated'])
+})
+
+it('rejects writing into an archived unit page while still storing other units in the batch', async () => {
+  stubPages()
+  const archivedUnit = {
+    ...goodUnit,
+    unitKey: 'concept:apps/api/archived-reminders',
+    title: 'Archived reminders',
+  }
+  tx.docsPage.findFirst.mockImplementation(
+    async ({ where }: { where: { unitKey?: string } }) => {
+      if (where.unitKey === archivedUnit.unitKey) {
+        return {
+          id: 'page_archived',
+          unitKey: archivedUnit.unitKey,
+          entityId: 'entity_1',
+          structureVersion: 1,
+          archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+          sections: [],
+        }
+      }
+      return null
+    }
+  )
+
+  const result = await writeBatch('org_1', 'tenant_1', 'proj_1', {
+    batchId: 'batch_archived_target',
+    units: [archivedUnit, goodUnit],
+  })
+  expect(result.published.map((u) => u.unitKey)).toEqual([goodUnit.unitKey])
+  expect(result.errors).toEqual([
+    expect.objectContaining({
+      unitKey: archivedUnit.unitKey,
+      code: 'projects/invalid-request',
+      httpStatus: 400,
+    }),
+  ])
+  expect(result.errors[0]!.message).toContain('archived')
+  expect(
+    tx.docsPage.update.mock.calls.some(([args]) => args.where.id === 'page_archived')
+  ).toBe(false)
 })
 

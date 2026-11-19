@@ -1311,6 +1311,31 @@ describe('schema generated references', () => {
     ])
       expect(write).not.toHaveBeenCalled()
   })
+
+  it('rejects collecting a schema snapshot into an archived data-model page', async () => {
+    const db = database()
+    const first = schemaSnapshot()
+    await collectReference('organization', 'project', { snapshot: first })
+    db.pages[0]!.archivedAt = new Date('2026-11-18T18:20:00.000Z')
+    vi.clearAllMocks()
+
+    const nextPayload = structuredClone(first.payload)
+    nextPayload.models[0]!.fields.push({
+      name: 'archivedCheck',
+      type: 'String',
+      nullable: true,
+      list: false,
+      default: null,
+      attributes: [],
+    })
+    const next = schemaSnapshot({ payload: nextPayload, collectedAt: 102 })
+    const result = await collectReference('organization', 'project', {
+      snapshot: next,
+    })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/docs-section-conflict')
+    expect(db.docsPage.update).not.toHaveBeenCalled()
+  })
 })
 
 type McpToolsCollectorSnapshot = Extract<

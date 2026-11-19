@@ -8,11 +8,23 @@ const mocks = vi.hoisted(() => ({
     $executeRaw: vi.fn(),
     projectSource: { findMany: vi.fn(async () => []) },
     docsPage: {
-      findFirst: vi.fn(async ({ where }) => ({
-        id: where.OR?.[0]?.id ?? 'page',
-        key: where.OR?.[0]?.id ?? 'page',
-        structureVersion: 1,
-      })),
+      findFirst: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { OR?: Array<{ id?: string }> }
+        }): Promise<{
+          id: string
+          key?: string
+          structureVersion?: number
+          archivedAt?: Date | null
+        } | null> => ({
+          id: where.OR?.[0]?.id ?? 'page',
+          key: where.OR?.[0]?.id ?? 'page',
+          structureVersion: 1,
+          archivedAt: null,
+        })
+      ),
       findUniqueOrThrow: vi.fn(async () => ({ entityId: null })),
     },
     docsSection: { findMany: vi.fn(async () => []) },
@@ -163,4 +175,48 @@ it('stages approval revisions without publishing and replaces pending content on
     expect(
       revisions.filter((r) => r.pageId === pageId && r.awaitingApproval)
     ).toHaveLength(1)
+})
+
+it('rejects unit publication targeting an archived pageRef or archived createPage key', async () => {
+  mocks.tx.docsPage.findFirst.mockResolvedValueOnce({
+    id: 'one',
+    key: 'one',
+    structureVersion: 1,
+    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+  })
+  await expect(write(false)).rejects.toThrow(/archived/i)
+  expect(mocks.apply).not.toHaveBeenCalled()
+
+  const createInput = {
+    batchId: 'batch-create-archived',
+    source,
+    patches: [
+      {
+        operation: 'patch' as const,
+        createPage: {
+          key: 'unit-archived',
+          title: 'Archived unit',
+          summary: 'Archived summary',
+          mode: 'reference' as const,
+          audience: 'developer' as const,
+          visibility: 'internal' as const,
+        },
+        sections: patches[0]!.sections,
+        runId: null,
+        draftedBy: { kind: 'execution' as const, id: null },
+      },
+    ],
+  }
+  mocks.tx.docsPage.findFirst.mockResolvedValueOnce({
+    id: 'dpg_archived',
+    archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+  })
+  await expect(
+    publishBatch('org', 'tenant', 'project', createInput, 'fp-create', {
+      approvalEnabled: false,
+      prepare: async () => createInput,
+      finalize: async () => ({ published: [] }),
+    })
+  ).rejects.toThrow(/archived/i)
+  expect(mocks.apply).not.toHaveBeenCalled()
 })

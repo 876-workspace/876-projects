@@ -25,6 +25,7 @@ const PAGE_HIT = {
 const READER_WHERE = {
   visibility: 'internal',
   lifecycle: { not: 'archived' },
+  archivedAt: null,
   OR: [
     { unitStatus: 'stub', unitKey: { not: null } },
     {
@@ -54,7 +55,7 @@ beforeEach(() => {
 })
 
 describe('listReaderPages', () => {
-  it('scopes published, live pages to the tenant project', async () => {
+  it('scopes published, live pages to the tenant project and selects archivedAt', async () => {
     prisma.docsPage.findMany.mockResolvedValue([PAGE_HIT])
     const rows = await repository.listReaderPages('ten_1', 'prj_1')
     expect(rows).toEqual([PAGE_HIT])
@@ -65,6 +66,9 @@ describe('listReaderPages', () => {
           projectId: 'prj_1',
           AND: [READER_WHERE, {}],
         },
+        select: expect.objectContaining({
+          archivedAt: true,
+        }),
       })
     )
   })
@@ -115,6 +119,7 @@ describe('getPageWithSections', () => {
         projectId: 'prj_1',
         visibility: 'internal',
         lifecycle: { not: 'archived' },
+        archivedAt: null,
         revisions: { some: { state: 'draft', awaitingApproval: true } },
       },
       include: {

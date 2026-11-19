@@ -15,10 +15,12 @@ model DocsPage {
   navigationOrder     Int?     @map("navigation_order")
   publishedRevisionId String?  @map("published_revision_id")
   structureVersion    Int      @default(1) @map("structure_version")
-  unitKind            String?  @map("unit_kind")
-  unitKey             String?  @map("unit_key")
-  sourceAnchors       Json?    @map("source_anchors")
-  unitStatus          String?  @map("unit_status")
+  unitKind            String?   @map("unit_kind")
+  unitKey             String?   @map("unit_key")
+  sourceAnchors       Json?     @map("source_anchors")
+  unitStatus          String?   @map("unit_status")
+  archivedAt          DateTime? @map("archived_at")
+  archivedBy          String?   @map("archived_by")
   // Plans live in projects_plans (modules/plans). DocsPage carries no
   // plan semantics; the mode CHECK in 20261017200000_docs_purity_contract
   // restricts rows to documentation modes only. Issue/run ownership comes
@@ -45,6 +47,7 @@ model DocsPage {
   @@index([tenantId, projectId])
   @@index([tenantId, projectId, entityId])
   @@index([tenantId, projectId, lifecycle])
+  @@index([tenantId, projectId, archivedAt])
   @@map("projects_docs_pages")
 }
 

@@ -626,4 +626,62 @@ describe('context integration', () => {
     )
     expect(withoutBrief.data?.markdown).toContain('## What is known')
   })
+
+  it('excludes archived pages when loading known entity pages', async () => {
+    mocks.ownerEntitiesForPaths.mockResolvedValue([
+      {
+        path: 'apps/api/src/routes/invoices.routes.ts',
+        entityId: 'sent_invoices',
+        entityKey: 'invoices',
+        entityName: 'Invoices',
+        entityKind: 'service',
+        docDepth: 'standard',
+      },
+    ])
+    const storedPages = [
+      {
+        id: 'dpg_live',
+        entityId: 'sent_invoices',
+        unitKey: 'endpoint:apps/api/invoices',
+        unitKind: 'endpoint',
+        unitStatus: 'verified',
+        archivedAt: null,
+        updatedAt: 1700000000n,
+        sections: [],
+      },
+      {
+        id: 'dpg_archived',
+        entityId: 'sent_invoices',
+        unitKey: 'endpoint:apps/api/legacy-invoices',
+        unitKind: 'endpoint',
+        unitStatus: 'verified',
+        archivedAt: new Date('2026-11-18T18:20:00.000Z'),
+        updatedAt: 1700000001n,
+        sections: [],
+      },
+    ]
+    mocks.docsPageFindMany.mockImplementationOnce(
+      async ({ where }: { where: { archivedAt?: unknown } }) =>
+        where.archivedAt === null
+          ? storedPages.filter((page) => page.archivedAt === null)
+          : storedPages
+    )
+    mocks.decisionReferenceFindMany.mockResolvedValueOnce([])
+
+    const known = await knownForPaths('ten_1', 'prj_1', [
+      'apps/api/src/routes/invoices.routes.ts',
+    ])
+    expect(mocks.docsPageFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          lifecycle: 'active',
+          archivedAt: null,
+        }),
+      })
+    )
+    expect(known.entities[0]?.pages.map((p) => p.unitKey)).toEqual([
+      'endpoint:apps/api/invoices',
+    ])
+    expect(known.entities[0]?.pageCount).toBe(1)
+  })
 })

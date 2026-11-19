@@ -443,7 +443,7 @@ router.post(
       typeof req.body?.pageId === 'string' ? req.body.pageId.trim() : ''
     if (!pageId) return sendProjectsError(res, 'projects/invalid-request')
     const page = await prisma.docsPage.findFirst({
-      where: { tenantId, id: pageId, lifecycle: 'active' },
+      where: { tenantId, id: pageId, lifecycle: 'active', archivedAt: null },
       select: { id: true },
     })
     if (!page) return sendProjectsError(res, 'projects/docs-page-not-found')

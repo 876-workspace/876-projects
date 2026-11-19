@@ -7,6 +7,7 @@ export function countUnboundPages(tenantId: string, projectId: string) {
       projectId,
       entityId: null,
       lifecycle: { not: 'archived' },
+      archivedAt: null,
     },
   })
 }
@@ -23,6 +24,7 @@ export function listCoveredPages(
       projectId,
       entityId: null,
       lifecycle: { not: 'archived' },
+      archivedAt: null,
       links: {
         some: {
           tenantId,
@@ -54,6 +56,7 @@ export async function listPagesByEntityIds(
       projectId,
       entityId: { in: entityIds },
       lifecycle: { not: 'archived' },
+      archivedAt: null,
     },
     include: { sections: { orderBy: { order: 'asc' } } },
     orderBy: [{ navigationOrder: 'asc' }, { key: 'asc' }],

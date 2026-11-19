@@ -9,6 +9,7 @@ const activeUnits = (tenantId: string, projectIds: string[]) =>
     tenantId,
     projectId: { in: projectIds },
     lifecycle: 'active',
+    archivedAt: null,
     unitKind: { not: null },
   }) satisfies Prisma.DocsPageWhereInput
 
