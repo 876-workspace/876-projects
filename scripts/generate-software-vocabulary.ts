@@ -9,7 +9,7 @@ This document is generated. Do not hand-edit it; edit
 \`sdk/src/software-vocabulary.ts\` and regenerate with:
 
 \`\`\`bash
-pnpm tsx scripts/generate-software-vocabulary.ts > docs/projects/software-vocabulary.md
+pnpm tsx scripts/generate-software-vocabulary.ts > vocabulary.md   # publish the output to 876 Projects
 \`\`\`
 
 Work terms (Project, Goal, Issue, Plan, Run and the rest) are in

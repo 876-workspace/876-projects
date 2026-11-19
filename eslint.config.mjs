@@ -6,7 +6,7 @@ import deliveryOutcome from './scripts/eslint-delivery-outcome.mjs'
 import { typesafetyRules } from './eslint.typesafety.mjs'
 
 const VISUAL_MESSAGE =
-  'Projects presentation is Projects-owned: use the local design system at src/design-system instead of shared 876 visual primitives. See docs/projects-visual-boundary.md.'
+  'Projects presentation is Projects-owned: use the local design system at src/design-system instead of shared 876 visual primitives.'
 
 export default defineConfig([
   ...nextCoreWebVitals,
@@ -280,7 +280,7 @@ export default defineConfig([
   {
     // Approved infrastructure: behavior the redesign intentionally keeps
     // sharing. Every entry here is documented in
-    // docs/projects-visual-boundary.md; do not extend without updating it.
+    // the Projects visual boundary (876 Projects docs); do not extend without updating it.
     files: [
       'src/features/projects/components/record-summary.tsx',
       'src/design-system/overlays/projects-sheet.tsx',

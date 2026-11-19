@@ -172,4 +172,4 @@ UI rules:
 Projects consumes Core flags server-side through typed clients. The Projects API
 secret requires `core.features.read`; see the deployment skill. Feature rollout
 never substitutes for Core resource entitlements, app assignment, or Team policy.
-See [Teams contract](../../docs/projects/teams-core-contract.md).
+See Teams contract.

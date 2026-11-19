@@ -28,11 +28,11 @@ in with **one browser login** — authorization code + PKCE against a
 the machine is headless (`--device` or no TTY), then configures every
 detected harness (non-interactive `setup`) and prints a `doctor` summary.
 No platform keys are ever requested; the published skill file
-([../docs/projects/agent-connect-skill.md]) tells agents to run `npx -y
+(the agent-connect skill in 876 Projects) tells agents to run `npx -y
 @876/projects@latest connect` and then `doctor`. See
-[../docs/architecture/agent-connect.md] for the design.
+the agent-connect architecture page in 876 Projects for the design.
 
-Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses. Users must re-run `eight76 setup` after upgrading eight76 to install new hook entries (such as notice injection and context hooks). Hooks start assigned work on the first nonempty todo write in that project, then mirror changes including clears. Connection and prompt events do not create cards; prompts reuse an existing binding and record activity without publishing chat text. Review/trust the new hooks in the harness when required. See the [agent guide](../docs/projects/mcp-agent-guide.md) for the per-harness mappings and platform limits.
+Login saves credentials and an optional default project in `~/.config/876/credentials.json` with mode 0600. It prompts for the default project interactively. Hook auto-start uses explicit PROJECTS_PROJECT_ID or PROJECTS_PROJECT_KEY first, then the saved default. Setup installs MCP entries and session/todo hooks for selected supported harnesses. Users must re-run `eight76 setup` after upgrading eight76 to install new hook entries (such as notice injection and context hooks). Hooks start assigned work on the first nonempty todo write in that project, then mirror changes including clears. Connection and prompt events do not create cards; prompts reuse an existing binding and record activity without publishing chat text. Review/trust the new hooks in the harness when required. See the agent guide for the per-harness mappings and platform limits.
 
 The credential file is versioned. Version 1 is the legacy flat platform-key
 shape written by `login`; version 2 adds an OAuth `connect` session (per-user
@@ -175,7 +175,7 @@ Related commands:
 - `eight76 daemon`: Manage the background daemon service.
 - `eight76 profiles`: Configure host-local launch profiles in `~/.876/profiles.json`.
 
-See [Agent delegation architecture](../docs/architecture/agent-delegation.md) for full design and lifecycle rules.
+See Agent delegation architecture for full design and lifecycle rules.
 
 ## Launch profiles
 

@@ -8,7 +8,7 @@ interpreting deployment checks. This procedure does not authorize deployment.
 Vercel is the deployment target for every Projects app. Cloudflare is for DNS
 and development Tunnels.
 Retired Workers/OpenNext checks are not deployment signals.
-[FREEZE.md](../../../../docs/history/FREEZE.md) records that existing hosted revisions may
+The reactivation record in 876 Projects records that existing hosted revisions may
 remain online, automation was disabled at extraction, and live infrastructure
 was not verified. Reactivation authorizes feature development; it does not
 establish restored production wiring or an applied migration state.
@@ -29,7 +29,7 @@ deploy another service as a side effect of a Projects change.
    environment, and intended Vercel environment without printing secret values.
 4. Verify typed shared clients against live upstream contracts. A passing local
    test does not prove Core has deployed Teams membership/entitlement endpoints.
-   See [Teams contract](../../../../docs/projects/teams-core-contract.md).
+   See Teams contract.
 5. Verify `apps/api`'s `API_876_SECRET_KEY` belongs to that service,
    has the intended environment and organization boundary, and includes:
    - `billing.platform.manage`

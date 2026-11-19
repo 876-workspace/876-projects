@@ -12,7 +12,7 @@
 
 Work is tracked in 876 Projects (project PROJ). Documentation lives in 876 Projects, not in this repository.
 
-Projects was extracted from the 876 monorepo in October 2026. Extraction records live in [docs/history](docs/history/README.md). Identity, billing and storage are still provided by 876 platform services.
+Projects was extracted from the 876 monorepo in October 2026. Extraction records live in 876 Projects. Identity, billing and storage are still provided by 876 platform services.
 
 ## Development
 
@@ -34,4 +34,4 @@ Run `pnpm test` and `pnpm typecheck` for the product packages. Persistence tests
 
 876 Projects is licensed under AGPL-3.0-only. See LICENSE.
 
-Development commands, package ownership, and deployment settings are documented in [docs/development](docs/development/README.md).
+Development commands, package ownership, and deployment settings are documented in 876 Projects.

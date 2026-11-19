@@ -2,7 +2,7 @@
 
 The `@876/projects-api` package owns the API source, Prisma schema and migrations.
 Root commands delegate to this package; package commands run from `apps/api`.
-See [development](../../docs/development/README.md) and [Vercel settings](../../docs/development/deploy.md).
+See development and Vercel settings.
 
 # Projects API
 
@@ -13,7 +13,7 @@ database queries and transactions. Shared wire contracts live in
 
 Outbound Core, Storage, Billing, Work, and Time access belongs to the provider
 registry. Web and MCP call the fixed Projects SDK operations documented in
-[Phase 4b](../../docs/architecture/standalone-phase-4b.md); provider origins and
+Phase 4b; provider origins and
 Time enablement are configured on this API, not its hosts.
 
 ## My Work
@@ -144,7 +144,7 @@ The Vercel project `876-projects-api` builds from the repository root with
 `pnpm build:api`. Its independent Express artifact is
 `dist/server/index.js`, exported by root `server.js`. Set
 `PROJECTS_DEPLOY_TARGET=api` on that Vercel project; root `vercel.ts` preserves
-the API-only cron jobs. See [deployment settings](../../docs/development/deploy.md).
+the API-only cron jobs. See deployment settings.
 
 Vercel builds do not run database migrations or seeds. Run
 `pnpm db:migrate:deploy` (and `pnpm db:seed:deployment` when AI catalog or
@@ -220,7 +220,7 @@ test container and its data are disposable.
 The `external-work-items` module owns selective GitHub publication, durable retry
 reservations, external snapshots and signed inbound issue webhooks. Provider calls
 remain in `src/providers/github-issues.ts`; credentials never reach the typed client.
-See [architecture and setup](../../docs/architecture/projects-formal-github-issues.md)
+See architecture and setup
 for App installation registration, environment secrets, policy and API ownership.
 
 Run `pnpm test:api:github-db` against the guarded isolated

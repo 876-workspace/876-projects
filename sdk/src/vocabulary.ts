@@ -2,7 +2,7 @@
  * Vocabulary manifest: single source of truth for Projects product
  * terminology. UI, MCP, search, docs, and tests all read this module.
  *
- * Canonical spec: docs/projects/domain-model.md.
+ * Canonical spec: the domain model page in 876 Projects.
  * Concept keys are the canonical identifiers. There is no legacy
  * compatibility layer: storage, API fields, tool names, routes, and labels
  * all use these terms directly (PROJ-661).

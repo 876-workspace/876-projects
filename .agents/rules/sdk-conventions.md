@@ -36,4 +36,4 @@ methods such as `projects.issues.list()` and `projects.auth.login()`.
 
 Use `pnpm --filter @876/projects build` to verify publishable output and
 `pnpm typecheck` to check all adapters. See
-[development](../../docs/development/README.md).
+development.

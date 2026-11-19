@@ -78,7 +78,7 @@ Startup fails with exit code 1 if any required variable is missing. The target o
 Time configuration lives on Projects API (`TIME_API_URL`). MCP discovers it through
 the Projects SDK and never connects to Time or Core directly.
 
-See [the agent guide](../docs/projects/mcp-agent-guide.md) and the `876://rules/orchestrator` and `876://rules/worker` resources.
+See the agent guide and the `876://rules/orchestrator` and `876://rules/worker` resources.
 
 ## Client entries
 

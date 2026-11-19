@@ -118,7 +118,7 @@ Then:
 
 Do **not** compose the capability onto a global `$876` facade.
 
-upstream monorepo documentation (`docs/architecture/017-console-app-data-management.md`) records how these tiers
+upstream monorepo documentation (a page in 876 Projects) records how these tiers
 turn into a repeatable pathway for reaching **any** organization's data in **any**
 app from Console: five fixed joints (capability → operator route → tier client →
 bounded client → entitlement-gated surface), so adding an app is a registration rather

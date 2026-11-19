@@ -137,4 +137,4 @@ AND rollout flag enabled when one exists
 - Do not introduce `eslint-disable` comments or `as any` casts to satisfy a gate.
 - Do not run database migrations against a live database while implementing schema changes; write additive migration SQL for CI/deployment.
 
-See upstream monorepo documentation (`docs/architecture/012-app-access-profiles.md`), upstream monorepo documentation (`docs/architecture/016-canonical-application-module-registry.md`), and upstream monorepo documentation (`docs/architecture/026-module-runtime-access.md`) for upstream design history. For Projects Team policy, use [the current Teams contract](../../docs/projects/teams-core-contract.md); shared app membership is not Team membership.
+See upstream monorepo documentation (a page in 876 Projects), upstream monorepo documentation (a page in 876 Projects), and upstream monorepo documentation (a page in 876 Projects) for upstream design history. For Projects Team policy, use the current Teams contract in 876 Projects; shared app membership is not Team membership.

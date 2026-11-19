@@ -75,4 +75,4 @@ existing behavior, and prefer imperative subjects under ~72 characters.
 By contributing, you agree that your contributions are licensed under the
 license at LICENSE (AGPL-3.0-only) that already covers this repository.
 
-The root workspace owns the web app and API. Use `pnpm test:web`, `pnpm test:api`, `pnpm --filter @876/projects test`, and `pnpm --filter @876/projects-mcp test`. See [development](docs/development/README.md) and [deployment](docs/development/deploy.md).
+The root workspace owns the web app and API. Use `pnpm test:web`, `pnpm test:api`, `pnpm --filter @876/projects test`, and `pnpm --filter @876/projects-mcp test`. See development and deployment.

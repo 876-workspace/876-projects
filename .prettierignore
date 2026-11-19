@@ -40,5 +40,3 @@ mcp/dist
 cli/dist
 
 # Deterministic source inventory, checked by its generator.
-docs/implementation/standalone-decoupling/inventory.json
-docs/implementation/standalone-decoupling/inventory.md

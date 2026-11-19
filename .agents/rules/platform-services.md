@@ -27,7 +27,7 @@ Core owns the chain of entitlement, assignment, role, grants, denies, and
 permission catalog. Projects owns resource-level Team/Issue policy layered on
 that base. Teams resource entitlements are read from Core and cannot be inferred
 from plan names or rollout flags. See
-[Teams contract](../../docs/projects/teams-core-contract.md).
+Teams contract.
 
 ## Cross-service contracts
 
