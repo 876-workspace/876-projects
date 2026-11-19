@@ -1,0 +1,12 @@
+# Phase 8b: browser check of the docs reader and maintainer UI
+
+Role: verifier. Model: Claude Sonnet medium. Owns: nothing in the repo except reports/08b-browser-check.md. Do NOT edit source, do not commit. Findings go in the report with exact file:line and fix; the orchestrator fixes them.
+
+Goal: prove in a real browser (Playwright is installed; use /opt/pw-browsers/chromium if present, else the playwright default; headless, --no-sandbox) that the reader and maintainer UI from this branch work. Run everything locally against a THROWAWAY database; never touch production data, never use production env files or credentials.
+
+Setup (find and follow what the repo documents; README.md, apps/api/.env.example, scripts/dev.mjs, tests/ui/docs/fixtures.ts header): a scratch Postgres (docker or the local postgres 18 on this host, on a free port, deleted at the end), prisma migrate/deploy for apps/api, API and web with IDENTITY_PROVIDER=local and the other local providers, web via next dev --webpack (NO next build: low memory; check free -g first). Create a scratch project, enable docs, publish pages with the docs.write workflow or the API: take 6 to 10 staged pages from plans/ecosystem-docs-engine/staging/PROJ (guides, reference, internals, operations) plus the fixtures in tests/ui/docs/fixtures.ts if useful. Run tests/ui/docs/stripe-docs.spec.ts via its playwright.config.ts with the DOCS_E2E_* env described in fixtures.ts if you can get storage states for a reader and a maintainer.
+
+Check and record with screenshots (save under /tmp/ede-browser/, not in the repo): the sidebar of operations, continuous reference mode with scroll-spy updating the active item while scrolling, the sticky code panel, attribute child dropdowns expanding, the Using it / How it is built toggle (including opening a ?view=built link directly), a rendered Markdoc page of each layer, the Markdown export and llms.txt routes, and maintainer bulk archive, restore and delete (confirm dialog, count, per-page results, archived rows) plus a reader seeing none of those controls. Also check narrow width (390) and dark theme once.
+
+Report: reports/08b-browser-check.md: what was checked (pass/fail each, observed), defects with severity, file:line and exact fix, what could not be checked and why.
+Cleanup (mandatory): stop every server, drop the scratch DB and containers, remove temp files, leave no process running. Do not call 876 Projects tools.

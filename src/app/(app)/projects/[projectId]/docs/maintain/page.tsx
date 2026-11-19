@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import {
   requireAppAccess,
@@ -53,12 +54,14 @@ export default async function DocsMaintainPage({
 }: Props) {
   const access = await requireAppAccess({
     module: 'projects',
-    permission: 'docs.maintain',
   })
-  const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
-  const query = await searchParams
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
+  if (!canAccess(access, 'docs.maintain')) {
+    redirect(base)
+  }
+  const { orgId, userId } = await requireProjectsContext()
+  const query = await searchParams
   const canMaintain =
     canAccess(access, 'docs.maintain') &&
     canAccessModule(access, 'documentation')

@@ -75,6 +75,7 @@ Request title.
 
 {% attribute name="status" type="enum" required=true default="OPEN" %}
 Lifecycle state.
+
 {% enum-value value="OPEN" default=true %}Newly created request.{% /enum-value %}
 {% enum-value value="IN_PROGRESS" %}Actively being worked.{% /enum-value %}
 {% enum-value value="WAITING" %}Paused awaiting external input.{% /enum-value %}

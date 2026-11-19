@@ -123,6 +123,7 @@ Primary billing email for invoices and receipts.
 Tax configuration applied to finalized invoices.
   {% attribute name="validate_location" type="enum" required=true %}
   Validation timing for customer tax addresses.
+
     {% enum-value value="immediately" default=true %}Rejects invalid addresses on save.{% /enum-value %}
     {% enum-value value="deferred" %}Validates before first invoice finalization.{% /enum-value %}
   {% /attribute %}
@@ -473,6 +474,47 @@ Maximum records per page.
         line: 3,
       }
     )
+
+    // D3: enum-value must be a block child of attribute (blank line after prose), never inline inside a paragraph
+    expectInvalid(
+      `{% attribute name="kind" type="enum" required=true %}
+Plan commercial model.
+  {% enum-value value="consumer" %}Individual consumer subscription tier.{% /enum-value %}
+  {% enum-value value="api" %}Pay-as-you-go API billing.{% /enum-value %}
+{% /attribute %}`,
+      {
+        code: 'invalid-parent',
+        tag: 'enum-value',
+        line: 3,
+        messageIncludes: 'blank line',
+      }
+    )
+    expectInvalid(
+      `{% attribute name="kind" type="enum" %}
+Choose {% enum-value value="consumer" %}Consumer{% /enum-value %} here.
+{% /attribute %}`,
+      {
+        code: 'invalid-parent',
+        tag: 'enum-value',
+        line: 2,
+        messageIncludes: 'block child',
+      }
+    )
+    expectValid(`{% attribute name="kind" type="enum" required=true %}
+Plan commercial model.
+
+  {% enum-value value="consumer" default=true %}Individual consumer subscription tier.{% /enum-value %}
+  {% enum-value value="api" %}Pay-as-you-go API billing.{% /enum-value %}
+{% /attribute %}`)
+    expectValid(`{% attribute name="kind" type="enum" %}
+Plan commercial model.
+{% enum-value value="consumer" %}
+Individual consumer subscription tier.
+{% /enum-value %}
+{% /attribute %}`)
+    expectValid(`{% attribute name="kind" type="enum" %}
+{% enum-value value="consumer" %}Individual consumer subscription tier.{% /enum-value %}
+{% /attribute %}`)
   })
 
   it('4. returns: accepts numeric or string status and list/attribute/code children, refuses bad attrs/children', () => {

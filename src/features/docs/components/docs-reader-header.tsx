@@ -41,7 +41,7 @@ export function DocsReaderHeader({
   return (
     <header
       data-docs-reader-header=""
-      className="border-line flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-3"
+      className="border-line flex min-w-0 flex-col gap-y-2 border-b pb-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-4"
     >
       <nav
         aria-label="Docs location"
@@ -65,13 +65,17 @@ export function DocsReaderHeader({
           </>
         ) : null}
       </nav>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-3 sm:flex-none">
-        <DocsLayerToggle />
-        <DocsSearchForm base={base} query={query} />
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:w-auto sm:flex-none sm:justify-end">
+        <DocsLayerToggle className="order-1 sm:order-none" />
+        <DocsSearchForm
+          base={base}
+          query={query}
+          className="order-3 basis-full sm:order-none sm:w-auto sm:basis-auto"
+        />
         {canMaintain ? (
           <Link
             href={`${base}/maintain`}
-            className="text-fg-muted text-small hover:text-fg focus-visible:outline-info shrink-0 rounded-sm focus-visible:outline-2"
+            className="text-fg-muted text-small hover:text-fg focus-visible:outline-info order-2 shrink-0 rounded-sm focus-visible:outline-2 sm:order-none"
           >
             Maintain
           </Link>

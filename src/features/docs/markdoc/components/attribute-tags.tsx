@@ -2,6 +2,8 @@
 
 import {
   Children,
+  Fragment,
+  cloneElement,
   createContext,
   isValidElement,
   useContext,
@@ -104,6 +106,93 @@ export type AttributeProps = {
   children?: ReactNode
 }
 
+function splitAttributeChildren(children: ReactNode): {
+  bodyChildren: ReactNode[]
+  enumChildren: ReactNode[]
+  nestedChildren: ReactNode[]
+} {
+  const bodyChildren: ReactNode[] = []
+  const enumChildren: ReactNode[] = []
+  const nestedChildren: ReactNode[] = []
+
+  const extractFromParagraph = (
+    nodes: ReactNode,
+    inlineBody: ReactNode[]
+  ): boolean => {
+    let extracted = false
+    for (const inner of Children.toArray(nodes)) {
+      if (isValidElement<{ children?: ReactNode }>(inner)) {
+        if (inner.type === Fragment) {
+          if (extractFromParagraph(inner.props.children, inlineBody)) {
+            extracted = true
+          }
+          continue
+        }
+        if (inner.type === EnumValue) {
+          enumChildren.push(inner)
+          extracted = true
+          continue
+        }
+        if (inner.type === Attribute) {
+          nestedChildren.push(inner)
+          extracted = true
+          continue
+        }
+      }
+      inlineBody.push(inner)
+    }
+    return extracted
+  }
+
+  const visit = (nodes: ReactNode) => {
+    for (const child of Children.toArray(nodes)) {
+      if (isValidElement<{ children?: ReactNode }>(child)) {
+        if (child.type === Fragment) {
+          visit(child.props.children)
+          continue
+        }
+        if (child.type === EnumValue) {
+          enumChildren.push(child)
+          continue
+        }
+        if (child.type === Attribute) {
+          nestedChildren.push(child)
+          continue
+        }
+        if (child.type === 'p') {
+          const inlineBody: ReactNode[] = []
+          if (!extractFromParagraph(child.props.children, inlineBody)) {
+            bodyChildren.push(child)
+            continue
+          }
+          while (
+            inlineBody.length > 0 &&
+            typeof inlineBody[0] === 'string' &&
+            inlineBody[0].trim() === ''
+          ) {
+            inlineBody.shift()
+          }
+          while (
+            inlineBody.length > 0 &&
+            typeof inlineBody[inlineBody.length - 1] === 'string' &&
+            (inlineBody[inlineBody.length - 1] as string).trim() === ''
+          ) {
+            inlineBody.pop()
+          }
+          if (inlineBody.length > 0) {
+            bodyChildren.push(cloneElement(child, undefined, ...inlineBody))
+          }
+          continue
+        }
+      }
+      bodyChildren.push(child)
+    }
+  }
+
+  visit(children)
+  return { bodyChildren, enumChildren, nestedChildren }
+}
+
 /**
  * Stripe-style parameter/attribute/prop/config row with badges, enum meanings,
  * and collapsible nested child attributes (spec §4.2 #3).
@@ -130,20 +219,8 @@ export function Attribute({
     signalVersion: number
   }>({ open: false, signalVersion: 0 })
 
-  const childArray = Children.toArray(children)
-  const enumChildren: ReactNode[] = []
-  const nestedChildren: ReactNode[] = []
-  const bodyChildren: ReactNode[] = []
-
-  for (const child of childArray) {
-    if (isValidElement(child) && child.type === EnumValue) {
-      enumChildren.push(child)
-    } else if (isValidElement(child) && child.type === Attribute) {
-      nestedChildren.push(child)
-    } else {
-      bodyChildren.push(child)
-    }
-  }
+  const { bodyChildren, enumChildren, nestedChildren } =
+    splitAttributeChildren(children)
 
   const hasChildren = nestedChildren.length > 0
   const childrenOpen =

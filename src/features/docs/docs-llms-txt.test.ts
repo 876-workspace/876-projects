@@ -260,8 +260,6 @@ describe('buildDocsLlmsTxt', () => {
     expect(out).toMatchInlineSnapshot(`
       "# 876 Projects Documentation
 
-      > Engineering project tracking and documentation engine.
-
       ## Directives for AI agents
 
       - Fetch the canonical \`.md\` links below for full, up-to-date documentation.
@@ -302,8 +300,31 @@ describe('buildDocsLlmsTxt', () => {
       - [ProjectsClient](https://projects.876.dev/api/projects/prj_876/docs/markdown/sdk/client.md): Typed client initialization and retries.
       "
     `)
+    expect(out).not.toContain(
+      'Engineering project tracking and documentation engine.'
+    )
     expect(out).not.toContain('Legacy setup')
     expect(out).not.toContain('Duplicate anchor')
+  })
+
+  it('never prints the Project work description even when the overview page is synthetic (D5)', () => {
+    const catalog = makeCatalog()
+    const menusWithoutOverview = makeMenus().filter(
+      (menu) => !(menu.product === null && menu.set.key === 'overview')
+    )
+    const out = buildDocsLlmsTxt({
+      projectId: 'prj_876',
+      catalog,
+      menus: menusWithoutOverview,
+      allowedPageKeys: allowAll(catalog, menusWithoutOverview),
+      origin: 'https://projects.876.dev',
+    })
+    expect(out).not.toContain(
+      'Engineering project tracking and documentation engine.'
+    )
+    expect(out).toContain(
+      '- [876 Projects overview](https://projects.876.dev/api/projects/prj_876/docs/markdown/overview.md)'
+    )
   })
 
   it('produces byte-identical output regardless of input product, set, or menu order', () => {

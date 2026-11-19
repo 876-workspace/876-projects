@@ -84,6 +84,7 @@ Any valid JSON value whose serialized UTF-8 byte length does not exceed 16 KB. R
 
 {% attribute name="scope" type="enum" required=false in="body" default="app" %}
 Target scope for the write. When `scope` is `app` and `x-876-organization-id` is supplied, the preference writes to the organization scope for that app.
+
   {% enum-value value="app" default=true %}Stores the value under the active app (or app + organization when `x-876-organization-id` is set).{% /enum-value %}
   {% enum-value value="global" %}Stores the value globally across all 876 apps for this user.{% /enum-value %}
 {% /attribute %}
@@ -121,6 +122,7 @@ Preference key to delete.
 
 {% attribute name="scope" type="enum" required=false in="body" default="app" %}
 Scope to delete from (`global`, or `app` / `organization` when `x-876-organization-id` is present).
+
   {% enum-value value="app" default=true %}Deletes the active app or app-and-organization entry.{% /enum-value %}
   {% enum-value value="global" %}Deletes the global entry.{% /enum-value %}
 {% /attribute %}
@@ -163,6 +165,7 @@ Resource key whose view aggregate is being updated.
 
 {% attribute name="operation" type="enum" required=true in="body" %}
 Atomic mutation to apply.
+
   {% enum-value value="favorite" %}Adds `viewRef` to `favoriteViewRefs` if not already present (max 100 favorites).{% /enum-value %}
   {% enum-value value="unfavorite" %}Removes `viewRef` from `favoriteViewRefs`.{% /enum-value %}
   {% enum-value value="set-default" %}Sets `defaultViewRef` to `viewRef`.{% /enum-value %}

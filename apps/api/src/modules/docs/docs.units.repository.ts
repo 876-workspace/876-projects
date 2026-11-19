@@ -10,10 +10,12 @@ import {
   missingDocsFields,
   type DocsDepth,
   type DocsProjectProfile,
+  type DocsSourceEvidence,
   type DocsWriteUnitsInput,
   type DocsCheckUnitsInput,
   type DocsApplyPatchInput,
   type DocsUnitFinding,
+  type ProjectSourceObservation,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
@@ -106,6 +108,34 @@ async function recordRefusal(
 
 const key = (value: string) =>
   `unit-${createHash('sha256').update(value).digest('hex').slice(0, 32)}`
+
+/**
+ * Builds a `ProjectSourceObservation` row payload for the `docs-units` source
+ * so `software.sources` (`projectCapabilities`, `listProjectSources`) can parse
+ * it with `projectSourceObservationSchema` without failing on fresh projects.
+ */
+export function docsUnitsSourceObservation(
+  source: DocsSourceEvidence
+): ProjectSourceObservation {
+  return {
+    key: source.key,
+    kind: 'workspace',
+    rootPath: source.rootPath,
+    worktree: source.worktree ?? null,
+    vcs: source.vcs
+      ? {
+          provider: source.vcs.provider,
+          remoteUrl: null,
+          branch: source.vcs.branch,
+          revision: source.vcs.revision,
+        }
+      : null,
+    packageIdentity: null,
+    manifests: [],
+    trust: source.trust,
+    observedAt: source.observedAt,
+  }
+}
 export async function checkState(
   tenantId: string,
   projectId: string,
@@ -212,6 +242,7 @@ export async function writeBatch(
     trust: 'client-observed' as const,
     observedAt: now,
   }
+  const sourceObservation = docsUnitsSourceObservation(source)
   const accepted: DocsWriteUnitsInput['units'] = []
   const findingsByUnit = new Map<string, DocsUnitFinding[]>()
   const errors: Array<{
@@ -242,10 +273,13 @@ export async function writeBatch(
             projectId,
             key: source.key,
             kind: 'workspace',
-            observation: source,
+            observation: sourceObservation,
             lastObservedAt: BigInt(now),
           },
-          update: { observation: source, lastObservedAt: BigInt(now) },
+          update: {
+            observation: sourceObservation,
+            lastObservedAt: BigInt(now),
+          },
         })
         const config = await tx.docsProjectConfig.findFirst({
           where: { tenantId, projectId },

@@ -59,6 +59,11 @@ export function docsMenuItemHref(base: string, item: DocsMenuItem): string {
   return item.anchor ? `${href}#${encodeURIComponent(item.anchor)}` : href
 }
 
+/** What the menu shows: the computed label (D06), or the title from older APIs. */
+export function docsMenuLabel(item: DocsMenuItem): string {
+  return item.label ?? item.title
+}
+
 /** Whether a product has anything a reader can open. */
 export function productHasPages(product: CatalogProduct): boolean {
   return product.overviewPageKey !== null || product.sets.length > 0

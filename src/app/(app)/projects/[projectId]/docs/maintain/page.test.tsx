@@ -6,8 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   requireAppAccess: vi.fn(),
   docsBulkData: vi.fn(),
+  redirect: vi.fn((url: string): never => {
+    throw new Error(`NEXT_REDIRECT:${url}`)
+  }),
 }))
 
+vi.mock('next/navigation', () => ({
+  redirect: mocks.redirect,
+}))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.requireAppAccess,
   requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'usr_1' }),
@@ -81,8 +87,8 @@ describe('DocsMaintainPage', () => {
 
     expect(mocks.requireAppAccess).toHaveBeenCalledWith({
       module: 'projects',
-      permission: 'docs.maintain',
     })
+    expect(mocks.redirect).not.toHaveBeenCalled()
     expect(screen.getByTestId('docs-bulk-data')).toBeInTheDocument()
     expect(mocks.docsBulkData).toHaveBeenCalledWith({
       orgId: 'org_1',
@@ -115,5 +121,25 @@ describe('DocsMaintainPage', () => {
       canMaintain: false,
       initialShowArchived: false,
     })
+  })
+
+  it('redirects a reader without docs.maintain to the project docs reader instead of /no-access (D4)', async () => {
+    mocks.requireAppAccess.mockResolvedValue({
+      permissions: ['projects.view'],
+      modules: ['projects', 'documentation'],
+    })
+
+    await expect(
+      DocsMaintainPage({
+        params: Promise.resolve({ projectId: 'prj_1' }),
+        searchParams: Promise.resolve({}),
+      })
+    ).rejects.toThrow('NEXT_REDIRECT:/projects/prj_1/docs')
+
+    expect(mocks.requireAppAccess).toHaveBeenCalledWith({
+      module: 'projects',
+    })
+    expect(mocks.redirect).toHaveBeenCalledWith('/projects/prj_1/docs')
+    expect(mocks.docsBulkData).not.toHaveBeenCalled()
   })
 })

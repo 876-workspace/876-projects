@@ -173,7 +173,7 @@ function formatBullet(
 
 /**
  * Builds the deterministic per-project `llms.txt` index (spec §2, §5.4, §7):
- * - H1 project title + optional description blockquote
+ * - H1 project title (never prints the Project work description per D03)
  * - Upfront AI agent directives
  * - Per-section bullets `- [Title](<canonical .md url>): summary`
  * - Excludes archived entries, deduplicates multi-anchor pages, sorts
@@ -231,13 +231,10 @@ export function buildDocsLlmsTxt({
             pageInfo?.get(catalog.projectOverviewPageKey)?.title ||
               `${catalog.project.name} overview`
           ),
-          summary: pageInfo
-            ? singleLine(
-                pageInfo.get(catalog.projectOverviewPageKey)?.summary ?? ''
-              ) || null
-            : catalog.project.description
-              ? singleLine(catalog.project.description)
-              : null,
+          summary:
+            singleLine(
+              pageInfo?.get(catalog.projectOverviewPageKey)?.summary ?? ''
+            ) || null,
         },
       ],
     })
@@ -302,18 +299,15 @@ export function buildDocsLlmsTxt({
 
   // Assemble document deterministically while enforcing the byte budget cleanly
   // on line/section boundaries.
-  const headerLines = [`# ${singleLine(catalog.project.name)} Documentation`]
-  if (catalog.project.description && singleLine(catalog.project.description)) {
-    headerLines.push('', `> ${singleLine(catalog.project.description)}`)
-  }
-  headerLines.push(
+  const headerLines = [
+    `# ${singleLine(catalog.project.name)} Documentation`,
     '',
     '## Directives for AI agents',
     '',
     '- Fetch the canonical `.md` links below for full, up-to-date documentation.',
     '- Do not fabricate undocumented endpoints, parameters, error codes, or flags.',
-    '- Verify request schemas, authentication scopes, and return values against the linked Markdown pages.'
-  )
+    '- Verify request schemas, authentication scopes, and return values against the linked Markdown pages.',
+  ]
 
   const reserveForFooter = utf8Bytes(`\n\n${TRUNCATION_NOTE}\n`)
   const budget = Math.max(0, maxBytes)

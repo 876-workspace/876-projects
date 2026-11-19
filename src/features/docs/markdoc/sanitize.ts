@@ -974,6 +974,36 @@ function normalizeNode(node: MarkdocRenderNode): MarkdocRenderNode {
         nestedAttrs.push(child)
       } else if (isMarkdocTagNode(child) && child.name === 'EnumValue') {
         enumValues.push(child)
+      } else if (isMarkdocTagNode(child) && child.name === 'p') {
+        const inlineBody: MarkdocRenderNode[] = []
+        let extracted = false
+        for (const inner of child.children) {
+          if (isMarkdocTagNode(inner) && inner.name === 'EnumValue') {
+            enumValues.push(inner)
+            extracted = true
+          } else if (isMarkdocTagNode(inner) && inner.name === 'Attribute') {
+            nestedAttrs.push(inner)
+            extracted = true
+          } else {
+            inlineBody.push(inner)
+          }
+        }
+        if (!extracted) {
+          body.push(child)
+          continue
+        }
+        while (inlineBody.length > 0 && isWhitespaceText(inlineBody[0])) {
+          inlineBody.shift()
+        }
+        while (
+          inlineBody.length > 0 &&
+          isWhitespaceText(inlineBody[inlineBody.length - 1])
+        ) {
+          inlineBody.pop()
+        }
+        if (inlineBody.length > 0) {
+          body.push({ ...child, children: inlineBody })
+        }
       } else {
         body.push(child)
       }

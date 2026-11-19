@@ -34,12 +34,14 @@ Foreign key to Console's `Role.name` (`onUpdate: Cascade`).
 
 {% attribute name="status" type="enum" required=true default="active" %}
 Grant lifecycle state.
+
   {% enum-value value="active" default=true %}Grant is eligible for permission resolution.{% /enum-value %}
   {% enum-value value="suspended" %}Grant resolves zero permissions and is denied at guards.{% /enum-value %}
 {% /attribute %}
 
 {% attribute name="affiliation" type="enum" required=true default="staff" %}
 Operator relationship to 876. Never acts as a standalone authorization gate.
+
   {% enum-value value="staff" default=true %}Efesto employee; triggers subtractive `verifyStaffEmployment` check against `CONSOLE_STAFF_ORGANIZATION_ID`.{% /enum-value %}
   {% enum-value value="contractor" %}Non-employee contractor; requires `expiresAt` and `justification`.{% /enum-value %}
   {% enum-value value="external" %}External auditor, regulator, or partner reviewer; requires `expiresAt` and `justification`.{% /enum-value %}

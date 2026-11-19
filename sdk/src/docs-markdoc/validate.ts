@@ -870,6 +870,29 @@ export function validateMarkdoc(
           fixHint,
           message: `Line ${line}: tag "${tagLabel(tagName)}" can only be used inside "${tagLabel(req)}"; wrap it in "${tagLabel(req)}...{% /${req} %}".`,
         })
+      } else if (tagName === 'enum-value') {
+        const enclosingParagraph =
+          parents.length >= 2 &&
+          parents[parents.length - 1]?.type === 'inline' &&
+          parents[parents.length - 2]?.type === 'paragraph'
+            ? parents[parents.length - 2]!
+            : null
+        const isBlockChild =
+          parents[parents.length - 1] === directParent ||
+          (enclosingParagraph !== null &&
+            parents[parents.length - 3] === directParent &&
+            unwrapPureTagParagraph(enclosingParagraph) !== null)
+        if (!isBlockChild) {
+          const fixHint =
+            'Insert a blank line before the first "{% enum-value %}" so it is a block child of "{% attribute %}".'
+          pushError({
+            code: 'invalid-parent',
+            tag: 'enum-value',
+            line,
+            fixHint,
+            message: `Line ${line}: tag "${tagLabel('enum-value')}" must be a block child of "${tagLabel('attribute')}", not inline inside a paragraph; insert a blank line before the first "${tagLabel('enum-value')}".`,
+          })
+        }
       }
     }
 

@@ -73,6 +73,7 @@ Directory status string.
 
 {% attribute name="managedBy" type="enum" required=true default="enterprise" %}
 Source of write authority for directory fields (`CHECK (managed_by IN ('enterprise', 'hr'))`).
+
   {% enum-value value="enterprise" default=true %}Enterprise admins maintain directory fields directly.{% /enum-value %}
   {% enum-value value="hr" %}HR-projected fields are read-only in Enterprise and update only through idempotent HR projections.{% /enum-value %}
 {% /attribute %}

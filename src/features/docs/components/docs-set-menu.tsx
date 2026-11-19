@@ -6,6 +6,7 @@ import type { DocsSetMenu } from '@876/projects/contracts'
 
 import {
   docsMenuItemHref,
+  docsMenuLabel,
   flattenSetMenu,
   selectedMenuItem,
   type DocsMenuItem,
@@ -22,11 +23,6 @@ import { useDocsScroll } from './docs-scroll-context.js'
 
 const rowClass =
   'text-small block rounded-md px-2 py-1.5 [overflow-wrap:anywhere] focus-visible:outline-info focus-visible:outline-2'
-
-/** What the menu shows: the computed label (D06), or the title from older APIs. */
-export function docsMenuLabel(item: DocsMenuItem): string {
-  return item.label ?? item.title
-}
 
 function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
   return (

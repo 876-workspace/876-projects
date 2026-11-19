@@ -223,8 +223,6 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
     expect(text).toMatchInlineSnapshot(`
       "# Billing Documentation
 
-      > Subscriptions and invoicing.
-
       ## Directives for AI agents
 
       - Fetch the canonical \`.md\` links below for full, up-to-date documentation.
@@ -244,6 +242,7 @@ describe('GET /api/projects/[projectId]/docs/llms.txt', () => {
       - [Invoices API](https://projects.876.dev/api/projects/prj_1/docs/markdown/api/invoices.md): Create and finalize customer invoices.
       "
     `)
+    expect(text).not.toContain('Subscriptions and invoicing.')
     expect(text).not.toContain('Legacy API')
   })
 

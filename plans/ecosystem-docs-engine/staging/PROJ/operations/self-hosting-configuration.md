@@ -36,6 +36,7 @@ Feature-flag provider (`local` or `876`). Local flags live in `LocalFeatureFlag`
 
 {% attribute name="STORAGE_PROVIDER" type="enum" required=false in="env" default="local" %}
 File byte storage provider.
+
   {% enum-value value="local" default=true %}Persistent local disk directory (`disk` is an alias for `local`).{% /enum-value %}
   {% enum-value value="s3" %}Any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2).{% /enum-value %}
   {% enum-value value="876" %}Hosted 876 Storage service (hosted builds only).{% /enum-value %}

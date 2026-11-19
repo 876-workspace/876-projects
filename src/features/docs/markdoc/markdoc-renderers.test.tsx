@@ -21,6 +21,7 @@ import { DOCS_CODE_LANGUAGE_STORAGE_KEY } from '../components/docs-code-panel.js
 import { DocsDetail, docsPagePanelExamples } from '../components/docs-data.js'
 import { DocsLayerProvider } from '../components/docs-layer-context.js'
 import { DocsSectionBody } from '../components/docs-section-body.js'
+import { Attribute, EnumValue } from './components/attribute-tags.js'
 import {
   MARKDOC_COMPONENTS,
   MarkdocContent,
@@ -306,6 +307,67 @@ Current balance in cents.
     expect(screen.getByText('Path parameters')).toBeInTheDocument()
     expect(screen.getByText('Query parameters')).toBeInTheDocument()
     expect(screen.getByText('Body parameters')).toBeInTheDocument()
+  })
+
+  it('D3: lifts inline {% enum-value %} out of <p> and renders enum items inside a <ul> without invalid HTML', () => {
+    const inlineEnumMd = `
+{% attribute name="kind" type="enum" required=true in="body" %}
+Plan commercial model.
+  {% enum-value value="consumer" default=true %}Individual consumer subscription tier.{% /enum-value %}
+  {% enum-value value="api" %}Pay-as-you-go API billing.{% /enum-value %}
+{% /attribute %}
+`
+    const { container } = render(<MarkdocContent markdown={inlineEnumMd} />)
+    expect(container.querySelector('p [data-markdoc-tag="enum-value"]')).toBeNull()
+    expect(container.querySelector('p li')).toBeNull()
+    expect(container.querySelector('p div')).toBeNull()
+
+    const enumItems = [
+      ...container.querySelectorAll('[data-markdoc-tag="enum-value"]'),
+    ]
+    expect(enumItems).toHaveLength(2)
+    for (const item of enumItems) {
+      expect(item.tagName).toBe('LI')
+      expect(item.parentElement?.tagName).toBe('UL')
+    }
+    expect(screen.getByText('Plan commercial model.')).toBeInTheDocument()
+    expect(screen.getByText('Possible enum values')).toBeInTheDocument()
+
+    // Direct React <Attribute> render bypassing sanitize.ts also flattens <p> children into <ul>.
+    cleanup()
+    const direct = render(
+      <Attribute name="status" type="enum">
+        <p>
+          Lifecycle state.{' '}
+          <EnumValue value="active" default>
+            Active plan.
+          </EnumValue>
+          <EnumValue value="retired">Retired plan.</EnumValue>
+        </p>
+      </Attribute>
+    )
+    expect(
+      direct.container.querySelector('p [data-markdoc-tag="enum-value"]')
+    ).toBeNull()
+    expect(direct.container.querySelector('p li')).toBeNull()
+    expect(direct.container.querySelector('p div')).toBeNull()
+    const directEnums = [
+      ...direct.container.querySelectorAll('[data-markdoc-tag="enum-value"]'),
+    ]
+    expect(directEnums).toHaveLength(2)
+    for (const item of directEnums) {
+      expect(item.parentElement?.tagName).toBe('UL')
+    }
+    expect(direct.container.querySelector('p')?.textContent?.trim()).toBe(
+      'Lifecycle state.'
+    )
+
+    // Server render emits valid HTML with <ul><li data-markdoc-tag="enum-value">...</li></ul> outside <p>.
+    const ssrHtml = renderToStaticMarkup(
+      <MarkdocContent markdown={inlineEnumMd} />
+    )
+    expect(ssrHtml).toMatch(/<ul[^>]*><li[^>]*data-markdoc-tag="enum-value"/)
+    expect(ssrHtml).not.toMatch(/<p[^>]*>[\s\S]*?<li\b[\s\S]*?<\/p>/)
   })
 
   it('5. renders {% returns %} open for 2xx and collapsed for 4xx/5xx', () => {

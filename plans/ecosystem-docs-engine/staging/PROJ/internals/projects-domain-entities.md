@@ -36,6 +36,7 @@ Canonical lead identity is `Project.leadMembershipId` (an opaque Core Membership
 
 {% attribute name="health" type="enum" default="no-signal" %}
 Explicit project health indicator; never inferred automatically.
+
   {% enum-value value="no-signal" default=true %}No explicit health set.{% /enum-value %}
   {% enum-value value="on-track" %}Project is progressing as planned.{% /enum-value %}
   {% enum-value value="at-risk" %}Project faces delivery risk.{% /enum-value %}

@@ -39,6 +39,7 @@ Display name of the plan or add-on.
 
 {% attribute name="kind" type="enum" required=true default="plan" %}
 Catalog classification.
+
   {% enum-value value="plan" default=true %}Base application entitlement plan.{% /enum-value %}
   {% enum-value value="addon" %}Per-app commercial add-on attaching as an additional subscription item.{% /enum-value %}
 {% /attribute %}
@@ -133,6 +134,7 @@ Subscribed platform app (`apps.id`).
 
 {% attribute name="status" type="enum" required=true default="active" %}
 Entitlement lifecycle state. Only `active` and `trialing` confer app access in fail-closed checks.
+
   {% enum-value value="incomplete" %}Awaiting initial payment confirmation.{% /enum-value %}
   {% enum-value value="incomplete_expired" %}Initial payment confirmation timed out.{% /enum-value %}
   {% enum-value value="trialing" %}Free trial in progress (entitled).{% /enum-value %}

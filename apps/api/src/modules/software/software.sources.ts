@@ -28,11 +28,12 @@ export async function projectCapabilities(tenantId: string, projectId: string) {
   return [
     ...new Set(
       sources.flatMap((source) => {
-        const observation = projectSourceObservationSchema.parse(
+        const parsed = projectSourceObservationSchema.safeParse(
           source.observation
         )
+        if (!parsed.success) return []
         return detectSoftware({
-          manifests: observation.manifests,
+          manifests: parsed.data.manifests,
           encounteredPaths: [],
         })
           .capabilities.filter((item) => item.confidence !== 'low')
@@ -55,23 +56,25 @@ export async function listProjectSources(
   const sources = await repository.listSources(tenant.id, project.id)
   return {
     data: projectSourceDetectionListSchema.parse(
-      sources.map((row) => {
-        const observation = projectSourceObservationSchema.parse(
-          row.observation
-        )
-        return {
-          source: {
-            ...observation,
-            object: 'projects.project-source',
-            id: row.id,
-            projectId: row.projectId,
-            providerConnectionId: row.providerConnectionId,
+      sources.flatMap((row) => {
+        const parsed = projectSourceObservationSchema.safeParse(row.observation)
+        if (!parsed.success) return []
+        const observation = parsed.data
+        return [
+          {
+            source: {
+              ...observation,
+              object: 'projects.project-source' as const,
+              id: row.id,
+              projectId: row.projectId,
+              providerConnectionId: row.providerConnectionId,
+            },
+            detection: detectSoftware({
+              manifests: observation.manifests,
+              encounteredPaths: [],
+            }),
           },
-          detection: detectSoftware({
-            manifests: observation.manifests,
-            encounteredPaths: [],
-          }),
-        }
+        ]
       })
     ),
     error: null,

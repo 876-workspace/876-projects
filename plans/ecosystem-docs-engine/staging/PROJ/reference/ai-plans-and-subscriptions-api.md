@@ -37,6 +37,7 @@ Human-readable plan display name.
 
 {% attribute name="kind" type="enum" required=true in="body" %}
 Plan commercial model.
+
   {% enum-value value="consumer" %}Individual consumer subscription tier.{% /enum-value %}
   {% enum-value value="coding" %}Dedicated coding plan.{% /enum-value %}
   {% enum-value value="bundled" %}Bundled suite tier.{% /enum-value %}
@@ -47,6 +48,7 @@ Plan commercial model.
 
 {% attribute name="status" type="enum" required=false in="body" default="active" %}
 Lifecycle state of the plan row.
+
   {% enum-value value="draft" %}Unconfirmed draft row.{% /enum-value %}
   {% enum-value value="active" default=true %}Active catalog plan.{% /enum-value %}
   {% enum-value value="renamed" %}Superseded by a newer row.{% /enum-value %}

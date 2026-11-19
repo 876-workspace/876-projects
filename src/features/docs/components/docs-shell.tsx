@@ -89,16 +89,18 @@ export function DocsShell({
 export function DocsSearchForm({
   base,
   query,
+  className = '',
 }: {
   base: string
   query: string
+  className?: string
 }) {
   return (
     <form
       action={base}
       method="get"
       role="search"
-      className="w-full sm:max-w-72"
+      className={`w-full sm:max-w-72 ${className}`.trim()}
     >
       <label htmlFor="docs-search" className="sr-only">
         Search Docs

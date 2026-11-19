@@ -18,6 +18,7 @@ Every 876 web application reads visitor IP and geographic metadata from its host
 
 {% attribute name="REQUEST_EDGE_PROVIDER" type="enum" required=false in="env" default="none" %}
 Selects the single hosting adapter whose IP and geo headers the site trusts. Must be set per deployed site (`console`, `876`, `enterprise`, `invoice`, and `api`). Any unset or unrecognized value resolves to `none`.
+
   {% enum-value value="vercel" %}Site is served by Vercel. Trusts `x-real-ip` (falling back to the first `x-forwarded-for` entry) and `x-vercel-ip-{country,country-region,city,latitude,longitude,timezone,postal-code}` (`city` percent-decoded).{% /enum-value %}
   {% enum-value value="netlify" %}Site is served by Netlify. Trusts `x-nf-client-connection-ip` and `x-nf-geo` (base64 JSON up to 4096 bytes containing city, country, subdivision, timezone, latitude, longitude, and postal code).{% /enum-value %}
   {% enum-value value="cloudflare" %}Traffic arrives through Cloudflare's orange-cloud proxy or a Cloudflare development tunnel. Trusts `cf-connecting-ip` and `cf-{ipcountry,region-code,region,ipcity,iplatitude,iplongitude,timezone,postal-code,asn,as-organization}`.{% /enum-value %}

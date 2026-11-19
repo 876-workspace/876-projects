@@ -649,6 +649,7 @@ function renderAttributeMarkdoc(
   })
   const lines = [`${indent}${open}`]
   if (attr.description) lines.push(`${indent}${attr.description}`)
+  if (attr.description && attr.enumValues.length > 0) lines.push('')
   for (const enumVal of attr.enumValues) {
     const enumOpen = formatTagOpen('enum-value', {
       value: enumVal.value,
