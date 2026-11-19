@@ -50,6 +50,7 @@ function signIn(
       title: 'Sign-in methods and OIDC sign-in endpoints',
       summary: null,
       entityId: null,
+      visibility: 'internal',
       lifecycle: 'active',
       publishedRevisionId: 'rev_1',
       updatedAt: 1_700_000_000,

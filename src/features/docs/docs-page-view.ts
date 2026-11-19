@@ -176,7 +176,11 @@ export function buildDocsPageView(
   detail: DocsPageDetail,
   unit: DocsUnitMeta | null | undefined
 ): DocsPageView {
-  if (detail.page.lifecycle === 'archived')
+  if (
+    detail.page.lifecycle === 'archived' ||
+    detail.page.archivedAt != null ||
+    detail.page.visibility !== 'internal'
+  )
     return {
       kind: null,
       blocks: [],
@@ -343,7 +347,12 @@ export function isDocsPageHidden(
   detail: DocsPageDetail,
   unit: DocsUnitMeta | null | undefined
 ): boolean {
-  if (unit?.status === 'stub' || detail.page.lifecycle === 'archived')
+  if (
+    unit?.status === 'stub' ||
+    detail.page.lifecycle === 'archived' ||
+    detail.page.archivedAt != null ||
+    detail.page.visibility !== 'internal'
+  )
     return true
   if (!detail.page.publishedRevisionId) return true
   const view = buildDocsPageView(detail, unit)
@@ -375,6 +384,16 @@ export type DocsParameterRow = {
   expandable: boolean
   /** 0 for a top-level row; children sit under their parent, one deeper. */
   depth: number
+  /** Secondary/less-common attributes folded behind "More attributes/parameters". */
+  secondary?: boolean
+  /** Masks default value and shows a Secret badge (DW-02). */
+  secret?: boolean
+  /** Marks personal/sensitive fields with a PII badge. */
+  pii?: boolean
+  /** Marks deprecated fields. */
+  deprecated?: boolean
+  /** Optional formatted constraint text (e.g. unique/range constraints). */
+  constraints?: string | null
 }
 
 export const DOCS_PARAMETER_LOCATIONS = [

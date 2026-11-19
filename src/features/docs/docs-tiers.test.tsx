@@ -69,6 +69,7 @@ function fleet(extra: DocsSection[] = []): DocsPageDetail {
       summary:
         'Next.js BFF endpoint returning organization fleet machine status, protected rules, suspended routes, and account quota state.',
       entityId: null,
+      visibility: 'internal',
       lifecycle: 'active',
       publishedRevisionId: 'rev_1',
       updatedAt: 1_700_000_000,

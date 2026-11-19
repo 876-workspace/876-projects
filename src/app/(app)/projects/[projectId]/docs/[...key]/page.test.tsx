@@ -124,6 +124,7 @@ function detail(page: Record<string, unknown> = {}) {
       title: 'Billing guide',
       summary: null,
       entityId: 'ent_1',
+      visibility: 'internal',
       lifecycle: 'active',
       audience: 'developer',
       publishedRevisionId: 'rev_1',

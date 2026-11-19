@@ -33,6 +33,7 @@ function detail(key: string, page: Record<string, unknown> = {}) {
         key,
         title: `Title ${key}`,
         summary: null,
+        visibility: 'internal',
         lifecycle: 'active',
         publishedRevisionId: 'rev_1',
         updatedAt: 1,

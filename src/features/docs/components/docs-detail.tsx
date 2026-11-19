@@ -10,7 +10,7 @@ import {
   layerForUnitKind,
   type DocsLayerKey,
 } from '../docs-layers.js'
-import { docsPageMarkdown } from '../docs-markdown.js'
+import { docsMarkdownHref, docsPageMarkdown } from '../docs-markdown.js'
 import {
   docsStoredFields,
   isEmptyDocsValue,
@@ -384,11 +384,8 @@ export function DocsDetail({
             <DocsEndpointCall lede={view.lede} />
           </div>
           <DocsPageActions
-            markdown={docsPageMarkdown(detail, unit)}
-            markdownHref={docsPageHref(
-              `/api/projects/${encodeURIComponent(projectId)}/docs/markdown`,
-              pageKey
-            )}
+            markdown={docsPageMarkdown(detail, unit, { canMaintain })}
+            markdownHref={docsMarkdownHref(projectId, pageKey)}
           />
         </div>
         {detail.page.summary ? (

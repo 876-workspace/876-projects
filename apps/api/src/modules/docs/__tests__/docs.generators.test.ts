@@ -160,4 +160,48 @@ describe('refreshGeneratedSections', () => {
     expect(result.data!.refreshed).toEqual([])
     expect(result.data!.warnings).toHaveLength(1)
   })
+
+  it('writes §3.1 allowlisted Markdoc validated by validateMarkdoc when refreshing sections', async () => {
+    const { validateMarkdoc } = await import('@876/projects/docs-markdoc')
+    mocks.repository.getGeneratedSection.mockResolvedValueOnce(
+      section({
+        owner: 'generated-openapi',
+        generatedSource: {
+          generator: 'openapi',
+          generatorVersion: '1',
+          sourceFingerprint: 'fp1:old',
+          snapshotJson: { title: 'Old', operations: [] },
+        },
+      })
+    )
+    const result = await generators.refreshGeneratedSections('org_1', 'demo', {
+      sections: [
+        {
+          sectionId: 'dsec_ref',
+          generator: 'openapi',
+          snapshot: {
+            title: 'Billing API',
+            operations: [
+              {
+                operationId: 'createCustomer',
+                method: 'POST',
+                path: '/v1/customers',
+                summary: 'Create a customer',
+                auth: 'Bearer token',
+              },
+            ],
+          },
+        },
+      ],
+      verifiedSha: 'sha10',
+    })
+    expect(result.error).toBeNull()
+    expect(result.data!.refreshed).toHaveLength(1)
+    const written = mocks.repository.refreshSection.mock.calls[0]![1] as {
+      bodyMarkdown: string
+    }
+    expect(written.bodyMarkdown).toContain('{% endpoint')
+    expect(written.bodyMarkdown).toContain('/v1/customers')
+    expect(validateMarkdoc(written.bodyMarkdown).errors).toEqual([])
+  })
 })
