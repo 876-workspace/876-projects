@@ -19,7 +19,7 @@ export type EditionFeature = {
   summary: string
 }
 
-/** Single source for edition placement (D18). Keep equal to docs/architecture/editions-feature-map.md. */
+/** Single source for edition placement (D18). Documented in the 876 Projects edition feature map. */
 export const EDITION_FEATURES: readonly EditionFeature[] = [
   {
     key: 'work-tracking',

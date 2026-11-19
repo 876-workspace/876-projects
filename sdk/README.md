@@ -59,7 +59,7 @@ excluded from the artifact; exported RichDoc example fixtures remain available.
 
 Contracts from the folded internal packages live under `src/shared/`;
 there are no provider implementations or web components in the SDK.
-See [development](../docs/development/README.md) for repository commands.
+See development for repository commands.
 
 # `@876/projects`
 
@@ -69,8 +69,8 @@ First-party hosts use `host.<capability>.<resource>.<method>()` for the bounded
 platform, Workspace, Account access, Storage, Billing projection, and Time
 operations. `host.withContext()` binds the original user session and organization;
 `createProjectsServiceCredential()` exchanges a service key at the Projects API.
-All requests stay on the Projects origin. See the [Phase 4b endpoint and authority
-contract](../docs/architecture/standalone-phase-4b.md).
+All requests stay on the Projects origin. See the Phase 4b endpoint and authority
+contract.
 
 ## Entrypoints
 

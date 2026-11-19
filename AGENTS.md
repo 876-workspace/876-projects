@@ -1,7 +1,7 @@
 # 876 Projects agent instructions
 
 This standalone repository is the active source of truth for **876 Projects**.
-[FREEZE.md](docs/history/FREEZE.md) records its reactivation and extraction history. Feature
+Documentation lives in 876 Projects, including the reactivation and extraction history. Feature
 work is authorized here. Core identity and Billing services remain owned by the
 876 monorepo and are consumed through typed, bounded clients; local shared
 packages do not transfer ownership of those services.
@@ -60,16 +60,16 @@ workers and after they finish.
 
 ## Product and service boundaries
 
-- Use the current [domain model](docs/projects/domain-model.md) and
-  [vocabulary](docs/projects/modern-work-vocabulary/terminology.md). Goals group
+- Use the current domain model and
+  vocabulary. Goals group
   Issues toward results; Cycles schedule work. Goal is its own entity.
 - Agent sessions are Executions on Runs. Children default to the parent Run;
   a Brief in another Run places the child there. Lineage (`parentExecutionId`)
   is separate from Run membership (D09). RunTasks track semantic plan progress.
   Server activity determines session liveness; telemetry does not prove
-  completion. See the [agent guide](docs/projects/mcp-agent-guide.md),
-  [delivery lifecycle](docs/architecture/projects-delivery-lifecycle.md), and
-  [agent delegation](docs/architecture/agent-delegation.md).
+  completion. See the agent guide,
+  delivery lifecycle, and
+  agent delegation.
   Retired Live views/native checklists must not return as a parallel model.
 - Projects business rules, authorization, persistence, and provider integrations
   belong in `apps/api`; Next.js and MCP are adapters.
@@ -78,14 +78,14 @@ workers and after they finish.
   Reference external records by opaque IDs; no cross-service database joins or FKs.
 - UI visibility is not authorization. Enforce permissions at the owning service.
   Keep app access, Team policy, feature rollout, and resource entitlements distinct;
-  read the [Teams contract](docs/projects/teams-core-contract.md) for that work.
+  read the Teams contract for that work.
 - `$876` is the Account root; Workspace, Platform, and product resources have explicit roots.
 - Files follow canonical Storage ownership; read its index before changing uploads or keys.
 - Keep secrets and privileged credentials out of source and browser bundles.
 - Vercel is the deployment target for every Projects app; Cloudflare is for DNS
   and development Tunnels.
   Deployment wiring and live infrastructure require verification against
-  [FREEZE.md](docs/history/FREEZE.md) and the deployment skill.
+  the reactivation record in 876 Projects and the deployment skill.
 
 ## Read only what matches the task
 
@@ -104,7 +104,7 @@ during implementation. Ordinary React edits do not require performance rules.
 | Code, types, naming, errors, tests, time integration, scripts, environment, or external contracts | [.agents/rules/code/index.md](.agents/rules/code/index.md)                                                               |
 | Branch, commit, push, PR, review, conflicts, or merge                                             | [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md)                                             |
 | Deploy, release, production verification, or check status                                         | [.agents/skills/deployment/SKILL.md](.agents/skills/deployment/SKILL.md)                                                 |
-| Community vs Cloud placement: shared, Community-only or Cloud-only features and their gates       | [docs/architecture/editions-feature-map.md](docs/architecture/editions-feature-map.md)                                   |
+| Community vs Cloud placement: shared, Community-only or Cloud-only features and their gates       | Edition feature map in 876 Projects (architecture/editions-feature-map) |
 | Authorized AI delegation                                                                          | [.agents/skills/delegation/SKILL.md](.agents/skills/delegation/SKILL.md)                                                 |
 | Thermo-nuclear maintainability review                                                             | [.agents/skills/thermo-nuclear-code-quality-review/SKILL.md](.agents/skills/thermo-nuclear-code-quality-review/SKILL.md) |
 

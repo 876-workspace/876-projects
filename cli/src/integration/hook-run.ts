@@ -431,7 +431,7 @@ export function contextOutput(
 
 /**
  * Harnesses whose hook contract documents context injection per trigger
- * (docs/architecture/harness-capture-contracts.md, "Notice injection").
+ * (harness-capture-contracts page in 876 Projects, "Notice injection").
  */
 const NOTICE_HARNESSES = {
   tool: ['claude-code', 'gemini', 'cursor'],

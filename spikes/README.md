@@ -46,4 +46,4 @@ Custom tools and extensions:
 | Engine bundle (minified)     | <= 350 KB                              |
 
 Results and the full evidence matrix live in the ADR at
-`docs/architecture/033-projects-rich-editor-engine.md`.
+`the rich editor engine page in 876 Projects`.

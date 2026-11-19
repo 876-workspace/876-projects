@@ -29,13 +29,6 @@ function fixture(t) {
   // Stub repository evidence linked by the charter and rules.
   for (const file of [
     'README.md',
-    'docs/history/FREEZE.md',
-    'docs/development/README.md',
-    'docs/projects/domain-model.md',
-    'docs/projects/modern-work-vocabulary/terminology.md',
-    'docs/projects/mcp-agent-guide.md',
-    'docs/projects/teams-core-contract.md',
-    'docs/architecture/projects-delivery-lifecycle.md',
   ]) {
     mkdirSync(path.dirname(path.join(directory, file)), { recursive: true })
     writeFileSync(path.join(directory, file), '')

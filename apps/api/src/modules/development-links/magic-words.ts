@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * Magic-word grammar for linking GitHub work to Issues. Parsing runs at webhook
  * receipt so only `{identifier, tier, source}` is ever stored, never raw text.
- * The grammar is documented in docs/projects/github-magic-words.md.
+ * The grammar is documented in the 876 Projects docs (github-magic-words).
  */
 
 export const REFERENCE_TIERS = [

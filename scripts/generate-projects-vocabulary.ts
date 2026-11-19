@@ -13,7 +13,7 @@ This document is generated. Do not hand-edit term definitions; edit
 \`sdk/src/vocabulary.ts\` and regenerate with:
 
 \`\`\`bash
-pnpm tsx scripts/generate-projects-vocabulary.ts > docs/projects/modern-work-vocabulary/terminology.md
+pnpm tsx scripts/generate-projects-vocabulary.ts > vocabulary.md   # publish the output to 876 Projects
 \`\`\`
 
 ${table}
