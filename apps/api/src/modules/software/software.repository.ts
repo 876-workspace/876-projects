@@ -111,7 +111,8 @@ export function listAll(tenantId: string, projectId: string, limit: number) {
 const DOC_DEPTH_RANK = { stub: 0, outline: 1, documented: 2 } as const
 
 // Doc depth only advances: page creation moves stub → outline, first
-// publication moves outline → documented. Never downgrades.
+// publication moves outline → documented. Never downgrades and never
+// overwrites an existing primary docPageId.
 export async function setDocDepth(
   tenantId: string,
   projectId: string,
@@ -122,20 +123,22 @@ export async function setDocDepth(
 ) {
   const current = await getById(tenantId, projectId, entityId, transaction)
   if (!current) return null
-  if (
-    current.docDepth === docDepth &&
-    (docPageId === undefined || current.docPageId === docPageId)
-  )
-    return current
   const currentRank =
     DOC_DEPTH_RANK[current.docDepth as keyof typeof DOC_DEPTH_RANK] ?? 0
   if (DOC_DEPTH_RANK[docDepth] < currentRank) return current
+  const nextDocPageId =
+    docPageId != null && docPageId !== '' && !current.docPageId
+      ? docPageId
+      : undefined
+  if (current.docDepth === docDepth && nextDocPageId === undefined)
+    return current
   return transaction.softwareEntity.update({
     where: { id: current.id },
     data: {
       docDepth,
-      ...(docPageId !== undefined ? { docPageId } : {}),
+      ...(nextDocPageId !== undefined ? { docPageId: nextDocPageId } : {}),
       revision: { increment: 1 },
+      updatedAt: BigInt(nowUnixSeconds()),
     },
   })
 }
