@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   phaseServiceCreateScopedDecision: vi.fn(),
   executionServiceCreateExecution: vi.fn(),
   executionServiceUpdateExecution: vi.fn(),
+  executionServiceSubmitExecutionReport: vi.fn(),
   reportServiceCreateExecutionReport: vi.fn(),
   repositoryRetrieveProjectInTenant: vi.fn(),
   repositoryFindPlanBySourceRef: vi.fn(),
@@ -127,6 +128,7 @@ vi.mock('./delivery.phase-service.js', () => ({
 vi.mock('./delivery.execution-service.js', () => ({
   createExecution: mocks.executionServiceCreateExecution,
   updateExecution: mocks.executionServiceUpdateExecution,
+  submitExecutionReport: mocks.executionServiceSubmitExecutionReport,
 }))
 
 vi.mock('./delivery.report-service.js', () => ({
@@ -204,6 +206,9 @@ describe('delivery.plan-import', () => {
     mocks.planServiceUpdateBrief.mockResolvedValue(ok({}))
     mocks.planServiceUpdateDecision.mockResolvedValue(ok({ id: 'dec_1' }))
     mocks.executionServiceUpdateExecution.mockResolvedValue(
+      ok({ id: 'exec_1' })
+    )
+    mocks.executionServiceSubmitExecutionReport.mockResolvedValue(
       ok({ id: 'exec_1' })
     )
     mocks.planServiceCreateDependency.mockResolvedValue(ok({ id: 'dep_1' }))
@@ -493,7 +498,7 @@ describe('delivery.plan-import', () => {
     mocks.planServiceListBriefs.mockResolvedValue(ok([]))
     mocks.planServiceCreateBrief.mockImplementation(
       async (_o: string, _r: string, body: { key: string }) =>
-        ok({ brief: { id: `brief_${body.key}`, key: body.key } })
+        ok({ id: `brief_${body.key}`, key: body.key })
     )
     mocks.phaseServiceCreateScopedDecision.mockImplementation(
       async (_o: string, _s: unknown, body: { number: number }) =>
@@ -809,11 +814,13 @@ describe('delivery.plan-import', () => {
         },
       }
     )
-    expect(mocks.executionServiceUpdateExecution).toHaveBeenCalledWith(
+    // A queued Execution cannot be updated to completed; the report starts and finishes it.
+    expect(mocks.executionServiceSubmitExecutionReport).toHaveBeenCalledWith(
       orgId,
       'exec_1',
       { status: 'completed' }
     )
+    expect(mocks.executionServiceUpdateExecution).not.toHaveBeenCalled()
     const reportBody =
       mocks.reportServiceCreateExecutionReport.mock.calls[0]![2]
     expect(reportBody.sourceRef).toMatch(
@@ -833,6 +840,63 @@ describe('delivery.plan-import', () => {
       id: null,
       reason: 'No worker recorded; attach it to the right execution in 876.',
     })
+  })
+
+  it('reports each created Brief with the id the Brief service returned', async () => {
+    mockFresh()
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: minimalFiles,
+    })
+
+    expect(result.error).toBeNull()
+    const briefs = result.data!.items.filter((item) => item.kind === 'brief')
+    expect(briefs.length).toBeGreaterThan(0)
+    for (const item of briefs) {
+      expect(item.id).toBe(`brief_${item.path.split('/').pop()!.slice(0, -3)}`)
+    }
+  })
+
+  it('creates one phase for two phase briefs that share a number', async () => {
+    mockFresh()
+    const files = [
+      minimalFiles[0]!,
+      minimalFiles[1]!,
+      {
+        path: 'briefs/01-fix-phase-one.md',
+        content: '# Fix Phase One\n\nA follow-up brief for phase 1.',
+      },
+    ]
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files,
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.planPhasesCreatePhase).toHaveBeenCalledTimes(1)
+    const phases = result.data!.items.filter((item) => item.kind === 'phase')
+    expect(phases.map((item) => item.id)).toEqual(['phase_1', 'phase_1'])
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+      orgId,
+      'run_1',
+      expect.objectContaining({
+        key: '01-fix-phase-one',
+        phaseId: 'phase_1',
+      }),
+      expect.anything()
+    )
+  })
+
+  it('finishes a queued Execution through its report, never a status update', async () => {
+    mockFresh()
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: minimalFiles,
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.executionServiceSubmitExecutionReport).toHaveBeenCalledTimes(1)
+    expect(mocks.executionServiceUpdateExecution).not.toHaveBeenCalled()
   })
 
   it('2. re-import gives all unchanged and writes nothing', async () => {
@@ -913,11 +977,13 @@ describe('delivery.plan-import', () => {
     })
 
     expect(result.error).toBeNull()
-    expect(mocks.executionServiceUpdateExecution).toHaveBeenCalledWith(
+    // A queued Execution cannot be updated to completed; the report starts and finishes it.
+    expect(mocks.executionServiceSubmitExecutionReport).toHaveBeenCalledWith(
       orgId,
       'exec_1',
       { status: 'completed' }
     )
+    expect(mocks.executionServiceUpdateExecution).not.toHaveBeenCalled()
     expect(mocks.reportServiceCreateExecutionReport).toHaveBeenCalledWith(
       orgId,
       'exec_1',
@@ -1171,7 +1237,7 @@ describe('delivery.plan-import', () => {
 
       setDefaults()
       mockFresh()
-      mocks.executionServiceUpdateExecution.mockResolvedValue(
+      mocks.executionServiceSubmitExecutionReport.mockResolvedValue(
         failure('projects/execution-immutable')
       )
       expect(
@@ -1420,9 +1486,7 @@ describe('delivery.plan-import', () => {
   })
 
   it('16. attaches plan and revision to an existing active planless Run instead of creating a second Run', async () => {
-    mocks.issuesRetrieve.mockResolvedValue(
-      ok({ id: 'iss_orch', projectId })
-    )
+    mocks.issuesRetrieve.mockResolvedValue(ok({ id: 'iss_orch', projectId }))
     mocks.plansCreate.mockResolvedValue(
       ok({ id: 'plan_orch', page: { currentRevisionId: 'prv_orch_1' } })
     )
@@ -1477,7 +1541,9 @@ describe('delivery.plan-import', () => {
 
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'completed-plan',
-      files: [{ path: 'plan.md', content: '# Completed Plan\n\nAttempt edit.' }],
+      files: [
+        { path: 'plan.md', content: '# Completed Plan\n\nAttempt edit.' },
+      ],
     })
 
     expect(result.data).toBeNull()
@@ -1595,7 +1661,12 @@ describe('delivery.plan-import', () => {
     mocks.repositoryFindRunByPlan.mockResolvedValue(null)
     mocks.issuesRetrieve.mockResolvedValue(ok({ id: 'iss_1', projectId }))
     mocks.plansRetrieve.mockResolvedValue(
-      ok({ page: { body: '# Revised Plan\n\nNew content.', currentRevisionId: 'rev_2' } })
+      ok({
+        page: {
+          body: '# Revised Plan\n\nNew content.',
+          currentRevisionId: 'rev_2',
+        },
+      })
     )
     mocks.plansUpdate.mockResolvedValue(
       ok({ id: 'plan_1', page: { currentRevisionId: 'rev_3' } })
@@ -1613,7 +1684,9 @@ describe('delivery.plan-import', () => {
     const repinnedViaIssue = await importPlanningFolder(orgId, projectId, {
       folder: 'repin-plan',
       issue: 'PROJ-1',
-      files: [{ path: 'plan.md', content: '# Revised Plan v3\n\nMore updates.' }],
+      files: [
+        { path: 'plan.md', content: '# Revised Plan v3\n\nMore updates.' },
+      ],
     })
 
     expect(repinnedViaIssue.error).toBeNull()

@@ -253,6 +253,29 @@ async function importReview(
   return null
 }
 
+/**
+ * Move an Execution to the status its report records. A queued Execution
+ * cannot go straight to completed or failed through a status update, and
+ * starting it first would be refused while another imported Execution of the
+ * Run is still queued (a start takes over a recently active one). Recording
+ * the outcome as a report starts and finishes it in one step.
+ */
+function moveExecution(
+  organizationId: string,
+  executionId: string,
+  from: string,
+  to: 'running' | 'completed' | 'failed'
+) {
+  if (to !== 'running' && (from === 'queued' || from === 'running')) {
+    return executionService.submitExecutionReport(organizationId, executionId, {
+      status: to,
+    })
+  }
+  return executionService.updateExecution(organizationId, executionId, {
+    status: to,
+  })
+}
+
 export async function importPlanningFolder(
   organizationId: string,
   projectId: string,
@@ -355,7 +378,11 @@ export async function importPlanningFolder(
       }),
     }
   }
-  if (input.expectPlanId && existingPlan && existingPlan.id !== input.expectPlanId) {
+  if (
+    input.expectPlanId &&
+    existingPlan &&
+    existingPlan.id !== input.expectPlanId
+  ) {
     return {
       data: null,
       error: getError('projects/plan-import-invalid', {
@@ -702,6 +729,18 @@ export async function importPlanningFolder(
   }
 
   for (const pb of phaseBriefs) {
+    // Two briefs can share a number (`01-billing` and `01-fix-billing`): they
+    // belong to the one phase with that number, so the second one reuses it.
+    const sharedPhaseId = phasesByNumber.get(pb.number)
+    if (sharedPhaseId) {
+      items.push({
+        path: pb.path,
+        kind: 'phase',
+        action: 'unchanged',
+        id: sharedPhaseId,
+      })
+      continue
+    }
     const existingPhase = existingPhases.find((p) => p.number === pb.number)
     if (existingPhase) {
       phasesByNumber.set(pb.number, existingPhase.id)
@@ -824,12 +863,12 @@ export async function importPlanningFolder(
         if (createBriefRes.error) {
           return { data: null, error: createBriefRes.error }
         }
-        allBriefsByKey.set(brief.key, createBriefRes.data.brief)
+        allBriefsByKey.set(brief.key, createBriefRes.data)
         items.push({
           path: brief.path,
           kind: 'brief',
           action: 'created',
-          id: createBriefRes.data.brief.id,
+          id: createBriefRes.data.id,
         })
       }
     } else {
@@ -1204,10 +1243,11 @@ export async function importPlanningFolder(
           id: null,
         })
       } else {
-        const updateExecRes = await executionService.updateExecution(
+        const updateExecRes = await moveExecution(
           organizationId,
           existingExec.id,
-          { status: execStatus }
+          existingExec.status,
+          execStatus
         )
         if (updateExecRes.error) {
           return { data: null, error: updateExecRes.error }
@@ -1268,10 +1308,11 @@ export async function importPlanningFolder(
       }
       executionId = createExecRes.data.id
       if (execStatus !== 'running') {
-        const finishRes = await executionService.updateExecution(
+        const finishRes = await moveExecution(
           organizationId,
           executionId,
-          { status: execStatus }
+          'queued',
+          execStatus
         )
         if (finishRes.error) return { data: null, error: finishRes.error }
       }

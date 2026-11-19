@@ -34,7 +34,7 @@ vi.mock('./delivery.service.js', () => ({
 }))
 vi.mock('./delivery.plan-service.js', () => ({
   createBrief: async (_o: string, _r: string, body: { key: string }) => ({
-    data: { brief: { id: `brief_${body.key}`, key: body.key } },
+    data: { id: `brief_${body.key}`, key: body.key },
     error: null,
   }),
   updateBrief: vi.fn(),
@@ -48,6 +48,7 @@ vi.mock('./delivery.phase-service.js', () => ({
 vi.mock('./delivery.execution-service.js', () => ({
   createExecution: async () => ({ data: { id: 'exec_1' }, error: null }),
   updateExecution: async () => ({ data: { id: 'exec_1' }, error: null }),
+  submitExecutionReport: async () => ({ data: { id: 'exec_1' }, error: null }),
 }))
 vi.mock('./delivery.report-service.js', () => ({
   createExecutionReport: async () => ({ data: { id: 'rep_1' }, error: null }),

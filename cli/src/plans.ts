@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
+import type { PlanImportResult } from '@876/projects'
+import { mergePlanImportResults, planImportBatches } from './plans-batches.js'
 import { formatPlanImportSummary } from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -335,29 +337,45 @@ export async function plansImportCommand(
   }
   const projectId = resolved.id
 
-  const res = await api.projects.delivery.planImports.create(
-    api.organizationId,
-    projectId,
-    {
-      folder: folderName,
-      files: apiFiles,
-      issue,
-      dryRun,
-      lastImportedAt,
+  const { batches, notUploaded } = dryRun
+    ? { batches: [apiFiles], notUploaded: [] }
+    : planImportBatches(apiFiles)
+  const results: PlanImportResult[] = []
+  for (const [index, batch] of batches.entries()) {
+    if (batches.length > 1) {
+      deps.print(
+        `Importing ${folderName}: group ${index + 1} of ${batches.length}`
+      )
     }
-  )
-
-  if (res.error) {
-    deps.print(`Could not import ${folderName}: ${res.error.message}`)
-    // TODO(guidance): Planning-folder API error code and details output format.
-    deps.print(res.error.code)
-    if (res.error.details !== undefined) {
-      deps.print(JSON.stringify(res.error.details))
+    const res = await api.projects.delivery.planImports.create(
+      api.organizationId,
+      projectId,
+      {
+        folder: folderName,
+        files: batch,
+        issue,
+        dryRun,
+        lastImportedAt,
+      }
+    )
+    if (res.error) {
+      deps.print(`Could not import ${folderName}: ${res.error.message}`)
+      // TODO(guidance): Planning-folder API error code and details output format.
+      deps.print(res.error.code)
+      if (res.error.details !== undefined) {
+        deps.print(JSON.stringify(res.error.details))
+      }
+      if (batches.length > 1) {
+        deps.print(
+          `Groups 1 to ${index} were imported; run the command again to continue.`
+        )
+      }
+      return 1
     }
-    return 1
+    results.push(res.data)
   }
 
-  const result = res.data
+  const result = mergePlanImportResults(results, notUploaded)
   const summaryLines = formatPlanImportSummary(
     folderName,
     result.items,
