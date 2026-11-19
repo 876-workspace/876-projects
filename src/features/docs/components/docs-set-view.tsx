@@ -48,7 +48,7 @@ export function DocsSetView({
         canMaintain={canMaintain}
       />
       <DocsShell
-        nav={<DocsSetMenuNav menu={menu} base={base} />}
+        nav={<DocsSetMenuNav menu={menu} base={base} sets={sets} />}
         reference={menu.set.reference}
       >
         <h1 className="text-fg text-heading font-semibold tracking-tight">

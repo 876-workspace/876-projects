@@ -10,6 +10,7 @@ import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DocsShell } from '@/features/docs/components/docs-shell'
+import { DocsLayerProvider } from '@/features/docs/components/docs-layer-context'
 import { DocsReaderHeader } from '@/features/docs/components/docs-reader-header'
 import { DocsMobileSections } from '@/features/docs/components/docs-mobile'
 import { DocsAboutPage } from '@/features/docs/components/docs-about-page'
@@ -29,6 +30,7 @@ import {
 } from '@/features/docs/components/docs-data'
 import { hasGeneratedCodeExamples } from '@/features/docs/components/docs-reference'
 import { placementTabs, projectDocsBase } from '@/features/docs/docs-catalog'
+import { parseDocsLayerModeParam } from '@/features/docs/docs-layers'
 import {
   buildContinuousManifest,
   continuousPageSectionId,
@@ -69,8 +71,10 @@ export async function generateMetadata({
 
 export default async function DocsPageDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ projectId: string; key: string[] }>
+  searchParams?: Promise<{ view?: string | string[] }>
 }) {
   const access = await requireAppAccess({
     module: 'projects',
@@ -78,6 +82,8 @@ export default async function DocsPageDetailPage({
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, key } = await params
+  const view = searchParams ? (await searchParams).view : undefined
+  const initialMode = parseDocsLayerModeParam(view) ?? undefined
   const base = projectDocsBase(projectId)
   const pageKey = key.map(decodeURIComponent).join('/')
   const result = await projects.docs.pageByKey(orgId, projectId, pageKey)
@@ -190,22 +196,23 @@ export default async function DocsPageDetailPage({
 
   return (
     <div className="projects-page">
-      <DocsReaderHeader
-        base={base}
-        projectName={catalogData?.project.name ?? 'Project'}
-        product={placement?.product ?? null}
-        current={placement?.set ?? null}
-        sets={
-          placement && catalogData
-            ? placementTabs(base, catalogData, placement)
-            : []
-        }
-        canMaintain={canMaintain}
-      />
-      <DocsScrollProvider
-        continuous={continuous}
-        initialActiveId={initialActiveId}
-      >
+      <DocsLayerProvider initialMode={initialMode}>
+        <DocsReaderHeader
+          base={base}
+          projectName={catalogData?.project.name ?? 'Project'}
+          product={placement?.product ?? null}
+          current={placement?.set ?? null}
+          sets={
+            placement && catalogData
+              ? placementTabs(base, catalogData, placement)
+              : []
+          }
+          canMaintain={canMaintain}
+        />
+        <DocsScrollProvider
+          continuous={continuous}
+          initialActiveId={initialActiveId}
+        >
         <DocsShell
           reference={isReference}
           nav={
@@ -348,7 +355,8 @@ export default async function DocsPageDetailPage({
             </>
           )}
         </DocsShell>
-      </DocsScrollProvider>
+        </DocsScrollProvider>
+      </DocsLayerProvider>
     </div>
   )
 }

@@ -25,6 +25,7 @@ import {
 import { buildDocsPageView } from '../docs-page-view.js'
 import { docsPageHref } from '../docs-tree.js'
 import { unitMetaFromPage } from '../docs-units.js'
+import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
 import { DocsDetail } from './docs-detail.js'
 import type { DocsFeatureLinkField } from './docs-feature-links.js'
 import { docsGeneratedCodeExamples } from './docs-reference.js'
@@ -73,10 +74,16 @@ const ContinuousPage = memo(function ContinuousPage({
       const unit = unitMetaFromPage(detail.page)
       const idPrefix = continuousIdPrefix(pageKey, isPrimary)
       const authoredExamples = buildDocsPageView(detail, unit).examples
+      const markdocExamples =
+        authoredExamples.length > 0
+          ? []
+          : extractPageMarkdocAsideExamples(detail)
       const pageExamples =
         authoredExamples.length > 0
           ? authoredExamples
-          : docsGeneratedCodeExamples(detail)
+          : markdocExamples.length > 0
+            ? markdocExamples
+            : docsGeneratedCodeExamples(detail)
       return {
         unit,
         continuous: { idPrefix, isPrimary },

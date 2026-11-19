@@ -3,11 +3,13 @@ import {
   type DocsFieldTier,
   type DocsPageDetail,
 } from '@876/projects/contracts'
+import { extractMarkdocLintSignals } from '@876/projects/docs-markdoc'
 import { docsReadiness } from '@876/projects/docs-readiness'
 
 import { buildDocsPageView, type DocsViewBlock } from './docs-page-view.js'
 import { docsTrustLineText, docsVerifiedAt } from './docs-trust-text.js'
 import { docsFieldTier, type DocsUnitMeta } from './docs-units.js'
+import { containsMarkdocTags } from './markdoc/sanitize.js'
 
 /**
  * The article by tier (D05). Reader blocks are the reading flow; `built` is
@@ -34,7 +36,16 @@ const CODE_LEVEL_TEXT = [
 
 /** Whether stored prose reads as code and belongs in How it's built. */
 export function isCodeLevelText(text: string | null | undefined): boolean {
-  const prose = (text ?? '').replace(/```[\s\S]*?```/g, '')
+  const raw = text ?? ''
+  if (containsMarkdocTags(raw)) {
+    const signals = extractMarkdocLintSignals(raw)
+    const prose = [
+      signals.readerProse,
+      ...signals.strictProse.map((entry) => entry.text),
+    ].join('\n')
+    return CODE_LEVEL_TEXT.some((pattern) => pattern.test(prose))
+  }
+  const prose = raw.replace(/```[\s\S]*?```/g, '')
   return CODE_LEVEL_TEXT.some((pattern) => pattern.test(prose))
 }
 

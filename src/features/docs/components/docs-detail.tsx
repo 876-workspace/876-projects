@@ -5,6 +5,11 @@ import { formatDate } from '@/features/projects/format-date'
 import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
 
 import { docsPageHref } from '../docs-tree.js'
+import {
+  layerForDocSet,
+  layerForUnitKind,
+  type DocsLayerKey,
+} from '../docs-layers.js'
 import { docsPageMarkdown } from '../docs-markdown.js'
 import {
   docsStoredFields,
@@ -18,7 +23,9 @@ import {
   type DocsKeyReferences,
   type DocsUnitMeta,
 } from '../docs-units.js'
+import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
 import { DocsCodePanel } from './docs-code-panel.js'
+import { DocsBuiltDisclosure } from './docs-layer-context.js'
 import { DocsPageActions } from './docs-page-actions.js'
 import { DocsFields } from './docs-fields.js'
 import {
@@ -82,11 +89,19 @@ function DocsProse({
   projectId,
   pageKey,
   idPrefix = '',
+  canMaintain = false,
+  references,
+  hasAsidePanel = false,
+  pageLayer,
 }: {
   section: DocsPageDetail['sections'][number]
   projectId: string
   pageKey: string
   idPrefix?: string
+  canMaintain?: boolean
+  references?: DocsKeyReferences
+  hasAsidePanel?: boolean
+  pageLayer?: DocsLayerKey
 }) {
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
   if (section.generated)
@@ -100,7 +115,15 @@ function DocsProse({
     )
   return section.bodyMarkdown ? (
     <div className="mt-3">
-      <DocsSectionBody markdown={section.bodyMarkdown} />
+      <DocsSectionBody
+        markdown={section.bodyMarkdown}
+        docsBase={base}
+        projectId={projectId}
+        canMaintain={canMaintain}
+        references={references}
+        hasAsidePanel={hasAsidePanel}
+        pageLayer={pageLayer}
+      />
     </div>
   ) : null
 }
@@ -171,7 +194,8 @@ function DocsTombstone({
 }
 
 /**
- * "How it's built" (D05): the `detail` tier, closed by default, for everyone.
+ * "How it's built" (D05, spec §3 & §5.4): the `detail` tier, closed by default
+ * in "Using it" mode and automatically opened in "How it's built" mode.
  * Keys, code locations and permission keys are shown here as written.
  */
 function DocsHowItsBuilt({
@@ -181,6 +205,9 @@ function DocsHowItsBuilt({
   projectId,
   pageKey,
   idPrefix,
+  canMaintain,
+  references,
+  pageLayer,
 }: {
   blocks: DocsViewBlock[]
   kind: DocsPageView['kind']
@@ -188,23 +215,19 @@ function DocsHowItsBuilt({
   projectId: string
   pageKey: string
   idPrefix: string
+  canMaintain: boolean
+  references?: DocsKeyReferences
+  pageLayer?: DocsLayerKey
 }) {
   if (blocks.length === 0) return null
   const single = blocks.length === 1 && blocks[0]!.title === "How it's built"
   return (
-    <details
+    <DocsBuiltDisclosure
+      testId="docs-how-its-built"
+      summary="How it's built"
       className="group border-line mt-10 border-t pt-4"
-      data-testid="docs-how-its-built"
+      summaryClassName="text-fg cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden"
     >
-      <summary className="text-fg cursor-pointer list-none font-medium [&::-webkit-details-marker]:hidden">
-        <span
-          aria-hidden="true"
-          className="mr-1 inline-block transition-transform group-open:rotate-90"
-        >
-          ▸
-        </span>
-        {"How it's built"}
-      </summary>
       <div className="mt-3 flex flex-col gap-6">
         {blocks.map((block) => {
           const id = `${idPrefix}${block.id}`
@@ -234,13 +257,16 @@ function DocsHowItsBuilt({
                   projectId={projectId}
                   pageKey={pageKey}
                   idPrefix={idPrefix}
+                  canMaintain={canMaintain}
+                  references={references}
+                  pageLayer={pageLayer}
                 />
               ) : null}
             </section>
           )
         })}
       </div>
-    </details>
+    </DocsBuiltDisclosure>
   )
 }
 
@@ -321,7 +347,12 @@ export function DocsDetail({
       (section) => section.provenance?.verifiedAt ?? section.verifiedAt ?? 0
     )
   )
-  const hasExamples = view.examples.length > 0
+  const pageLayer: DocsLayerKey = detail.placement?.set.key
+    ? layerForDocSet(detail.placement.set.key)
+    : layerForUnitKind(kind)
+  const hasFieldExamples = view.examples.length > 0
+  const hasMarkdocAside = extractPageMarkdocAsideExamples(detail).length > 0
+  const hasAsidePanel = hasFieldExamples || hasMarkdocAside
   const codeBlockId =
     (kind === 'sdk-resource'
       ? view.blocks.find((block) => block.title === 'The object')?.id
@@ -330,8 +361,8 @@ export function DocsDetail({
         : undefined) ?? view.blocks[0]?.id
   return (
     <article
-      data-columns={hasExamples ? '2' : '1'}
-      className={hasExamples ? 'min-w-0' : 'w-full min-w-0'}
+      data-columns={hasAsidePanel ? '2' : '1'}
+      className={hasAsidePanel ? 'min-w-0' : 'w-full min-w-0'}
     >
       <header>
         {detail.page.lifecycle === 'deprecated' ? (
@@ -413,7 +444,7 @@ export function DocsDetail({
                     kind={kind}
                     omit={[
                       'purpose',
-                      ...(hasExamples ? EXAMPLE_FIELDS : []),
+                      ...(hasFieldExamples ? EXAMPLE_FIELDS : []),
                       ...(kind === 'feature'
                         ? ['businessRules', 'dependsOn']
                         : []),
@@ -430,10 +461,14 @@ export function DocsDetail({
                     projectId={projectId}
                     pageKey={pageKey}
                     idPrefix={idPrefix}
+                    canMaintain={canMaintain}
+                    references={references}
+                    hasAsidePanel={hasAsidePanel}
+                    pageLayer={pageLayer}
                   />
                 ) : null}
               </div>
-              {hasExamples && block.id === codeBlockId ? (
+              {hasFieldExamples && block.id === codeBlockId ? (
                 <div className="mt-4 xl:hidden" data-column="right">
                   <DocsCodePanel examples={view.examples} />
                 </div>
@@ -441,7 +476,7 @@ export function DocsDetail({
             </DocsBlockSection>
           )
         })}
-        {hasExamples && !codeBlockId ? (
+        {hasFieldExamples && !codeBlockId ? (
           <div className="mt-4 xl:hidden" data-column="right">
             <DocsCodePanel examples={view.examples} />
           </div>
@@ -461,6 +496,10 @@ export function DocsDetail({
                 projectId={projectId}
                 pageKey={pageKey}
                 idPrefix={idPrefix}
+                canMaintain={canMaintain}
+                references={references}
+                hasAsidePanel={hasAsidePanel}
+                pageLayer={pageLayer}
               />
             </DocsBlockSection>
           )
@@ -481,6 +520,9 @@ export function DocsDetail({
         projectId={projectId}
         pageKey={pageKey}
         idPrefix={idPrefix}
+        canMaintain={canMaintain}
+        references={references}
+        pageLayer={pageLayer}
       />
       <footer className="text-fg-muted border-line text-small mt-10 border-t pt-4">
         <p>Updated {formatDate(updatedAt)}</p>

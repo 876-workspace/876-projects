@@ -18,6 +18,7 @@ import {
 } from '../docs-page-view.js'
 import { docsTieredTocEntries } from '../docs-tiers.js'
 import type { DocsCodeExample, DocsUnitMeta } from '../docs-units.js'
+import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
 import { DocsFollowingCodePanel } from './docs-code-panel.js'
 import { DocsProjectBlock } from './docs-project-block.js'
 import { docsGeneratedCodeExamples } from './docs-reference.js'
@@ -86,7 +87,10 @@ export function docsPagePanelExamples(
   unit: DocsUnitMeta | null | undefined
 ): DocsPanelExample[] {
   const authored = buildDocsPageView(detail, unit).examples
-  return authored.length > 0 ? authored : docsGeneratedCodeExamples(detail)
+  if (authored.length > 0) return authored
+  const markdocAside = extractPageMarkdocAsideExamples(detail)
+  if (markdocAside.length > 0) return markdocAside
+  return docsGeneratedCodeExamples(detail)
 }
 
 export function DocsPageAside({

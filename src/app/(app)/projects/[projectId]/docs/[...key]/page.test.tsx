@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -727,5 +728,48 @@ describe('Docs page route', () => {
         within(toc).getByRole('link', { name: 'Limits' })
       ).not.toHaveAttribute('aria-current')
     }
+  })
+
+  it('honours ?view=built on first server render via DocsLayerProvider (F02)', async () => {
+    const markdocBody = [
+      '{% under-the-hood title="Under the hood" targetEntity="module:apps/api/invoices" %}',
+      'Acquires an organization sequence lock.',
+      '{% /under-the-hood %}',
+    ].join('\n')
+    mocks.pageByKey.mockResolvedValue({
+      data: {
+        ...detail({
+          key: 'self-hosting',
+          id: 'pg_self',
+          entityId: null,
+        }),
+        placement: placementFixture({
+          product: null,
+          set: { key: 'guides', label: 'Guides', reference: false },
+        }),
+        sections: [section('Overview', markdocBody)],
+      },
+      error: null,
+    })
+    mocks.catalog.mockResolvedValue({
+      data: catalogFixture({ products: [], projectSets: [guidesSet] }),
+      error: null,
+    })
+    mocks.setMenu.mockResolvedValue({
+      data: menuFixture({
+        product: null,
+        set: { key: 'guides', label: 'Guides', reference: false },
+      }),
+      error: null,
+    })
+
+    const html = renderToStaticMarkup(
+      await Page({
+        params: Promise.resolve({ projectId: 'prj_1', key: ['self-hosting'] }),
+        searchParams: Promise.resolve({ view: 'built' }),
+      })
+    )
+    expect(html).toContain('data-layer-mode="built"')
+    expect(html).toMatch(/<details[^>]*\bopen=""[^>]*data-layer-state="open"/)
   })
 })

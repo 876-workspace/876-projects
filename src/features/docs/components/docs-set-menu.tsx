@@ -9,7 +9,14 @@ import {
   flattenSetMenu,
   selectedMenuItem,
   type DocsMenuItem,
+  type DocsTab,
 } from '../docs-catalog.js'
+import {
+  layerForDocSet,
+  withLayerModeHref,
+} from '../docs-layers.js'
+import { useDocsLayerMode } from './docs-layer-context.js'
+import { DocsLayerNav } from './docs-layer-nav.js'
 import { DocsMenuActiveScroll } from './docs-menu-active-scroll.js'
 import { useDocsScroll } from './docs-scroll-context.js'
 
@@ -53,12 +60,17 @@ export function DocsSetMenuNav({
   base,
   activePageId,
   activeAnchor,
+  sets,
 }: {
   menu: DocsSetMenu
   base: string
   activePageId?: string
   activeAnchor?: string
+  /** Optional sibling doc sets to group by the four D04 layers in the left nav. */
+  sets?: readonly DocsTab[]
 }) {
+  const mode = useDocsLayerMode()
+  const layer = layerForDocSet(menu.set.key)
   const { continuous, activeSection, jumpTo } = useDocsScroll()
   const serverSelected = selectedMenuItem(menu, activePageId, activeAnchor)
   let selected = serverSelected
@@ -78,9 +90,10 @@ export function DocsSetMenuNav({
   const activeKey = selected
     ? `${selected.pageId}:${selected.anchor ?? ''}`
     : null
-  return (
+  const pageNav = (
     <nav
       aria-label={`${menu.set.label} pages`}
+      data-docs-layer={layer}
       className="min-w-0 overflow-x-hidden"
     >
       {menu.groups.length === 0 ? (
@@ -106,7 +119,8 @@ export function DocsSetMenuNav({
                   {group.items.map((item) => {
                     const active = isSelected(item)
                     const label = docsMenuLabel(item)
-                    const href = docsMenuItemHref(base, item)
+                    const canonicalHref = docsMenuItemHref(base, item)
+                    const href = withLayerModeHref(canonicalHref, mode)
                     return (
                       <li
                         key={`${item.pageId}:${item.anchor ?? ''}`}
@@ -119,7 +133,7 @@ export function DocsSetMenuNav({
                           onClick={(event) => {
                             if (!isPlainLeftClick(event)) return
                             if (continuous) {
-                              if (jumpTo({ href }, 'push')) {
+                              if (jumpTo({ href: canonicalHref }, 'push')) {
                                 event.preventDefault()
                                 event.currentTarget
                                   .closest('details')
@@ -163,5 +177,14 @@ export function DocsSetMenuNav({
       )}
       {selected ? <DocsMenuActiveScroll activeKey={activeKey} /> : null}
     </nav>
+  )
+
+  if (!sets || sets.length === 0) return pageNav
+
+  return (
+    <div className="min-w-0 overflow-x-hidden">
+      <DocsLayerNav sets={sets} currentSetKey={menu.set.key} />
+      {pageNav}
+    </div>
   )
 }

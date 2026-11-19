@@ -7,8 +7,10 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { DocsLayerProvider } from '@/features/docs/components/docs-layer-context'
 import { DocsSetView } from '@/features/docs/components/docs-set-view'
 import { decodeSegment, projectDocsBase } from '@/features/docs/docs-catalog'
+import { parseDocsLayerModeParam } from '@/features/docs/docs-layers'
 import {
   loadDocsCatalog,
   loadDocsSetMenu,
@@ -35,8 +37,10 @@ export async function generateMetadata({
 /** One of the Project's own doc sets (Overview, Get started, Guides…). */
 export default async function DocsProjectSetPage({
   params,
+  searchParams,
 }: {
   params: Params
+  searchParams?: Promise<{ view?: string | string[] }>
 }) {
   const access = await requireAppAccess({
     module: 'projects',
@@ -44,6 +48,8 @@ export default async function DocsProjectSetPage({
   })
   const { orgId } = await requireProjectsContext()
   const { projectId, setKey: rawSet } = await params
+  const view = searchParams ? (await searchParams).view : undefined
+  const initialMode = parseDocsLayerModeParam(view) ?? undefined
   const setKey = docsSetKeySchema.safeParse(decodeSegment(rawSet))
   if (!setKey.success) notFound()
   const catalog = await loadDocsCatalog(orgId, projectId)
@@ -72,12 +78,14 @@ export default async function DocsProjectSetPage({
     )
   return (
     <div className="projects-page">
-      <DocsSetView
-        catalog={catalog.data}
-        menu={menu.data}
-        base={projectDocsBase(projectId)}
-        canMaintain={canAccess(access, 'docs.maintain')}
-      />
+      <DocsLayerProvider initialMode={initialMode}>
+        <DocsSetView
+          catalog={catalog.data}
+          menu={menu.data}
+          base={projectDocsBase(projectId)}
+          canMaintain={canAccess(access, 'docs.maintain')}
+        />
+      </DocsLayerProvider>
     </div>
   )
 }
