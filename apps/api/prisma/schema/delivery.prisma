@@ -136,7 +136,7 @@ model RunCleanupReceipt {
   @@map("projects_run_cleanup_receipts")
 }
 
-// Unused since agent delegation (plans/agent-delegation); drop only with explicit approval.
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
 model RunDispatchSupervisor {
   runId             String @map("run_id")
   parentExecutionId String @map("parent_execution_id")
@@ -151,7 +151,7 @@ model RunDispatchSupervisor {
 }
 
 // Dispatch is execution scheduling; semantic task progress remains on RunTask.
-// Unused since agent delegation (plans/agent-delegation); drop only with explicit approval.
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
 model RunDispatchItem {
   id                String @id
   tenantId          String @map("tenant_id")
@@ -180,7 +180,7 @@ model RunDispatchItem {
   @@map("projects_run_dispatch_items")
 }
 
-// Unused since agent delegation (plans/agent-delegation); drop only with explicit approval.
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
 model RunDispatchAttempt {
   id             String @id
   tenantId       String @map("tenant_id")
@@ -711,7 +711,7 @@ model DelegationAccessRequest {
 
 // A claim is a short-lived bearer secret exchanged once for a worker token.
 // Only its digest is stored; consumption is atomic across API instances.
-// Unused since agent delegation (plans/agent-delegation); drop only with explicit approval.
+// Unused since agent delegation (plan agent-delegation); drop only with explicit approval.
 model DelegationClaim {
   tokenHash            String @id @map("token_hash")
   tenantId             String @map("tenant_id")

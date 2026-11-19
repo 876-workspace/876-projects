@@ -21,7 +21,7 @@ vi.mock('./reviews.repository.js', () => ({
 }))
 const { setProvidersForTest } = await import('../../providers/index.js')
 
-const { computeFindingPatterns, findingPatterns, SUGGESTION } =
+const { computeFindingPatterns, findingPatterns } =
   await import('./reviews.patterns.js')
 const { listQualityExecutions } = await import('../delivery/index.js')
 
@@ -109,17 +109,6 @@ describe('findingPatterns input', () => {
 })
 
 describe('findingPatterns suggestion', () => {
-  it('equals the text in guidance/reviews.md', () => {
-    const guidance = readFileSync(
-      new URL(
-        '../../../../../plans/preferences-and-planning-records/guidance/reviews.md',
-        import.meta.url
-      ),
-      'utf8'
-    )
-    expect(guidance).toContain(`\n${SUGGESTION}\n`)
-  })
-
   it('is null when model guidance is off and exact when on', async () => {
     const off = await findingPatterns('o1', {})
     expect(off.data?.patterns[0]).toMatchObject({ count: 3, suggestion: null })

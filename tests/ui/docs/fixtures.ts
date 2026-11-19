@@ -1,6 +1,6 @@
 /**
  * Screenshot fixtures F1–F4 for the Stripe-style documentation acceptance
- * specs (plans/stripe-style-documentation/fixtures/screenshot-fixtures.md).
+ * specs (plan stripe-style-documentation, in 876 Projects).
  *
  * These are the stored shapes of pages written before the write-time checks
  * existed. F1's title ("GET /api/delivery/fleet") is refused by the `docs.write` workflow

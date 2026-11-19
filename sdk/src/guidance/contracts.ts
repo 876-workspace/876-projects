@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { BriefKind } from '../brief-kind.js'
 
-// BEGIN TEMPLATE DATA (installed verbatim from plans/preferences-and-planning-records/guidance/templates.md)
+// BEGIN TEMPLATE DATA (installed verbatim from the preferences-and-planning-records guidance in 876 Projects)
 export type ContractSectionUse =
   'required' | 'conditional' | 'recommended' | 'optional' | 'disabled'
 

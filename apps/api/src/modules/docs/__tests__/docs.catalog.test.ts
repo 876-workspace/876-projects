@@ -877,7 +877,7 @@ describe('selecting pages', () => {
 
 // ---------------------------------------------------------------------------
 // Stripe-style navigation (D06, D07), over the owner's screenshot fixtures
-// (plans/stripe-style-documentation/fixtures/screenshot-fixtures.md).
+// (plan stripe-style-documentation fixtures).
 
 const ALL_CAPS = /^[^a-z]*[A-Z]{2,}[^a-z]*$/
 

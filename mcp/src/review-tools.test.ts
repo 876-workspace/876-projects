@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
@@ -698,45 +696,6 @@ describe('review MCP tools (17d)', () => {
       error: { code: 'projects/invalid-request' },
     })
     setCurrentSession(undefined)
-  })
-
-  it('tool descriptions equal the guidance text exactly', async () => {
-    const guidance = readFileSync(
-      resolve(
-        __dirname,
-        '../../plans/preferences-and-planning-records/guidance/reviews.md'
-      ),
-      'utf8'
-    )
-    const { registry, close } = connectTestMcp()
-    try {
-      const listed = listOperationTools(registry).tools
-      for (const name of REVIEW_TOOLS) {
-        const section = guidance.split(
-          `## MCP tool: \`${OPERATION_CATALOG[name]!.legacy}\``
-        )[1]
-        const expected = /Description:\n\n```text\n([\s\S]*?)\n```/.exec(
-          section ?? ''
-        )?.[1]
-        expect(expected).toBeTruthy()
-        const tool = listed.find((t) => t.name === name)
-        expect(tool?.description).toBe(expected)
-        const rows = [
-          ...(section ?? '')
-            .split('\n## ')[0]!
-            .matchAll(/^\| `([^`]+)` \| `(.*)` \|$/gm),
-        ]
-        for (const [, param, text] of rows) {
-          const [top, nested] = param!.split('[].')
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const root = (tool?.inputSchema.properties as any)?.[top!]
-          const prop = nested ? root?.items?.properties?.[nested] : root
-          expect(prop?.description, `${name}.${param}`).toBe(text)
-        }
-      }
-    } finally {
-      await close()
-    }
   })
 
   it('review.machine_scan calls reviews.machineScan once and returns the counts', async () => {
