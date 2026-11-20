@@ -8,6 +8,14 @@ import {
   associationRows,
   validateAssociationTargets,
 } from './plan-associations.repository.js'
+import {
+  effectivePlanStatus,
+  PLAN_STATUS_TRANSITIONS,
+  transitionPlanStatus,
+  type PlanStatus,
+} from './plan-status.js'
+
+export { effectivePlanStatus, transitionPlanStatus, type PlanStatus }
 
 /** Supersession session key in PlanAssociation metadata. */
 export const SUPERSESSION_METADATA_KEY = 'supersessionId'
@@ -177,6 +185,7 @@ export async function createPlan(
           contentJson: input.contentJson,
           contentSchemaVersion: input.contentSchemaVersion,
         }
+    const status = effectivePlanStatus(input.status)
     await tx.plan.create({
       data: {
         id,
@@ -186,7 +195,7 @@ export async function createPlan(
         key: `plan-${id}`,
         summary: input.summary ?? null,
         kind: input.kind,
-        status: input.status,
+        status,
         sourceRef,
         currentRevisionId: revisionId,
         createdAt: timestamp,
@@ -205,7 +214,7 @@ export async function createPlan(
         contentFormat: content.contentFormat,
         ...optionalJson(content.contentJson),
         contentSchemaVersion: content.contentSchemaVersion,
-        status: input.status,
+        status,
         summary: input.summary ?? null,
         sourceRef: null,
         draftedByKind: input.authorExecutionId ? 'execution' : 'user',
@@ -229,7 +238,7 @@ export async function createPlan(
       actor: planActor(input.authorUserId, input.authorExecutionId),
       createdAt: timestamp,
       type: 'created',
-      to: input.status,
+      to: status,
       metadata: { kind: input.kind },
     })
     return { error: null, planId: id }
@@ -365,25 +374,6 @@ export async function updatePlan(
     })
     return { status: 'ok' } as const
   })
-}
-
-type PlanStatus = 'draft' | 'active' | 'superseded' | 'completed'
-
-const PLAN_STATUS_TRANSITIONS: Record<PlanStatus, PlanStatus[]> = {
-  draft: ['active', 'superseded'],
-  active: ['superseded', 'completed'],
-  superseded: ['active'],
-  completed: [],
-}
-
-export function transitionPlanStatus(from: PlanStatus, to: PlanStatus) {
-  if (from === to) return { ok: true as const }
-  if (!PLAN_STATUS_TRANSITIONS[from].includes(to))
-    return {
-      ok: false as const,
-      error: `Cannot move plan status from ${from} to ${to}.`,
-    }
-  return { ok: true as const }
 }
 
 export type PlanFeedbackRow = {

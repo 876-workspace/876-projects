@@ -24,8 +24,10 @@ import {
   cascadeRunCompleted,
   deriveBriefStatusFromReport,
   deriveNextGoalStatus,
+  effectivePlanStatus,
   formatDecisionDisplayId,
   isOpenDecision,
+  planCompletionHops,
   planRunImplementationHops,
   shouldCompleteFromBriefs,
   shouldCompletePlanFromRuns,
@@ -301,9 +303,25 @@ export async function reconcileProjectPlans(
 
   // Mutable in-memory tracking so dryRun simulates cascaded downstream transitions
   // without touching the database.
-  const simPlanStatus = new Map<string, string | null>(
-    allProjectPlans.map((plan) => [plan.id, plan.status])
+  const simPlanStatus = new Map<string, string>(
+    allProjectPlans.map((plan) => [plan.id, effectivePlanStatus(plan.status)])
   )
+  const recordPlanCompletionChanges = (
+    planId: string,
+    fromStatus: string | null | undefined
+  ) => {
+    const hops = planCompletionHops(fromStatus)
+    let previous = effectivePlanStatus(fromStatus)
+    for (const next of hops) {
+      changes.push({
+        record: `plan:${planId}`,
+        from: previous,
+        to: next,
+        reason: `All Runs pinned to Plan ${planId} reached terminal state with at least one completed.`,
+      })
+      previous = next
+    }
+  }
   const simRunState = new Map<
     string,
     { status: string; result: string | null }
@@ -318,7 +336,16 @@ export async function reconcileProjectPlans(
   )
   const simAssociations = allPlanAssociations.map((a) => ({ ...a }))
 
+  // Deduplicate plansInScope by id so each Plan is reconciled at most once.
+  const seenPlanIds = new Set<string>()
+  plansInScope = plansInScope.filter((plan) => {
+    if (seenPlanIds.has(plan.id)) return false
+    seenPlanIds.add(plan.id)
+    return true
+  })
+
   // 2. Link Plans to the Issue, Goal, and Run of their pinned Runs when missing.
+  const seenLinkChanges = new Set<string>()
   for (const plan of plansInScope) {
     const pinnedRuns = runsInScope.filter((run) => run.planId === plan.id)
     if (pinnedRuns.length === 0) continue
@@ -370,7 +397,7 @@ export async function reconcileProjectPlans(
 
     if (missingLinks.length === 0) continue
 
-    let appliedLinks = missingLinks
+    let appliedLinks = dedupeDocumentLinks(missingLinks)
     if (!dryRun) {
       const mergedLinks = dedupeDocumentLinks([
         ...existingLinks,
@@ -391,10 +418,20 @@ export async function reconcileProjectPlans(
           'already has a primary plan'
         )
       ) {
-        appliedLinks = missingLinks.map((link) =>
-          link.targetType === 'goal' && link.relation === 'primary_plan'
-            ? { ...link, relation: 'plans' as const }
-            : link
+        appliedLinks = dedupeDocumentLinks(
+          missingLinks.map((link) =>
+            link.targetType === 'goal' && link.relation === 'primary_plan'
+              ? { ...link, relation: 'plans' as const }
+              : link
+          )
+        ).filter(
+          (link) =>
+            !existingLinks.some(
+              (existing) =>
+                existing.targetType === link.targetType &&
+                existing.targetId === link.targetId &&
+                existing.relation === link.relation
+            )
         )
         const fallbackLinks = dedupeDocumentLinks([
           ...existingLinks,
@@ -421,12 +458,24 @@ export async function reconcileProjectPlans(
     }
 
     for (const link of appliedLinks) {
-      simAssociations.push({
-        planId: plan.id,
-        targetType: link.targetType,
-        targetId: link.targetId,
-        relation: link.relation,
-      })
+      const linkChangeKey = `${plan.id}:${link.targetType}:${link.targetId}:${link.relation}`
+      if (seenLinkChanges.has(linkChangeKey)) continue
+      seenLinkChanges.add(linkChangeKey)
+      const alreadyInSim = simAssociations.some(
+        (a) =>
+          a.planId === plan.id &&
+          a.targetType === link.targetType &&
+          a.targetId === link.targetId &&
+          a.relation === link.relation
+      )
+      if (!alreadyInSim) {
+        simAssociations.push({
+          planId: plan.id,
+          targetType: link.targetType,
+          targetId: link.targetId,
+          relation: link.relation,
+        })
+      }
       changes.push({
         record: `plan:${plan.id}`,
         from: null,
@@ -661,7 +710,10 @@ export async function reconcileProjectPlans(
           simRunState.set(run.id, { status: currentRunStatus, result: run.result })
         }
         for (const planId of planIdList) {
-          if (simPlanStatus.get(planId) === 'draft') {
+          if (
+            simPlanStatus.has(planId) &&
+            effectivePlanStatus(simPlanStatus.get(planId)) === 'draft'
+          ) {
             simPlanStatus.set(planId, 'active')
             changes.push({
               record: `plan:${planId}`,
@@ -882,9 +934,13 @@ export async function reconcileProjectPlans(
     // a completed final report; otherwise warn and never complete).
     const preIssueStatus = issue?.status ?? null
     const preIssueCategory = issue?.workflowState.category ?? null
-    const prePlanStatus = run.planId
-      ? (simPlanStatus.get(run.planId) ?? planById.get(run.planId)?.status ?? null)
-      : null
+    const hasKnownPlan = run.planId !== null && planById.has(run.planId)
+    const prePlanStatus =
+      run.planId && hasKnownPlan
+        ? effectivePlanStatus(
+            simPlanStatus.get(run.planId) ?? planById.get(run.planId)?.status
+          )
+        : null
 
     if (!isTerminalRunStatus(currentRunStatus)) {
       if (canCompleteRun) {
@@ -915,7 +971,7 @@ export async function reconcileProjectPlans(
               reason: `Run ${run.id} completed.`,
             })
           }
-          if (run.planId) {
+          if (run.planId && hasKnownPlan) {
             const pinnedRuns = allProjectRuns
               .filter((candidate) => candidate.planId === run.planId)
               .map(
@@ -927,12 +983,7 @@ export async function reconcileProjectPlans(
               )
             if (shouldCompletePlanFromRuns(prePlanStatus, pinnedRuns)) {
               simPlanStatus.set(run.planId, 'completed')
-              changes.push({
-                record: `plan:${run.planId}`,
-                from: prePlanStatus,
-                to: 'completed',
-                reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
-              })
+              recordPlanCompletionChanges(run.planId, prePlanStatus)
             }
           }
         } else {
@@ -1026,14 +1077,21 @@ export async function reconcileProjectPlans(
                   tenantId,
                   run.planId
                 )
-                if (postPlan && postPlan.status !== prePlanStatus) {
-                  simPlanStatus.set(run.planId, postPlan.status)
-                  changes.push({
-                    record: `plan:${run.planId}`,
-                    from: prePlanStatus,
-                    to: postPlan.status ?? 'completed',
-                    reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
-                  })
+                const effectivePost = postPlan
+                  ? effectivePlanStatus(postPlan.status)
+                  : null
+                if (postPlan && effectivePost !== prePlanStatus) {
+                  simPlanStatus.set(run.planId, effectivePost!)
+                  if (effectivePost === 'completed') {
+                    recordPlanCompletionChanges(run.planId, prePlanStatus)
+                  } else {
+                    changes.push({
+                      record: `plan:${run.planId}`,
+                      from: prePlanStatus,
+                      to: effectivePost!,
+                      reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
+                    })
+                  }
                 }
               }
             }
@@ -1069,7 +1127,7 @@ export async function reconcileProjectPlans(
             reason: `Run ${run.id} is already completed.`,
           })
         }
-        if (run.planId) {
+        if (run.planId && hasKnownPlan) {
           const pinnedRuns = allProjectRuns
             .filter((candidate) => candidate.planId === run.planId)
             .map(
@@ -1081,12 +1139,7 @@ export async function reconcileProjectPlans(
             )
           if (shouldCompletePlanFromRuns(prePlanStatus, pinnedRuns)) {
             simPlanStatus.set(run.planId, 'completed')
-            changes.push({
-              record: `plan:${run.planId}`,
-              from: prePlanStatus,
-              to: 'completed',
-              reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
-            })
+            recordPlanCompletionChanges(run.planId, prePlanStatus)
           }
         }
       } else {
@@ -1114,12 +1167,7 @@ export async function reconcileProjectPlans(
         }
         if (res.planCompleted && run.planId) {
           simPlanStatus.set(run.planId, 'completed')
-          changes.push({
-            record: `plan:${run.planId}`,
-            from: prePlanStatus,
-            to: 'completed',
-            reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
-          })
+          recordPlanCompletionChanges(run.planId, prePlanStatus)
         }
       }
     }

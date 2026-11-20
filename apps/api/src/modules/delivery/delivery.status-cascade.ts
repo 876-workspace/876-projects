@@ -9,12 +9,18 @@ import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
+import {
+  effectivePlanStatus,
+  planCompletionHops,
+} from '../plans/plan-status.js'
 import { recordEntityEvent, SYSTEM_ACTOR } from '../projects/project-activity.js'
 import {
   canTransitionRun,
   isTerminalExecutionStatus,
   isTerminalRunStatus,
 } from './delivery.lifecycle.js'
+
+export { effectivePlanStatus, planCompletionHops }
 
 const log = getLogger('delivery-status-cascade')
 
@@ -175,7 +181,7 @@ export function shouldCompletePlanFromRuns(
   planStatus: string | null | undefined,
   pinnedRuns: ReadonlyArray<{ status: string; result: string | null }>
 ): boolean {
-  if (planStatus === 'completed' || planStatus === 'superseded') return false
+  if (planCompletionHops(planStatus).length === 0) return false
   if (pinnedRuns.length === 0) return false
   return pinnedRuns.every(isTerminalRun) && pinnedRuns.some(isSuccessfulRun)
 }
@@ -972,14 +978,16 @@ export async function cascadeImplementationStart(
     const planIdList = [...planIds]
     const activatedPlanIds: string[] = []
     if (planIdList.length > 0) {
-      const draftPlans = await tx.plan.findMany({
+      const candidatePlans = await tx.plan.findMany({
         where: {
           tenantId,
           id: { in: planIdList },
-          status: 'draft',
         },
-        select: { id: true },
+        select: { id: true, status: true },
       })
+      const draftPlans = candidatePlans.filter(
+        (plan) => effectivePlanStatus(plan.status) === 'draft'
+      )
       for (const plan of draftPlans) {
         await tx.plan.update({
           where: { id: plan.id },
@@ -992,7 +1000,7 @@ export async function cascadeImplementationStart(
           actor: SYSTEM_ACTOR,
           createdAt: timestamp,
           type: 'status_changed',
-          from: 'draft',
+          from: effectivePlanStatus(plan.status),
           to: 'active',
           metadata: { runId: run.id },
         })
@@ -1555,30 +1563,35 @@ export async function cascadeRunCompleted(
         where: { tenantId, id: planId },
         select: { id: true, status: true },
       })
-      if (!plan || plan.status === 'completed' || plan.status === 'superseded') {
-        return
-      }
+      if (!plan) return
+      const hops = planCompletionHops(plan.status)
+      if (hops.length === 0) return
       const pinnedRuns = await tx.run.findMany({
         where: { tenantId, planId: plan.id },
         select: { id: true, status: true, result: true },
       })
       if (!shouldCompletePlanFromRuns(plan.status, pinnedRuns)) return
 
+      const finalStatus = hops[hops.length - 1]!
       await tx.plan.update({
         where: { id: plan.id },
-        data: { status: 'completed', updatedAt: timestamp },
+        data: { status: finalStatus, updatedAt: timestamp },
       })
-      await recordEntityEvent(tx, {
-        tenantId,
-        entityType: 'plan',
-        entityId: plan.id,
-        actor: SYSTEM_ACTOR,
-        createdAt: timestamp,
-        type: 'status_changed',
-        from: plan.status ?? null,
-        to: 'completed',
-        metadata: { runId: run.id },
-      })
+      let previous = effectivePlanStatus(plan.status)
+      for (const next of hops) {
+        await recordEntityEvent(tx, {
+          tenantId,
+          entityType: 'plan',
+          entityId: plan.id,
+          actor: SYSTEM_ACTOR,
+          createdAt: timestamp,
+          type: 'status_changed',
+          from: previous,
+          to: next,
+          metadata: { runId: run.id },
+        })
+        previous = next
+      }
       planCompleted = true
     })
   }
