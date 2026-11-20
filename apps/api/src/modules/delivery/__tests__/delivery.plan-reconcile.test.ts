@@ -2120,4 +2120,220 @@ describe('plan.reconcile', () => {
       toSortedPairs(preview.data!.changes)
     )
   })
+
+  it('activates and completes a PROJ-243-shaped fixture whose Plan status is null in dryRun and apply with dryRun == apply', async () => {
+    seedProj243Fixture()
+    mocks.store.plans.get('wpg_243')!.status = null
+
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    const previewPlanStatusChanges = preview.data!.changes.filter(
+      (c) => c.record === 'plan:wpg_243' && !c.to.startsWith('link:')
+    )
+    expect(previewPlanStatusChanges).toEqual([
+      expect.objectContaining({
+        record: 'plan:wpg_243',
+        from: 'draft',
+        to: 'active',
+      }),
+      expect.objectContaining({
+        record: 'plan:wpg_243',
+        from: 'active',
+        to: 'completed',
+      }),
+    ])
+    // Dry run mutates nothing.
+    expect(mocks.store.plans.get('wpg_243')!.status).toBeNull()
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+    expect(mocks.store.plans.get('wpg_243')!.status).toBe('completed')
+    const appliedPlanStatusChanges = applied.data!.changes.filter(
+      (c) => c.record === 'plan:wpg_243' && !c.to.startsWith('link:')
+    )
+    expect(appliedPlanStatusChanges).toEqual([
+      expect.objectContaining({
+        record: 'plan:wpg_243',
+        from: 'draft',
+        to: 'active',
+      }),
+      expect.objectContaining({
+        record: 'plan:wpg_243',
+        from: 'active',
+        to: 'completed',
+      }),
+    ])
+
+    const toSortedTriples = (
+      changes: Array<{ record: string; from: string | null; to: string }>
+    ) =>
+      changes
+        .map(({ record, from, to }) => ({ record, from, to }))
+        .sort((a, b) =>
+          `${a.record}\u0000${a.from ?? ''}\u0000${a.to}`.localeCompare(
+            `${b.record}\u0000${b.from ?? ''}\u0000${b.to}`
+          )
+        )
+
+    expect(toSortedTriples(applied.data!.changes)).toEqual(
+      toSortedTriples(preview.data!.changes)
+    )
+
+    // Subsequent reconcile reports zero changes.
+    const secondPreview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(secondPreview.error).toBeNull()
+    expect(secondPreview.data!.changes).toEqual([])
+  })
+
+  it('moves a null-status Plan on an already-completed Run through draft -> active -> completed in both dryRun and apply', async () => {
+    seedIssue({
+      id: 'iss_already_done',
+      identifier: 'PROJ-600',
+      status: 'done',
+      category: 'completed',
+    })
+    seedPlan({
+      id: 'wpg_null_done_run',
+      key: 'null-done-run',
+      title: 'Null status with completed run',
+      status: null,
+    })
+    seedRun({
+      id: 'imprun_already_done',
+      issueId: 'iss_already_done',
+      planId: 'wpg_null_done_run',
+      status: 'completed',
+      result: 'completed',
+    })
+    mocks.store.planAssociations.push(
+      {
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        planId: 'wpg_null_done_run',
+        targetType: 'run',
+        targetId: 'imprun_already_done',
+        relation: 'plans',
+      },
+      {
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        planId: 'wpg_null_done_run',
+        targetType: 'issue',
+        targetId: 'iss_already_done',
+        relation: 'plans',
+      }
+    )
+
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    expect(preview.data!.changes).toEqual([
+      expect.objectContaining({
+        record: 'plan:wpg_null_done_run',
+        from: 'draft',
+        to: 'active',
+      }),
+      expect.objectContaining({
+        record: 'plan:wpg_null_done_run',
+        from: 'active',
+        to: 'completed',
+      }),
+    ])
+    expect(mocks.store.plans.get('wpg_null_done_run')!.status).toBeNull()
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+    expect(mocks.store.plans.get('wpg_null_done_run')!.status).toBe('completed')
+    expect(applied.data!.changes).toEqual(preview.data!.changes)
+
+    const planEvents = mocks.store.activityEvents.filter(
+      (event) =>
+        event.entityType === 'plan' &&
+        event.entityId === 'wpg_null_done_run' &&
+        event.eventType === 'plan.status_changed'
+    )
+    expect(planEvents.map((event) => event.metadata)).toEqual([
+      expect.objectContaining({
+        from: 'draft',
+        to: 'active',
+        runId: 'imprun_already_done',
+      }),
+      expect.objectContaining({
+        from: 'active',
+        to: 'completed',
+        runId: 'imprun_already_done',
+      }),
+    ])
+  })
+
+  it('deduplicates reported Plan link changes in dryRun and apply', async () => {
+    seedGoal({ id: 'ms_dup', key: 'dup-goal', status: 'open' })
+    seedIssue({
+      id: 'iss_dup',
+      identifier: 'PROJ-610',
+      goalId: 'ms_dup',
+      status: 'in-progress',
+      category: 'started',
+    })
+    const dupPlan = seedPlan({
+      id: 'wpg_40da4f13',
+      key: 'dup-links',
+      title: 'Duplicate link plan',
+      status: null,
+    })
+    seedRun({
+      id: 'imprun_81e630ef',
+      issueId: 'iss_dup',
+      planId: 'wpg_40da4f13',
+      status: 'proposed',
+    })
+
+    // Simulate duplicate Plan rows returned from the project summary listing.
+    mocks.listProjectPlanSummaries.mockResolvedValue([dupPlan, { ...dupPlan }])
+
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    const runLinkChanges = preview.data!.changes.filter(
+      (c) =>
+        c.record === 'plan:wpg_40da4f13' &&
+        c.to === 'link:run:imprun_81e630ef:plans'
+    )
+    const issueLinkChanges = preview.data!.changes.filter(
+      (c) =>
+        c.record === 'plan:wpg_40da4f13' &&
+        c.to === 'link:issue:iss_dup:plans'
+    )
+    const goalLinkChanges = preview.data!.changes.filter(
+      (c) =>
+        c.record === 'plan:wpg_40da4f13' &&
+        c.to === 'link:goal:ms_dup:primary_plan'
+    )
+    expect(runLinkChanges).toHaveLength(1)
+    expect(issueLinkChanges).toHaveLength(1)
+    expect(goalLinkChanges).toHaveLength(1)
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+    expect(
+      applied.data!.changes.filter(
+        (c) =>
+          c.record === 'plan:wpg_40da4f13' &&
+          c.to === 'link:run:imprun_81e630ef:plans'
+      )
+    ).toHaveLength(1)
+    expect(mocks.linksUpdate).toHaveBeenCalledTimes(1)
+  })
 })

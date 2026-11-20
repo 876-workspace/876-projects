@@ -788,7 +788,12 @@ describe('delivery.plan-import', () => {
     expect(mocks.plansCreate).toHaveBeenCalledWith(
       orgId,
       projectId,
-      { title: 'Delivery Plan', body: expect.any(String), kind: 'project' },
+      {
+        title: 'Delivery Plan',
+        body: expect.any(String),
+        kind: 'project',
+        status: 'draft',
+      },
       undefined,
       'plan:test-folder'
     )
@@ -2261,5 +2266,80 @@ describe('delivery.plan-import', () => {
     expect(result.error?.code).toBe('projects/plan-import-invalid')
     expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
     expect(mocks.issuesCreate).not.toHaveBeenCalled()
+  })
+
+  it('26. stores status draft on newly imported Plans by default, or uses the status stated in plan.md', async () => {
+    mockFresh()
+    mocks.plansCreate.mockImplementation(async (_org, _project, input) => {
+      const parsed = planCreateSchema.parse(input)
+      return ok({ id: 'plan_1', status: parsed.status })
+    })
+
+    // Default when plan.md omits status (ignores Status: lines inside body sections or fences).
+    const defaultRes = await importPlanningFolder(orgId, projectId, {
+      folder: 'default-status-plan',
+      files: [
+        {
+          path: 'plan.md',
+          content: [
+            '# Default Status Plan',
+            '',
+            '```yaml',
+            'Status: completed',
+            '```',
+            '',
+            '## Phases',
+            '- Status: active',
+          ].join('\n'),
+        },
+      ],
+    })
+    expect(defaultRes.error).toBeNull()
+    expect(mocks.plansCreate).toHaveBeenLastCalledWith(
+      orgId,
+      projectId,
+      expect.objectContaining({ status: 'draft' }),
+      undefined,
+      'plan:default-status-plan'
+    )
+
+    // Front matter status in plan.md is honored.
+    const fmRes = await importPlanningFolder(orgId, projectId, {
+      folder: 'active-fm-plan',
+      files: [
+        {
+          path: 'plan.md',
+          content: '---\nstatus: active\n---\n# Active Frontmatter Plan\n\nBody.',
+        },
+      ],
+    })
+    expect(fmRes.error).toBeNull()
+    expect(mocks.plansCreate).toHaveBeenLastCalledWith(
+      orgId,
+      projectId,
+      expect.objectContaining({ status: 'active' }),
+      undefined,
+      'plan:active-fm-plan'
+    )
+
+    // Top-level header metadata status in plan.md is honored.
+    const headerRes = await importPlanningFolder(orgId, projectId, {
+      folder: 'active-header-plan',
+      files: [
+        {
+          path: 'plan.md',
+          content:
+            '# Active Header Plan\n\n**Goal:** ship-it · **Status:** active\n\n## Summary\nBody.',
+        },
+      ],
+    })
+    expect(headerRes.error).toBeNull()
+    expect(mocks.plansCreate).toHaveBeenLastCalledWith(
+      orgId,
+      projectId,
+      expect.objectContaining({ status: 'active' }),
+      undefined,
+      'plan:active-header-plan'
+    )
   })
 })

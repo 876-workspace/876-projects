@@ -25,6 +25,7 @@ import {
   getPlanDocument,
   upsertPlanDocument,
 } from '../plans/index.js'
+import type { PlanStatus } from '../plans/plan-status.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
 import { isTerminalRunStatus } from './delivery.lifecycle.js'
@@ -53,6 +54,70 @@ const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
 
 const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+const VALID_IMPORTED_PLAN_STATUSES: ReadonlySet<string> = new Set<PlanStatus>([
+  'draft',
+  'active',
+  'superseded',
+  'completed',
+])
+
+const PLAN_STATUS_LABEL_RE =
+  /^(?:[-*]\s+)?(?:\*\*Status:\*\*|__Status__:|(?:\*\*Status\*\*|__Status__|Status)\s*:)\s*[*_`]*([a-z-]+)[*_`]*\s*$/i
+
+function parsePlanStatusValue(raw: string | undefined): PlanStatus | null {
+  const candidate = raw?.trim().toLowerCase()
+  return candidate && VALID_IMPORTED_PLAN_STATUSES.has(candidate)
+    ? (candidate as PlanStatus)
+    : null
+}
+
+/**
+ * Extracts an explicit Plan lifecycle status from `plan.md` front matter or
+ * top-level header metadata (before the first `## ` section), defaulting to
+ * `'draft'` so newly imported Plans always store a non-null status.
+ */
+function extractImportedPlanStatus(
+  files: readonly { path: string; content: string }[]
+): PlanStatus {
+  const planFile = files.find(
+    (file) => file.path.replace(/\\/g, '/').replace(/^\.?\//, '') === 'plan.md'
+  )
+  if (!planFile) return 'draft'
+
+  const fmMatch = planFile.content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/)
+  let body = planFile.content
+  if (fmMatch) {
+    body = planFile.content.slice(fmMatch[0].length)
+    const fmStatus = fmMatch[1]!.match(
+      /^\s*status\s*:\s*['"]?([a-z-]+)['"]?\s*$/im
+    )
+    const parsed = parsePlanStatusValue(fmStatus?.[1])
+    if (parsed) return parsed
+  }
+
+  let fence: string | null = null
+  for (const rawLine of body.split(/\r?\n/)) {
+    const fenceMatch = rawLine.match(/^\s*(`{3,}|~{3,})/)
+    if (fenceMatch) {
+      const marker = fenceMatch[1]![0]!
+      if (fence === null) fence = marker
+      else if (fence === marker) fence = null
+      continue
+    }
+    if (fence !== null) continue
+    const line = rawLine.trim()
+    if (!line) continue
+    if (/^##\s+/.test(line)) break
+    const segments = line.includes('·') ? line.split(/\s+·\s+/) : [line]
+    for (const segment of segments) {
+      const statusMatch = segment.trim().match(PLAN_STATUS_LABEL_RE)
+      const parsed = parsePlanStatusValue(statusMatch?.[1])
+      if (parsed) return parsed
+    }
+  }
+  return 'draft'
+}
 
 function goalKeyFromName(name: string): string {
   const slug = name
@@ -563,6 +628,7 @@ export async function importPlanningFolder(
         id: null,
       })
     } else {
+      const importedPlanStatus = extractImportedPlanStatus(input.files)
       const createResult = await writePlanningFile(
         'plan.md',
         'plan-create',
@@ -574,6 +640,7 @@ export async function importPlanningFolder(
               title: parsed.plan.title,
               body: parsed.plan.body,
               kind: 'project',
+              status: importedPlanStatus,
             },
             undefined,
             planSourceRef

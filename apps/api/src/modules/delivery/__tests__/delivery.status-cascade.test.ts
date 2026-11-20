@@ -1398,6 +1398,88 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     expect(mocks.store.decisions.get('impdec_later')!.status).toBe('proposed')
   })
 
+  it('activates Plans whose stored status is null on implementation start', async () => {
+    seedPlan({ id: 'wpg_null_pinned', status: null })
+    seedPlan({ id: 'wpg_null_assoc', status: null })
+    seedPlan({ id: 'wpg_active', status: 'active' })
+    seedRun({
+      id: 'imprun_null_start',
+      issueId: 'iss_1',
+      planId: 'wpg_null_pinned',
+      status: 'proposed',
+    })
+    mocks.store.planAssociations.push({
+      tenantId: TENANT_ID,
+      planId: 'wpg_null_assoc',
+      targetType: 'issue',
+      targetId: 'iss_1',
+    })
+    seedExecution({
+      id: 'agex_null_start',
+      runId: 'imprun_null_start',
+      briefId: 'impbrf_1',
+    })
+
+    const res = await cascade.cascadeBriefExecutionBound(
+      TENANT_ID,
+      'imprun_null_start',
+      'agex_null_start',
+      { organizationId: ORG_ID }
+    )
+
+    expect(res).not.toBeNull()
+    expect(res!.activatedPlanIds.sort()).toEqual([
+      'wpg_null_assoc',
+      'wpg_null_pinned',
+    ])
+    expect(mocks.store.plans.get('wpg_null_pinned')!.status).toBe('active')
+    expect(mocks.store.plans.get('wpg_null_assoc')!.status).toBe('active')
+    expect(mocks.store.plans.get('wpg_active')!.status).toBe('active')
+
+    const planEvents = mocks.store.activityEvents.filter(
+      (event) =>
+        event.entityType === 'plan' &&
+        event.eventType === 'plan.status_changed' &&
+        event.actorType === 'system'
+    )
+    expect(planEvents).toHaveLength(2)
+    expect(planEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          entityId: 'wpg_null_pinned',
+          metadata: expect.objectContaining({
+            from: 'draft',
+            to: 'active',
+            runId: 'imprun_null_start',
+          }),
+        }),
+        expect.objectContaining({
+          entityId: 'wpg_null_assoc',
+          metadata: expect.objectContaining({
+            from: 'draft',
+            to: 'active',
+            runId: 'imprun_null_start',
+          }),
+        }),
+      ])
+    )
+
+    // Replay is idempotent: already-active Plans emit no duplicate updates or events.
+    const replay = await cascade.cascadeImplementationStart(
+      TENANT_ID,
+      'imprun_null_start',
+      { organizationId: ORG_ID }
+    )
+    expect(replay.activatedPlanIds).toEqual([])
+    expect(
+      mocks.store.activityEvents.filter(
+        (event) =>
+          event.entityType === 'plan' &&
+          event.eventType === 'plan.status_changed'
+      )
+    ).toHaveLength(2)
+  })
+
   it('never regresses verifying Runs or unblocks blocked Runs', async () => {
     seedRun({ id: 'imprun_ver', status: 'verifying' })
     seedRun({ id: 'imprun_blk', status: 'blocked' })
@@ -1927,6 +2009,72 @@ describe('Rule 4: Run completed -> Issue + Plan (+ Goal)', () => {
       goalResult: null,
     })
     expect(mocks.store.plans.get('wpg_fail')!.status).toBe('active')
+  })
+
+  it('completes a Plan whose stored status is null through draft -> active -> completed and writes both events', async () => {
+    seedIssue({
+      id: 'iss_null_plan',
+      status: 'in-progress',
+      category: 'started',
+    })
+    seedPlan({ id: 'wpg_null_complete', status: null })
+    seedRun({
+      id: 'imprun_null_complete',
+      issueId: 'iss_null_plan',
+      planId: 'wpg_null_complete',
+      status: 'completed',
+      result: 'completed',
+    })
+
+    expect(
+      cascade.shouldCompletePlanFromRuns(null, [
+        { status: 'completed', result: 'completed' },
+      ])
+    ).toBe(true)
+
+    const res = await cascade.cascadeRunCompleted(
+      TENANT_ID,
+      'imprun_null_complete',
+      { organizationId: ORG_ID }
+    )
+
+    expect(res.planCompleted).toBe(true)
+    expect(mocks.store.plans.get('wpg_null_complete')!.status).toBe('completed')
+
+    const planEvents = mocks.store.activityEvents.filter(
+      (event) =>
+        event.entityType === 'plan' &&
+        event.entityId === 'wpg_null_complete' &&
+        event.eventType === 'plan.status_changed' &&
+        event.actorType === 'system'
+    )
+    expect(planEvents.map((event) => event.metadata)).toEqual([
+      expect.objectContaining({
+        from: 'draft',
+        to: 'active',
+        runId: 'imprun_null_complete',
+      }),
+      expect.objectContaining({
+        from: 'active',
+        to: 'completed',
+        runId: 'imprun_null_complete',
+      }),
+    ])
+
+    // Idempotent replay produces no duplicate events.
+    const replay = await cascade.cascadeRunCompleted(
+      TENANT_ID,
+      'imprun_null_complete',
+      { organizationId: ORG_ID }
+    )
+    expect(replay.planCompleted).toBe(false)
+    expect(
+      mocks.store.activityEvents.filter(
+        (event) =>
+          event.entityType === 'plan' &&
+          event.entityId === 'wpg_null_complete'
+      )
+    ).toHaveLength(2)
   })
 })
 

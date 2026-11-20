@@ -55,3 +55,9 @@ export {
 } from './plan-phases.checkpoint.js'
 export { resolvePhase } from './plan-phases.service.js'
 export { countPhaseProgress } from './plan-phases.progress.js'
+export {
+  effectivePlanStatus,
+  planCompletionHops,
+  transitionPlanStatus,
+  type PlanStatus,
+} from './plan-status.js'
