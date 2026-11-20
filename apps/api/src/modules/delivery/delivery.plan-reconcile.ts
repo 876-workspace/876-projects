@@ -9,7 +9,10 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as plans from '../plans/index.js'
-import { recordEntityEvent, SYSTEM_ACTOR } from '../projects/project-activity.js'
+import {
+  recordEntityEvent,
+  SYSTEM_ACTOR,
+} from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import {
@@ -38,8 +41,7 @@ import {
 } from './delivery.status-cascade.js'
 
 type ServiceResult<T> =
-  | { data: T; error: null }
-  | { data: null; error: ProjectsError }
+  { data: T; error: null } | { data: null; error: ProjectsError }
 
 const ISSUE_KEY_RE = /\b([A-Z][A-Z0-9]*-\d+)\b/g
 
@@ -113,6 +115,20 @@ function formatExecutionLastActivity(exec: ExecutionActivityRow): string {
 
 function formatBlockingExecution(exec: ExecutionActivityRow): string {
   return `${exec.id} (status: ${exec.status}, ${formatExecutionLastActivity(exec)})`
+}
+
+function formatUnexpectedError(error: unknown): string {
+  if (error instanceof Error) return error.message || error.name
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string' &&
+    error.message.length > 0
+  ) {
+    return error.message
+  }
+  return String(error)
 }
 
 function formatCompletionBlockers(
@@ -351,7 +367,10 @@ async function advanceRunAndActivatePlansWithoutAcceptingDecisions(params: {
     const activatedPlanIds: string[] = []
     if (params.planIdList.length > 0) {
       const candidatePlans = await tx.plan.findMany({
-        where: { tenantId: params.tenantId, id: { in: [...params.planIdList] } },
+        where: {
+          tenantId: params.tenantId,
+          id: { in: [...params.planIdList] },
+        },
         select: { id: true, status: true },
       })
       const draftPlans = candidatePlans.filter(
@@ -748,852 +767,886 @@ export async function reconcileProjectPlans(
     const run = runsToProcess[runIndex]!
     workUnitsProcessed += 1
     lastProcessedRunId = run.id
-    const issue = issueById.get(run.issueId)
-    const runIsInitiallyTerminal = isTerminalRunStatus(run.status)
-    const runPlanPhases =
-      run.planId && !runIsInitiallyTerminal
-        ? await plans.listPlanPhaseSummaries(tenantId, run.planId)
-        : []
+    try {
+      const issue = issueById.get(run.issueId)
+      const runIsInitiallyTerminal = isTerminalRunStatus(run.status)
+      const runPlanPhases =
+        run.planId && !runIsInitiallyTerminal
+          ? await plans.listPlanPhaseSummaries(tenantId, run.planId)
+          : []
 
-    // 1a. Mirror missing Plan phases into Run Steps (reusing Phase 2 helper).
-    const mirroredStepByPhaseId = new Map<string, string>()
-    const plannedStepKeyByPhaseId = new Map<string, string>()
-    const mirroredStepKeyById = new Map<string, string>()
-    if (run.planId && runPlanPhases.length > 0 && !runIsInitiallyTerminal) {
-      const mirrorRes = await mirrorPlanPhasesToRunSteps(
-        organizationId,
-        run.id,
-        runPlanPhases.map((phase) => ({
-          id: phase.id,
-          number: phase.number,
-          title: phase.title,
-        })),
-        { dryRun }
-      )
-      if (mirrorRes.error) {
-        warnOnce(
-          `Could not mirror Plan phases into Steps for Run ${run.id}: ${mirrorRes.error.message}`
-        )
-      } else {
-        for (const [phaseId, stepId] of mirrorRes.data.stepsByPhaseId) {
-          mirroredStepByPhaseId.set(phaseId, stepId)
-        }
-        for (const created of mirrorRes.data.createdSteps) {
-          plannedStepKeyByPhaseId.set(created.phaseId, created.stepKey)
-          if (created.stepId) {
-            mirroredStepKeyById.set(created.stepId, created.stepKey)
-          }
-          changes.push({
-            record: `step:${run.id}:${created.stepKey}`,
-            from: null,
-            to: 'planned',
-            reason: `Mirrored missing RunStep ${created.stepKey} from Plan phase ${created.phaseId}.`,
-          })
-        }
-      }
-    }
-
-    const [
-      terminalRunPlanPhases,
-      runBriefs,
-      runExecutions,
-      runSteps,
-      issuePrLinks,
-    ] = await Promise.all([
-      run.planId && runIsInitiallyTerminal
-        ? plans.listPlanPhaseSummaries(tenantId, run.planId)
-        : Promise.resolve(runPlanPhases),
-      prisma.brief.findMany({
-        where: { tenantId, runId: run.id },
-        select: {
-          id: true,
-          key: true,
-          stepId: true,
-          phaseId: true,
-          status: true,
-          closedAt: true,
-        },
-      }),
-      prisma.execution.findMany({
-        where: { tenantId, runId: run.id },
-        select: {
-          id: true,
-          briefId: true,
-          parentExecutionId: true,
-          role: true,
-          status: true,
-          reportResult: true,
-          lastServerActivityAt: true,
-          lastSessionUpdateAt: true,
-          sessionActivityAt: true,
-          startedAt: true,
-          updatedAt: true,
-          reports: {
-            where: { status: 'final' },
-            select: { status: true, result: true },
-          },
-        },
-      }),
-      prisma.runStep.findMany({
-        where: { tenantId, runId: run.id },
-        select: { id: true, key: true, sourceRef: true, status: true },
-      }),
-      runIsInitiallyTerminal
-        ? Promise.resolve([])
-        : prisma.workItemDevelopmentLink.findMany({
-            where: { tenantId, workItemId: run.issueId, kind: 'pull-request' },
-            select: {
-              id: true,
-              runId: true,
-              url: true,
-              state: true,
-              codePullRequest: { select: { state: true } },
-            },
-          }),
-    ])
-    const effectiveRunPlanPhases = terminalRunPlanPhases
-
-    // Backfill missing Brief.stepId from mirrored Plan phases.
-    const effectiveBriefStepId = new Map<string, string | null>(
-      runBriefs.map((brief) => [brief.id, brief.stepId])
-    )
-    for (const brief of runBriefs) {
-      if (brief.status === 'superseded' || !brief.phaseId || brief.stepId) {
-        continue
-      }
-      const stepId = mirroredStepByPhaseId.get(brief.phaseId)
-      const plannedKey = plannedStepKeyByPhaseId.get(brief.phaseId)
-      if (!stepId && !plannedKey) continue
-      if (dryRun) {
-        effectiveBriefStepId.set(
-          brief.id,
-          plannedKey ? `planned:${run.id}:${plannedKey}` : (stepId ?? null)
-        )
-        changes.push({
-          record: `brief:${brief.id}`,
-          from: 'step:null',
-          to: `step:${plannedKey ?? stepId}`,
-          reason: `Linked Brief ${brief.key} to mirrored RunStep for Plan phase ${brief.phaseId}.`,
-        })
-      } else if (stepId) {
-        const backfillRes = await planService.updateBrief(
+      // 1a. Mirror missing Plan phases into Run Steps (reusing Phase 2 helper).
+      const mirroredStepByPhaseId = new Map<string, string>()
+      const plannedStepKeyByPhaseId = new Map<string, string>()
+      const mirroredStepKeyById = new Map<string, string>()
+      if (run.planId && runPlanPhases.length > 0 && !runIsInitiallyTerminal) {
+        const mirrorRes = await mirrorPlanPhasesToRunSteps(
           organizationId,
-          brief.id,
-          { stepId }
+          run.id,
+          runPlanPhases.map((phase) => ({
+            id: phase.id,
+            number: phase.number,
+            title: phase.title,
+          })),
+          { dryRun }
         )
-        if (backfillRes.error) {
+        if (mirrorRes.error) {
           warnOnce(
-            `Could not link Brief ${brief.id} to Step ${stepId}: ${backfillRes.error.message}`
+            `Could not mirror Plan phases into Steps for Run ${run.id}: ${mirrorRes.error.message}`
           )
         } else {
-          effectiveBriefStepId.set(brief.id, stepId)
+          for (const [phaseId, stepId] of mirrorRes.data.stepsByPhaseId) {
+            mirroredStepByPhaseId.set(phaseId, stepId)
+          }
+          for (const created of mirrorRes.data.createdSteps) {
+            plannedStepKeyByPhaseId.set(created.phaseId, created.stepKey)
+            if (created.stepId) {
+              mirroredStepKeyById.set(created.stepId, created.stepKey)
+            }
+            changes.push({
+              record: `step:${run.id}:${created.stepKey}`,
+              from: null,
+              to: 'planned',
+              reason: `Mirrored missing RunStep ${created.stepKey} from Plan phase ${created.phaseId}.`,
+            })
+          }
+        }
+      }
+
+      const [
+        terminalRunPlanPhases,
+        runBriefs,
+        runExecutions,
+        runSteps,
+        issuePrLinks,
+      ] = await Promise.all([
+        run.planId && runIsInitiallyTerminal
+          ? plans.listPlanPhaseSummaries(tenantId, run.planId)
+          : Promise.resolve(runPlanPhases),
+        prisma.brief.findMany({
+          where: { tenantId, runId: run.id },
+          select: {
+            id: true,
+            key: true,
+            stepId: true,
+            phaseId: true,
+            status: true,
+            closedAt: true,
+          },
+        }),
+        prisma.execution.findMany({
+          where: { tenantId, runId: run.id },
+          select: {
+            id: true,
+            briefId: true,
+            parentExecutionId: true,
+            role: true,
+            status: true,
+            reportResult: true,
+            lastServerActivityAt: true,
+            lastSessionUpdateAt: true,
+            sessionActivityAt: true,
+            startedAt: true,
+            updatedAt: true,
+            reports: {
+              where: { status: 'final' },
+              select: { status: true, result: true },
+            },
+          },
+        }),
+        prisma.runStep.findMany({
+          where: { tenantId, runId: run.id },
+          select: { id: true, key: true, sourceRef: true, status: true },
+        }),
+        runIsInitiallyTerminal
+          ? Promise.resolve([])
+          : prisma.workItemDevelopmentLink.findMany({
+              where: {
+                tenantId,
+                workItemId: run.issueId,
+                kind: 'pull-request',
+              },
+              select: {
+                id: true,
+                runId: true,
+                url: true,
+                state: true,
+                codePullRequest: { select: { state: true } },
+              },
+            }),
+      ])
+      const effectiveRunPlanPhases = terminalRunPlanPhases
+
+      // Backfill missing Brief.stepId from mirrored Plan phases.
+      const effectiveBriefStepId = new Map<string, string | null>(
+        runBriefs.map((brief) => [brief.id, brief.stepId])
+      )
+      for (const brief of runBriefs) {
+        if (brief.status === 'superseded' || !brief.phaseId || brief.stepId) {
+          continue
+        }
+        const stepId = mirroredStepByPhaseId.get(brief.phaseId)
+        const plannedKey = plannedStepKeyByPhaseId.get(brief.phaseId)
+        if (!stepId && !plannedKey) continue
+        if (dryRun) {
+          effectiveBriefStepId.set(
+            brief.id,
+            plannedKey ? `planned:${run.id}:${plannedKey}` : (stepId ?? null)
+          )
           changes.push({
             record: `brief:${brief.id}`,
             from: 'step:null',
             to: `step:${plannedKey ?? stepId}`,
             reason: `Linked Brief ${brief.key} to mirrored RunStep for Plan phase ${brief.phaseId}.`,
           })
-        }
-      }
-    }
-
-    const nonTerminalRunsForIssue = allProjectRuns.filter(
-      (candidate) =>
-        candidate.issueId === run.issueId &&
-        !isTerminalRunStatus(candidate.status)
-    )
-    const issueIsDone = issue?.workflowState.category === 'completed'
-    const hasAnyMergedPrOnIssue = issuePrLinks.some(
-      (link) =>
-        link.state === 'merged' || link.codePullRequest?.state === 'merged'
-    )
-    const mergedPrLink =
-      issuePrLinks.find(
-        (link) =>
-          (link.state === 'merged' ||
-            link.codePullRequest?.state === 'merged') &&
-          (link.runId === run.id ||
-            (link.runId === null && nonTerminalRunsForIssue.length === 1))
-      ) ?? null
-    const hasMergedPr = mergedPrLink !== null
-    const hasRunCompletedReport = runExecutions.some(hasCompletedFinalReport)
-    const hasRunWorkRecorded = hasRunCompletedReport || hasMergedPr
-    const canCompleteRun = hasMergedPr || (issueIsDone && hasRunCompletedReport)
-    const hasStarted =
-      runExecutions.some((exec) => exec.briefId !== null) ||
-      run.status === 'implementing' ||
-      run.status === 'verifying' ||
-      canCompleteRun
-
-    let currentRunStatus = run.status
-
-    // 1b. Phase 1 Rule 3 (Implementation start -> Run, draft Plans, agreed Decisions).
-    if (!isTerminalRunStatus(currentRunStatus) && hasStarted) {
-      const linkedPlanIds = new Set<string>()
-      if (run.planId) linkedPlanIds.add(run.planId)
-      for (const assoc of simAssociations) {
-        if (
-          (assoc.targetType === 'issue' && assoc.targetId === run.issueId) ||
-          (assoc.targetType === 'run' && assoc.targetId === run.id)
-        ) {
-          linkedPlanIds.add(assoc.planId)
-        }
-      }
-      const planIdList = [...linkedPlanIds]
-      const linkedPhaseIds =
-        planIdList.length === 0
-          ? []
-          : planIdList.length === 1 && planIdList[0] === run.planId
-            ? effectiveRunPlanPhases.map((p) => p.id)
-            : (await plans.listPlanPhaseIdsForPlans(tenantId, planIdList)).map(
-                (p) => p.id
-              )
-
-      const decisionScopes: Array<{
-        runId?: string
-        planId?: { in: string[] }
-        phaseId?: { in: string[] }
-      }> = [{ runId: run.id }]
-      if (planIdList.length > 0) {
-        decisionScopes.push({ planId: { in: planIdList } })
-      }
-      if (linkedPhaseIds.length > 0) {
-        decisionScopes.push({ phaseId: { in: linkedPhaseIds } })
-      }
-
-      const proposedDecisions = await prisma.decision.findMany({
-        where: { tenantId, status: 'proposed', OR: decisionScopes },
-        select: {
-          id: true,
-          runId: true,
-          stepId: true,
-          number: true,
-          title: true,
-          kind: true,
-          status: true,
-          decisionMarkdown: true,
-        },
-      })
-      const decisionById = new Map(proposedDecisions.map((d) => [d.id, d]))
-      const openDecisions = proposedDecisions.filter((d) => isOpenDecision(d))
-      const agreedDecisions = proposedDecisions.filter(
-        (d) => !isOpenDecision(d)
-      )
-      const decisionApprovalError =
-        agreedDecisions.length > 0 ? await getDecisionApprovalError() : null
-
-      if (dryRun) {
-        const hops = planRunImplementationHops(currentRunStatus)
-        if (hops.length > 0) {
-          const nextRunStatus = hops[hops.length - 1]!
-          changes.push({
-            record: `run:${run.id}`,
-            from: currentRunStatus,
-            to: nextRunStatus,
-            reason: `Implementation started on Run ${run.id}.`,
-          })
-          currentRunStatus = nextRunStatus
-          simRunState.set(run.id, { status: currentRunStatus, result: run.result })
-        }
-        for (const planId of planIdList) {
-          if (
-            simPlanStatus.has(planId) &&
-            effectivePlanStatus(simPlanStatus.get(planId)) === 'draft'
-          ) {
-            simPlanStatus.set(planId, 'active')
-            changes.push({
-              record: `plan:${planId}`,
-              from: 'draft',
-              to: 'active',
-              reason: `Implementation started on Run ${run.id}.`,
-            })
-          }
-        }
-        if (decisionApprovalError && agreedDecisions.length > 0) {
-          warnOnce(
-            formatHumanDecisionApprovalWarning(
-              run.id,
-              decisionApprovalError.message,
-              agreedDecisions
-            )
+        } else if (stepId) {
+          const backfillRes = await planService.updateBrief(
+            organizationId,
+            brief.id,
+            { stepId }
           )
-        }
-        for (const decision of proposedDecisions) {
-          if (isOpenDecision(decision)) {
-            const label = formatDecisionDisplayId(decision.number) ?? decision.id
+          if (backfillRes.error) {
             warnOnce(
-              `Open Decision ${label} ("${decision.title}") left proposed; awaiting user approval.`
+              `Could not link Brief ${brief.id} to Step ${stepId}: ${backfillRes.error.message}`
             )
-          } else if (!decisionApprovalError) {
-            changes.push({
-              record: `decision:${decision.id}`,
-              from: 'proposed',
-              to: 'accepted',
-              reason: `Implementation started on Run ${run.id} (D02).`,
-            })
-          }
-        }
-      } else {
-        const needsRunAdvance =
-          planRunImplementationHops(currentRunStatus).length > 0
-        const hasDraftLinkedPlan = planIdList.some(
-          (planId) =>
-            simPlanStatus.has(planId) &&
-            effectivePlanStatus(simPlanStatus.get(planId)) === 'draft'
-        )
-
-        if (decisionApprovalError && agreedDecisions.length > 0) {
-          warnOnce(
-            formatHumanDecisionApprovalWarning(
-              run.id,
-              decisionApprovalError.message,
-              agreedDecisions
-            )
-          )
-          // Advance the Run and activate draft Plans directly without calling
-          // cascadeImplementationStart, which would otherwise accept remaining
-          // proposed agreed Decisions via updateDecision.
-          if (needsRunAdvance || hasDraftLinkedPlan) {
-            const prevRunStatus = currentRunStatus
-            const implRes =
-              await advanceRunAndActivatePlansWithoutAcceptingDecisions({
-                tenantId,
-                runId: run.id,
-                planIdList,
-              })
-            if (implRes.runStatusHops.length > 0) {
-              currentRunStatus =
-                implRes.runStatusHops[implRes.runStatusHops.length - 1]!
-              simRunState.set(run.id, {
-                status: currentRunStatus,
-                result: run.result,
-              })
-              changes.push({
-                record: `run:${run.id}`,
-                from: prevRunStatus,
-                to: currentRunStatus,
-                reason: `Implementation started on Run ${run.id}.`,
-              })
-            }
-            for (const activatedPlanId of implRes.activatedPlanIds) {
-              simPlanStatus.set(activatedPlanId, 'active')
-              changes.push({
-                record: `plan:${activatedPlanId}`,
-                from: 'draft',
-                to: 'active',
-                reason: `Implementation started on Run ${run.id}.`,
-              })
-            }
-          }
-          for (const decision of openDecisions) {
-            const label = formatDecisionDisplayId(decision.number) ?? decision.id
-            warnOnce(
-              `Open Decision ${label} ("${decision.title}") left proposed; awaiting user approval.`
-            )
-          }
-        } else {
-          // Accept agreed Decisions in one batched write (plus one createMany for
-          // decision.accepted history events) before cascadeImplementationStart so
-          // cascadeImplementationStart does not perform one updateDecision round trip each.
-          const batchedAcceptedIds = await acceptAgreedDecisionsBatched({
-            tenantId,
-            projectId,
-            runId: run.id,
-            issueId: run.issueId,
-            decisions: agreedDecisions,
-            approvalError: decisionApprovalError,
-          })
-
-          const cascadeAcceptedIds: string[] = []
-          if (needsRunAdvance || hasDraftLinkedPlan || openDecisions.length > 0) {
-            const prevRunStatus = currentRunStatus
-            const implRes = await cascadeImplementationStart(tenantId, run.id, {
-              organizationId,
-            })
-            if (implRes.runStatusHops.length > 0) {
-              currentRunStatus =
-                implRes.runStatusHops[implRes.runStatusHops.length - 1]!
-              simRunState.set(run.id, {
-                status: currentRunStatus,
-                result: run.result,
-              })
-              changes.push({
-                record: `run:${run.id}`,
-                from: prevRunStatus,
-                to: currentRunStatus,
-                reason: `Implementation started on Run ${run.id}.`,
-              })
-            }
-            for (const activatedPlanId of implRes.activatedPlanIds) {
-              simPlanStatus.set(activatedPlanId, 'active')
-              changes.push({
-                record: `plan:${activatedPlanId}`,
-                from: 'draft',
-                to: 'active',
-                reason: `Implementation started on Run ${run.id}.`,
-              })
-            }
-            cascadeAcceptedIds.push(...implRes.acceptedDecisionIds)
-            for (const openId of implRes.openDecisionIds) {
-              const decision = decisionById.get(openId)
-              const label =
-                formatDecisionDisplayId(decision?.number) ?? openId
-              warnOnce(
-                `Open Decision ${label} ("${decision?.title ?? openId}") left proposed; awaiting user approval.`
-              )
-            }
-          }
-
-          const recordedAcceptedIds = new Set<string>()
-          for (const acceptedId of [
-            ...batchedAcceptedIds,
-            ...cascadeAcceptedIds,
-          ]) {
-            if (recordedAcceptedIds.has(acceptedId)) continue
-            recordedAcceptedIds.add(acceptedId)
-            changes.push({
-              record: `decision:${acceptedId}`,
-              from: 'proposed',
-              to: 'accepted',
-              reason: `Implementation started on Run ${run.id} (D02).`,
-            })
-          }
-        }
-      }
-    }
-
-    // 1c. Phase 1 Rule 1 & Rule 2 (Execution reports -> Brief -> Step & PlanPhase).
-    const preStepStatus = new Map(runSteps.map((s) => [s.id, s.status]))
-    const prePhaseStatus = new Map(
-      effectiveRunPlanPhases.map((p) => [p.id, p.status])
-    )
-    const simBriefStatus = new Map(runBriefs.map((b) => [b.id, b.status]))
-    let cascadedAnyBrief = false
-
-    for (const brief of runBriefs) {
-      if (brief.status === 'superseded') continue
-      const briefExecs = runExecutions.filter((e) => e.briefId === brief.id)
-      const completedExec =
-        briefExecs.find(
-          (e) => effectiveFinalReportResult(e) === 'completed'
-        ) ?? null
-      const failedExec =
-        briefExecs.find((e) => {
-          const r = effectiveFinalReportResult(e)
-          return r === 'failed' || r === 'blocked'
-        }) ?? null
-      const targetExec = completedExec ?? failedExec
-      const targetResult = targetExec
-        ? effectiveFinalReportResult(targetExec)
-        : null
-
-      const stepIdForBrief = effectiveBriefStepId.get(brief.id) ?? null
-      const stepNeedsCascade =
-        stepIdForBrief !== null &&
-        !isTerminalStepStatus(preStepStatus.get(stepIdForBrief))
-      const phaseNeedsCascade =
-        brief.phaseId !== null &&
-        !isTerminalPhaseStatus(prePhaseStatus.get(brief.phaseId))
-
-      if (targetExec && targetResult) {
-        const anotherCompleted =
-          completedExec !== null && completedExec.id !== targetExec.id
-        const nextBriefStatus = deriveBriefStatusFromReport(
-          brief.status,
-          targetResult,
-          anotherCompleted
-        )
-        if (dryRun) {
-          if (nextBriefStatus) {
-            simBriefStatus.set(brief.id, nextBriefStatus)
+          } else {
+            effectiveBriefStepId.set(brief.id, stepId)
             changes.push({
               record: `brief:${brief.id}`,
-              from: brief.status,
-              to: nextBriefStatus,
-              reason: `Final Execution ${targetExec.id} reported ${targetResult}.`,
+              from: 'step:null',
+              to: `step:${plannedKey ?? stepId}`,
+              reason: `Linked Brief ${brief.key} to mirrored RunStep for Plan phase ${brief.phaseId}.`,
             })
           }
-        } else {
-          const needsBriefWrite =
-            nextBriefStatus !== null ||
-            (targetResult === 'completed' && brief.closedAt === null)
-          if (needsBriefWrite) {
-            cascadedAnyBrief = true
-            const reportRes = await cascadeExecutionReportFinal(
-              tenantId,
-              targetExec.id,
-              targetResult
+        }
+      }
+
+      const nonTerminalRunsForIssue = allProjectRuns.filter(
+        (candidate) =>
+          candidate.issueId === run.issueId &&
+          !isTerminalRunStatus(candidate.status)
+      )
+      const issueIsDone = issue?.workflowState.category === 'completed'
+      const hasAnyMergedPrOnIssue = issuePrLinks.some(
+        (link) =>
+          link.state === 'merged' || link.codePullRequest?.state === 'merged'
+      )
+      const mergedPrLink =
+        issuePrLinks.find(
+          (link) =>
+            (link.state === 'merged' ||
+              link.codePullRequest?.state === 'merged') &&
+            (link.runId === run.id ||
+              (link.runId === null && nonTerminalRunsForIssue.length === 1))
+        ) ?? null
+      const hasMergedPr = mergedPrLink !== null
+      const hasRunCompletedReport = runExecutions.some(hasCompletedFinalReport)
+      const hasRunWorkRecorded = hasRunCompletedReport || hasMergedPr
+      const canCompleteRun =
+        hasMergedPr || (issueIsDone && hasRunCompletedReport)
+      const hasStarted =
+        runExecutions.some((exec) => exec.briefId !== null) ||
+        run.status === 'implementing' ||
+        run.status === 'verifying' ||
+        canCompleteRun
+
+      let currentRunStatus = run.status
+
+      // 1b. Phase 1 Rule 3 (Implementation start -> Run, draft Plans, agreed Decisions).
+      if (!isTerminalRunStatus(currentRunStatus) && hasStarted) {
+        const linkedPlanIds = new Set<string>()
+        if (run.planId) linkedPlanIds.add(run.planId)
+        for (const assoc of simAssociations) {
+          if (
+            (assoc.targetType === 'issue' && assoc.targetId === run.issueId) ||
+            (assoc.targetType === 'run' && assoc.targetId === run.id)
+          ) {
+            linkedPlanIds.add(assoc.planId)
+          }
+        }
+        const planIdList = [...linkedPlanIds]
+        const linkedPhaseIds =
+          planIdList.length === 0
+            ? []
+            : planIdList.length === 1 && planIdList[0] === run.planId
+              ? effectiveRunPlanPhases.map((p) => p.id)
+              : (
+                  await plans.listPlanPhaseIdsForPlans(tenantId, planIdList)
+                ).map((p) => p.id)
+
+        const decisionScopes: Array<{
+          runId?: string
+          planId?: { in: string[] }
+          phaseId?: { in: string[] }
+        }> = [{ runId: run.id }]
+        if (planIdList.length > 0) {
+          decisionScopes.push({ planId: { in: planIdList } })
+        }
+        if (linkedPhaseIds.length > 0) {
+          decisionScopes.push({ phaseId: { in: linkedPhaseIds } })
+        }
+
+        const proposedDecisions = await prisma.decision.findMany({
+          where: { tenantId, status: 'proposed', OR: decisionScopes },
+          select: {
+            id: true,
+            runId: true,
+            stepId: true,
+            number: true,
+            title: true,
+            kind: true,
+            status: true,
+            decisionMarkdown: true,
+          },
+        })
+        const decisionById = new Map(proposedDecisions.map((d) => [d.id, d]))
+        const openDecisions = proposedDecisions.filter((d) => isOpenDecision(d))
+        const agreedDecisions = proposedDecisions.filter(
+          (d) => !isOpenDecision(d)
+        )
+        const decisionApprovalError =
+          agreedDecisions.length > 0 ? await getDecisionApprovalError() : null
+
+        if (dryRun) {
+          const hops = planRunImplementationHops(currentRunStatus)
+          if (hops.length > 0) {
+            const nextRunStatus = hops[hops.length - 1]!
+            changes.push({
+              record: `run:${run.id}`,
+              from: currentRunStatus,
+              to: nextRunStatus,
+              reason: `Implementation started on Run ${run.id}.`,
+            })
+            currentRunStatus = nextRunStatus
+            simRunState.set(run.id, {
+              status: currentRunStatus,
+              result: run.result,
+            })
+          }
+          for (const planId of planIdList) {
+            if (
+              simPlanStatus.has(planId) &&
+              effectivePlanStatus(simPlanStatus.get(planId)) === 'draft'
+            ) {
+              simPlanStatus.set(planId, 'active')
+              changes.push({
+                record: `plan:${planId}`,
+                from: 'draft',
+                to: 'active',
+                reason: `Implementation started on Run ${run.id}.`,
+              })
+            }
+          }
+          if (decisionApprovalError && agreedDecisions.length > 0) {
+            warnOnce(
+              formatHumanDecisionApprovalWarning(
+                run.id,
+                decisionApprovalError.message,
+                agreedDecisions
+              )
             )
-            if (reportRes.briefUpdated && reportRes.briefStatus) {
-              simBriefStatus.set(brief.id, reportRes.briefStatus)
+          }
+          for (const decision of proposedDecisions) {
+            if (isOpenDecision(decision)) {
+              const label =
+                formatDecisionDisplayId(decision.number) ?? decision.id
+              warnOnce(
+                `Open Decision ${label} ("${decision.title}") left proposed; awaiting user approval.`
+              )
+            } else if (!decisionApprovalError) {
+              changes.push({
+                record: `decision:${decision.id}`,
+                from: 'proposed',
+                to: 'accepted',
+                reason: `Implementation started on Run ${run.id} (D02).`,
+              })
+            }
+          }
+        } else {
+          const needsRunAdvance =
+            planRunImplementationHops(currentRunStatus).length > 0
+          const hasDraftLinkedPlan = planIdList.some(
+            (planId) =>
+              simPlanStatus.has(planId) &&
+              effectivePlanStatus(simPlanStatus.get(planId)) === 'draft'
+          )
+
+          if (decisionApprovalError && agreedDecisions.length > 0) {
+            warnOnce(
+              formatHumanDecisionApprovalWarning(
+                run.id,
+                decisionApprovalError.message,
+                agreedDecisions
+              )
+            )
+            // Advance the Run and activate draft Plans directly without calling
+            // cascadeImplementationStart, which would otherwise accept remaining
+            // proposed agreed Decisions via updateDecision.
+            if (needsRunAdvance || hasDraftLinkedPlan) {
+              const prevRunStatus = currentRunStatus
+              const implRes =
+                await advanceRunAndActivatePlansWithoutAcceptingDecisions({
+                  tenantId,
+                  runId: run.id,
+                  planIdList,
+                })
+              if (implRes.runStatusHops.length > 0) {
+                currentRunStatus =
+                  implRes.runStatusHops[implRes.runStatusHops.length - 1]!
+                simRunState.set(run.id, {
+                  status: currentRunStatus,
+                  result: run.result,
+                })
+                changes.push({
+                  record: `run:${run.id}`,
+                  from: prevRunStatus,
+                  to: currentRunStatus,
+                  reason: `Implementation started on Run ${run.id}.`,
+                })
+              }
+              for (const activatedPlanId of implRes.activatedPlanIds) {
+                simPlanStatus.set(activatedPlanId, 'active')
+                changes.push({
+                  record: `plan:${activatedPlanId}`,
+                  from: 'draft',
+                  to: 'active',
+                  reason: `Implementation started on Run ${run.id}.`,
+                })
+              }
+            }
+            for (const decision of openDecisions) {
+              const label =
+                formatDecisionDisplayId(decision.number) ?? decision.id
+              warnOnce(
+                `Open Decision ${label} ("${decision.title}") left proposed; awaiting user approval.`
+              )
+            }
+          } else {
+            // Accept agreed Decisions in one batched write (plus one createMany for
+            // decision.accepted history events) before cascadeImplementationStart so
+            // cascadeImplementationStart does not perform one updateDecision round trip each.
+            const batchedAcceptedIds = await acceptAgreedDecisionsBatched({
+              tenantId,
+              projectId,
+              runId: run.id,
+              issueId: run.issueId,
+              decisions: agreedDecisions,
+              approvalError: decisionApprovalError,
+            })
+
+            const cascadeAcceptedIds: string[] = []
+            if (
+              needsRunAdvance ||
+              hasDraftLinkedPlan ||
+              openDecisions.length > 0
+            ) {
+              const prevRunStatus = currentRunStatus
+              const implRes = await cascadeImplementationStart(
+                tenantId,
+                run.id,
+                {
+                  organizationId,
+                }
+              )
+              if (implRes.runStatusHops.length > 0) {
+                currentRunStatus =
+                  implRes.runStatusHops[implRes.runStatusHops.length - 1]!
+                simRunState.set(run.id, {
+                  status: currentRunStatus,
+                  result: run.result,
+                })
+                changes.push({
+                  record: `run:${run.id}`,
+                  from: prevRunStatus,
+                  to: currentRunStatus,
+                  reason: `Implementation started on Run ${run.id}.`,
+                })
+              }
+              for (const activatedPlanId of implRes.activatedPlanIds) {
+                simPlanStatus.set(activatedPlanId, 'active')
+                changes.push({
+                  record: `plan:${activatedPlanId}`,
+                  from: 'draft',
+                  to: 'active',
+                  reason: `Implementation started on Run ${run.id}.`,
+                })
+              }
+              cascadeAcceptedIds.push(...implRes.acceptedDecisionIds)
+              for (const openId of implRes.openDecisionIds) {
+                const decision = decisionById.get(openId)
+                const label =
+                  formatDecisionDisplayId(decision?.number) ?? openId
+                warnOnce(
+                  `Open Decision ${label} ("${decision?.title ?? openId}") left proposed; awaiting user approval.`
+                )
+              }
+            }
+
+            const recordedAcceptedIds = new Set<string>()
+            for (const acceptedId of [
+              ...batchedAcceptedIds,
+              ...cascadeAcceptedIds,
+            ]) {
+              if (recordedAcceptedIds.has(acceptedId)) continue
+              recordedAcceptedIds.add(acceptedId)
+              changes.push({
+                record: `decision:${acceptedId}`,
+                from: 'proposed',
+                to: 'accepted',
+                reason: `Implementation started on Run ${run.id} (D02).`,
+              })
+            }
+          }
+        }
+      }
+
+      // 1c. Phase 1 Rule 1 & Rule 2 (Execution reports -> Brief -> Step & PlanPhase).
+      const preStepStatus = new Map(runSteps.map((s) => [s.id, s.status]))
+      const prePhaseStatus = new Map(
+        effectiveRunPlanPhases.map((p) => [p.id, p.status])
+      )
+      const simBriefStatus = new Map(runBriefs.map((b) => [b.id, b.status]))
+      let cascadedAnyBrief = false
+
+      for (const brief of runBriefs) {
+        if (brief.status === 'superseded') continue
+        const briefExecs = runExecutions.filter((e) => e.briefId === brief.id)
+        const completedExec =
+          briefExecs.find(
+            (e) => effectiveFinalReportResult(e) === 'completed'
+          ) ?? null
+        const failedExec =
+          briefExecs.find((e) => {
+            const r = effectiveFinalReportResult(e)
+            return r === 'failed' || r === 'blocked'
+          }) ?? null
+        const targetExec = completedExec ?? failedExec
+        const targetResult = targetExec
+          ? effectiveFinalReportResult(targetExec)
+          : null
+
+        const stepIdForBrief = effectiveBriefStepId.get(brief.id) ?? null
+        const stepNeedsCascade =
+          stepIdForBrief !== null &&
+          !isTerminalStepStatus(preStepStatus.get(stepIdForBrief))
+        const phaseNeedsCascade =
+          brief.phaseId !== null &&
+          !isTerminalPhaseStatus(prePhaseStatus.get(brief.phaseId))
+
+        if (targetExec && targetResult) {
+          const anotherCompleted =
+            completedExec !== null && completedExec.id !== targetExec.id
+          const nextBriefStatus = deriveBriefStatusFromReport(
+            brief.status,
+            targetResult,
+            anotherCompleted
+          )
+          if (dryRun) {
+            if (nextBriefStatus) {
+              simBriefStatus.set(brief.id, nextBriefStatus)
               changes.push({
                 record: `brief:${brief.id}`,
                 from: brief.status,
-                to: reportRes.briefStatus,
+                to: nextBriefStatus,
                 reason: `Final Execution ${targetExec.id} reported ${targetResult}.`,
               })
             }
-          } else if (stepNeedsCascade || phaseNeedsCascade) {
-            cascadedAnyBrief = true
-            await cascadeBriefTerminal(tenantId, brief.id)
+          } else {
+            const needsBriefWrite =
+              nextBriefStatus !== null ||
+              (targetResult === 'completed' && brief.closedAt === null)
+            if (needsBriefWrite) {
+              cascadedAnyBrief = true
+              const reportRes = await cascadeExecutionReportFinal(
+                tenantId,
+                targetExec.id,
+                targetResult
+              )
+              if (reportRes.briefUpdated && reportRes.briefStatus) {
+                simBriefStatus.set(brief.id, reportRes.briefStatus)
+                changes.push({
+                  record: `brief:${brief.id}`,
+                  from: brief.status,
+                  to: reportRes.briefStatus,
+                  reason: `Final Execution ${targetExec.id} reported ${targetResult}.`,
+                })
+              }
+            } else if (stepNeedsCascade || phaseNeedsCascade) {
+              cascadedAnyBrief = true
+              await cascadeBriefTerminal(tenantId, brief.id)
+            }
+          }
+        } else if (
+          !dryRun &&
+          (brief.status === 'completed' || brief.status === 'failed') &&
+          (stepNeedsCascade || phaseNeedsCascade)
+        ) {
+          cascadedAnyBrief = true
+          await cascadeBriefTerminal(tenantId, brief.id)
+        }
+      }
+
+      if (dryRun) {
+        if (currentRunStatus !== 'canceled' && currentRunStatus !== 'failed') {
+          for (const step of runSteps) {
+            if (step.status === 'completed' || step.status === 'canceled')
+              continue
+            const stepBriefs = runBriefs
+              .filter((b) => effectiveBriefStepId.get(b.id) === step.id)
+              .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
+            if (shouldCompleteFromBriefs(stepBriefs)) {
+              changes.push({
+                record: `step:${step.id}`,
+                from: step.status,
+                to: 'completed',
+                reason: `All non-superseded Briefs on Step ${step.key} finished with at least one completed.`,
+              })
+            }
+          }
+          for (const [, stepKey] of plannedStepKeyByPhaseId) {
+            const plannedStepToken = `planned:${run.id}:${stepKey}`
+            const stepBriefs = runBriefs
+              .filter(
+                (b) => effectiveBriefStepId.get(b.id) === plannedStepToken
+              )
+              .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
+            if (shouldCompleteFromBriefs(stepBriefs)) {
+              changes.push({
+                record: `step:${run.id}:${stepKey}`,
+                from: 'planned',
+                to: 'completed',
+                reason: `All non-superseded Briefs on Step ${stepKey} finished with at least one completed.`,
+              })
+            }
           }
         }
-      } else if (
-        !dryRun &&
-        (brief.status === 'completed' || brief.status === 'failed') &&
-        (stepNeedsCascade || phaseNeedsCascade)
-      ) {
-        cascadedAnyBrief = true
-        await cascadeBriefTerminal(tenantId, brief.id)
-      }
-    }
-
-    if (dryRun) {
-      if (currentRunStatus !== 'canceled' && currentRunStatus !== 'failed') {
-        for (const step of runSteps) {
-          if (step.status === 'completed' || step.status === 'canceled') continue
-          const stepBriefs = runBriefs
-            .filter((b) => effectiveBriefStepId.get(b.id) === step.id)
-            .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
-          if (shouldCompleteFromBriefs(stepBriefs)) {
+        for (const phase of effectiveRunPlanPhases) {
+          if (phase.status === 'done' || phase.status === 'canceled') continue
+          const allPhaseBriefs = await prisma.brief.findMany({
+            where: { tenantId, phaseId: phase.id },
+            select: { id: true, status: true },
+          })
+          const effectivePhaseBriefs = allPhaseBriefs.map((b) => ({
+            status: simBriefStatus.get(b.id) ?? b.status,
+          }))
+          if (shouldCompleteFromBriefs(effectivePhaseBriefs)) {
             changes.push({
-              record: `step:${step.id}`,
-              from: step.status,
-              to: 'completed',
+              record: `phase:${phase.id}`,
+              from: phase.status,
+              to: 'done',
+              reason: `All non-superseded Briefs on Plan phase ${phase.number} finished with at least one completed.`,
+            })
+          }
+        }
+      } else if (cascadedAnyBrief) {
+        const [postSteps, postPhases] = await Promise.all([
+          prisma.runStep.findMany({
+            where: { tenantId, runId: run.id },
+            select: { id: true, key: true, status: true },
+          }),
+          run.planId
+            ? plans.listPlanPhaseSummaries(tenantId, run.planId)
+            : Promise.resolve([]),
+        ])
+        for (const step of postSteps) {
+          const before = preStepStatus.get(step.id)
+          if (before !== undefined && before !== step.status) {
+            const mirroredKey = mirroredStepKeyById.get(step.id)
+            changes.push({
+              record: mirroredKey
+                ? `step:${run.id}:${mirroredKey}`
+                : `step:${step.id}`,
+              from: before,
+              to: step.status,
               reason: `All non-superseded Briefs on Step ${step.key} finished with at least one completed.`,
             })
           }
         }
-        for (const [, stepKey] of plannedStepKeyByPhaseId) {
-          const plannedStepToken = `planned:${run.id}:${stepKey}`
-          const stepBriefs = runBriefs
-            .filter((b) => effectiveBriefStepId.get(b.id) === plannedStepToken)
-            .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
-          if (shouldCompleteFromBriefs(stepBriefs)) {
+        for (const phase of postPhases) {
+          const before = prePhaseStatus.get(phase.id)
+          if (before !== undefined && before !== phase.status) {
             changes.push({
-              record: `step:${run.id}:${stepKey}`,
-              from: 'planned',
-              to: 'completed',
-              reason: `All non-superseded Briefs on Step ${stepKey} finished with at least one completed.`,
+              record: `phase:${phase.id}`,
+              from: before,
+              to: phase.status,
+              reason: `All non-superseded Briefs on Plan phase ${phase.number} finished with at least one completed.`,
             })
           }
         }
       }
-      for (const phase of effectiveRunPlanPhases) {
-        if (phase.status === 'done' || phase.status === 'canceled') continue
-        const allPhaseBriefs = await prisma.brief.findMany({
-          where: { tenantId, phaseId: phase.id },
-          select: { id: true, status: true },
-        })
-        const effectivePhaseBriefs = allPhaseBriefs.map((b) => ({
-          status: simBriefStatus.get(b.id) ?? b.status,
-        }))
-        if (shouldCompleteFromBriefs(effectivePhaseBriefs)) {
-          changes.push({
-            record: `phase:${phase.id}`,
-            from: phase.status,
-            to: 'done',
-            reason: `All non-superseded Briefs on Plan phase ${phase.number} finished with at least one completed.`,
-          })
-        }
-      }
-    } else if (cascadedAnyBrief) {
-      const [postSteps, postPhases] = await Promise.all([
-        prisma.runStep.findMany({
-          where: { tenantId, runId: run.id },
-          select: { id: true, key: true, status: true },
-        }),
-        run.planId
-          ? plans.listPlanPhaseSummaries(tenantId, run.planId)
-          : Promise.resolve([]),
-      ])
-      for (const step of postSteps) {
-        const before = preStepStatus.get(step.id)
-        if (before !== undefined && before !== step.status) {
-          const mirroredKey = mirroredStepKeyById.get(step.id)
-          changes.push({
-            record: mirroredKey
-              ? `step:${run.id}:${mirroredKey}`
-              : `step:${step.id}`,
-            from: before,
-            to: step.status,
-            reason: `All non-superseded Briefs on Step ${step.key} finished with at least one completed.`,
-          })
-        }
-      }
-      for (const phase of postPhases) {
-        const before = prePhaseStatus.get(phase.id)
-        if (before !== undefined && before !== phase.status) {
-          changes.push({
-            record: `phase:${phase.id}`,
-            from: before,
-            to: phase.status,
-            reason: `All non-superseded Briefs on Plan phase ${phase.number} finished with at least one completed.`,
-          })
-        }
-      }
-    }
 
-    // 1d. Run completion (only when the Run has recorded work: a merged PR
-    // attributed to this Run, or a done Issue plus at least one Execution with
-    // a completed final report; otherwise warn and never complete).
-    const preIssueStatus = issue?.status ?? null
-    const preIssueCategory = issue?.workflowState.category ?? null
-    const hasKnownPlan = run.planId !== null && planById.has(run.planId)
-    const prePlanStatus =
-      run.planId && hasKnownPlan
-        ? effectivePlanStatus(
-            simPlanStatus.get(run.planId) ?? planById.get(run.planId)?.status
+      // 1d. Run completion (only when the Run has recorded work: a merged PR
+      // attributed to this Run, or a done Issue plus at least one Execution with
+      // a completed final report; otherwise warn and never complete).
+      const preIssueStatus = issue?.status ?? null
+      const preIssueCategory = issue?.workflowState.category ?? null
+      const hasKnownPlan = run.planId !== null && planById.has(run.planId)
+      const prePlanStatus =
+        run.planId && hasKnownPlan
+          ? effectivePlanStatus(
+              simPlanStatus.get(run.planId) ?? planById.get(run.planId)?.status
+            )
+          : null
+
+      if (!isTerminalRunStatus(currentRunStatus)) {
+        if (canCompleteRun) {
+          const completionReason = mergedPrLink
+            ? `Merged pull request ${mergedPrLink.url} exists for Run ${run.id}.`
+            : `Linked Issue ${issue!.identifier} is completed.`
+
+          const runningRoot = runExecutions.find(
+            (exec) =>
+              exec.parentExecutionId === null &&
+              exec.status === 'running' &&
+              (exec.role === 'implementer' || exec.role === 'orchestrator')
           )
-        : null
+          const blockingExecutions = runExecutions.filter(
+            (exec) =>
+              (exec.status === 'queued' || exec.status === 'running') &&
+              exec.id !== runningRoot?.id
+          )
 
-    if (!isTerminalRunStatus(currentRunStatus)) {
-      if (canCompleteRun) {
-        const completionReason = mergedPrLink
-          ? `Merged pull request ${mergedPrLink.url} exists for Run ${run.id}.`
-          : `Linked Issue ${issue!.identifier} is completed.`
+          if (blockingExecutions.length > 0) {
+            warnOnce(
+              `Run ${run.id} could not be completed: This run cannot be completed yet. (executions: ${blockingExecutions.map(formatBlockingExecution).join(', ')})`
+            )
+          } else if (dryRun) {
+            changes.push({
+              record: `run:${run.id}`,
+              from: currentRunStatus,
+              to: 'completed',
+              reason: completionReason,
+            })
+            currentRunStatus = 'completed'
+            simRunState.set(run.id, {
+              status: 'completed',
+              result: 'completed',
+            })
 
-        const runningRoot = runExecutions.find(
-          (exec) =>
-            exec.parentExecutionId === null &&
-            exec.status === 'running' &&
-            (exec.role === 'implementer' || exec.role === 'orchestrator')
-        )
-        const blockingExecutions = runExecutions.filter(
-          (exec) =>
-            (exec.status === 'queued' || exec.status === 'running') &&
-            exec.id !== runningRoot?.id
-        )
+            if (
+              issue &&
+              preIssueCategory !== 'completed' &&
+              preIssueCategory !== 'canceled'
+            ) {
+              simIssueCategory.set(issue.id, 'completed')
+              changes.push({
+                record: `issue:${issue.identifier}`,
+                from: preIssueStatus,
+                to: 'completed',
+                reason: `Run ${run.id} completed.`,
+              })
+            }
+            if (run.planId && hasKnownPlan) {
+              const pinnedRuns = allProjectRuns
+                .filter((candidate) => candidate.planId === run.planId)
+                .map(
+                  (candidate) =>
+                    simRunState.get(candidate.id) ?? {
+                      status: candidate.status,
+                      result: candidate.result,
+                    }
+                )
+              if (shouldCompletePlanFromRuns(prePlanStatus, pinnedRuns)) {
+                simPlanStatus.set(run.planId, 'completed')
+                recordPlanCompletionChanges(run.planId, prePlanStatus)
+              }
+            }
+          } else {
+            let completionBlocker: string | null = null
+            const hopsToVerifying =
+              TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
+            let steppedStatus = currentRunStatus
+            for (const nextStatus of hopsToVerifying) {
+              const transitionRes = await deliveryService.updateRun(
+                organizationId,
+                run.id,
+                { status: nextStatus }
+              )
+              if (transitionRes.error) {
+                completionBlocker = `Could not advance Run ${run.id} from ${steppedStatus} to ${nextStatus}: ${transitionRes.error.message}`
+                break
+              }
+              steppedStatus = transitionRes.data.status
+            }
 
-        if (blockingExecutions.length > 0) {
+            if (!completionBlocker && steppedStatus === 'verifying') {
+              const execById = new Map<string, ExecutionActivityRow>(
+                runExecutions.map((exec) => [exec.id, exec])
+              )
+              const completeRes = await deliveryService.completeRun(
+                organizationId,
+                run.id,
+                {
+                  result: 'completed',
+                  completionSummary: completionReason,
+                  ...(runningRoot
+                    ? { finalizingExecutionId: runningRoot.id }
+                    : {}),
+                },
+                null,
+                false,
+                undefined,
+                !runningRoot
+              )
+              if (completeRes.error) {
+                const blockerDetails = formatCompletionBlockers(
+                  completeRes.error.blockers,
+                  execById
+                )
+                completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
+              } else {
+                changes.push({
+                  record: `run:${run.id}`,
+                  from: currentRunStatus,
+                  to: 'completed',
+                  reason: completionReason,
+                })
+                currentRunStatus = 'completed'
+                simRunState.set(run.id, {
+                  status: 'completed',
+                  result: 'completed',
+                })
+
+                // Ensure Phase 1 Rule 4 ran completely (idempotent if completeRun already ran it).
+                // Goal derivation runs strictly forward-only in step 3.
+                await cascadeRunCompleted(tenantId, run.id, {
+                  organizationId,
+                  cascadeGoal: false,
+                })
+
+                if (issue) {
+                  const postIssue = await prisma.issue.findFirst({
+                    where: { tenantId, id: issue.id, deletedAt: null },
+                    select: {
+                      status: true,
+                      workflowState: { select: { category: true } },
+                    },
+                  })
+                  if (postIssue && postIssue.status !== preIssueStatus) {
+                    simIssueCategory.set(
+                      issue.id,
+                      postIssue.workflowState.category
+                    )
+                    changes.push({
+                      record: `issue:${issue.identifier}`,
+                      from: preIssueStatus,
+                      to: postIssue.workflowState.category,
+                      reason: `Run ${run.id} completed.`,
+                    })
+                  }
+                }
+                if (run.planId) {
+                  const postPlan = await plans.findPlanSummary(
+                    tenantId,
+                    run.planId
+                  )
+                  const effectivePost = postPlan
+                    ? effectivePlanStatus(postPlan.status)
+                    : null
+                  if (postPlan && effectivePost !== prePlanStatus) {
+                    simPlanStatus.set(run.planId, effectivePost!)
+                    if (effectivePost === 'completed') {
+                      recordPlanCompletionChanges(run.planId, prePlanStatus)
+                    } else {
+                      changes.push({
+                        record: `plan:${run.planId}`,
+                        from: prePlanStatus,
+                        to: effectivePost!,
+                        reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
+                      })
+                    }
+                  }
+                }
+              }
+            }
+
+            if (completionBlocker) {
+              warnOnce(completionBlocker)
+            }
+          }
+        } else if (
+          !hasRunWorkRecorded &&
+          (issueIsDone || hasAnyMergedPrOnIssue)
+        ) {
           warnOnce(
-            `Run ${run.id} could not be completed: This run cannot be completed yet. (executions: ${blockingExecutions.map(formatBlockingExecution).join(', ')})`
+            `Run ${run.id} has no work recorded; left ${currentRunStatus}.`
           )
-        } else if (dryRun) {
-          changes.push({
-            record: `run:${run.id}`,
-            from: currentRunStatus,
-            to: 'completed',
-            reason: completionReason,
-          })
-          currentRunStatus = 'completed'
-          simRunState.set(run.id, { status: 'completed', result: 'completed' })
+        } else {
+          warnOnce(
+            `Run ${run.id} (${issue?.identifier ?? run.issueId}) left ${currentRunStatus}: linked Issue is not done and no merged pull request exists.`
+          )
+        }
+      } else if (isSuccessfulRun(run)) {
+        // Already-completed successful Run from before Phase 1: cascade Issue and Plan.
+        // Goal derivation runs strictly forward-only in step 3.
+        const issueNeedsTransition =
+          Boolean(issue) &&
+          preIssueCategory !== 'completed' &&
+          preIssueCategory !== 'canceled'
+        const pinnedRunsForPlan =
+          run.planId && hasKnownPlan
+            ? allProjectRuns
+                .filter((candidate) => candidate.planId === run.planId)
+                .map(
+                  (candidate) =>
+                    simRunState.get(candidate.id) ?? {
+                      status: candidate.status,
+                      result: candidate.result,
+                    }
+                )
+            : []
+        const planCanComplete =
+          Boolean(run.planId && hasKnownPlan) &&
+          shouldCompletePlanFromRuns(prePlanStatus, pinnedRunsForPlan)
 
-          if (
-            issue &&
-            preIssueCategory !== 'completed' &&
-            preIssueCategory !== 'canceled'
-          ) {
+        if (dryRun) {
+          if (issue && issueNeedsTransition) {
             simIssueCategory.set(issue.id, 'completed')
             changes.push({
               record: `issue:${issue.identifier}`,
               from: preIssueStatus,
               to: 'completed',
-              reason: `Run ${run.id} completed.`,
+              reason: `Run ${run.id} is already completed.`,
             })
           }
-          if (run.planId && hasKnownPlan) {
-            const pinnedRuns = allProjectRuns
-              .filter((candidate) => candidate.planId === run.planId)
-              .map(
-                (candidate) =>
-                  simRunState.get(candidate.id) ?? {
-                    status: candidate.status,
-                    result: candidate.result,
-                  }
-              )
-            if (shouldCompletePlanFromRuns(prePlanStatus, pinnedRuns)) {
-              simPlanStatus.set(run.planId, 'completed')
-              recordPlanCompletionChanges(run.planId, prePlanStatus)
-            }
+          if (run.planId && planCanComplete) {
+            simPlanStatus.set(run.planId, 'completed')
+            recordPlanCompletionChanges(run.planId, prePlanStatus)
           }
-        } else {
-          let completionBlocker: string | null = null
-          const hopsToVerifying =
-            TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
-          let steppedStatus = currentRunStatus
-          for (const nextStatus of hopsToVerifying) {
-            const transitionRes = await deliveryService.updateRun(
-              organizationId,
-              run.id,
-              { status: nextStatus }
-            )
-            if (transitionRes.error) {
-              completionBlocker = `Could not advance Run ${run.id} from ${steppedStatus} to ${nextStatus}: ${transitionRes.error.message}`
-              break
-            }
-            steppedStatus = transitionRes.data.status
-          }
-
-          if (!completionBlocker && steppedStatus === 'verifying') {
-            const execById = new Map<string, ExecutionActivityRow>(
-              runExecutions.map((exec) => [exec.id, exec])
-            )
-            const completeRes = await deliveryService.completeRun(
-              organizationId,
-              run.id,
-              {
-                result: 'completed',
-                completionSummary: completionReason,
-                ...(runningRoot
-                  ? { finalizingExecutionId: runningRoot.id }
-                  : {}),
+        } else if (issueNeedsTransition || planCanComplete) {
+          const res = await cascadeRunCompleted(tenantId, run.id, {
+            organizationId,
+            cascadeGoal: false,
+          })
+          if (res.issueTransitioned && issue) {
+            const postIssue = await prisma.issue.findFirst({
+              where: { tenantId, id: issue.id, deletedAt: null },
+              select: {
+                status: true,
+                workflowState: { select: { category: true } },
               },
-              null,
-              false,
-              undefined,
-              !runningRoot
-            )
-            if (completeRes.error) {
-              const blockerDetails = formatCompletionBlockers(
-                completeRes.error.blockers,
-                execById
-              )
-              completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
-            } else {
-              changes.push({
-                record: `run:${run.id}`,
-                from: currentRunStatus,
-                to: 'completed',
-                reason: completionReason,
-              })
-              currentRunStatus = 'completed'
-              simRunState.set(run.id, {
-                status: 'completed',
-                result: 'completed',
-              })
-
-              // Ensure Phase 1 Rule 4 ran completely (idempotent if completeRun already ran it).
-              // Goal derivation runs strictly forward-only in step 3.
-              await cascadeRunCompleted(tenantId, run.id, {
-                organizationId,
-                cascadeGoal: false,
-              })
-
-              if (issue) {
-                const postIssue = await prisma.issue.findFirst({
-                  where: { tenantId, id: issue.id, deletedAt: null },
-                  select: {
-                    status: true,
-                    workflowState: { select: { category: true } },
-                  },
-                })
-                if (postIssue && postIssue.status !== preIssueStatus) {
-                  simIssueCategory.set(
-                    issue.id,
-                    postIssue.workflowState.category
-                  )
-                  changes.push({
-                    record: `issue:${issue.identifier}`,
-                    from: preIssueStatus,
-                    to: postIssue.workflowState.category,
-                    reason: `Run ${run.id} completed.`,
-                  })
-                }
-              }
-              if (run.planId) {
-                const postPlan = await plans.findPlanSummary(
-                  tenantId,
-                  run.planId
-                )
-                const effectivePost = postPlan
-                  ? effectivePlanStatus(postPlan.status)
-                  : null
-                if (postPlan && effectivePost !== prePlanStatus) {
-                  simPlanStatus.set(run.planId, effectivePost!)
-                  if (effectivePost === 'completed') {
-                    recordPlanCompletionChanges(run.planId, prePlanStatus)
-                  } else {
-                    changes.push({
-                      record: `plan:${run.planId}`,
-                      from: prePlanStatus,
-                      to: effectivePost!,
-                      reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
-                    })
-                  }
-                }
-              }
+            })
+            if (postIssue) {
+              simIssueCategory.set(issue.id, postIssue.workflowState.category)
             }
+            changes.push({
+              record: `issue:${issue.identifier}`,
+              from: preIssueStatus,
+              to: postIssue?.workflowState.category ?? 'completed',
+              reason: `Run ${run.id} is already completed.`,
+            })
           }
-
-          if (completionBlocker) {
-            warnOnce(completionBlocker)
+          if (res.planCompleted && run.planId) {
+            simPlanStatus.set(run.planId, 'completed')
+            recordPlanCompletionChanges(run.planId, prePlanStatus)
           }
-        }
-      } else if (!hasRunWorkRecorded && (issueIsDone || hasAnyMergedPrOnIssue)) {
-        warnOnce(
-          `Run ${run.id} has no work recorded; left ${currentRunStatus}.`
-        )
-      } else {
-        warnOnce(
-          `Run ${run.id} (${issue?.identifier ?? run.issueId}) left ${currentRunStatus}: linked Issue is not done and no merged pull request exists.`
-        )
-      }
-    } else if (isSuccessfulRun(run)) {
-      // Already-completed successful Run from before Phase 1: cascade Issue and Plan.
-      // Goal derivation runs strictly forward-only in step 3.
-      const issueNeedsTransition =
-        Boolean(issue) &&
-        preIssueCategory !== 'completed' &&
-        preIssueCategory !== 'canceled'
-      const pinnedRunsForPlan =
-        run.planId && hasKnownPlan
-          ? allProjectRuns
-              .filter((candidate) => candidate.planId === run.planId)
-              .map(
-                (candidate) =>
-                  simRunState.get(candidate.id) ?? {
-                    status: candidate.status,
-                    result: candidate.result,
-                  }
-              )
-          : []
-      const planCanComplete =
-        Boolean(run.planId && hasKnownPlan) &&
-        shouldCompletePlanFromRuns(prePlanStatus, pinnedRunsForPlan)
-
-      if (dryRun) {
-        if (issue && issueNeedsTransition) {
-          simIssueCategory.set(issue.id, 'completed')
-          changes.push({
-            record: `issue:${issue.identifier}`,
-            from: preIssueStatus,
-            to: 'completed',
-            reason: `Run ${run.id} is already completed.`,
-          })
-        }
-        if (run.planId && planCanComplete) {
-          simPlanStatus.set(run.planId, 'completed')
-          recordPlanCompletionChanges(run.planId, prePlanStatus)
-        }
-      } else if (issueNeedsTransition || planCanComplete) {
-        const res = await cascadeRunCompleted(tenantId, run.id, {
-          organizationId,
-          cascadeGoal: false,
-        })
-        if (res.issueTransitioned && issue) {
-          const postIssue = await prisma.issue.findFirst({
-            where: { tenantId, id: issue.id, deletedAt: null },
-            select: {
-              status: true,
-              workflowState: { select: { category: true } },
-            },
-          })
-          if (postIssue) {
-            simIssueCategory.set(issue.id, postIssue.workflowState.category)
-          }
-          changes.push({
-            record: `issue:${issue.identifier}`,
-            from: preIssueStatus,
-            to: postIssue?.workflowState.category ?? 'completed',
-            reason: `Run ${run.id} is already completed.`,
-          })
-        }
-        if (res.planCompleted && run.planId) {
-          simPlanStatus.set(run.planId, 'completed')
-          recordPlanCompletionChanges(run.planId, prePlanStatus)
         }
       }
+    } catch (error) {
+      if (dryRun) throw error
+      warnOnce(
+        `Run ${run.id} could not be reconciled: ${formatUnexpectedError(error)}`
+      )
     }
   }
 
@@ -1703,7 +1756,8 @@ export async function reconcileProjectPlans(
       if (
         linksRes.error &&
         missingLinks.some(
-          (link) => link.targetType === 'goal' && link.relation === 'primary_plan'
+          (link) =>
+            link.targetType === 'goal' && link.relation === 'primary_plan'
         ) &&
         `${linksRes.error.message} ${linksRes.error.description ?? ''}`.includes(
           'already has a primary plan'

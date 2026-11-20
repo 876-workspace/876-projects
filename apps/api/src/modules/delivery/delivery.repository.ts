@@ -417,6 +417,10 @@ export async function updateRun(
   })
 }
 
+// Large Runs with many Executions, tasks and verifications exceed Prisma's 5 s default interactive transaction timeout.
+const RUN_TRANSACTION_MAX_WAIT_MS = 10_000
+const RUN_TRANSACTION_TIMEOUT_MS = 20_000
+
 // Repository-only transaction primitive. Services receive domain operations,
 // never a Prisma client. Evidence writes serialize with run completion here.
 export async function withRunTransaction<T>(
@@ -456,7 +460,12 @@ export async function withRunTransaction<T>(
     `)
     return operation(tx, run)
   }
-  return transaction ? write(transaction) : prisma.$transaction(write)
+  return transaction
+    ? write(transaction)
+    : prisma.$transaction(write, {
+        maxWait: RUN_TRANSACTION_MAX_WAIT_MS,
+        timeout: RUN_TRANSACTION_TIMEOUT_MS,
+      })
 }
 
 export function listCompletionReportsByRun(tenantId: string, runId: string) {
@@ -3936,7 +3945,9 @@ export async function findRunByPlan(
 export async function listRuntimeBindingsByExecutionIds(
   tenantId: string,
   executionIds: string[]
-): Promise<{ executionId: string; authority: string; runtimeStatus: string }[]> {
+): Promise<
+  { executionId: string; authority: string; runtimeStatus: string }[]
+> {
   if (executionIds.length === 0) return []
   return prisma.executionRuntimeBinding.findMany({
     where: { tenantId, executionId: { in: executionIds } },
@@ -4030,10 +4041,7 @@ export async function listRunChangedPaths(
       },
     },
   })
-  const byPath = new Map<
-    string,
-    'added' | 'modified' | 'deleted' | 'renamed'
-  >()
+  const byPath = new Map<string, 'added' | 'modified' | 'deleted' | 'renamed'>()
   for (const change of changes) {
     for (const item of change.changedPaths) {
       const status =
