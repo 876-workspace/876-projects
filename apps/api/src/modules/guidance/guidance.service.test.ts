@@ -346,7 +346,14 @@ describe('tenant-aware guidance creation', () => {
     )
   })
 
-  it('auto-publishes cards, projects-core, planning-folder and progressive-docs while keeping troubleshooting as drafts', async () => {
+  it('auto-publishes cards, projects-core, planning-folder, progressive-docs and delivery-lifecycle while keeping troubleshooting as drafts', async () => {
+    const seedActor = {
+      actorId: 'system-seed',
+      serviceAppId: 'system-seed',
+      operatorId: null,
+      operatorName: 'system-seed',
+    }
+    repository.serviceActor.mockReturnValue(seedActor)
     repository.retrievePlatform.mockImplementation(
       async (slug: string, scopeType: string) => {
         if (
@@ -390,6 +397,10 @@ describe('tenant-aware guidance creation', () => {
           state: 'drafted',
         }),
         expect.objectContaining({
+          slug: 'projects/delivery-lifecycle',
+          state: 'drafted',
+        }),
+        expect.objectContaining({
           slug: 'projects/troubleshooting/route-suspended',
           state: 'drafted',
         }),
@@ -405,9 +416,25 @@ describe('tenant-aware guidance creation', () => {
     expect(releasedIds).toContain('art_projects-core')
     expect(releasedIds).toContain('art_projects/planning-folder')
     expect(releasedIds).toContain('art_projects/progressive-docs')
+    expect(releasedIds).toContain('art_projects/delivery-lifecycle')
+    expect(releasedIds).not.toContain('art_projects/release-notes')
+    expect(repository.release).toHaveBeenCalledWith(
+      'art_projects/delivery-lifecycle',
+      'rev_art_projects/delivery-lifecycle',
+      'publish-canary',
+      seedActor,
+      null
+    )
+    expect(repository.release).toHaveBeenCalledWith(
+      'art_projects/delivery-lifecycle',
+      'rev_art_projects/delivery-lifecycle',
+      'promote-stable',
+      seedActor,
+      null
+    )
     for (const guidanceId of releasedIds) {
       expect(guidanceId).toMatch(
-        /^art_(?:projects\/cards\/|projects-core$|projects\/planning-folder$|projects\/progressive-docs$)/
+        /^art_(?:projects\/cards\/|projects-core$|projects\/planning-folder$|projects\/progressive-docs$|projects\/delivery-lifecycle$)/
       )
       expect(guidanceId).not.toMatch(/projects\/troubleshooting\//)
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { systemGuidanceSeed } from './seed.js'
+import { ORGANIZATION_SHARED_RULES, systemGuidanceSeed } from './seed.js'
 import { DOCUMENT_TEMPLATES } from './contracts.js'
 import {
   ORCHESTRATOR_INSTRUCTIONS,
@@ -249,6 +249,9 @@ describe('contextual guidance seed', () => {
       (e) => e.artifact.slug === 'projects/delivery-lifecycle'
     )
     expect(entry).toBeDefined()
+    expect(ORGANIZATION_SHARED_RULES.has('projects/delivery-lifecycle')).toBe(
+      true
+    )
     expect(entry?.artifact.kind).toBe('rule')
     expect(entry?.artifact.scopeType).toBe('organization')
     expect(entry?.artifact.scopeId).toBeNull()
@@ -262,6 +265,9 @@ describe('contextual guidance seed', () => {
     expect(body).toContain('Statuses flow on their own')
     expect(body).toContain('Starting implementation accepts agreed Decisions')
     expect(body).toContain('An open Decision blocks only its own part')
+    expect(body).toContain('projects/brief-blocked-by-decision')
+    expect(body).toContain('--allow-open-decisions')
+    expect(body).toContain('allowOpenDecisions: true')
     expect(body).toContain('plan.reconcile')
   })
   it('every card in systemGuidanceSeed is within 120 words', () => {

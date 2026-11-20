@@ -1,6 +1,7 @@
 import {
   DEFAULT_RULE_SIZE_WARNING_LINES,
   ORGANIZATION_REQUIRED_GUIDES,
+  ORGANIZATION_SHARED_RULES,
   resolveGuidance,
   selectGuidanceWinner,
   systemGuidanceSeed,
@@ -972,6 +973,7 @@ export async function release(
 const AUTO_PUBLISHED_SEED_SLUGS = new Set([
   'projects-core',
   ...ORGANIZATION_REQUIRED_GUIDES,
+  ...ORGANIZATION_SHARED_RULES,
 ])
 
 function isAutoPublishedSeed(slug: string): boolean {
@@ -1118,13 +1120,20 @@ export async function forRepository(
 
   const candidatesBySlug = new Map<string, typeof published>()
   for (const entry of published) {
-    if (
-      entry.artifact.organizationId !== organizationId ||
-      (entry.artifact.scopeType !== 'organization' &&
-        entry.artifact.scopeType !== 'team') ||
-      (entry.artifact.kind !== 'rule' && entry.artifact.kind !== 'skill') ||
-      entry.artifact.sourceMode === 'mirrored'
-    ) {
+    if (entry.artifact.sourceMode === 'mirrored') {
+      continue
+    }
+    const isOrganizationSharedArtifact =
+      entry.artifact.organizationId === organizationId &&
+      (entry.artifact.scopeType === 'organization' ||
+        entry.artifact.scopeType === 'team') &&
+      (entry.artifact.kind === 'rule' || entry.artifact.kind === 'skill')
+    const isPlatformOrganizationRule =
+      entry.artifact.organizationId === null &&
+      entry.artifact.scopeType === 'organization' &&
+      entry.artifact.scopeId === null &&
+      entry.artifact.kind === 'rule'
+    if (!isOrganizationSharedArtifact && !isPlatformOrganizationRule) {
       continue
     }
     const list = candidatesBySlug.get(entry.artifact.slug) ?? []
