@@ -2938,7 +2938,13 @@ export const decisionsCreateSchema = z
     run: deliveryRunRef('Run ID (omit for Plan/phase-scoped).').optional(),
     title: trimmedString.max(300).describe('Decision title.'),
     kind: z
-      .enum(['decision', 'deviation', 'constraint', 'assumption'])
+      .enum([
+        'decision',
+        'deviation',
+        'constraint',
+        'assumption',
+        'open-question',
+      ])
       .optional()
       .describe('Record type.'),
     contextMarkdown: decisionContextField,

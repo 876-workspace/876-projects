@@ -1149,4 +1149,58 @@ describe('brief context corrections (17d)', () => {
     expect(result.data?.markdown).toContain('Migrate client calls to v2 helper.')
     expect(result.data?.markdown).toContain('Renamed createClient')
   })
+
+  it('reports open Decision blockers with the recorded default and clears them once accepted (revised D02)', async () => {
+    mocks.listReferencesToTarget.mockImplementation(
+      async (_tenantId: string, targetType: string, targetId: string) => {
+        if (targetType === 'brief' && targetId === 'brief') {
+          return [{ decisionId: 'dec_open_1' }]
+        }
+        return []
+      }
+    )
+    mocks.retrieveDecision.mockResolvedValue({
+      id: 'dec_open_1',
+      number: 2,
+      title: 'OPEN: Retention period',
+      kind: 'open-question',
+      status: 'proposed',
+      decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+    })
+
+    const blocked = await getBriefContext('org', 'brief')
+    expect(blocked.error).toBeNull()
+    expect(blocked.data?.decisionBlockers).toEqual([
+      {
+        decisionId: 'dec_open_1',
+        displayId: 'D02',
+        title: 'OPEN: Retention period',
+        defaultChoice: 'Keep audit logs for 30 days by default.',
+        reason: 'reference',
+      },
+    ])
+    expect(blocked.data?.warnings).toContainEqual(
+      expect.stringContaining('D02')
+    )
+    expect(blocked.data?.markdown).toContain('## Blocked by open Decisions')
+    expect(blocked.data?.markdown).toContain('waiting on the following open Decision')
+    expect(blocked.data?.markdown).toContain(
+      'Keep audit logs for 30 days by default.'
+    )
+
+    // Once accepted, the blocker clears from both structured output and markdown.
+    mocks.retrieveDecision.mockResolvedValue({
+      id: 'dec_open_1',
+      number: 2,
+      title: 'OPEN: Retention period',
+      kind: 'open-question',
+      status: 'accepted',
+      decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+    })
+
+    const unblocked = await getBriefContext('org', 'brief')
+    expect(unblocked.error).toBeNull()
+    expect(unblocked.data?.decisionBlockers).toBeUndefined()
+    expect(unblocked.data?.markdown).not.toContain('## Blocked by open Decisions')
+  })
 })

@@ -107,9 +107,10 @@ export function delegationCard(): GuidanceCard {
       'Parent presence, credentials and todo state are never inherited as proof.',
       'Plans hold delivery; RunSteps phases; Briefs worker scope.',
       'Launch and continuation: the guidance projects/workflows. Workers read projects_context.',
-      'The orchestrator owns git and reviews delegated diffs; workers report findings, and comment only on questions for people.',
+      'Orchestrator owns git and reviews diffs; workers report findings and comment only on questions for people.',
       'On access denial, request access and continue independent work.',
-      'Submit the execution.report workflow (execution=session id, bodyMarkdown, status="final", result) before projects_session end. Reports attach to Executions and Runs.',
+      'Brief, phase, Run, Issue, Plan and Goal statuses flow on their own.',
+      'Submit the execution.report workflow (execution=session id, bodyMarkdown, status="final", result) before projects_session end.',
     ].join('\n'),
   }
 }
@@ -131,6 +132,7 @@ export function goalCard(): GuidanceCard {
     id: 'goal',
     text: [
       'Goal = observable outcome spanning multiple Issues.',
+      'A Goal completes on its own when every Issue is terminal and at least one is completed.',
       'Do not create one for plan headings, implementation phases, agent waves,',
       'chronological steps, or because several assignments happen in one session.',
     ].join('\n'),

@@ -1,6 +1,11 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { planImportItemSchema, planImportResultSchema } from '@876/projects'
+import {
+  planImportItemSchema,
+  planImportResultSchema,
+  planReconcileChangeSchema,
+  planReconcileResultSchema,
+} from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   formatPlanImportSummary,
@@ -63,6 +68,56 @@ export const planImportOutputSchema = z.object({
     .array(z.object({ path: z.string(), message: z.string() }))
     .optional(),
 })
+
+export const PLAN_RECONCILE_TOOL_NAME = 'plan.reconcile'
+export const PLAN_RECONCILE_DESCRIPTION =
+  'Reconcile existing Plan, Run, Brief, Decision, Issue, RunStep and Goal records for a project, Plan or Goal. Applies status cascades, adds missing Plan links, mirrors missing Plan phases into Run Steps, and reports suspected duplicate Issues without modifying them. Defaults to dryRun: true so nothing is written until confirmed. Requires projects:write.'
+
+export const planReconcileSchema = z.strictObject({
+  project: z.string().describe('Project id or key.'),
+  plan: z.string().optional().describe('Optional Plan id or key.'),
+  goal: z.string().optional().describe('Optional Goal id, key or name.'),
+  dryRun: z
+    .boolean()
+    .default(true)
+    .optional()
+    .describe('Preview changes without writing. Defaults to true.'),
+})
+
+export const planReconcileOutputSchema = z.object({
+  ...planReconcileResultSchema.shape,
+  changes: z.array(planReconcileChangeSchema),
+  warnings: z.array(z.string()),
+})
+
+function formatPlanReconcileSummary(result: {
+  dryRun: boolean
+  changes: Array<{
+    record: string
+    from: string | null
+    to: string
+    reason: string
+  }>
+  warnings: string[]
+}): string {
+  const header = result.dryRun
+    ? `Reconcile preview: ${result.changes.length} change(s), ${result.warnings.length} warning(s).`
+    : `Reconcile applied: ${result.changes.length} change(s), ${result.warnings.length} warning(s).`
+  const lines = [header]
+  if (result.changes.length === 0) {
+    lines.push('No changes needed.')
+  } else {
+    for (const change of result.changes) {
+      lines.push(
+        `- ${change.record}: ${change.from ?? 'missing'} -> ${change.to} (${change.reason})`
+      )
+    }
+  }
+  for (const warning of result.warnings) {
+    lines.push(`Warning: ${warning}`)
+  }
+  return lines.join('\n')
+}
 
 export function registerPlanImportTools(
   server: McpServer,
@@ -140,6 +195,56 @@ export function registerPlanImportTools(
         ].join('\n'),
         result.data
       )
+    })
+  )
+
+  server.registerTool(
+    PLAN_RECONCILE_TOOL_NAME,
+    {
+      description: PLAN_RECONCILE_DESCRIPTION,
+      inputSchema: planReconcileSchema,
+      outputSchema: planReconcileOutputSchema,
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config)) {
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      }
+      const authz = requireWriteCapability(config, 'documentation.manage')
+      if (authz) return authz
+
+      const resolved = await resolveProjectId(
+        client,
+        config.organizationId,
+        args.project
+      )
+      if (resolved.error) {
+        return toolError(resolved.error)
+      }
+
+      const result = await client.delivery.planReconcile.run(
+        config.organizationId,
+        resolved.id,
+        {
+          ...(args.plan !== undefined ? { plan: args.plan } : {}),
+          ...(args.goal !== undefined ? { goal: args.goal } : {}),
+          dryRun: args.dryRun ?? true,
+        }
+      )
+
+      if (result.error) {
+        return toolError(result.error)
+      }
+
+      return toolSuccess(formatPlanReconcileSummary(result.data), result.data)
     })
   )
 }

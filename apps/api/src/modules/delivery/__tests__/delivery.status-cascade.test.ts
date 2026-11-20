@@ -48,6 +48,7 @@ type MockBrief = {
   id: string
   tenantId: string
   runId: string
+  key: string
   stepId: string | null
   phaseId: string | null
   status: string
@@ -60,6 +61,9 @@ type MockExecution = {
   tenantId: string
   runId: string
   briefId: string | null
+  parentExecutionId: string | null
+  role: string
+  status: string
   reportResult: string | null
   reports: Array<{ status: string; result: string | null }>
 }
@@ -71,7 +75,31 @@ type MockDecision = {
   planId: string | null
   phaseId: string | null
   stepId: string | null
+  number: number | null
+  title: string
+  kind: string
+  decisionMarkdown: string
   status: string
+}
+
+type MockDecisionReference = {
+  tenantId: string
+  decisionId: string
+  targetType: string
+  targetId: string
+}
+
+type MockExecutionNotice = {
+  id: string
+  tenantId: string
+  recipientExecutionId: string
+  subjectExecutionId: string | null
+  kind: string
+  summary: string
+  payload: Record<string, unknown>
+  dedupeKey: string
+  createdAt: bigint
+  seenAt: bigint | null
 }
 
 type MockGoal = {
@@ -104,6 +132,8 @@ type MockStore = {
   briefs: Map<string, MockBrief>
   executions: Map<string, MockExecution>
   decisions: Map<string, MockDecision>
+  decisionReferences: MockDecisionReference[]
+  executionNotices: MockExecutionNotice[]
   goals: Map<string, MockGoal>
   issues: Map<string, MockIssue>
   deliveryEvents: Array<Record<string, unknown>>
@@ -122,6 +152,8 @@ const mocks = vi.hoisted(() => {
     briefs: new Map(),
     executions: new Map(),
     decisions: new Map(),
+    decisionReferences: [],
+    executionNotices: [],
     goals: new Map(),
     issues: new Map(),
     deliveryEvents: [],
@@ -336,12 +368,18 @@ const mocks = vi.hoisted(() => {
         async ({
           where,
         }: {
-          where: { tenantId: string; stepId?: string; phaseId?: string }
+          where: {
+            tenantId: string
+            runId?: string
+            stepId?: string
+            phaseId?: string
+          }
         }) => {
           return [...store.briefs.values()]
             .filter(
               (row) =>
                 row.tenantId === where.tenantId &&
+                (where.runId === undefined || row.runId === where.runId) &&
                 (where.stepId === undefined || row.stepId === where.stepId) &&
                 (where.phaseId === undefined || row.phaseId === where.phaseId)
             )
@@ -376,12 +414,13 @@ const mocks = vi.hoisted(() => {
         async ({
           where,
         }: {
-          where: { tenantId: string; briefId?: string }
+          where: { tenantId: string; runId?: string; briefId?: string }
         }) => {
           return [...store.executions.values()]
             .filter(
               (row) =>
                 row.tenantId === where.tenantId &&
+                (where.runId === undefined || row.runId === where.runId) &&
                 (where.briefId === undefined || row.briefId === where.briefId)
             )
             .map((row) => ({
@@ -418,9 +457,11 @@ const mocks = vi.hoisted(() => {
             tenantId: string
             status?: string
             OR?: Array<{
+              id?: { in: string[] }
               runId?: string
               planId?: { in: string[] }
-              phaseId?: { in: string[] }
+              phaseId?: string | { in: string[] }
+              stepId?: string
             }>
           }
         }) => {
@@ -432,15 +473,100 @@ const mocks = vi.hoisted(() => {
                 (!where.OR ||
                   where.OR.some(
                     (clause) =>
+                      (clause.id !== undefined &&
+                        matchesIn(row.id, clause.id)) ||
                       (clause.runId !== undefined &&
                         row.runId === clause.runId) ||
                       (clause.planId !== undefined &&
                         matchesIn(row.planId, clause.planId)) ||
                       (clause.phaseId !== undefined &&
-                        matchesIn(row.phaseId, clause.phaseId))
+                        matchesIn(row.phaseId, clause.phaseId)) ||
+                      (clause.stepId !== undefined &&
+                        row.stepId === clause.stepId)
                   ))
             )
             .map((row) => ({ ...row }))
+        }
+      ),
+    },
+    decisionReference: {
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: {
+            tenantId: string
+            decisionId?: { in: string[] }
+            OR?: Array<{ targetType: string; targetId: string }>
+          }
+        }) => {
+          return store.decisionReferences
+            .filter(
+              (row) =>
+                row.tenantId === where.tenantId &&
+                (where.decisionId === undefined ||
+                  matchesIn(row.decisionId, where.decisionId)) &&
+                (!where.OR ||
+                  where.OR.some(
+                    (clause) =>
+                      row.targetType === clause.targetType &&
+                      row.targetId === clause.targetId
+                  ))
+            )
+            .map((row) => ({ ...row }))
+        }
+      ),
+    },
+    executionNotice: {
+      createMany: vi.fn(
+        async ({
+          data,
+        }: {
+          data: Array<Omit<MockExecutionNotice, 'seenAt'>>
+          skipDuplicates?: boolean
+        }) => {
+          let count = 0
+          for (const item of data) {
+            const exists = store.executionNotices.some(
+              (existing) =>
+                existing.tenantId === item.tenantId &&
+                existing.dedupeKey === item.dedupeKey
+            )
+            if (exists) continue
+            store.executionNotices.push({ ...item, seenAt: null })
+            count += 1
+          }
+          return { count }
+        }
+      ),
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: {
+            tenantId: string
+            kind?: string
+            seenAt?: null
+            dedupeKey?: { startsWith: string }
+          }
+          data: { seenAt: bigint }
+        }) => {
+          let count = 0
+          for (const notice of store.executionNotices) {
+            if (notice.tenantId !== where.tenantId) continue
+            if (where.kind && notice.kind !== where.kind) continue
+            if (where.seenAt === null && notice.seenAt !== null) continue
+            if (
+              where.dedupeKey?.startsWith &&
+              !notice.dedupeKey.startsWith(where.dedupeKey.startsWith)
+            ) {
+              continue
+            }
+            notice.seenAt = data.seenAt
+            count += 1
+          }
+          return { count }
         }
       ),
     },
@@ -571,6 +697,8 @@ function resetStore() {
   mocks.store.briefs.clear()
   mocks.store.executions.clear()
   mocks.store.decisions.clear()
+  mocks.store.decisionReferences.length = 0
+  mocks.store.executionNotices.length = 0
   mocks.store.goals.clear()
   mocks.store.issues.clear()
   mocks.store.deliveryEvents.length = 0
@@ -641,6 +769,7 @@ function seedBrief(overrides: Partial<MockBrief> = {}): MockBrief {
     id: 'impbrf_1',
     tenantId: TENANT_ID,
     runId: 'imprun_1',
+    key: overrides.id ?? 'brief-1',
     stepId: null,
     phaseId: null,
     status: 'ready',
@@ -658,6 +787,9 @@ function seedExecution(overrides: Partial<MockExecution> = {}): MockExecution {
     tenantId: TENANT_ID,
     runId: 'imprun_1',
     briefId: 'impbrf_1',
+    parentExecutionId: null,
+    role: 'implementer',
+    status: 'running',
     reportResult: null,
     reports: [],
     ...overrides,
@@ -674,6 +806,10 @@ function seedDecision(overrides: Partial<MockDecision> = {}): MockDecision {
     planId: null,
     phaseId: null,
     stepId: null,
+    number: null,
+    title: 'Agreed decision',
+    kind: 'decision',
+    decisionMarkdown: 'Use default design.',
     status: 'proposed',
     ...overrides,
   }
@@ -1172,6 +1308,8 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       runStatusHops: ['planning', 'ready', 'implementing'],
       activatedPlanIds: ['wpg_pinned', 'wpg_issue'],
       acceptedDecisionIds: ['impdec_run', 'impdec_plan', 'impdec_phase'],
+      openDecisionIds: [],
+      blockedBriefs: [],
     })
 
     // Run moved to implementing with startedAt and system history for every valid hop.
@@ -1265,6 +1403,305 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
     ).toBeNull()
     expect(mocks.store.runs.get('imprun_ver')!.status).toBe('verifying')
     expect(mocks.store.runs.get('imprun_blk')!.status).toBe('blocked')
+  })
+
+  it('keeps open Decisions proposed, blocks only affected Briefs with notices, lets other Briefs proceed, and clears blockers on accept (revised D02)', async () => {
+    seedPlan({ id: 'wpg_1', status: 'draft' })
+    seedPhase({ id: 'pphase_blocked', planId: 'wpg_1', status: 'planned' })
+    seedPhase({ id: 'pphase_free', planId: 'wpg_1', status: 'planned' })
+    seedRun({
+      id: 'imprun_1',
+      issueId: 'iss_1',
+      planId: 'wpg_1',
+      status: 'proposed',
+    })
+    seedStep({ id: 'impstp_blocked', runId: 'imprun_1', status: 'planned' })
+    seedStep({ id: 'impstp_free', runId: 'imprun_1', status: 'planned' })
+
+    // Brief 1: in phase with open-question Decision.
+    seedBrief({
+      id: 'impbrf_phase',
+      key: '01-auth',
+      runId: 'imprun_1',
+      phaseId: 'pphase_blocked',
+      status: 'ready',
+    })
+    // Brief 2: on step with OPEN:-prefixed Decision.
+    seedBrief({
+      id: 'impbrf_step',
+      key: '02-retention',
+      runId: 'imprun_1',
+      stepId: 'impstp_blocked',
+      status: 'ready',
+    })
+    // Brief 3: directly referenced by an open Decision.
+    seedBrief({
+      id: 'impbrf_ref',
+      key: '03-pricing',
+      runId: 'imprun_1',
+      phaseId: 'pphase_free',
+      status: 'ready',
+    })
+    // Brief 4: completely independent -> must NOT be blocked.
+    seedBrief({
+      id: 'impbrf_free',
+      key: '04-logging',
+      runId: 'imprun_1',
+      phaseId: 'pphase_free',
+      stepId: 'impstp_free',
+      status: 'ready',
+    })
+
+    // Orchestrator execution on the Run + worker execution on the free Brief.
+    seedExecution({
+      id: 'agex_orch',
+      runId: 'imprun_1',
+      briefId: null,
+      parentExecutionId: null,
+      role: 'orchestrator',
+      status: 'running',
+    })
+    seedExecution({
+      id: 'agex_worker_free',
+      runId: 'imprun_1',
+      briefId: 'impbrf_free',
+      parentExecutionId: 'agex_orch',
+      role: 'implementer',
+      status: 'running',
+    })
+
+    // Agreed Decision -> auto-accepted.
+    seedDecision({
+      id: 'impdec_agreed',
+      planId: 'wpg_1',
+      runId: null,
+      number: 1,
+      title: 'Use Postgres',
+      kind: 'decision',
+      decisionMarkdown: 'Use Postgres.',
+      status: 'proposed',
+    })
+    // Open Decision 1: kind = 'open-question' on pphase_blocked.
+    seedDecision({
+      id: 'impdec_open_phase',
+      planId: 'wpg_1',
+      phaseId: 'pphase_blocked',
+      runId: null,
+      number: 2,
+      title: 'Session TTL',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: 7 days idle timeout.',
+      status: 'proposed',
+    })
+    // Open Decision 2: title starts with OPEN: on impstp_blocked.
+    seedDecision({
+      id: 'impdec_open_step',
+      runId: 'imprun_1',
+      stepId: 'impstp_blocked',
+      number: 3,
+      title: 'OPEN: Log retention window',
+      kind: 'decision',
+      decisionMarkdown: 'Default: retain 30 days.',
+      status: 'proposed',
+    })
+    // Open Decision 3: decisionMarkdown starts with OPEN: and references impbrf_ref.
+    seedDecision({
+      id: 'impdec_open_ref',
+      planId: 'wpg_1',
+      runId: null,
+      number: 4,
+      title: 'Billing currency rounding',
+      kind: 'decision',
+      decisionMarkdown: 'OPEN: Default to half-even rounding.',
+      status: 'proposed',
+    })
+    mocks.store.decisionReferences.push({
+      tenantId: TENANT_ID,
+      decisionId: 'impdec_open_ref',
+      targetType: 'brief',
+      targetId: 'impbrf_ref',
+    })
+
+    const res = await cascade.cascadeBriefExecutionBound(
+      TENANT_ID,
+      'imprun_1',
+      'agex_worker_free',
+      { organizationId: ORG_ID }
+    )
+
+    expect(res).not.toBeNull()
+    expect(res!.acceptedDecisionIds).toEqual(['impdec_agreed'])
+    expect(res!.openDecisionIds.sort()).toEqual([
+      'impdec_open_phase',
+      'impdec_open_ref',
+      'impdec_open_step',
+    ])
+
+    // Agreed Decision accepted; open Decisions remain proposed.
+    expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('accepted')
+    expect(mocks.store.decisions.get('impdec_open_phase')!.status).toBe(
+      'proposed'
+    )
+    expect(mocks.store.decisions.get('impdec_open_step')!.status).toBe(
+      'proposed'
+    )
+    expect(mocks.store.decisions.get('impdec_open_ref')!.status).toBe(
+      'proposed'
+    )
+
+    // Only the three affected Briefs are blocked; impbrf_free proceeds unblocked.
+    expect(res!.blockedBriefs.map((b) => b.briefId).sort()).toEqual([
+      'impbrf_phase',
+      'impbrf_ref',
+      'impbrf_step',
+    ])
+    expect(
+      res!.blockedBriefs.find((b) => b.briefId === 'impbrf_free')
+    ).toBeUndefined()
+
+    // Blocker notices created for orchestrator naming each open Decision and its default.
+    expect(mocks.store.executionNotices).toHaveLength(3)
+    expect(mocks.store.executionNotices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          recipientExecutionId: 'agex_orch',
+          kind: 'decision.blocked',
+          seenAt: null,
+          summary: expect.stringContaining('D02'),
+          payload: expect.objectContaining({
+            briefId: 'impbrf_phase',
+            decisionId: 'impdec_open_phase',
+            defaultChoice: 'Default: 7 days idle timeout.',
+          }),
+        }),
+        expect.objectContaining({
+          recipientExecutionId: 'agex_orch',
+          kind: 'decision.blocked',
+          seenAt: null,
+          summary: expect.stringContaining('D03'),
+          payload: expect.objectContaining({
+            briefId: 'impbrf_step',
+            decisionId: 'impdec_open_step',
+            defaultChoice: 'Default: retain 30 days.',
+          }),
+        }),
+        expect.objectContaining({
+          recipientExecutionId: 'agex_orch',
+          kind: 'decision.blocked',
+          seenAt: null,
+          summary: expect.stringContaining('D04'),
+          payload: expect.objectContaining({
+            briefId: 'impbrf_ref',
+            decisionId: 'impdec_open_ref',
+            defaultChoice: 'Default to half-even rounding.',
+          }),
+        }),
+      ])
+    )
+
+    // findOpenDecisionBlockersForBrief reports blockers only on affected Briefs.
+    const phaseBlockers = await cascade.findOpenDecisionBlockersForBrief(
+      TENANT_ID,
+      {
+        id: 'impbrf_phase',
+        runId: 'imprun_1',
+        phaseId: 'pphase_blocked',
+        stepId: null,
+      }
+    )
+    expect(phaseBlockers).toEqual([
+      expect.objectContaining({
+        decisionId: 'impdec_open_phase',
+        displayId: 'D02',
+        defaultChoice: 'Default: 7 days idle timeout.',
+        reason: 'phase',
+      }),
+    ])
+    const freeBlockers = await cascade.findOpenDecisionBlockersForBrief(
+      TENANT_ID,
+      {
+        id: 'impbrf_free',
+        runId: 'imprun_1',
+        phaseId: 'pphase_free',
+        stepId: 'impstp_free',
+      }
+    )
+    expect(freeBlockers).toEqual([])
+
+    // Accepting impdec_open_phase clears its blocker notice and removes it from Brief blockers.
+    mocks.store.decisions.get('impdec_open_phase')!.status = 'accepted'
+    const cleared = await cascade.clearOpenDecisionBlockerNotices(
+      TENANT_ID,
+      'impdec_open_phase'
+    )
+    expect(cleared).toBe(1)
+    expect(
+      mocks.store.executionNotices.find(
+        (n) => n.payload.decisionId === 'impdec_open_phase'
+      )!.seenAt
+    ).not.toBeNull()
+    expect(
+      mocks.store.executionNotices.find(
+        (n) => n.payload.decisionId === 'impdec_open_step'
+      )!.seenAt
+    ).toBeNull()
+    expect(
+      await cascade.findOpenDecisionBlockersForBrief(TENANT_ID, {
+        id: 'impbrf_phase',
+        runId: 'imprun_1',
+        phaseId: 'pphase_blocked',
+        stepId: null,
+      })
+    ).toEqual([])
+  })
+
+  it('evaluates isOpenDecision and extractDecisionDefault cleanly', () => {
+    expect(
+      cascade.isOpenDecision({
+        status: 'proposed',
+        kind: 'open-question',
+        title: 'Choose cache',
+        decisionMarkdown: 'Default: Redis',
+      })
+    ).toBe(true)
+    expect(
+      cascade.isOpenDecision({
+        status: 'proposed',
+        kind: 'decision',
+        title: 'OPEN: Choose cache',
+        decisionMarkdown: 'Redis',
+      })
+    ).toBe(true)
+    expect(
+      cascade.isOpenDecision({
+        status: 'proposed',
+        kind: 'decision',
+        title: 'Choose cache',
+        decisionMarkdown: 'OPEN: Redis',
+      })
+    ).toBe(true)
+    expect(
+      cascade.isOpenDecision({
+        status: 'accepted',
+        kind: 'open-question',
+        title: 'OPEN: Choose cache',
+        decisionMarkdown: 'OPEN: Redis',
+      })
+    ).toBe(false)
+    expect(
+      cascade.isOpenDecision({
+        status: 'proposed',
+        kind: 'decision',
+        title: 'Use Postgres',
+        decisionMarkdown: 'Postgres',
+      })
+    ).toBe(false)
+    expect(
+      cascade.extractDecisionDefault({
+        title: 'OPEN: Choose cache',
+        decisionMarkdown: 'OPEN: Default to Redis.',
+      })
+    ).toBe('Default to Redis.')
   })
 })
 

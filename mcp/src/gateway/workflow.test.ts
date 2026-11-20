@@ -307,4 +307,44 @@ describe('projects_workflow', () => {
       'Already applied with this idempotencyKey; returning the earlier result.'
     )
   })
+
+  it('defaults plan.reconcile to dryRun preview and forwards dryRun: false on apply', async () => {
+    const g = await gateway()
+    const runSpy = vi
+      .spyOn(g.operator.delivery.planReconcile, 'run')
+      .mockImplementation(async (_org, projectId, body) => ({
+        data: {
+          object: 'projects.plan-reconcile',
+          projectId,
+          dryRun: body?.dryRun ?? true,
+          changes: [],
+          warnings: [],
+        },
+        error: null,
+      }))
+
+    const preview = await run(g, {
+      name: 'plan.reconcile',
+      input: { project: 'prj_1' },
+    })
+    expect(preview.isError).not.toBe(true)
+    expect(runSpy).toHaveBeenCalledWith(g.config.organizationId, 'prj_1', {
+      dryRun: true,
+    })
+    expect(textOf(preview).split('\n')[0]).toBe('plan.reconcile: previewed')
+    expect(textOf(preview)).toContain('Dry run: nothing was written.')
+
+    const applied = await run(g, {
+      name: 'plan.reconcile',
+      dryRun: false,
+      input: { project: 'prj_1', plan: 'wpg_1' },
+    })
+    expect(applied.isError).not.toBe(true)
+    expect(runSpy).toHaveBeenLastCalledWith(g.config.organizationId, 'prj_1', {
+      plan: 'wpg_1',
+      dryRun: false,
+    })
+    expect(textOf(applied).split('\n')[0]).toBe('plan.reconcile: done')
+    expect(textOf(applied)).not.toContain('Dry run: nothing was written.')
+  })
 })

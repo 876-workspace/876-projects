@@ -310,6 +310,101 @@ function moveExecution(
   })
 }
 
+export type MirrorPlanPhaseInput = {
+  id: string
+  number: number
+  title: string
+  path?: string
+}
+
+export type MirroredRunStepEntry = {
+  phaseId: string
+  phaseNumber: number
+  stepKey: string
+  stepId: string | null
+  title: string
+}
+
+export type MirrorPlanPhasesResult = {
+  stepsByNumber: Map<number, string>
+  stepsByPhaseId: Map<string, string>
+  createdSteps: MirroredRunStepEntry[]
+}
+
+/**
+ * Mirrors Plan phases into Run Steps for a Run when missing (matched by
+ * `sourceRef === phase.id` or `key === 'phase-<number>'`). Shared between
+ * `plan.import` and `plan.reconcile`.
+ */
+export async function mirrorPlanPhasesToRunSteps(
+  organizationId: string,
+  runId: string,
+  phases: readonly MirrorPlanPhaseInput[],
+  options: { dryRun?: boolean } = {}
+): Promise<ServiceResult<MirrorPlanPhasesResult>> {
+  const stepsByNumber = new Map<number, string>()
+  const stepsByPhaseId = new Map<string, string>()
+  const createdSteps: MirroredRunStepEntry[] = []
+  if (phases.length === 0) {
+    return {
+      data: { stepsByNumber, stepsByPhaseId, createdSteps },
+      error: null,
+    }
+  }
+
+  const listStepsRes = await planService.listSteps(organizationId, runId)
+  if (listStepsRes.error) return { data: null, error: listStepsRes.error }
+  const existingSteps: SerializedRunStep[] = listStepsRes.data
+
+  for (const phase of phases) {
+    const stepKey = `phase-${phase.number}`
+    const existingStep = existingSteps.find(
+      (step) => step.sourceRef === phase.id || step.key === stepKey
+    )
+    if (existingStep) {
+      stepsByNumber.set(phase.number, existingStep.id)
+      stepsByPhaseId.set(phase.id, existingStep.id)
+    } else if (options.dryRun) {
+      createdSteps.push({
+        phaseId: phase.id,
+        phaseNumber: phase.number,
+        stepKey,
+        stepId: null,
+        title: phase.title,
+      })
+    } else {
+      const createStepRes = await writePlanningFile(
+        phase.path ?? 'plan.md',
+        'step-create',
+        () =>
+          planService.createStep(organizationId, runId, {
+            key: stepKey,
+            title: phase.title,
+            sourceRef: phase.id,
+            position: phase.number,
+          })
+      )
+      if (createStepRes.error) {
+        return { data: null, error: createStepRes.error }
+      }
+      stepsByNumber.set(phase.number, createStepRes.data.id)
+      stepsByPhaseId.set(phase.id, createStepRes.data.id)
+      createdSteps.push({
+        phaseId: phase.id,
+        phaseNumber: phase.number,
+        stepKey,
+        stepId: createStepRes.data.id,
+        title: phase.title,
+      })
+    }
+  }
+
+  return {
+    data: { stepsByNumber, stepsByPhaseId, createdSteps },
+    error: null,
+  }
+}
+
 export async function importPlanningFolder(
   organizationId: string,
   projectId: string,
@@ -1117,35 +1212,24 @@ export async function importPlanningFolder(
 
   const stepsByNumber = new Map<number, string>()
   if (runId && phaseMetaByNumber.size > 0) {
-    const listStepsRes = await planService.listSteps(organizationId, runId)
-    if (listStepsRes.error) return { data: null, error: listStepsRes.error }
-    const existingSteps: SerializedRunStep[] = listStepsRes.data
-    for (const [phaseNumber, phaseMeta] of phaseMetaByNumber) {
-      const stepKey = `phase-${phaseNumber}`
-      const existingStep = existingSteps.find(
-        (step) => step.sourceRef === phaseMeta.id || step.key === stepKey
-      )
-      if (existingStep) {
-        stepsByNumber.set(phaseNumber, existingStep.id)
-      } else if (!input.dryRun) {
-        const pbPath =
-          phaseBriefs.find((b) => b.number === phaseNumber)?.path ?? 'plan.md'
-        const createStepRes = await writePlanningFile(
-          pbPath,
-          'step-create',
-          () =>
-            planService.createStep(organizationId, runId, {
-              key: stepKey,
-              title: phaseMeta.title,
-              sourceRef: phaseMeta.id,
-              position: phaseNumber,
-            })
-        )
-        if (createStepRes.error) {
-          return { data: null, error: createStepRes.error }
-        }
-        stepsByNumber.set(phaseNumber, createStepRes.data.id)
-      }
+    const mirrorPhases: MirrorPlanPhaseInput[] = [
+      ...phaseMetaByNumber.entries(),
+    ].map(([phaseNumber, phaseMeta]) => ({
+      id: phaseMeta.id,
+      number: phaseNumber,
+      title: phaseMeta.title,
+      path:
+        phaseBriefs.find((b) => b.number === phaseNumber)?.path ?? 'plan.md',
+    }))
+    const mirrorRes = await mirrorPlanPhasesToRunSteps(
+      organizationId,
+      runId,
+      mirrorPhases,
+      { dryRun: input.dryRun }
+    )
+    if (mirrorRes.error) return { data: null, error: mirrorRes.error }
+    for (const [phaseNumber, stepId] of mirrorRes.data.stepsByNumber) {
+      stepsByNumber.set(phaseNumber, stepId)
     }
   }
 

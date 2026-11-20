@@ -184,6 +184,32 @@ describe('contextual guidance seed', () => {
       'Every delegated delivery has a runbook and shared rules.'
     )
   })
+  it('documents automatic status flow, open decisions, import flags, and plan.reconcile in seeded guides and cards', () => {
+    const planningFolder = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/planning-folder'
+    )!.revision.bodyMarkdown
+    const planningCard = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/cards/planning'
+    )!.revision.card
+    const finishCard = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/cards/finish'
+    )!.revision.card
+
+    expect(planningFolder).toContain('--issue')
+    expect(planningFolder).toContain('--goal')
+    expect(planningFolder).toContain('plan.reconcile')
+    expect(planningFolder).toContain(
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+    )
+    expect(planningCard.rules.join(' ')).toContain(
+      'Starting implementation accepts agreed Decisions'
+    )
+    expect(planningCard.rules.join(' ')).toContain('--issue, --goal')
+    expect(finishCard.rules.join(' ')).toContain(
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+    )
+    expect(finishCard.rules.join(' ')).toContain('plan.reconcile (dryRun)')
+  })
   it('every card in systemGuidanceSeed is within 120 words', () => {
     for (const entry of systemGuidanceSeed) {
       const words = [entry.revision.card.summary, ...entry.revision.card.rules]

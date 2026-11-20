@@ -62,4 +62,29 @@ describe('MCP instructions', () => {
       'Before you tell anyone that a worker is running, finished or failed, read it (projects_read resource delegation).'
     )
   })
+
+  it('documents automatic status flow, open-decision scoping, import flags, and plan.reconcile', () => {
+    for (const text of [
+      MCP_INSTRUCTIONS,
+      AGENT_INSTRUCTIONS,
+      WORKER_INSTRUCTIONS,
+      ORCHESTRATOR_INSTRUCTIONS,
+    ]) {
+      expect(text).toContain(
+        'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+      )
+    }
+    for (const text of [
+      MCP_INSTRUCTIONS,
+      AGENT_INSTRUCTIONS,
+      ORCHESTRATOR_INSTRUCTIONS,
+    ]) {
+      expect(text).toContain('Starting implementation accepts agreed Decisions')
+      expect(text).toContain('open Decision blocks only its own part')
+    }
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('--issue and --goal')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'plan.reconcile workflow (dryRun)'
+    )
+  })
 })

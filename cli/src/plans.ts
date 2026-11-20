@@ -814,6 +814,82 @@ export async function plansExportCommand(
   return 0
 }
 
+export async function plansReconcileCommand(
+  args: string[],
+  deps: PlansDeps
+): Promise<number> {
+  const project = flagValue(args, '--project')
+  const plan = flagValue(args, '--plan')
+  const goal = flagValue(args, '--goal')
+  const apply = args.includes('--apply')
+
+  if (
+    !project ||
+    (args.includes('--plan') && !plan) ||
+    (args.includes('--goal') && !goal)
+  ) {
+    deps.print(
+      'Usage: eight76 plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--apply]'
+    )
+    return 1
+  }
+
+  const api =
+    deps.api ??
+    (await resolveDelegationApi(deps.homeDir ?? process.env.HOME ?? ''))
+  if (!api) {
+    deps.print('not logged in to 876 Projects')
+    return 1
+  }
+
+  const resolved = await resolveProjectIdHelper(
+    api.projects.projects,
+    api.organizationId,
+    project
+  )
+  if (resolved.error) {
+    deps.print(
+      `Could not resolve project ${project}: ${resolved.error.message}`
+    )
+    return 1
+  }
+
+  const res = await api.projects.delivery.planReconcile.run(
+    api.organizationId,
+    resolved.id,
+    {
+      ...(plan ? { plan } : {}),
+      ...(goal ? { goal } : {}),
+      dryRun: !apply,
+    }
+  )
+  if (res.error) {
+    deps.print(`Could not reconcile plans for ${project}: ${res.error.message}`)
+    return 1
+  }
+
+  const { dryRun, changes, warnings } = res.data
+  deps.print(
+    dryRun
+      ? `Dry run: ${changes.length} change(s), ${warnings.length} warning(s).`
+      : `Applied ${changes.length} change(s), ${warnings.length} warning(s).`
+  )
+  if (changes.length === 0) {
+    deps.print('No changes needed.')
+  } else {
+    for (const change of changes) {
+      deps.print(
+        `- ${change.record}: ${change.from ?? 'missing'} -> ${change.to} (${change.reason})`
+      )
+    }
+  }
+  for (const warning of warnings) {
+    deps.print(`Warning: ${warning}`)
+  }
+
+  return 0
+}
+
 function isTransientImportError(code: string | undefined) {
   return (
     code === 'projects/internal-error' || code === 'projects/invalid-response'

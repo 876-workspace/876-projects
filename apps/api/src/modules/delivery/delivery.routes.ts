@@ -491,6 +491,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.importPlan
   )
+  router.post(
+    '/delivery/projects/:projectId/plan-reconcile',
+    [requireInternalKey, requireModules('delivery')],
+    controller.reconcilePlans
+  )
   router.get(
     '/delivery/decisions/:decisionId',
     [requireInternalKey, requireModules('delivery')],

@@ -790,6 +790,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'plans_list',
   },
+  'plan.reconcile': {
+    route: 'workflow',
+    effect: 'write',
+  },
   'plan.supersede': {
     route: 'workflow',
     effect: 'write',

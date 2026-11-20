@@ -85,7 +85,7 @@ describe('server', () => {
     expect(headers.get('x-issue-actor-id')).toBe('aiexec_test')
   })
 
-  it('builds server with instructions, six gateway tools and all 232 operations', async () => {
+  it('builds server with instructions, six gateway tools and all 233 operations', async () => {
     const { server, registry } = buildProjectsMcpServerWithRegistry(
       config,
       operatorClient
@@ -109,7 +109,7 @@ describe('server', () => {
       'projects_write',
     ])
     const toolsRes = listOperations(registry)
-    expect(toolsRes.tools.length).toBe(232)
+    expect(toolsRes.tools.length).toBe(233)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'runtime_capabilities.get',
@@ -287,6 +287,7 @@ describe('server', () => {
         'plan_document.get',
         'plan.history',
         'plan.import',
+        'plan.reconcile',
         'plan.link',
         'plan_phase.create',
         'plan_phase.update',
@@ -525,8 +526,8 @@ describe('server', () => {
     )
     const toolsRes = listOperations(registry)
 
-    expect(toolsRes.tools.length).toBe(232)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(232)
+    expect(toolsRes.tools.length).toBe(233)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(233)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()

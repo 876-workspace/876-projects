@@ -97,6 +97,12 @@ import {
   formatPhaseSection,
   type BriefPhaseContext,
 } from './delivery.phase-context.js'
+import {
+  extractDecisionDefault,
+  formatDecisionDisplayId,
+  isOpenDecision,
+  type OpenDecisionBlocker,
+} from './delivery.status-cascade.js'
 
 export type RunContextPayload = {
   object: 'projects.run-context'
@@ -214,6 +220,7 @@ export type BriefContextPayload = {
       evidence: Array<Record<string, unknown>>
     }>
   }
+  decisionBlockers?: OpenDecisionBlocker[]
   warnings?: string[]
   markdown: string
 }
@@ -1091,6 +1098,99 @@ export async function getBriefContext(
     ? snapshot.decisions
     : await gatherBriefDecisions(tenant.id, briefRow)
 
+  const openDecisionBlockerMap = new Map<string, OpenDecisionBlocker>()
+  const considerOpenDecision = (
+    decision: {
+      id: string
+      number?: number | null
+      title: string
+      kind?: string | null
+      status: string
+      decisionMarkdown?: string | null
+    },
+    reason: OpenDecisionBlocker['reason']
+  ) => {
+    if (openDecisionBlockerMap.has(decision.id) || !isOpenDecision(decision)) {
+      return
+    }
+    openDecisionBlockerMap.set(decision.id, {
+      decisionId: decision.id,
+      displayId: formatDecisionDisplayId(decision.number),
+      title: decision.title,
+      defaultChoice: extractDecisionDefault(decision),
+      reason,
+    })
+  }
+  for (const decision of decisions) {
+    if (briefRow.phaseId && decision.phaseId === briefRow.phaseId) {
+      considerOpenDecision(decision, 'phase')
+    } else if (briefRow.stepId && decision.stepId === briefRow.stepId) {
+      considerOpenDecision(decision, 'step')
+    }
+  }
+  if (briefRow.phaseId) {
+    const phaseDecisions =
+      (await repository.listDecisionsByScope(tenant.id, {
+        phaseId: briefRow.phaseId,
+      })) ?? []
+    for (const decision of phaseDecisions) {
+      considerOpenDecision(decision, 'phase')
+    }
+  }
+  const refTargetPairs: Array<
+    [
+      'brief' | 'plan-phase' | 'run-step',
+      string,
+      OpenDecisionBlocker['reason'],
+    ]
+  > = [['brief', briefRow.id, 'reference']]
+  if (briefRow.phaseId) {
+    refTargetPairs.push(['plan-phase', briefRow.phaseId, 'phase'])
+  }
+  if (briefRow.stepId) {
+    refTargetPairs.push(['run-step', briefRow.stepId, 'step'])
+  }
+  for (const [targetType, targetId, reason] of refTargetPairs) {
+    const refs =
+      (await repository.listReferencesToTarget(
+        tenant.id,
+        targetType,
+        targetId
+      )) ?? []
+    for (const ref of refs) {
+      if (openDecisionBlockerMap.has(ref.decisionId)) continue
+      const dec = await repository.retrieveDecision(tenant.id, ref.decisionId)
+      if (dec) considerOpenDecision(dec, reason)
+    }
+  }
+  const decisionBlockers = [...openDecisionBlockerMap.values()].sort(
+    (a, b) =>
+      (a.displayId ?? a.decisionId).localeCompare(
+        b.displayId ?? b.decisionId
+      ) || a.decisionId.localeCompare(b.decisionId)
+  )
+  const decisionBlockerWarnings = decisionBlockers.map((blocker) => {
+    const label = blocker.displayId
+      ? `${blocker.displayId} (${blocker.decisionId})`
+      : blocker.decisionId
+    return `Blocked waiting on open Decision ${label}: ${blocker.title}. Recorded default: ${blocker.defaultChoice || 'none recorded'}`
+  })
+  const decisionBlockersMarkdown =
+    decisionBlockers.length > 0
+      ? [
+          '## Blocked by open Decisions',
+          'This Brief is waiting on the following open Decision(s). Do not proceed on the blocked part until accepted; other parts may proceed.',
+          decisionBlockers
+            .map((blocker) => {
+              const label = blocker.displayId
+                ? `${blocker.displayId} (${blocker.decisionId})`
+                : blocker.decisionId
+              return `- ${label} — ${blocker.title}. Recorded default: ${blocker.defaultChoice || 'none recorded'}`
+            })
+            .join('\n'),
+        ].join('\n\n')
+      : ''
+
   const bindingDecisions: NonNullable<BriefContextPayload['bindingDecisions']> =
     []
   for (const pin of pinnedDecisions) {
@@ -1313,8 +1413,16 @@ export async function getBriefContext(
       ...(modelGuides?.guidance.length
         ? { modelGuidance: modelGuides.guidance }
         : {}),
-      ...(modelGuidanceWarnings.length > 0
-        ? { warnings: [...new Set(modelGuidanceWarnings)] }
+      ...(decisionBlockers.length > 0 ? { decisionBlockers } : {}),
+      ...(modelGuidanceWarnings.length + decisionBlockerWarnings.length > 0
+        ? {
+            warnings: [
+              ...new Set([
+                ...decisionBlockerWarnings,
+                ...modelGuidanceWarnings,
+              ]),
+            ],
+          }
         : {}),
       snapshot,
       size,
@@ -1326,6 +1434,7 @@ export async function getBriefContext(
       ...(upgradeNotes.length > 0 ? { upgradeNotes } : {}),
       ...(correction ? { correction } : {}),
       markdown: [
+        decisionBlockersMarkdown,
         [
           phase ? formatPhaseSection(phase).slice(0, 6000) : '',
           predecessorReport

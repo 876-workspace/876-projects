@@ -1361,6 +1361,16 @@ export async function updateDecision(
     await markDecisionDocsStale(tenantId, row.id)
   }
 
+  if (
+    body.status !== undefined &&
+    body.status !== existing.status &&
+    (body.status === 'accepted' || body.status === 'rejected')
+  ) {
+    const { clearOpenDecisionBlockerNoticesSafely } =
+      await import('./delivery.status-cascade.js')
+    await clearOpenDecisionBlockerNoticesSafely(tenantId, row.id)
+  }
+
   return { data: serializeDecision(row), error: null }
 }
 

@@ -38,7 +38,7 @@ Track code changes and release work in a session on a tracked project. Pass an I
 
 ## Orchestrated
 
-Organize the delivery first: Issues with acceptance criteria, a Goal that groups them, a Plan, Decisions, and a Run whose Steps are the phases. Give each worker a Brief. Delegate with the delegate.start workflow, or launch any agent yourself with the Brief id in its prompt; the guidance \`projects/delegation\` (projects_read resource guidance) explains both ways, how notices report child outcomes, how to wait without polling, and how to retry on the same Brief. Operating rules: the guidance \`projects/orchestrator-defaults\` (projects_read resource guidance). You own commits, branches, pushes and merges, and you review every diff before accepting it.
+Organize the delivery first: Issues with acceptance criteria, a Goal that groups them, a Plan, Decisions, and a Run whose Steps are the phases. Give each worker a Brief. Delegate with the delegate.start workflow, or launch any agent yourself with the Brief id in its prompt; the guidance \`projects/delegation\` (projects_read resource guidance) explains both ways, how notices report child outcomes, how to wait without polling, and how to retry on the same Brief. Operating rules: the guidance \`projects/orchestrator-defaults\` (projects_read resource guidance). You own commits, branches, pushes and merges, and you review every diff before accepting it. Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own. Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default for each and keep going elsewhere.
 
 ## Reports
 
@@ -475,9 +475,11 @@ A worker reads the shared rules and its own Brief. A Brief quotes the Decision s
 
 ## Uploading
 
-Upload with the plan.import workflow (or eight76 plans import) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
+Upload with the plan.import workflow (or eight76 plans import with \`--issue\` and \`--goal\` for the existing Issue and the Goal) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
 
-When the delivery is merged, run eight76 run finalize: it imports the folder a final time and cleans up. Delete the folder in the same pull request once the final import reports no problems.
+Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own. Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default for each and keep going elsewhere.
+
+When the delivery is merged, run eight76 run finalize: it completes the Run, imports the folder a final time and cleans up. After a delivery, run the plan.reconcile workflow (dryRun) or eight76 plans reconcile and see nothing left before removing the plan folder. Delete the folder in the same pull request once the final import and reconcile dryRun report no remaining changes or problems.
 
 ## After the delivery
 
@@ -594,8 +596,10 @@ const cards = [
     name: 'Finish',
     summary: 'Submit an Execution Report before ending the session.',
     rules: [
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.',
       'List each check as command, result, and observed, not-run or could-not-run-here.',
       'Run the docs.check workflow on your changed paths first.',
+      'After a delivery, run plan.reconcile (dryRun) and see nothing left before removing a plan folder.',
       'An orchestrator ends only after every child has finished, or after acknowledging each unfinished child with a reason.',
     ],
   },
@@ -606,6 +610,8 @@ const cards = [
       'Several Issues toward one result belong under a Goal; create one when none fits.',
     rules: [
       'Write a Plan for non-trivial work and record binding choices as Decisions.',
+      'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default and keep going elsewhere.',
+      'Import plan folders with the existing Issue and Goal (--issue, --goal).',
       'For Visual Plan representation, see projects/planning-exhibits.',
     ],
   },

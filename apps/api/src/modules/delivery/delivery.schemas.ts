@@ -810,7 +810,7 @@ export const createDependencyBodySchema = z.strictObject({
 export const createDecisionBodySchema = z.strictObject({
   title: requiredText(300),
   kind: z
-    .enum(['decision', 'deviation', 'constraint', 'assumption'])
+    .enum(['decision', 'deviation', 'constraint', 'assumption', 'open-question'])
     .default('decision'),
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
@@ -880,7 +880,13 @@ export const updateDecisionBodySchema = z
   .strictObject({
     title: z.string().trim().min(1).max(300).optional(),
     kind: z
-      .enum(['decision', 'deviation', 'constraint', 'assumption'])
+      .enum([
+        'decision',
+        'deviation',
+        'constraint',
+        'assumption',
+        'open-question',
+      ])
       .optional(),
     decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
     rationaleMarkdown: z.string().max(50000).nullable().optional(),

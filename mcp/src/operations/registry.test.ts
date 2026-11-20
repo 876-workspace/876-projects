@@ -73,7 +73,12 @@ describe('operation registry', () => {
           .filter(([, entry]) => !entry.legacy)
           .map(([name]) => name)
           .sort()
-      ).toEqual(['docs.archive', 'docs.delete', 'docs.restore'])
+      ).toEqual([
+        'docs.archive',
+        'docs.delete',
+        'docs.restore',
+        'plan.reconcile',
+      ])
       for (const op of registry.list()) {
         expect(op.id).toBe(op.registeredName)
         expect(op.route).toBe(OPERATION_CATALOG[op.registeredName]!.route)

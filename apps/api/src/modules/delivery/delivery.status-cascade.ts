@@ -21,6 +21,18 @@ export const TERMINAL_BRIEF_STATUSES: ReadonlySet<string> = new Set([
   'cancelled',
 ])
 
+export const OPEN_DECISION_KIND = 'open-question' as const
+
+const OPEN_DECISION_PREFIX_RE = /^\s*OPEN:/
+
+const TERMINAL_EXECUTION_STATUSES: ReadonlySet<string> = new Set([
+  'completed',
+  'failed',
+  'canceled',
+  'cancelled',
+  'killed',
+])
+
 const IMPLEMENTATION_RUN_PATH: readonly RunStatus[] = [
   'proposed',
   'planning',
@@ -33,8 +45,121 @@ const TERMINAL_ISSUE_CATEGORIES: ReadonlySet<string> = new Set([
   'canceled',
 ])
 
+export type OpenDecisionBlocker = {
+  decisionId: string
+  displayId: string | null
+  title: string
+  defaultChoice: string
+  reason: 'phase' | 'step' | 'reference'
+}
+
+export type BlockedBriefInfo = {
+  briefId: string
+  briefKey: string
+  blockers: OpenDecisionBlocker[]
+  noticeIds: string[]
+}
+
 function now(): bigint {
   return toDbUnixSeconds(nowUnixSeconds())
+}
+
+/**
+ * A proposed Decision is open (awaiting user confirmation per revised D02) when
+ * its `kind` is `open-question` or its title / decision markdown starts with `OPEN:`.
+ * Decisions that are already accepted, rejected, or superseded are never open.
+ */
+export function isOpenDecision(decision: {
+  status?: string | null
+  kind?: string | null
+  title?: string | null
+  decisionMarkdown?: string | null
+}): boolean {
+  if (
+    decision.status !== undefined &&
+    decision.status !== null &&
+    decision.status !== 'proposed'
+  ) {
+    return false
+  }
+  if (decision.kind === OPEN_DECISION_KIND) return true
+  if (
+    typeof decision.title === 'string' &&
+    OPEN_DECISION_PREFIX_RE.test(decision.title)
+  ) {
+    return true
+  }
+  if (
+    typeof decision.decisionMarkdown === 'string' &&
+    OPEN_DECISION_PREFIX_RE.test(decision.decisionMarkdown)
+  ) {
+    return true
+  }
+  return false
+}
+
+/**
+ * Extracts the recorded default choice for an open Decision from its
+ * `decisionMarkdown` (stripping any leading `OPEN:` prefix), falling back to
+ * its cleaned `title`.
+ */
+export function extractDecisionDefault(decision: {
+  title?: string | null
+  decisionMarkdown?: string | null
+}): string {
+  const fromBody = (decision.decisionMarkdown ?? '')
+    .trim()
+    .replace(/^\s*OPEN:\s*/i, '')
+    .trim()
+  if (fromBody) return fromBody.slice(0, 1000)
+  return (decision.title ?? '')
+    .trim()
+    .replace(/^\s*OPEN:\s*/i, '')
+    .trim()
+    .slice(0, 1000)
+}
+
+export function formatDecisionDisplayId(
+  number: number | null | undefined
+): string | null {
+  return typeof number === 'number'
+    ? `D${String(number).padStart(2, '0')}`
+    : null
+}
+
+/**
+ * Pure Rule 1 helper: derives the next Brief status from a final report result.
+ * Returns `null` when the Brief should not change status.
+ */
+export function deriveBriefStatusFromReport(
+  briefStatus: string,
+  reportResult: string | null | undefined,
+  anotherAttemptCompleted: boolean
+): 'completed' | 'failed' | null {
+  if (briefStatus === 'superseded') return null
+  if (reportResult === 'completed') {
+    return briefStatus === 'completed' ? null : 'completed'
+  }
+  if (reportResult !== 'failed' && reportResult !== 'blocked') {
+    return null
+  }
+  if (briefStatus === 'completed' || anotherAttemptCompleted) {
+    return null
+  }
+  return briefStatus === 'failed' ? null : 'failed'
+}
+
+/**
+ * Pure Rule 4 helper: returns true when a Plan should move to `completed`
+ * given its current status and every Run pinned to it.
+ */
+export function shouldCompletePlanFromRuns(
+  planStatus: string | null | undefined,
+  pinnedRuns: ReadonlyArray<{ status: string; result: string | null }>
+): boolean {
+  if (planStatus === 'completed' || planStatus === 'superseded') return false
+  if (pinnedRuns.length === 0) return false
+  return pinnedRuns.every(isTerminalRun) && pinnedRuns.some(isSuccessfulRun)
 }
 
 async function runInTransaction<T>(
@@ -344,7 +469,12 @@ export async function cascadeExecutionReportFinal(
       }
     }
 
-    const briefUpdated = brief.status !== 'failed'
+    const nextStatus = deriveBriefStatusFromReport(
+      brief.status,
+      reportResult,
+      anotherAttemptCompleted
+    )
+    const briefUpdated = nextStatus === 'failed'
     if (briefUpdated) {
       // Keep closedAt null so follow-up retry attempts can still join a failed Brief.
       await client.brief.update({
@@ -358,7 +488,7 @@ export async function cascadeExecutionReportFinal(
     const terminal = await cascadeBriefTerminal(tenantId, brief.id, client)
     return {
       briefUpdated,
-      briefStatus: 'failed',
+      briefStatus: nextStatus ?? brief.status,
       ...terminal,
     }
   })
@@ -368,16 +498,229 @@ export type ImplementationStartCascadeResult = {
   runStatusHops: RunStatus[]
   activatedPlanIds: string[]
   acceptedDecisionIds: string[]
+  openDecisionIds: string[]
+  blockedBriefs: BlockedBriefInfo[]
+}
+
+function decisionBlockerDedupeKey(
+  decisionId: string,
+  briefId: string,
+  recipientExecutionId: string
+): string {
+  return `decision-blocker:${decisionId}:${briefId}:${recipientExecutionId}`
+}
+
+function buildDecisionBlockerSummary(
+  briefKey: string,
+  blocker: OpenDecisionBlocker
+): string {
+  const label = blocker.displayId
+    ? `${blocker.displayId} (${blocker.decisionId})`
+    : blocker.decisionId
+  const defaultPart = blocker.defaultChoice
+    ? ` Default: ${blocker.defaultChoice}`
+    : ''
+  return `Brief ${briefKey} is blocked waiting on open Decision ${label} — ${blocker.title}.${defaultPart}`.slice(
+    0,
+    300
+  )
 }
 
 /**
- * Rule 3 (Decision D02): When implementation begins on a Run (first Execution
+ * Finds open (`proposed` + open-marked) Decisions that block a Brief via its
+ * `phaseId`, `stepId`, or `DecisionReference` links.
+ */
+export async function findOpenDecisionBlockersForBrief(
+  tenantId: string,
+  brief: {
+    id: string
+    runId?: string | null
+    phaseId: string | null
+    stepId: string | null
+  },
+  tx?: Prisma.TransactionClient
+): Promise<OpenDecisionBlocker[]> {
+  const client = tx ?? prisma
+  const targetClauses: Prisma.DecisionReferenceWhereInput[] = [
+    { targetType: 'brief', targetId: brief.id },
+  ]
+  if (brief.phaseId) {
+    targetClauses.push(
+      { targetType: 'plan-phase', targetId: brief.phaseId },
+      { targetType: 'phase', targetId: brief.phaseId }
+    )
+  }
+  if (brief.stepId) {
+    targetClauses.push(
+      { targetType: 'run-step', targetId: brief.stepId },
+      { targetType: 'step', targetId: brief.stepId }
+    )
+  }
+
+  const refs =
+    typeof client.decisionReference?.findMany === 'function'
+      ? await client.decisionReference.findMany({
+          where: { tenantId, OR: targetClauses },
+          select: { decisionId: true },
+        })
+      : []
+  const referencedIds = [...new Set(refs.map((ref) => ref.decisionId))]
+
+  const scopes: Prisma.DecisionWhereInput[] = []
+  if (brief.phaseId) scopes.push({ phaseId: brief.phaseId })
+  if (brief.stepId) scopes.push({ stepId: brief.stepId })
+  if (referencedIds.length > 0) scopes.push({ id: { in: referencedIds } })
+  if (scopes.length === 0) return []
+
+  const candidates = await client.decision.findMany({
+    where: { tenantId, status: 'proposed', OR: scopes },
+    select: {
+      id: true,
+      phaseId: true,
+      stepId: true,
+      number: true,
+      title: true,
+      kind: true,
+      status: true,
+      decisionMarkdown: true,
+    },
+  })
+
+  const blockers: OpenDecisionBlocker[] = []
+  const seen = new Set<string>()
+  for (const decision of candidates) {
+    if (seen.has(decision.id) || !isOpenDecision(decision)) continue
+    seen.add(decision.id)
+    const reason: OpenDecisionBlocker['reason'] =
+      brief.phaseId && decision.phaseId === brief.phaseId
+        ? 'phase'
+        : brief.stepId && decision.stepId === brief.stepId
+          ? 'step'
+          : 'reference'
+    blockers.push({
+      decisionId: decision.id,
+      displayId: formatDecisionDisplayId(decision.number),
+      title: decision.title ?? decision.id,
+      defaultChoice: extractDecisionDefault(decision),
+      reason,
+    })
+  }
+  return blockers.sort(
+    (a, b) =>
+      (a.displayId ?? a.decisionId).localeCompare(b.displayId ?? b.decisionId) ||
+      a.decisionId.localeCompare(b.decisionId)
+  )
+}
+
+async function emitBlockerNotices(
+  client: Prisma.TransactionClient | typeof prisma,
+  params: {
+    tenantId: string
+    runId: string
+    brief: { id: string; key: string }
+    blockers: readonly OpenDecisionBlocker[]
+    recipientExecutionIds: readonly string[]
+    timestamp: bigint
+  }
+): Promise<string[]> {
+  if (
+    params.blockers.length === 0 ||
+    params.recipientExecutionIds.length === 0 ||
+    typeof client.executionNotice?.createMany !== 'function'
+  ) {
+    return []
+  }
+  const noticeIds: string[] = []
+  for (const blocker of params.blockers) {
+    const summary = buildDecisionBlockerSummary(params.brief.key, blocker)
+    for (const recipientId of params.recipientExecutionIds) {
+      const id = generateId('executionNotice')
+      const dedupeKey = decisionBlockerDedupeKey(
+        blocker.decisionId,
+        params.brief.id,
+        recipientId
+      )
+      const created = await client.executionNotice.createMany({
+        data: [
+          {
+            id,
+            tenantId: params.tenantId,
+            recipientExecutionId: recipientId,
+            subjectExecutionId: null,
+            kind: 'decision.blocked',
+            summary,
+            payload: {
+              runId: params.runId,
+              briefId: params.brief.id,
+              briefKey: params.brief.key,
+              decisionId: blocker.decisionId,
+              decisionDisplayId: blocker.displayId,
+              decisionTitle: blocker.title,
+              defaultChoice: blocker.defaultChoice,
+              reason: blocker.reason,
+            },
+            dedupeKey,
+            createdAt: params.timestamp,
+          },
+        ],
+        skipDuplicates: true,
+      })
+      if (created.count > 0) noticeIds.push(id)
+    }
+  }
+  return noticeIds
+}
+
+/**
+ * Clears active `decision.blocked` notices when the blocking Decision is
+ * accepted or rejected (revised D02).
+ */
+export async function clearOpenDecisionBlockerNotices(
+  tenantId: string,
+  decisionId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  const client = tx ?? prisma
+  if (typeof client.executionNotice?.updateMany !== 'function') return 0
+  const timestamp = now()
+  const updated = await client.executionNotice.updateMany({
+    where: {
+      tenantId,
+      kind: 'decision.blocked',
+      seenAt: null,
+      dedupeKey: { startsWith: `decision-blocker:${decisionId}:` },
+    },
+    data: { seenAt: timestamp },
+  })
+  return updated.count
+}
+
+export async function clearOpenDecisionBlockerNoticesSafely(
+  tenantId: string,
+  decisionId: string
+): Promise<number> {
+  try {
+    return await clearOpenDecisionBlockerNotices(tenantId, decisionId)
+  } catch (error) {
+    log.warn(
+      { tenantId, decisionId, err: error },
+      'clear_open_decision_blocker_notices_failed'
+    )
+    return 0
+  }
+}
+
+/**
+ * Rule 3 (revised Decision D02): When implementation begins on a Run (first Execution
  * bound to a Brief of the Run, or Run transitioning into `implementing`):
  * - Advances the Run along `proposed -> planning -> ready -> implementing` where
  *   `canTransitionRun` allows, writing Run activity and delivery events as system.
  * - Activates any `draft` Plan pinned on `run.planId` or associated with `run.issueId` / `run.id`.
- * - Accepts every `proposed` Decision scoped to the Run, those Plans, or their phases
- *   through the existing `updateDecision` path.
+ * - Accepts every agreed (non-open) `proposed` Decision scoped to the Run, those Plans,
+ *   or their phases through the existing `updateDecision` path.
+ * - Leaves open Decisions (`kind === 'open-question'` or title/body starting with `OPEN:`)
+ *   `proposed` and emits `decision.blocked` notices only for Briefs whose phase, step,
+ *   or references include those open Decisions. All other Briefs proceed.
  */
 export async function cascadeImplementationStart(
   tenantId: string,
@@ -528,15 +871,141 @@ export async function cascadeImplementationStart(
         status: 'proposed',
         OR: decisionScopes,
       },
-      select: { id: true, runId: true, stepId: true },
+      select: {
+        id: true,
+        runId: true,
+        planId: true,
+        phaseId: true,
+        stepId: true,
+        number: true,
+        title: true,
+        kind: true,
+        status: true,
+        decisionMarkdown: true,
+      },
     })
+
+    const openDecisions = proposedDecisions.filter((d) => isOpenDecision(d))
+    const agreedDecisions = proposedDecisions.filter((d) => !isOpenDecision(d))
+
+    const blockedBriefs: BlockedBriefInfo[] = []
+    if (openDecisions.length > 0) {
+      const openDecisionIds = openDecisions.map((d) => d.id)
+      const [runBriefs, openRefs, runExecutions] = await Promise.all([
+        tx.brief.findMany({
+          where: { tenantId, runId: run.id },
+          select: {
+            id: true,
+            key: true,
+            phaseId: true,
+            stepId: true,
+            status: true,
+          },
+        }),
+        typeof tx.decisionReference?.findMany === 'function'
+          ? tx.decisionReference.findMany({
+              where: { tenantId, decisionId: { in: openDecisionIds } },
+              select: { decisionId: true, targetType: true, targetId: true },
+            })
+          : Promise.resolve([]),
+        tx.execution.findMany({
+          where: { tenantId, runId: run.id },
+          select: {
+            id: true,
+            briefId: true,
+            parentExecutionId: true,
+            role: true,
+            status: true,
+          },
+        }),
+      ])
+
+      const activeBriefs = runBriefs.filter(
+        (b) =>
+          b.status !== 'superseded' && !TERMINAL_BRIEF_STATUSES.has(b.status)
+      )
+      const openExecutions = runExecutions.filter(
+        (e) => !e.status || !TERMINAL_EXECUTION_STATUSES.has(e.status)
+      )
+      const orchestratorRecipients = openExecutions
+        .filter((e) => e.parentExecutionId == null || e.role === 'orchestrator')
+        .map((e) => e.id)
+
+      const refsByDecision = new Map<
+        string,
+        Array<{ targetType: string; targetId: string }>
+      >()
+      for (const ref of openRefs) {
+        const list = refsByDecision.get(ref.decisionId) ?? []
+        list.push({ targetType: ref.targetType, targetId: ref.targetId })
+        refsByDecision.set(ref.decisionId, list)
+      }
+
+      for (const brief of activeBriefs) {
+        const blockers: OpenDecisionBlocker[] = []
+        for (const decision of openDecisions) {
+          let reason: OpenDecisionBlocker['reason'] | null = null
+          if (brief.phaseId && decision.phaseId === brief.phaseId) {
+            reason = 'phase'
+          } else if (brief.stepId && decision.stepId === brief.stepId) {
+            reason = 'step'
+          } else {
+            const refs = refsByDecision.get(decision.id) ?? []
+            const matchedRef = refs.some(
+              (ref) =>
+                (ref.targetType === 'brief' && ref.targetId === brief.id) ||
+                ((ref.targetType === 'plan-phase' ||
+                  ref.targetType === 'phase') &&
+                  brief.phaseId !== null &&
+                  ref.targetId === brief.phaseId) ||
+                ((ref.targetType === 'run-step' || ref.targetType === 'step') &&
+                  brief.stepId !== null &&
+                  ref.targetId === brief.stepId)
+            )
+            if (matchedRef) reason = 'reference'
+          }
+          if (!reason) continue
+          blockers.push({
+            decisionId: decision.id,
+            displayId: formatDecisionDisplayId(decision.number),
+            title: decision.title ?? decision.id,
+            defaultChoice: extractDecisionDefault(decision),
+            reason,
+          })
+        }
+        if (blockers.length === 0) continue
+
+        const briefRecipients = openExecutions
+          .filter((e) => e.briefId === brief.id)
+          .map((e) => e.id)
+        const recipients = [
+          ...new Set([...orchestratorRecipients, ...briefRecipients]),
+        ]
+        const noticeIds = await emitBlockerNotices(tx, {
+          tenantId,
+          runId: run.id,
+          brief: { id: brief.id, key: brief.key ?? brief.id },
+          blockers,
+          recipientExecutionIds: recipients,
+          timestamp,
+        })
+        blockedBriefs.push({
+          briefId: brief.id,
+          briefKey: brief.key ?? brief.id,
+          blockers,
+          noticeIds,
+        })
+      }
+    }
 
     return {
       run,
       organizationId,
       runStatusHops: hops,
       activatedPlanIds,
-      proposedDecisions,
+      agreedDecisions,
+      openDecisionIds: openDecisions.map((d) => d.id),
+      blockedBriefs,
     }
   })
 
@@ -545,13 +1014,15 @@ export async function cascadeImplementationStart(
       runStatusHops: [],
       activatedPlanIds: [],
       acceptedDecisionIds: [],
+      openDecisionIds: [],
+      blockedBriefs: [],
     }
   }
 
   const acceptedDecisionIds: string[] = []
-  if (txResult.proposedDecisions.length > 0 && txResult.organizationId) {
+  if (txResult.agreedDecisions.length > 0 && txResult.organizationId) {
     const { updateDecision } = await import('./delivery.plan-service.js')
-    for (const decision of txResult.proposedDecisions) {
+    for (const decision of txResult.agreedDecisions) {
       const updated = await updateDecision(
         txResult.organizationId,
         decision.id,
@@ -602,6 +1073,8 @@ export async function cascadeImplementationStart(
     runStatusHops: txResult.runStatusHops,
     activatedPlanIds: txResult.activatedPlanIds,
     acceptedDecisionIds,
+    openDecisionIds: txResult.openDecisionIds,
+    blockedBriefs: txResult.blockedBriefs,
   }
 }
 
@@ -609,13 +1082,14 @@ export async function cascadeImplementationStart(
  * Rule 3 entry point for Brief-bound Executions: triggers `cascadeImplementationStart`
  * when the Run is still pre-implementation (`proposed | planning | ready`) or when
  * this is the first Brief-bound Execution on an `implementing` Run. Subsequent
- * Brief-bound Executions on an already-implementing Run are skipped so later
- * mid-implementation `proposed` Decisions are not auto-accepted.
+ * Brief-bound Executions on an already-implementing Run skip auto-accepting later
+ * proposed Decisions, while still emitting open-decision blocker notices if their
+ * own Brief is blocked by an open Decision.
  */
 export async function cascadeBriefExecutionBound(
   tenantId: string,
   runId: string,
-  _executionId: string,
+  executionId: string,
   options: { organizationId?: string } = {}
 ): Promise<ImplementationStartCascadeResult | null> {
   const run = await prisma.run.findFirst({
@@ -630,7 +1104,44 @@ export async function cascadeBriefExecutionBound(
     const briefBoundCount = await prisma.execution.count({
       where: { tenantId, runId, briefId: { not: null } },
     })
-    if (briefBoundCount > 1) return null
+    if (briefBoundCount > 1) {
+      const execution = await prisma.execution.findFirst({
+        where: { tenantId, id: executionId },
+        select: { id: true, briefId: true, parentExecutionId: true },
+      })
+      if (execution?.briefId) {
+        const brief = await prisma.brief.findFirst({
+          where: { tenantId, id: execution.briefId },
+          select: { id: true, key: true, phaseId: true, stepId: true },
+        })
+        if (brief) {
+          const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
+            id: brief.id,
+            runId,
+            phaseId: brief.phaseId,
+            stepId: brief.stepId,
+          })
+          if (blockers.length > 0) {
+            const recipients = [
+              ...new Set(
+                [execution.id, execution.parentExecutionId].filter(
+                  (id): id is string => Boolean(id)
+                )
+              ),
+            ]
+            await emitBlockerNotices(prisma, {
+              tenantId,
+              runId,
+              brief: { id: brief.id, key: brief.key ?? brief.id },
+              blockers,
+              recipientExecutionIds: recipients,
+              timestamp: now(),
+            })
+          }
+        }
+      }
+      return null
+    }
   }
 
   return cascadeImplementationStart(tenantId, runId, options)
@@ -875,10 +1386,7 @@ export async function cascadeRunCompleted(
         where: { tenantId, planId: plan.id },
         select: { id: true, status: true, result: true },
       })
-      const allTerminal =
-        pinnedRuns.length > 0 && pinnedRuns.every(isTerminalRun)
-      const anySucceeded = pinnedRuns.some(isSuccessfulRun)
-      if (!allTerminal || !anySucceeded) return
+      if (!shouldCompletePlanFromRuns(plan.status, pinnedRuns)) return
 
       await tx.plan.update({
         where: { id: plan.id },

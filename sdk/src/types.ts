@@ -5433,7 +5433,13 @@ export const decisionSchema = z.object({
   phaseId: z.string().nullable().optional(),
   stepId: z.string().nullable(),
   title: z.string(),
-  kind: z.enum(['decision', 'deviation', 'constraint', 'assumption']),
+  kind: z.enum([
+    'decision',
+    'deviation',
+    'constraint',
+    'assumption',
+    'open-question',
+  ]),
   createdByUserId: z.string().nullable(),
   createdByExecutionId: z.string().nullable(),
   decisionMarkdown: z.string(),
@@ -5485,7 +5491,12 @@ export type ListProjectDecisionsInput = {
 }
 export type CreateDecisionInput = {
   title: string
-  kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
+  kind?:
+    | 'decision'
+    | 'deviation'
+    | 'constraint'
+    | 'assumption'
+    | 'open-question'
   decisionMarkdown: string
   rationaleMarkdown?: string
   contextMarkdown?: string
@@ -5508,7 +5519,12 @@ export type CreateScopedDecisionInput = Omit<
 >
 export type UpdateDecisionInput = {
   title?: string
-  kind?: 'decision' | 'deviation' | 'constraint' | 'assumption'
+  kind?:
+    | 'decision'
+    | 'deviation'
+    | 'constraint'
+    | 'assumption'
+    | 'open-question'
   decisionMarkdown?: string
   rationaleMarkdown?: string | null
   contextMarkdown?: string
@@ -6604,6 +6620,18 @@ export const briefContextSchema = z.object({
     })
     .optional(),
   known: knownContextSchema.optional(),
+  decisionBlockers: z
+    .array(
+      z.object({
+        decisionId: z.string(),
+        displayId: z.string().nullable(),
+        title: z.string(),
+        defaultChoice: z.string(),
+        reason: z.enum(['phase', 'step', 'reference']),
+      })
+    )
+    .optional(),
+  warnings: z.array(z.string()).optional(),
   markdown: z.string(),
 })
 export type BriefContext = z.infer<typeof briefContextSchema>
@@ -6846,6 +6874,30 @@ export const planImportInputSchema = z.strictObject({
   lastImportedAt: z.number().int().optional(),
 })
 export type PlanImportInput = z.infer<typeof planImportInputSchema>
+
+export const planReconcileChangeSchema = z.object({
+  record: z.string(),
+  from: z.string().nullable(),
+  to: z.string(),
+  reason: z.string(),
+})
+export type PlanReconcileChange = z.infer<typeof planReconcileChangeSchema>
+
+export const planReconcileInputSchema = z.strictObject({
+  plan: z.string().trim().min(1).optional(),
+  goal: z.string().trim().min(1).optional(),
+  dryRun: z.boolean().optional(),
+})
+export type PlanReconcileInput = z.infer<typeof planReconcileInputSchema>
+
+export const planReconcileResultSchema = z.object({
+  object: z.literal('projects.plan-reconcile'),
+  projectId: z.string(),
+  dryRun: z.boolean(),
+  changes: z.array(planReconcileChangeSchema),
+  warnings: z.array(z.string()),
+})
+export type PlanReconcileResult = z.infer<typeof planReconcileResultSchema>
 
 export const cleanupReceiptStepStatusSchema = z.enum([
   'done',

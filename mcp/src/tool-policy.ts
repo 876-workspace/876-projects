@@ -366,6 +366,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   'plan.supersede': orchestratorWrite('documentation.manage'),
   'plan.import': orchestratorWrite('documentation.manage'),
+  'plan.reconcile': orchestratorWrite('documentation.manage'),
 
   'run.create': agentWrite('run.create'),
   'run.update': agentWrite('run.update', 'args.run identifies the mutated run'),
