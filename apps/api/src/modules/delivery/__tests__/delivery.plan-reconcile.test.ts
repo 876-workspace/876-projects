@@ -126,6 +126,7 @@ type MockIssue = {
   goalId: string | null
   status: string
   category: string
+  archivedAt?: bigint | null
   deletedAt: bigint | null
 }
 
@@ -721,6 +722,7 @@ const mocks = vi.hoisted(() => {
             projectId?: string
             goalId?: string
             deletedAt?: null
+            archivedAt?: null
           }
         }) => {
           return [...store.issues.values()]
@@ -730,10 +732,12 @@ const mocks = vi.hoisted(() => {
                 (where.projectId === undefined ||
                   row.projectId === where.projectId) &&
                 (where.goalId === undefined || row.goalId === where.goalId) &&
-                (where.deletedAt !== null || row.deletedAt === null)
+                (where.deletedAt !== null || row.deletedAt === null) &&
+                (where.archivedAt !== null || (row.archivedAt ?? null) === null)
             )
             .map((row) => ({
               ...row,
+              archivedAt: row.archivedAt ?? null,
               workflowState: { category: row.category },
             }))
         }
@@ -1232,13 +1236,47 @@ beforeEach(() => {
     async (
       _orgId: string,
       runId: string,
-      body: { result?: string | null; completionSummary?: string | null }
+      body: {
+        result?: string | null
+        completionSummary?: string | null
+        finalizingExecutionId?: string | null
+      },
+      humanUserId: string | null = null,
+      systemInterruption = false,
+      _transaction?: unknown,
+      systemActor = false
     ) => {
       const existing = mocks.store.runs.get(runId)
       if (!existing) return { data: null, error: { code: 'not-found', message: 'not found' } }
+      if (
+        !body.finalizingExecutionId &&
+        !humanUserId &&
+        !systemInterruption &&
+        !systemActor
+      ) {
+        return {
+          data: null,
+          error: {
+            code: 'projects/execution-required',
+            message: 'Execution or system actor required.',
+          },
+        }
+      }
       existing.status = 'completed'
       existing.result = body.result ?? 'completed'
       existing.completedAt = T0
+      const actorType = body.finalizingExecutionId
+        ? 'execution'
+        : humanUserId
+          ? 'user'
+          : 'system'
+      mocks.store.deliveryEvents.push({
+        runId,
+        type: 'delivery.finalized',
+        actorType,
+        actorUserId: humanUserId ?? null,
+        executionId: body.finalizingExecutionId ?? null,
+      })
       return { data: { ...existing }, error: null }
     }
   )
@@ -1614,5 +1652,418 @@ describe('plan.reconcile', () => {
       goal: 'no-such-goal',
     })
     expect(missingGoal.error?.code).toBe('projects/goal-not-found')
+  })
+
+  it('never reopens a completed Goal that has open Issues, warning instead in both dryRun and apply', async () => {
+    seedGoal({
+      id: 'ms_closed',
+      key: 'shipped-goal',
+      name: 'Shipped Goal',
+      status: 'completed',
+      completedAt: T0,
+    })
+    seedIssue({
+      id: 'iss_closed_1',
+      identifier: 'PROJ-501',
+      goalId: 'ms_closed',
+      status: 'done',
+      category: 'completed',
+    })
+    seedIssue({
+      id: 'iss_closed_2',
+      identifier: 'PROJ-502',
+      goalId: 'ms_closed',
+      status: 'in-progress',
+      category: 'started',
+    })
+    seedRun({
+      id: 'imprun_closed_1',
+      issueId: 'iss_closed_1',
+      planId: null,
+      status: 'completed',
+      result: 'completed',
+    })
+
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    expect(
+      preview.data!.changes.some((c) => c.record === 'goal:ms_closed')
+    ).toBe(false)
+    expect(preview.data!.warnings).toContainEqual(
+      'Goal shipped-goal (ms_closed) is completed but has 1 open Issue.'
+    )
+    expect(mocks.store.goals.get('ms_closed')!.status).toBe('completed')
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+    expect(
+      applied.data!.changes.some((c) => c.record === 'goal:ms_closed')
+    ).toBe(false)
+    expect(applied.data!.warnings).toContainEqual(
+      'Goal shipped-goal (ms_closed) is completed but has 1 open Issue.'
+    )
+    expect(mocks.store.goals.get('ms_closed')!.status).toBe('completed')
+    expect(mocks.store.goalEvents).toEqual([])
+  })
+
+  it('never completes an abandoned Run with no work recorded on a done Issue', async () => {
+    seedIssue({
+      id: 'iss_abandoned',
+      identifier: 'PROJ-510',
+      status: 'done',
+      category: 'completed',
+    })
+    seedPlan({ id: 'wpg_abandoned', status: 'draft' })
+    seedRun({
+      id: 'imprun_abandoned',
+      issueId: 'iss_abandoned',
+      planId: 'wpg_abandoned',
+      status: 'proposed',
+    })
+
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    expect(
+      preview.data!.changes.some(
+        (c) => c.record === 'run:imprun_abandoned' && c.to === 'completed'
+      )
+    ).toBe(false)
+    expect(preview.data!.warnings).toContainEqual(
+      'Run imprun_abandoned has no work recorded; left proposed.'
+    )
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+    expect(mocks.store.runs.get('imprun_abandoned')!.status).toBe('proposed')
+    expect(mocks.store.plans.get('wpg_abandoned')!.status).toBe('draft')
+    expect(applied.data!.warnings).toContainEqual(
+      'Run imprun_abandoned has no work recorded; left proposed.'
+    )
+  })
+
+  it('never completes a Run on a done Issue when its only Execution report failed and no merged PR exists', async () => {
+    seedIssue({
+      id: 'iss_failed_only',
+      identifier: 'PROJ-511',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_failed_only',
+      issueId: 'iss_failed_only',
+      planId: null,
+      status: 'implementing',
+    })
+    seedBrief({
+      id: 'impbrf_failed_only',
+      runId: 'imprun_failed_only',
+      status: 'in-progress',
+    })
+    seedExecution({
+      id: 'agex_failed_only',
+      runId: 'imprun_failed_only',
+      briefId: 'impbrf_failed_only',
+      status: 'failed',
+      reportResult: 'failed',
+      reports: [{ status: 'final', result: 'failed' }],
+    })
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+    expect(mocks.store.runs.get('imprun_failed_only')!.status).toBe(
+      'implementing'
+    )
+    expect(applied.data!.warnings).toContainEqual(
+      'Run imprun_failed_only has no work recorded; left implementing.'
+    )
+  })
+
+  it('with two Runs on one done Issue, completes only the Run with a completed report or linked merged PR and warns on the abandoned Run', async () => {
+    // Case 1: completed final report on Run 1, zero executions on Run 2.
+    seedIssue({
+      id: 'iss_two_rep',
+      identifier: 'PROJ-512',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_rep_ok',
+      issueId: 'iss_two_rep',
+      planId: null,
+      number: 1,
+      status: 'implementing',
+    })
+    seedRun({
+      id: 'imprun_rep_empty',
+      issueId: 'iss_two_rep',
+      planId: null,
+      number: 2,
+      status: 'proposed',
+    })
+    seedBrief({ id: 'impbrf_rep_ok', runId: 'imprun_rep_ok', status: 'ready' })
+    seedExecution({
+      id: 'agex_rep_ok',
+      runId: 'imprun_rep_ok',
+      briefId: 'impbrf_rep_ok',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+
+    // Case 2: merged PR explicitly linked to Run 1, zero work on Run 2.
+    seedIssue({
+      id: 'iss_two_pr',
+      identifier: 'PROJ-513',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_pr_owner',
+      issueId: 'iss_two_pr',
+      planId: null,
+      number: 1,
+      status: 'proposed',
+    })
+    seedRun({
+      id: 'imprun_pr_empty',
+      issueId: 'iss_two_pr',
+      planId: null,
+      number: 2,
+      status: 'proposed',
+    })
+    mocks.store.devLinks.push({
+      id: 'dev_pr_linked',
+      tenantId: TENANT_ID,
+      workItemId: 'iss_two_pr',
+      kind: 'pull-request',
+      runId: 'imprun_pr_owner',
+      url: 'https://github.com/org/repo/pull/513',
+      state: 'merged',
+    })
+
+    // Case 3: unattributed merged PR (runId: null) with two non-terminal Runs -> neither completes.
+    seedIssue({
+      id: 'iss_unattr_two',
+      identifier: 'PROJ-514',
+      status: 'in-progress',
+      category: 'started',
+    })
+    seedRun({
+      id: 'imprun_unattr_a',
+      issueId: 'iss_unattr_two',
+      planId: null,
+      number: 1,
+      status: 'proposed',
+    })
+    seedRun({
+      id: 'imprun_unattr_b',
+      issueId: 'iss_unattr_two',
+      planId: null,
+      number: 2,
+      status: 'proposed',
+    })
+    mocks.store.devLinks.push({
+      id: 'dev_pr_unattr_two',
+      tenantId: TENANT_ID,
+      workItemId: 'iss_unattr_two',
+      kind: 'pull-request',
+      runId: null,
+      url: 'https://github.com/org/repo/pull/514',
+      state: 'merged',
+    })
+
+    // Case 4: unattributed merged PR (runId: null) with exactly one non-terminal Run -> completes.
+    seedIssue({
+      id: 'iss_unattr_one',
+      identifier: 'PROJ-515',
+      status: 'in-progress',
+      category: 'started',
+    })
+    seedRun({
+      id: 'imprun_unattr_only',
+      issueId: 'iss_unattr_one',
+      planId: null,
+      number: 1,
+      status: 'proposed',
+    })
+    mocks.store.devLinks.push({
+      id: 'dev_pr_unattr_one',
+      tenantId: TENANT_ID,
+      workItemId: 'iss_unattr_one',
+      kind: 'pull-request',
+      runId: null,
+      url: 'https://github.com/org/repo/pull/515',
+      state: 'merged',
+    })
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(res.error).toBeNull()
+
+    expect(mocks.store.runs.get('imprun_rep_ok')!.status).toBe('completed')
+    expect(mocks.store.runs.get('imprun_rep_empty')!.status).toBe('proposed')
+    expect(res.data!.warnings).toContainEqual(
+      'Run imprun_rep_empty has no work recorded; left proposed.'
+    )
+
+    expect(mocks.store.runs.get('imprun_pr_owner')!.status).toBe('completed')
+    expect(mocks.store.runs.get('imprun_pr_empty')!.status).toBe('proposed')
+    expect(res.data!.warnings).toContainEqual(
+      'Run imprun_pr_empty has no work recorded; left proposed.'
+    )
+
+    expect(mocks.store.runs.get('imprun_unattr_a')!.status).toBe('proposed')
+    expect(mocks.store.runs.get('imprun_unattr_b')!.status).toBe('proposed')
+    expect(res.data!.warnings).toContainEqual(
+      'Run imprun_unattr_a has no work recorded; left proposed.'
+    )
+    expect(res.data!.warnings).toContainEqual(
+      'Run imprun_unattr_b has no work recorded; left proposed.'
+    )
+
+    expect(mocks.store.runs.get('imprun_unattr_only')!.status).toBe('completed')
+  })
+
+  it('completes Runs via the system actor path without borrowing run.createdByUserId or passing a fake user id', async () => {
+    seedIssue({
+      id: 'iss_sys_owned',
+      identifier: 'PROJ-520',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_sys_owned',
+      issueId: 'iss_sys_owned',
+      planId: null,
+      status: 'implementing',
+      createdByUserId: 'usr_real_owner',
+    })
+    seedBrief({
+      id: 'impbrf_sys_owned',
+      runId: 'imprun_sys_owned',
+      status: 'ready',
+    })
+    seedExecution({
+      id: 'agex_sys_owned',
+      runId: 'imprun_sys_owned',
+      briefId: 'impbrf_sys_owned',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+
+    seedIssue({
+      id: 'iss_sys_anon',
+      identifier: 'PROJ-521',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_sys_anon',
+      issueId: 'iss_sys_anon',
+      planId: null,
+      status: 'implementing',
+      createdByUserId: null,
+    })
+    seedBrief({
+      id: 'impbrf_sys_anon',
+      runId: 'imprun_sys_anon',
+      status: 'ready',
+    })
+    seedExecution({
+      id: 'agex_sys_anon',
+      runId: 'imprun_sys_anon',
+      briefId: 'impbrf_sys_anon',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(res.error).toBeNull()
+    expect(mocks.store.runs.get('imprun_sys_owned')!.status).toBe('completed')
+    expect(mocks.store.runs.get('imprun_sys_anon')!.status).toBe('completed')
+
+    expect(mocks.completeRun).toHaveBeenCalledWith(
+      ORG_ID,
+      'imprun_sys_owned',
+      expect.objectContaining({ result: 'completed' }),
+      null,
+      false,
+      undefined,
+      true
+    )
+    expect(mocks.completeRun).toHaveBeenCalledWith(
+      ORG_ID,
+      'imprun_sys_anon',
+      expect.objectContaining({ result: 'completed' }),
+      null,
+      false,
+      undefined,
+      true
+    )
+    for (const call of mocks.completeRun.mock.calls) {
+      expect(call[3]).toBeNull()
+      expect(call[6]).toBe(true)
+    }
+    expect(mocks.store.deliveryEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          runId: 'imprun_sys_owned',
+          type: 'delivery.finalized',
+          actorType: 'system',
+          actorUserId: null,
+        }),
+        expect.objectContaining({
+          runId: 'imprun_sys_anon',
+          type: 'delivery.finalized',
+          actorType: 'system',
+          actorUserId: null,
+        }),
+      ])
+    )
+  })
+
+  it('produces the exact same set of record/to change pairs in dryRun and apply on a PROJ-243-shaped fixture', async () => {
+    seedProj243Fixture()
+
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    expect(preview.data!.changes.length).toBeGreaterThan(0)
+
+    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(applied.error).toBeNull()
+
+    const toSortedPairs = (
+      changes: Array<{ record: string; to: string }>
+    ) =>
+      changes
+        .map(({ record, to }) => ({ record, to }))
+        .sort((a, b) =>
+          `${a.record}\u0000${a.to}`.localeCompare(`${b.record}\u0000${b.to}`)
+        )
+
+    expect(toSortedPairs(applied.data!.changes)).toEqual(
+      toSortedPairs(preview.data!.changes)
+    )
   })
 })

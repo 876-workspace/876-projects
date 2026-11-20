@@ -184,9 +184,12 @@ describe('contextual guidance seed', () => {
       'Every delegated delivery has a runbook and shared rules.'
     )
   })
-  it('documents automatic status flow, open decisions, import flags, and plan.reconcile in seeded guides and cards', () => {
+  it('documents automatic status flow, open-decision marking, import flags, and plan.reconcile once per seeded surface', () => {
     const planningFolder = systemGuidanceSeed.find(
       (e) => e.artifact.slug === 'projects/planning-folder'
+    )!.revision.bodyMarkdown
+    const workflows = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/workflows'
     )!.revision.bodyMarkdown
     const planningCard = systemGuidanceSeed.find(
       (e) => e.artifact.slug === 'projects/cards/planning'
@@ -195,20 +198,47 @@ describe('contextual guidance seed', () => {
       (e) => e.artifact.slug === 'projects/cards/finish'
     )!.revision.card
 
+    const statusSentence =
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+    const decisionsPrefix = 'Starting implementation accepts agreed Decisions'
+
     expect(planningFolder).toContain('--issue')
     expect(planningFolder).toContain('--goal')
     expect(planningFolder).toContain('plan.reconcile')
-    expect(planningFolder).toContain(
-      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
-    )
+    expect(planningFolder).not.toContain(statusSentence)
+    expect(planningFolder).not.toContain(decisionsPrefix)
+    expect(workflows).not.toContain(statusSentence)
+    expect(workflows).not.toContain(decisionsPrefix)
+
+    expect(planningCard.rules.join(' ')).toContain(decisionsPrefix)
+    expect(planningCard.rules.join(' ')).toContain('kind: "open-question"')
+    expect(planningCard.rules.join(' ')).toContain('OPEN:')
     expect(planningCard.rules.join(' ')).toContain(
-      'Starting implementation accepts agreed Decisions'
+      'recommended default in the decision text'
     )
     expect(planningCard.rules.join(' ')).toContain('--issue, --goal')
-    expect(finishCard.rules.join(' ')).toContain(
-      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
-    )
+    expect(finishCard.rules.join(' ')).toContain(statusSentence)
     expect(finishCard.rules.join(' ')).toContain('plan.reconcile (dryRun)')
+
+    // Across non-default seeded guides/cards, each shared sentence appears once.
+    const defaultSlugs = new Set([
+      'projects/agent-defaults',
+      'projects/worker-defaults',
+      'projects/orchestrator-defaults',
+    ])
+    const nonDefaultSeedEntries = systemGuidanceSeed.filter(
+      (entry) => !defaultSlugs.has(entry.artifact.slug)
+    )
+    expect(
+      nonDefaultSeedEntries
+        .filter((entry) => entry.revision.bodyMarkdown.includes(statusSentence))
+        .map((entry) => entry.artifact.slug)
+    ).toEqual(['projects/cards/finish'])
+    expect(
+      nonDefaultSeedEntries
+        .filter((entry) => entry.revision.bodyMarkdown.includes(decisionsPrefix))
+        .map((entry) => entry.artifact.slug)
+    ).toEqual(['projects/cards/planning'])
   })
   it('every card in systemGuidanceSeed is within 120 words', () => {
     for (const entry of systemGuidanceSeed) {

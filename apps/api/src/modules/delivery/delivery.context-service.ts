@@ -15,6 +15,7 @@ import {
 } from '@876/projects/preferences'
 import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
 import { getError } from '../../http/errors.js'
+import { prisma } from '../../db/index.js'
 import * as developmentLinks from '../development-links/index.js'
 import * as docs from '../docs/index.js'
 import * as software from '../software/index.js'
@@ -99,9 +100,11 @@ import {
 } from './delivery.phase-context.js'
 import {
   extractDecisionDefault,
+  findUnscopedOpenDecisions,
   formatDecisionDisplayId,
   isOpenDecision,
   type OpenDecisionBlocker,
+  type RunOpenDecision,
 } from './delivery.status-cascade.js'
 
 export type RunContextPayload = {
@@ -112,6 +115,7 @@ export type RunContextPayload = {
   steps: SerializedRunStep[]
   briefs: SerializedBrief[]
   decisions: SerializedDecision[]
+  openDecisions?: RunOpenDecision[]
   dependencies: SerializedRunDependency[]
   criteria: SerializedAcceptanceCriterion[]
   checks: SerializedVerification[]
@@ -516,6 +520,7 @@ export async function getRunContext(
     steps,
     briefs,
     decisions,
+    planDecisions,
     dependencies,
     criteria,
     checks,
@@ -527,6 +532,9 @@ export async function getRunContext(
     repository.listStepsByRun(tenant.id, run.id),
     repository.listBriefsByRun(tenant.id, run.id),
     repository.listDecisionsByRun(tenant.id, run.id),
+    run.planId
+      ? repository.listDecisionsByScope(tenant.id, { planId: run.planId })
+      : Promise.resolve([]),
     repository.listDependenciesByRun(tenant.id, run.id),
     repository.listCriteriaByIssue(tenant.id, run.issueId),
     repository.listChecksByRun(tenant.id, run.id),
@@ -535,6 +543,34 @@ export async function getRunContext(
     repository.listCompletionReportsByRun(tenant.id, run.id),
     repository.getCompletionRequirements(tenant.id, run.id, run.projectId, run),
   ])
+
+  const combinedDecisionsById = new Map<string, (typeof decisions)[number]>()
+  for (const decision of decisions) {
+    combinedDecisionsById.set(decision.id, decision)
+  }
+  for (const decision of planDecisions ?? []) {
+    if (!combinedDecisionsById.has(decision.id)) {
+      combinedDecisionsById.set(decision.id, decision)
+    }
+  }
+  const openDecisions = await findUnscopedOpenDecisions(tenant.id, [
+    ...combinedDecisionsById.values(),
+  ])
+  const openDecisionsMarkdown =
+    openDecisions.length > 0
+      ? [
+          '## Open Decisions',
+          'The following open Decision(s) on this Run or Plan are awaiting approval (no Brief is blocked by them):',
+          openDecisions
+            .map((decision) => {
+              const label = decision.displayId
+                ? `${decision.displayId} (${decision.decisionId})`
+                : decision.decisionId
+              return `- ${label} — ${decision.title}. Recorded default: ${decision.defaultChoice || 'none recorded'}`
+            })
+            .join('\n'),
+        ].join('\n\n')
+      : ''
 
   const serializedSteps = steps.map(serializeRunStep)
   const [docsDebt, docsEnabled] = await Promise.all([
@@ -669,6 +705,7 @@ export async function getRunContext(
       steps: serializedSteps,
       briefs: serializedBriefs,
       decisions: serializedDecisions,
+      ...(openDecisions.length > 0 ? { openDecisions } : {}),
       dependencies: serializedDependencies,
       criteria: serializedCriteria,
       checks: serializedChecks,
@@ -688,6 +725,7 @@ export async function getRunContext(
       externalWorkItems: tracking,
       ...(known ? { known } : {}),
       markdown: [
+        openDecisionsMarkdown,
         markdown,
         known ? docs.formatKnown(known) : '',
         `Tracking health: ${trackingHealth.status}`,
@@ -1121,7 +1159,19 @@ export async function getBriefContext(
       reason,
     })
   }
+  const loadedDecisionsById = new Map<
+    string,
+    {
+      id: string
+      number?: number | null
+      title: string
+      kind?: string | null
+      status: string
+      decisionMarkdown?: string | null
+    }
+  >()
   for (const decision of decisions) {
+    loadedDecisionsById.set(decision.id, decision)
     if (briefRow.phaseId && decision.phaseId === briefRow.phaseId) {
       considerOpenDecision(decision, 'phase')
     } else if (briefRow.stepId && decision.stepId === briefRow.stepId) {
@@ -1134,33 +1184,60 @@ export async function getBriefContext(
         phaseId: briefRow.phaseId,
       })) ?? []
     for (const decision of phaseDecisions) {
+      loadedDecisionsById.set(decision.id, decision)
       considerOpenDecision(decision, 'phase')
     }
   }
   const refTargetPairs: Array<
-    [
-      'brief' | 'plan-phase' | 'run-step',
-      string,
-      OpenDecisionBlocker['reason'],
-    ]
+    ['brief' | 'phase', string, OpenDecisionBlocker['reason']]
   > = [['brief', briefRow.id, 'reference']]
   if (briefRow.phaseId) {
-    refTargetPairs.push(['plan-phase', briefRow.phaseId, 'phase'])
+    refTargetPairs.push(['phase', briefRow.phaseId, 'phase'])
   }
-  if (briefRow.stepId) {
-    refTargetPairs.push(['run-step', briefRow.stepId, 'step'])
-  }
-  for (const [targetType, targetId, reason] of refTargetPairs) {
-    const refs =
-      (await repository.listReferencesToTarget(
-        tenant.id,
-        targetType,
-        targetId
-      )) ?? []
+  const refLists = await Promise.all(
+    refTargetPairs.map(async ([targetType, targetId, reason]) => ({
+      reason,
+      refs:
+        (await repository.listReferencesToTarget(
+          tenant.id,
+          targetType,
+          targetId
+        )) ?? [],
+    }))
+  )
+  const refReasonByDecisionId = new Map<string, OpenDecisionBlocker['reason']>()
+  for (const { reason, refs } of refLists) {
     for (const ref of refs) {
-      if (openDecisionBlockerMap.has(ref.decisionId)) continue
-      const dec = await repository.retrieveDecision(tenant.id, ref.decisionId)
-      if (dec) considerOpenDecision(dec, reason)
+      if (
+        openDecisionBlockerMap.has(ref.decisionId) ||
+        refReasonByDecisionId.has(ref.decisionId)
+      ) {
+        continue
+      }
+      const alreadyLoaded = loadedDecisionsById.get(ref.decisionId)
+      if (alreadyLoaded) {
+        considerOpenDecision(alreadyLoaded, reason)
+      } else {
+        refReasonByDecisionId.set(ref.decisionId, reason)
+      }
+    }
+  }
+  if (refReasonByDecisionId.size > 0) {
+    const missingIds = [...refReasonByDecisionId.keys()]
+    const referencedDecisions = await prisma.decision.findMany({
+      where: { tenantId: tenant.id, id: { in: missingIds } },
+      select: {
+        id: true,
+        number: true,
+        title: true,
+        kind: true,
+        status: true,
+        decisionMarkdown: true,
+      },
+    })
+    for (const dec of referencedDecisions) {
+      const reason = refReasonByDecisionId.get(dec.id)
+      if (reason) considerOpenDecision(dec, reason)
     }
   }
   const decisionBlockers = [...openDecisionBlockerMap.values()].sort(

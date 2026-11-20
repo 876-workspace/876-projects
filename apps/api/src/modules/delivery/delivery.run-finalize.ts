@@ -16,6 +16,7 @@ import * as attribution from './delivery.attribution.js'
 import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
+  TRANSITIONS_TO_VERIFYING,
 } from './delivery.lifecycle.js'
 import { importPlanningFolder } from './delivery.plan-import.js'
 import * as repository from './delivery.repository.js'
@@ -30,18 +31,6 @@ import {
   updateRun,
   type ServiceResult,
 } from './delivery.service.js'
-
-const TRANSITIONS_TO_VERIFYING: Record<
-  string,
-  readonly ('planning' | 'ready' | 'implementing' | 'verifying')[]
-> = {
-  proposed: ['planning', 'ready', 'implementing', 'verifying'],
-  planning: ['ready', 'implementing', 'verifying'],
-  ready: ['implementing', 'verifying'],
-  implementing: ['verifying'],
-  blocked: ['verifying'],
-  verifying: [],
-}
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())

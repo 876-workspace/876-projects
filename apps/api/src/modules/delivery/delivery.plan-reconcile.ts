@@ -12,7 +12,10 @@ import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as plansService from '../plans/plans.service.js'
 import * as tenants from '../tenants/index.js'
-import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import {
+  isTerminalRunStatus,
+  TRANSITIONS_TO_VERIFYING,
+} from './delivery.lifecycle.js'
 import { mirrorPlanPhasesToRunSteps } from './delivery.plan-import.js'
 import * as planService from './delivery.plan-service.js'
 import * as repository from './delivery.repository.js'
@@ -35,18 +38,6 @@ import {
 type ServiceResult<T> =
   | { data: T; error: null }
   | { data: null; error: ProjectsError }
-
-const TRANSITIONS_TO_VERIFYING: Record<
-  string,
-  readonly ('planning' | 'ready' | 'implementing' | 'verifying')[]
-> = {
-  proposed: ['planning', 'ready', 'implementing', 'verifying'],
-  planning: ['ready', 'implementing', 'verifying'],
-  ready: ['implementing', 'verifying'],
-  implementing: ['verifying'],
-  blocked: ['verifying'],
-  verifying: [],
-}
 
 const ISSUE_KEY_RE = /\b([A-Z][A-Z0-9]*-\d+)\b/g
 
@@ -81,6 +72,17 @@ function effectiveFinalReportResult(execution: {
   if (execution.status === 'completed') return 'completed'
   if (execution.status === 'failed') return 'failed'
   return null
+}
+
+function hasCompletedFinalReport(execution: {
+  reportResult: string | null
+  reports: ReadonlyArray<{ status: string; result: string | null }>
+}): boolean {
+  return (
+    execution.reports.some(
+      (report) => report.status === 'final' && report.result === 'completed'
+    ) || execution.reportResult === 'completed'
+  )
 }
 
 /**
@@ -195,6 +197,7 @@ export async function reconcileProjectPlans(
         title: true,
         status: true,
         goalId: true,
+        archivedAt: true,
         workflowState: { select: { category: true } },
       },
     }),
@@ -212,7 +215,6 @@ export async function reconcileProjectPlans(
         planId: true,
         status: true,
         result: true,
-        createdByUserId: true,
       },
     }),
     prisma.goal.findMany({
@@ -231,7 +233,6 @@ export async function reconcileProjectPlans(
   ])
 
   const issueById = new Map(allProjectIssues.map((issue) => [issue.id, issue]))
-  const goalById = new Map(allProjectGoals.map((goal) => [goal.id, goal]))
   const planById = new Map(allProjectPlans.map((plan) => [plan.id, plan]))
 
   // Narrow scope when --plan and/or --goal are supplied.
@@ -338,7 +339,6 @@ export async function reconcileProjectPlans(
     allProjectIssues.map((issue) => [issue.id, issue.workflowState.category])
   )
   const simAssociations = allPlanAssociations.map((a) => ({ ...a }))
-  const recordedGoalIds = new Set<string>()
 
   // 2. Link Plans to the Issue, Goal, and Run of their pinned Runs when missing.
   for (const plan of plansInScope) {
@@ -472,6 +472,7 @@ export async function reconcileProjectPlans(
     // 3a. Mirror missing Plan phases into Run Steps (reusing Phase 2 helper).
     const mirroredStepByPhaseId = new Map<string, string>()
     const plannedStepKeyByPhaseId = new Map<string, string>()
+    const mirroredStepKeyById = new Map<string, string>()
     if (
       run.planId &&
       runPlanPhases.length > 0 &&
@@ -497,10 +498,11 @@ export async function reconcileProjectPlans(
         }
         for (const created of mirrorRes.data.createdSteps) {
           plannedStepKeyByPhaseId.set(created.phaseId, created.stepKey)
+          if (created.stepId) {
+            mirroredStepKeyById.set(created.stepId, created.stepKey)
+          }
           changes.push({
-            record: created.stepId
-              ? `step:${created.stepId}`
-              : `step:${run.id}:${created.stepKey}`,
+            record: `step:${run.id}:${created.stepKey}`,
             from: null,
             to: 'planned',
             reason: `Mirrored missing RunStep ${created.stepKey} from Plan phase ${created.phaseId}.`,
@@ -567,12 +569,12 @@ export async function reconcileProjectPlans(
       if (dryRun) {
         effectiveBriefStepId.set(
           brief.id,
-          stepId ?? `planned:${run.id}:${plannedKey}`
+          plannedKey ? `planned:${run.id}:${plannedKey}` : (stepId ?? null)
         )
         changes.push({
           record: `brief:${brief.id}`,
           from: 'step:null',
-          to: `step:${stepId ?? plannedKey}`,
+          to: `step:${plannedKey ?? stepId}`,
           reason: `Linked Brief ${brief.key} to mirrored RunStep for Plan phase ${brief.phaseId}.`,
         })
       } else if (stepId) {
@@ -590,27 +592,40 @@ export async function reconcileProjectPlans(
           changes.push({
             record: `brief:${brief.id}`,
             from: 'step:null',
-            to: `step:${stepId}`,
+            to: `step:${plannedKey ?? stepId}`,
             reason: `Linked Brief ${brief.key} to mirrored RunStep for Plan phase ${brief.phaseId}.`,
           })
         }
       }
     }
 
+    const nonTerminalRunsForIssue = allProjectRuns.filter(
+      (candidate) =>
+        candidate.issueId === run.issueId &&
+        !isTerminalRunStatus(candidate.status)
+    )
     const issueIsDone = issue?.workflowState.category === 'completed'
+    const hasAnyMergedPrOnIssue = issuePrLinks.some(
+      (link) =>
+        link.state === 'merged' || link.codePullRequest?.state === 'merged'
+    )
     const mergedPrLink =
       issuePrLinks.find(
         (link) =>
-          (link.runId === run.id || link.runId === null) &&
-          (link.state === 'merged' || link.codePullRequest?.state === 'merged')
+          (link.state === 'merged' ||
+            link.codePullRequest?.state === 'merged') &&
+          (link.runId === run.id ||
+            (link.runId === null && nonTerminalRunsForIssue.length === 1))
       ) ?? null
     const hasMergedPr = mergedPrLink !== null
-    const hasCompletionEvidence = issueIsDone || hasMergedPr
+    const hasRunCompletedReport = runExecutions.some(hasCompletedFinalReport)
+    const hasRunWorkRecorded = hasRunCompletedReport || hasMergedPr
+    const canCompleteRun = hasMergedPr || (issueIsDone && hasRunCompletedReport)
     const hasStarted =
       runExecutions.some((exec) => exec.briefId !== null) ||
       run.status === 'implementing' ||
       run.status === 'verifying' ||
-      hasCompletionEvidence
+      canCompleteRun
 
     let currentRunStatus = run.status
 
@@ -821,6 +836,20 @@ export async function reconcileProjectPlans(
             })
           }
         }
+        for (const [, stepKey] of plannedStepKeyByPhaseId) {
+          const plannedStepToken = `planned:${run.id}:${stepKey}`
+          const stepBriefs = runBriefs
+            .filter((b) => effectiveBriefStepId.get(b.id) === plannedStepToken)
+            .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
+          if (shouldCompleteFromBriefs(stepBriefs)) {
+            changes.push({
+              record: `step:${run.id}:${stepKey}`,
+              from: 'planned',
+              to: 'completed',
+              reason: `All non-superseded Briefs on Step ${stepKey} finished with at least one completed.`,
+            })
+          }
+        }
       }
       for (const phase of runPlanPhases) {
         if (phase.status === 'done' || phase.status === 'canceled') continue
@@ -856,8 +885,11 @@ export async function reconcileProjectPlans(
       for (const step of postSteps) {
         const before = preStepStatus.get(step.id)
         if (before !== undefined && before !== step.status) {
+          const mirroredKey = mirroredStepKeyById.get(step.id)
           changes.push({
-            record: `step:${step.id}`,
+            record: mirroredKey
+              ? `step:${run.id}:${mirroredKey}`
+              : `step:${step.id}`,
             from: before,
             to: step.status,
             reason: `All non-superseded Briefs on Step ${step.key} finished with at least one completed.`,
@@ -877,21 +909,20 @@ export async function reconcileProjectPlans(
       }
     }
 
-    // 3d. Run completion (only when Issue is done or a merged PR exists; otherwise warn).
+    // 3d. Run completion (only when the Run has recorded work: a merged PR
+    // attributed to this Run, or a done Issue plus at least one Execution with
+    // a completed final report; otherwise warn and never complete).
     const preIssueStatus = issue?.status ?? null
     const preIssueCategory = issue?.workflowState.category ?? null
     const prePlanStatus = run.planId
       ? (simPlanStatus.get(run.planId) ?? planById.get(run.planId)?.status ?? null)
       : null
-    const preGoal =
-      issue?.goalId ? (goalById.get(issue.goalId) ?? null) : null
-    const preGoalStatus = preGoal?.status ?? null
 
     if (!isTerminalRunStatus(currentRunStatus)) {
-      if (hasCompletionEvidence) {
-        const completionReason = issueIsDone
-          ? `Linked Issue ${issue!.identifier} is completed.`
-          : `Merged pull request ${mergedPrLink!.url} exists for Run ${run.id}.`
+      if (canCompleteRun) {
+        const completionReason = mergedPrLink
+          ? `Merged pull request ${mergedPrLink.url} exists for Run ${run.id}.`
+          : `Linked Issue ${issue!.identifier} is completed.`
 
         if (dryRun) {
           changes.push({
@@ -971,7 +1002,10 @@ export async function reconcileProjectPlans(
                   ? { finalizingExecutionId: runningRoot.id }
                   : {}),
               },
-              runningRoot ? null : (run.createdByUserId ?? 'system:plan-reconcile')
+              null,
+              false,
+              undefined,
+              !runningRoot
             )
             if (completeRes.error) {
               const blockerDetails = completeRes.error.blockers?.length
@@ -991,10 +1025,11 @@ export async function reconcileProjectPlans(
                 result: 'completed',
               })
 
-              // Ensure Phase 1 Rule 4 (+ Rule 5) ran completely (idempotent if completeRun already ran it).
+              // Ensure Phase 1 Rule 4 ran completely (idempotent if completeRun already ran it).
+              // Goal derivation runs strictly forward-only in step 4.
               await cascadeRunCompleted(tenantId, run.id, {
                 organizationId,
-                cascadeGoal: true,
+                cascadeGoal: false,
               })
 
               if (issue) {
@@ -1013,7 +1048,7 @@ export async function reconcileProjectPlans(
                   changes.push({
                     record: `issue:${issue.identifier}`,
                     from: preIssueStatus,
-                    to: postIssue.status,
+                    to: postIssue.workflowState.category,
                     reason: `Run ${run.id} completed.`,
                   })
                 }
@@ -1033,24 +1068,6 @@ export async function reconcileProjectPlans(
                   })
                 }
               }
-              if (preGoal && preGoalStatus) {
-                const postGoal = await prisma.goal.findFirst({
-                  where: { tenantId, id: preGoal.id, deletedAt: null },
-                  select: { status: true },
-                })
-                if (postGoal && postGoal.status !== preGoalStatus) {
-                  recordedGoalIds.add(preGoal.id)
-                  changes.push({
-                    record: `goal:${preGoal.id}`,
-                    from: preGoalStatus,
-                    to: postGoal.status,
-                    reason:
-                      postGoal.status === 'completed'
-                        ? 'All member Issues of Goal are terminal with at least one completed (D03).'
-                        : 'Goal has non-terminal member Issue(s) (D03).',
-                  })
-                }
-              }
             }
           }
 
@@ -1058,13 +1075,18 @@ export async function reconcileProjectPlans(
             warnOnce(completionBlocker)
           }
         }
+      } else if (!hasRunWorkRecorded && (issueIsDone || hasAnyMergedPrOnIssue)) {
+        warnOnce(
+          `Run ${run.id} has no work recorded; left ${currentRunStatus}.`
+        )
       } else {
         warnOnce(
           `Run ${run.id} (${issue?.identifier ?? run.issueId}) left ${currentRunStatus}: linked Issue is not done and no merged pull request exists.`
         )
       }
     } else if (isSuccessfulRun(run)) {
-      // Already-completed successful Run from before Phase 1: cascade Issue, Plan, and Goal.
+      // Already-completed successful Run from before Phase 1: cascade Issue and Plan.
+      // Goal derivation runs strictly forward-only in step 4.
       if (dryRun) {
         if (
           issue &&
@@ -1102,7 +1124,7 @@ export async function reconcileProjectPlans(
       } else {
         const res = await cascadeRunCompleted(tenantId, run.id, {
           organizationId,
-          cascadeGoal: true,
+          cascadeGoal: false,
         })
         if (res.issueTransitioned && issue) {
           const postIssue = await prisma.issue.findFirst({
@@ -1118,7 +1140,7 @@ export async function reconcileProjectPlans(
           changes.push({
             record: `issue:${issue.identifier}`,
             from: preIssueStatus,
-            to: postIssue?.status ?? 'completed',
+            to: postIssue?.workflowState.category ?? 'completed',
             reason: `Run ${run.id} is already completed.`,
           })
         }
@@ -1131,58 +1153,83 @@ export async function reconcileProjectPlans(
             reason: `All Runs pinned to Plan ${run.planId} reached terminal state with at least one completed.`,
           })
         }
-        if (res.goalResult?.updated && preGoal && res.goalResult.nextStatus) {
-          recordedGoalIds.add(preGoal.id)
-          changes.push({
-            record: `goal:${preGoal.id}`,
-            from: res.goalResult.previousStatus,
-            to: res.goalResult.nextStatus,
-            reason:
-              res.goalResult.nextStatus === 'completed'
-                ? 'All member Issues of Goal are terminal with at least one completed (D03).'
-                : 'Goal has non-terminal member Issue(s) (D03).',
-          })
-        }
       }
     }
   }
 
   // 4. Phase 1 Rule 5 (Goal status derivation via D03) for every Goal in scope.
+  // Reconcile is strictly forward-only: it completes open Goals whose active
+  // member Issues are all terminal (with at least one completed) and never
+  // reopens a completed Goal, warning instead.
   for (const goal of goalsInScope) {
-    if (recordedGoalIds.has(goal.id)) continue
+    if (goal.status === 'canceled') continue
+    const goalLabel =
+      goal.key && goal.key !== goal.id ? `${goal.key} (${goal.id})` : goal.id
+    if (goal.status === 'completed') {
+      const activeMembers = dryRun
+        ? allProjectIssues.filter(
+            (issue) => issue.goalId === goal.id && issue.archivedAt == null
+          )
+        : await prisma.issue.findMany({
+            where: {
+              tenantId,
+              goalId: goal.id,
+              deletedAt: null,
+              archivedAt: null,
+            },
+            select: {
+              id: true,
+              workflowState: { select: { category: true } },
+            },
+          })
+      const openCount = activeMembers.filter((member) => {
+        const category = dryRun
+          ? (simIssueCategory.get(member.id) ?? member.workflowState.category)
+          : member.workflowState.category
+        return category !== 'completed' && category !== 'canceled'
+      }).length
+      if (openCount > 0) {
+        warnOnce(
+          `Goal ${goalLabel} is completed but has ${openCount} open ${openCount === 1 ? 'Issue' : 'Issues'}.`
+        )
+      }
+      continue
+    }
     if (dryRun) {
       const members = allProjectIssues.filter(
-        (issue) => issue.goalId === goal.id
+        (issue) => issue.goalId === goal.id && issue.archivedAt == null
       )
       const categories = members.map(
         (member) =>
           simIssueCategory.get(member.id) ?? member.workflowState.category
       )
-      const nextStatus = deriveNextGoalStatus(goal.status, categories)
-      if (nextStatus && nextStatus !== goal.status) {
+      const nextStatus = deriveNextGoalStatus(goal.status, categories, {
+        allowReopen: false,
+      })
+      if (nextStatus === 'completed') {
         changes.push({
           record: `goal:${goal.id}`,
           from: goal.status,
           to: nextStatus,
           reason:
-            nextStatus === 'completed'
-              ? 'All member Issues of Goal are terminal with at least one completed (D03).'
-              : 'Goal has non-terminal member Issue(s) (D03).',
+            'All member Issues of Goal are terminal with at least one completed (D03).',
         })
       }
     } else {
       const goalRes = await cascadeGoalStatus(tenantId, goal.id, {
         organizationId,
+        allowReopen: false,
       })
-      if (goalRes.updated && goalRes.nextStatus) {
+      if (
+        (goalRes.updated && goalRes.nextStatus === 'completed') ||
+        (goal.status === 'open' && goalRes.nextStatus === 'completed')
+      ) {
         changes.push({
           record: `goal:${goal.id}`,
-          from: goalRes.previousStatus,
-          to: goalRes.nextStatus,
+          from: goal.status,
+          to: 'completed',
           reason:
-            goalRes.nextStatus === 'completed'
-              ? 'All member Issues of Goal are terminal with at least one completed (D03).'
-              : 'Goal has non-terminal member Issue(s) (D03).',
+            'All member Issues of Goal are terminal with at least one completed (D03).',
         })
       }
     }

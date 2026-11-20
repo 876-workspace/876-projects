@@ -688,6 +688,7 @@ vi.mock('../../automation/index.js', () => ({
 }))
 
 const cascade = await import('../delivery.status-cascade.js')
+const lifecycle = await import('../delivery.lifecycle.js')
 
 const TENANT_ID = 'prjten_1'
 const ORG_ID = 'org_1'
@@ -2126,6 +2127,357 @@ describe('Rule 5 (D03): Issue state change & Goal attachment -> Goal', () => {
         }),
       })
     )
+  })
+
+  it('never reopens a completed Goal when allowReopen is false while keeping reopen on live cascade', async () => {
+    expect(
+      cascade.deriveNextGoalStatus('completed', ['completed', 'unstarted'], {
+        allowReopen: false,
+      })
+    ).toBeNull()
+    expect(
+      cascade.deriveNextGoalStatus('completed', ['completed', 'unstarted'])
+    ).toBe('open')
+
+    seedGoal({ id: 'ms_fwd', status: 'completed', completedAt: T0 })
+    seedIssue({
+      id: 'iss_open_fwd',
+      goalId: 'ms_fwd',
+      status: 'todo',
+      category: 'unstarted',
+    })
+
+    const forwardOnly = await cascade.cascadeGoalStatus(TENANT_ID, 'ms_fwd', {
+      organizationId: ORG_ID,
+      allowReopen: false,
+    })
+    expect(forwardOnly).toEqual({
+      updated: false,
+      previousStatus: 'completed',
+      nextStatus: 'completed',
+    })
+    expect(mocks.store.goals.get('ms_fwd')!.status).toBe('completed')
+    expect(mocks.store.goalEvents).toHaveLength(0)
+
+    // Live cascade (default allowReopen: true) still reopens the Goal.
+    const live = await cascade.cascadeGoalStatus(TENANT_ID, 'ms_fwd', {
+      organizationId: ORG_ID,
+    })
+    expect(live).toEqual({
+      updated: true,
+      previousStatus: 'completed',
+      nextStatus: 'open',
+    })
+    expect(mocks.store.goals.get('ms_fwd')!.status).toBe('open')
+  })
+})
+
+describe('plan-wide open Decisions and lifecycle code quality', () => {
+  it('announces plan-wide and run-wide open Decisions to orchestrators without blocking any Brief and clears notices on accept', async () => {
+    seedPlan({ id: 'wpg_wide', status: 'draft' })
+    seedPhase({ id: 'pphase_1', planId: 'wpg_wide', status: 'planned' })
+    seedRun({
+      id: 'imprun_wide',
+      issueId: 'iss_1',
+      planId: 'wpg_wide',
+      status: 'proposed',
+    })
+    seedBrief({
+      id: 'impbrf_1',
+      key: '01-work',
+      runId: 'imprun_wide',
+      phaseId: 'pphase_1',
+      status: 'ready',
+    })
+    seedExecution({
+      id: 'agex_orch',
+      runId: 'imprun_wide',
+      briefId: null,
+      parentExecutionId: null,
+      role: 'orchestrator',
+      status: 'running',
+    })
+    seedExecution({
+      id: 'agex_worker',
+      runId: 'imprun_wide',
+      briefId: 'impbrf_1',
+      parentExecutionId: 'agex_orch',
+      role: 'implementer',
+      status: 'running',
+    })
+    // Plan-wide open Decision: planId set, no phaseId, no stepId, no brief/phase ref.
+    seedDecision({
+      id: 'impdec_plan_wide',
+      planId: 'wpg_wide',
+      runId: null,
+      phaseId: null,
+      stepId: null,
+      number: 7,
+      title: 'OPEN: Telemetry vendor',
+      kind: 'open-question',
+      decisionMarkdown: 'OPEN: Default to OpenTelemetry collector.',
+      status: 'proposed',
+    })
+    // Run-wide open Decision: runId set, no phaseId, no stepId, no brief/phase ref.
+    seedDecision({
+      id: 'impdec_run_wide',
+      planId: null,
+      runId: 'imprun_wide',
+      phaseId: null,
+      stepId: null,
+      number: 8,
+      title: 'OPEN: Rollout window',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: deploy during off-peak UTC.',
+      status: 'proposed',
+    })
+
+    const res = await cascade.cascadeBriefExecutionBound(
+      TENANT_ID,
+      'imprun_wide',
+      'agex_worker',
+      { organizationId: ORG_ID }
+    )
+
+    expect(res).not.toBeNull()
+    expect(res!.openDecisionIds.sort()).toEqual([
+      'impdec_plan_wide',
+      'impdec_run_wide',
+    ])
+    // Neither plan-wide nor run-wide open Decision blocks any Brief.
+    expect(res!.blockedBriefs).toEqual([])
+    expect(
+      await cascade.findOpenDecisionBlockersForBrief(TENANT_ID, {
+        id: 'impbrf_1',
+        runId: 'imprun_wide',
+        phaseId: 'pphase_1',
+        stepId: null,
+      })
+    ).toEqual([])
+
+    // Both emit decision.blocked notices to the orchestrator (and NOT the worker).
+    expect(mocks.store.executionNotices).toHaveLength(2)
+    expect(mocks.store.executionNotices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          recipientExecutionId: 'agex_orch',
+          kind: 'decision.blocked',
+          seenAt: null,
+          summary: expect.stringContaining('D07'),
+          payload: expect.objectContaining({
+            runId: 'imprun_wide',
+            briefId: null,
+            scope: 'plan',
+            decisionId: 'impdec_plan_wide',
+            defaultChoice: 'Default to OpenTelemetry collector.',
+          }),
+        }),
+        expect.objectContaining({
+          recipientExecutionId: 'agex_orch',
+          kind: 'decision.blocked',
+          seenAt: null,
+          summary: expect.stringContaining('D08'),
+          payload: expect.objectContaining({
+            runId: 'imprun_wide',
+            briefId: null,
+            scope: 'run',
+            decisionId: 'impdec_run_wide',
+            defaultChoice: 'Default: deploy during off-peak UTC.',
+          }),
+        }),
+      ])
+    )
+    expect(
+      mocks.store.executionNotices.some(
+        (notice) => notice.recipientExecutionId === 'agex_worker'
+      )
+    ).toBe(false)
+
+    // findUnscopedOpenDecisions returns both plan-wide and run-wide open Decisions.
+    const unscoped = await cascade.findUnscopedOpenDecisions(TENANT_ID, [
+      ...mocks.store.decisions.values(),
+    ])
+    expect(unscoped).toEqual([
+      {
+        decisionId: 'impdec_plan_wide',
+        displayId: 'D07',
+        title: 'OPEN: Telemetry vendor',
+        defaultChoice: 'Default to OpenTelemetry collector.',
+        scope: 'plan',
+      },
+      {
+        decisionId: 'impdec_run_wide',
+        displayId: 'D08',
+        title: 'OPEN: Rollout window',
+        defaultChoice: 'Default: deploy during off-peak UTC.',
+        scope: 'run',
+      },
+    ])
+
+    // Accepting clears the plan-wide notice automatically via the shared dedupeKey prefix.
+    const cleared = await cascade.clearOpenDecisionBlockerNotices(
+      TENANT_ID,
+      'impdec_plan_wide'
+    )
+    expect(cleared).toBe(1)
+    expect(
+      mocks.store.executionNotices.find(
+        (n) => n.payload.decisionId === 'impdec_plan_wide'
+      )!.seenAt
+    ).not.toBeNull()
+    expect(
+      mocks.store.executionNotices.find(
+        (n) => n.payload.decisionId === 'impdec_run_wide'
+      )!.seenAt
+    ).toBeNull()
+  })
+
+  it('uses isTerminalExecutionStatus so interrupted and quota-exhausted orchestrators receive no notices', async () => {
+    seedPlan({ id: 'wpg_term', status: 'draft' })
+    seedRun({
+      id: 'imprun_term',
+      issueId: 'iss_1',
+      planId: 'wpg_term',
+      status: 'proposed',
+    })
+    seedExecution({
+      id: 'agex_interrupted',
+      runId: 'imprun_term',
+      briefId: null,
+      parentExecutionId: null,
+      role: 'orchestrator',
+      status: 'interrupted',
+    })
+    seedExecution({
+      id: 'agex_quota',
+      runId: 'imprun_term',
+      briefId: null,
+      parentExecutionId: null,
+      role: 'orchestrator',
+      status: 'quota-exhausted',
+    })
+    seedExecution({
+      id: 'agex_live_orch',
+      runId: 'imprun_term',
+      briefId: null,
+      parentExecutionId: null,
+      role: 'orchestrator',
+      status: 'running',
+    })
+    seedDecision({
+      id: 'impdec_wide_term',
+      planId: 'wpg_term',
+      runId: null,
+      phaseId: null,
+      stepId: null,
+      number: 9,
+      title: 'OPEN: Terminal filter check',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: keep live only.',
+      status: 'proposed',
+    })
+
+    await cascade.cascadeImplementationStart(TENANT_ID, 'imprun_term', {
+      organizationId: ORG_ID,
+    })
+
+    expect(
+      mocks.store.executionNotices.map((n) => n.recipientExecutionId)
+    ).toEqual(['agex_live_orch'])
+  })
+
+  it('matches only real decisionTargetTypeSchema enum values (brief and phase, never step/run-step/plan-phase)', async () => {
+    seedPhase({ id: 'pphase_enum', planId: 'wpg_1', status: 'planned' })
+    seedStep({ id: 'impstp_enum', runId: 'imprun_1', status: 'planned' })
+    seedBrief({
+      id: 'impbrf_enum',
+      runId: 'imprun_1',
+      phaseId: 'pphase_enum',
+      stepId: 'impstp_enum',
+      status: 'ready',
+    })
+    seedDecision({
+      id: 'impdec_bogus',
+      planId: 'wpg_1',
+      runId: null,
+      phaseId: null,
+      stepId: null,
+      number: 10,
+      title: 'OPEN: Bogus target ref',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: ignored.',
+      status: 'proposed',
+    })
+    seedDecision({
+      id: 'impdec_real_phase_ref',
+      planId: 'wpg_1',
+      runId: null,
+      phaseId: null,
+      stepId: null,
+      number: 11,
+      title: 'OPEN: Real phase ref',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: matched.',
+      status: 'proposed',
+    })
+    mocks.store.decisionReferences.push(
+      {
+        tenantId: TENANT_ID,
+        decisionId: 'impdec_bogus',
+        targetType: 'plan-phase',
+        targetId: 'pphase_enum',
+      },
+      {
+        tenantId: TENANT_ID,
+        decisionId: 'impdec_bogus',
+        targetType: 'run-step',
+        targetId: 'impstp_enum',
+      },
+      {
+        tenantId: TENANT_ID,
+        decisionId: 'impdec_bogus',
+        targetType: 'step',
+        targetId: 'impstp_enum',
+      },
+      {
+        tenantId: TENANT_ID,
+        decisionId: 'impdec_real_phase_ref',
+        targetType: 'phase',
+        targetId: 'pphase_enum',
+      }
+    )
+
+    const blockers = await cascade.findOpenDecisionBlockersForBrief(TENANT_ID, {
+      id: 'impbrf_enum',
+      runId: 'imprun_1',
+      phaseId: 'pphase_enum',
+      stepId: 'impstp_enum',
+    })
+
+    expect(blockers.map((b) => b.decisionId)).toEqual(['impdec_real_phase_ref'])
+    expect(mocks.prisma.decisionReference.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: TENANT_ID,
+        OR: [
+          { targetType: 'brief', targetId: 'impbrf_enum' },
+          { targetType: 'phase', targetId: 'pphase_enum' },
+        ],
+      },
+      select: { decisionId: true },
+    })
+  })
+
+  it('shares TRANSITIONS_TO_VERIFYING from delivery.lifecycle with valid run transitions', () => {
+    for (const [start, hops] of Object.entries(
+      lifecycle.TRANSITIONS_TO_VERIFYING
+    )) {
+      let current = start as Parameters<typeof lifecycle.canTransitionRun>[0]
+      for (const next of hops) {
+        expect(lifecycle.canTransitionRun(current, next)).toBe(true)
+        current = next
+      }
+      expect(current).toBe('verifying')
+    }
   })
 })
 

@@ -40,7 +40,11 @@ import {
   resolveRun,
   type ServiceResult,
 } from './delivery.service.js'
-import { cascadeBriefExecutionBoundSafely } from './delivery.status-cascade.js'
+import {
+  cascadeBriefExecutionBoundSafely,
+  findOpenDecisionBlockersForBrief,
+  formatOpenDecisionBlockerList,
+} from './delivery.status-cascade.js'
 
 function now(): bigint {
   return BigInt(Math.floor(Date.now() / 1000))
@@ -101,7 +105,7 @@ function toStatusFromSnapshot(
 
 export async function createDelegation(
   organizationId: string,
-  body: CreateDelegationBody,
+  body: CreateDelegationBody & { allowOpenDecisions?: boolean },
   callerPrincipal?: DelegationCallerPrincipal | null
 ): Promise<ServiceResult<DelegationStatus>> {
   if (
@@ -208,6 +212,31 @@ export async function createDelegation(
 
     const immutable = assertRunMutable(targetRun)
     if (immutable !== null) return { data: null, error: immutable }
+
+    if (body.allowOpenDecisions !== true) {
+      const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
+        id: brief.id,
+        runId: brief.runId,
+        phaseId: brief.phaseId ?? null,
+        stepId: brief.stepId ?? null,
+      })
+      if (blockers.length > 0) {
+        return {
+          data: null,
+          error: getError('projects/brief-blocked-by-decision', {
+            params: {
+              briefKey: brief.key,
+              decisions: formatOpenDecisionBlockerList(blockers),
+            },
+            details: {
+              briefId: brief.id,
+              briefKey: brief.key,
+              blockers,
+            },
+          }),
+        }
+      }
+    }
 
     const priorAttempts = await repository.listBriefExecutions(
       tenantId,

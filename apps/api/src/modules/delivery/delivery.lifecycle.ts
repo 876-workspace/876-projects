@@ -33,6 +33,18 @@ const RUN_TRANSITIONS: Partial<Record<RunStatus, ReadonlySet<RunStatus>>> = {
   ]),
 }
 
+export const TRANSITIONS_TO_VERIFYING: Record<
+  string,
+  readonly ('planning' | 'ready' | 'implementing' | 'verifying')[]
+> = {
+  proposed: ['planning', 'ready', 'implementing', 'verifying'],
+  planning: ['ready', 'implementing', 'verifying'],
+  ready: ['implementing', 'verifying'],
+  implementing: ['verifying'],
+  blocked: ['verifying'],
+  verifying: [],
+}
+
 export function isTerminalRunStatus(status: string): boolean {
   return status === 'completed' || status === 'canceled' || status === 'failed'
 }

@@ -63,25 +63,32 @@ describe('MCP instructions', () => {
     )
   })
 
-  it('documents automatic status flow, open-decision scoping, import flags, and plan.reconcile', () => {
-    for (const text of [
+  it('documents automatic status flow, open-decision marking, import flags, and plan.reconcile once per surface', () => {
+    const surfaces = [
       MCP_INSTRUCTIONS,
       AGENT_INSTRUCTIONS,
       WORKER_INSTRUCTIONS,
       ORCHESTRATOR_INSTRUCTIONS,
-    ]) {
-      expect(text).toContain(
-        'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
-      )
-    }
-    for (const text of [
+    ]
+    const statusSentence =
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+    const decisionsSentence =
+      'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default for each and keep going elsewhere.'
+
+    // Each shared sentence appears once across the agent-instructions surface, never duplicated.
+    expect(surfaces.filter((text) => text.includes(statusSentence))).toEqual([
       MCP_INSTRUCTIONS,
-      AGENT_INSTRUCTIONS,
-      ORCHESTRATOR_INSTRUCTIONS,
-    ]) {
-      expect(text).toContain('Starting implementation accepts agreed Decisions')
-      expect(text).toContain('open Decision blocks only its own part')
-    }
+    ])
+    expect(
+      surfaces.filter((text) => text.includes(decisionsSentence))
+    ).toEqual([ORCHESTRATOR_INSTRUCTIONS])
+
+    // Where Decisions are described, guidance explains how to mark a Decision open.
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('kind: "open-question"')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('OPEN:')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'recommended default in the decision text'
+    )
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('--issue and --goal')
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
       'plan.reconcile workflow (dryRun)'

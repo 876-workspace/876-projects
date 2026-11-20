@@ -3,6 +3,7 @@ import { Prisma } from '../../../db/generated/prisma/client.js'
 import { OpenChildLimitReachedError } from '../delivery.delegation-errors.js'
 
 const {
+  prisma,
   repository,
   shared,
   executionService,
@@ -12,6 +13,17 @@ const {
   usage,
   executionPolicy,
 } = vi.hoisted(() => ({
+  prisma: {
+    decisionReference: {
+      findMany: vi.fn(),
+    },
+    decision: {
+      findMany: vi.fn(),
+    },
+    run: {
+      findFirst: vi.fn(),
+    },
+  },
   repository: {
     retrieveExecution: vi.fn(),
     findDelegationSnapshotBySourceRef: vi.fn(),
@@ -48,6 +60,7 @@ const {
   },
 }))
 
+vi.mock('../../../db/index.js', () => ({ prisma }))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.execution-service.js', () => executionService)
@@ -67,6 +80,9 @@ const {
 describe('delivery.managed-delegation-service', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma.decisionReference.findMany.mockResolvedValue([])
+    prisma.decision.findMany.mockResolvedValue([])
+    prisma.run.findFirst.mockResolvedValue(null)
     shared.resolveEnabledTenant.mockResolvedValue({
       data: { id: 'tnt_1', organizationId: 'org_1' },
       error: null,
@@ -624,6 +640,132 @@ describe('delivery.managed-delegation-service', () => {
       })
       expect(aiCatalog.resolveCatalogModel).not.toHaveBeenCalled()
       expect(repository.createManagedDelegation).toHaveBeenCalled()
+    })
+  })
+
+  describe('open Decision gating on blocked Briefs', () => {
+    const blockedBrief = {
+      id: 'brief_blocked',
+      key: '02-auth',
+      kind: 'implementation',
+      title: 'Implement auth session timeout',
+      runId: 'run_parent',
+      phaseId: 'pphase_auth',
+      stepId: null,
+      status: 'ready',
+      issuedAt: 1n,
+      closedAt: null,
+      scopePaths: ['apps/api/src/auth/**'],
+      dataLevel: null,
+    }
+    const openDecision = {
+      id: 'impdec_open_1',
+      phaseId: 'pphase_auth',
+      stepId: null,
+      number: 2,
+      title: 'OPEN: Idle session timeout',
+      kind: 'open-question',
+      status: 'proposed',
+      decisionMarkdown: 'OPEN: Expire idle sessions after 7 days.',
+    }
+
+    it('refuses delegation onto a Brief with open-decision blockers without allowOpenDecisions', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce(blockedBrief)
+      prisma.decision.findMany.mockResolvedValueOnce([openDecision])
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_blocked',
+      })
+
+      expect(result.data).toBeNull()
+      expect(result.error?.code).toBe('projects/brief-blocked-by-decision')
+      expect(result.error?.httpStatus).toBe(409)
+      expect(result.error?.message).toContain('02-auth')
+      expect(result.error?.message).toContain('D02 (impdec_open_1)')
+      expect(result.error?.message).toContain('OPEN: Idle session timeout')
+      expect(result.error?.message).toContain(
+        'Expire idle sessions after 7 days.'
+      )
+      expect(result.error?.details).toEqual({
+        briefId: 'brief_blocked',
+        briefKey: '02-auth',
+        blockers: [
+          {
+            decisionId: 'impdec_open_1',
+            displayId: 'D02',
+            title: 'OPEN: Idle session timeout',
+            defaultChoice: 'Expire idle sessions after 7 days.',
+            reason: 'phase',
+          },
+        ],
+      })
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('allows delegation onto a blocked Brief when allowOpenDecisions is true', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce(blockedBrief)
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: 'projects',
+            provider: '876-daemon',
+            runtimeStatus: 'pending',
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
+      prisma.decision.findMany.mockResolvedValue([openDecision])
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_blocked',
+        allowOpenDecisions: true,
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.briefId).toBe('brief_blocked')
+      expect(repository.createManagedDelegation).toHaveBeenCalledTimes(1)
+    })
+
+    it('allows delegation onto the Brief once the open Decision is accepted', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce(blockedBrief)
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: 'projects',
+            provider: '876-daemon',
+            runtimeStatus: 'pending',
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
+      prisma.decision.findMany.mockResolvedValue([
+        { ...openDecision, status: 'accepted' },
+      ])
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_blocked',
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.briefId).toBe('brief_blocked')
+      expect(repository.createManagedDelegation).toHaveBeenCalledTimes(1)
     })
   })
 })
