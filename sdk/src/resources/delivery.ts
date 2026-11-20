@@ -185,6 +185,8 @@ import {
   type RecordExecutionChangeInput,
   planImportResultSchema,
   type PlanImportInput,
+  planReconcileResultSchema,
+  type PlanReconcileInput,
   type RecordUsageInput,
   type RecordLimitSnapshotsInput,
   type UsageSummaryQuery,
@@ -3018,6 +3020,25 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           planImportResultSchema
+        )
+      },
+    },
+    planReconcile: {
+      run(
+        organizationId: string,
+        projectId: string,
+        body: PlanReconcileInput = {},
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/plan-reconcile`,
+            body,
+            signal: options.signal,
+          },
+          planReconcileResultSchema
         )
       },
     },

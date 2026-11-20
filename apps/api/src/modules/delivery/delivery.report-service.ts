@@ -35,6 +35,7 @@ import {
   type ExecutionDocsPublished,
 } from '../docs/docs.reconcile.js'
 import { softwareModuleEnabled } from '../software/index.js'
+import { cascadeExecutionReportFinalSafely } from './delivery.status-cascade.js'
 
 const log = getLogger('delivery-report-service')
 
@@ -258,6 +259,8 @@ export async function createExecutionReport(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error !== null) return tenant
   let kind: ExecutionReportKind | undefined
+  let createdFinal = false
+  let executionBriefId: string | null = null
   const result = await repository.withReportWrite(
     tenant.data.id,
     executionId,
@@ -360,6 +363,10 @@ export async function createExecutionReport(
         createdAt: timestamp,
         updatedAt: timestamp,
       })
+      if (row.status === 'final') {
+        createdFinal = true
+        executionBriefId = store.execution.briefId
+      }
       if (superseded)
         await store.update(superseded.id, {
           status: 'superseded',
@@ -426,6 +433,13 @@ export async function createExecutionReport(
       }
     }
   )
+  if (result?.data && createdFinal && executionBriefId) {
+    await cascadeExecutionReportFinalSafely(
+      tenant.data.id,
+      executionId,
+      result.data.result
+    )
+  }
   return (
     result ?? {
       data: null,
@@ -462,6 +476,8 @@ export async function finalizeExecutionReport(
       data: null,
       error: getError('projects/execution-report-not-found'),
     }
+  let finalizedNow = false
+  let executionBriefId: string | null = null
   const result = await repository.withReportWrite(
     tenant.data.id,
     existing.executionId,
@@ -501,6 +517,8 @@ export async function finalizeExecutionReport(
         finalizedAt: timestamp,
         updatedAt: timestamp,
       })
+      finalizedNow = true
+      executionBriefId = store.execution.briefId
       await store.refreshProjection(timestamp)
       await store.recordEvent({
         id: generateId('deliveryEvent'),
@@ -524,6 +542,13 @@ export async function finalizeExecutionReport(
       }
     }
   )
+  if (result?.data && finalizedNow && executionBriefId) {
+    await cascadeExecutionReportFinalSafely(
+      tenant.data.id,
+      existing.executionId,
+      result.data.result
+    )
+  }
   if (result?.data) {
     void runMachineScan(organizationId, existing.executionId)
       .then((scan) => {

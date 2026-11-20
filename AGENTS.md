@@ -30,10 +30,16 @@ agent tools are compatible. Before using another machine, run `eight76 doctor` t
 **Plans.** Every non-trivial delivery gets a new folder `plans/<slug>/` on its feature
 branch: `plan.md`, `decisions/`, `briefs/`, `reports/`, `runbook.md` when delegated
 (its status table is the checklist), `research/` when needed. Import it with
-`eight76 plans import plans/<slug> --project <key>` before the first worker starts.
-Never edit an earlier run's plan; write a new one and link it. Brief size follows
-the model: one full Brief per phase for Claude and Codex, small step-by-step child
-Briefs for Gemini.
+`eight76 plans import plans/<slug> --project <key> --issue <key> --goal <key|name>`
+before the first worker starts. Never edit an earlier run's plan; write a new one
+and link it. Brief size follows the model: one full Brief per phase for Claude and
+Codex, small step-by-step child Briefs for Gemini.
+
+**Delivery lifecycle.** Statuses of Briefs, phases, Runs, Plans, Run-linked Issues and
+Goals flow on their own from final Execution Reports and Run completion. Starting
+implementation accepts agreed Decisions; an open Decision (`kind: "open-question"` or
+`OPEN:` title) blocks only its own part — propose a recommended default and keep going
+elsewhere. Full shared rule: [.agents/rules/projects/index.md](.agents/rules/projects/index.md).
 
 **Docs live only in 876 Projects.** Never create a docs site, a `docs/` folder or
 docs files in a repository. Before changing code, call `projects_context` with your
@@ -44,8 +50,9 @@ them with the `docs.write` workflow to the owning project.
 **Finish.** When the PR is merged, run `eight76 run finalize --run <id>`: it imports
 the plan a final time, records decisions and links, runs the docs check, stops the
 run's workers, removes its clean worktrees and temp files, and writes a cleanup
-receipt. Delete `plans/<slug>/` in the same PR. Run `fleet-reap` before launching
-workers and after they finish.
+receipt. Run `plan.reconcile` (`dryRun`) and verify nothing remains before deleting
+`plans/<slug>/` in the same PR. Run `fleet-reap` before launching workers and after
+they finish.
 
 <!-- END:876-ecosystem -->
 
@@ -102,6 +109,7 @@ during implementation. Ordinary React edits do not require performance rules.
 | Measured latency, rerenders, bundle size, or rendering bottleneck                                 | [.agents/rules/performance/index.md](.agents/rules/performance/index.md)                                                 |
 | File upload, object reference, storage key, or file listing                                       | [.agents/rules/storage/index.md](.agents/rules/storage/index.md)                                                         |
 | Code, types, naming, errors, tests, time integration, scripts, environment, or external contracts | [.agents/rules/code/index.md](.agents/rules/code/index.md)                                                               |
+| Planning, importing, implementing, delegating, reconciling, or closing work in 876 Projects       | [.agents/rules/projects/index.md](.agents/rules/projects/index.md)                                                       |
 | Branch, commit, push, PR, review, conflicts, or merge                                             | [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md)                                             |
 | Deploy, release, production verification, or check status                                         | [.agents/skills/deployment/SKILL.md](.agents/skills/deployment/SKILL.md)                                                 |
 | Community vs Cloud placement: shared, Community-only or Cloud-only features and their gates       | Edition feature map in 876 Projects (architecture/editions-feature-map) |

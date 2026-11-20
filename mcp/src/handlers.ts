@@ -3064,6 +3064,9 @@ export async function handleBriefContext(
         ...(parsed.data.correction
           ? { correction: parsed.data.correction }
           : {}),
+        ...(parsed.data.allowOpenDecisions !== undefined
+          ? { allowOpenDecisions: parsed.data.allowOpenDecisions }
+          : {}),
       }
     )
     if (joined.error) {

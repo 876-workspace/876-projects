@@ -97,6 +97,14 @@ import {
   formatPhaseSection,
   type BriefPhaseContext,
 } from './delivery.phase-context.js'
+import {
+  extractDecisionDefault,
+  findUnscopedOpenDecisions,
+  formatDecisionDisplayId,
+  isOpenDecision,
+  type OpenDecisionBlocker,
+  type RunOpenDecision,
+} from './delivery.status-cascade.js'
 
 export type RunContextPayload = {
   object: 'projects.run-context'
@@ -106,6 +114,7 @@ export type RunContextPayload = {
   steps: SerializedRunStep[]
   briefs: SerializedBrief[]
   decisions: SerializedDecision[]
+  openDecisions?: RunOpenDecision[]
   dependencies: SerializedRunDependency[]
   criteria: SerializedAcceptanceCriterion[]
   checks: SerializedVerification[]
@@ -214,6 +223,7 @@ export type BriefContextPayload = {
       evidence: Array<Record<string, unknown>>
     }>
   }
+  decisionBlockers?: OpenDecisionBlocker[]
   warnings?: string[]
   markdown: string
 }
@@ -509,6 +519,7 @@ export async function getRunContext(
     steps,
     briefs,
     decisions,
+    planDecisions,
     dependencies,
     criteria,
     checks,
@@ -520,6 +531,9 @@ export async function getRunContext(
     repository.listStepsByRun(tenant.id, run.id),
     repository.listBriefsByRun(tenant.id, run.id),
     repository.listDecisionsByRun(tenant.id, run.id),
+    run.planId
+      ? repository.listDecisionsByScope(tenant.id, { planId: run.planId })
+      : Promise.resolve([]),
     repository.listDependenciesByRun(tenant.id, run.id),
     repository.listCriteriaByIssue(tenant.id, run.issueId),
     repository.listChecksByRun(tenant.id, run.id),
@@ -528,6 +542,34 @@ export async function getRunContext(
     repository.listCompletionReportsByRun(tenant.id, run.id),
     repository.getCompletionRequirements(tenant.id, run.id, run.projectId, run),
   ])
+
+  const combinedDecisionsById = new Map<string, (typeof decisions)[number]>()
+  for (const decision of decisions) {
+    combinedDecisionsById.set(decision.id, decision)
+  }
+  for (const decision of planDecisions ?? []) {
+    if (!combinedDecisionsById.has(decision.id)) {
+      combinedDecisionsById.set(decision.id, decision)
+    }
+  }
+  const openDecisions = await findUnscopedOpenDecisions(tenant.id, [
+    ...combinedDecisionsById.values(),
+  ])
+  const openDecisionsMarkdown =
+    openDecisions.length > 0
+      ? [
+          '## Open Decisions',
+          'The following open Decision(s) on this Run or Plan are awaiting approval (no Brief is blocked by them):',
+          openDecisions
+            .map((decision) => {
+              const label = decision.displayId
+                ? `${decision.displayId} (${decision.decisionId})`
+                : decision.decisionId
+              return `- ${label} — ${decision.title}. Recorded default: ${decision.defaultChoice || 'none recorded'}`
+            })
+            .join('\n'),
+        ].join('\n\n')
+      : ''
 
   const serializedSteps = steps.map(serializeRunStep)
   const [docsDebt, docsEnabled] = await Promise.all([
@@ -662,6 +704,7 @@ export async function getRunContext(
       steps: serializedSteps,
       briefs: serializedBriefs,
       decisions: serializedDecisions,
+      ...(openDecisions.length > 0 ? { openDecisions } : {}),
       dependencies: serializedDependencies,
       criteria: serializedCriteria,
       checks: serializedChecks,
@@ -681,6 +724,7 @@ export async function getRunContext(
       externalWorkItems: tracking,
       ...(known ? { known } : {}),
       markdown: [
+        openDecisionsMarkdown,
         markdown,
         known ? docs.formatKnown(known) : '',
         `Tracking health: ${trackingHealth.status}`,
@@ -1091,6 +1135,131 @@ export async function getBriefContext(
     ? snapshot.decisions
     : await gatherBriefDecisions(tenant.id, briefRow)
 
+  const openDecisionBlockerMap = new Map<string, OpenDecisionBlocker>()
+  const considerOpenDecision = (
+    decision: {
+      id: string
+      number?: number | null
+      title: string
+      kind?: string | null
+      status: string
+      decisionMarkdown?: string | null
+    },
+    reason: OpenDecisionBlocker['reason']
+  ) => {
+    if (openDecisionBlockerMap.has(decision.id) || !isOpenDecision(decision)) {
+      return
+    }
+    openDecisionBlockerMap.set(decision.id, {
+      decisionId: decision.id,
+      displayId: formatDecisionDisplayId(decision.number),
+      title: decision.title,
+      defaultChoice: extractDecisionDefault(decision),
+      reason,
+    })
+  }
+  const loadedDecisionsById = new Map<
+    string,
+    {
+      id: string
+      number?: number | null
+      title: string
+      kind?: string | null
+      status: string
+      decisionMarkdown?: string | null
+    }
+  >()
+  for (const decision of decisions) {
+    loadedDecisionsById.set(decision.id, decision)
+    if (briefRow.phaseId && decision.phaseId === briefRow.phaseId) {
+      considerOpenDecision(decision, 'phase')
+    } else if (briefRow.stepId && decision.stepId === briefRow.stepId) {
+      considerOpenDecision(decision, 'step')
+    }
+  }
+  if (briefRow.phaseId) {
+    const phaseDecisions =
+      (await repository.listDecisionsByScope(tenant.id, {
+        phaseId: briefRow.phaseId,
+      })) ?? []
+    for (const decision of phaseDecisions) {
+      loadedDecisionsById.set(decision.id, decision)
+      considerOpenDecision(decision, 'phase')
+    }
+  }
+  const refTargetPairs: Array<
+    ['brief' | 'phase', string, OpenDecisionBlocker['reason']]
+  > = [['brief', briefRow.id, 'reference']]
+  if (briefRow.phaseId) {
+    refTargetPairs.push(['phase', briefRow.phaseId, 'phase'])
+  }
+  const refLists = await Promise.all(
+    refTargetPairs.map(async ([targetType, targetId, reason]) => ({
+      reason,
+      refs:
+        (await repository.listReferencesToTarget(
+          tenant.id,
+          targetType,
+          targetId
+        )) ?? [],
+    }))
+  )
+  const refReasonByDecisionId = new Map<string, OpenDecisionBlocker['reason']>()
+  for (const { reason, refs } of refLists) {
+    for (const ref of refs) {
+      if (
+        openDecisionBlockerMap.has(ref.decisionId) ||
+        refReasonByDecisionId.has(ref.decisionId)
+      ) {
+        continue
+      }
+      const alreadyLoaded = loadedDecisionsById.get(ref.decisionId)
+      if (alreadyLoaded) {
+        considerOpenDecision(alreadyLoaded, reason)
+      } else {
+        refReasonByDecisionId.set(ref.decisionId, reason)
+      }
+    }
+  }
+  if (refReasonByDecisionId.size > 0) {
+    const missingIds = [...refReasonByDecisionId.keys()]
+    const referencedDecisions = await repository.listDecisionsByIds(
+      tenant.id,
+      missingIds
+    )
+    for (const dec of referencedDecisions) {
+      const reason = refReasonByDecisionId.get(dec.id)
+      if (reason) considerOpenDecision(dec, reason)
+    }
+  }
+  const decisionBlockers = [...openDecisionBlockerMap.values()].sort(
+    (a, b) =>
+      (a.displayId ?? a.decisionId).localeCompare(
+        b.displayId ?? b.decisionId
+      ) || a.decisionId.localeCompare(b.decisionId)
+  )
+  const decisionBlockerWarnings = decisionBlockers.map((blocker) => {
+    const label = blocker.displayId
+      ? `${blocker.displayId} (${blocker.decisionId})`
+      : blocker.decisionId
+    return `Blocked waiting on open Decision ${label}: ${blocker.title}. Recorded default: ${blocker.defaultChoice || 'none recorded'}`
+  })
+  const decisionBlockersMarkdown =
+    decisionBlockers.length > 0
+      ? [
+          '## Blocked by open Decisions',
+          'This Brief is waiting on the following open Decision(s). Do not proceed on the blocked part until accepted; other parts may proceed.',
+          decisionBlockers
+            .map((blocker) => {
+              const label = blocker.displayId
+                ? `${blocker.displayId} (${blocker.decisionId})`
+                : blocker.decisionId
+              return `- ${label} — ${blocker.title}. Recorded default: ${blocker.defaultChoice || 'none recorded'}`
+            })
+            .join('\n'),
+        ].join('\n\n')
+      : ''
+
   const bindingDecisions: NonNullable<BriefContextPayload['bindingDecisions']> =
     []
   for (const pin of pinnedDecisions) {
@@ -1313,8 +1482,16 @@ export async function getBriefContext(
       ...(modelGuides?.guidance.length
         ? { modelGuidance: modelGuides.guidance }
         : {}),
-      ...(modelGuidanceWarnings.length > 0
-        ? { warnings: [...new Set(modelGuidanceWarnings)] }
+      ...(decisionBlockers.length > 0 ? { decisionBlockers } : {}),
+      ...(modelGuidanceWarnings.length + decisionBlockerWarnings.length > 0
+        ? {
+            warnings: [
+              ...new Set([
+                ...decisionBlockerWarnings,
+                ...modelGuidanceWarnings,
+              ]),
+            ],
+          }
         : {}),
       snapshot,
       size,
@@ -1326,6 +1503,7 @@ export async function getBriefContext(
       ...(upgradeNotes.length > 0 ? { upgradeNotes } : {}),
       ...(correction ? { correction } : {}),
       markdown: [
+        decisionBlockersMarkdown,
         [
           phase ? formatPhaseSection(phase).slice(0, 6000) : '',
           predecessorReport

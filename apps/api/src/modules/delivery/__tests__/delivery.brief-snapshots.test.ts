@@ -46,6 +46,10 @@ const mocks = vi.hoisted(() => ({
   commentsList: vi.fn(),
   issueRetrieve: vi.fn(),
   latestFinalReportForBrief: vi.fn(),
+
+  // Status cascade mocks
+  findOpenDecisionBlockersForBrief: vi.fn(),
+  cascadeBriefExecutionBoundSafely: vi.fn(),
 }))
 
 vi.mock('../delivery.repository.js', () => ({
@@ -137,6 +141,15 @@ vi.mock('../../docs/index.js', () => ({
 vi.mock('../../releases/release-intelligence.repository.js', () => ({
   findAdoptionUpgradeNotes: async () => [],
 }))
+vi.mock('../delivery.status-cascade.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../delivery.status-cascade.js')>()
+  return {
+    ...actual,
+    findOpenDecisionBlockersForBrief: mocks.findOpenDecisionBlockersForBrief,
+    cascadeBriefExecutionBoundSafely: mocks.cascadeBriefExecutionBoundSafely,
+  }
+})
 
 import {
   takeBriefSnapshot,
@@ -187,7 +200,12 @@ function makeBriefRow(id: string, overrides: Record<string, unknown> = {}) {
     size: null,
     parentBriefId: null,
     parentSections: [] as string[],
-    snapshot: null,
+    snapshot: null as {
+      takenAt: number
+      preferences: unknown[]
+      decisions: unknown[]
+      guidance?: unknown[]
+    } | null,
     createdAt: 1000n,
     updatedAt: 1000n,
     _count: { successors: 0, executions: 0 },
@@ -342,6 +360,8 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
     mocks.listChecksByRun.mockResolvedValue([])
     mocks.listBriefAttemptSummaries.mockResolvedValue([])
     mocks.listBriefExecutions.mockResolvedValue([])
+    mocks.findOpenDecisionBlockersForBrief.mockResolvedValue([])
+    mocks.cascadeBriefExecutionBoundSafely.mockResolvedValue(null)
   })
 
   // 1. takeBriefSnapshot lists a referenced Decision and an accepted phase Decision at their revisions,
@@ -383,6 +403,8 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
         'proj_1'
       )
 
+      expect(snapshot).not.toBeNull()
+      if (!snapshot) throw new Error('expected snapshot')
       expect(snapshot.takenAt).toBeTypeOf('number')
       expect(mocks.resolveForProject).toHaveBeenCalledWith(
         'org_1',
@@ -441,7 +463,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
         })
       )
       const stored = storedBriefs.get(result.data!.id)
-      expect(stored.snapshot).toBeDefined()
+      expect(stored?.snapshot).toBeDefined()
     })
 
     it('re-takes snapshot on updateBrief when Brief has no Execution', async () => {
@@ -457,7 +479,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
       expect(result.error).toBeNull()
       const stored = storedBriefs.get('b_1')
-      expect(stored.snapshot.preferences).toHaveLength(4)
+      expect(stored?.snapshot?.preferences).toHaveLength(4)
     })
 
     it('does not re-take snapshot on updateBrief when Brief has an Execution', async () => {
@@ -474,7 +496,7 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
 
       expect(result.error).toBeNull()
       const stored = storedBriefs.get('b_1')
-      expect(stored.snapshot).toEqual(initialSnapshot)
+      expect(stored?.snapshot).toEqual(initialSnapshot)
     })
   })
 

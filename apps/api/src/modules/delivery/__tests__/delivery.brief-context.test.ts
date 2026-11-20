@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
     title: 'Implement',
     bodyMarkdown: 'Build from research',
     status: 'draft',
-    stepId: null,
+    stepId: null as string | null,
     scopePaths: [] as string[],
     forbiddenPaths: [],
     recommendedCapability: null,
@@ -21,21 +21,56 @@ const mocks = vi.hoisted(() => ({
   docs: vi.fn(),
   softwareEnabled: vi.fn(),
   known: vi.fn(),
-  attempts: vi.fn(async () => []),
+  attempts: vi.fn(async (): Promise<unknown[]> => []),
   modelGuidance: vi.fn(),
   retrieveBrief: vi.fn(),
   listBriefsByRun: vi.fn(),
+  listDecisionsByRun: vi.fn(),
   listDependenciesByRun: vi.fn(),
   listReferencesToTarget: vi.fn(),
   listDecisionsByScope: vi.fn(),
+  listDecisionsByIds: vi.fn(),
   retrieveDecision: vi.fn(),
   listDecisionRevisions: vi.fn().mockResolvedValue([]),
+  listExecutionsByRun: vi.fn(),
+  listCompletionReportsByRun: vi.fn(),
+  getCompletionRequirements: vi.fn(),
+  developmentLinksList: vi.fn(),
+  prismaDecisionFindMany: vi.fn(),
+  prismaDecisionReferenceFindMany: vi.fn(),
+  runRow: {
+    id: 'run',
+    projectId: 'project',
+    issueId: 'issue',
+    planId: null as string | null,
+    title: 'Run',
+    number: 1,
+    status: 'planning',
+    strategy: 'delegated',
+    targets: [] as string[],
+  },
   agentPreferences: vi.fn(),
   retrieveExecution: vi.fn(),
   retrieveTask: vi.fn(),
   listFindingsForCorrection: vi.fn(),
   bindExecutionToCorrectionTask: vi.fn(),
-  findAdoptionUpgradeNotes: vi.fn(async () => []),
+  findAdoptionUpgradeNotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(
+    async () => []
+  ),
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    decision: {
+      findMany: (...args: unknown[]) => mocks.prismaDecisionFindMany(...args),
+    },
+    decisionReference: {
+      findMany: (...args: unknown[]) =>
+        mocks.prismaDecisionReferenceFindMany(...args),
+    },
+    planPhase: {
+      findFirst: vi.fn(async () => null),
+    },
+  },
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant' }),
@@ -44,16 +79,7 @@ vi.mock('../delivery.service.js', () => ({
   requireDeliveryEnabled: async () => null,
   resolveEnabledTenant: async () => ({ data: { id: 'tenant' }, error: null }),
   resolveRun: async () => ({
-    data: {
-      id: 'run',
-      projectId: 'project',
-      issueId: 'issue',
-      title: 'Run',
-      number: 1,
-      status: 'planning',
-      strategy: 'delegated',
-      targets: [],
-    },
+    data: mocks.runRow,
     error: null,
   }),
 }))
@@ -74,6 +100,11 @@ vi.mock('../../software/index.js', () => ({
 }))
 vi.mock('../../docs/index.js', () => ({
   briefDocsRequirements: mocks.docs,
+  docsDebtForRun: async () => ({
+    blocked: 0,
+    oldestBlockedAt: null,
+    tier1Unresolved: [],
+  }),
   scopeLiteralPrefix: (path: string) => path,
   knownForPaths: mocks.known,
   formatKnown: () => 'KNOWN-SECTION',
@@ -81,6 +112,9 @@ vi.mock('../../docs/index.js', () => ({
     docs.requirements.length ? 'DOCS-SECTION' : 'DOCS-NONE',
 }))
 vi.mock('../../comments/index.js', () => ({ list: mocks.comments }))
+vi.mock('../../development-links/index.js', () => ({
+  list: (...args: unknown[]) => mocks.developmentLinksList(...args),
+}))
 vi.mock('../delivery.report-repository.js', () => ({
   latestFinalReportForBrief: mocks.predecessor,
 }))
@@ -94,16 +128,24 @@ vi.mock('../delivery.repository.js', () => ({
   }),
   listStepsByRun: async () => [],
   listBriefsByRun: (...args: unknown[]) => mocks.listBriefsByRun(...args),
-  listDecisionsByRun: async () => [],
+  listDecisionsByRun: (...args: unknown[]) =>
+    mocks.listDecisionsByRun(...args),
   listDependenciesByRun: (...args: unknown[]) =>
     mocks.listDependenciesByRun(...args),
   listCriteriaByIssue: async () => [],
   listChecksByRun: async () => [],
+  listExecutionsByRun: (...args: unknown[]) =>
+    mocks.listExecutionsByRun(...args),
+  listCompletionReportsByRun: (...args: unknown[]) =>
+    mocks.listCompletionReportsByRun(...args),
+  getCompletionRequirements: (...args: unknown[]) =>
+    mocks.getCompletionRequirements(...args),
   listBriefAttemptSummaries: mocks.attempts,
   listReferencesToTarget: (...args: unknown[]) =>
     mocks.listReferencesToTarget(...args),
   listDecisionsByScope: (...args: unknown[]) =>
     mocks.listDecisionsByScope(...args),
+  listDecisionsByIds: (...args: unknown[]) => mocks.listDecisionsByIds(...args),
   retrieveDecision: (...args: unknown[]) => mocks.retrieveDecision(...args),
   listDecisionRevisions: (...args: unknown[]) =>
     mocks.listDecisionRevisions(...args),
@@ -128,6 +170,7 @@ vi.mock('../delivery.serializers.js', () => ({
   serializeRunDependency: (row: unknown) => row,
   serializeAcceptanceCriterion: (row: unknown) => row,
   serializeVerification: (row: unknown) => row,
+  serializeExecution: (row: unknown) => row,
 }))
 const guidanceRepository = vi.hoisted(() => ({
   retrieveRevision: vi.fn(),
@@ -141,9 +184,13 @@ vi.mock('../../releases/release-intelligence.repository.js', () => ({
   findAdoptionUpgradeNotes: (...args: unknown[]) =>
     mocks.findAdoptionUpgradeNotes(...args),
 }))
-const { getBriefContext } = await import('../delivery.context-service.js')
+const { getBriefContext, getRunContext } = await import(
+  '../delivery.context-service.js'
+)
 
 beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.runRow.planId = null
   mocks.retrieveBrief.mockImplementation(async () => mocks.brief)
   mocks.retrieveExecution.mockImplementation(async () => null)
   mocks.retrieveTask.mockImplementation(async () => ({
@@ -157,10 +204,27 @@ beforeEach(() => {
     })
   )
   mocks.listBriefsByRun.mockImplementation(async () => [mocks.brief])
+  mocks.listDecisionsByRun.mockImplementation(async () => [])
   mocks.listDependenciesByRun.mockImplementation(async () => [])
   mocks.listReferencesToTarget.mockImplementation(async () => [])
   mocks.listDecisionsByScope.mockImplementation(async () => [])
+  mocks.listDecisionsByIds.mockImplementation(async () => [])
   mocks.retrieveDecision.mockImplementation(async () => null)
+  mocks.listExecutionsByRun.mockImplementation(async () => [])
+  mocks.listCompletionReportsByRun.mockImplementation(async () => [])
+  mocks.getCompletionRequirements.mockImplementation(async () => ({
+    taskAttempts: [],
+    policy: null,
+    reconciliation: null,
+    touchedEntities: [],
+    staleBindings: [],
+  }))
+  mocks.developmentLinksList.mockImplementation(async () => ({
+    data: [],
+    error: null,
+  }))
+  mocks.prismaDecisionFindMany.mockImplementation(async () => [])
+  mocks.prismaDecisionReferenceFindMany.mockImplementation(async () => [])
   mocks.agentPreferences.mockImplementation(async () => [])
   mocks.softwareEnabled.mockResolvedValue(false)
   mocks.known.mockResolvedValue({ entities: [], truncated: false })
@@ -1148,5 +1212,242 @@ describe('brief context corrections (17d)', () => {
     expect(result.data?.markdown).toContain('### sdk 0.3.0')
     expect(result.data?.markdown).toContain('Migrate client calls to v2 helper.')
     expect(result.data?.markdown).toContain('Renamed createClient')
+  })
+
+  it('reports open Decision blockers with the recorded default, loads referenced ids in one query with real enum targetTypes, and clears once accepted', async () => {
+    const prevPhaseId = (mocks.brief as { phaseId?: string | null }).phaseId
+    const prevStepId = mocks.brief.stepId
+    const prevSnapshot = (mocks.brief as { snapshot?: unknown }).snapshot
+    ;(mocks.brief as { phaseId?: string | null }).phaseId = 'pphase_1'
+    mocks.brief.stepId = 'impstp_1'
+    ;(mocks.brief as { snapshot?: unknown }).snapshot = {
+      takenAt: 1700000000,
+      preferences: [],
+      decisions: [],
+      guidance: [],
+    }
+    try {
+      mocks.listReferencesToTarget.mockImplementation(
+        async (_tenantId: string, targetType: string, targetId: string) => {
+          if (targetType === 'brief' && targetId === 'brief') {
+            return [{ decisionId: 'dec_open_1' }]
+          }
+          if (targetType === 'phase' && targetId === 'pphase_1') {
+            return [{ decisionId: 'dec_open_2' }]
+          }
+          return []
+        }
+      )
+      mocks.listDecisionsByIds.mockResolvedValue([
+        {
+          id: 'dec_open_1',
+          number: 2,
+          title: 'OPEN: Retention period',
+          kind: 'open-question',
+          status: 'proposed',
+          decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+        },
+        {
+          id: 'dec_open_2',
+          number: 3,
+          title: 'OPEN: Region pinning',
+          kind: 'open-question',
+          status: 'proposed',
+          decisionMarkdown: 'Default: us-east-1.',
+        },
+      ])
+
+      const blocked = await getBriefContext('org', 'brief')
+      expect(blocked.error).toBeNull()
+      // Only real decisionTargetTypeSchema enum values ('brief', 'phase') are queried.
+      expect(mocks.listReferencesToTarget).toHaveBeenCalledWith(
+        'tenant',
+        'brief',
+        'brief'
+      )
+      expect(mocks.listReferencesToTarget).toHaveBeenCalledWith(
+        'tenant',
+        'phase',
+        'pphase_1'
+      )
+      const queriedTargetTypes = mocks.listReferencesToTarget.mock.calls.map(
+        (call) => call[1]
+      )
+      expect(queriedTargetTypes).not.toContain('plan-phase')
+      expect(queriedTargetTypes).not.toContain('run-step')
+      expect(queriedTargetTypes).not.toContain('step')
+
+      // All referenced Decisions are loaded in ONE repository batch call, never via a per-reference retrieveDecision loop or direct prisma query.
+      expect(mocks.listDecisionsByIds).toHaveBeenCalledTimes(1)
+      expect(mocks.listDecisionsByIds).toHaveBeenCalledWith('tenant', [
+        'dec_open_1',
+        'dec_open_2',
+      ])
+      expect(mocks.retrieveDecision).not.toHaveBeenCalled()
+      expect(mocks.prismaDecisionFindMany).not.toHaveBeenCalled()
+
+      expect(blocked.data?.decisionBlockers).toEqual([
+        {
+          decisionId: 'dec_open_1',
+          displayId: 'D02',
+          title: 'OPEN: Retention period',
+          defaultChoice: 'Keep audit logs for 30 days by default.',
+          reason: 'reference',
+        },
+        {
+          decisionId: 'dec_open_2',
+          displayId: 'D03',
+          title: 'OPEN: Region pinning',
+          defaultChoice: 'Default: us-east-1.',
+          reason: 'phase',
+        },
+      ])
+      expect(blocked.data?.warnings).toContainEqual(
+        expect.stringContaining('D02')
+      )
+      expect(blocked.data?.markdown).toContain('## Blocked by open Decisions')
+      expect(blocked.data?.markdown).toContain(
+        'waiting on the following open Decision'
+      )
+      expect(blocked.data?.markdown).toContain(
+        'Keep audit logs for 30 days by default.'
+      )
+
+      // Once accepted, the blocker clears from both structured output and markdown.
+      mocks.listDecisionsByIds.mockResolvedValue([
+        {
+          id: 'dec_open_1',
+          number: 2,
+          title: 'OPEN: Retention period',
+          kind: 'open-question',
+          status: 'accepted',
+          decisionMarkdown: 'OPEN: Keep audit logs for 30 days by default.',
+        },
+        {
+          id: 'dec_open_2',
+          number: 3,
+          title: 'OPEN: Region pinning',
+          kind: 'open-question',
+          status: 'accepted',
+          decisionMarkdown: 'Default: us-east-1.',
+        },
+      ])
+
+      const unblocked = await getBriefContext('org', 'brief')
+      expect(unblocked.error).toBeNull()
+      expect(unblocked.data?.decisionBlockers).toBeUndefined()
+      expect(unblocked.data?.markdown).not.toContain(
+        '## Blocked by open Decisions'
+      )
+    } finally {
+      ;(mocks.brief as { phaseId?: string | null }).phaseId = prevPhaseId
+      mocks.brief.stepId = prevStepId
+      ;(mocks.brief as { snapshot?: unknown }).snapshot = prevSnapshot
+    }
+  })
+
+  it('lists plan-wide and run-wide open Decisions with their defaults in Run context (projects_context run section)', async () => {
+    mocks.runRow.planId = 'wpg_1'
+    mocks.listDecisionsByRun.mockResolvedValue([
+      {
+        id: 'dec_run_wide',
+        runId: 'run',
+        planId: null,
+        phaseId: null,
+        stepId: null,
+        number: 5,
+        title: 'OPEN: Deployment freeze exception',
+        kind: 'open-question',
+        status: 'proposed',
+        decisionMarkdown: 'OPEN: Default to staging only until Monday.',
+        rationaleMarkdown: '',
+      },
+      {
+        id: 'dec_step_scoped',
+        runId: 'run',
+        planId: null,
+        phaseId: null,
+        stepId: 'impstp_1',
+        number: 6,
+        title: 'OPEN: Step-specific choice',
+        kind: 'open-question',
+        status: 'proposed',
+        decisionMarkdown: 'Default: step choice.',
+        rationaleMarkdown: '',
+      },
+    ])
+    mocks.listDecisionsByScope.mockResolvedValue([
+      {
+        id: 'dec_plan_wide',
+        runId: null,
+        planId: 'wpg_1',
+        phaseId: null,
+        stepId: null,
+        number: 4,
+        title: 'OPEN: Metrics backend',
+        kind: 'open-question',
+        status: 'proposed',
+        decisionMarkdown: 'Default: Prometheus.',
+        rationaleMarkdown: '',
+      },
+      {
+        id: 'dec_brief_ref',
+        runId: null,
+        planId: 'wpg_1',
+        phaseId: null,
+        stepId: null,
+        number: 7,
+        title: 'OPEN: Brief-specific choice',
+        kind: 'open-question',
+        status: 'proposed',
+        decisionMarkdown: 'Default: brief choice.',
+        rationaleMarkdown: '',
+      },
+      {
+        id: 'dec_accepted_wide',
+        runId: null,
+        planId: 'wpg_1',
+        phaseId: null,
+        stepId: null,
+        number: 1,
+        title: 'Accepted wide decision',
+        kind: 'open-question',
+        status: 'accepted',
+        decisionMarkdown: 'Already decided.',
+        rationaleMarkdown: '',
+      },
+    ])
+    mocks.prismaDecisionReferenceFindMany.mockResolvedValue([
+      { decisionId: 'dec_brief_ref', targetType: 'brief' },
+    ])
+
+    const res = await getRunContext('org', 'run')
+    expect(res.error).toBeNull()
+    expect(res.data?.openDecisions).toEqual([
+      {
+        decisionId: 'dec_plan_wide',
+        displayId: 'D04',
+        title: 'OPEN: Metrics backend',
+        defaultChoice: 'Default: Prometheus.',
+        scope: 'plan',
+      },
+      {
+        decisionId: 'dec_run_wide',
+        displayId: 'D05',
+        title: 'OPEN: Deployment freeze exception',
+        defaultChoice: 'Default to staging only until Monday.',
+        scope: 'run',
+      },
+    ])
+    expect(res.data?.markdown).toContain('## Open Decisions')
+    expect(res.data?.markdown).toContain('D04 (dec_plan_wide)')
+    expect(res.data?.markdown).toContain('Default: Prometheus.')
+    expect(res.data?.markdown).toContain('D05 (dec_run_wide)')
+    expect(res.data?.markdown).toContain(
+      'Default to staging only until Monday.'
+    )
+    expect(res.data?.markdown).not.toContain('dec_step_scoped')
+    expect(res.data?.markdown).not.toContain('dec_brief_ref')
+    expect(res.data?.markdown).not.toContain('dec_accepted_wide')
   })
 })

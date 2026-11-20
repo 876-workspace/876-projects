@@ -109,6 +109,8 @@ describe('vocabulary resource (agents-docs v2)', () => {
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
       'Write the Plan so that someone with none of your context'
     )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('kind: "open-question"')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('OPEN:')
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toContain('eight76 agent run')
     const workflows = systemGuidanceSeed.find(
       (entry) => entry.artifact.slug === 'projects/workflows'

@@ -10,6 +10,7 @@ import type {
   PlanImportItem,
   PlanImportResult,
 } from '@876/projects'
+import type { DocumentLink } from '@876/projects/contracts'
 import { PLAN_DOCUMENT_MAX_BYTES, PLAN_DOCUMENT_MAX_COUNT } from '@876/projects'
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -17,6 +18,7 @@ import * as tenants from '../tenants/index.js'
 import * as reviewsService from '../reviews/index.js'
 import * as runTasks from '../run-tasks/index.js'
 import * as issuesService from '../issues/issues.service.js'
+import * as workStructure from '../work-structure/index.js'
 import * as plansService from '../plans/plans.service.js'
 import {
   findPlanBySourceRef,
@@ -31,7 +33,10 @@ import * as phaseService from './delivery.phase-service.js'
 import * as executionService from './delivery.execution-service.js'
 import * as reportService from './delivery.report-service.js'
 import * as repository from './delivery.repository.js'
-import type { SerializedBrief } from './delivery.serializers.js'
+import type {
+  SerializedBrief,
+  SerializedRunStep,
+} from './delivery.serializers.js'
 import { writePlanningFile } from './delivery.plan-import-write.js'
 
 type ServiceResult<T> =
@@ -46,6 +51,35 @@ const TERMINAL_EXECUTION_STATUSES = new Set([
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
+
+const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+function goalKeyFromName(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  const prefixed = /^[a-z]/.test(slug)
+    ? slug
+    : `goal-${slug}`.replace(/-+$/, '')
+  return prefixed.slice(0, 60).replace(/-+$/, '') || 'goal'
+}
+
+function dedupeDocumentLinks(links: readonly DocumentLink[]): DocumentLink[] {
+  const seen = new Set<string>()
+  const unique: DocumentLink[] = []
+  for (const link of links) {
+    const key = `${link.targetType}:${link.targetId}:${link.relation}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push({
+      targetType: link.targetType,
+      targetId: link.targetId,
+      relation: link.relation,
+    })
+  }
+  return unique
+}
 
 /** Whether a stored report source ref belongs to this report file (any revision). */
 const isReportOfPath = (sourceRef: string | null, path: string) =>
@@ -276,6 +310,101 @@ function moveExecution(
   })
 }
 
+export type MirrorPlanPhaseInput = {
+  id: string
+  number: number
+  title: string
+  path?: string
+}
+
+export type MirroredRunStepEntry = {
+  phaseId: string
+  phaseNumber: number
+  stepKey: string
+  stepId: string | null
+  title: string
+}
+
+export type MirrorPlanPhasesResult = {
+  stepsByNumber: Map<number, string>
+  stepsByPhaseId: Map<string, string>
+  createdSteps: MirroredRunStepEntry[]
+}
+
+/**
+ * Mirrors Plan phases into Run Steps for a Run when missing (matched by
+ * `sourceRef === phase.id` or `key === 'phase-<number>'`). Shared between
+ * `plan.import` and `plan.reconcile`.
+ */
+export async function mirrorPlanPhasesToRunSteps(
+  organizationId: string,
+  runId: string,
+  phases: readonly MirrorPlanPhaseInput[],
+  options: { dryRun?: boolean } = {}
+): Promise<ServiceResult<MirrorPlanPhasesResult>> {
+  const stepsByNumber = new Map<number, string>()
+  const stepsByPhaseId = new Map<string, string>()
+  const createdSteps: MirroredRunStepEntry[] = []
+  if (phases.length === 0) {
+    return {
+      data: { stepsByNumber, stepsByPhaseId, createdSteps },
+      error: null,
+    }
+  }
+
+  const listStepsRes = await planService.listSteps(organizationId, runId)
+  if (listStepsRes.error) return { data: null, error: listStepsRes.error }
+  const existingSteps: SerializedRunStep[] = listStepsRes.data
+
+  for (const phase of phases) {
+    const stepKey = `phase-${phase.number}`
+    const existingStep = existingSteps.find(
+      (step) => step.sourceRef === phase.id || step.key === stepKey
+    )
+    if (existingStep) {
+      stepsByNumber.set(phase.number, existingStep.id)
+      stepsByPhaseId.set(phase.id, existingStep.id)
+    } else if (options.dryRun) {
+      createdSteps.push({
+        phaseId: phase.id,
+        phaseNumber: phase.number,
+        stepKey,
+        stepId: null,
+        title: phase.title,
+      })
+    } else {
+      const createStepRes = await writePlanningFile(
+        phase.path ?? 'plan.md',
+        'step-create',
+        () =>
+          planService.createStep(organizationId, runId, {
+            key: stepKey,
+            title: phase.title,
+            sourceRef: phase.id,
+            position: phase.number,
+          })
+      )
+      if (createStepRes.error) {
+        return { data: null, error: createStepRes.error }
+      }
+      stepsByNumber.set(phase.number, createStepRes.data.id)
+      stepsByPhaseId.set(phase.id, createStepRes.data.id)
+      createdSteps.push({
+        phaseId: phase.id,
+        phaseNumber: phase.number,
+        stepKey,
+        stepId: createStepRes.data.id,
+        title: phase.title,
+      })
+    }
+  }
+
+  return {
+    data: { stepsByNumber, stepsByPhaseId, createdSteps },
+    error: null,
+  }
+}
+
 export async function importPlanningFolder(
   organizationId: string,
   projectId: string,
@@ -423,6 +552,7 @@ export async function importPlanningFolder(
 
   let planId: string | null = null
   let planRevisionId: string | null = null
+  let existingPlanAssociations: DocumentLink[] = []
 
   if (!existingPlan) {
     if (input.dryRun) {
@@ -452,6 +582,13 @@ export async function importPlanningFolder(
       if (createResult.error) return { data: null, error: createResult.error }
       planId = createResult.data.id
       planRevisionId = createResult.data.page?.currentRevisionId ?? null
+      existingPlanAssociations = (createResult.data.associations ?? []).map(
+        (link) => ({
+          targetType: link.targetType,
+          targetId: link.targetId,
+          relation: link.relation,
+        })
+      )
       items.push({
         path: 'plan.md',
         kind: 'plan',
@@ -471,6 +608,13 @@ export async function importPlanningFolder(
       retrieved.data.page.currentRevisionId ??
       existingPlan.currentRevisionId ??
       null
+    existingPlanAssociations = (retrieved.data.associations ?? []).map(
+      (link) => ({
+        targetType: link.targetType,
+        targetId: link.targetId,
+        relation: link.relation,
+      })
+    )
     const existingBody = retrieved.data.page.body
     const bodyDiffers = existingBody !== parsed.plan.body
     if (bodyDiffers) {
@@ -580,8 +724,30 @@ export async function importPlanningFolder(
     }
   }
 
-  // Step 5: Issue & Run
+  // Step 5: Goal, Issue & Run
+  const inputGoal = input.goal?.trim() || null
+  const goalSpec = inputGoal
+    ? {
+        key: GOAL_KEY_RE.test(inputGoal) ? inputGoal : null,
+        name: inputGoal,
+      }
+    : parsed.goal
+
   let issueId: string | null = null
+  let resolvedIssue: {
+    id: string
+    identifier?: string | null
+    projectId?: string | null
+    goalId?: string | null
+  } | null = null
+  let issueAction: PlanImportItem['action'] = 'unchanged'
+  const manifestHasIssue = Boolean(
+    parsed.manifest &&
+    typeof parsed.manifest === 'object' &&
+    !Array.isArray(parsed.manifest) &&
+    typeof (parsed.manifest as Record<string, unknown>).issue === 'string' &&
+    String((parsed.manifest as Record<string, unknown>).issue).trim()
+  )
 
   if (input.issue) {
     const resolved = await issuesService.retrieve(organizationId, input.issue)
@@ -595,23 +761,176 @@ export async function importPlanningFolder(
       }
     }
     issueId = resolved.data.id
-  } else if (existingRun) {
-    issueId = existingRun.issueId
-  } else if (!input.dryRun) {
-    const createIssueResult = await writePlanningFile(
-      'plan.md',
-      'issue-create',
-      () =>
-        issuesService.create(organizationId, {
-          projectId,
-          title: parsed.plan.title,
-        })
+    resolvedIssue = resolved.data
+    issueAction = 'unchanged'
+  } else if (parsed.issueKey) {
+    const resolved = await issuesService.retrieve(
+      organizationId,
+      parsed.issueKey
     )
-    if (createIssueResult.error) {
-      return { data: null, error: createIssueResult.error }
+    if (!resolved.error) {
+      if (resolved.data.projectId !== projectId) {
+        if (manifestHasIssue) {
+          return {
+            data: null,
+            error: getError('projects/plan-import-invalid', {
+              params: { reason: 'The Issue belongs to another Project.' },
+            }),
+          }
+        }
+        problems.push({
+          path: 'plan.md',
+          message: `Issue ${parsed.issueKey} in the plan title belongs to another Project; ignored it.`,
+        })
+      } else {
+        issueId = resolved.data.id
+        resolvedIssue = resolved.data
+        issueAction = 'unchanged'
+      }
+    } else if (
+      resolved.error.code !== 'projects/issue-not-found' ||
+      manifestHasIssue
+    ) {
+      return { data: null, error: resolved.error }
     }
-    issueId = createIssueResult.data.id
   }
+
+  if (!issueId && existingRun) {
+    issueId = existingRun.issueId
+    issueAction = 'unchanged'
+    if (goalSpec) {
+      const existingIssueRes = await issuesService.retrieve(
+        organizationId,
+        issueId
+      )
+      if (existingIssueRes.error) {
+        return { data: null, error: existingIssueRes.error }
+      }
+      resolvedIssue = existingIssueRes.data
+    }
+  }
+
+  let goalId: string | null = null
+  if (goalSpec) {
+    const goalsRes = await workStructure.listGoals(organizationId, projectId)
+    if (goalsRes.error) return { data: null, error: goalsRes.error }
+    const projectGoals = goalsRes.data
+    const matchedGoal =
+      projectGoals.find(
+        (g) =>
+          (goalSpec.key !== null && g.id === goalSpec.key) ||
+          (goalSpec.name !== null && g.id === goalSpec.name)
+      ) ??
+      projectGoals.find(
+        (g) =>
+          (goalSpec.key !== null && g.key === goalSpec.key) ||
+          (goalSpec.name !== null && g.key === goalSpec.name)
+      ) ??
+      projectGoals.find(
+        (g) =>
+          (goalSpec.name !== null && g.name === goalSpec.name) ||
+          (goalSpec.key !== null && g.name === goalSpec.key)
+      ) ??
+      null
+
+    if (matchedGoal) {
+      goalId = matchedGoal.id
+      items.push({
+        path: 'plan.md#goal',
+        kind: 'goal',
+        action: 'unchanged',
+        id: goalId,
+      })
+    } else if (input.dryRun) {
+      items.push({
+        path: 'plan.md#goal',
+        kind: 'goal',
+        action: 'created',
+        id: null,
+      })
+    } else {
+      const newName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)
+      const baseKey = goalKeyFromName(goalSpec.key ?? newName)
+      let createGoalRes: ServiceResult<{ id: string }> | null = null
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const candidateKey =
+          attempt === 0 ? baseKey : `${baseKey}-${attempt + 1}`
+        createGoalRes = await writePlanningFile('plan.md', 'goal-create', () =>
+          workStructure.createGoal(organizationId, {
+            projectId,
+            key: candidateKey,
+            name: newName,
+          })
+        )
+        if (createGoalRes.error?.code !== 'projects/goal-key-taken') break
+      }
+      if (!createGoalRes || createGoalRes.error) {
+        return {
+          data: null,
+          error: createGoalRes?.error ?? getError('projects/goal-key-taken'),
+        }
+      }
+      goalId = createGoalRes.data.id
+      items.push({
+        path: 'plan.md#goal',
+        kind: 'goal',
+        action: 'created',
+        id: goalId,
+      })
+    }
+  }
+
+  if (!issueId && !existingRun) {
+    issueAction = 'created'
+    if (!input.dryRun) {
+      const createIssueResult = await writePlanningFile(
+        'plan.md',
+        'issue-create',
+        () =>
+          issuesService.create(organizationId, {
+            projectId,
+            title: parsed.plan.title,
+            ...(goalId ? { goalId } : {}),
+          })
+      )
+      if (createIssueResult.error) {
+        return { data: null, error: createIssueResult.error }
+      }
+      issueId = createIssueResult.data.id
+      resolvedIssue = createIssueResult.data
+    }
+  }
+
+  if (issueAction !== 'created' && goalSpec) {
+    const currentIssueGoalId = resolvedIssue?.goalId ?? null
+    if (currentIssueGoalId && (!goalId || currentIssueGoalId !== goalId)) {
+      problems.push({
+        path: 'plan.md',
+        message: `Issue ${resolvedIssue?.identifier ?? issueId} already belongs to Goal ${currentIssueGoalId}; kept existing Goal${goalId ? ` instead of moving to ${goalId}` : ''}.`,
+      })
+    } else if (!currentIssueGoalId) {
+      if (input.dryRun) {
+        issueAction = 'updated'
+      } else if (issueId && goalId) {
+        const updateIssueRes = await writePlanningFile(
+          'plan.md',
+          'issue-update',
+          () => issuesService.update(organizationId, issueId, { goalId })
+        )
+        if (updateIssueRes.error) {
+          return { data: null, error: updateIssueRes.error }
+        }
+        issueAction = 'updated'
+      }
+    }
+  }
+
+  items.push({
+    path: 'plan.md#issue',
+    kind: 'issue',
+    action: issueAction,
+    id: issueId,
+  })
 
   let runId: string | null = null
   if (existingRun) {
@@ -712,12 +1031,117 @@ export async function importPlanningFolder(
     }
   }
 
-  // Step 6: Phases
+  // Plan associations: goal primary_plan, issue plans, run plans (idempotent on re-import).
+  if (!input.dryRun && planId) {
+    const missingLinks: DocumentLink[] = []
+    if (
+      goalId &&
+      !existingPlanAssociations.some(
+        (link) =>
+          link.targetType === 'goal' &&
+          link.targetId === goalId &&
+          (link.relation === 'primary_plan' || link.relation === 'plans')
+      )
+    ) {
+      missingLinks.push({
+        targetType: 'goal',
+        targetId: goalId,
+        relation: 'primary_plan',
+      })
+    }
+    if (
+      issueId &&
+      !existingPlanAssociations.some(
+        (link) =>
+          link.targetType === 'issue' &&
+          link.targetId === issueId &&
+          link.relation === 'plans'
+      )
+    ) {
+      missingLinks.push({
+        targetType: 'issue',
+        targetId: issueId,
+        relation: 'plans',
+      })
+    }
+    if (
+      runId &&
+      !existingPlanAssociations.some(
+        (link) =>
+          link.targetType === 'run' &&
+          link.targetId === runId &&
+          link.relation === 'plans'
+      )
+    ) {
+      missingLinks.push({
+        targetType: 'run',
+        targetId: runId,
+        relation: 'plans',
+      })
+    }
+
+    if (missingLinks.length > 0) {
+      const mergedLinks = dedupeDocumentLinks([
+        ...existingPlanAssociations,
+        ...missingLinks,
+      ])
+      let linksRes = await writePlanningFile(
+        'plan.md',
+        'plan-links-update',
+        () =>
+          plansService.linksUpdate(
+            organizationId,
+            projectId,
+            planId,
+            mergedLinks
+          )
+      )
+      if (
+        linksRes.error &&
+        goalId &&
+        missingLinks.some(
+          (link) =>
+            link.targetType === 'goal' && link.relation === 'primary_plan'
+        ) &&
+        `${linksRes.error.message} ${linksRes.error.description ?? ''}`.includes(
+          'already has a primary plan'
+        )
+      ) {
+        const fallbackLinks = dedupeDocumentLinks(
+          mergedLinks.map((link) =>
+            link.targetType === 'goal' &&
+            link.targetId === goalId &&
+            link.relation === 'primary_plan'
+              ? { ...link, relation: 'plans' as const }
+              : link
+          )
+        )
+        linksRes = await writePlanningFile('plan.md', 'plan-links-update', () =>
+          plansService.linksUpdate(
+            organizationId,
+            projectId,
+            planId,
+            fallbackLinks
+          )
+        )
+        if (!linksRes.error) {
+          problems.push({
+            path: 'plan.md',
+            message: `Goal ${goalId} already has a primary plan; attached this Plan with relation "plans" instead.`,
+          })
+        }
+      }
+      if (linksRes.error) return { data: null, error: linksRes.error }
+    }
+  }
+
+  // Step 6: Phases & Run Steps mirror
   const phaseBriefs = parsed.briefs.filter(
     (b) => b.letter === null && !b.isSharedRules
   )
   const phasesByNumber = new Map<number, string>()
-  let existingPhases: Array<{ id: string; number: number }> = []
+  const phaseMetaByNumber = new Map<number, { id: string; title: string }>()
+  let existingPhases: Array<{ id: string; number: number; title?: string }> = []
   if (planId) {
     const listPhasesRes = await planPhasesService.listPhases(
       organizationId,
@@ -741,9 +1165,17 @@ export async function importPlanningFolder(
       })
       continue
     }
+    const phaseTitle =
+      pb.title
+        .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
+        .trim() || pb.title
     const existingPhase = existingPhases.find((p) => p.number === pb.number)
     if (existingPhase) {
       phasesByNumber.set(pb.number, existingPhase.id)
+      phaseMetaByNumber.set(pb.number, {
+        id: existingPhase.id,
+        title: existingPhase.title ?? phaseTitle,
+      })
       items.push({
         path: pb.path,
         kind: 'phase',
@@ -751,10 +1183,6 @@ export async function importPlanningFolder(
         id: existingPhase.id,
       })
     } else {
-      const phaseTitle =
-        pb.title
-          .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
-          .trim() || pb.title
       if (input.dryRun || !planId) {
         items.push({
           path: pb.path,
@@ -776,6 +1204,10 @@ export async function importPlanningFolder(
           return { data: null, error: createPhaseRes.error }
         }
         phasesByNumber.set(pb.number, createPhaseRes.data.id)
+        phaseMetaByNumber.set(pb.number, {
+          id: createPhaseRes.data.id,
+          title: phaseTitle,
+        })
         items.push({
           path: pb.path,
           kind: 'phase',
@@ -783,6 +1215,29 @@ export async function importPlanningFolder(
           id: createPhaseRes.data.id,
         })
       }
+    }
+  }
+
+  const stepsByNumber = new Map<number, string>()
+  if (runId && phaseMetaByNumber.size > 0) {
+    const mirrorPhases: MirrorPlanPhaseInput[] = [
+      ...phaseMetaByNumber.entries(),
+    ].map(([phaseNumber, phaseMeta]) => ({
+      id: phaseMeta.id,
+      number: phaseNumber,
+      title: phaseMeta.title,
+      path:
+        phaseBriefs.find((b) => b.number === phaseNumber)?.path ?? 'plan.md',
+    }))
+    const mirrorRes = await mirrorPlanPhasesToRunSteps(
+      organizationId,
+      runId,
+      mirrorPhases,
+      { dryRun: input.dryRun }
+    )
+    if (mirrorRes.error) return { data: null, error: mirrorRes.error }
+    for (const [phaseNumber, stepId] of mirrorRes.data.stepsByNumber) {
+      stepsByNumber.set(phaseNumber, stepId)
     }
   }
 
@@ -832,6 +1287,9 @@ export async function importPlanningFolder(
         const phaseId = brief.isSharedRules
           ? null
           : (phasesByNumber.get(brief.number) ?? null)
+        const stepId = brief.isSharedRules
+          ? null
+          : (stepsByNumber.get(brief.number) ?? null)
         const parentBriefId = brief.parentKey
           ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
           : null
@@ -849,6 +1307,7 @@ export async function importPlanningFolder(
                 title: brief.title,
                 bodyMarkdown: brief.body,
                 phaseId,
+                stepId,
                 size: brief.size,
                 parentBriefId,
                 parentSections: brief.parentSections,
@@ -879,6 +1338,11 @@ export async function importPlanningFolder(
         ? (allBriefsByKey.get(brief.parentKey)?.id ?? null)
         : null
       if (!parentKnown) unknownParent(brief)
+      const wantedStepId = brief.isSharedRules
+        ? null
+        : (stepsByNumber.get(brief.number) ?? null)
+      const needsStepBackfill =
+        wantedStepId !== null && existingBrief.stepId === null
       const differs =
         existingBrief.bodyMarkdown !== brief.body ||
         existingBrief.title !== brief.title ||
@@ -921,6 +1385,7 @@ export async function importPlanningFolder(
                   bodyMarkdown: brief.body,
                   size: brief.size,
                   ...(parentKnown ? { parentBriefId: wantedParentId } : {}),
+                  ...(needsStepBackfill ? { stepId: wantedStepId } : {}),
                   parentSections: brief.parentSections,
                   scopePaths: brief.scopePaths,
                   forbiddenPaths: brief.forbiddenPaths,
@@ -939,6 +1404,22 @@ export async function importPlanningFolder(
           })
         }
       } else {
+        if (needsStepBackfill && !input.dryRun) {
+          const backfillRes = await writePlanningFile(
+            brief.path,
+            'brief-update',
+            () =>
+              planService.updateBrief(
+                organizationId,
+                existingBrief.id,
+                { stepId: wantedStepId },
+                { isIndex: indexKeys.has(brief.key) }
+              )
+          )
+          if (backfillRes.error) {
+            return { data: null, error: backfillRes.error }
+          }
+        }
         items.push({
           path: brief.path,
           kind: 'brief',
@@ -1421,6 +1902,7 @@ export async function importPlanningFolder(
       planId,
       runId,
       issueId,
+      goalId,
       items,
       problems,
       documents,

@@ -810,7 +810,7 @@ export const createDependencyBodySchema = z.strictObject({
 export const createDecisionBodySchema = z.strictObject({
   title: requiredText(300),
   kind: z
-    .enum(['decision', 'deviation', 'constraint', 'assumption'])
+    .enum(['decision', 'deviation', 'constraint', 'assumption', 'open-question'])
     .default('decision'),
   decisionMarkdown: z.string().trim().min(1).max(50000),
   rationaleMarkdown: z.string().max(50000).optional(),
@@ -880,7 +880,13 @@ export const updateDecisionBodySchema = z
   .strictObject({
     title: z.string().trim().min(1).max(300).optional(),
     kind: z
-      .enum(['decision', 'deviation', 'constraint', 'assumption'])
+      .enum([
+        'decision',
+        'deviation',
+        'constraint',
+        'assumption',
+        'open-question',
+      ])
       .optional(),
     decisionMarkdown: z.string().trim().min(1).max(50000).optional(),
     rationaleMarkdown: z.string().max(50000).nullable().optional(),
@@ -950,6 +956,7 @@ export const createExecutionBodySchema = z.strictObject({
   runtime: executionRuntimeSchema.nullable().optional(),
   usage: executionUsageSchema.nullable().optional(),
   startedAt: z.number().int().nullable().optional(),
+  allowOpenDecisions: z.boolean().optional(),
 })
 
 export const updateExecutionBodySchema = z
@@ -1139,6 +1146,7 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   continuationNote: z.string().trim().max(2000).nullish(),
   correction: requiredText(200).nullish(),
   identity: briefAttemptIdentitySchema.optional(),
+  allowOpenDecisions: z.boolean().optional(),
 })
 
 export const DELEGATION_ROLES = [
@@ -1174,6 +1182,7 @@ export const createDelegationBodySchema = z
     after: z.array(requiredText(200)).max(100).optional(),
     continuationNote: z.string().trim().min(1).max(10000).optional(),
     clientRequestId: requiredText(200).optional(),
+    allowOpenDecisions: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.task || data.briefId), {
     message: 'Provide task or briefId when creating a delegation.',

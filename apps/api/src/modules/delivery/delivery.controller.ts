@@ -49,8 +49,10 @@ import * as decisionReferencesService from './delivery.decision-references.js'
 import * as decisionInsightsService from './delivery.decision-insights.js'
 import * as attributionService from './delivery.attribution.js'
 import { importPlanningFolder } from './delivery.plan-import.js'
+import { reconcileProjectPlans } from './delivery.plan-reconcile.js'
 import {
   planImportInputSchema,
+  planReconcileInputSchema,
   recordLimitSnapshotsInputSchema,
   recordUsageInputSchema,
   usageSummaryQuerySchema,
@@ -990,6 +992,15 @@ export async function importPlan(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await importPlanningFolder(params.organizationId, params.projectId, body)
+  )
+}
+
+export async function reconcilePlans(req: Request, res: Response) {
+  const params = projectDevelopmentPolicyParamsSchema.parse(req.params)
+  const body = planReconcileInputSchema.parse(req.body ?? {})
+  return sendProjectsResult(
+    res,
+    await reconcileProjectPlans(params.organizationId, params.projectId, body)
   )
 }
 

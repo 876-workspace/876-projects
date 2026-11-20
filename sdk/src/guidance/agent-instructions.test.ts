@@ -62,4 +62,36 @@ describe('MCP instructions', () => {
       'Before you tell anyone that a worker is running, finished or failed, read it (projects_read resource delegation).'
     )
   })
+
+  it('documents automatic status flow, open-decision marking, import flags, and plan.reconcile once per surface', () => {
+    const surfaces = [
+      MCP_INSTRUCTIONS,
+      AGENT_INSTRUCTIONS,
+      WORKER_INSTRUCTIONS,
+      ORCHESTRATOR_INSTRUCTIONS,
+    ]
+    const statusSentence =
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+    const decisionsSentence =
+      'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default for each and keep going elsewhere.'
+
+    // Each shared sentence appears once across the agent-instructions surface, never duplicated.
+    expect(surfaces.filter((text) => text.includes(statusSentence))).toEqual([
+      MCP_INSTRUCTIONS,
+    ])
+    expect(
+      surfaces.filter((text) => text.includes(decisionsSentence))
+    ).toEqual([ORCHESTRATOR_INSTRUCTIONS])
+
+    // Where Decisions are described, guidance explains how to mark a Decision open.
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('kind: "open-question"')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('OPEN:')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'recommended default in the decision text'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('--issue and --goal')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'plan.reconcile workflow (dryRun)'
+    )
+  })
 })

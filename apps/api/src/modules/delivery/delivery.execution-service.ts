@@ -94,6 +94,12 @@ import {
   listModels,
   resolveExecutionDisplayAttribution,
 } from '../ai-catalog/index.js'
+import {
+  cascadeBriefExecutionBoundSafely,
+  cascadeExecutionReportFinalSafely,
+  findOpenDecisionBlockersForBrief,
+  formatOpenDecisionBlockerList,
+} from './delivery.status-cascade.js'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -238,10 +244,10 @@ async function resolveScopedBrief(
   briefId: string | null | undefined
 ) {
   if (briefId === null || briefId === undefined)
-    return { error: null, title: null }
+    return { error: null, brief: null }
   const brief = await repository.retrieveBrief(tenantId, briefId)
   if (!brief)
-    return { error: getError('projects/brief-not-found'), title: null }
+    return { error: getError('projects/brief-not-found'), brief: null }
   if (brief.runId !== runId)
     return {
       error: getError('projects/execution-brief-run-mismatch', {
@@ -251,9 +257,9 @@ async function resolveScopedBrief(
           runId,
         },
       }),
-      title: null,
+      brief: null,
     }
-  return { error: null, title: brief.title }
+  return { error: null, brief }
 }
 
 /** Never store an untitled session: explicit, Brief, Task, then Issue title. */
@@ -345,7 +351,7 @@ export async function listRunAssignedIssueIds(
 export async function createExecution(
   organizationId: string,
   runId: string | null | undefined,
-  body: CreateExecutionBody,
+  body: CreateExecutionBody & { allowOpenDecisions?: boolean },
   options: {
     exclusiveTask?: boolean
     launchProvenance?: Parameters<
@@ -430,7 +436,7 @@ export async function createExecution(
     return { data: null, error: scopedBrief.error }
   const sessionTitle = fallbackSessionTitle(
     body.sessionTitle,
-    scopedBrief.title,
+    scopedBrief.brief?.title,
     task?.title,
     assignedIssue?.title
   )
@@ -480,6 +486,30 @@ export async function createExecution(
       await reconcileExecutionArtifacts(tenantId, existing)
       await applyUsage(tenantId, existing.id, body.usage)
       return { data: serializeExecution(existing), error: null }
+    }
+  }
+  if (scopedBrief.brief && body.allowOpenDecisions !== true) {
+    const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
+      id: scopedBrief.brief.id,
+      runId: scopedBrief.brief.runId,
+      phaseId: scopedBrief.brief.phaseId ?? null,
+      stepId: scopedBrief.brief.stepId ?? null,
+    })
+    if (blockers.length > 0) {
+      return {
+        data: null,
+        error: getError('projects/brief-blocked-by-decision', {
+          params: {
+            briefKey: scopedBrief.brief.key,
+            decisions: formatOpenDecisionBlockerList(blockers),
+          },
+          details: {
+            briefId: scopedBrief.brief.id,
+            briefKey: scopedBrief.brief.key,
+            blockers,
+          },
+        }),
+      }
     }
   }
   const timestamp = now()
@@ -601,6 +631,11 @@ export async function createExecution(
       eventType: 'execution.delegated',
       ...resolveEventActor({ executionId: parentExecutionId }),
       metadata: { parentExecutionId, delegationDepth },
+    })
+  }
+  if (row.briefId) {
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, row.id, {
+      organizationId,
     })
   }
   return { data: serializeExecution(row), error: null }
@@ -953,6 +988,9 @@ export async function submitExecutionReport(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
+  if (row.briefId && body.reportResult) {
+    await cascadeExecutionReportFinalSafely(tenantId, row.id, body.reportResult)
+  }
   return { data: serializeExecution(row), error: null }
 }
 
@@ -1324,7 +1362,7 @@ export async function updateCheck(
 export async function joinBriefAttempt(
   organizationId: string,
   briefId: string,
-  body: JoinBriefAttemptBody
+  body: JoinBriefAttemptBody & { allowOpenDecisions?: boolean }
 ): Promise<
   ServiceResult<{
     execution: SerializedExecution
@@ -1411,6 +1449,31 @@ export async function joinBriefAttempt(
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
 
+  if (body.allowOpenDecisions !== true) {
+    const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
+      id: brief.id,
+      runId: brief.runId,
+      phaseId: brief.phaseId ?? null,
+      stepId: brief.stepId ?? null,
+    })
+    if (blockers.length > 0) {
+      return {
+        data: null,
+        error: getError('projects/brief-blocked-by-decision', {
+          params: {
+            briefKey: brief.key,
+            decisions: formatOpenDecisionBlockerList(blockers),
+          },
+          details: {
+            briefId: brief.id,
+            briefKey: brief.key,
+            blockers,
+          },
+        }),
+      }
+    }
+  }
+
   const priorAttempts = await repository.listBriefExecutions(tenantId, brief.id)
   let continuationOfExecutionId: string | null = null
   if (body.continuationOfExecutionId !== undefined) {
@@ -1481,6 +1544,12 @@ export async function joinBriefAttempt(
       status: nextBriefStatus,
       updatedAt: timestamp,
     })
+    await cascadeBriefExecutionBoundSafely(
+      tenantId,
+      brief.runId,
+      finalCaller.id,
+      { organizationId }
+    )
     const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
     const attempt = Math.max(
       1,
@@ -1665,6 +1734,12 @@ export async function joinBriefAttempt(
     status: nextBriefStatus,
     updatedAt: timestamp,
   })
+  await cascadeBriefExecutionBoundSafely(
+    tenantId,
+    brief.runId,
+    createdRow.id,
+    { organizationId }
+  )
   const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
   const attempt = Math.max(
     1,

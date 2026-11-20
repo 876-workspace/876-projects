@@ -1,32 +1,84 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { repository, service, eventWrite } = vi.hoisted(() => ({
-  repository: {
-    retrieveExecution: vi.fn(),
-    createDelegationToken: vi.fn(),
-    retrieveDelegationTokenByHash: vi.fn(),
-    retrieveDelegationTokenBySourceRef: vi.fn(),
-    listLiveDelegationTokensByExecution: vi.fn(),
-    releaseDelegationTokenSourceRef: vi.fn(),
-    revokeDelegationToken: vi.fn(),
-    purgeExpiredDelegationTokens: vi.fn(),
-  },
-  service: {
-    resolveEnabledTenant: vi.fn(),
-    resolveRun: vi.fn(),
-  },
-  eventWrite: {
-    recordDeliveryEvent: vi.fn(),
-  },
-}))
+const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
+  () => ({
+    prisma: {
+      decisionReference: {
+        findMany: vi.fn(),
+      },
+      decision: {
+        findMany: vi.fn(),
+      },
+      run: {
+        findFirst: vi.fn(),
+      },
+    },
+    repository: {
+      retrieveExecution: vi.fn(),
+      retrieveExecutionBySourceRef: vi.fn(),
+      findOpenExecutionByNativeRef: vi.fn(),
+      retrieveBrief: vi.fn(),
+      updateBrief: vi.fn(),
+      listBriefExecutions: vi.fn(),
+      createExecution: vi.fn(),
+      updateExecutionSnapshot: vi.fn(),
+      createDelegationToken: vi.fn(),
+      retrieveDelegationTokenByHash: vi.fn(),
+      retrieveDelegationTokenBySourceRef: vi.fn(),
+      listLiveDelegationTokensByExecution: vi.fn(),
+      releaseDelegationTokenSourceRef: vi.fn(),
+      revokeDelegationToken: vi.fn(),
+      purgeExpiredDelegationTokens: vi.fn(),
+    },
+    service: {
+      resolveEnabledTenant: vi.fn(),
+      resolveRun: vi.fn(),
+      assertRunMutable: vi.fn(() => null),
+    },
+    eventWrite: {
+      recordDeliveryEvent: vi.fn(),
+      emitDeliveryEvent: vi.fn(),
+      resolveEventActor: vi.fn(() => ({
+        actorType: 'system',
+        actorUserId: null,
+        actorExecutionId: null,
+      })),
+    },
+    aiCatalog: {
+      attributeExecutionRuntime: vi.fn(),
+      isKnownHarnessRoute: vi.fn(async () => true),
+      listHarnesses: vi.fn(async () => ({ data: [], error: null })),
+      listModels: vi.fn(async () => ({ data: [], error: null })),
+      resolveExecutionDisplayAttribution: vi.fn(),
+    },
+  })
+)
 
+vi.mock('../../../db/index.js', () => ({ prisma }))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
 vi.mock('../delivery.event-write.js', () => eventWrite)
-vi.mock('../../issues/index.js', () => ({ retrieve: vi.fn() }))
+vi.mock('../../ai-catalog/index.js', () => aiCatalog)
+vi.mock('../../issues/index.js', () => ({
+  retrieve: vi.fn(),
+  resolveIssue: vi.fn(),
+}))
+vi.mock('../../harness-sessions/index.js', () => ({
+  resolveTenantSession: vi.fn(async () => null),
+}))
+vi.mock('../../agent-capture/agent-capture.reconciliation-service.js', () => ({
+  reconcileExecutionArtifacts: vi.fn(async () => undefined),
+}))
+vi.mock('../delivery.brief-snapshot.js', () => ({
+  deliveredGuidance: vi.fn(async () => []),
+  mergeSnapshotGuidance: vi.fn(() => []),
+  parseBriefSnapshot: vi.fn(() => null),
+  snapshotJson: vi.fn((s: unknown) => s),
+}))
 import { retrieve as retrieveIssue } from '../../issues/index.js'
 
 const delegationService = await import('../delivery.delegation-service.js')
+const executionService = await import('../delivery.execution-service.js')
 
 const CREATED_AT = 1791824000n
 
@@ -613,5 +665,248 @@ describe('delegation tokens', () => {
       'ten_1',
       expect.any(BigInt)
     )
+  })
+})
+
+describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & createExecution)', () => {
+  const blockedBrief = {
+    id: 'impbrf_blocked',
+    tenantId: 'ten_1',
+    runId: 'imprun_1',
+    stepId: null,
+    phaseId: 'pphase_auth',
+    key: '02-auth',
+    kind: 'implementation',
+    title: 'Implement auth timeout',
+    objective: 'Add idle timeout',
+    bodyMarkdown: 'Body',
+    status: 'ready',
+    scopePaths: [],
+    forbiddenPaths: [],
+    recommendedCapability: null,
+    position: 1,
+    size: null,
+    dataLevel: null,
+    parentBriefId: null,
+    parentSections: [],
+    predecessorBriefId: null,
+    lineageKind: null,
+    continuationReason: null,
+    authorExecutionId: null,
+    snapshot: null,
+    issuedAt: CREATED_AT,
+    closedAt: null,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  }
+  const openDecision = {
+    id: 'impdec_open_2',
+    phaseId: 'pphase_auth',
+    stepId: null,
+    number: 3,
+    title: 'OPEN: Session TTL',
+    kind: 'open-question',
+    status: 'proposed',
+    decisionMarkdown: 'OPEN: Default to 7 days.',
+  }
+  const createdExecutionRow = {
+    id: 'agex_new',
+    tenantId: 'ten_1',
+    runId: 'imprun_1',
+    assignedIssueId: 'iss_1',
+    stepId: null,
+    briefId: 'impbrf_blocked',
+    parentExecutionId: null,
+    delegationDepth: 0,
+    harnessSessionId: null,
+    nativeRef: null,
+    taskId: null,
+    sourceRef: null,
+    sessionTitle: 'Implement auth timeout',
+    sessionStage: 'implementing',
+    sessionNote: null,
+    sessionOutcome: null,
+    continuationOfExecutionId: null,
+    continuationNote: null,
+    briefSnapshot: null,
+    briefContentHash: null,
+    role: 'implementer',
+    harnessKey: null,
+    harnessVersion: null,
+    controllerHarnessKey: null,
+    routeKey: null,
+    rawProfile: null,
+    modelKey: null,
+    modelProviderKey: null,
+    gatewayProviderKey: null,
+    rawModelIdentifier: null,
+    reasoningEffort: null,
+    rawReasoningEffort: null,
+    reasoningCanonical: null,
+    canonicalModelKey: null,
+    modelFamily: null,
+    modelDeveloperOrgKey: null,
+    harnessOrgKey: null,
+    runtimeConfiguration: null,
+    status: 'running',
+    reportMarkdown: null,
+    reportSummary: null,
+    reportResult: null,
+    accepted: false,
+    acceptedAt: null,
+    acceptedByUserId: null,
+    acceptedByExecutionId: null,
+    exitCode: null,
+    terminationReason: null,
+    lastServerActivityAt: CREATED_AT,
+    startedAt: CREATED_AT,
+    finishedAt: null,
+    createdAt: CREATED_AT,
+    updatedAt: CREATED_AT,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Number(CREATED_AT) * 1000)
+    service.resolveEnabledTenant.mockResolvedValue({
+      data: { id: 'ten_1' },
+      error: null,
+    })
+    service.resolveRun.mockResolvedValue({
+      data: runRow({ status: 'implementing', delegationMaxDepth: 2 }),
+      error: null,
+    })
+    service.assertRunMutable.mockReturnValue(null)
+    prisma.decisionReference.findMany.mockResolvedValue([])
+    prisma.decision.findMany.mockResolvedValue([])
+    prisma.run.findFirst.mockResolvedValue(null)
+    repository.retrieveBrief.mockResolvedValue(blockedBrief)
+    repository.updateBrief.mockResolvedValue(blockedBrief)
+    repository.listBriefExecutions.mockResolvedValue([])
+    repository.createExecution.mockResolvedValue(createdExecutionRow)
+    repository.updateExecutionSnapshot.mockResolvedValue(createdExecutionRow)
+    aiCatalog.attributeExecutionRuntime.mockResolvedValue({
+      harnessKey: null,
+      harnessVersion: null,
+      controllerHarnessKey: null,
+      routeKey: null,
+      rawProfile: null,
+      modelKey: null,
+      modelProviderKey: null,
+      gatewayProviderKey: null,
+      rawModelIdentifier: null,
+      reasoningEffort: null,
+      rawReasoningEffort: null,
+      reasoningCanonical: null,
+      canonicalModelKey: null,
+      modelFamily: null,
+      modelDeveloperOrgKey: null,
+      harnessOrgKey: null,
+      runtimeConfiguration: null,
+    })
+  })
+
+  afterEach(() => vi.useRealTimers())
+
+  it('refuses joinBriefAttempt on a blocked Brief without allowOpenDecisions and names the Decision and default', async () => {
+    prisma.decision.findMany.mockResolvedValue([openDecision])
+
+    const res = await executionService.joinBriefAttempt(
+      'org_1',
+      'impbrf_blocked',
+      {}
+    )
+
+    expect(res.data).toBeNull()
+    expect(res.error?.code).toBe('projects/brief-blocked-by-decision')
+    expect(res.error?.httpStatus).toBe(409)
+    expect(res.error?.message).toContain('02-auth')
+    expect(res.error?.message).toContain('D03 (impdec_open_2)')
+    expect(res.error?.message).toContain('Default to 7 days.')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('allows joinBriefAttempt on a blocked Brief with allowOpenDecisions: true', async () => {
+    prisma.decision.findMany.mockResolvedValue([openDecision])
+
+    const res = await executionService.joinBriefAttempt(
+      'org_1',
+      'impbrf_blocked',
+      { allowOpenDecisions: true }
+    )
+
+    expect(res.error).toBeNull()
+    expect(res.data?.created).toBe(true)
+    expect(repository.createExecution).toHaveBeenCalledTimes(1)
+  })
+
+  it('allows joinBriefAttempt without the flag once the Decision is accepted, and lets an already-bound worker rejoin', async () => {
+    prisma.decision.findMany.mockResolvedValue([
+      { ...openDecision, status: 'accepted' },
+    ])
+
+    const res = await executionService.joinBriefAttempt(
+      'org_1',
+      'impbrf_blocked',
+      {}
+    )
+
+    expect(res.error).toBeNull()
+    expect(res.data?.created).toBe(true)
+
+    // Worker already bound to the Brief (e.g. via delegate.start override) can rejoin even while Decision is open.
+    repository.retrieveExecution.mockResolvedValueOnce(createdExecutionRow)
+    repository.listBriefExecutions.mockResolvedValueOnce([createdExecutionRow])
+    prisma.decision.findMany.mockResolvedValue([openDecision])
+
+    const rejoin = await executionService.joinBriefAttempt(
+      'org_1',
+      'impbrf_blocked',
+      { sessionId: 'agex_new' }
+    )
+    expect(rejoin.error).toBeNull()
+    expect(rejoin.data?.created).toBe(false)
+  })
+
+  it('enforces open Decision blockers on createExecution with briefId (refused without flag, allowed with flag or after accept)', async () => {
+    prisma.decision.findMany.mockResolvedValue([openDecision])
+
+    const refused = await executionService.createExecution('org_1', 'imprun_1', {
+      role: 'implementer',
+      briefId: 'impbrf_blocked',
+    })
+    expect(refused.data).toBeNull()
+    expect(refused.error?.code).toBe('projects/brief-blocked-by-decision')
+    expect(refused.error?.message).toContain('D03 (impdec_open_2)')
+    expect(refused.error?.message).toContain('Default to 7 days.')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+
+    prisma.decision.findMany.mockResolvedValue([openDecision])
+    const overridden = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      {
+        role: 'implementer',
+        briefId: 'impbrf_blocked',
+        allowOpenDecisions: true,
+      }
+    )
+    expect(overridden.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledTimes(1)
+
+    prisma.decision.findMany.mockResolvedValue([
+      { ...openDecision, status: 'accepted' },
+    ])
+    const accepted = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      {
+        role: 'implementer',
+        briefId: 'impbrf_blocked',
+      }
+    )
+    expect(accepted.error).toBeNull()
+    expect(repository.createExecution).toHaveBeenCalledTimes(2)
   })
 })

@@ -13,7 +13,11 @@ import * as docsUnits from '../docs/docs.units.js'
 import { findPlanBySourceRef } from '../plans/index.js'
 import * as plansService from '../plans/plans.service.js'
 import * as attribution from './delivery.attribution.js'
-import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
+import {
+  isTerminalExecutionStatus,
+  isTerminalRunStatus,
+  TRANSITIONS_TO_VERIFYING,
+} from './delivery.lifecycle.js'
 import { importPlanningFolder } from './delivery.plan-import.js'
 import * as repository from './delivery.repository.js'
 import {
@@ -21,8 +25,10 @@ import {
   serializeCleanupReceipt,
 } from './delivery.serializers.js'
 import {
+  completeRun,
   resolveEnabledTenant,
   resolveRun,
+  updateRun,
   type ServiceResult,
 } from './delivery.service.js'
 
@@ -402,7 +408,8 @@ export async function finalizeRun(
           reconcileNote = `stored PR state used (${reconciled.error?.code ?? 'reconcile failed'})`
         } else if (
           reconciled.error &&
-          reconciled.error.code !== 'projects/github-repository-not-connected' &&
+          reconciled.error.code !==
+            'projects/github-repository-not-connected' &&
           reconciled.error.code !== 'projects/github-integration-removed'
         ) {
           linksFailed = reconciled.error.message
@@ -525,9 +532,79 @@ export async function finalizeRun(
     }
   }
 
-  // Steps 5-8: client-side work list & step records
+  // Steps 5-8: client-side work list & step records (plus Run completion on reconciled merged PR)
   const runExecutions = await repository.listExecutionsByRun(tenantId, run.id)
   const ownExecutions = runExecutions.filter((e) => e.runId === run.id)
+
+  let currentRunStatus: string = run.status
+  let completionBlocker: string | null = null
+  if (
+    !dryRun &&
+    prState === 'merged' &&
+    prStateFromReconcile &&
+    !isTerminalRunStatus(currentRunStatus)
+  ) {
+    const hops = TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
+    for (const nextStatus of hops) {
+      const transitionRes = await updateRun(organizationId, run.id, {
+        status: nextStatus,
+      })
+      if (transitionRes.error) {
+        completionBlocker = `Could not advance Run ${run.id} from ${currentRunStatus} to ${nextStatus}: ${transitionRes.error.message}`
+        break
+      }
+      currentRunStatus = transitionRes.data.status
+    }
+
+    if (!completionBlocker && currentRunStatus === 'verifying') {
+      const prLabel = linkedPrUrl
+        ? linkedPrUrl
+        : effectivePrNumber !== null
+          ? `PR #${effectivePrNumber}`
+          : 'merged PR'
+      const completionSummary = `Completed on merged PR ${prLabel}.`
+      const runningRoot = ownExecutions.find(
+        (e) =>
+          e.parentExecutionId === null &&
+          e.status === 'running' &&
+          (e.role === undefined ||
+            e.role === 'implementer' ||
+            e.role === 'orchestrator')
+      )
+      const completeRes = await completeRun(
+        organizationId,
+        run.id,
+        {
+          result: 'completed',
+          completionSummary,
+          ...(runningRoot ? { finalizingExecutionId: runningRoot.id } : {}),
+        },
+        null,
+        false,
+        undefined,
+        !runningRoot
+      )
+      if (completeRes.error) {
+        const blockerDetails = completeRes.error.blockers?.length
+          ? ` (${completeRes.error.blockers.map((b) => `${b.kind}: ${b.ids.join(', ')}`).join('; ')})`
+          : ''
+        completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
+      } else {
+        currentRunStatus = completeRes.data.status
+      }
+    }
+  }
+
+  const runCompleted = currentRunStatus === 'completed'
+  const runNotCompletedBlocker: string | null = runCompleted
+    ? null
+    : (completionBlocker ??
+      (isTerminalRunStatus(currentRunStatus)
+        ? `Run ${run.id} is ${currentRunStatus} (not completed); refusing cleanup receipt and plan-folder removal.`
+        : prState === 'merged' && !prStateFromReconcile
+          ? `Run ${run.id} is ${currentRunStatus} (not completed): PR state is stored (not reconciled); refusing cleanup receipt and plan-folder removal.`
+          : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`))
+
   const allExecutionIds = ownExecutions.map((e) => e.id)
   const openChildren = ownExecutions.filter(
     (e) => e.parentExecutionId !== null && !isTerminalExecutionStatus(e.status)
@@ -559,15 +636,17 @@ export async function finalizeRun(
       : null)
   const planSafelyRecorded =
     planImportStep.status !== 'failed' && decisionsStep.status !== 'failed'
-  const planFolderBlockedReason =
-    planFolder && !planSafelyRecorded
+  const planFolderBlockedReason = !planFolder
+    ? null
+    : !planSafelyRecorded
       ? 'plan-import or decisions failed; refusing to delete plan folder'
-      : null
+      : runNotCompletedBlocker
   const shouldRemovePlanFolder = Boolean(
     planFolder &&
-      planSafelyRecorded &&
-      ((prState === 'merged' && prStateFromReconcile) ||
-        input.removePlanFolder === true)
+    planSafelyRecorded &&
+    runCompleted &&
+    ((prState === 'merged' && prStateFromReconcile) ||
+      input.removePlanFolder === true)
   )
 
   const clientWork: RunFinalizeClientWorkItem[] = [
@@ -658,26 +737,37 @@ export async function finalizeRun(
   )
 
   // Step 9: receipt
-  const existingReceipt = await repository.findCleanupReceipt(tenantId, run.id)
-  const receiptId = existingReceipt?.id ?? generateId('runCleanupReceipt')
   const remainingSet = new Set<string>(input.remaining ?? [])
   for (const nonOwnedId of nonOwnedOpenChildExecutionIds) {
     remainingSet.add(`execution:${nonOwnedId}`)
   }
   const remaining = [...remainingSet]
 
-  steps.push({
-    name: 'receipt',
-    status: dryRun ? 'skipped' : 'done',
-    detail: dryRun
-      ? 'Dry run: cleanup receipt not written.'
-      : `Wrote cleanup receipt ${receiptId}.`,
-  })
-
-  const recovery = buildCleanupRecovery(run.id, steps, remaining)
-
   let receipt = null
-  if (!dryRun) {
+  if (dryRun) {
+    steps.push({
+      name: 'receipt',
+      status: 'skipped',
+      detail: 'Dry run: cleanup receipt not written.',
+    })
+  } else if (!runCompleted) {
+    steps.push({
+      name: 'receipt',
+      status: 'failed',
+      detail: runNotCompletedBlocker!,
+    })
+  } else {
+    const existingReceipt = await repository.findCleanupReceipt(
+      tenantId,
+      run.id
+    )
+    const receiptId = existingReceipt?.id ?? generateId('runCleanupReceipt')
+    steps.push({
+      name: 'receipt',
+      status: 'done',
+      detail: `Wrote cleanup receipt ${receiptId}.`,
+    })
+    const recoveryForReceipt = buildCleanupRecovery(run.id, steps, remaining)
     const saved = await repository.upsertCleanupReceipt({
       id: receiptId,
       tenantId,
@@ -688,11 +778,13 @@ export async function finalizeRun(
         ...(s.detail !== undefined ? { detail: s.detail } : {}),
       })),
       remaining,
-      recovery,
+      recovery: recoveryForReceipt,
       now: now(),
     })
     receipt = serializeCleanupReceipt(saved)
   }
+
+  const recovery = buildCleanupRecovery(run.id, steps, remaining)
 
   return {
     data: {

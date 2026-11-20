@@ -79,12 +79,17 @@ describe('resources — reviews', () => {
         execution: 'agex_1',
         verdict: 'changes_requested',
         summary: 'Need tests',
+        criteria: ['criterion 1'],
+        verificationIds: ['ver_1'],
         findings: [
           {
             title: 'Missing unit test',
             description: 'Please add a test',
             category: 'missing-test',
             severity: 'minor',
+            cause: 'unknown',
+            attribution: 'unknown',
+            evidence: [],
           },
         ],
       },

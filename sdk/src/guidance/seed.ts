@@ -475,9 +475,9 @@ A worker reads the shared rules and its own Brief. A Brief quotes the Decision s
 
 ## Uploading
 
-Upload with the plan.import workflow (or eight76 plans import) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
+Upload with the plan.import workflow (or eight76 plans import with \`--issue\` and \`--goal\` for the existing Issue and the Goal) at three moments: when the plan and decisions are written, each time a phase is accepted, and when the delivery is complete. Importing again updates what changed and never duplicates. Every file except tools/ is stored in 876: plan, decisions, briefs and reports as records, and runbook, guidance, research, verification and references as documents of the Plan.
 
-When the delivery is merged, run eight76 run finalize: it imports the folder a final time and cleans up. Delete the folder in the same pull request once the final import reports no problems.
+When the delivery is merged, run eight76 run finalize: it completes the Run, imports the folder a final time and cleans up. After a delivery, run the plan.reconcile workflow (dryRun) or eight76 plans reconcile and see nothing left before removing the plan folder. Delete the folder in the same pull request once the final import and reconcile dryRun report no remaining changes or problems.
 
 ## After the delivery
 
@@ -594,8 +594,10 @@ const cards = [
     name: 'Finish',
     summary: 'Submit an Execution Report before ending the session.',
     rules: [
+      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.',
       'List each check as command, result, and observed, not-run or could-not-run-here.',
       'Run the docs.check workflow on your changed paths first.',
+      'After a delivery, run plan.reconcile (dryRun) and see nothing left before removing a plan folder.',
       'An orchestrator ends only after every child has finished, or after acknowledging each unfinished child with a reason.',
     ],
   },
@@ -606,6 +608,9 @@ const cards = [
       'Several Issues toward one result belong under a Goal; create one when none fits.',
     rules: [
       'Write a Plan for non-trivial work and record binding choices as Decisions.',
+      'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default and keep going elsewhere.',
+      'To mark a Decision open, create it with kind: "open-question" (or a title starting with OPEN:) and put the recommended default in the decision text.',
+      'Import plan folders with the existing Issue and Goal (--issue, --goal).',
       'For Visual Plan representation, see projects/planning-exhibits.',
     ],
   },
@@ -775,14 +780,24 @@ const harnessGuides = [
   },
 ]
 
-const rules = [
+const rules: Array<{
+  slug: string
+  name: string
+  summary: string
+  enforcement: 'mandatory' | 'recommended' | 'optional'
+  scopeType?: 'system' | 'organization'
+  workIntents: string[]
+  changeSummary: string
+  body: string
+}> = [
   {
     slug: 'projects/release-notes',
     name: 'Writing release notes',
     summary:
       'Draft release notes from projects_read resource release_notes only, matching views, audiences, store limits, and evidence.',
-    enforcement: 'recommended' as const,
+    enforcement: 'recommended',
     workIntents: ['release'],
+    changeSummary: 'Publish release notes rule',
     body: `# Writing release notes
 
 Applies when drafting any note view of a Release (\`projects_read resource release_notes\`, \`projects_write resource release_notes action update\`).
@@ -833,11 +848,37 @@ Follow \`releases.notes.style\`: \`plain\` (short sentences, no jargon), \`detai
 item), \`technical\` (names APIs and options; still no internal paths). Write each locale in \`releases.notes.locales\`;
 translate meaning, not word order.`,
   },
+  {
+    slug: 'projects/delivery-lifecycle',
+    name: 'Delivery lifecycle',
+    summary:
+      'Import plans with the existing Issue and Goal; statuses flow on their own; starting implementation accepts agreed Decisions; open Decisions block only their own part (propose a default, keep going); run plan.reconcile before removing a plan folder.',
+    enforcement: 'mandatory',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish shared delivery lifecycle rule',
+    body: `# Delivery lifecycle
+
+**Read when:** planning, importing, implementing, delegating, reconciling, or closing work tracked in 876 Projects.
+
+**Skip when:** making a small untracked edit with no plan, Run, Decision, or 876 Projects lifecycle step.
+
+- **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
+- **Statuses flow on their own.** Briefs, phases/Steps, Runs, Plans, Run-linked Issues, and Goals update server-side from final Execution Reports, Run completion, and Issue state transitions. Submit a final Execution Report and complete the Run instead of closing each layer by hand.
+- **Starting implementation accepts agreed Decisions.** When implementation of a Run starts, its Plan becomes active and every Decision agreed in discussion (or recorded as the default under delegated authority) becomes accepted.
+- **An open Decision blocks only its own part.** Mark unresolved Decisions open (\`kind: "open-question"\` or a title starting with \`OPEN:\`) and propose a recommended default in the decision text. Only the Briefs or phases referencing that open Decision wait; keep going on every unblocked part. Launching a worker on a blocked Brief is refused with \`projects/brief-blocked-by-decision\` unless \`--allow-open-decisions\` (or \`allowOpenDecisions: true\`) is passed on purpose.
+- **Run \`plan.reconcile\` before removing a plan folder.** After merging, run \`eight76 run finalize\` and run the \`plan.reconcile\` workflow (\`dryRun\`) or \`eight76 plans reconcile\` until nothing remains, then delete \`plans/<slug>/\` in the same pull request.
+`,
+  },
 ]
 
 export const ORGANIZATION_REQUIRED_GUIDES: ReadonlySet<string> = new Set([
   'projects/planning-folder',
   'projects/progressive-docs',
+])
+
+export const ORGANIZATION_SHARED_RULES: ReadonlySet<string> = new Set([
+  'projects/delivery-lifecycle',
 ])
 
 export const systemGuidanceSeed = [
@@ -967,6 +1008,7 @@ export const systemGuidanceSeed = [
       name: rule.name,
       description: rule.summary,
       kind: 'rule',
+      ...(rule.scopeType ? { scopeType: rule.scopeType } : {}),
     }),
     revision: guidanceRevisionInputSchema.parse({
       bodyMarkdown: rule.body,
@@ -975,7 +1017,7 @@ export const systemGuidanceSeed = [
       applicability: guidanceApplicabilitySchema.parse({
         workIntents: rule.workIntents,
       }),
-      changeSummary: 'Publish release notes rule',
+      changeSummary: rule.changeSummary,
     }),
   })),
 ]

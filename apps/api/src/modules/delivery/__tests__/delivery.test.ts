@@ -6,7 +6,22 @@ const workerTask = vi.hoisted(() => vi.fn())
 const acceptancePolicy = vi.hoisted(() => ({
   checkAcceptance: vi.fn(),
 }))
+const statusCascade = vi.hoisted(() => ({
+  findOpenDecisionBlockersForBrief: vi.fn(),
+  cascadeBriefExecutionBoundSafely: vi.fn(),
+}))
 vi.mock('../delivery.execution-policy-service.js', () => acceptancePolicy)
+vi.mock('../delivery.status-cascade.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../delivery.status-cascade.js')>()
+  return {
+    ...actual,
+    findOpenDecisionBlockersForBrief:
+      statusCascade.findOpenDecisionBlockersForBrief,
+    cascadeBriefExecutionBoundSafely:
+      statusCascade.cascadeBriefExecutionBoundSafely,
+  }
+})
 vi.mock('../../run-tasks/run-task.worker.repository.js', () => ({
   resolveWorkerTask: workerTask,
 }))
@@ -290,6 +305,8 @@ function executionRow(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   acceptancePolicy.checkAcceptance.mockResolvedValue({ data: null, error: null })
+  statusCascade.findOpenDecisionBlockersForBrief.mockResolvedValue([])
+  statusCascade.cascadeBriefExecutionBoundSafely.mockResolvedValue(null)
   // Admission itself is covered in delivery.admission.service.test.ts; these
   // service tests assume an admitted subject unless denying explicitly.
   admissionMod.requireExecutionAdmission.mockResolvedValue(null)

@@ -3,7 +3,9 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import {
   PLAN_IMPORT_DESCRIPTION,
   PLAN_IMPORT_TOOL_NAME,
+  PLAN_RECONCILE_TOOL_NAME,
   planImportSchema,
+  planReconcileSchema,
   registerPlanImportTools,
 } from './plan-import-tools.js'
 import {
@@ -287,5 +289,88 @@ describe('plan.import tool', () => {
     expect(policy).toBeDefined()
     expect(policy?.access).toBe('write')
     expect(policy?.capability).toBe('documentation.manage')
+  })
+})
+
+describe('plan.reconcile tool', () => {
+  it('has the same MCP_TOOL_POLICY as plan.import', () => {
+    expect(MCP_TOOL_POLICY[PLAN_RECONCILE_TOOL_NAME]).toEqual(
+      MCP_TOOL_POLICY[PLAN_IMPORT_TOOL_NAME]
+    )
+  })
+
+  it('validates input schema with project required and optional plan, goal, dryRun', () => {
+    const parsed = planReconcileSchema.parse({ project: 'PROJ' })
+    expect(parsed.project).toBe('PROJ')
+    expect(parsed.dryRun).toBe(true)
+    expect(
+      planReconcileSchema.safeParse({ project: 'PROJ', extra: true }).success
+    ).toBe(false)
+  })
+
+  it('defaults dryRun to true, forwards dryRun: false, and formats changes and warnings', async () => {
+    const registered: Record<string, (args: unknown) => Promise<unknown>> = {}
+    const server = {
+      registerTool: vi.fn((name, _def, handler) => {
+        registered[name] = handler
+      }),
+    } as unknown as McpServer
+    const run = vi.fn().mockResolvedValue({
+      data: {
+        object: 'projects.plan-reconcile',
+        projectId: 'prj_1',
+        dryRun: true,
+        changes: [
+          {
+            record: 'goal:ms_1',
+            from: 'open',
+            to: 'completed',
+            reason: 'All Issues terminal.',
+          },
+        ],
+        warnings: ['Suspected duplicate Issue PROJ-277'],
+      },
+      error: null,
+    })
+    registerPlanImportTools(
+      server,
+      {
+        projects: {
+          list: vi.fn().mockResolvedValue({
+            data: { data: [{ id: 'prj_1', key: 'PROJ' }], has_more: false },
+            error: null,
+          }),
+        },
+        delivery: { planImports: { create: vi.fn() }, planReconcile: { run } },
+      } as unknown as ProjectsOperatorClient,
+      {
+        organizationId: 'org_1',
+        scopes: ['projects:write'],
+        profiles: ['orchestrator'],
+      } as unknown as Config
+    )
+
+    const preview = (await registered[PLAN_RECONCILE_TOOL_NAME]!({
+      project: 'PROJ',
+      plan: 'wpg_1',
+    })) as { content: Array<{ text: string }>; isError?: boolean }
+    expect(preview.isError).not.toBe(true)
+    expect(run).toHaveBeenCalledWith('org_1', 'prj_1', {
+      plan: 'wpg_1',
+      dryRun: true,
+    })
+    expect(preview.content[0]!.text).toContain('Reconcile preview: 1 change(s), 1 warning(s).')
+    expect(preview.content[0]!.text).toContain('goal:ms_1: open -> completed')
+    expect(preview.content[0]!.text).toContain('Warning: Suspected duplicate Issue PROJ-277')
+
+    await registered[PLAN_RECONCILE_TOOL_NAME]!({
+      project: 'PROJ',
+      goal: 'goal-1',
+      dryRun: false,
+    })
+    expect(run).toHaveBeenLastCalledWith('org_1', 'prj_1', {
+      goal: 'goal-1',
+      dryRun: false,
+    })
   })
 })

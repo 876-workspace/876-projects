@@ -2855,6 +2855,11 @@ export const briefContextSchema = z
       .describe(
         'Correction name from prompt when updating a Brief; omit otherwise.'
       ),
+    allowOpenDecisions: z
+      .boolean()
+      .optional()
+      // TODO(guidance): Parameter description for allowOpenDecisions on briefContextSchema.
+      .describe('Allow joining a Brief blocked by open Decisions.'),
   })
   .strict()
 
@@ -2938,7 +2943,13 @@ export const decisionsCreateSchema = z
     run: deliveryRunRef('Run ID (omit for Plan/phase-scoped).').optional(),
     title: trimmedString.max(300).describe('Decision title.'),
     kind: z
-      .enum(['decision', 'deviation', 'constraint', 'assumption'])
+      .enum([
+        'decision',
+        'deviation',
+        'constraint',
+        'assumption',
+        'open-question',
+      ])
       .optional()
       .describe('Record type.'),
     contextMarkdown: decisionContextField,
@@ -3180,6 +3191,13 @@ export const executionCreateSchema = z
         'Reported cumulative execution usage. Omitted metrics preserve prior values; calculated costs are owned by Projects.'
       ),
     startedAt: timestampSchema.describe('Execution start time.'),
+    allowOpenDecisions: z
+      .boolean()
+      .optional()
+      // TODO(guidance): Parameter description for allowOpenDecisions on executionCreateSchema.
+      .describe(
+        'Allow starting an execution on a Brief blocked by open Decisions.'
+      ),
   })
   .strict()
 export const executionUpdateSchema = z

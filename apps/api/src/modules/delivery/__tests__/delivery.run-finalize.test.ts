@@ -4,6 +4,8 @@ import { getError } from '../../../http/errors.js'
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
+  updateRun: vi.fn(),
+  completeRun: vi.fn(),
   importPlanningFolder: vi.fn(),
   findPlanBySourceRef: vi.fn(),
   listPlanDocuments: vi.fn(),
@@ -23,16 +25,26 @@ const mocks = vi.hoisted(() => ({
   reconcilePullRequest: vi.fn(),
   getStoredPullRequest: vi.fn(),
   checkUnits: vi.fn(),
+  withRunTransaction: vi.fn(),
+  withRunCompletionWrite: vi.fn(),
+  retrieveExecution: vi.fn(),
+  retrieveRunFinalization: vi.fn(),
+  transitionForDelivery: vi.fn(),
+  docsDebtForRun: vi.fn(),
+  appendOutboxEvent: vi.fn(),
+  cascadeRunCompletedSafely: vi.fn(),
 }))
 
-vi.mock('../delivery.service.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../delivery.service.js')>()
-  return {
-    ...actual,
-    resolveEnabledTenant: mocks.resolveEnabledTenant,
-    resolveRun: mocks.resolveRun,
-  }
-})
+vi.mock('../delivery.service.js', () => ({
+  resolveEnabledTenant: mocks.resolveEnabledTenant,
+  resolveRun: mocks.resolveRun,
+  updateRun: mocks.updateRun,
+  completeRun: mocks.completeRun,
+  assertRunMutable: (run: { status: string }) =>
+    ['completed', 'failed', 'canceled'].includes(run.status)
+      ? getError('projects/run-immutable')
+      : null,
+}))
 
 vi.mock('../delivery.plan-import.js', () => ({
   importPlanningFolder: mocks.importPlanningFolder,
@@ -55,6 +67,27 @@ vi.mock('../delivery.repository.js', () => ({
   findCleanupReceipt: mocks.findCleanupReceipt,
   retrieveCleanupReceipt: mocks.retrieveCleanupReceipt,
   upsertCleanupReceipt: mocks.upsertCleanupReceipt,
+  retrieveExecution: mocks.retrieveExecution,
+  retrieveRunFinalization: mocks.retrieveRunFinalization,
+  withRunTransaction: mocks.withRunTransaction,
+  withRunCompletionWrite: mocks.withRunCompletionWrite,
+}))
+
+vi.mock('../../issues/index.js', () => ({
+  createIssueTransaction: (tx: unknown) => tx,
+  transitionForDelivery: mocks.transitionForDelivery,
+}))
+
+vi.mock('../../docs/index.js', () => ({
+  docsDebtForRun: mocks.docsDebtForRun,
+}))
+
+vi.mock('../../automation/index.js', () => ({
+  appendOutboxEvent: mocks.appendOutboxEvent,
+}))
+
+vi.mock('../delivery.status-cascade.js', () => ({
+  cascadeRunCompletedSafely: mocks.cascadeRunCompletedSafely,
 }))
 
 vi.mock('../delivery.attribution.js', () => ({
@@ -81,6 +114,8 @@ vi.mock('../../docs/docs.units.js', () => ({
   checkUnits: mocks.checkUnits,
 }))
 
+import { withRunCompletionWrite as realWithRunCompletionWrite } from '../delivery.finalization-repository.js'
+import { completeRun as realCompleteRun } from '../delivery.finalization-service.js'
 import { finalizeRun } from '../delivery.run-finalize.js'
 
 const ORG_ID = 'org_1'
@@ -109,12 +144,24 @@ describe('delivery.run-finalize', () => {
       error: null,
     })
     mocks.resolveRun.mockResolvedValue({ data: makeRun(), error: null })
+    mocks.updateRun.mockImplementation(
+      async (_orgId: string, _runId: string, body: { status?: string }) => ({
+        data: makeRun({ status: body.status ?? 'verifying' }),
+        error: null,
+      })
+    )
+    mocks.completeRun.mockResolvedValue({
+      data: makeRun({ status: 'completed', result: 'completed' }),
+      error: null,
+    })
     mocks.importPlanningFolder.mockResolvedValue({
       data: {
         planId: 'plan_1',
         runId: RUN_ID,
         issueId: ISSUE_ID,
-        items: [{ path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'plan_1' }],
+        items: [
+          { path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'plan_1' },
+        ],
         problems: [],
         documents: { created: 0, updated: 0, unchanged: 0, notUploaded: [] },
         skippedTools: false,
@@ -122,7 +169,10 @@ describe('delivery.run-finalize', () => {
       error: null,
     })
     mocks.findPlanBySourceRef.mockResolvedValue({ id: 'plan_1' })
-    mocks.listPlanDocuments.mockResolvedValue({ data: { data: [] }, error: null })
+    mocks.listPlanDocuments.mockResolvedValue({
+      data: { data: [] },
+      error: null,
+    })
     mocks.listDecisionsByRun.mockResolvedValue([])
     mocks.listDecisionsByScope.mockResolvedValue([
       {
@@ -135,12 +185,31 @@ describe('delivery.run-finalize', () => {
       { path: 'apps/api/src/index.ts', status: 'modified' },
     ])
     mocks.listExecutionsByRun.mockResolvedValue([
-      { id: 'agex_root', runId: RUN_ID, parentExecutionId: null, status: 'running' },
-      { id: 'agex_child_1', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'running' },
-      { id: 'agex_child_done', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'completed' },
+      {
+        id: 'agex_root',
+        runId: RUN_ID,
+        parentExecutionId: null,
+        status: 'running',
+      },
+      {
+        id: 'agex_child_1',
+        runId: RUN_ID,
+        parentExecutionId: 'agex_root',
+        status: 'running',
+      },
+      {
+        id: 'agex_child_done',
+        runId: RUN_ID,
+        parentExecutionId: 'agex_root',
+        status: 'completed',
+      },
     ])
     mocks.listRuntimeBindingsByExecutionIds.mockResolvedValue([
-      { executionId: 'agex_child_1', authority: 'projects', runtimeStatus: 'running' },
+      {
+        executionId: 'agex_child_1',
+        authority: 'projects',
+        runtimeStatus: 'running',
+      },
     ])
     mocks.findCleanupReceipt.mockResolvedValue(null)
     mocks.upsertCleanupReceipt.mockImplementation(async (params) => ({
@@ -178,7 +247,8 @@ describe('delivery.run-finalize', () => {
           { path: 'plan.md', content: '# My Plan\n\nRun: imprun_1' },
           {
             path: 'decisions/D01-choice.md',
-            content: '---\nid: D01\nstatus: accepted\n---\n# D01: Choice\n\n## Decision\n\nDo X.',
+            content:
+              '---\nid: D01\nstatus: accepted\n---\n# D01: Choice\n\n## Decision\n\nDo X.',
           },
         ],
       },
@@ -189,7 +259,9 @@ describe('delivery.run-finalize', () => {
           parentSha: null,
           committedAt: 1700000000,
           remoteUrl: 'https://github.com/876/repo.git',
-          paths: [{ path: 'apps/api/src/index.ts', status: 'modified' as const }],
+          paths: [
+            { path: 'apps/api/src/index.ts', status: 'modified' as const },
+          ],
         },
       ],
     }
@@ -208,9 +280,9 @@ describe('delivery.run-finalize', () => {
       'plan-folder',
       'receipt',
     ])
-    expect(first.data?.steps.slice(0, 4).every((s) => s.status === 'done')).toBe(
-      true
-    )
+    expect(
+      first.data?.steps.slice(0, 4).every((s) => s.status === 'done')
+    ).toBe(true)
     expect(first.data?.steps[8]?.status).toBe('done')
     expect(first.data?.clientWork).toEqual([
       {
@@ -281,7 +353,9 @@ describe('delivery.run-finalize', () => {
           paths: [{ path: 'apps/api/src/index.ts', status: 'modified' }],
         },
       ],
-      noImpact: [{ path: 'apps/api/src/index.ts', reason: 'Internal refactor' }],
+      noImpact: [
+        { path: 'apps/api/src/index.ts', reason: 'Internal refactor' },
+      ],
       dryRun: true,
     })
 
@@ -322,7 +396,8 @@ describe('delivery.run-finalize', () => {
           { path: 'plan.md', content: '# My Plan' },
           {
             path: 'decisions/D02-missing.md',
-            content: '---\nid: D02\nstatus: accepted\n---\n# D02: Missing\n\n## Decision\n\nBody.',
+            content:
+              '---\nid: D02\nstatus: accepted\n---\n# D02: Missing\n\n## Decision\n\nBody.',
           },
         ],
       },
@@ -347,7 +422,9 @@ describe('delivery.run-finalize', () => {
     mocks.checkUnits.mockResolvedValue({
       data: {
         requirements: [{ id: 'req_1', status: 'open' }],
-        rejected: [{ path: 'apps/api/src/index.ts', message: 'Invalid reason' }],
+        rejected: [
+          { path: 'apps/api/src/index.ts', message: 'Invalid reason' },
+        ],
       },
       error: null,
     })
@@ -393,20 +470,41 @@ describe('delivery.run-finalize', () => {
 
   it('separates externally launched open children into nonOwnedOpenChildExecutionIds and remaining', async () => {
     mocks.listExecutionsByRun.mockResolvedValue([
-      { id: 'agex_root', runId: RUN_ID, parentExecutionId: null, status: 'running' },
-      { id: 'agex_owned', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'running' },
-      { id: 'agex_t3', runId: RUN_ID, parentExecutionId: 'agex_root', status: 'running' },
+      {
+        id: 'agex_root',
+        runId: RUN_ID,
+        parentExecutionId: null,
+        status: 'running',
+      },
+      {
+        id: 'agex_owned',
+        runId: RUN_ID,
+        parentExecutionId: 'agex_root',
+        status: 'running',
+      },
+      {
+        id: 'agex_t3',
+        runId: RUN_ID,
+        parentExecutionId: 'agex_root',
+        status: 'running',
+      },
     ])
     mocks.listRuntimeBindingsByExecutionIds.mockResolvedValue([
-      { executionId: 'agex_owned', authority: 'projects', runtimeStatus: 'running' },
-      { executionId: 'agex_t3', authority: 'external', runtimeStatus: 'running' },
+      {
+        executionId: 'agex_owned',
+        authority: 'projects',
+        runtimeStatus: 'running',
+      },
+      {
+        executionId: 'agex_t3',
+        authority: 'external',
+        runtimeStatus: 'running',
+      },
     ])
 
     const result = await finalizeRun(ORG_ID, RUN_ID, {})
     expect(result.error).toBeNull()
-    expect(
-      result.data?.clientWork.find((w) => w.step === 'children')
-    ).toEqual({
+    expect(result.data?.clientWork.find((w) => w.step === 'children')).toEqual({
       step: 'children',
       runId: RUN_ID,
       openChildExecutionIds: ['agex_owned'],
@@ -490,9 +588,9 @@ describe('delivery.run-finalize', () => {
     expect(result.error).toBeNull()
     expect(mocks.reconcilePullRequest).not.toHaveBeenCalled()
     expect(result.data?.prState).toBe('merged')
-    expect(result.data?.steps.find((s) => s.name === 'links')?.detail).toContain(
-      'PR state: merged (stored, not reconciled)'
-    )
+    expect(
+      result.data?.steps.find((s) => s.name === 'links')?.detail
+    ).toContain('PR state: merged (stored, not reconciled)')
     expect(
       result.data?.clientWork.find((w) => w.step === 'plan-folder')
     ).toMatchObject({
@@ -614,7 +712,9 @@ describe('delivery.run-finalize', () => {
         planId: 'plan_B',
         runId: RUN_ID,
         issueId: ISSUE_ID,
-        items: [{ path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'plan_B' }],
+        items: [
+          { path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'plan_B' },
+        ],
         problems: [],
         documents: { created: 0, updated: 0, unchanged: 0, notUploaded: [] },
         skippedTools: false,
@@ -656,5 +756,290 @@ describe('delivery.run-finalize', () => {
     expect(mocks.listDecisionsByScope).toHaveBeenCalledWith(TENANT_ID, {
       planId: 'plan_A',
     })
+  })
+
+  it('unmerged PR + proposed Run writes no receipt, refuses plan-folder removal even with removePlanFolder: true, and returns a clear blocker', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'proposed' }),
+      error: null,
+    })
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'open' },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+      removePlanFolder: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.prState).toBe('open')
+    expect(result.data?.receipt).toBeNull()
+    expect(mocks.updateRun).not.toHaveBeenCalled()
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+    expect(mocks.upsertCleanupReceipt).not.toHaveBeenCalled()
+    const receiptStep = result.data?.steps.find((s) => s.name === 'receipt')
+    expect(receiptStep?.status).toBe('failed')
+    expect(receiptStep?.detail).toContain('proposed')
+    expect(receiptStep?.detail).toContain('not completed')
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      removePlanFolder: true,
+      blockedReason: expect.stringContaining('not completed'),
+    })
+    expect(result.data?.recovery).toContain('receipt')
+  })
+
+  it('merged PR drives a proposed Run through lifecycle to completed with PR in completionSummary, allows folder removal, and writes receipt', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'proposed', createdByUserId: 'usr_1' }),
+      error: null,
+    })
+    mocks.listExecutionsByRun.mockResolvedValue([])
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/979',
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.updateRun.mock.calls.map((c) => c[2])).toEqual([
+      { status: 'planning' },
+      { status: 'ready' },
+      { status: 'implementing' },
+      { status: 'verifying' },
+    ])
+    expect(mocks.completeRun).toHaveBeenCalledWith(
+      ORG_ID,
+      RUN_ID,
+      {
+        result: 'completed',
+        completionSummary: expect.stringContaining(
+          'https://github.com/876/repo/pull/979'
+        ),
+      },
+      null,
+      false,
+      undefined,
+      true
+    )
+    expect(result.data?.receipt?.id).toMatch(/^rcr_/)
+    expect(mocks.upsertCleanupReceipt).toHaveBeenCalledTimes(1)
+    expect(result.data?.steps.find((s) => s.name === 'receipt')?.status).toBe(
+      'done'
+    )
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: true,
+      blockedReason: null,
+    })
+  })
+
+  it('refuses receipt and plan-folder removal when completeRun fails with a completion blocker even on merged PR and removePlanFolder: true', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'verifying' }),
+      error: null,
+    })
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+    mocks.completeRun.mockResolvedValue({
+      data: null,
+      error: getError('projects/completion-blocked', {
+        blockers: [{ kind: 'criteria', ids: ['crit_1'] }],
+      }),
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/979',
+      removePlanFolder: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.receipt).toBeNull()
+    expect(mocks.upsertCleanupReceipt).not.toHaveBeenCalled()
+    expect(result.data?.steps.find((s) => s.name === 'receipt')).toMatchObject({
+      status: 'failed',
+      detail: expect.stringContaining('criteria: crit_1'),
+    })
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      blockedReason: expect.stringContaining('criteria: crit_1'),
+    })
+  })
+
+  it('records actorType system and no actorUserId when finalizing with no running root execution', async () => {
+    const nowSec = 1_700_000_000n
+    const fullRun = {
+      id: RUN_ID,
+      tenantId: TENANT_ID,
+      projectId: PROJECT_ID,
+      issueId: ISSUE_ID,
+      number: 1,
+      title: 'Merged PR Run',
+      status: 'verifying',
+      strategy: 'direct',
+      baseBranch: null,
+      workingBranch: null,
+      targets: [],
+      startedAt: nowSec,
+      completedAt: null,
+      createdByUserId: 'usr_creator',
+      sourceRef: null,
+      planId: 'plan_1',
+      planRevisionId: null,
+      harnessSessionId: null,
+      executionPattern: 'orchestrated',
+      baseRevision: null,
+      result: null,
+      completionSummary: null,
+      docsStatus: null,
+      trackingPolicySnapshot: null,
+      reconciledAt: null,
+      reconciledByExecutionId: null,
+      reconciliationSourceRef: null,
+      documentationEvidence: null,
+      createdAt: nowSec,
+      updatedAt: nowSec,
+    }
+    mocks.resolveRun.mockResolvedValue({ data: fullRun, error: null })
+    mocks.listExecutionsByRun.mockResolvedValue([])
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+    mocks.docsDebtForRun.mockResolvedValue({
+      blocked: 0,
+      oldestBlockedAt: null,
+    })
+    mocks.transitionForDelivery.mockResolvedValue({
+      data: { id: ISSUE_ID, status: 'done' },
+      error: null,
+    })
+    mocks.appendOutboxEvent.mockResolvedValue(undefined)
+    mocks.cascadeRunCompletedSafely.mockResolvedValue(undefined)
+
+    const recordedDeliveryEvents: Array<Record<string, unknown>> = []
+    const recordedActivityEvents: Array<Record<string, unknown>> = []
+    const fakeTx = {
+      issue: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: ISSUE_ID,
+          status: 'in-progress',
+        }),
+      },
+      run: {
+        count: vi.fn().mockResolvedValue(0),
+        update: vi.fn().mockImplementation(async ({ data }) => ({
+          ...fullRun,
+          ...data,
+        })),
+      },
+      verification: { findMany: vi.fn().mockResolvedValue([]) },
+      issueAcceptanceCriterion: { findMany: vi.fn().mockResolvedValue([]) },
+      execution: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findFirst: vi.fn().mockResolvedValue(null),
+      },
+      runStep: {
+        findMany: vi.fn().mockResolvedValue([]),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
+      runTaskAttempt: { findMany: vi.fn().mockResolvedValue([]) },
+      projectDevelopmentPolicy: { findFirst: vi.fn().mockResolvedValue(null) },
+      deliveryEvent: {
+        create: vi.fn().mockImplementation(async ({ data }) => {
+          recordedDeliveryEvents.push(data)
+          return data
+        }),
+      },
+      activityEvent: {
+        create: vi.fn().mockImplementation(async ({ data }) => {
+          recordedActivityEvents.push(data)
+          return data
+        }),
+      },
+    }
+    mocks.withRunCompletionWrite.mockImplementation(realWithRunCompletionWrite)
+    mocks.withRunTransaction.mockImplementation(
+      async (
+        _tenantId: string,
+        _runId: string,
+        op: (tx: typeof fakeTx, run: typeof fullRun) => Promise<unknown>
+      ) => op(fakeTx, fullRun)
+    )
+    mocks.completeRun.mockImplementation(realCompleteRun)
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/979',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.receipt?.id).toMatch(/^rcr_/)
+    expect(recordedDeliveryEvents.length).toBeGreaterThanOrEqual(2)
+    for (const event of recordedDeliveryEvents) {
+      expect(event.actorType).toBe('system')
+      expect(event.actorUserId).toBeNull()
+      expect(event.actorExecutionId).toBeNull()
+    }
+    const finalizedEvent = recordedDeliveryEvents.find(
+      (event) => event.eventType === 'delivery.finalized'
+    )
+    expect(finalizedEvent).toBeDefined()
+    expect(finalizedEvent?.metadata).toMatchObject({
+      finalizerType: 'system',
+      humanUserId: null,
+      finalizingExecutionId: null,
+    })
+    expect(recordedActivityEvents).toContainEqual(
+      expect.objectContaining({
+        entityType: 'run',
+        entityId: RUN_ID,
+        actorType: 'system',
+        actorId: null,
+        eventType: 'run.status_changed',
+        metadata: expect.objectContaining({ to: 'completed' }),
+      })
+    )
+    expect(mocks.transitionForDelivery).toHaveBeenCalledWith(
+      ORG_ID,
+      ISSUE_ID,
+      'completed',
+      fakeTx,
+      null
+    )
+
+    // Without systemActor (default false), unattributed completion still fails
+    const unattributed = await realCompleteRun(ORG_ID, RUN_ID, {
+      result: 'completed',
+      completionSummary: 'Missing actor.',
+    })
+    expect(unattributed.error?.code).toBe('projects/execution-required')
   })
 })

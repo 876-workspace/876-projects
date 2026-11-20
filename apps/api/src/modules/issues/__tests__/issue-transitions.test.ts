@@ -45,6 +45,7 @@ const {
       resolveGoalById: vi.fn(),
       resolveTaskListById: vi.fn(),
       resolveCycleById: vi.fn(),
+      listWorkflowStates: vi.fn(),
       listCustomFields: vi.fn(),
       validateIssueCustomFieldValues: vi.fn(),
       setCustomFieldValuesForTenant: vi.fn(),
@@ -408,5 +409,280 @@ describe('listDueSoon', () => {
     const result = await service.listDueSoon('org_1', 1000, 2000)
 
     expect(result.error?.code).toBe('projects/tenant-not-found')
+  })
+})
+
+describe('transitionForDelivery', () => {
+  beforeEach(() => {
+    workStructure.listWorkflowStates.mockReset()
+  })
+
+  it('leaves an already canceled Issue unchanged when transitioning to completed', async () => {
+    workStructure.listWorkflowStates.mockResolvedValue({
+      data: [
+        { id: 'wfs_done', key: 'done', category: 'completed', position: 1, archivedAt: null },
+        { id: 'wfs_can', key: 'canceled', category: 'canceled', position: 2, archivedAt: null },
+      ],
+      error: null,
+    })
+    const canceledIssue = issueRow({ status: 'canceled', workflowStateId: 'wfs_can' })
+    const deliveryTx = {
+      ...activeTx,
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(canceledIssue) },
+        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+      },
+    }
+
+    const result = await service.transitionForDelivery(
+      'org_1',
+      'iss_1',
+      'completed',
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('canceled')
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('uses the team completed workflow state when the Issue belongs to a team with one', async () => {
+    const teamIssue = issueRow({
+      teamId: 'team_1',
+      status: 'in-progress',
+      workflowStateId: 'wfs_team_ip',
+    })
+    workStructure.listWorkflowStates.mockImplementation(
+      async (_orgId: string, teamId?: string) => ({
+        data:
+          teamId === 'team_1'
+            ? [
+                {
+                  id: 'wfs_team_ip',
+                  key: 'in-progress',
+                  category: 'started',
+                  position: 1,
+                  archivedAt: null,
+                },
+                {
+                  id: 'wfs_team_shipped',
+                  key: 'shipped',
+                  category: 'completed',
+                  position: 2,
+                  archivedAt: null,
+                },
+              ]
+            : [
+                {
+                  id: 'wfs_org_done',
+                  key: 'done',
+                  category: 'completed',
+                  position: 1,
+                  archivedAt: null,
+                },
+              ],
+        error: null,
+      })
+    )
+    workStructure.resolveWorkflowStateByKey.mockImplementation(
+      async (_tenantId: string, key: string, teamId?: string | null) => {
+        if (teamId === 'team_1' && key === 'shipped') {
+          return {
+            id: 'wfs_team_shipped',
+            key: 'shipped',
+            category: 'completed',
+          }
+        }
+        if (teamId === 'team_1' && key === 'in-progress') {
+          return {
+            id: 'wfs_team_ip',
+            key: 'in-progress',
+            category: 'started',
+          }
+        }
+        return null
+      }
+    )
+    const deliveryTx = {
+      ...activeTx,
+      retrieveIssueForUpdate: vi.fn().mockResolvedValue(teamIssue),
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(teamIssue) },
+        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+      },
+    }
+
+    const result = await service.transitionForDelivery(
+      'org_1',
+      'iss_1',
+      'completed',
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('shipped')
+    expect(workStructure.listWorkflowStates).toHaveBeenCalledTimes(1)
+    expect(workStructure.listWorkflowStates).toHaveBeenCalledWith(
+      'org_1',
+      'team_1'
+    )
+    expect(activeTx.updateIssue).toHaveBeenCalledWith(
+      'iss_1',
+      expect.objectContaining({
+        status: 'shipped',
+        workflowStateId: 'wfs_team_shipped',
+      })
+    )
+  })
+
+  it('falls back to organization workflow states when the team has no non-archived state of that category', async () => {
+    const teamIssue = issueRow({
+      teamId: 'team_1',
+      status: 'in-progress',
+      workflowStateId: 'wfs_team_ip',
+    })
+    workStructure.listWorkflowStates.mockImplementation(
+      async (_orgId: string, teamId?: string) => ({
+        data:
+          teamId === 'team_1'
+            ? [
+                {
+                  id: 'wfs_team_ip',
+                  key: 'in-progress',
+                  category: 'started',
+                  position: 1,
+                  archivedAt: null,
+                },
+                {
+                  id: 'wfs_team_done_archived',
+                  key: 'team-done',
+                  category: 'completed',
+                  position: 2,
+                  archivedAt: 1700000000,
+                },
+              ]
+            : [
+                {
+                  id: 'wfs_org_done',
+                  key: 'done',
+                  category: 'completed',
+                  position: 1,
+                  archivedAt: null,
+                },
+              ],
+        error: null,
+      })
+    )
+    workStructure.resolveWorkflowStateByKey.mockImplementation(
+      async (_tenantId: string, key: string, teamId?: string | null) => {
+        if (teamId === 'team_1' && key === 'in-progress') {
+          return {
+            id: 'wfs_team_ip',
+            key: 'in-progress',
+            category: 'started',
+          }
+        }
+        if (!teamId && key === 'done') {
+          return {
+            id: 'wfs_org_done',
+            key: 'done',
+            category: 'completed',
+          }
+        }
+        return null
+      }
+    )
+    const deliveryTx = {
+      ...activeTx,
+      retrieveIssueForUpdate: vi.fn().mockResolvedValue(teamIssue),
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(teamIssue) },
+        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+      },
+    }
+
+    const result = await service.transitionForDelivery(
+      'org_1',
+      'iss_1',
+      'completed',
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('done')
+    expect(workStructure.listWorkflowStates).toHaveBeenNthCalledWith(
+      1,
+      'org_1',
+      'team_1'
+    )
+    expect(workStructure.listWorkflowStates).toHaveBeenNthCalledWith(2, 'org_1')
+    expect(activeTx.updateIssue).toHaveBeenCalledWith(
+      'iss_1',
+      expect.objectContaining({
+        status: 'done',
+        workflowStateId: 'wfs_org_done',
+      })
+    )
+  })
+
+  it('uses organization workflow states when the Issue has no team', async () => {
+    const orgIssue = issueRow({
+      teamId: null,
+      status: 'in-progress',
+      workflowStateId: 'wfs_org_ip',
+    })
+    workStructure.listWorkflowStates.mockResolvedValue({
+      data: [
+        {
+          id: 'wfs_org_ip',
+          key: 'in-progress',
+          category: 'started',
+          position: 1,
+          archivedAt: null,
+        },
+        {
+          id: 'wfs_org_done',
+          key: 'done',
+          category: 'completed',
+          position: 2,
+          archivedAt: null,
+        },
+      ],
+      error: null,
+    })
+    workStructure.resolveWorkflowStateByKey.mockImplementation(
+      async (_tenantId: string, key: string) => ({
+        id: key === 'done' ? 'wfs_org_done' : `wfs_${key}`,
+        key,
+        category: key === 'done' ? 'completed' : 'started',
+      })
+    )
+    const deliveryTx = {
+      ...activeTx,
+      retrieveIssueForUpdate: vi.fn().mockResolvedValue(orgIssue),
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(orgIssue) },
+        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+      },
+    }
+
+    const result = await service.transitionForDelivery(
+      'org_1',
+      'iss_1',
+      'completed',
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('done')
+    expect(workStructure.listWorkflowStates).toHaveBeenCalledTimes(1)
+    expect(workStructure.listWorkflowStates).toHaveBeenCalledWith('org_1')
+    expect(activeTx.updateIssue).toHaveBeenCalledWith(
+      'iss_1',
+      expect.objectContaining({
+        status: 'done',
+        workflowStateId: 'wfs_org_done',
+      })
+    )
   })
 })

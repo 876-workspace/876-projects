@@ -707,6 +707,12 @@ export const PROJECTS_ERRORS = {
       'Brief {briefKey} is closed. Create a new Brief if the assignment changed, or reopen this one.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/brief-blocked-by-decision': {
+    // TODO(guidance): wording for delegating or launching onto a Brief blocked by open Decisions
+    message:
+      'Brief {briefKey} is blocked by open Decision(s): {decisions}. Accept or reject the Decision(s) first, or pass allowOpenDecisions: true to override.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/capability-unavailable': {
     message: '{capability} is not available in this edition of 876 Projects.',
     httpStatus: 403 as HttpStatusCode,

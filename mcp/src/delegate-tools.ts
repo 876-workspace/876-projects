@@ -395,6 +395,11 @@ export function registerDelegateTools(
           .describe(
             'Idempotency key; repeating a request with it returns the same child.'
           ),
+        allowOpenDecisions: z
+          .boolean()
+          .optional()
+          // TODO(guidance): Parameter description for allowOpenDecisions on delegate.start.
+          .describe('Allow delegating onto a Brief blocked by open Decisions.'),
       }),
       outputSchema: z.object({}).passthrough(),
       annotations,
@@ -428,6 +433,9 @@ export function registerDelegateTools(
           after: input.after,
           continuationNote: input.continuationNote,
           clientRequestId: input.clientRequestId,
+          ...(input.allowOpenDecisions !== undefined
+            ? { allowOpenDecisions: input.allowOpenDecisions }
+            : {}),
         }
       )
 

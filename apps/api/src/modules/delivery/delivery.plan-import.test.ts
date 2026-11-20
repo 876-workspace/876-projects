@@ -13,13 +13,19 @@ const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
   issuesCreate: vi.fn(),
   issuesRetrieve: vi.fn(),
+  issuesUpdate: vi.fn(),
+  workStructureListGoals: vi.fn(),
+  workStructureCreateGoal: vi.fn(),
   plansCreate: vi.fn(),
   plansRetrieve: vi.fn(),
   plansUpdate: vi.fn(),
+  plansLinksUpdate: vi.fn(),
   planPhasesCreatePhase: vi.fn(),
   planPhasesListPhases: vi.fn(),
   deliveryCreateRun: vi.fn(),
   deliveryUpdateRun: vi.fn(),
+  planServiceListSteps: vi.fn(),
+  planServiceCreateStep: vi.fn(),
   planServiceCreateBrief: vi.fn(),
   planServiceUpdateBrief: vi.fn(),
   planServiceListBriefs: vi.fn(),
@@ -71,6 +77,12 @@ vi.mock('../tenants/index.js', () => ({
 vi.mock('../issues/issues.service.js', () => ({
   create: mocks.issuesCreate,
   retrieve: mocks.issuesRetrieve,
+  update: mocks.issuesUpdate,
+}))
+
+vi.mock('../work-structure/index.js', () => ({
+  listGoals: mocks.workStructureListGoals,
+  createGoal: mocks.workStructureCreateGoal,
 }))
 
 vi.mock('../plans/index.js', async () => ({
@@ -87,6 +99,7 @@ vi.mock('../plans/plans.service.js', () => ({
   create: mocks.plansCreate,
   retrieve: mocks.plansRetrieve,
   update: mocks.plansUpdate,
+  linksUpdate: mocks.plansLinksUpdate,
   checkPlanningCompleteness: async (
     ...args: Parameters<
       typeof import('../plans/plans.service.js').checkPlanningCompleteness
@@ -114,6 +127,8 @@ vi.mock('./delivery.service.js', () => ({
 }))
 
 vi.mock('./delivery.plan-service.js', () => ({
+  listSteps: mocks.planServiceListSteps,
+  createStep: mocks.planServiceCreateStep,
   createBrief: mocks.planServiceCreateBrief,
   updateBrief: mocks.planServiceUpdateBrief,
   listBriefs: mocks.planServiceListBriefs,
@@ -189,9 +204,30 @@ describe('delivery.plan-import', () => {
     // The real tenants.resolveTenant returns the tenant row, or null.
     mocks.resolveTenant.mockResolvedValue({ id: tenantId })
     mocks.repositoryRetrieveProjectInTenant.mockResolvedValue({ id: projectId })
-    mocks.issuesCreate.mockResolvedValue(ok({ id: 'iss_1' }))
+    mocks.issuesCreate.mockResolvedValue(ok({ id: 'iss_1', goalId: null }))
+    mocks.issuesUpdate.mockResolvedValue(ok({ id: 'iss_1' }))
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.workStructureCreateGoal.mockImplementation(
+      async (_org: string, body: { key: string; name: string }) =>
+        ok({ id: `ms_${body.key}`, key: body.key, name: body.name })
+    )
+    mocks.plansLinksUpdate.mockResolvedValue(ok({ id: 'plan_1' }))
     mocks.deliveryCreateRun.mockResolvedValue(ok({ run: { id: 'run_1' } }))
     mocks.deliveryUpdateRun.mockResolvedValue(ok({ id: 'run_attached' }))
+    mocks.planServiceListSteps.mockResolvedValue(ok([]))
+    mocks.planServiceCreateStep.mockImplementation(
+      async (
+        _o: string,
+        _r: string,
+        body: { key: string; title: string; sourceRef?: string | null }
+      ) =>
+        ok({
+          id: `impstp_${body.key}`,
+          key: body.key,
+          title: body.title,
+          sourceRef: body.sourceRef ?? null,
+        })
+    )
     mocks.repositoryListDependenciesByRun.mockResolvedValue([])
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue(null)
     mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue(null)
@@ -636,6 +672,8 @@ describe('delivery.plan-import', () => {
     expect(first.error).toBeNull()
     const written = {
       briefs: mocks.planServiceCreateBrief.mock.calls.map((c) => c[2]),
+      steps: mocks.planServiceCreateStep.mock.calls.map((c) => c[2]),
+      links: mocks.plansLinksUpdate.mock.calls.at(-1)?.[3] ?? [],
       decisions: mocks.phaseServiceCreateScopedDecision.mock.calls.map(
         (c) => c[2]
       ),
@@ -650,7 +688,10 @@ describe('delivery.plan-import', () => {
       updatedAt: 1000n,
     })
     mocks.plansRetrieve.mockResolvedValue(
-      ok({ page: { body: written.plan.body, currentRevisionId: 'rev_1' } })
+      ok({
+        page: { body: written.plan.body, currentRevisionId: 'rev_1' },
+        associations: written.links,
+      })
     )
     mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
       id: 'run_1',
@@ -658,10 +699,23 @@ describe('delivery.plan-import', () => {
     })
     mocks.planPhasesListPhases.mockResolvedValue(
       ok(
-        written.phases.map((p: { number: number }) => ({
+        written.phases.map((p: { number: number; title: string }) => ({
           id: `phase_${p.number}`,
           number: p.number,
+          title: p.title,
         }))
+      )
+    )
+    mocks.planServiceListSteps.mockResolvedValue(
+      ok(
+        written.steps.map(
+          (s: { key: string; title: string; sourceRef?: string | null }) => ({
+            id: `impstp_${s.key}`,
+            key: s.key,
+            title: s.title,
+            sourceRef: s.sourceRef ?? null,
+          })
+        )
       )
     )
     mocks.planServiceListBriefs.mockResolvedValue(
@@ -672,6 +726,7 @@ describe('delivery.plan-import', () => {
           title: b.title,
           bodyMarkdown: b.bodyMarkdown,
           size: b.size ?? null,
+          stepId: b.stepId ?? null,
           parentBriefId: b.parentBriefId ?? null,
           parentSections: b.parentSections ?? [],
           scopePaths: b.scopePaths ?? [],
@@ -1432,6 +1487,7 @@ describe('delivery.plan-import', () => {
     )
     expect(kinds).toEqual({
       plan: 1,
+      issue: 1,
       phase: 2,
       brief: 3,
       decision: 2,
@@ -1760,5 +1816,450 @@ describe('delivery.plan-import', () => {
     expect(mocks.documentCreate).not.toHaveBeenCalled()
     expect(mocks.documentUpdate).not.toHaveBeenCalled()
     expect(mocks.deliveryUpdateRun).not.toHaveBeenCalled()
+  })
+
+  it('21. D04: links existing Issue from plan title, creates and attaches Goal, writes associations, mirrors Steps, and is idempotent on re-import', async () => {
+    mockFresh()
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({
+        id: 'iss_276',
+        identifier: 'PROJ-276',
+        projectId,
+        goalId: null,
+      })
+    )
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.workStructureCreateGoal.mockResolvedValue(
+      ok({
+        id: 'ms_db_foundations',
+        key: 'database-foundations',
+        name: 'Database Foundations',
+      })
+    )
+
+    const folderFiles = [
+      {
+        path: 'plan.md',
+        content:
+          '# Database foundations (PROJ-276)\n\nGoal: Database Foundations\n\nBody.',
+      },
+      {
+        path: 'briefs/01-schema.md',
+        content: '# Phase 01: Schema\n\nSchema details.',
+      },
+      {
+        path: 'briefs/01a-tables.md',
+        content: '---\nsize: small\n---\n# Tables\n\nTable details.',
+      },
+      {
+        path: 'briefs/02-indexes.md',
+        content: '# Phase 02: Indexes\n\nIndex details.',
+      },
+    ]
+
+    const first = await importPlanningFolder(orgId, projectId, {
+      folder: 'database-foundations',
+      files: folderFiles,
+    })
+
+    expect(first.error).toBeNull()
+    expect(first.data).toMatchObject({
+      planId: 'plan_1',
+      runId: 'run_1',
+      issueId: 'iss_276',
+      goalId: 'ms_db_foundations',
+    })
+    // Existing Issue linked, no duplicate created
+    expect(mocks.issuesRetrieve).toHaveBeenCalledWith(orgId, 'PROJ-276')
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+    // Goal created with kebab key and attached to Issue
+    expect(mocks.workStructureCreateGoal).toHaveBeenCalledWith(orgId, {
+      projectId,
+      key: 'database-foundations',
+      name: 'Database Foundations',
+    })
+    expect(mocks.issuesUpdate).toHaveBeenCalledWith(orgId, 'iss_276', {
+      goalId: 'ms_db_foundations',
+    })
+    // Plan associations written: goal primary_plan, issue plans, run plans
+    expect(mocks.plansLinksUpdate).toHaveBeenCalledWith(
+      orgId,
+      projectId,
+      'plan_1',
+      [
+        {
+          targetType: 'goal',
+          targetId: 'ms_db_foundations',
+          relation: 'primary_plan',
+        },
+        { targetType: 'issue', targetId: 'iss_276', relation: 'plans' },
+        { targetType: 'run', targetId: 'run_1', relation: 'plans' },
+      ]
+    )
+    // Steps mirror phases
+    expect(mocks.planServiceCreateStep).toHaveBeenCalledTimes(2)
+    expect(mocks.planServiceCreateStep).toHaveBeenNthCalledWith(
+      1,
+      orgId,
+      'run_1',
+      {
+        key: 'phase-1',
+        title: 'Schema',
+        sourceRef: 'phase_1',
+        position: 1,
+      }
+    )
+    expect(mocks.planServiceCreateStep).toHaveBeenNthCalledWith(
+      2,
+      orgId,
+      'run_1',
+      {
+        key: 'phase-2',
+        title: 'Indexes',
+        sourceRef: 'phase_2',
+        position: 2,
+      }
+    )
+    // Briefs (phase and child) receive both phaseId and stepId
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+      orgId,
+      'run_1',
+      expect.objectContaining({
+        key: '01-schema',
+        phaseId: 'phase_1',
+        stepId: 'impstp_phase-1',
+      }),
+      { isIndex: true }
+    )
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+      orgId,
+      'run_1',
+      expect.objectContaining({
+        key: '01a-tables',
+        phaseId: 'phase_1',
+        stepId: 'impstp_phase-1',
+      }),
+      { isIndex: false }
+    )
+    expect(mocks.planServiceCreateBrief).toHaveBeenCalledWith(
+      orgId,
+      'run_1',
+      expect.objectContaining({
+        key: '02-indexes',
+        phaseId: 'phase_2',
+        stepId: 'impstp_phase-2',
+      }),
+      { isIndex: false }
+    )
+    // Goal and Issue resolution reported in items
+    expect(first.data?.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'goal',
+          action: 'created',
+          id: 'ms_db_foundations',
+        }),
+        expect.objectContaining({
+          kind: 'issue',
+          action: 'updated',
+          id: 'iss_276',
+        }),
+      ])
+    )
+
+    // Re-import is completely idempotent: no duplicate Steps, Goal, Issue, or linksUpdate
+    const writtenBriefs = mocks.planServiceCreateBrief.mock.calls.map(
+      (c) => c[2]
+    )
+    setDefaults()
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_1',
+      updatedAt: 1000n,
+    })
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({
+        page: { body: folderFiles[0]!.content, currentRevisionId: 'rev_1' },
+        associations: [
+          {
+            targetType: 'goal',
+            targetId: 'ms_db_foundations',
+            relation: 'primary_plan',
+          },
+          { targetType: 'issue', targetId: 'iss_276', relation: 'plans' },
+          { targetType: 'run', targetId: 'run_1', relation: 'plans' },
+        ],
+      })
+    )
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'run_1',
+      issueId: 'iss_276',
+    })
+    mocks.workStructureListGoals.mockResolvedValue(
+      ok([
+        {
+          id: 'ms_db_foundations',
+          key: 'database-foundations',
+          name: 'Database Foundations',
+        },
+      ])
+    )
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({
+        id: 'iss_276',
+        identifier: 'PROJ-276',
+        projectId,
+        goalId: 'ms_db_foundations',
+      })
+    )
+    mocks.planPhasesListPhases.mockResolvedValue(
+      ok([
+        { id: 'phase_1', number: 1, title: 'Schema' },
+        { id: 'phase_2', number: 2, title: 'Indexes' },
+      ])
+    )
+    mocks.planServiceListSteps.mockResolvedValue(
+      ok([
+        {
+          id: 'impstp_phase-1',
+          key: 'phase-1',
+          title: 'Schema',
+          sourceRef: 'phase_1',
+        },
+        {
+          id: 'impstp_phase-2',
+          key: 'phase-2',
+          title: 'Indexes',
+          sourceRef: 'phase_2',
+        },
+      ])
+    )
+    mocks.planServiceListBriefs.mockResolvedValue(
+      ok(
+        writtenBriefs.map((b) => ({
+          id: `brief_${b.key}`,
+          key: b.key,
+          title: b.title,
+          bodyMarkdown: b.bodyMarkdown,
+          size: b.size ?? null,
+          stepId: b.stepId ?? null,
+          parentBriefId: b.parentBriefId ?? null,
+          parentSections: b.parentSections ?? [],
+          scopePaths: b.scopePaths ?? [],
+          forbiddenPaths: b.forbiddenPaths ?? [],
+        }))
+      )
+    )
+
+    const second = await importPlanningFolder(orgId, projectId, {
+      folder: 'database-foundations',
+      files: folderFiles,
+    })
+
+    expect(second.error).toBeNull()
+    expect(second.data?.goalId).toBe('ms_db_foundations')
+    expect(second.data?.issueId).toBe('iss_276')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+    expect(mocks.issuesUpdate).not.toHaveBeenCalled()
+    expect(mocks.plansLinksUpdate).not.toHaveBeenCalled()
+    expect(mocks.planPhasesCreatePhase).not.toHaveBeenCalled()
+    expect(mocks.planServiceCreateStep).not.toHaveBeenCalled()
+    expect(mocks.planServiceCreateBrief).not.toHaveBeenCalled()
+    expect(mocks.planServiceUpdateBrief).not.toHaveBeenCalled()
+    for (const item of second.data?.items ?? []) {
+      expect(item.action, `${item.kind}:${item.path}`).toBe('unchanged')
+    }
+  })
+
+  it('22. D04: never moves an Issue off a different Goal and reports a warning instead; input goal overrides parsed Goal', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(
+      ok([
+        { id: 'ms_existing', key: 'existing-goal', name: 'Existing Goal' },
+        { id: 'ms_override', key: 'override-goal', name: 'Override Goal' },
+      ])
+    )
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({
+        id: 'iss_50',
+        identifier: 'PROJ-50',
+        projectId,
+        goalId: 'ms_existing',
+      })
+    )
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'keep-goal',
+      goal: 'override-goal',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan (PROJ-50)\n\nGoal: some-other-goal\n\nBody.',
+        },
+      ],
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.goalId).toBe('ms_override')
+    expect(result.data?.issueId).toBe('iss_50')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+    expect(mocks.issuesUpdate).not.toHaveBeenCalled()
+    expect(result.data?.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'plan.md',
+          message: expect.stringContaining('PROJ-50'),
+        }),
+      ])
+    )
+    expect(result.data?.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'goal',
+          action: 'unchanged',
+          id: 'ms_override',
+        }),
+        expect.objectContaining({
+          kind: 'issue',
+          action: 'unchanged',
+          id: 'iss_50',
+        }),
+      ])
+    )
+  })
+
+  it('23. failing Issue resolution fails the import before any Goal is created', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_9', projectId: 'prj_elsewhere' })
+    )
+    const wrongProject = await importPlanningFolder(orgId, projectId, {
+      folder: 'orphan-goal',
+      issue: 'iss_9',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan\n\nGoal: Orphan Goal\n\nBody.',
+        },
+      ],
+    })
+    expect(wrongProject.error?.code).toBe('projects/plan-import-invalid')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+
+    setDefaults()
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(failure('projects/issue-not-found'))
+    const missingIssue = await importPlanningFolder(orgId, projectId, {
+      folder: 'orphan-goal-missing',
+      issue: 'PROJ-999',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan\n\nGoal: Orphan Goal\n\nBody.',
+        },
+      ],
+    })
+    expect(missingIssue.error?.code).toBe('projects/issue-not-found')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+  })
+
+  it('24. a title key for an Issue in another Project is a warning and falls through to existing Run Issue or creates a new Issue', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
+    )
+    mocks.workStructureCreateGoal.mockResolvedValue(
+      ok({ id: 'ms_new', key: 'new-goal', name: 'New Goal' })
+    )
+    mocks.issuesCreate.mockResolvedValue(
+      ok({ id: 'iss_new', identifier: 'PROJ-1', projectId, goalId: 'ms_new' })
+    )
+    const freshResult = await importPlanningFolder(orgId, projectId, {
+      folder: 'title-key-elsewhere',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan (OTHER-77)\n\nGoal: New Goal\n\nBody.',
+        },
+      ],
+    })
+    expect(freshResult.error).toBeNull()
+    expect(freshResult.data?.issueId).toBe('iss_new')
+    expect(mocks.issuesCreate).toHaveBeenCalledTimes(1)
+    expect(freshResult.data?.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'plan.md',
+          message: expect.stringContaining('OTHER-77'),
+        }),
+      ])
+    )
+
+    // With an existing Run, falls through to existingRun.issueId instead of creating a new Issue
+    setDefaults()
+    mockFresh()
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_1',
+      status: 'active',
+      updatedAt: 1000n,
+    })
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({
+        page: {
+          body: '# Plan (OTHER-77)\n\nBody.',
+          currentRevisionId: 'rev_1',
+        },
+        associations: [],
+      })
+    )
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'run_existing',
+      issueId: 'iss_existing',
+      status: 'implementing',
+      planId: 'plan_1',
+      planRevisionId: 'rev_1',
+    })
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
+    )
+    const existingRunResult = await importPlanningFolder(orgId, projectId, {
+      folder: 'title-key-elsewhere-existing',
+      files: [{ path: 'plan.md', content: '# Plan (OTHER-77)\n\nBody.' }],
+    })
+    expect(existingRunResult.error).toBeNull()
+    expect(existingRunResult.data?.issueId).toBe('iss_existing')
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+    expect(existingRunResult.data?.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'plan.md',
+          message: expect.stringContaining('OTHER-77'),
+        }),
+      ])
+    )
+  })
+
+  it('25. a manifest Issue in another Project still fails the import before any Goal or Issue is created', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
+    )
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'manifest-key-elsewhere',
+      files: [
+        { path: 'plan.md', content: '# Plan\n\nGoal: Orphan Goal\n\nBody.' },
+        {
+          path: 'manifest.json',
+          content: JSON.stringify({ issue: 'OTHER-77' }),
+        },
+      ],
+    })
+    expect(result.error?.code).toBe('projects/plan-import-invalid')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
   })
 })

@@ -13,6 +13,11 @@ vi.mock('../tenants/index.js', () => ({
 vi.mock('../issues/issues.service.js', () => ({
   create: async () => ({ data: { id: 'iss_1' }, error: null }),
   retrieve: vi.fn(),
+  update: vi.fn(),
+}))
+vi.mock('../work-structure/index.js', () => ({
+  listGoals: async () => ({ data: [], error: null }),
+  createGoal: vi.fn(),
 }))
 vi.mock('../plans/index.js', () => ({
   findPlanBySourceRef: async () => null,
@@ -21,6 +26,7 @@ vi.mock('../plans/plans.service.js', () => ({
   create: async () => ({ data: { id: 'plan_1' }, error: null }),
   retrieve: vi.fn(),
   update: vi.fn(),
+  linksUpdate: async () => ({ data: { id: 'plan_1' }, error: null }),
   checkPlanningCompleteness: async () => ({ data: [], error: null }),
 }))
 vi.mock('../plans/plan-phases.service.js', () => ({
@@ -32,6 +38,11 @@ vi.mock('./delivery.service.js', () => ({
   updateRun: async () => ({ data: { id: 'run_1' }, error: null }),
 }))
 vi.mock('./delivery.plan-service.js', () => ({
+  listSteps: async () => ({ data: [], error: null }),
+  createStep: async (_o: string, _r: string, body: { key: string }) => ({
+    data: { id: `step_${body.key}`, key: body.key },
+    error: null,
+  }),
   createBrief: async (_o: string, _r: string, body: { key: string }) => ({
     data: { id: `brief_${body.key}`, key: body.key },
     error: null,

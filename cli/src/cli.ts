@@ -56,7 +56,11 @@ import {
 } from './daemon/preflight.js'
 import { commandGuidance } from './guidance-archive.js'
 import { recordCommitCommand } from './commits.js'
-import { plansExportCommand, plansImportCommand } from './plans.js'
+import {
+  plansExportCommand,
+  plansImportCommand,
+  plansReconcileCommand,
+} from './plans.js'
 import { commandFleet } from './daemon/fleet-command.js'
 import { commandHeavy } from './heavy.js'
 import { commandRelease } from './release.js'
@@ -374,10 +378,10 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -408,6 +412,9 @@ function usage(out: CliOutput): number {
   )
   out.log(
     '       plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder'
+  )
+  out.log(
+    '       plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--apply]   Reconcile Plan, Run, Brief, Decision and Goal records'
   )
   out.log(
     '       release status [unit]                  Show unreleased changes, proposed versions and who is behind'
@@ -725,7 +732,7 @@ export async function commandDelegate(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
@@ -739,6 +746,7 @@ export async function commandDelegate(
   const scopePaths = flagValues(args, '--scope')
   const forbiddenPaths = flagValues(args, '--forbid')
   const after = flagValues(args, '--after')
+  const allowOpenDecisions = args.includes('--allow-open-decisions')
   const maxRuntimeRaw = flagValue(args, '--max-runtime')
   const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
   const wait = args.includes('--wait')
@@ -788,6 +796,7 @@ export async function commandDelegate(
       scopePaths: scopePaths.length ? scopePaths : undefined,
       forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
       after: after.length ? after : undefined,
+      ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     }
   )
 
@@ -1064,6 +1073,16 @@ export async function runCli(
     }
     if (command === 'export') {
       return plansExportCommand(
+        rest.filter((a): a is string => a !== undefined),
+        {
+          cwd: process.cwd(),
+          homeDir: env.homeDir,
+          print: (line: string) => out.log(line),
+        }
+      )
+    }
+    if (command === 'reconcile') {
+      return plansReconcileCommand(
         rest.filter((a): a is string => a !== undefined),
         {
           cwd: process.cwd(),

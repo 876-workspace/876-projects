@@ -2,6 +2,7 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
+import { systemGuidanceSeed } from '@876/projects/guidance'
 
 const prismaMock = vi.hoisted(() => ({
   repository: {
@@ -364,6 +365,170 @@ describe('guidance sync API', () => {
       expect(bySlug.get('with-canary')?.revision).toBe(2)
       expect(bySlug.get('stable-only')?.channel).toBe('stable')
       expect(bySlug.get('stable-only')?.revision).toBe(1)
+    }
+  })
+
+  it('delivers platform organization-scoped rules to unregistered repositories while excluding mirrored and cross-org rules', async () => {
+    const seedEntry = systemGuidanceSeed.find(
+      (entry) => entry.artifact.slug === 'projects/delivery-lifecycle'
+    )!
+    prismaMock.repository.findFirst.mockResolvedValueOnce(null)
+    prismaMock.repository.findMany.mockResolvedValueOnce([])
+
+    const platformDeliveryRule = makeArtifactRow({
+      id: 'gdnc_platform_delivery',
+      slug: seedEntry.artifact.slug,
+      name: seedEntry.artifact.name,
+      description: seedEntry.artifact.description,
+      kind: 'rule',
+      ownerType: 'system',
+      ownerId: null,
+      scopeType: 'organization',
+      scopeId: null,
+      scopeKey: 'organization:*',
+      organizationId: null,
+      sourceMode: 'projects',
+      managedBy: 'seed',
+      stableRevisionId: 'gdrv_platform_delivery_1',
+    })
+    const platformMirroredRule = makeArtifactRow({
+      id: 'gdnc_platform_mirrored',
+      slug: 'projects/mirrored-platform',
+      kind: 'rule',
+      ownerType: 'system',
+      ownerId: null,
+      scopeType: 'organization',
+      scopeId: null,
+      scopeKey: 'organization:*',
+      organizationId: null,
+      sourceMode: 'mirrored',
+      stableRevisionId: 'gdrv_platform_mirrored_1',
+    })
+    const platformOrgGuide = makeArtifactRow({
+      id: 'gdnc_platform_guide',
+      slug: 'projects/planning-folder',
+      kind: 'guide',
+      ownerType: 'system',
+      ownerId: null,
+      scopeType: 'organization',
+      scopeId: null,
+      scopeKey: 'organization:*',
+      organizationId: null,
+      sourceMode: 'projects',
+      managedBy: 'seed',
+      stableRevisionId: 'gdrv_platform_guide_1',
+    })
+    const platformSystemRule = makeArtifactRow({
+      id: 'gdnc_platform_system_rule',
+      slug: 'projects/release-notes',
+      kind: 'rule',
+      ownerType: 'system',
+      ownerId: null,
+      scopeType: 'system',
+      scopeId: null,
+      scopeKey: 'system:*',
+      organizationId: null,
+      sourceMode: 'projects',
+      managedBy: 'seed',
+      stableRevisionId: 'gdrv_platform_system_rule_1',
+    })
+    const otherOrgMirrored = makeArtifactRow({
+      id: 'gdnc_other_mirrored',
+      slug: 'other-org-mirrored',
+      kind: 'rule',
+      ownerType: 'organization',
+      ownerId: 'org_2',
+      scopeType: 'organization',
+      scopeId: 'org_2',
+      scopeKey: 'organization:org_2',
+      organizationId: 'org_2',
+      sourceMode: 'mirrored',
+      stableRevisionId: 'gdrv_other_mirrored_1',
+    })
+    const otherOrgTeamRule = makeArtifactRow({
+      id: 'gdnc_other_team',
+      slug: 'other-org-team-rule',
+      kind: 'rule',
+      ownerType: 'organization',
+      ownerId: 'org_2',
+      scopeType: 'team',
+      scopeId: 'team_other',
+      scopeKey: 'team:team_other',
+      organizationId: 'org_2',
+      sourceMode: 'projects',
+      stableRevisionId: 'gdrv_other_team_1',
+    })
+
+    prismaMock.guidanceArtifact.findMany.mockResolvedValueOnce([
+      platformDeliveryRule,
+      platformMirroredRule,
+      platformOrgGuide,
+      platformSystemRule,
+      otherOrgMirrored,
+      otherOrgTeamRule,
+    ])
+    prismaMock.guidanceRevision.findMany.mockResolvedValueOnce([
+      makeRevisionRow({
+        id: 'gdrv_platform_delivery_1',
+        guidanceId: 'gdnc_platform_delivery',
+        revision: 1,
+        bodyMarkdown: seedEntry.revision.bodyMarkdown,
+        enforcement: 'mandatory',
+        source: 'seed',
+      }),
+      makeRevisionRow({
+        id: 'gdrv_platform_mirrored_1',
+        guidanceId: 'gdnc_platform_mirrored',
+        revision: 1,
+        bodyMarkdown: '# Mirrored\n',
+      }),
+      makeRevisionRow({
+        id: 'gdrv_platform_guide_1',
+        guidanceId: 'gdnc_platform_guide',
+        revision: 1,
+        bodyMarkdown: '# Planning folder\n',
+      }),
+      makeRevisionRow({
+        id: 'gdrv_platform_system_rule_1',
+        guidanceId: 'gdnc_platform_system_rule',
+        revision: 1,
+        bodyMarkdown: '# Release notes\n',
+      }),
+      makeRevisionRow({
+        id: 'gdrv_other_mirrored_1',
+        guidanceId: 'gdnc_other_mirrored',
+        revision: 1,
+        bodyMarkdown: '# Other mirrored\n',
+      }),
+      makeRevisionRow({
+        id: 'gdrv_other_team_1',
+        guidanceId: 'gdnc_other_team',
+        revision: 1,
+        bodyMarkdown: '# Other team\n',
+      }),
+    ])
+
+    const res = await service.forRepository(
+      'org_1',
+      'https://github.com/acme/unregistered.git'
+    )
+    expect('code' in res).toBe(false)
+    if (!('code' in res)) {
+      expect(res.organizationId).toBe('org_1')
+      expect(res.repositoryId).toBeNull()
+      expect(res.files).toHaveLength(1)
+      expect(res.files[0]).toMatchObject({
+        guidanceId: 'gdnc_platform_delivery',
+        slug: 'projects/delivery-lifecycle',
+        kind: 'rule',
+        scopeType: 'organization',
+        scopeId: null,
+        channel: 'stable',
+        revision: 1,
+        targetPath: '.agents/rules/projects/delivery-lifecycle.md',
+        body: seedEntry.revision.bodyMarkdown,
+        sha256: sha(seedEntry.revision.bodyMarkdown),
+      })
     }
   })
 

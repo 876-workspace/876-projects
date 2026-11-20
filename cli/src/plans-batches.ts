@@ -148,6 +148,12 @@ export function mergePlanImportResults(
     planId: results.find((r) => r.planId)?.planId ?? last?.planId ?? null,
     runId: results.find((r) => r.runId)?.runId ?? last?.runId ?? null,
     issueId: results.find((r) => r.issueId)?.issueId ?? last?.issueId ?? null,
+    ...(results.some((r) => r.goalId !== undefined)
+      ? {
+          goalId:
+            results.find((r) => r.goalId)?.goalId ?? last?.goalId ?? null,
+        }
+      : {}),
     items: [...items.values()],
     problems: [...problems.values()],
     documents: { ...documents, notUploaded: [...skipped.values()] },

@@ -1127,6 +1127,19 @@ export async function listDecisionsByScope(
   return rows as DecisionRow[]
 }
 
+export async function listDecisionsByIds(
+  tenantId: string,
+  ids: readonly string[]
+): Promise<DecisionRow[]> {
+  if (ids.length === 0) return []
+  const rows = await prisma.decision.findMany({
+    where: { tenantId, id: { in: [...ids] } },
+    include: { plan: { select: { key: true } } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows as DecisionRow[]
+}
+
 export async function retrieveDecision(
   tenantId: string,
   id: string

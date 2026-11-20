@@ -125,6 +125,80 @@ describe('MCP delegate tools', () => {
     }
   })
 
+  it('forwards allowOpenDecisions: true to delegations.create when set on delegate.start', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+
+    const createSpy = vi
+      .spyOn(operator.delivery.delegations, 'create')
+      .mockResolvedValue({
+        data: {
+          taskId: 'agex_child_override',
+          executionId: 'agex_child_override',
+          briefId: 'impbrf_blocked',
+          runId: 'run_123',
+          status: 'queued',
+          workState: 'none',
+          hasPendingQuestion: false,
+        },
+        error: null,
+      } as never)
+    vi.spyOn(operator.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: { id: 'impbrf_blocked', key: 'PRJ-B9', title: 'Blocked brief' },
+      error: null,
+    } as never)
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    daemonCallMock.mockImplementation(async (method: string) => {
+      if (method === 'delegation.start') {
+        return {
+          ok: true,
+          executionId: 'agex_child_override',
+          profile: 'claude-sonnet',
+          state: 'running',
+          warnings: [],
+        }
+      }
+      throw new Error(`Unexpected method: ${method}`)
+    })
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const result = await callOperation(registry, 'delegate.start', {
+      brief: 'impbrf_blocked',
+      role: 'implementer',
+      allowOpenDecisions: true,
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(createSpy).toHaveBeenCalledWith(
+      config.organizationId,
+      expect.objectContaining({
+        parentExecutionId: 'agex_parent_123',
+        briefId: 'impbrf_blocked',
+        allowOpenDecisions: true,
+      })
+    )
+  })
+
   it('daemon-unreachable fallback returns queued status with a native command containing PROJECTS_BRIEF_ID and PROJECTS_PARENT_SESSION', async () => {
     const { client: operator } = createClient()
 

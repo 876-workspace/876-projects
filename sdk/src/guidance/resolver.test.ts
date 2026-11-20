@@ -50,9 +50,10 @@ describe('published guidance resolution', () => {
     )
     expect(body).toContain('## Interfaces by kind of software')
   })
-  it('offers current session and unit guidance with required planning-folder and progressive-docs guides', () => {
+  it('offers current session and unit guidance with required delivery-lifecycle, planning-folder and progressive-docs artifacts', () => {
     const result = resolve({ harnessKey: 'codex', repoContract: 'current' })
     expect(result.required.map((g) => g.slug).sort()).toEqual([
+      'projects/delivery-lifecycle',
       'projects/planning-folder',
       'projects/progressive-docs',
     ])
@@ -867,7 +868,10 @@ describe('Phase 14a project/repository applicability, source metadata, and D19 s
         slug: opts.slug,
         name: opts.slug,
         kind: 'rule' as const,
-        ownerType: opts.scopeType === 'system' ? ('system' as const) : ('organization' as const),
+        ownerType:
+          opts.scopeType === 'system'
+            ? ('system' as const)
+            : ('organization' as const),
         ownerId: opts.scopeType === 'system' ? null : 'org_1',
         scopeType: opts.scopeType,
         scopeId: opts.scopeId,

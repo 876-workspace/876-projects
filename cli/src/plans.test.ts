@@ -7,6 +7,7 @@ import { parsePlanningFolder } from '@876/projects/planning-folder'
 import {
   plansExportCommand,
   plansImportCommand,
+  plansReconcileCommand,
   readFolder,
   toKebabTitle,
 } from './plans.js'
@@ -1396,6 +1397,157 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(code).toBe(1)
       expect(printed[0]).toBe('Could not list runs for issue iss_1: no access')
       expect(fs.existsSync(path.join(tempDir, 'out'))).toBe(false)
+    })
+  })
+
+  describe('4. --goal flag on eight76 plans import', () => {
+    it('passes --goal to planImports.create and rejects missing value', async () => {
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Goal Plan\n', 'utf8')
+      const create = vi.fn().mockResolvedValue({
+        data: {
+          planId: 'pln_1',
+          runId: 'run_1',
+          issueId: 'iss_1',
+          goalId: 'ms_1',
+          items: [
+            { path: 'plan.md', kind: 'plan', action: 'created', id: 'pln_1' },
+          ],
+          problems: [],
+          documents: emptyDocuments,
+          skippedTools: 0,
+        },
+        error: null,
+      })
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
+          },
+          delivery: { planImports: { create } },
+        },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+      const deps = {
+        cwd: tempDir,
+        api,
+        print: (line: string) => printed.push(line),
+      }
+
+      const missingVal = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--goal'],
+        deps
+      )
+      expect(missingVal).toBe(1)
+      expect(printed[0]).toContain('--goal <key|name>')
+      expect(create).not.toHaveBeenCalled()
+
+      printed.length = 0
+      const code = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--goal', 'status-flows-up'],
+        deps
+      )
+      expect(code).toBe(0)
+      expect(create).toHaveBeenCalledWith(
+        'org_1',
+        'prj_1',
+        expect.objectContaining({ goal: 'status-flows-up' })
+      )
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(tempDir, 'manifest.json'), 'utf8')
+      )
+      expect(manifest.goalId).toBe('ms_1')
+    })
+  })
+
+  describe('4. eight76 plans reconcile', () => {
+    it('defaults to dryRun, supports --plan/--goal/--apply, and prints changes and warnings', async () => {
+      const run = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.plan-reconcile',
+            projectId: 'prj_1',
+            dryRun: true,
+            changes: [
+              {
+                record: 'run:imprun_1',
+                from: 'proposed',
+                to: 'completed',
+                reason: 'Linked Issue PROJ-243 is completed.',
+              },
+            ],
+            warnings: ['Suspected duplicate Issue PROJ-277'],
+          },
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.plan-reconcile',
+            projectId: 'prj_1',
+            dryRun: false,
+            changes: [],
+            warnings: [],
+          },
+          error: null,
+        })
+
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'PROJ' }], has_more: false },
+              error: null,
+            }),
+          },
+          delivery: { planReconcile: { run } },
+        },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+      const deps = {
+        cwd: tempDir,
+        api,
+        print: (line: string) => printed.push(line),
+      }
+
+      const missingProject = await plansReconcileCommand([], deps)
+      expect(missingProject).toBe(1)
+      expect(printed[0]).toContain('Usage: eight76 plans reconcile')
+
+      printed.length = 0
+      const dryCode = await plansReconcileCommand(
+        ['--project', 'PROJ', '--plan', 'wpg_1'],
+        deps
+      )
+      expect(dryCode).toBe(0)
+      expect(run).toHaveBeenCalledWith('org_1', 'prj_1', {
+        plan: 'wpg_1',
+        dryRun: true,
+      })
+      expect(printed).toEqual([
+        'Dry run: 1 change(s), 1 warning(s).',
+        '- run:imprun_1: proposed -> completed (Linked Issue PROJ-243 is completed.)',
+        'Warning: Suspected duplicate Issue PROJ-277',
+      ])
+
+      printed.length = 0
+      const applyCode = await plansReconcileCommand(
+        ['--project', 'PROJ', '--goal', 'goal-1', '--apply'],
+        deps
+      )
+      expect(applyCode).toBe(0)
+      expect(run).toHaveBeenLastCalledWith('org_1', 'prj_1', {
+        goal: 'goal-1',
+        dryRun: false,
+      })
+      expect(printed).toEqual([
+        'Applied 0 change(s), 0 warning(s).',
+        'No changes needed.',
+      ])
     })
   })
 })

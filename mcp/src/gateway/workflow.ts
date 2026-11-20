@@ -61,6 +61,9 @@ const CONFIRM_WORKFLOWS = new Set([
   'execution.report_promote',
 ])
 
+/** Workflows whose native `dryRun` defaults to `true` when omitted. */
+const DEFAULT_DRY_RUN_WORKFLOWS = new Set(['plan.reconcile'])
+
 type Json = Record<string, unknown>
 
 /** The `projects_workflow` handler. */
@@ -92,7 +95,16 @@ export async function handleWorkflow(
       workflowFirstLine(name, 'failed')
     )
 
-  const dryRun = args.dryRun === true
+  const rawInput = (args.input ?? {}) as Json
+  const defaultDryRun = DEFAULT_DRY_RUN_WORKFLOWS.has(name)
+  const dryRun =
+    args.dryRun === true
+      ? true
+      : args.dryRun === false
+        ? rawInput.dryRun === true
+        : typeof rawInput.dryRun === 'boolean'
+          ? rawInput.dryRun
+          : defaultDryRun
   const key =
     args.idempotencyKey && !dryRun
       ? store.keyFor(args.idempotencyKey, 'workflow', name, args.input ?? {})
@@ -114,7 +126,6 @@ export async function handleWorkflow(
     }
   }
 
-  const rawInput = (args.input ?? {}) as Json
   const input =
     args.confirm === true &&
     'confirm' in op.inputSchema.shape &&
@@ -152,12 +163,15 @@ export async function handleWorkflow(
         )
   } else {
     const [resource, ...action] = name.split('.')
+    const dispatchedInput = native
+      ? args.dryRun !== undefined
+        ? { ...input, [native]: dryRun }
+        : defaultDryRun && input[native] === undefined
+          ? { ...input, [native]: true }
+          : input
+      : input
     const result = withNotAuthorizedText(
-      await deps.registry.dispatch(
-        op.id,
-        dryRun && native ? { ...input, [native]: true } : input,
-        extra
-      ),
+      await deps.registry.dispatch(op.id, dispatchedInput, extra),
       action.join('.'),
       resource!
     )

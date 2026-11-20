@@ -5,13 +5,18 @@ export {
 } from './plan-documents.repository.js'
 export {
   findPlanByKey,
+  findPlanByRefInProject,
   findPlanBySourceRef,
   findPlanRevisionBody,
   findPlanSummary,
   findPlanTitle,
   listPlanAssociationsForTarget,
+  listPlanPhaseIdsForPlans,
+  listPlanPhaseSummaries,
   listPlanTitles,
+  listProjectPlanAssociations,
   listProjectPlanLabels,
+  listProjectPlanSummaries,
   resolvePlanById,
 } from './plans.reads.js'
 export type {

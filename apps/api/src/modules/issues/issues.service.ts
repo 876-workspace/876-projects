@@ -906,6 +906,10 @@ export async function create(
   if (context?.transaction)
     return { data: serializeIssue(createdRow, { projectKey: targetProject?.key ?? '' }), error: null }
 
+  if (createdRow.goalId) {
+    await cascadeGoalsSafely(tenant.id, organizationId, [createdRow.goalId])
+  }
+
   const entered = triageEntry as { teamId: string; source: string } | null
   if (entered)
     await workStructure
@@ -1024,7 +1028,8 @@ async function updateWithoutOutbound(
   body: UpdateIssueBody,
   context?: IssueMutationContext,
   transaction?: repository.TransactionRepo,
-  retry = 0
+  retry = 0,
+  fallbackToOrgWorkflowState = false
 ): Promise<ServiceResult<SerializedIssue>> {
   const parsed = updateIssueBodySchema.safeParse(body)
   if (!parsed.success)
@@ -1150,11 +1155,14 @@ async function updateWithoutOutbound(
   const targetStatus =
     body.status === undefined
       ? null
-      : await workStructure.resolveWorkflowStateByKey(
+      : (await workStructure.resolveWorkflowStateByKey(
           tenant.id,
           body.status,
           targetTeamId
-        )
+        )) ??
+        (fallbackToOrgWorkflowState && targetTeamId
+          ? await workStructure.resolveWorkflowStateByKey(tenant.id, body.status)
+          : null)
   if (body.status !== undefined && !targetStatus) {
     const states = await workStructure.listWorkflowStates(
       organizationId,
@@ -1818,6 +1826,20 @@ async function updateWithoutOutbound(
     title: `You were mentioned in ${updatedRow.identifier}`,
   })
 
+  if (!transaction) {
+    const nextGoalId =
+      body.goalId !== undefined
+        ? (targetGoal?.id ?? null)
+        : (existing.goalId ?? null)
+    const goalChanged = (existing.goalId ?? null) !== nextGoalId
+    if (statusChanged || goalChanged) {
+      const affectedGoals: Array<string | null | undefined> = []
+      if (goalChanged) affectedGoals.push(existing.goalId, nextGoalId)
+      else if (statusChanged) affectedGoals.push(nextGoalId)
+      await cascadeGoalsSafely(tenant.id, organizationId, affectedGoals)
+    }
+  }
+
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
   const details = enrichment.get(updatedRow.id)
   const structure = await workStructure.getIssueStructure(tenant.id, updatedRow)
@@ -1840,6 +1862,23 @@ async function updateWithoutOutbound(
   }
 }
 
+async function cascadeGoalsSafely(
+  tenantId: string,
+  organizationId: string,
+  goalIds: Iterable<string | null | undefined>
+): Promise<void> {
+  const unique = new Set<string>()
+  for (const id of goalIds) {
+    if (id) unique.add(id)
+  }
+  if (unique.size === 0) return
+  const { cascadeGoalStatusSafely } =
+    await import('../delivery/delivery.status-cascade.js')
+  for (const goalId of unique) {
+    await cascadeGoalStatusSafely(tenantId, goalId, { organizationId })
+  }
+}
+
 class BulkIssueAbort extends Error {
   constructor(readonly projectsError: ProjectsError) {
     super(projectsError.message)
@@ -1859,6 +1898,7 @@ export async function bulkUpdate(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
 
+  const affectedGoalIds = new Set<string>()
   try {
     await repository.transaction(async (tx) => {
       const locked = new Map<string, IssueRow>()
@@ -1964,6 +2004,14 @@ export async function bulkUpdate(
               code: result.error.code,
               message: result.error.message,
             })
+          else if (
+            issue.goalId &&
+            ((patch.status !== undefined && patch.status !== issue.status) ||
+              (patch.projectId !== undefined &&
+                patch.projectId !== issue.projectId))
+          ) {
+            affectedGoalIds.add(issue.goalId)
+          }
         }
         if (
           archive &&
@@ -2000,6 +2048,8 @@ export async function bulkUpdate(
     throw error
   }
 
+  await cascadeGoalsSafely(resolved.tenant.id, organizationId, affectedGoalIds)
+
   const data: SerializedIssue[] = []
   for (const issueId of body.issueIds) {
     const result = await retrieve(organizationId, issueId)
@@ -2016,23 +2066,45 @@ export async function transitionForDelivery(
   transaction: repository.TransactionRepo,
   actorUserId?: string | null
 ): Promise<ServiceResult<SerializedIssue>> {
-  const states = await workStructure.listWorkflowStates(organizationId)
-  if (states.error) return { data: null, error: states.error }
-  const candidates = states.data.filter(
-    (state) => state.category === category && !state.archivedAt
-  )
   const current = await transaction.transactionClient.issue.findFirst({
     where: { id: issueRef, tenant: { organizationId } },
     include: { project: { select: { key: true } } },
   })
   if (!current)
     return { data: null, error: getError('projects/issue-not-found') }
+  const states = current.teamId
+    ? await workStructure.listWorkflowStates(organizationId, current.teamId)
+    : await workStructure.listWorkflowStates(organizationId)
+  if (states.error) return { data: null, error: states.error }
+  const skipCategories =
+    category === 'completed' ? ['completed', 'canceled'] : [category]
   if (
     states.data.some(
-      (state) => state.key === current.status && state.category === category
+      (state) =>
+        state.key === current.status && skipCategories.includes(state.category)
     )
   )
     return { data: serializeIssue(current as IssueRow), error: null }
+  let candidates = states.data.filter(
+    (state) => state.category === category && !state.archivedAt
+  )
+  let fellBackToOrgStates = false
+  if (current.teamId && candidates.length === 0) {
+    const orgStates = await workStructure.listWorkflowStates(organizationId)
+    if (orgStates.error) return { data: null, error: orgStates.error }
+    if (
+      orgStates.data.some(
+        (state) =>
+          state.key === current.status &&
+          skipCategories.includes(state.category)
+      )
+    )
+      return { data: serializeIssue(current as IssueRow), error: null }
+    candidates = orgStates.data.filter(
+      (state) => state.category === category && !state.archivedAt
+    )
+    fellBackToOrgStates = true
+  }
   const policy = current.projectId
     ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
         where: { projectId: current.projectId },
@@ -2069,12 +2141,14 @@ export async function transitionForDelivery(
       },
       'delivery.workflow_state_ambiguous'
     )
-  return update(
+  return updateWithoutOutbound(
     organizationId,
     issueRef,
     { status: target.key, actorUserId },
     undefined,
-    transaction
+    transaction,
+    0,
+    fellBackToOrgStates
   )
 }
 
@@ -2147,6 +2221,10 @@ export async function remove(
   )
   if (!removed)
     return { data: null, error: getError('projects/issue-not-found') }
+
+  if (existing.goalId) {
+    await cascadeGoalsSafely(tenant.id, organizationId, [existing.goalId])
+  }
 
   return {
     data: { object: 'projects.issue', id: existing.id, deleted: true },
@@ -2791,6 +2869,7 @@ export async function assignIssueStructure(
     action: 'edit',
   })
   if (authorization) return { error: authorization }
+  const affectedGoalIds = new Set<string>()
   try {
     await repository.transaction(async (tx) => {
       // Stable lock order prevents deadlocks between overlapping batches.
@@ -2855,6 +2934,10 @@ export async function assignIssueStructure(
             )
               throw new IssueMutationError(getError('projects/goal-not-found'))
           }
+          if (field === 'goalId') {
+            if (issue.goalId) affectedGoalIds.add(issue.goalId)
+            if (value) affectedGoalIds.add(value)
+          }
           params[field] = value
           events.push({
             type:
@@ -2894,6 +2977,7 @@ export async function assignIssueStructure(
       }
     })
 
+    await cascadeGoalsSafely(tenantId, organizationId, affectedGoalIds)
     return { error: null }
   } catch (error) {
     if (error instanceof IssueMutationError)
