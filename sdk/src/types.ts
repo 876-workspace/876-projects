@@ -6889,6 +6889,8 @@ export const planReconcileInputSchema = z.strictObject({
   plan: z.string().trim().min(1).optional(),
   goal: z.string().trim().min(1).optional(),
   dryRun: z.boolean().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  cursor: z.string().trim().min(1).nullable().optional(),
 })
 export type PlanReconcileInput = z.infer<typeof planReconcileInputSchema>
 
@@ -6898,6 +6900,7 @@ export const planReconcileResultSchema = z.object({
   dryRun: z.boolean(),
   changes: z.array(planReconcileChangeSchema),
   warnings: z.array(z.string()),
+  nextCursor: z.string().nullable().optional(),
 })
 export type PlanReconcileResult = z.infer<typeof planReconcileResultSchema>
 

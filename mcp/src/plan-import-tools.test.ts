@@ -299,39 +299,82 @@ describe('plan.reconcile tool', () => {
     )
   })
 
-  it('validates input schema with project required and optional plan, goal, dryRun', () => {
+  it('validates input schema with project required and optional plan, goal, dryRun, limit, cursor', () => {
     const parsed = planReconcileSchema.parse({ project: 'PROJ' })
     expect(parsed.project).toBe('PROJ')
     expect(parsed.dryRun).toBe(true)
+    expect(
+      planReconcileSchema.parse({
+        project: 'PROJ',
+        dryRun: false,
+        limit: 3,
+        cursor: 'imprun_3',
+      })
+    ).toEqual({
+      project: 'PROJ',
+      dryRun: false,
+      limit: 3,
+      cursor: 'imprun_3',
+    })
+    expect(
+      planReconcileSchema.safeParse({ project: 'PROJ', limit: 0 }).success
+    ).toBe(false)
+    expect(
+      planReconcileSchema.safeParse({ project: 'PROJ', limit: 101 }).success
+    ).toBe(false)
+    expect(
+      planReconcileSchema.safeParse({ project: 'PROJ', cursor: '   ' }).success
+    ).toBe(false)
     expect(
       planReconcileSchema.safeParse({ project: 'PROJ', extra: true }).success
     ).toBe(false)
   })
 
-  it('defaults dryRun to true, forwards dryRun: false, and formats changes and warnings', async () => {
+  it('defaults dryRun to true, forwards dryRun/limit/cursor, and returns nextCursor', async () => {
     const registered: Record<string, (args: unknown) => Promise<unknown>> = {}
     const server = {
       registerTool: vi.fn((name, _def, handler) => {
         registered[name] = handler
       }),
     } as unknown as McpServer
-    const run = vi.fn().mockResolvedValue({
-      data: {
-        object: 'projects.plan-reconcile',
-        projectId: 'prj_1',
-        dryRun: true,
-        changes: [
-          {
-            record: 'goal:ms_1',
-            from: 'open',
-            to: 'completed',
-            reason: 'All Issues terminal.',
-          },
-        ],
-        warnings: ['Suspected duplicate Issue PROJ-277'],
-      },
-      error: null,
-    })
+    const run = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.plan-reconcile',
+          projectId: 'prj_1',
+          dryRun: true,
+          changes: [
+            {
+              record: 'goal:ms_1',
+              from: 'open',
+              to: 'completed',
+              reason: 'All Issues terminal.',
+            },
+          ],
+          warnings: ['Suspected duplicate Issue PROJ-277'],
+          nextCursor: null,
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.plan-reconcile',
+          projectId: 'prj_1',
+          dryRun: false,
+          changes: [
+            {
+              record: 'run:imprun_3',
+              from: 'implementing',
+              to: 'completed',
+              reason: 'Linked Issue PROJ-10 is completed.',
+            },
+          ],
+          warnings: [],
+          nextCursor: 'imprun_3',
+        },
+        error: null,
+      })
     registerPlanImportTools(
       server,
       {
@@ -353,24 +396,47 @@ describe('plan.reconcile tool', () => {
     const preview = (await registered[PLAN_RECONCILE_TOOL_NAME]!({
       project: 'PROJ',
       plan: 'wpg_1',
-    })) as { content: Array<{ text: string }>; isError?: boolean }
+    })) as {
+      content: Array<{ text: string }>
+      structuredContent: { nextCursor: string | null }
+      isError?: boolean
+    }
     expect(preview.isError).not.toBe(true)
     expect(run).toHaveBeenCalledWith('org_1', 'prj_1', {
       plan: 'wpg_1',
       dryRun: true,
     })
-    expect(preview.content[0]!.text).toContain('Reconcile preview: 1 change(s), 1 warning(s).')
+    expect(preview.content[0]!.text).toContain(
+      'Reconcile preview: 1 change(s), 1 warning(s).'
+    )
     expect(preview.content[0]!.text).toContain('goal:ms_1: open -> completed')
-    expect(preview.content[0]!.text).toContain('Warning: Suspected duplicate Issue PROJ-277')
+    expect(preview.content[0]!.text).toContain(
+      'Warning: Suspected duplicate Issue PROJ-277'
+    )
+    expect(preview.content[0]!.text).not.toContain('More: call again')
+    expect(preview.structuredContent.nextCursor).toBeNull()
 
-    await registered[PLAN_RECONCILE_TOOL_NAME]!({
+    const batch = (await registered[PLAN_RECONCILE_TOOL_NAME]!({
       project: 'PROJ',
       goal: 'goal-1',
       dryRun: false,
-    })
+      limit: 3,
+      cursor: 'imprun_0',
+    })) as {
+      content: Array<{ text: string }>
+      structuredContent: { nextCursor: string | null }
+      isError?: boolean
+    }
+    expect(batch.isError).not.toBe(true)
     expect(run).toHaveBeenLastCalledWith('org_1', 'prj_1', {
       goal: 'goal-1',
       dryRun: false,
+      limit: 3,
+      cursor: 'imprun_0',
     })
+    expect(batch.structuredContent.nextCursor).toBe('imprun_3')
+    expect(batch.content[0]!.text).toContain(
+      'More: call again with cursor "imprun_3".'
+    )
   })
 })

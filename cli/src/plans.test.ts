@@ -1549,5 +1549,192 @@ describe('Planning folder CLI (eight76 plans)', () => {
         'No changes needed.',
       ])
     })
+
+    it('loops on nextCursor until null during --apply, printing per-batch progress and combined totals and deduplicated warnings', async () => {
+      const run = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.plan-reconcile',
+            projectId: 'prj_1',
+            dryRun: false,
+            changes: [
+              {
+                record: 'run:imprun_1',
+                from: 'proposed',
+                to: 'completed',
+                reason: 'Linked Issue PROJ-1 is completed.',
+              },
+            ],
+            warnings: [
+              'Run imprun_2 could not be completed: This run cannot be completed yet. (executions: agex_stale (status: running, last activity 2026-11-18T11:06:40.000Z))',
+            ],
+            nextCursor: 'imprun_2',
+          },
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.plan-reconcile',
+            projectId: 'prj_1',
+            dryRun: false,
+            changes: [
+              {
+                record: 'run:imprun_3',
+                from: 'implementing',
+                to: 'completed',
+                reason: 'Linked Issue PROJ-3 is completed.',
+              },
+              {
+                record: 'goal:ms_1',
+                from: 'open',
+                to: 'completed',
+                reason: 'All member Issues of Goal are terminal.',
+              },
+            ],
+            warnings: [
+              'Run imprun_2 could not be completed: This run cannot be completed yet. (executions: agex_stale (status: running, last activity 2026-11-18T11:06:40.000Z))',
+              'Suspected duplicate Issue PROJ-277',
+            ],
+            nextCursor: null,
+          },
+          error: null,
+        })
+
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'PROJ' }], has_more: false },
+              error: null,
+            }),
+          },
+          delivery: { planReconcile: { run } },
+        },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+
+      const code = await plansReconcileCommand(
+        ['--project', 'PROJ', '--limit', '2', '--apply'],
+        { cwd: tempDir, api, print: (line) => printed.push(line) }
+      )
+
+      expect(code).toBe(0)
+      expect(run).toHaveBeenCalledTimes(2)
+      expect(run).toHaveBeenNthCalledWith(1, 'org_1', 'prj_1', {
+        dryRun: false,
+        limit: 2,
+      })
+      expect(run).toHaveBeenNthCalledWith(2, 'org_1', 'prj_1', {
+        dryRun: false,
+        limit: 2,
+        cursor: 'imprun_2',
+      })
+      expect(printed).toEqual([
+        'Batch 1: 1 change(s), 1 warning(s) (continuing)...',
+        'Batch 2: 2 change(s), 2 warning(s).',
+        'Applied 3 change(s), 2 warning(s).',
+        '- run:imprun_1: proposed -> completed (Linked Issue PROJ-1 is completed.)',
+        '- run:imprun_3: implementing -> completed (Linked Issue PROJ-3 is completed.)',
+        '- goal:ms_1: open -> completed (All member Issues of Goal are terminal.)',
+        'Warning: Run imprun_2 could not be completed: This run cannot be completed yet. (executions: agex_stale (status: running, last activity 2026-11-18T11:06:40.000Z))',
+        'Warning: Suspected duplicate Issue PROJ-277',
+      ])
+    })
+
+    it('reports partial progress with resume cursor on mid-loop error, guards repeated cursors, and validates --limit', async () => {
+      const run = vi
+        .fn()
+        .mockResolvedValueOnce({
+          data: {
+            object: 'projects.plan-reconcile',
+            projectId: 'prj_1',
+            dryRun: false,
+            changes: [
+              {
+                record: 'run:imprun_1',
+                from: 'proposed',
+                to: 'completed',
+                reason: 'Done.',
+              },
+            ],
+            warnings: [],
+            nextCursor: 'imprun_1',
+          },
+          error: null,
+        })
+        .mockResolvedValueOnce({
+          data: null,
+          error: { code: 'projects/internal-error', message: 'Temporary error' },
+        })
+
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'PROJ' }], has_more: false },
+              error: null,
+            }),
+          },
+          delivery: { planReconcile: { run } },
+        },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+      const deps = {
+        cwd: tempDir,
+        api,
+        print: (line: string) => printed.push(line),
+      }
+
+      const failCode = await plansReconcileCommand(
+        ['--project', 'PROJ', '--apply'],
+        deps
+      )
+      expect(failCode).toBe(1)
+      expect(printed).toEqual([
+        'Batch 1: 1 change(s), 0 warning(s) (continuing)...',
+        'Could not reconcile plans for PROJ: Temporary error',
+        'Completed 1 batch(es) (1 change(s), 0 warning(s)); resume cursor: imprun_1',
+      ])
+
+      // Repeated cursor guard stops infinite loop.
+      printed.length = 0
+      run.mockReset()
+      run.mockResolvedValue({
+        data: {
+          object: 'projects.plan-reconcile',
+          projectId: 'prj_1',
+          dryRun: false,
+          changes: [],
+          warnings: [],
+          nextCursor: 'imprun_stuck',
+        },
+        error: null,
+      })
+      const stuckCode = await plansReconcileCommand(
+        ['--project', 'PROJ', '--apply'],
+        deps
+      )
+      expect(stuckCode).toBe(1)
+      expect(run).toHaveBeenCalledTimes(2)
+      expect(printed.at(-1)).toBe(
+        'Could not reconcile plans for PROJ: server returned repeated cursor "imprun_stuck".'
+      )
+
+      // Invalid --limit rejected without calling API.
+      run.mockClear()
+      for (const badLimit of ['0', '101', 'abc']) {
+        printed.length = 0
+        const badCode = await plansReconcileCommand(
+          ['--project', 'PROJ', '--limit', badLimit, '--apply'],
+          deps
+        )
+        expect(badCode).toBe(1)
+        expect(printed[0]).toContain('Usage: eight76 plans reconcile')
+      }
+      expect(run).not.toHaveBeenCalled()
+    })
   })
 })
