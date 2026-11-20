@@ -798,6 +798,12 @@ const mocks = vi.hoisted(() => {
     resolveTenant: vi.fn(),
     retrieveProjectInTenant: vi.fn(),
     linksUpdate: vi.fn(),
+    findPlanByRefInProject: vi.fn(),
+    findPlanSummary: vi.fn(),
+    listProjectPlanSummaries: vi.fn(),
+    listProjectPlanAssociations: vi.fn(),
+    listPlanPhaseSummaries: vi.fn(),
+    listPlanPhaseIdsForPlans: vi.fn(),
     listSteps: vi.fn(),
     createStep: vi.fn(),
     updateBrief: vi.fn(),
@@ -817,8 +823,14 @@ vi.mock('../../tenants/index.js', () => ({
 vi.mock('../delivery.repository.js', () => ({
   retrieveProjectInTenant: mocks.retrieveProjectInTenant,
 }))
-vi.mock('../../plans/plans.service.js', () => ({
+vi.mock('../../plans/index.js', () => ({
   linksUpdate: mocks.linksUpdate,
+  findPlanByRefInProject: mocks.findPlanByRefInProject,
+  findPlanSummary: mocks.findPlanSummary,
+  listProjectPlanSummaries: mocks.listProjectPlanSummaries,
+  listProjectPlanAssociations: mocks.listProjectPlanAssociations,
+  listPlanPhaseSummaries: mocks.listPlanPhaseSummaries,
+  listPlanPhaseIdsForPlans: mocks.listPlanPhaseIdsForPlans,
 }))
 vi.mock('../delivery.plan-service.js', () => ({
   listSteps: mocks.listSteps,
@@ -1156,6 +1168,48 @@ beforeEach(() => {
   mocks.retrieveProjectInTenant.mockImplementation(
     async (_tenantId: string, projectId: string) =>
       mocks.store.projects.has(projectId) ? { id: projectId } : null
+  )
+  mocks.findPlanByRefInProject.mockImplementation(
+    async (tenantId: string, projectId: string, planRef: string) =>
+      mocks.prisma.plan.findFirst({
+        where: {
+          tenantId,
+          projectId,
+          OR: [{ id: planRef }, { key: planRef }],
+        },
+      })
+  )
+  mocks.findPlanSummary.mockImplementation(
+    async (tenantId: string, planId: string) =>
+      mocks.prisma.plan.findFirst({
+        where: { tenantId, id: planId },
+      })
+  )
+  mocks.listProjectPlanSummaries.mockImplementation(
+    async (tenantId: string, projectId: string) =>
+      mocks.prisma.plan.findMany({
+        where: { tenantId, projectId },
+      })
+  )
+  mocks.listProjectPlanAssociations.mockImplementation(
+    async (tenantId: string, projectId: string) =>
+      mocks.prisma.planAssociation.findMany({
+        where: { tenantId, projectId },
+      })
+  )
+  mocks.listPlanPhaseSummaries.mockImplementation(
+    async (tenantId: string, planId: string) =>
+      mocks.prisma.planPhase.findMany({
+        where: { tenantId, planId },
+      })
+  )
+  mocks.listPlanPhaseIdsForPlans.mockImplementation(
+    async (tenantId: string, planIds: string[]) =>
+      planIds.length === 0
+        ? []
+        : mocks.prisma.planPhase.findMany({
+            where: { tenantId, planId: { in: planIds } },
+          })
   )
   mocks.linksUpdate.mockImplementation(
     async (

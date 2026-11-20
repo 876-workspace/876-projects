@@ -3,14 +3,10 @@ import type {
   PlanReconcileInput,
   PlanReconcileResult,
 } from '@876/projects'
-import {
-  isSuccessfulRun,
-  isTerminalRun,
-  type DocumentLink,
-} from '@876/projects/contracts'
+import { isSuccessfulRun, type DocumentLink } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
-import * as plansService from '../plans/plans.service.js'
+import * as plans from '../plans/index.js'
 import * as tenants from '../tenants/index.js'
 import {
   isTerminalRunStatus,
@@ -154,14 +150,7 @@ export async function reconcileProjectPlans(
   }
 
   const planFilter = input.plan
-    ? await prisma.plan.findFirst({
-        where: {
-          tenantId,
-          projectId,
-          OR: [{ id: input.plan }, { key: input.plan }],
-        },
-        select: { id: true, key: true, title: true, status: true },
-      })
+    ? await plans.findPlanByRefInProject(tenantId, projectId, input.plan)
     : null
   if (input.plan && !planFilter) {
     return { data: null, error: getError('projects/plan-not-found') }
@@ -201,10 +190,7 @@ export async function reconcileProjectPlans(
         workflowState: { select: { category: true } },
       },
     }),
-    prisma.plan.findMany({
-      where: { tenantId, projectId },
-      select: { id: true, key: true, title: true, status: true },
-    }),
+    plans.listProjectPlanSummaries(tenantId, projectId),
     prisma.run.findMany({
       where: { tenantId, projectId },
       select: {
@@ -221,15 +207,7 @@ export async function reconcileProjectPlans(
       where: { tenantId, projectId, deletedAt: null },
       select: { id: true, key: true, name: true, status: true },
     }),
-    prisma.planAssociation.findMany({
-      where: { tenantId, projectId },
-      select: {
-        planId: true,
-        targetType: true,
-        targetId: true,
-        relation: true,
-      },
-    }),
+    plans.listProjectPlanAssociations(tenantId, projectId),
   ])
 
   const issueById = new Map(allProjectIssues.map((issue) => [issue.id, issue]))
@@ -398,7 +376,7 @@ export async function reconcileProjectPlans(
         ...existingLinks,
         ...missingLinks,
       ])
-      let linksRes = await plansService.linksUpdate(
+      let linksRes = await plans.linksUpdate(
         organizationId,
         projectId,
         plan.id,
@@ -422,7 +400,7 @@ export async function reconcileProjectPlans(
           ...existingLinks,
           ...appliedLinks,
         ])
-        linksRes = await plansService.linksUpdate(
+        linksRes = await plans.linksUpdate(
           organizationId,
           projectId,
           plan.id,
@@ -462,11 +440,7 @@ export async function reconcileProjectPlans(
   for (const run of runsInScope) {
     const issue = issueById.get(run.issueId)
     const runPlanPhases = run.planId
-      ? await prisma.planPhase.findMany({
-          where: { tenantId, planId: run.planId },
-          orderBy: [{ number: 'asc' }, { position: 'asc' }],
-          select: { id: true, number: true, title: true, status: true },
-        })
+      ? await plans.listPlanPhaseSummaries(tenantId, run.planId)
       : []
 
     // 3a. Mirror missing Plan phases into Run Steps (reusing Phase 2 helper).
@@ -644,10 +618,7 @@ export async function reconcileProjectPlans(
       const planIdList = [...linkedPlanIds]
       const linkedPhases =
         planIdList.length > 0
-          ? await prisma.planPhase.findMany({
-              where: { tenantId, planId: { in: planIdList } },
-              select: { id: true },
-            })
+          ? await plans.listPlanPhaseIdsForPlans(tenantId, planIdList)
           : []
       const linkedPhaseIds = linkedPhases.map((p) => p.id)
 
@@ -876,10 +847,7 @@ export async function reconcileProjectPlans(
           select: { id: true, key: true, status: true },
         }),
         run.planId
-          ? prisma.planPhase.findMany({
-              where: { tenantId, planId: run.planId },
-              select: { id: true, number: true, status: true },
-            })
+          ? plans.listPlanPhaseSummaries(tenantId, run.planId)
           : Promise.resolve([]),
       ])
       for (const step of postSteps) {
@@ -1054,10 +1022,10 @@ export async function reconcileProjectPlans(
                 }
               }
               if (run.planId) {
-                const postPlan = await prisma.plan.findFirst({
-                  where: { tenantId, id: run.planId },
-                  select: { status: true },
-                })
+                const postPlan = await plans.findPlanSummary(
+                  tenantId,
+                  run.planId
+                )
                 if (postPlan && postPlan.status !== prePlanStatus) {
                   simPlanStatus.set(run.planId, postPlan.status)
                   changes.push({

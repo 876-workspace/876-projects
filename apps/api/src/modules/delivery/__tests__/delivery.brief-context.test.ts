@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
     title: 'Implement',
     bodyMarkdown: 'Build from research',
     status: 'draft',
-    stepId: null,
+    stepId: null as string | null,
     scopePaths: [] as string[],
     forbiddenPaths: [],
     recommendedCapability: null,
@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   docs: vi.fn(),
   softwareEnabled: vi.fn(),
   known: vi.fn(),
-  attempts: vi.fn(async () => []),
+  attempts: vi.fn(async (): Promise<unknown[]> => []),
   modelGuidance: vi.fn(),
   retrieveBrief: vi.fn(),
   listBriefsByRun: vi.fn(),
@@ -54,7 +54,9 @@ const mocks = vi.hoisted(() => ({
   retrieveTask: vi.fn(),
   listFindingsForCorrection: vi.fn(),
   bindExecutionToCorrectionTask: vi.fn(),
-  findAdoptionUpgradeNotes: vi.fn(async () => []),
+  findAdoptionUpgradeNotes: vi.fn<(...args: unknown[]) => Promise<unknown[]>>(
+    async () => []
+  ),
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {

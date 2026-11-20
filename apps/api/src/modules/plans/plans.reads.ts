@@ -612,3 +612,61 @@ export function findPlanBySourceRef(
 ) {
   return prisma.plan.findFirst({ where: { tenantId, projectId, sourceRef } })
 }
+
+/** Resolves a Plan in a Project by id or key, returning summary metadata. */
+export function findPlanByRefInProject(
+  tenantId: string,
+  projectId: string,
+  planRef: string
+) {
+  return prisma.plan.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      OR: [{ id: planRef }, { key: planRef }],
+    },
+    select: { id: true, key: true, title: true, status: true },
+  })
+}
+
+/** Lists summary metadata for every Plan in a Project. */
+export function listProjectPlanSummaries(tenantId: string, projectId: string) {
+  return prisma.plan.findMany({
+    where: { tenantId, projectId },
+    select: { id: true, key: true, title: true, status: true },
+  })
+}
+
+/** Lists all Plan associations in a Project. */
+export function listProjectPlanAssociations(
+  tenantId: string,
+  projectId: string
+) {
+  return prisma.planAssociation.findMany({
+    where: { tenantId, projectId },
+    select: {
+      planId: true,
+      targetType: true,
+      targetId: true,
+      relation: true,
+    },
+  })
+}
+
+/** Lists summary metadata for a Plan's phases, ordered by number then position. */
+export function listPlanPhaseSummaries(tenantId: string, planId: string) {
+  return prisma.planPhase.findMany({
+    where: { tenantId, planId },
+    orderBy: [{ number: 'asc' }, { position: 'asc' }],
+    select: { id: true, number: true, title: true, status: true },
+  })
+}
+
+/** Lists phase ids belonging to any of the given Plans. */
+export function listPlanPhaseIdsForPlans(tenantId: string, planIds: string[]) {
+  if (planIds.length === 0) return Promise.resolve([] as Array<{ id: string }>)
+  return prisma.planPhase.findMany({
+    where: { tenantId, planId: { in: planIds } },
+    select: { id: true },
+  })
+}
