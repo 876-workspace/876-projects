@@ -1028,7 +1028,8 @@ async function updateWithoutOutbound(
   body: UpdateIssueBody,
   context?: IssueMutationContext,
   transaction?: repository.TransactionRepo,
-  retry = 0
+  retry = 0,
+  fallbackToOrgWorkflowState = false
 ): Promise<ServiceResult<SerializedIssue>> {
   const parsed = updateIssueBodySchema.safeParse(body)
   if (!parsed.success)
@@ -1154,11 +1155,14 @@ async function updateWithoutOutbound(
   const targetStatus =
     body.status === undefined
       ? null
-      : await workStructure.resolveWorkflowStateByKey(
+      : (await workStructure.resolveWorkflowStateByKey(
           tenant.id,
           body.status,
           targetTeamId
-        )
+        )) ??
+        (fallbackToOrgWorkflowState && targetTeamId
+          ? await workStructure.resolveWorkflowStateByKey(tenant.id, body.status)
+          : null)
   if (body.status !== undefined && !targetStatus) {
     const states = await workStructure.listWorkflowStates(
       organizationId,
@@ -2072,9 +2076,6 @@ export async function transitionForDelivery(
     ? await workStructure.listWorkflowStates(organizationId, current.teamId)
     : await workStructure.listWorkflowStates(organizationId)
   if (states.error) return { data: null, error: states.error }
-  const candidates = states.data.filter(
-    (state) => state.category === category && !state.archivedAt
-  )
   const skipCategories =
     category === 'completed' ? ['completed', 'canceled'] : [category]
   if (
@@ -2084,6 +2085,26 @@ export async function transitionForDelivery(
     )
   )
     return { data: serializeIssue(current as IssueRow), error: null }
+  let candidates = states.data.filter(
+    (state) => state.category === category && !state.archivedAt
+  )
+  let fellBackToOrgStates = false
+  if (current.teamId && candidates.length === 0) {
+    const orgStates = await workStructure.listWorkflowStates(organizationId)
+    if (orgStates.error) return { data: null, error: orgStates.error }
+    if (
+      orgStates.data.some(
+        (state) =>
+          state.key === current.status &&
+          skipCategories.includes(state.category)
+      )
+    )
+      return { data: serializeIssue(current as IssueRow), error: null }
+    candidates = orgStates.data.filter(
+      (state) => state.category === category && !state.archivedAt
+    )
+    fellBackToOrgStates = true
+  }
   const policy = current.projectId
     ? await transaction.transactionClient.projectDevelopmentPolicy.findUnique({
         where: { projectId: current.projectId },
@@ -2120,12 +2141,14 @@ export async function transitionForDelivery(
       },
       'delivery.workflow_state_ambiguous'
     )
-  return update(
+  return updateWithoutOutbound(
     organizationId,
     issueRef,
     { status: target.key, actorUserId },
     undefined,
-    transaction
+    transaction,
+    0,
+    fellBackToOrgStates
   )
 }
 

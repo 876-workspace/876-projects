@@ -557,13 +557,10 @@ export async function findOpenDecisionBlockersForBrief(
     )
   }
 
-  const refs =
-    typeof client.decisionReference?.findMany === 'function'
-      ? await client.decisionReference.findMany({
-          where: { tenantId, OR: targetClauses },
-          select: { decisionId: true },
-        })
-      : []
+  const refs = await client.decisionReference.findMany({
+    where: { tenantId, OR: targetClauses },
+    select: { decisionId: true },
+  })
   const referencedIds = [...new Set(refs.map((ref) => ref.decisionId))]
 
   const scopes: Prisma.DecisionWhereInput[] = []
@@ -625,8 +622,7 @@ async function emitBlockerNotices(
 ): Promise<string[]> {
   if (
     params.blockers.length === 0 ||
-    params.recipientExecutionIds.length === 0 ||
-    typeof client.executionNotice?.createMany !== 'function'
+    params.recipientExecutionIds.length === 0
   ) {
     return []
   }
@@ -681,7 +677,6 @@ export async function clearOpenDecisionBlockerNotices(
   tx?: Prisma.TransactionClient
 ): Promise<number> {
   const client = tx ?? prisma
-  if (typeof client.executionNotice?.updateMany !== 'function') return 0
   const timestamp = now()
   const updated = await client.executionNotice.updateMany({
     where: {
@@ -902,12 +897,10 @@ export async function cascadeImplementationStart(
             status: true,
           },
         }),
-        typeof tx.decisionReference?.findMany === 'function'
-          ? tx.decisionReference.findMany({
-              where: { tenantId, decisionId: { in: openDecisionIds } },
-              select: { decisionId: true, targetType: true, targetId: true },
-            })
-          : Promise.resolve([]),
+        tx.decisionReference.findMany({
+          where: { tenantId, decisionId: { in: openDecisionIds } },
+          select: { decisionId: true, targetType: true, targetId: true },
+        }),
         tx.execution.findMany({
           where: { tenantId, runId: run.id },
           select: {
@@ -1154,12 +1147,12 @@ export type GoalCascadeResult = {
 }
 
 /**
- * Rule 5 (Decision D03): Re-evaluates a Goal (`ms_`) from its non-deleted member Issues.
+ * Rule 5 (Decision D03): Re-evaluates a Goal (`ms_`) from its non-deleted, non-archived member Issues.
  * - `open` -> `completed` when >= 1 member Issue exists, all are `completed` or `canceled`,
  *   and at least one is `completed`. Appends `GoalEvent` (actor system) and `goal.completed` outbox event.
- * - `completed` -> `open` when any non-deleted member Issue is in a non-terminal state.
+ * - `completed` -> `open` when any non-deleted, non-archived member Issue is in a non-terminal state.
  *   Clears `completedAt` and appends `GoalEvent` (actor system).
- * - `canceled` Goals and Goals with 0 Issues are never modified.
+ * - `canceled` Goals and Goals with 0 active Issues are never modified.
  */
 export async function cascadeGoalStatus(
   tenantId: string,
@@ -1181,7 +1174,7 @@ export async function cascadeGoalStatus(
     }
 
     const members = await client.issue.findMany({
-      where: { tenantId, goalId: goal.id, deletedAt: null },
+      where: { tenantId, goalId: goal.id, deletedAt: null, archivedAt: null },
       select: {
         id: true,
         workflowState: { select: { category: true } },
@@ -1229,7 +1222,7 @@ export async function cascadeGoalStatus(
           })
         )?.organizationId ??
         null
-      if (organizationId && typeof automation.appendOutboxEvent === 'function') {
+      if (organizationId) {
         await automation.appendOutboxEvent(client, {
           tenantId,
           type: 'goal.completed',

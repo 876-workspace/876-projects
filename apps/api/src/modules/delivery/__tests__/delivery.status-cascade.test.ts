@@ -119,6 +119,7 @@ type MockIssue = {
   goalId: string | null
   status: string
   category: string
+  archivedAt: bigint | null
   deletedAt: bigint | null
 }
 
@@ -619,14 +620,20 @@ const mocks = vi.hoisted(() => {
         async ({
           where,
         }: {
-          where: { tenantId: string; goalId?: string; deletedAt?: null }
+          where: {
+            tenantId: string
+            goalId?: string
+            deletedAt?: null
+            archivedAt?: null
+          }
         }) => {
           return [...store.issues.values()]
             .filter(
               (row) =>
                 row.tenantId === where.tenantId &&
                 (where.goalId === undefined || row.goalId === where.goalId) &&
-                (where.deletedAt !== null || row.deletedAt === null)
+                (where.deletedAt !== null || row.deletedAt === null) &&
+                (where.archivedAt !== null || row.archivedAt === null)
             )
             .map((row) => ({
               ...row,
@@ -840,6 +847,7 @@ function seedIssue(overrides: Partial<MockIssue> = {}): MockIssue {
     goalId: null,
     status: 'in-progress',
     category: 'started',
+    archivedAt: null,
     deletedAt: null,
     ...overrides,
   }
@@ -1703,6 +1711,86 @@ describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
       })
     ).toBe('Default to Redis.')
   })
+
+  it('calls decisionReference and executionNotice Prisma delegates directly without silent test-only guards', async () => {
+    await expect(
+      cascade.findOpenDecisionBlockersForBrief(
+        TENANT_ID,
+        { id: 'impbrf_1', runId: 'imprun_1', phaseId: null, stepId: null },
+        {} as unknown as Parameters<
+          typeof cascade.findOpenDecisionBlockersForBrief
+        >[2]
+      )
+    ).rejects.toThrow(TypeError)
+
+    await expect(
+      cascade.clearOpenDecisionBlockerNotices(
+        TENANT_ID,
+        'impdec_1',
+        {} as unknown as Parameters<
+          typeof cascade.clearOpenDecisionBlockerNotices
+        >[2]
+      )
+    ).rejects.toThrow(TypeError)
+
+    seedPlan({ id: 'wpg_guard', status: 'draft' })
+    seedPhase({ id: 'pphase_guard', planId: 'wpg_guard', status: 'planned' })
+    seedRun({
+      id: 'imprun_guard',
+      issueId: 'iss_1',
+      planId: 'wpg_guard',
+      status: 'proposed',
+    })
+    seedBrief({
+      id: 'impbrf_guard',
+      key: 'guard-brief',
+      runId: 'imprun_guard',
+      phaseId: 'pphase_guard',
+      status: 'ready',
+    })
+    seedExecution({
+      id: 'agex_guard_orch',
+      runId: 'imprun_guard',
+      briefId: null,
+      parentExecutionId: null,
+      role: 'orchestrator',
+      status: 'running',
+    })
+    seedDecision({
+      id: 'impdec_guard_open',
+      planId: 'wpg_guard',
+      phaseId: 'pphase_guard',
+      runId: null,
+      number: 5,
+      title: 'OPEN: Guard check',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: fail loudly.',
+      status: 'proposed',
+    })
+
+    mocks.prisma.$transaction.mockImplementationOnce(
+      async <T>(cb: (tx: unknown) => Promise<T>) =>
+        cb({ ...mocks.prisma, decisionReference: undefined })
+    )
+    await expect(
+      cascade.cascadeImplementationStart(TENANT_ID, 'imprun_guard', {
+        organizationId: ORG_ID,
+      })
+    ).rejects.toThrow(TypeError)
+
+    mocks.store.runs.get('imprun_guard')!.status = 'proposed'
+    mocks.store.plans.get('wpg_guard')!.status = 'draft'
+
+    mocks.prisma.$transaction.mockImplementationOnce(
+      async <T>(cb: (tx: unknown) => Promise<T>) =>
+        cb({ ...mocks.prisma, executionNotice: undefined })
+    )
+    await expect(
+      cascade.cascadeImplementationStart(TENANT_ID, 'imprun_guard', {
+        organizationId: ORG_ID,
+      })
+    ).rejects.toThrow(TypeError)
+  })
 })
 
 describe('Rule 4: Run completed -> Issue + Plan (+ Goal)', () => {
@@ -1999,6 +2087,45 @@ describe('Rule 5 (D03): Issue state change & Goal attachment -> Goal', () => {
     })
     expect(res.updated).toBe(false)
     expect(mocks.store.goals.get('ms_canceled')!.status).toBe('canceled')
+  })
+
+  it('excludes archived Issues so a Goal with a completed Issue and an archived To-do Issue completes', async () => {
+    seedGoal({ id: 'ms_archived', status: 'open' })
+    seedIssue({
+      id: 'iss_done',
+      goalId: 'ms_archived',
+      status: 'done',
+      category: 'completed',
+    })
+    seedIssue({
+      id: 'iss_archived_todo',
+      goalId: 'ms_archived',
+      status: 'todo',
+      category: 'unstarted',
+      archivedAt: T0,
+    })
+
+    const res = await cascade.cascadeGoalStatus(TENANT_ID, 'ms_archived', {
+      organizationId: ORG_ID,
+    })
+
+    expect(res).toEqual({
+      updated: true,
+      previousStatus: 'open',
+      nextStatus: 'completed',
+    })
+    expect(mocks.store.goals.get('ms_archived')!.status).toBe('completed')
+    expect(mocks.store.goals.get('ms_archived')!.completedAt).not.toBeNull()
+    expect(mocks.prisma.issue.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: TENANT_ID,
+          goalId: 'ms_archived',
+          deletedAt: null,
+          archivedAt: null,
+        }),
+      })
+    )
   })
 })
 
