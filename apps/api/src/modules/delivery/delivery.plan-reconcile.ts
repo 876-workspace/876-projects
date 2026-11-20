@@ -9,7 +9,9 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as plans from '../plans/index.js'
+import { recordEntityEvent, SYSTEM_ACTOR } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
+import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import {
   isTerminalRunStatus,
   TRANSITIONS_TO_VERIFYING,
@@ -139,22 +141,71 @@ function isTerminalPhaseStatus(status: string | undefined): boolean {
   return status === 'done' || status === 'canceled'
 }
 
-async function acceptAgreedDecisionsBatched(params: {
+function formatDecisionSummary(decision: {
+  id: string
+  number: number | null
+  title: string
+}): string {
+  const displayId = formatDecisionDisplayId(decision.number)
+  return displayId
+    ? `${displayId} (${decision.id}, "${decision.title}")`
+    : `${decision.id} ("${decision.title}")`
+}
+
+function formatHumanDecisionApprovalWarning(
+  runId: string,
+  policyMessage: string,
+  decisions: ReadonlyArray<{ id: string; number: number | null; title: string }>
+): string {
+  const list = decisions.map(formatDecisionSummary).join(', ')
+  const noun = decisions.length === 1 ? 'Decision' : 'Decisions'
+  return `Run ${runId}: project decisionApproval policy is "human" (${policyMessage}); left ${decisions.length} ${noun} proposed: ${list}.`
+}
+
+export async function acceptAgreedDecisionsBatched(params: {
   tenantId: string
   projectId: string
   runId: string
   issueId: string
   decisions: ReadonlyArray<{ id: string; stepId: string | null }>
+  approvalError?: ProjectsError | null
 }): Promise<string[]> {
   if (params.decisions.length === 0) return []
+  const approvalError =
+    params.approvalError !== undefined
+      ? params.approvalError
+      : await assertDecisionApprovalAllowed({
+          projectId: params.projectId,
+          status: 'accepted',
+          executionId: null,
+          systemActor: true,
+        })
+  if (approvalError !== null) return []
+
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const agreedIds = params.decisions.map((decision) => decision.id)
+  const candidateIds = [
+    ...new Set(params.decisions.map((decision) => decision.id)),
+  ]
 
   return prisma.$transaction(async (tx) => {
+    const stillProposed = await tx.decision.findMany({
+      where: {
+        tenantId: params.tenantId,
+        id: { in: candidateIds },
+        status: 'proposed',
+      },
+      select: {
+        id: true,
+        stepId: true,
+      },
+    })
+    if (stillProposed.length === 0) return []
+
+    const proposedIds = stillProposed.map((decision) => decision.id)
     const updated = await tx.decision.updateMany({
       where: {
         tenantId: params.tenantId,
-        id: { in: agreedIds },
+        id: { in: proposedIds },
         status: 'proposed',
       },
       data: {
@@ -167,8 +218,29 @@ async function acceptAgreedDecisionsBatched(params: {
     })
     if (updated.count === 0) return []
 
+    const acceptedDecisions =
+      updated.count === stillProposed.length
+        ? stillProposed
+        : await tx.decision.findMany({
+            where: {
+              tenantId: params.tenantId,
+              id: { in: proposedIds },
+              status: 'accepted',
+              decidedAt: timestamp,
+              decidedByUserId: null,
+              decidedByExecutionId: null,
+            },
+            select: {
+              id: true,
+              stepId: true,
+            },
+          })
+    if (acceptedDecisions.length === 0) return []
+
+    const acceptedIds = acceptedDecisions.map((decision) => decision.id)
+
     await tx.deliveryEvent.createMany({
-      data: params.decisions.map((decision) => ({
+      data: acceptedDecisions.map((decision) => ({
         id: generateId('deliveryEvent'),
         tenantId: params.tenantId,
         projectId: params.projectId,
@@ -195,14 +267,117 @@ async function acceptAgreedDecisionsBatched(params: {
         tenantId: params.tenantId,
         kind: 'decision.blocked',
         seenAt: null,
-        OR: agreedIds.map((id) => ({
+        OR: acceptedIds.map((id) => ({
           dedupeKey: { startsWith: `decision-blocker:${id}:` },
         })),
       },
       data: { seenAt: timestamp },
     })
 
-    return agreedIds
+    return acceptedIds
+  })
+}
+
+async function advanceRunAndActivatePlansWithoutAcceptingDecisions(params: {
+  tenantId: string
+  runId: string
+  planIdList: readonly string[]
+}): Promise<{ runStatusHops: string[]; activatedPlanIds: string[] }> {
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  return prisma.$transaction(async (tx) => {
+    const dbRun = await tx.run.findFirst({
+      where: { tenantId: params.tenantId, id: params.runId },
+      select: {
+        id: true,
+        projectId: true,
+        issueId: true,
+        status: true,
+        startedAt: true,
+      },
+    })
+    if (!dbRun || isTerminalRunStatus(dbRun.status)) {
+      return { runStatusHops: [], activatedPlanIds: [] }
+    }
+
+    const hops = planRunImplementationHops(dbRun.status)
+    if (hops.length > 0) {
+      const finalStatus = hops[hops.length - 1]!
+      await tx.run.update({
+        where: { id: dbRun.id },
+        data: {
+          status: finalStatus,
+          ...(dbRun.startedAt === null ? { startedAt: timestamp } : {}),
+          updatedAt: timestamp,
+        },
+      })
+      let previous = dbRun.status
+      for (const next of hops) {
+        await recordEntityEvent(tx, {
+          tenantId: params.tenantId,
+          entityType: 'run',
+          entityId: dbRun.id,
+          actor: SYSTEM_ACTOR,
+          createdAt: timestamp,
+          type: 'status_changed',
+          from: previous,
+          to: next,
+        })
+        await tx.deliveryEvent.create({
+          data: {
+            id: generateId('deliveryEvent'),
+            tenantId: params.tenantId,
+            projectId: dbRun.projectId,
+            issueId: dbRun.issueId,
+            runId: dbRun.id,
+            subjectType: 'run',
+            subjectId: dbRun.id,
+            stepId: null,
+            briefId: null,
+            executionId: null,
+            reportId: null,
+            eventType: 'run.status-changed',
+            actorType: 'system',
+            actorUserId: null,
+            actorExecutionId: null,
+            metadata: { fromStatus: previous, toStatus: next },
+            occurredAt: timestamp,
+            createdAt: timestamp,
+          },
+        })
+        previous = next
+      }
+    }
+
+    const activatedPlanIds: string[] = []
+    if (params.planIdList.length > 0) {
+      const candidatePlans = await tx.plan.findMany({
+        where: { tenantId: params.tenantId, id: { in: [...params.planIdList] } },
+        select: { id: true, status: true },
+      })
+      const draftPlans = candidatePlans.filter(
+        (plan) => effectivePlanStatus(plan.status) === 'draft'
+      )
+      for (const plan of draftPlans) {
+        await tx.plan.update({
+          where: { id: plan.id },
+          data: { status: 'active', updatedAt: timestamp },
+        })
+        await recordEntityEvent(tx, {
+          tenantId: params.tenantId,
+          entityType: 'plan',
+          entityId: plan.id,
+          actor: SYSTEM_ACTOR,
+          createdAt: timestamp,
+          type: 'status_changed',
+          from: effectivePlanStatus(plan.status),
+          to: 'active',
+          metadata: { runId: dbRun.id },
+        })
+        activatedPlanIds.push(plan.id)
+      }
+    }
+
+    return { runStatusHops: hops, activatedPlanIds }
   })
 }
 
@@ -320,6 +495,19 @@ export async function reconcileProjectPlans(
   const warnings: string[] = []
   const warnOnce = (message: string) => {
     if (!warnings.includes(message)) warnings.push(message)
+  }
+
+  let cachedDecisionApprovalError: ProjectsError | null | undefined = undefined
+  const getDecisionApprovalError = async (): Promise<ProjectsError | null> => {
+    if (cachedDecisionApprovalError === undefined) {
+      cachedDecisionApprovalError = await assertDecisionApprovalAllowed({
+        projectId,
+        status: 'accepted',
+        executionId: null,
+        systemActor: true,
+      })
+    }
+    return cachedDecisionApprovalError
   }
 
   const planFilter = input.plan
@@ -791,6 +979,8 @@ export async function reconcileProjectPlans(
       const agreedDecisions = proposedDecisions.filter(
         (d) => !isOpenDecision(d)
       )
+      const decisionApprovalError =
+        agreedDecisions.length > 0 ? await getDecisionApprovalError() : null
 
       if (dryRun) {
         const hops = planRunImplementationHops(currentRunStatus)
@@ -819,13 +1009,22 @@ export async function reconcileProjectPlans(
             })
           }
         }
+        if (decisionApprovalError && agreedDecisions.length > 0) {
+          warnOnce(
+            formatHumanDecisionApprovalWarning(
+              run.id,
+              decisionApprovalError.message,
+              agreedDecisions
+            )
+          )
+        }
         for (const decision of proposedDecisions) {
           if (isOpenDecision(decision)) {
             const label = formatDecisionDisplayId(decision.number) ?? decision.id
             warnOnce(
               `Open Decision ${label} ("${decision.title}") left proposed; awaiting user approval.`
             )
-          } else {
+          } else if (!decisionApprovalError) {
             changes.push({
               record: `decision:${decision.id}`,
               from: 'proposed',
@@ -835,17 +1034,6 @@ export async function reconcileProjectPlans(
           }
         }
       } else {
-        // Accept agreed Decisions in one batched write (plus one createMany for
-        // decision.accepted history events) before cascadeImplementationStart so
-        // cascadeImplementationStart does not perform one updateDecision round trip each.
-        const batchedAcceptedIds = await acceptAgreedDecisionsBatched({
-          tenantId,
-          projectId,
-          runId: run.id,
-          issueId: run.issueId,
-          decisions: agreedDecisions,
-        })
-
         const needsRunAdvance =
           planRunImplementationHops(currentRunStatus).length > 0
         const hasDraftLinkedPlan = planIdList.some(
@@ -854,56 +1042,122 @@ export async function reconcileProjectPlans(
             effectivePlanStatus(simPlanStatus.get(planId)) === 'draft'
         )
 
-        const cascadeAcceptedIds: string[] = []
-        if (needsRunAdvance || hasDraftLinkedPlan || openDecisions.length > 0) {
-          const prevRunStatus = currentRunStatus
-          const implRes = await cascadeImplementationStart(tenantId, run.id, {
-            organizationId,
-          })
-          if (implRes.runStatusHops.length > 0) {
-            currentRunStatus =
-              implRes.runStatusHops[implRes.runStatusHops.length - 1]!
-            simRunState.set(run.id, {
-              status: currentRunStatus,
-              result: run.result,
-            })
-            changes.push({
-              record: `run:${run.id}`,
-              from: prevRunStatus,
-              to: currentRunStatus,
-              reason: `Implementation started on Run ${run.id}.`,
-            })
+        if (decisionApprovalError && agreedDecisions.length > 0) {
+          warnOnce(
+            formatHumanDecisionApprovalWarning(
+              run.id,
+              decisionApprovalError.message,
+              agreedDecisions
+            )
+          )
+          // Advance the Run and activate draft Plans directly without calling
+          // cascadeImplementationStart, which would otherwise accept remaining
+          // proposed agreed Decisions via updateDecision.
+          if (needsRunAdvance || hasDraftLinkedPlan) {
+            const prevRunStatus = currentRunStatus
+            const implRes =
+              await advanceRunAndActivatePlansWithoutAcceptingDecisions({
+                tenantId,
+                runId: run.id,
+                planIdList,
+              })
+            if (implRes.runStatusHops.length > 0) {
+              currentRunStatus =
+                implRes.runStatusHops[implRes.runStatusHops.length - 1]!
+              simRunState.set(run.id, {
+                status: currentRunStatus,
+                result: run.result,
+              })
+              changes.push({
+                record: `run:${run.id}`,
+                from: prevRunStatus,
+                to: currentRunStatus,
+                reason: `Implementation started on Run ${run.id}.`,
+              })
+            }
+            for (const activatedPlanId of implRes.activatedPlanIds) {
+              simPlanStatus.set(activatedPlanId, 'active')
+              changes.push({
+                record: `plan:${activatedPlanId}`,
+                from: 'draft',
+                to: 'active',
+                reason: `Implementation started on Run ${run.id}.`,
+              })
+            }
           }
-          for (const activatedPlanId of implRes.activatedPlanIds) {
-            simPlanStatus.set(activatedPlanId, 'active')
-            changes.push({
-              record: `plan:${activatedPlanId}`,
-              from: 'draft',
-              to: 'active',
-              reason: `Implementation started on Run ${run.id}.`,
-            })
-          }
-          cascadeAcceptedIds.push(...implRes.acceptedDecisionIds)
-          for (const openId of implRes.openDecisionIds) {
-            const decision = decisionById.get(openId)
-            const label =
-              formatDecisionDisplayId(decision?.number) ?? openId
+          for (const decision of openDecisions) {
+            const label = formatDecisionDisplayId(decision.number) ?? decision.id
             warnOnce(
-              `Open Decision ${label} ("${decision?.title ?? openId}") left proposed; awaiting user approval.`
+              `Open Decision ${label} ("${decision.title}") left proposed; awaiting user approval.`
             )
           }
-        }
-
-        const recordedAcceptedIds = new Set<string>()
-        for (const acceptedId of [...batchedAcceptedIds, ...cascadeAcceptedIds]) {
-          if (recordedAcceptedIds.has(acceptedId)) continue
-          recordedAcceptedIds.add(acceptedId)
-          changes.push({
-            record: `decision:${acceptedId}`,
-            from: 'proposed',
-            to: 'accepted',
-            reason: `Implementation started on Run ${run.id} (D02).`,
+        } else {
+          // Accept agreed Decisions in one batched write (plus one createMany for
+          // decision.accepted history events) before cascadeImplementationStart so
+          // cascadeImplementationStart does not perform one updateDecision round trip each.
+          const batchedAcceptedIds = await acceptAgreedDecisionsBatched({
+            tenantId,
+            projectId,
+            runId: run.id,
+            issueId: run.issueId,
+            decisions: agreedDecisions,
+            approvalError: decisionApprovalError,
           })
+
+          const cascadeAcceptedIds: string[] = []
+          if (needsRunAdvance || hasDraftLinkedPlan || openDecisions.length > 0) {
+            const prevRunStatus = currentRunStatus
+            const implRes = await cascadeImplementationStart(tenantId, run.id, {
+              organizationId,
+            })
+            if (implRes.runStatusHops.length > 0) {
+              currentRunStatus =
+                implRes.runStatusHops[implRes.runStatusHops.length - 1]!
+              simRunState.set(run.id, {
+                status: currentRunStatus,
+                result: run.result,
+              })
+              changes.push({
+                record: `run:${run.id}`,
+                from: prevRunStatus,
+                to: currentRunStatus,
+                reason: `Implementation started on Run ${run.id}.`,
+              })
+            }
+            for (const activatedPlanId of implRes.activatedPlanIds) {
+              simPlanStatus.set(activatedPlanId, 'active')
+              changes.push({
+                record: `plan:${activatedPlanId}`,
+                from: 'draft',
+                to: 'active',
+                reason: `Implementation started on Run ${run.id}.`,
+              })
+            }
+            cascadeAcceptedIds.push(...implRes.acceptedDecisionIds)
+            for (const openId of implRes.openDecisionIds) {
+              const decision = decisionById.get(openId)
+              const label =
+                formatDecisionDisplayId(decision?.number) ?? openId
+              warnOnce(
+                `Open Decision ${label} ("${decision?.title ?? openId}") left proposed; awaiting user approval.`
+              )
+            }
+          }
+
+          const recordedAcceptedIds = new Set<string>()
+          for (const acceptedId of [
+            ...batchedAcceptedIds,
+            ...cascadeAcceptedIds,
+          ]) {
+            if (recordedAcceptedIds.has(acceptedId)) continue
+            recordedAcceptedIds.add(acceptedId)
+            changes.push({
+              record: `decision:${acceptedId}`,
+              from: 'proposed',
+              to: 'accepted',
+              reason: `Implementation started on Run ${run.id} (D02).`,
+            })
+          }
         }
       }
     }
