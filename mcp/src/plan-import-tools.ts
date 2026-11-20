@@ -82,6 +82,26 @@ export const planReconcileSchema = z.strictObject({
     .default(true)
     .optional()
     .describe('Preview changes without writing. Defaults to true.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      // TODO(guidance): Parameter description for plan.reconcile batch limit.
+      'Maximum number of Runs to reconcile in one apply batch.'
+    ),
+  cursor: z
+    .string()
+    .trim()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      // TODO(guidance): Parameter description for plan.reconcile pagination cursor.
+      'Cursor returned as nextCursor by the previous apply batch.'
+    ),
 })
 
 export const planReconcileOutputSchema = z.object({
@@ -99,6 +119,7 @@ function formatPlanReconcileSummary(result: {
     reason: string
   }>
   warnings: string[]
+  nextCursor?: string | null
 }): string {
   const header = result.dryRun
     ? `Reconcile preview: ${result.changes.length} change(s), ${result.warnings.length} warning(s).`
@@ -115,6 +136,9 @@ function formatPlanReconcileSummary(result: {
   }
   for (const warning of result.warnings) {
     lines.push(`Warning: ${warning}`)
+  }
+  if (result.nextCursor) {
+    lines.push(`More: call again with cursor "${result.nextCursor}".`)
   }
   return lines.join('\n')
 }
@@ -237,6 +261,8 @@ export function registerPlanImportTools(
           ...(args.plan !== undefined ? { plan: args.plan } : {}),
           ...(args.goal !== undefined ? { goal: args.goal } : {}),
           dryRun: args.dryRun ?? true,
+          ...(args.limit !== undefined ? { limit: args.limit } : {}),
+          ...(args.cursor !== undefined ? { cursor: args.cursor } : {}),
         }
       )
 

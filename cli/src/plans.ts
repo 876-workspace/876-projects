@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
-import type { PlanImportResult } from '@876/projects'
+import type { PlanImportResult, PlanReconcileChange } from '@876/projects'
 import { mergePlanImportResults, planImportBatches } from './plans-batches.js'
 import { formatPlanImportSummary } from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
@@ -821,7 +821,20 @@ export async function plansReconcileCommand(
   const project = flagValue(args, '--project')
   const plan = flagValue(args, '--plan')
   const goal = flagValue(args, '--goal')
+  const limitRaw = flagValue(args, '--limit')
   const apply = args.includes('--apply')
+
+  let limit: number | undefined
+  if (args.includes('--limit')) {
+    const parsed = limitRaw !== undefined ? Number(limitRaw) : NaN
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
+      deps.print(
+        'Usage: eight76 plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--limit <1-100>] [--apply]'
+      )
+      return 1
+    }
+    limit = parsed
+  }
 
   if (
     !project ||
@@ -829,7 +842,7 @@ export async function plansReconcileCommand(
     (args.includes('--goal') && !goal)
   ) {
     deps.print(
-      'Usage: eight76 plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--apply]'
+      'Usage: eight76 plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--limit <1-100>] [--apply]'
     )
     return 1
   }
@@ -854,36 +867,117 @@ export async function plansReconcileCommand(
     return 1
   }
 
-  const res = await api.projects.delivery.planReconcile.run(
-    api.organizationId,
-    resolved.id,
-    {
-      ...(plan ? { plan } : {}),
-      ...(goal ? { goal } : {}),
-      dryRun: !apply,
+  if (!apply) {
+    const res = await api.projects.delivery.planReconcile.run(
+      api.organizationId,
+      resolved.id,
+      {
+        ...(plan ? { plan } : {}),
+        ...(goal ? { goal } : {}),
+        dryRun: true,
+      }
+    )
+    if (res.error) {
+      deps.print(
+        `Could not reconcile plans for ${project}: ${res.error.message}`
+      )
+      return 1
     }
-  )
-  if (res.error) {
-    deps.print(`Could not reconcile plans for ${project}: ${res.error.message}`)
-    return 1
+
+    const { changes, warnings } = res.data
+    deps.print(
+      `Dry run: ${changes.length} change(s), ${warnings.length} warning(s).`
+    )
+    if (changes.length === 0) {
+      deps.print('No changes needed.')
+    } else {
+      for (const change of changes) {
+        deps.print(
+          `- ${change.record}: ${change.from ?? 'missing'} -> ${change.to} (${change.reason})`
+        )
+      }
+    }
+    for (const warning of warnings) {
+      deps.print(`Warning: ${warning}`)
+    }
+    return 0
   }
 
-  const { dryRun, changes, warnings } = res.data
+  const allChanges: PlanReconcileChange[] = []
+  const allWarnings: string[] = []
+  const seenWarnings = new Set<string>()
+  const seenCursors = new Set<string>()
+  let cursor: string | undefined
+  let batchNumber = 0
+
+  while (true) {
+    batchNumber += 1
+    const res = await api.projects.delivery.planReconcile.run(
+      api.organizationId,
+      resolved.id,
+      {
+        ...(plan ? { plan } : {}),
+        ...(goal ? { goal } : {}),
+        dryRun: false,
+        ...(limit !== undefined ? { limit } : {}),
+        ...(cursor !== undefined ? { cursor } : {}),
+      }
+    )
+    if (res.error) {
+      deps.print(
+        `Could not reconcile plans for ${project}: ${res.error.message}`
+      )
+      if (batchNumber > 1 && cursor !== undefined) {
+        deps.print(
+          `Completed ${batchNumber - 1} batch(es) (${allChanges.length} change(s), ${allWarnings.length} warning(s)); resume cursor: ${cursor}`
+        )
+      }
+      return 1
+    }
+
+    const { changes, warnings, nextCursor } = res.data
+    allChanges.push(...changes)
+    for (const warning of warnings) {
+      if (!seenWarnings.has(warning)) {
+        seenWarnings.add(warning)
+        allWarnings.push(warning)
+      }
+    }
+
+    if (nextCursor || batchNumber > 1) {
+      deps.print(
+        nextCursor
+          ? `Batch ${batchNumber}: ${changes.length} change(s), ${warnings.length} warning(s) (continuing)...`
+          : `Batch ${batchNumber}: ${changes.length} change(s), ${warnings.length} warning(s).`
+      )
+    }
+
+    if (!nextCursor) {
+      break
+    }
+    if (seenCursors.has(nextCursor)) {
+      deps.print(
+        `Could not reconcile plans for ${project}: server returned repeated cursor "${nextCursor}".`
+      )
+      return 1
+    }
+    seenCursors.add(nextCursor)
+    cursor = nextCursor
+  }
+
   deps.print(
-    dryRun
-      ? `Dry run: ${changes.length} change(s), ${warnings.length} warning(s).`
-      : `Applied ${changes.length} change(s), ${warnings.length} warning(s).`
+    `Applied ${allChanges.length} change(s), ${allWarnings.length} warning(s).`
   )
-  if (changes.length === 0) {
+  if (allChanges.length === 0) {
     deps.print('No changes needed.')
   } else {
-    for (const change of changes) {
+    for (const change of allChanges) {
       deps.print(
         `- ${change.record}: ${change.from ?? 'missing'} -> ${change.to} (${change.reason})`
       )
     }
   }
-  for (const warning of warnings) {
+  for (const warning of allWarnings) {
     deps.print(`Warning: ${warning}`)
   }
 

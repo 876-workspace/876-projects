@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type MockPlan = {
   id: string
@@ -81,6 +81,11 @@ type MockExecution = {
   role: string
   status: string
   reportResult: string | null
+  lastServerActivityAt?: bigint | null
+  lastSessionUpdateAt?: bigint | null
+  sessionActivityAt?: bigint | null
+  startedAt?: bigint | null
+  updatedAt?: bigint | null
   reports: Array<{ status: string; result: string | null }>
 }
 
@@ -96,6 +101,10 @@ type MockDecision = {
   kind: string
   decisionMarkdown: string
   status: string
+  decidedAt?: bigint | null
+  decidedByUserId?: string | null
+  decidedByExecutionId?: string | null
+  updatedAt?: bigint
 }
 
 type MockDecisionReference = {
@@ -546,6 +555,31 @@ const mocks = vi.hoisted(() => {
             .map((row) => ({ ...row }))
         }
       ),
+      updateMany: vi.fn(
+        async ({
+          where,
+          data,
+        }: {
+          where: {
+            tenantId: string
+            id?: string | { in: string[] }
+            status?: string
+          }
+          data: Partial<MockDecision>
+        }) => {
+          let count = 0
+          for (const [id, row] of store.decisions.entries()) {
+            if (row.tenantId !== where.tenantId) continue
+            if (!matchesIn(row.id, where.id)) continue
+            if (where.status !== undefined && row.status !== where.status) {
+              continue
+            }
+            store.decisions.set(id, { ...row, ...data })
+            count += 1
+          }
+          return { count }
+        }
+      ),
     },
     decisionReference: {
       findMany: vi.fn(
@@ -607,6 +641,7 @@ const mocks = vi.hoisted(() => {
             kind?: string
             seenAt?: null
             dedupeKey?: { startsWith: string }
+            OR?: Array<{ dedupeKey?: { startsWith: string } }>
           }
           data: { seenAt: bigint }
         }) => {
@@ -619,6 +654,18 @@ const mocks = vi.hoisted(() => {
               where.dedupeKey?.startsWith &&
               !String(notice.dedupeKey ?? '').startsWith(
                 where.dedupeKey.startsWith
+              )
+            ) {
+              continue
+            }
+            if (
+              where.OR &&
+              !where.OR.some(
+                (clause) =>
+                  clause.dedupeKey?.startsWith &&
+                  String(notice.dedupeKey ?? '').startsWith(
+                    clause.dedupeKey.startsWith
+                  )
               )
             ) {
               continue
@@ -774,6 +821,14 @@ const mocks = vi.hoisted(() => {
         store.deliveryEvents.push(data)
         return data
       }),
+      createMany: vi.fn(
+        async ({ data }: { data: Array<Record<string, unknown>> }) => {
+          for (const item of data) {
+            store.deliveryEvents.push(item)
+          }
+          return { count: data.length }
+        }
+      ),
     },
     activityEvent: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -850,9 +905,12 @@ vi.mock('../../automation/index.js', () => ({
   appendOutboxEvent: mocks.appendOutboxEvent,
 }))
 
-const { reconcileProjectPlans, detectSuspectedDuplicateIssues } = await import(
-  '../delivery.plan-reconcile.js'
-)
+const {
+  reconcileProjectPlans,
+  detectSuspectedDuplicateIssues,
+  DEFAULT_RECONCILE_BATCH_LIMIT,
+  DEFAULT_RECONCILE_TIME_BUDGET_MS,
+} = await import('../delivery.plan-reconcile.js')
 
 function resetStore() {
   const { store } = mocks
@@ -1350,6 +1408,10 @@ beforeEach(() => {
     }
   )
   mocks.appendOutboxEvent.mockResolvedValue(undefined)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
 })
 
 describe('plan.reconcile', () => {
@@ -1962,29 +2024,39 @@ describe('plan.reconcile', () => {
       state: 'merged',
     })
 
-    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
-      dryRun: false,
-    })
-    expect(res.error).toBeNull()
+    const allWarnings: string[] = []
+    let cursor: string | null | undefined = undefined
+    let batches = 0
+    do {
+      batches += 1
+      const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+        dryRun: false,
+        ...(cursor ? { cursor } : {}),
+      })
+      expect(res.error).toBeNull()
+      allWarnings.push(...res.data!.warnings)
+      cursor = res.data!.nextCursor
+    } while (cursor)
+    expect(batches).toBe(3)
 
     expect(mocks.store.runs.get('imprun_rep_ok')!.status).toBe('completed')
     expect(mocks.store.runs.get('imprun_rep_empty')!.status).toBe('proposed')
-    expect(res.data!.warnings).toContainEqual(
+    expect(allWarnings).toContainEqual(
       'Run imprun_rep_empty has no work recorded; left proposed.'
     )
 
     expect(mocks.store.runs.get('imprun_pr_owner')!.status).toBe('completed')
     expect(mocks.store.runs.get('imprun_pr_empty')!.status).toBe('proposed')
-    expect(res.data!.warnings).toContainEqual(
+    expect(allWarnings).toContainEqual(
       'Run imprun_pr_empty has no work recorded; left proposed.'
     )
 
     expect(mocks.store.runs.get('imprun_unattr_a')!.status).toBe('proposed')
     expect(mocks.store.runs.get('imprun_unattr_b')!.status).toBe('proposed')
-    expect(res.data!.warnings).toContainEqual(
+    expect(allWarnings).toContainEqual(
       'Run imprun_unattr_a has no work recorded; left proposed.'
     )
-    expect(res.data!.warnings).toContainEqual(
+    expect(allWarnings).toContainEqual(
       'Run imprun_unattr_b has no work recorded; left proposed.'
     )
 
@@ -2335,5 +2407,747 @@ describe('plan.reconcile', () => {
       )
     ).toHaveLength(1)
     expect(mocks.linksUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('batches apply by limit and cursor covering all Runs once, runs Plan links and Goals only in the final batch, and matches dryRun', async () => {
+    seedGoal({ id: 'ms_batch', key: 'batch-goal', status: 'open' })
+    for (let i = 1; i <= 5; i += 1) {
+      const issueId = `iss_b${i}`
+      const planId = `wpg_b${i}`
+      const runId = `imprun_b${i}`
+      const briefId = `impbrf_b${i}`
+      seedIssue({
+        id: issueId,
+        identifier: `PROJ-${700 + i}`,
+        title: `Batch issue ${i}`,
+        goalId: 'ms_batch',
+        status: 'done',
+        category: 'completed',
+      })
+      seedPlan({
+        id: planId,
+        key: `batch-plan-${i}`,
+        title: `Batch plan ${i}`,
+        status: 'draft',
+      })
+      seedRun({
+        id: runId,
+        issueId,
+        planId,
+        number: i,
+        title: `Batch run ${i}`,
+        status: 'proposed',
+      })
+      seedBrief({
+        id: briefId,
+        runId,
+        key: `0${i}-work`,
+        status: 'ready',
+      })
+      seedExecution({
+        id: `agex_b${i}`,
+        runId,
+        briefId,
+        status: 'completed',
+        reportResult: 'completed',
+        reports: [{ status: 'final', result: 'completed' }],
+      })
+    }
+    // Suspected duplicate issue referencing PROJ-701 (should be reported once on final batch).
+    seedIssue({
+      id: 'iss_dup_701',
+      identifier: 'PROJ-799',
+      title: 'Batch issue 1 (PROJ-701)',
+      goalId: null,
+      status: 'todo',
+      category: 'unstarted',
+    })
+
+    // dryRun ignores limit/cursor and returns full preview in one call with nextCursor: null.
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+      limit: 2,
+      cursor: 'imprun_b2',
+    })
+    expect(preview.error).toBeNull()
+    expect(preview.data!.nextCursor).toBeNull()
+    expect(preview.data!.changes.length).toBeGreaterThan(0)
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+
+    // Apply in batches of 2 Runs.
+    const batch1 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+    })
+    expect(batch1.error).toBeNull()
+    expect(batch1.data!.nextCursor).toBe('imprun_b2')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_b1',
+      'imprun_b2',
+    ])
+    expect(mocks.linksUpdate).not.toHaveBeenCalled()
+    expect(mocks.store.goals.get('ms_batch')!.status).toBe('open')
+    expect(batch1.data!.warnings).toEqual([])
+
+    const batch2 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+      cursor: batch1.data!.nextCursor,
+    })
+    expect(batch2.error).toBeNull()
+    expect(batch2.data!.nextCursor).toBe('imprun_b4')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_b1',
+      'imprun_b2',
+      'imprun_b3',
+      'imprun_b4',
+    ])
+    expect(mocks.linksUpdate).not.toHaveBeenCalled()
+    expect(mocks.store.goals.get('ms_batch')!.status).toBe('open')
+    expect(batch2.data!.warnings).toEqual([])
+
+    const batch3 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+      cursor: batch2.data!.nextCursor,
+    })
+    expect(batch3.error).toBeNull()
+    expect(batch3.data!.nextCursor).toBeNull()
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_b1',
+      'imprun_b2',
+      'imprun_b3',
+      'imprun_b4',
+      'imprun_b5',
+    ])
+    // Final batch links all 5 Plans and completes the Goal.
+    expect(mocks.linksUpdate).toHaveBeenCalledTimes(5)
+    expect(mocks.store.goals.get('ms_batch')!.status).toBe('completed')
+    expect(batch3.data!.warnings).toEqual([
+      'Suspected duplicate Issue PROJ-799 ("Batch issue 1 (PROJ-701)") references existing Issue PROJ-701 ("Batch issue 1"); not modified.',
+    ])
+
+    // Combined apply changes across all batches equal dryRun changes (dryRun == apply).
+    const allAppliedChanges = [
+      ...batch1.data!.changes,
+      ...batch2.data!.changes,
+      ...batch3.data!.changes,
+    ]
+    const toSortedTriples = (
+      changes: Array<{ record: string; from: string | null; to: string }>
+    ) =>
+      changes
+        .map(({ record, from, to }) => ({ record, from, to }))
+        .sort((a, b) =>
+          `${a.record}\u0000${a.from ?? ''}\u0000${a.to}`.localeCompare(
+            `${b.record}\u0000${b.from ?? ''}\u0000${b.to}`
+          )
+        )
+    expect(toSortedTriples(allAppliedChanges)).toEqual(
+      toSortedTriples(preview.data!.changes)
+    )
+    expect([
+      ...batch1.data!.warnings,
+      ...batch2.data!.warnings,
+      ...batch3.data!.warnings,
+    ]).toEqual(preview.data!.warnings)
+
+    // Subsequent reconcile finds zero remaining changes across full pass.
+    const afterPreview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(afterPreview.error).toBeNull()
+    expect(afterPreview.data!.nextCursor).toBeNull()
+    expect(afterPreview.data!.changes).toEqual([])
+
+    const afterChanges: Array<{ record: string; to: string }> = []
+    let afterCursor: string | null | undefined = undefined
+    do {
+      const after = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+        dryRun: false,
+        ...(afterCursor ? { cursor: afterCursor } : {}),
+      })
+      expect(after.error).toBeNull()
+      afterChanges.push(...after.data!.changes)
+      afterCursor = after.data!.nextCursor
+    } while (afterCursor)
+    expect(afterChanges).toEqual([])
+  })
+
+  it('defaults batch limit to DEFAULT_RECONCILE_BATCH_LIMIT (3) Runs per apply call', async () => {
+    expect(DEFAULT_RECONCILE_BATCH_LIMIT).toBe(3)
+    for (let i = 1; i <= 4; i += 1) {
+      seedIssue({
+        id: `iss_d${i}`,
+        identifier: `PROJ-${720 + i}`,
+        status: 'done',
+        category: 'completed',
+      })
+      seedRun({
+        id: `imprun_d${i}`,
+        issueId: `iss_d${i}`,
+        planId: null,
+        status: 'implementing',
+      })
+      seedBrief({ id: `impbrf_d${i}`, runId: `imprun_d${i}`, status: 'ready' })
+      seedExecution({
+        id: `agex_d${i}`,
+        runId: `imprun_d${i}`,
+        briefId: `impbrf_d${i}`,
+        status: 'completed',
+        reportResult: 'completed',
+        reports: [{ status: 'final', result: 'completed' }],
+      })
+    }
+
+    const first = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(first.error).toBeNull()
+    expect(first.data!.nextCursor).toBe('imprun_d3')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_d1',
+      'imprun_d2',
+      'imprun_d3',
+    ])
+
+    const second = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      cursor: first.data!.nextCursor,
+    })
+    expect(second.error).toBeNull()
+    expect(second.data!.nextCursor).toBeNull()
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_d1',
+      'imprun_d2',
+      'imprun_d3',
+      'imprun_d4',
+    ])
+  })
+
+  it('stops starting new Runs once the 15s time guard elapses and resumes from nextCursor across Runs, Plan links, and Goals', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-11-20T10:00:00.000Z'))
+    expect(DEFAULT_RECONCILE_TIME_BUDGET_MS).toBe(15_000)
+
+    seedGoal({ id: 'ms_tg1', key: 'tg-1', status: 'open' })
+    seedGoal({ id: 'ms_tg2', key: 'tg-2', status: 'open' })
+    for (let i = 1; i <= 4; i += 1) {
+      seedIssue({
+        id: `iss_tg${i}`,
+        identifier: `PROJ-${740 + i}`,
+        goalId: i <= 2 ? 'ms_tg1' : 'ms_tg2',
+        status: 'done',
+        category: 'completed',
+      })
+      seedPlan({ id: `wpg_tg${i}`, key: `tg-plan-${i}`, status: 'draft' })
+      seedRun({
+        id: `imprun_tg${i}`,
+        issueId: `iss_tg${i}`,
+        planId: `wpg_tg${i}`,
+        status: 'implementing',
+      })
+      seedBrief({
+        id: `impbrf_tg${i}`,
+        runId: `imprun_tg${i}`,
+        status: 'ready',
+      })
+      seedExecution({
+        id: `agex_tg${i}`,
+        runId: `imprun_tg${i}`,
+        briefId: `impbrf_tg${i}`,
+        status: 'completed',
+        reportResult: 'completed',
+        reports: [{ status: 'final', result: 'completed' }],
+      })
+    }
+
+    // Each Run completion advances fake clock by 8s, so after 2 Runs (16s >= 15s) the guard trips.
+    const defaultCompleteRun = mocks.completeRun.getMockImplementation()!
+    mocks.completeRun.mockImplementation(async (...args) => {
+      const res = await defaultCompleteRun(...args)
+      vi.advanceTimersByTime(8_000)
+      return res
+    })
+
+    // Batch 1 (limit 4): stops after 2 Runs (16s >= 15s) before starting imprun_tg3.
+    const b1 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 4,
+    })
+    expect(b1.error).toBeNull()
+    expect(b1.data!.nextCursor).toBe('imprun_tg2')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_tg1',
+      'imprun_tg2',
+    ])
+
+    // Batch 2 (cursor imprun_tg2): finishes imprun_tg3 & imprun_tg4 (16s >= 15s),
+    // yields before Plan links & Goals with nextCursor: 'imprun_tg4'.
+    const b2 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 4,
+      cursor: b1.data!.nextCursor,
+    })
+    expect(b2.error).toBeNull()
+    expect(b2.data!.nextCursor).toBe('imprun_tg4')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_tg1',
+      'imprun_tg2',
+      'imprun_tg3',
+      'imprun_tg4',
+    ])
+    expect(mocks.linksUpdate).not.toHaveBeenCalled()
+
+    // Make Plan links slow (16s after wpg_tg1) to prove Plan-link continuation cursor.
+    const defaultLinksUpdate = mocks.linksUpdate.getMockImplementation()!
+    mocks.linksUpdate.mockImplementationOnce(async (...args) => {
+      const res = await defaultLinksUpdate(...args)
+      vi.advanceTimersByTime(16_000)
+      return res
+    })
+
+    // Batch 3 (cursor imprun_tg4): 0 Runs, links wpg_tg1 (16s), yields before wpg_tg2.
+    const b3 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 4,
+      cursor: b2.data!.nextCursor,
+    })
+    expect(b3.error).toBeNull()
+    expect(b3.data!.nextCursor).toBe('plan:wpg_tg1')
+    expect(mocks.linksUpdate).toHaveBeenCalledTimes(1)
+
+    // Make Goal 1 slow (16s) to prove Goal continuation cursor.
+    const defaultGoalUpdate = mocks.prisma.goal.update.getMockImplementation()!
+    mocks.prisma.goal.update.mockImplementationOnce(async (...args) => {
+      const res = await defaultGoalUpdate(...args)
+      vi.advanceTimersByTime(16_000)
+      return res
+    })
+
+    // Batch 4 (cursor plan:wpg_tg1): links remaining plans wpg_tg2..4, completes ms_tg1 (16s), yields before ms_tg2.
+    const b4 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 4,
+      cursor: b3.data!.nextCursor,
+    })
+    expect(b4.error).toBeNull()
+    expect(b4.data!.nextCursor).toBe('goal:ms_tg1')
+    expect(mocks.linksUpdate).toHaveBeenCalledTimes(4)
+    expect(mocks.store.goals.get('ms_tg1')!.status).toBe('completed')
+    expect(mocks.store.goals.get('ms_tg2')!.status).toBe('open')
+
+    // Batch 5 (cursor goal:ms_tg1): completes ms_tg2 and finishes with nextCursor: null.
+    const b5 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 4,
+      cursor: b4.data!.nextCursor,
+    })
+    expect(b5.error).toBeNull()
+    expect(b5.data!.nextCursor).toBeNull()
+    expect(mocks.store.goals.get('ms_tg2')!.status).toBe('completed')
+    expect(mocks.completeRun).toHaveBeenCalledTimes(4)
+    expect(mocks.linksUpdate).toHaveBeenCalledTimes(4)
+  })
+
+  it('warns once naming stale blocking Executions with status and last activity, and skips the blocked Run in later batches', async () => {
+    // Run 1: clean, completes in Batch 1.
+    seedIssue({
+      id: 'iss_blk_1',
+      identifier: 'PROJ-761',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_blk_1',
+      issueId: 'iss_blk_1',
+      planId: null,
+      status: 'implementing',
+    })
+    seedBrief({ id: 'impbrf_blk_1', runId: 'imprun_blk_1', status: 'ready' })
+    seedExecution({
+      id: 'agex_blk_1_done',
+      runId: 'imprun_blk_1',
+      briefId: 'impbrf_blk_1',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+
+    // Run 2: has a completed report AND two stale active child executions blocking completion.
+    seedIssue({
+      id: 'iss_blk_2',
+      identifier: 'PROJ-762',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_blk_2',
+      issueId: 'iss_blk_2',
+      planId: null,
+      status: 'implementing',
+    })
+    seedBrief({ id: 'impbrf_blk_2', runId: 'imprun_blk_2', status: 'ready' })
+    seedExecution({
+      id: 'agex_blk_2_done',
+      runId: 'imprun_blk_2',
+      briefId: 'impbrf_blk_2',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+    seedExecution({
+      id: 'agex_blk_2_stale_run',
+      runId: 'imprun_blk_2',
+      briefId: null,
+      parentExecutionId: 'agex_blk_2_done',
+      role: 'implementer',
+      status: 'running',
+      reportResult: null,
+      lastServerActivityAt: 1795000000n,
+      reports: [],
+    })
+    seedExecution({
+      id: 'agex_blk_2_stale_queue',
+      runId: 'imprun_blk_2',
+      briefId: null,
+      parentExecutionId: 'agex_blk_2_done',
+      role: 'reviewer',
+      status: 'queued',
+      reportResult: null,
+      updatedAt: 1794900000n,
+      reports: [],
+    })
+
+    // Run 3: clean, completes in Batch 2 (cursor moved past imprun_blk_2).
+    seedIssue({
+      id: 'iss_blk_3',
+      identifier: 'PROJ-763',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_blk_3',
+      issueId: 'iss_blk_3',
+      planId: null,
+      status: 'implementing',
+    })
+    seedBrief({ id: 'impbrf_blk_3', runId: 'imprun_blk_3', status: 'ready' })
+    seedExecution({
+      id: 'agex_blk_3_done',
+      runId: 'imprun_blk_3',
+      briefId: 'impbrf_blk_3',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+
+    const expectedWarning =
+      'Run imprun_blk_2 could not be completed: This run cannot be completed yet. (executions: agex_blk_2_stale_run (status: running, last activity 2026-11-18T11:06:40.000Z), agex_blk_2_stale_queue (status: queued, last activity 2026-11-17T07:20:00.000Z))'
+
+    // Preview warns with the same details and does not predict completion of imprun_blk_2.
+    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+    expect(preview.error).toBeNull()
+    expect(preview.data!.warnings).toEqual([expectedWarning])
+    expect(
+      preview.data!.changes.some(
+        (c) => c.record === 'run:imprun_blk_2' && c.to === 'completed'
+      )
+    ).toBe(false)
+
+    // Batch 1 (limit 2): processes imprun_blk_1 and imprun_blk_2, warns once, moves cursor to imprun_blk_2.
+    const batch1 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+    })
+    expect(batch1.error).toBeNull()
+    expect(batch1.data!.nextCursor).toBe('imprun_blk_2')
+    expect(batch1.data!.warnings).toEqual([expectedWarning])
+    expect(mocks.store.runs.get('imprun_blk_1')!.status).toBe('completed')
+    expect(mocks.store.runs.get('imprun_blk_2')!.status).toBe('implementing')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_blk_1',
+    ])
+
+    // Batch 2 (cursor imprun_blk_2): skips imprun_blk_2 completely and finishes imprun_blk_3.
+    const batch2 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+      cursor: batch1.data!.nextCursor,
+    })
+    expect(batch2.error).toBeNull()
+    expect(batch2.data!.nextCursor).toBeNull()
+    expect(batch2.data!.warnings).toEqual([])
+    expect(mocks.store.runs.get('imprun_blk_3')!.status).toBe('completed')
+    expect(mocks.completeRun.mock.calls.map((c) => c[1])).toEqual([
+      'imprun_blk_1',
+      'imprun_blk_3',
+    ])
+  })
+
+  it('enriches completeRun execution blocker errors with status and last activity and moves cursor past the Run', async () => {
+    seedIssue({
+      id: 'iss_err_1',
+      identifier: 'PROJ-770',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_err_1',
+      issueId: 'iss_err_1',
+      planId: null,
+      status: 'implementing',
+    })
+    seedBrief({ id: 'impbrf_err_1', runId: 'imprun_err_1', status: 'ready' })
+    seedExecution({
+      id: 'agex_err_1',
+      runId: 'imprun_err_1',
+      briefId: 'impbrf_err_1',
+      status: 'completed',
+      reportResult: 'completed',
+      lastSessionUpdateAt: 1795000000n,
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+    mocks.completeRun.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/completion-blocked',
+        message: 'This run cannot be completed yet.',
+        blockers: [{ kind: 'executions', ids: ['agex_err_1'] }],
+      },
+    })
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+    expect(res.error).toBeNull()
+    expect(res.data!.nextCursor).toBeNull()
+    expect(res.data!.warnings).toEqual([
+      'Run imprun_err_1 could not be completed: This run cannot be completed yet. (executions: agex_err_1 (status: completed, last activity 2026-11-18T11:06:40.000Z))',
+    ])
+  })
+
+  it('accepts 13 agreed Decisions in one batched write with per-Decision history events and zero updateDecision round trips', async () => {
+    seedIssue({
+      id: 'iss_13dec',
+      identifier: 'PROJ-780',
+      status: 'in-progress',
+      category: 'started',
+    })
+    seedPlan({
+      id: 'wpg_13dec',
+      key: 'thirteen-decisions',
+      status: 'draft',
+    })
+    seedPhase({
+      id: 'pphase_13dec',
+      planId: 'wpg_13dec',
+      number: 1,
+      title: 'Phase 1',
+      status: 'planned',
+    })
+    seedRun({
+      id: 'imprun_13dec',
+      issueId: 'iss_13dec',
+      planId: 'wpg_13dec',
+      status: 'proposed',
+    })
+    seedBrief({
+      id: 'impbrf_13dec',
+      runId: 'imprun_13dec',
+      phaseId: 'pphase_13dec',
+      status: 'ready',
+    })
+    seedExecution({
+      id: 'agex_13dec',
+      runId: 'imprun_13dec',
+      briefId: 'impbrf_13dec',
+      status: 'running',
+      reportResult: null,
+      reports: [],
+    })
+    for (let i = 1; i <= 13; i += 1) {
+      seedDecision({
+        id: `impdec_agreed_${i}`,
+        runId: i <= 4 ? 'imprun_13dec' : null,
+        planId: 'wpg_13dec',
+        phaseId: i > 10 ? 'pphase_13dec' : null,
+        number: i,
+        title: `Agreed decision ${i}`,
+        kind: 'decision',
+        status: 'proposed',
+      })
+    }
+    seedDecision({
+      id: 'impdec_open_14',
+      runId: null,
+      planId: 'wpg_13dec',
+      number: 14,
+      title: 'OPEN: Needs user confirmation',
+      kind: 'open-question',
+      decisionMarkdown: 'Default: option A.',
+      status: 'proposed',
+    })
+    mocks.store.executionNotices.push({
+      tenantId: TENANT_ID,
+      kind: 'decision.blocked',
+      seenAt: null,
+      dedupeKey: 'decision-blocker:impdec_agreed_1:impbrf_13dec:agex_13dec',
+    })
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      plan: 'wpg_13dec',
+    })
+
+    expect(res.error).toBeNull()
+    expect(res.data!.nextCursor).toBeNull()
+
+    // Zero per-Decision updateDecision round trips; one batched decision.updateMany + one deliveryEvent.createMany.
+    expect(mocks.updateDecision).not.toHaveBeenCalled()
+    expect(mocks.prisma.decision.updateMany).toHaveBeenCalledTimes(1)
+    expect(mocks.prisma.deliveryEvent.createMany).toHaveBeenCalledTimes(1)
+
+    for (let i = 1; i <= 13; i += 1) {
+      const dec = mocks.store.decisions.get(`impdec_agreed_${i}`)!
+      expect(dec.status).toBe('accepted')
+      expect(dec.decidedAt).toBeTypeOf('bigint')
+    }
+    expect(mocks.store.decisions.get('impdec_open_14')!.status).toBe('proposed')
+
+    const decisionEvents = mocks.store.deliveryEvents.filter(
+      (event) => event.eventType === 'decision.accepted'
+    )
+    expect(decisionEvents).toHaveLength(13)
+    expect(
+      decisionEvents.map((event) => event.subjectId).sort()
+    ).toEqual(
+      Array.from({ length: 13 }, (_, idx) => `impdec_agreed_${idx + 1}`).sort()
+    )
+    for (const event of decisionEvents) {
+      expect(event).toMatchObject({
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        issueId: 'iss_13dec',
+        runId: 'imprun_13dec',
+        subjectType: 'decision',
+        eventType: 'decision.accepted',
+        actorType: 'system',
+        metadata: { fromStatus: 'proposed', toStatus: 'accepted' },
+      })
+    }
+
+    // Stale blocker notice on the accepted decision was cleared.
+    expect(mocks.store.executionNotices[0]!.seenAt).toBeTypeOf('bigint')
+    expect(res.data!.warnings).toContainEqual(
+      expect.stringContaining('Open Decision D14')
+    )
+
+    // Measure per-Run DB write cost on a 13-Decision Run:
+    // 1 decision.updateMany + 1 deliveryEvent.createMany + 1 executionNotice.updateMany (all 13 decisions in 1 tx)
+    // + 1 run.update + 3 run status delivery/activity events + 1 plan.update + 1 step create + 1 brief update + 1 linksUpdate.
+    expect(mocks.prisma.decision.updateMany).toHaveBeenCalledTimes(1)
+    expect(mocks.prisma.deliveryEvent.createMany).toHaveBeenCalledTimes(1)
+    expect(mocks.prisma.executionNotice.updateMany).toHaveBeenCalledTimes(1)
+    expect(mocks.prisma.run.update).toHaveBeenCalledTimes(1)
+    expect(mocks.prisma.plan.update).toHaveBeenCalledTimes(1)
+    expect(mocks.createStep).toHaveBeenCalledTimes(1)
+    expect(mocks.updateBrief).toHaveBeenCalledTimes(1)
+    expect(mocks.linksUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('performs zero DB writes and skips PR link and cascade queries for an already-completed clean Run', async () => {
+    seedGoal({ id: 'ms_clean', key: 'clean-goal', status: 'completed' })
+    seedIssue({
+      id: 'iss_clean',
+      identifier: 'PROJ-790',
+      goalId: 'ms_clean',
+      status: 'done',
+      category: 'completed',
+    })
+    seedPlan({ id: 'wpg_clean', key: 'clean-plan', status: 'completed' })
+    seedPhase({
+      id: 'pphase_clean',
+      planId: 'wpg_clean',
+      number: 1,
+      title: 'Phase 1',
+      status: 'done',
+    })
+    seedRun({
+      id: 'imprun_clean',
+      issueId: 'iss_clean',
+      planId: 'wpg_clean',
+      status: 'completed',
+      result: 'completed',
+    })
+    seedStep({
+      id: 'impstp_clean',
+      runId: 'imprun_clean',
+      key: 'phase-1',
+      sourceRef: 'pphase_clean',
+      status: 'completed',
+    })
+    seedBrief({
+      id: 'impbrf_clean',
+      runId: 'imprun_clean',
+      stepId: 'impstp_clean',
+      phaseId: 'pphase_clean',
+      status: 'completed',
+      closedAt: T0,
+    })
+    seedExecution({
+      id: 'agex_clean',
+      runId: 'imprun_clean',
+      briefId: 'impbrf_clean',
+      status: 'completed',
+      reportResult: 'completed',
+      reports: [{ status: 'final', result: 'completed' }],
+    })
+    mocks.store.planAssociations.push(
+      {
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        planId: 'wpg_clean',
+        targetType: 'run',
+        targetId: 'imprun_clean',
+        relation: 'plans',
+      },
+      {
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        planId: 'wpg_clean',
+        targetType: 'issue',
+        targetId: 'iss_clean',
+        relation: 'plans',
+      },
+      {
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        planId: 'wpg_clean',
+        targetType: 'goal',
+        targetId: 'ms_clean',
+        relation: 'primary_plan',
+      }
+    )
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+    })
+
+    expect(res.error).toBeNull()
+    expect(res.data!.nextCursor).toBeNull()
+    expect(res.data!.changes).toEqual([])
+    expect(res.data!.warnings).toEqual([])
+    expect(mocks.prisma.workItemDevelopmentLink.findMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.brief.update).not.toHaveBeenCalled()
+    expect(mocks.prisma.runStep.update).not.toHaveBeenCalled()
+    expect(mocks.prisma.planPhase.update).not.toHaveBeenCalled()
+    expect(mocks.prisma.plan.update).not.toHaveBeenCalled()
+    expect(mocks.prisma.decision.updateMany).not.toHaveBeenCalled()
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+    expect(mocks.linksUpdate).not.toHaveBeenCalled()
+    expect(mocks.completeRun).not.toHaveBeenCalled()
   })
 })
