@@ -177,7 +177,9 @@ describe('contextual guidance seed', () => {
     expect(entry?.revision.enforcement).toBe('recommended')
     expect(entry?.revision.applicability.workIntents).toEqual(['release'])
     expect(entry?.revision.bodyMarkdown).toContain('# Writing release notes')
-    expect(entry?.revision.bodyMarkdown).toContain('`projects_read resource release_notes`')
+    expect(entry?.revision.bodyMarkdown).toContain(
+      '`projects_read resource release_notes`'
+    )
   })
   it('ORCHESTRATOR_INSTRUCTIONS contains the runbook and shared rules sentence', () => {
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
@@ -236,9 +238,31 @@ describe('contextual guidance seed', () => {
     ).toEqual(['projects/cards/finish'])
     expect(
       nonDefaultSeedEntries
-        .filter((entry) => entry.revision.bodyMarkdown.includes(decisionsPrefix))
+        .filter((entry) =>
+          entry.revision.bodyMarkdown.includes(decisionsPrefix)
+        )
         .map((entry) => entry.artifact.slug)
-    ).toEqual(['projects/cards/planning'])
+    ).toEqual(['projects/cards/planning', 'projects/delivery-lifecycle'])
+  })
+  it('seeds projects/delivery-lifecycle as a mandatory organization-scoped shared rule with all five points and read/skip triggers', () => {
+    const entry = systemGuidanceSeed.find(
+      (e) => e.artifact.slug === 'projects/delivery-lifecycle'
+    )
+    expect(entry).toBeDefined()
+    expect(entry?.artifact.kind).toBe('rule')
+    expect(entry?.artifact.scopeType).toBe('organization')
+    expect(entry?.artifact.scopeId).toBeNull()
+    expect(entry?.revision.enforcement).toBe('mandatory')
+    expect(entry?.revision.applicability.workIntents).toEqual([])
+    const body = entry!.revision.bodyMarkdown
+    expect(body).toContain('**Read when:**')
+    expect(body).toContain('**Skip when:**')
+    expect(body).toContain('--issue')
+    expect(body).toContain('--goal')
+    expect(body).toContain('Statuses flow on their own')
+    expect(body).toContain('Starting implementation accepts agreed Decisions')
+    expect(body).toContain('An open Decision blocks only its own part')
+    expect(body).toContain('plan.reconcile')
   })
   it('every card in systemGuidanceSeed is within 120 words', () => {
     for (const entry of systemGuidanceSeed) {

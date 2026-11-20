@@ -780,14 +780,24 @@ const harnessGuides = [
   },
 ]
 
-const rules = [
+const rules: Array<{
+  slug: string
+  name: string
+  summary: string
+  enforcement: 'mandatory' | 'recommended' | 'optional'
+  scopeType?: 'system' | 'organization'
+  workIntents: string[]
+  changeSummary: string
+  body: string
+}> = [
   {
     slug: 'projects/release-notes',
     name: 'Writing release notes',
     summary:
       'Draft release notes from projects_read resource release_notes only, matching views, audiences, store limits, and evidence.',
-    enforcement: 'recommended' as const,
+    enforcement: 'recommended',
     workIntents: ['release'],
+    changeSummary: 'Publish release notes rule',
     body: `# Writing release notes
 
 Applies when drafting any note view of a Release (\`projects_read resource release_notes\`, \`projects_write resource release_notes action update\`).
@@ -838,11 +848,37 @@ Follow \`releases.notes.style\`: \`plain\` (short sentences, no jargon), \`detai
 item), \`technical\` (names APIs and options; still no internal paths). Write each locale in \`releases.notes.locales\`;
 translate meaning, not word order.`,
   },
+  {
+    slug: 'projects/delivery-lifecycle',
+    name: 'Delivery lifecycle',
+    summary:
+      'Import plans with the existing Issue and Goal; statuses flow on their own; starting implementation accepts agreed Decisions; open Decisions block only their own part (propose a default, keep going); run plan.reconcile before removing a plan folder.',
+    enforcement: 'mandatory',
+    scopeType: 'organization',
+    workIntents: [],
+    changeSummary: 'Publish shared delivery lifecycle rule',
+    body: `# Delivery lifecycle
+
+**Read when:** planning, importing, implementing, delegating, reconciling, or closing work tracked in 876 Projects.
+
+**Skip when:** making a small untracked edit with no plan, Run, Decision, or 876 Projects lifecycle step.
+
+- **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
+- **Statuses flow on their own.** Briefs, phases/Steps, Runs, Plans, Run-linked Issues, and Goals update server-side from final Execution Reports, Run completion, and Issue state transitions. Submit a final Execution Report and complete the Run instead of closing each layer by hand.
+- **Starting implementation accepts agreed Decisions.** When implementation of a Run starts, its Plan becomes active and every Decision agreed in discussion (or recorded as the default under delegated authority) becomes accepted.
+- **An open Decision blocks only its own part.** Mark unresolved Decisions open (\`kind: "open-question"\` or a title starting with \`OPEN:\`) and propose a recommended default in the decision text. Only the Briefs or phases referencing that open Decision wait; keep going on every unblocked part.
+- **Run \`plan.reconcile\` before removing a plan folder.** After merging, run \`eight76 run finalize\` and run the \`plan.reconcile\` workflow (\`dryRun\`) or \`eight76 plans reconcile\` until nothing remains, then delete \`plans/<slug>/\` in the same pull request.
+`,
+  },
 ]
 
 export const ORGANIZATION_REQUIRED_GUIDES: ReadonlySet<string> = new Set([
   'projects/planning-folder',
   'projects/progressive-docs',
+])
+
+export const ORGANIZATION_SHARED_RULES: ReadonlySet<string> = new Set([
+  'projects/delivery-lifecycle',
 ])
 
 export const systemGuidanceSeed = [
@@ -972,6 +1008,7 @@ export const systemGuidanceSeed = [
       name: rule.name,
       description: rule.summary,
       kind: 'rule',
+      ...(rule.scopeType ? { scopeType: rule.scopeType } : {}),
     }),
     revision: guidanceRevisionInputSchema.parse({
       bodyMarkdown: rule.body,
@@ -980,7 +1017,7 @@ export const systemGuidanceSeed = [
       applicability: guidanceApplicabilitySchema.parse({
         workIntents: rule.workIntents,
       }),
-      changeSummary: 'Publish release notes rule',
+      changeSummary: rule.changeSummary,
     }),
   })),
 ]
