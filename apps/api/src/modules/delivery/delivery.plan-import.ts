@@ -733,6 +733,83 @@ export async function importPlanningFolder(
       }
     : parsed.goal
 
+  let issueId: string | null = null
+  let resolvedIssue: {
+    id: string
+    identifier?: string | null
+    projectId?: string | null
+    goalId?: string | null
+  } | null = null
+  let issueAction: PlanImportItem['action'] = 'unchanged'
+  const manifestHasIssue = Boolean(
+    parsed.manifest &&
+    typeof parsed.manifest === 'object' &&
+    !Array.isArray(parsed.manifest) &&
+    typeof (parsed.manifest as Record<string, unknown>).issue === 'string' &&
+    String((parsed.manifest as Record<string, unknown>).issue).trim()
+  )
+
+  if (input.issue) {
+    const resolved = await issuesService.retrieve(organizationId, input.issue)
+    if (resolved.error) return { data: null, error: resolved.error }
+    if (resolved.data.projectId !== projectId) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: { reason: 'The Issue belongs to another Project.' },
+        }),
+      }
+    }
+    issueId = resolved.data.id
+    resolvedIssue = resolved.data
+    issueAction = 'unchanged'
+  } else if (parsed.issueKey) {
+    const resolved = await issuesService.retrieve(
+      organizationId,
+      parsed.issueKey
+    )
+    if (!resolved.error) {
+      if (resolved.data.projectId !== projectId) {
+        if (manifestHasIssue) {
+          return {
+            data: null,
+            error: getError('projects/plan-import-invalid', {
+              params: { reason: 'The Issue belongs to another Project.' },
+            }),
+          }
+        }
+        problems.push({
+          path: 'plan.md',
+          message: `Issue ${parsed.issueKey} in the plan title belongs to another Project; ignored it.`,
+        })
+      } else {
+        issueId = resolved.data.id
+        resolvedIssue = resolved.data
+        issueAction = 'unchanged'
+      }
+    } else if (
+      resolved.error.code !== 'projects/issue-not-found' ||
+      manifestHasIssue
+    ) {
+      return { data: null, error: resolved.error }
+    }
+  }
+
+  if (!issueId && existingRun) {
+    issueId = existingRun.issueId
+    issueAction = 'unchanged'
+    if (goalSpec) {
+      const existingIssueRes = await issuesService.retrieve(
+        organizationId,
+        issueId
+      )
+      if (existingIssueRes.error) {
+        return { data: null, error: existingIssueRes.error }
+      }
+      resolvedIssue = existingIssueRes.data
+    }
+  }
+
   let goalId: string | null = null
   if (goalSpec) {
     const goalsRes = await workStructure.listGoals(organizationId, projectId)
@@ -803,74 +880,7 @@ export async function importPlanningFolder(
     }
   }
 
-  let issueId: string | null = null
-  let resolvedIssue: {
-    id: string
-    identifier?: string | null
-    projectId?: string | null
-    goalId?: string | null
-  } | null = null
-  let issueAction: PlanImportItem['action'] = 'unchanged'
-  const manifestHasIssue = Boolean(
-    parsed.manifest &&
-      typeof parsed.manifest === 'object' &&
-      !Array.isArray(parsed.manifest) &&
-      typeof (parsed.manifest as Record<string, unknown>).issue === 'string' &&
-      String((parsed.manifest as Record<string, unknown>).issue).trim()
-  )
-
-  if (input.issue) {
-    const resolved = await issuesService.retrieve(organizationId, input.issue)
-    if (resolved.error) return { data: null, error: resolved.error }
-    if (resolved.data.projectId !== projectId) {
-      return {
-        data: null,
-        error: getError('projects/plan-import-invalid', {
-          params: { reason: 'The Issue belongs to another Project.' },
-        }),
-      }
-    }
-    issueId = resolved.data.id
-    resolvedIssue = resolved.data
-    issueAction = 'unchanged'
-  } else if (parsed.issueKey) {
-    const resolved = await issuesService.retrieve(
-      organizationId,
-      parsed.issueKey
-    )
-    if (!resolved.error) {
-      if (resolved.data.projectId !== projectId) {
-        return {
-          data: null,
-          error: getError('projects/plan-import-invalid', {
-            params: { reason: 'The Issue belongs to another Project.' },
-          }),
-        }
-      }
-      issueId = resolved.data.id
-      resolvedIssue = resolved.data
-      issueAction = 'unchanged'
-    } else if (
-      resolved.error.code !== 'projects/issue-not-found' ||
-      manifestHasIssue
-    ) {
-      return { data: null, error: resolved.error }
-    }
-  }
-
-  if (!issueId && existingRun) {
-    issueId = existingRun.issueId
-    issueAction = 'unchanged'
-    if (goalSpec) {
-      const existingIssueRes = await issuesService.retrieve(
-        organizationId,
-        issueId
-      )
-      if (!existingIssueRes.error) {
-        resolvedIssue = existingIssueRes.data
-      }
-    }
-  } else if (!issueId) {
+  if (!issueId && !existingRun) {
     issueAction = 'created'
     if (!input.dryRun) {
       const createIssueResult = await writePlanningFile(
@@ -1090,7 +1100,8 @@ export async function importPlanningFolder(
         linksRes.error &&
         goalId &&
         missingLinks.some(
-          (link) => link.targetType === 'goal' && link.relation === 'primary_plan'
+          (link) =>
+            link.targetType === 'goal' && link.relation === 'primary_plan'
         ) &&
         `${linksRes.error.message} ${linksRes.error.description ?? ''}`.includes(
           'already has a primary plan'
@@ -1105,16 +1116,13 @@ export async function importPlanningFolder(
               : link
           )
         )
-        linksRes = await writePlanningFile(
-          'plan.md',
-          'plan-links-update',
-          () =>
-            plansService.linksUpdate(
-              organizationId,
-              projectId,
-              planId,
-              fallbackLinks
-            )
+        linksRes = await writePlanningFile('plan.md', 'plan-links-update', () =>
+          plansService.linksUpdate(
+            organizationId,
+            projectId,
+            planId,
+            fallbackLinks
+          )
         )
         if (!linksRes.error) {
           problems.push({

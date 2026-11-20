@@ -41,7 +41,10 @@ export async function completeRun(
   body: CompleteRunBody = {},
   humanUserId: string | null = null,
   systemInterruption = false,
-  transaction?: Prisma.TransactionClient
+  transaction?: Prisma.TransactionClient,
+  // Server-side completion (e.g. run.finalize after a merged PR) with no human
+  // or execution actor: recorded as actorType system, never as a user.
+  systemActor = false
 ): Promise<ServiceResult<SerializedRun>> {
   if (body.result === 'interrupted' && !humanUserId && !systemInterruption)
     return {
@@ -74,7 +77,12 @@ export async function completeRun(
       !['implementer', 'orchestrator'].includes(finalizer.role)
     )
       return { data: null, error: getError('projects/execution-not-found') }
-  } else if (!body.finalizingExecutionId && !humanUserId && !systemInterruption)
+  } else if (
+    !body.finalizingExecutionId &&
+    !humanUserId &&
+    !systemInterruption &&
+    !systemActor
+  )
     return {
       data: null,
       error: getError('projects/execution-required', {

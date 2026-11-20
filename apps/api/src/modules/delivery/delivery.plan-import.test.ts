@@ -2127,4 +2127,139 @@ describe('delivery.plan-import', () => {
       ])
     )
   })
+
+  it('23. failing Issue resolution fails the import before any Goal is created', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_9', projectId: 'prj_elsewhere' })
+    )
+    const wrongProject = await importPlanningFolder(orgId, projectId, {
+      folder: 'orphan-goal',
+      issue: 'iss_9',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan\n\nGoal: Orphan Goal\n\nBody.',
+        },
+      ],
+    })
+    expect(wrongProject.error?.code).toBe('projects/plan-import-invalid')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+
+    setDefaults()
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(failure('projects/issue-not-found'))
+    const missingIssue = await importPlanningFolder(orgId, projectId, {
+      folder: 'orphan-goal-missing',
+      issue: 'PROJ-999',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan\n\nGoal: Orphan Goal\n\nBody.',
+        },
+      ],
+    })
+    expect(missingIssue.error?.code).toBe('projects/issue-not-found')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+  })
+
+  it('24. a title key for an Issue in another Project is a warning and falls through to existing Run Issue or creates a new Issue', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
+    )
+    mocks.workStructureCreateGoal.mockResolvedValue(
+      ok({ id: 'ms_new', key: 'new-goal', name: 'New Goal' })
+    )
+    mocks.issuesCreate.mockResolvedValue(
+      ok({ id: 'iss_new', identifier: 'PROJ-1', projectId, goalId: 'ms_new' })
+    )
+    const freshResult = await importPlanningFolder(orgId, projectId, {
+      folder: 'title-key-elsewhere',
+      files: [
+        {
+          path: 'plan.md',
+          content: '# Plan (OTHER-77)\n\nGoal: New Goal\n\nBody.',
+        },
+      ],
+    })
+    expect(freshResult.error).toBeNull()
+    expect(freshResult.data?.issueId).toBe('iss_new')
+    expect(mocks.issuesCreate).toHaveBeenCalledTimes(1)
+    expect(freshResult.data?.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'plan.md',
+          message: expect.stringContaining('OTHER-77'),
+        }),
+      ])
+    )
+
+    // With an existing Run, falls through to existingRun.issueId instead of creating a new Issue
+    setDefaults()
+    mockFresh()
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_1',
+      status: 'active',
+      updatedAt: 1000n,
+    })
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({
+        page: {
+          body: '# Plan (OTHER-77)\n\nBody.',
+          currentRevisionId: 'rev_1',
+        },
+        associations: [],
+      })
+    )
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue({
+      id: 'run_existing',
+      issueId: 'iss_existing',
+      status: 'implementing',
+      planId: 'plan_1',
+      planRevisionId: 'rev_1',
+    })
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
+    )
+    const existingRunResult = await importPlanningFolder(orgId, projectId, {
+      folder: 'title-key-elsewhere-existing',
+      files: [{ path: 'plan.md', content: '# Plan (OTHER-77)\n\nBody.' }],
+    })
+    expect(existingRunResult.error).toBeNull()
+    expect(existingRunResult.data?.issueId).toBe('iss_existing')
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+    expect(existingRunResult.data?.problems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'plan.md',
+          message: expect.stringContaining('OTHER-77'),
+        }),
+      ])
+    )
+  })
+
+  it('25. a manifest Issue in another Project still fails the import before any Goal or Issue is created', async () => {
+    mockFresh()
+    mocks.workStructureListGoals.mockResolvedValue(ok([]))
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_77', identifier: 'OTHER-77', projectId: 'prj_elsewhere' })
+    )
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'manifest-key-elsewhere',
+      files: [
+        { path: 'plan.md', content: '# Plan\n\nGoal: Orphan Goal\n\nBody.' },
+        {
+          path: 'manifest.json',
+          content: JSON.stringify({ issue: 'OTHER-77' }),
+        },
+      ],
+    })
+    expect(result.error?.code).toBe('projects/plan-import-invalid')
+    expect(mocks.workStructureCreateGoal).not.toHaveBeenCalled()
+    expect(mocks.issuesCreate).not.toHaveBeenCalled()
+  })
 })

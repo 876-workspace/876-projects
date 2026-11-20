@@ -419,7 +419,8 @@ export async function finalizeRun(
           reconcileNote = `stored PR state used (${reconciled.error?.code ?? 'reconcile failed'})`
         } else if (
           reconciled.error &&
-          reconciled.error.code !== 'projects/github-repository-not-connected' &&
+          reconciled.error.code !==
+            'projects/github-repository-not-connected' &&
           reconciled.error.code !== 'projects/github-integration-removed'
         ) {
           linksFailed = reconciled.error.message
@@ -589,7 +590,10 @@ export async function finalizeRun(
           completionSummary,
           ...(runningRoot ? { finalizingExecutionId: runningRoot.id } : {}),
         },
-        runningRoot ? null : (run.createdByUserId ?? 'system:run-finalize')
+        null,
+        false,
+        undefined,
+        !runningRoot
       )
       if (completeRes.error) {
         const blockerDetails = completeRes.error.blockers?.length
@@ -605,12 +609,12 @@ export async function finalizeRun(
   const runCompleted = currentRunStatus === 'completed'
   const runNotCompletedBlocker: string | null = runCompleted
     ? null
-    : completionBlocker ??
+    : (completionBlocker ??
       (isTerminalRunStatus(currentRunStatus)
         ? `Run ${run.id} is ${currentRunStatus} (not completed); refusing cleanup receipt and plan-folder removal.`
         : prState === 'merged' && !prStateFromReconcile
           ? `Run ${run.id} is ${currentRunStatus} (not completed): PR state is stored (not reconciled); refusing cleanup receipt and plan-folder removal.`
-          : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`)
+          : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`))
 
   const allExecutionIds = ownExecutions.map((e) => e.id)
   const openChildren = ownExecutions.filter(
@@ -650,10 +654,10 @@ export async function finalizeRun(
       : runNotCompletedBlocker
   const shouldRemovePlanFolder = Boolean(
     planFolder &&
-      planSafelyRecorded &&
-      runCompleted &&
-      ((prState === 'merged' && prStateFromReconcile) ||
-        input.removePlanFolder === true)
+    planSafelyRecorded &&
+    runCompleted &&
+    ((prState === 'merged' && prStateFromReconcile) ||
+      input.removePlanFolder === true)
   )
 
   const clientWork: RunFinalizeClientWorkItem[] = [
