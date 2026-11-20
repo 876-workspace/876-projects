@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   listDependenciesByRun: vi.fn(),
   listReferencesToTarget: vi.fn(),
   listDecisionsByScope: vi.fn(),
+  listDecisionsByIds: vi.fn(),
   retrieveDecision: vi.fn(),
   listDecisionRevisions: vi.fn().mockResolvedValue([]),
   listExecutionsByRun: vi.fn(),
@@ -142,6 +143,7 @@ vi.mock('../delivery.repository.js', () => ({
     mocks.listReferencesToTarget(...args),
   listDecisionsByScope: (...args: unknown[]) =>
     mocks.listDecisionsByScope(...args),
+  listDecisionsByIds: (...args: unknown[]) => mocks.listDecisionsByIds(...args),
   retrieveDecision: (...args: unknown[]) => mocks.retrieveDecision(...args),
   listDecisionRevisions: (...args: unknown[]) =>
     mocks.listDecisionRevisions(...args),
@@ -204,6 +206,7 @@ beforeEach(() => {
   mocks.listDependenciesByRun.mockImplementation(async () => [])
   mocks.listReferencesToTarget.mockImplementation(async () => [])
   mocks.listDecisionsByScope.mockImplementation(async () => [])
+  mocks.listDecisionsByIds.mockImplementation(async () => [])
   mocks.retrieveDecision.mockImplementation(async () => null)
   mocks.listExecutionsByRun.mockImplementation(async () => [])
   mocks.listCompletionReportsByRun.mockImplementation(async () => [])
@@ -1233,7 +1236,7 @@ describe('brief context corrections (17d)', () => {
           return []
         }
       )
-      mocks.prismaDecisionFindMany.mockResolvedValue([
+      mocks.listDecisionsByIds.mockResolvedValue([
         {
           id: 'dec_open_1',
           number: 2,
@@ -1272,23 +1275,14 @@ describe('brief context corrections (17d)', () => {
       expect(queriedTargetTypes).not.toContain('run-step')
       expect(queriedTargetTypes).not.toContain('step')
 
-      // All referenced Decisions are loaded in ONE batch query, never via a per-reference retrieveDecision loop.
-      expect(mocks.prismaDecisionFindMany).toHaveBeenCalledTimes(1)
-      expect(mocks.prismaDecisionFindMany).toHaveBeenCalledWith({
-        where: {
-          tenantId: 'tenant',
-          id: { in: ['dec_open_1', 'dec_open_2'] },
-        },
-        select: {
-          id: true,
-          number: true,
-          title: true,
-          kind: true,
-          status: true,
-          decisionMarkdown: true,
-        },
-      })
+      // All referenced Decisions are loaded in ONE repository batch call, never via a per-reference retrieveDecision loop or direct prisma query.
+      expect(mocks.listDecisionsByIds).toHaveBeenCalledTimes(1)
+      expect(mocks.listDecisionsByIds).toHaveBeenCalledWith('tenant', [
+        'dec_open_1',
+        'dec_open_2',
+      ])
       expect(mocks.retrieveDecision).not.toHaveBeenCalled()
+      expect(mocks.prismaDecisionFindMany).not.toHaveBeenCalled()
 
       expect(blocked.data?.decisionBlockers).toEqual([
         {
@@ -1318,7 +1312,7 @@ describe('brief context corrections (17d)', () => {
       )
 
       // Once accepted, the blocker clears from both structured output and markdown.
-      mocks.prismaDecisionFindMany.mockResolvedValue([
+      mocks.listDecisionsByIds.mockResolvedValue([
         {
           id: 'dec_open_1',
           number: 2,

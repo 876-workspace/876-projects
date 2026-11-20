@@ -63,6 +63,7 @@ export const createDelegationInputSchema = z
     after: z.array(z.string().trim().min(1)).max(100).optional(),
     continuationNote: z.string().trim().min(1).max(10000).optional(),
     clientRequestId: z.string().trim().min(1).max(200).optional(),
+    allowOpenDecisions: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.task || data.briefId), {
     message: 'Provide task or briefId when creating a delegation.',

@@ -956,6 +956,7 @@ export const createExecutionBodySchema = z.strictObject({
   runtime: executionRuntimeSchema.nullable().optional(),
   usage: executionUsageSchema.nullable().optional(),
   startedAt: z.number().int().nullable().optional(),
+  allowOpenDecisions: z.boolean().optional(),
 })
 
 export const updateExecutionBodySchema = z
@@ -1145,6 +1146,7 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   continuationNote: z.string().trim().max(2000).nullish(),
   correction: requiredText(200).nullish(),
   identity: briefAttemptIdentitySchema.optional(),
+  allowOpenDecisions: z.boolean().optional(),
 })
 
 export const DELEGATION_ROLES = [
@@ -1180,6 +1182,7 @@ export const createDelegationBodySchema = z
     after: z.array(requiredText(200)).max(100).optional(),
     continuationNote: z.string().trim().min(1).max(10000).optional(),
     clientRequestId: requiredText(200).optional(),
+    allowOpenDecisions: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.task || data.briefId), {
     message: 'Provide task or briefId when creating a delegation.',

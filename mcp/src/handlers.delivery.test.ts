@@ -1195,6 +1195,70 @@ describe('delivery handlers', () => {
     }
   })
 
+  it('forwards allowOpenDecisions: true from handleBriefContext and handleExecutionCreate', async () => {
+    const attemptSpy = vi
+      .spyOn(client.delivery.briefs, 'attempt')
+      .mockResolvedValueOnce({
+        data: {
+          execution: { ...mockExecution, id: 'agex_override_join' },
+          brief: mockBrief,
+          attempt: 1,
+          created: true,
+        },
+        error: null,
+      })
+    vi.spyOn(client.delivery.briefs, 'context').mockResolvedValueOnce({
+      data: {
+        object: 'projects.brief-context',
+        issue: mockIssue,
+        run: mockRun,
+        brief: mockBrief,
+        step: mockStep,
+        decisions: [],
+        dependencies: [],
+        criteria: [],
+        checks: [],
+        attempts: [],
+        markdown: '# Brief context',
+      },
+      error: null,
+    })
+
+    const briefRes = await handleBriefContext(client, config, {
+      brief: 'impbrf_1',
+      allowOpenDecisions: true,
+    })
+    expect(briefRes.isError).toBeFalsy()
+    expect(attemptSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'impbrf_1',
+      expect.objectContaining({ allowOpenDecisions: true })
+    )
+
+    const createExecSpy = vi
+      .spyOn(client.delivery.executions, 'create')
+      .mockResolvedValueOnce({
+        data: mockExecution,
+        error: null,
+      })
+    const execRes = await handleExecutionCreate(client, config, {
+      run: 'imprun_1',
+      role: 'implementer',
+      briefId: 'impbrf_1',
+      allowOpenDecisions: true,
+    })
+    expect(execRes.isError).toBeFalsy()
+    expect(createExecSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'imprun_1',
+      expect.objectContaining({
+        role: 'implementer',
+        briefId: 'impbrf_1',
+        allowOpenDecisions: true,
+      })
+    )
+  })
+
   it('decision.create records the decision', async () => {
     const createSpy = vi
       .spyOn(client.delivery.decisions, 'create')

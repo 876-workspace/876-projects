@@ -197,10 +197,16 @@ describe('parseRunArgs', () => {
           'n',
           '--brief',
           'brf_1',
+          '--allow-open-decisions',
         ],
         cwd
       )
-    ).toMatchObject({ harness: 'codex', model: 'gpt-5', brief: 'brf_1' })
+    ).toMatchObject({
+      harness: 'codex',
+      model: 'gpt-5',
+      brief: 'brf_1',
+      allowOpenDecisions: true,
+    })
   })
 
   it.each([
@@ -309,6 +315,30 @@ describe('commandRun', () => {
       parentExecutionId: 'exe_parent',
       title: 'n',
       briefId: 'brf_1',
+      target: { harness: 'claude', model: 'sonnet' },
+    })
+  })
+
+  it('forwards allowOpenDecisions: true when --allow-open-decisions is passed with --brief', async () => {
+    const { run, create } = setup()
+    expect(
+      await run(
+        '--harness',
+        'claude',
+        '--model',
+        'sonnet',
+        '--name',
+        'n',
+        '--brief',
+        'brf_1',
+        '--allow-open-decisions'
+      )
+    ).toBe(0)
+    expect(create.mock.calls[0]![1]).toEqual({
+      parentExecutionId: 'exe_parent',
+      title: 'n',
+      briefId: 'brf_1',
+      allowOpenDecisions: true,
       target: { harness: 'claude', model: 'sonnet' },
     })
   })

@@ -5862,6 +5862,7 @@ export type CreateExecutionInput = {
   runtime?: RuntimeSelectionInput | null
   usage?: ExecutionUsageInput | null
   startedAt?: number | null
+  allowOpenDecisions?: boolean
 }
 export type UpdateExecutionInput = {
   expectedUpdatedAt?: number | null
@@ -6484,6 +6485,7 @@ export type BriefAttemptInput = {
     role?: string
     source?: 'observed' | 'reported'
   }
+  allowOpenDecisions?: boolean
 }
 
 export const briefAttemptResultSchema = z.object({

@@ -241,6 +241,50 @@ describe('eight76 delegate CLI', () => {
     )
   })
 
+  it('passes allowOpenDecisions: true when --allow-open-decisions is given with --brief', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child_override',
+        executionId: 'agex_child_override',
+        briefId: 'impbrf_blocked',
+        runId: 'run_cli',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'impbrf_blocked', key: 'PRJ-B9', title: 'Blocked brief' },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      executionId: 'agex_child_override',
+      profile: 'claude',
+      state: 'running',
+      warnings: [],
+    })
+
+    const out = collector()
+    const code = await runCli(
+      ['delegate', '--brief', 'impbrf_blocked', '--allow-open-decisions'],
+      env,
+      out
+    )
+
+    expect(code).toBe(0)
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        parentExecutionId: 'agex_parent_root',
+        briefId: 'impbrf_blocked',
+        allowOpenDecisions: true,
+      })
+    )
+  })
+
   it('prints daemon unreachable summary with native command when daemon cannot be reached', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
 

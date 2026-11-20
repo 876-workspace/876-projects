@@ -14,7 +14,19 @@ const managed = vi.hoisted(() => ({
   listDelegations: vi.fn(),
 }))
 
+const executionServiceMock = vi.hoisted(() => ({
+  joinBriefAttempt: vi.fn(),
+  createExecution: vi.fn(),
+}))
+
 vi.mock('../delivery.managed-delegation-service.js', () => managed)
+vi.mock('../delivery.execution-service.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../delivery.execution-service.js')
+  >()),
+  joinBriefAttempt: executionServiceMock.joinBriefAttempt,
+  createExecution: executionServiceMock.createExecution,
+}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({
     id: 'prjten_test_1',
@@ -150,6 +162,162 @@ describe('delegations HTTP routes', () => {
       'exec_parent',
       { taskId: 'exec_child_1' },
       null
+    )
+  })
+
+  it('POST /delivery/delegations returns 409 without allowOpenDecisions and passes allowOpenDecisions: true through to allow launch', async () => {
+    managed.createDelegation.mockImplementation(
+      async (_orgId: string, body: { allowOpenDecisions?: boolean }) => {
+        if (body.allowOpenDecisions !== true) {
+          return {
+            data: null,
+            error: getError('projects/brief-blocked-by-decision', {
+              params: {
+                briefKey: '02-auth',
+                decisions: 'D03 (impdec_open_2): OPEN: Token TTL',
+              },
+            }),
+          }
+        }
+        return {
+          data: {
+            taskId: 'exec_child_override',
+            executionId: 'exec_child_override',
+            briefId: 'impbrf_blocked',
+            runId: 'run_1',
+            status: 'queued',
+            workState: 'none',
+            hasPendingQuestion: false,
+          },
+          error: null,
+        }
+      }
+    )
+
+    const blocked = await post('/delegations', {
+      parentExecutionId: 'exec_parent',
+      briefId: 'impbrf_blocked',
+      role: 'implementer',
+    })
+    expect(blocked.status).toBe(409)
+    expect(blocked.body.data).toBeNull()
+    expect(blocked.body.error.code).toBe('projects/brief-blocked-by-decision')
+
+    const allowed = await post('/delegations', {
+      parentExecutionId: 'exec_parent',
+      briefId: 'impbrf_blocked',
+      role: 'implementer',
+      allowOpenDecisions: true,
+    })
+    expect(allowed.status).toBe(201)
+    expect(allowed.body.error).toBeNull()
+    expect(allowed.body.data.executionId).toBe('exec_child_override')
+    expect(managed.createDelegation).toHaveBeenLastCalledWith(
+      'org_1',
+      expect.objectContaining({
+        parentExecutionId: 'exec_parent',
+        briefId: 'impbrf_blocked',
+        allowOpenDecisions: true,
+      }),
+      null
+    )
+  })
+
+  it('POST /delivery/briefs/:briefId/attempts returns 409 without allowOpenDecisions and passes allowOpenDecisions: true through', async () => {
+    executionServiceMock.joinBriefAttempt.mockImplementation(
+      async (
+        _orgId: string,
+        _briefId: string,
+        body: { allowOpenDecisions?: boolean }
+      ) => {
+        if (body.allowOpenDecisions !== true) {
+          return {
+            data: null,
+            error: getError('projects/brief-blocked-by-decision', {
+              params: {
+                briefKey: '02-auth',
+                decisions: 'D03 (impdec_open_2): OPEN: Token TTL',
+              },
+            }),
+          }
+        }
+        return {
+          data: {
+            execution: { id: 'agex_joined_override' },
+            brief: { id: 'impbrf_blocked' },
+            attempt: 1,
+            created: true,
+          },
+          error: null,
+        }
+      }
+    )
+
+    const blocked = await post('/briefs/impbrf_blocked/attempts', {})
+    expect(blocked.status).toBe(409)
+    expect(blocked.body.error.code).toBe('projects/brief-blocked-by-decision')
+
+    const allowed = await post('/briefs/impbrf_blocked/attempts', {
+      allowOpenDecisions: true,
+    })
+    expect(allowed.status).toBe(201)
+    expect(allowed.body.error).toBeNull()
+    expect(allowed.body.data.execution.id).toBe('agex_joined_override')
+    expect(executionServiceMock.joinBriefAttempt).toHaveBeenLastCalledWith(
+      'org_1',
+      'impbrf_blocked',
+      expect.objectContaining({ allowOpenDecisions: true })
+    )
+  })
+
+  it('POST /delivery/runs/:runId/executions returns 409 without allowOpenDecisions and passes allowOpenDecisions: true through', async () => {
+    executionServiceMock.createExecution.mockImplementation(
+      async (
+        _orgId: string,
+        _runId: string,
+        body: { allowOpenDecisions?: boolean }
+      ) => {
+        if (body.allowOpenDecisions !== true) {
+          return {
+            data: null,
+            error: getError('projects/brief-blocked-by-decision', {
+              params: {
+                briefKey: '02-auth',
+                decisions: 'D03 (impdec_open_2): OPEN: Token TTL',
+              },
+            }),
+          }
+        }
+        return {
+          data: { id: 'agex_created_override', briefId: 'impbrf_blocked' },
+          error: null,
+        }
+      }
+    )
+
+    const blocked = await post('/runs/imprun_1/executions', {
+      role: 'implementer',
+      briefId: 'impbrf_blocked',
+    })
+    expect(blocked.status).toBe(409)
+    expect(blocked.body.error.code).toBe('projects/brief-blocked-by-decision')
+
+    const allowed = await post('/runs/imprun_1/executions', {
+      role: 'implementer',
+      briefId: 'impbrf_blocked',
+      allowOpenDecisions: true,
+    })
+    expect(allowed.status).toBe(201)
+    expect(allowed.body.error).toBeNull()
+    expect(allowed.body.data.id).toBe('agex_created_override')
+    expect(executionServiceMock.createExecution).toHaveBeenLastCalledWith(
+      'org_1',
+      'imprun_1',
+      expect.objectContaining({
+        role: 'implementer',
+        briefId: 'impbrf_blocked',
+        allowOpenDecisions: true,
+      })
     )
   })
 })

@@ -298,8 +298,17 @@ describe('createDelegationInputSchema', () => {
         parentExecutionId: 'exec_parent',
         briefId: 'brief_123',
         continuationNote: 'Finish the tests.',
+        allowOpenDecisions: true,
       }).success
     ).toBe(true)
+
+    expect(
+      createDelegationInputSchema.safeParse({
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_123',
+        allowOpenDecisions: 'yes',
+      }).success
+    ).toBe(false)
   })
 })
 

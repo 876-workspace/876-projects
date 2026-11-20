@@ -15,7 +15,6 @@ import {
 } from '@876/projects/preferences'
 import { briefSnapshotSchema, type BriefSnapshot } from '@876/projects'
 import { getError } from '../../http/errors.js'
-import { prisma } from '../../db/index.js'
 import * as developmentLinks from '../development-links/index.js'
 import * as docs from '../docs/index.js'
 import * as software from '../software/index.js'
@@ -1224,17 +1223,10 @@ export async function getBriefContext(
   }
   if (refReasonByDecisionId.size > 0) {
     const missingIds = [...refReasonByDecisionId.keys()]
-    const referencedDecisions = await prisma.decision.findMany({
-      where: { tenantId: tenant.id, id: { in: missingIds } },
-      select: {
-        id: true,
-        number: true,
-        title: true,
-        kind: true,
-        status: true,
-        decisionMarkdown: true,
-      },
-    })
+    const referencedDecisions = await repository.listDecisionsByIds(
+      tenant.id,
+      missingIds
+    )
     for (const dec of referencedDecisions) {
       const reason = refReasonByDecisionId.get(dec.id)
       if (reason) considerOpenDecision(dec, reason)

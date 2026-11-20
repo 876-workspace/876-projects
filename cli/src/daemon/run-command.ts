@@ -40,7 +40,7 @@ import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -50,6 +50,7 @@ export type RunArgs = {
   name: string
   cwd: string
   brief?: string
+  allowOpenDecisions?: boolean
   report?: string
   parent?: string
   maxRuntimeMs?: number
@@ -99,11 +100,17 @@ export function parseRunArgs(
   const prompt = (split < 0 ? [] : argv.slice(split + 1)).join(' ').trim()
   const attach = flags.includes('--attach')
   const json = flags.includes('--json')
+  const allowOpenDecisions = flags.includes('--allow-open-decisions')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
     const flag = flags[index]!
-    if (flag === '--json' || flag === '--attach') continue
+    if (
+      flag === '--json' ||
+      flag === '--attach' ||
+      flag === '--allow-open-decisions'
+    )
+      continue
     if ((VALUE_FLAGS as readonly string[]).includes(flag)) {
       const value = flags[++index]
       if (!value || value.startsWith('--'))
@@ -134,6 +141,7 @@ export function parseRunArgs(
     name: values['--name'],
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
+    ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(values['--report'] ? { report: values['--report'] } : {}),
     ...(values['--parent'] ? { parent: values['--parent'] } : {}),
     ...(maxRuntime ? { maxRuntimeMs: Number(maxRuntime) } : {}),
@@ -870,6 +878,7 @@ export async function commandRun(
       ...(args.brief
         ? { briefId: args.brief }
         : { task: args.prompt || `Interactive session: ${args.name}` }),
+      ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
       target,
     }
   )
