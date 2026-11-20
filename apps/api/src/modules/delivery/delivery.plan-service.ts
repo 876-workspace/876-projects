@@ -1150,7 +1150,11 @@ export async function updateDecision(
   organizationId: string,
   decisionId: string,
   body: UpdateDecisionBody,
-  options: { agentCaller?: boolean; actorUserId?: string | null } = {}
+  options: {
+    agentCaller?: boolean
+    actorUserId?: string | null
+    systemActor?: boolean
+  } = {}
 ): Promise<ServiceResult<SerializedDecision>> {
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -1252,13 +1256,16 @@ export async function updateDecision(
   }
 
   const projectId =
-    run?.data.projectId ?? (await resolveDecisionProjectId(tenantId, existing))
+    run?.data.projectId ??
+    existing.projectId ??
+    (await resolveDecisionProjectId(tenantId, existing))
   if (projectId) {
     const approval = await assertDecisionApprovalAllowed({
       projectId,
       status: body.status,
       executionId: body.executionId,
       agentCaller: options.agentCaller,
+      systemActor: options.systemActor,
     })
     if (approval !== null) return { data: null, error: approval }
   }

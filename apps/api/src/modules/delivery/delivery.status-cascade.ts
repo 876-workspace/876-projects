@@ -528,6 +528,13 @@ export type ImplementationStartCascadeResult = {
   blockedBriefs: BlockedBriefInfo[]
 }
 
+const DECISION_APPROVAL_REQUIRED_CODE =
+  'projects/decision-approval-required' as const
+
+const DECISION_APPROVAL_POLICY_HUMAN = 'human' as const
+
+const EXECUTION_NOTICE_SUMMARY_MAX_LENGTH = 300
+
 function decisionBlockerDedupeKey(
   decisionId: string,
   briefId: string,
@@ -542,6 +549,71 @@ function runDecisionBlockerDedupeKey(
   recipientExecutionId: string
 ): string {
   return `decision-blocker:${decisionId}:run:${runId}:${recipientExecutionId}`
+}
+
+function approvalPolicyBlockedDedupeKey(
+  runId: string,
+  recipientExecutionId: string
+): string {
+  return `decision-approval-policy:${runId}:${recipientExecutionId}`
+}
+
+function selectOpenOrchestratorIds(
+  executions: ReadonlyArray<{
+    id: string
+    parentExecutionId: string | null
+    role: string | null
+    status: string | null
+  }>
+): string[] {
+  return executions
+    .filter(
+      (execution) =>
+        (!execution.status || !isTerminalExecutionStatus(execution.status)) &&
+        (execution.parentExecutionId == null ||
+          execution.role === 'orchestrator')
+    )
+    .map((execution) => execution.id)
+}
+
+function formatApprovalBlockedDecisionLabel(decision: {
+  id: string
+  number: number | null
+  title: string | null
+}): string {
+  const displayId = formatDecisionDisplayId(decision.number)
+  const idLabel = displayId ? `${displayId} (${decision.id})` : decision.id
+  const title = decision.title?.trim()
+  return title ? `${idLabel} "${title}"` : idLabel
+}
+
+function buildApprovalPolicyBlockedSummary(
+  decisions: ReadonlyArray<{
+    id: string
+    number: number | null
+    title: string | null
+  }>
+): string {
+  const noun = decisions.length === 1 ? 'Decision' : 'Decisions'
+  const prefix = `Project decisionApproval policy is "${DECISION_APPROVAL_POLICY_HUMAN}": ${decisions.length} ${noun} left proposed for human approval — `
+  const labels = decisions.map(formatApprovalBlockedDecisionLabel)
+  const full = `${prefix}${labels.join(', ')}.`
+  if (full.length <= EXECUTION_NOTICE_SUMMARY_MAX_LENGTH) return full
+
+  const kept: string[] = []
+  for (let i = 0; i < labels.length; i += 1) {
+    const remaining = labels.length - (i + 1)
+    const suffix = remaining > 0 ? ` (+${remaining} more).` : '.'
+    const candidate = `${prefix}${[...kept, labels[i]!].join(', ')}${suffix}`
+    if (candidate.length > EXECUTION_NOTICE_SUMMARY_MAX_LENGTH) break
+    kept.push(labels[i]!)
+  }
+  if (kept.length > 0) {
+    const remaining = labels.length - kept.length
+    const suffix = remaining > 0 ? ` (+${remaining} more).` : '.'
+    return `${prefix}${kept.join(', ')}${suffix}`
+  }
+  return full.slice(0, EXECUTION_NOTICE_SUMMARY_MAX_LENGTH)
 }
 
 function buildDecisionBlockerSummary(
@@ -769,6 +841,77 @@ async function emitRunOpenDecisionNotices(
   return noticeIds
 }
 
+async function emitApprovalPolicyBlockedNotice(
+  client: Prisma.TransactionClient | typeof prisma,
+  params: {
+    tenantId: string
+    projectId: string
+    runId: string
+    policyMessage: string | null
+    decisions: ReadonlyArray<{
+      id: string
+      number: number | null
+      title: string | null
+    }>
+    recipientExecutionIds: readonly string[]
+    timestamp: bigint
+  }
+): Promise<string[]> {
+  if (
+    params.decisions.length === 0 ||
+    params.recipientExecutionIds.length === 0
+  ) {
+    return []
+  }
+
+  const sortedDecisions = [...params.decisions].sort((a, b) => {
+    const aKey = formatDecisionDisplayId(a.number) ?? a.id
+    const bKey = formatDecisionDisplayId(b.number) ?? b.id
+    return aKey.localeCompare(bKey) || a.id.localeCompare(b.id)
+  })
+  const summary = buildApprovalPolicyBlockedSummary(sortedDecisions)
+  const payload = {
+    runId: params.runId,
+    projectId: params.projectId,
+    briefId: null,
+    briefKey: null,
+    reason: 'decision-approval-policy',
+    policy: DECISION_APPROVAL_POLICY_HUMAN,
+    policySetting: 'decisionApproval',
+    ...(params.policyMessage ? { policyMessage: params.policyMessage } : {}),
+    decisionIds: sortedDecisions.map((decision) => decision.id),
+    decisions: sortedDecisions.map((decision) => ({
+      decisionId: decision.id,
+      displayId: formatDecisionDisplayId(decision.number),
+      title: decision.title ?? decision.id,
+    })),
+  }
+
+  const noticeIds: string[] = []
+  for (const recipientId of params.recipientExecutionIds) {
+    const id = generateId('executionNotice')
+    const dedupeKey = approvalPolicyBlockedDedupeKey(params.runId, recipientId)
+    const created = await client.executionNotice.createMany({
+      data: [
+        {
+          id,
+          tenantId: params.tenantId,
+          recipientExecutionId: recipientId,
+          subjectExecutionId: null,
+          kind: 'decision.blocked',
+          summary,
+          payload,
+          dedupeKey,
+          createdAt: params.timestamp,
+        },
+      ],
+      skipDuplicates: true,
+    })
+    if (created.count > 0) noticeIds.push(id)
+  }
+  return noticeIds
+}
+
 async function emitBlockerNotices(
   client: Prisma.TransactionClient | typeof prisma,
   params: {
@@ -872,7 +1015,9 @@ export async function clearOpenDecisionBlockerNoticesSafely(
  *   `canTransitionRun` allows, writing Run activity and delivery events as system.
  * - Activates any `draft` Plan pinned on `run.planId` or associated with `run.issueId` / `run.id`.
  * - Accepts every agreed (non-open) `proposed` Decision scoped to the Run, those Plans,
- *   or their phases through the existing `updateDecision` path.
+ *   or their phases through `updateDecision` with `systemActor: true`. When the project's
+ *   `decisionApproval` policy is `human` and refuses automated acceptance, those Decisions
+ *   remain `proposed` and one `decision.blocked` notice is sent to the Run's orchestrator(s).
  * - Leaves open Decisions (`kind === 'open-question'` or title/body starting with `OPEN:`)
  *   `proposed` and emits `decision.blocked` notices only for Briefs whose phase, step,
  *   or references include those open Decisions. All other Briefs proceed.
@@ -1082,9 +1227,7 @@ export async function cascadeImplementationStart(
       const openExecutions = runExecutions.filter(
         (e) => !e.status || !isTerminalExecutionStatus(e.status)
       )
-      const orchestratorRecipients = openExecutions
-        .filter((e) => e.parentExecutionId == null || e.role === 'orchestrator')
-        .map((e) => e.id)
+      const orchestratorRecipients = selectOpenOrchestratorIds(openExecutions)
 
       const refsByDecision = new Map<
         string,
@@ -1201,15 +1344,31 @@ export async function cascadeImplementationStart(
   }
 
   const acceptedDecisionIds: string[] = []
+  const approvalBlockedDecisions: Array<{
+    id: string
+    number: number | null
+    title: string | null
+  }> = []
+  let approvalPolicyMessage: string | null = null
   if (txResult.agreedDecisions.length > 0 && txResult.organizationId) {
     const { updateDecision } = await import('./delivery.plan-service.js')
     for (const decision of txResult.agreedDecisions) {
       const updated = await updateDecision(
         txResult.organizationId,
         decision.id,
-        { status: 'accepted' }
+        { status: 'accepted' },
+        { systemActor: true }
       )
       if (updated.error) {
+        if (updated.error.code === DECISION_APPROVAL_REQUIRED_CODE) {
+          approvalBlockedDecisions.push({
+            id: decision.id,
+            number: decision.number,
+            title: decision.title,
+          })
+          approvalPolicyMessage ??= updated.error.message || null
+          continue
+        }
         log.warn(
           {
             runId: txResult.run.id,
@@ -1247,6 +1406,39 @@ export async function cascadeImplementationStart(
           },
         })
       }
+    }
+  }
+
+  if (approvalBlockedDecisions.length > 0) {
+    log.info(
+      {
+        runId: txResult.run.id,
+        projectId: txResult.run.projectId,
+        policy: DECISION_APPROVAL_POLICY_HUMAN,
+        decisionIds: approvalBlockedDecisions.map((decision) => decision.id),
+      },
+      'cascade_decision_accept_blocked_by_policy'
+    )
+    const runExecutions = await prisma.execution.findMany({
+      where: { tenantId, runId: txResult.run.id },
+      select: {
+        id: true,
+        parentExecutionId: true,
+        role: true,
+        status: true,
+      },
+    })
+    const orchestratorRecipients = selectOpenOrchestratorIds(runExecutions)
+    if (orchestratorRecipients.length > 0) {
+      await emitApprovalPolicyBlockedNotice(prisma, {
+        tenantId,
+        projectId: txResult.run.projectId,
+        runId: txResult.run.id,
+        policyMessage: approvalPolicyMessage,
+        decisions: approvalBlockedDecisions,
+        recipientExecutionIds: orchestratorRecipients,
+        timestamp,
+      })
     }
   }
 
