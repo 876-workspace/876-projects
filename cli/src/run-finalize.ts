@@ -1219,6 +1219,13 @@ export async function runFinalizeCommand(
   }
 
   const serverStepByName = new Map(initial.steps.map((s) => [s.name, s]))
+  const serverReceiptStep = serverStepByName.get('receipt')
+  const serverReceiptRefused =
+    !parsed.dryRun &&
+    (initial.receipt === null || serverReceiptStep?.status === 'failed')
+  const serverReceiptBlocker =
+    serverReceiptStep?.detail ??
+    'Run is not completed; refusing cleanup receipt and plan-folder removal.'
   const hasChildrenWork = initial.clientWork.some((w) => w.step === 'children')
   let childrenUnsettled =
     !hasChildrenWork && serverStepByName.get('children')?.status !== 'done'
@@ -1609,7 +1616,9 @@ export async function runFinalizeCommand(
         item.blockedReason ??
         (planImportFailed || decisionsFailed
           ? 'plan-import or decisions failed; refusing to delete plan folder'
-          : null)
+          : serverReceiptRefused
+            ? serverReceiptBlocker
+            : null)
 
       if (!item.folder) {
         clientSteps.push({
@@ -1759,17 +1768,23 @@ export async function runFinalizeCommand(
         status: 'skipped',
         detail: 'Dry run: cleanup receipt not written.',
       }
-    : {
-        name: 'receipt',
-        status: 'done',
-        detail: initial.receipt?.id
-          ? `Wrote cleanup receipt ${initial.receipt.id}.`
-          : 'Wrote cleanup receipt.',
-      }
+    : serverReceiptRefused
+      ? {
+          name: 'receipt',
+          status: 'failed',
+          detail: serverReceiptBlocker,
+        }
+      : {
+          name: 'receipt',
+          status: 'done',
+          detail: initial.receipt?.id
+            ? `Wrote cleanup receipt ${initial.receipt.id}.`
+            : 'Wrote cleanup receipt.',
+        }
 
   let finalSteps: CleanupReceiptStep[] = [...mergedWithoutReceipt, receiptStep]
 
-  if (!parsed.dryRun) {
+  if (!parsed.dryRun && !serverReceiptRefused) {
     const recovery = buildRunFinalizeRecovery(
       parsed.runId,
       finalSteps,

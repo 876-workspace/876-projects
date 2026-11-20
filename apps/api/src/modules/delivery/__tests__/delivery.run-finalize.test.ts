@@ -4,6 +4,8 @@ import { getError } from '../../../http/errors.js'
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   resolveRun: vi.fn(),
+  updateRun: vi.fn(),
+  completeRun: vi.fn(),
   importPlanningFolder: vi.fn(),
   findPlanBySourceRef: vi.fn(),
   listPlanDocuments: vi.fn(),
@@ -31,6 +33,8 @@ vi.mock('../delivery.service.js', async (importOriginal) => {
     ...actual,
     resolveEnabledTenant: mocks.resolveEnabledTenant,
     resolveRun: mocks.resolveRun,
+    updateRun: mocks.updateRun,
+    completeRun: mocks.completeRun,
   }
 })
 
@@ -109,6 +113,16 @@ describe('delivery.run-finalize', () => {
       error: null,
     })
     mocks.resolveRun.mockResolvedValue({ data: makeRun(), error: null })
+    mocks.updateRun.mockImplementation(
+      async (_orgId: string, _runId: string, body: { status?: string }) => ({
+        data: makeRun({ status: body.status ?? 'verifying' }),
+        error: null,
+      })
+    )
+    mocks.completeRun.mockResolvedValue({
+      data: makeRun({ status: 'completed', result: 'completed' }),
+      error: null,
+    })
     mocks.importPlanningFolder.mockResolvedValue({
       data: {
         planId: 'plan_1',
@@ -655,6 +669,137 @@ describe('delivery.run-finalize', () => {
     // Must keep checking decisions against plan_A, NOT plan_B
     expect(mocks.listDecisionsByScope).toHaveBeenCalledWith(TENANT_ID, {
       planId: 'plan_A',
+    })
+  })
+
+  it('unmerged PR + proposed Run writes no receipt, refuses plan-folder removal even with removePlanFolder: true, and returns a clear blocker', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'proposed' }),
+      error: null,
+    })
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'open' },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/42',
+      removePlanFolder: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.prState).toBe('open')
+    expect(result.data?.receipt).toBeNull()
+    expect(mocks.updateRun).not.toHaveBeenCalled()
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+    expect(mocks.upsertCleanupReceipt).not.toHaveBeenCalled()
+    const receiptStep = result.data?.steps.find((s) => s.name === 'receipt')
+    expect(receiptStep?.status).toBe('failed')
+    expect(receiptStep?.detail).toContain('proposed')
+    expect(receiptStep?.detail).toContain('not completed')
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      removePlanFolder: true,
+      blockedReason: expect.stringContaining('not completed'),
+    })
+    expect(result.data?.recovery).toContain('receipt')
+  })
+
+  it('merged PR drives a proposed Run through lifecycle to completed with PR in completionSummary, allows folder removal, and writes receipt', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'proposed', createdByUserId: 'usr_1' }),
+      error: null,
+    })
+    mocks.listExecutionsByRun.mockResolvedValue([])
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/979',
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.updateRun.mock.calls.map((c) => c[2])).toEqual([
+      { status: 'planning' },
+      { status: 'ready' },
+      { status: 'implementing' },
+      { status: 'verifying' },
+    ])
+    expect(mocks.completeRun).toHaveBeenCalledWith(
+      ORG_ID,
+      RUN_ID,
+      {
+        result: 'completed',
+        completionSummary: expect.stringContaining(
+          'https://github.com/876/repo/pull/979'
+        ),
+      },
+      'usr_1'
+    )
+    expect(result.data?.receipt?.id).toMatch(/^rcr_/)
+    expect(mocks.upsertCleanupReceipt).toHaveBeenCalledTimes(1)
+    expect(
+      result.data?.steps.find((s) => s.name === 'receipt')?.status
+    ).toBe('done')
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: true,
+      blockedReason: null,
+    })
+  })
+
+  it('refuses receipt and plan-folder removal when completeRun fails with a completion blocker even on merged PR and removePlanFolder: true', async () => {
+    mocks.resolveRun.mockResolvedValue({
+      data: makeRun({ status: 'verifying' }),
+      error: null,
+    })
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: { state: 'merged' },
+      error: null,
+    })
+    mocks.completeRun.mockResolvedValue({
+      data: null,
+      error: getError('projects/completion-blocked', {
+        blockers: [{ kind: 'criteria', ids: ['crit_1'] }],
+      }),
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      plan: {
+        folder: 'my-plan',
+        files: [{ path: 'plan.md', content: '# My Plan' }],
+      },
+      prUrl: 'https://github.com/876/repo/pull/979',
+      removePlanFolder: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data?.receipt).toBeNull()
+    expect(mocks.upsertCleanupReceipt).not.toHaveBeenCalled()
+    expect(
+      result.data?.steps.find((s) => s.name === 'receipt')
+    ).toMatchObject({
+      status: 'failed',
+      detail: expect.stringContaining('criteria: crit_1'),
+    })
+    expect(
+      result.data?.clientWork.find((w) => w.step === 'plan-folder')
+    ).toMatchObject({
+      shouldRemove: false,
+      blockedReason: expect.stringContaining('criteria: crit_1'),
     })
   })
 })

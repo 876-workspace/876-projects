@@ -259,11 +259,16 @@ export async function plansImportCommand(
 ): Promise<number> {
   const project = flagValue(args, '--project')
   const issue = flagValue(args, '--issue')
+  const goal = flagValue(args, '--goal')
   const dryRun = args.includes('--dry-run')
 
   const nonFlagArgs: string[] = []
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--project' || args[i] === '--issue') {
+    if (
+      args[i] === '--project' ||
+      args[i] === '--issue' ||
+      args[i] === '--goal'
+    ) {
       i++
     } else if (args[i] === '--dry-run') {
       // skip
@@ -273,9 +278,14 @@ export async function plansImportCommand(
   }
 
   const folderArg = nonFlagArgs[0]
-  if (!folderArg || !project || (args.includes('--issue') && !issue)) {
+  if (
+    !folderArg ||
+    !project ||
+    (args.includes('--issue') && !issue) ||
+    (args.includes('--goal') && !goal)
+  ) {
     deps.print(
-      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]'
+      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--goal <key|name>] [--dry-run]'
     )
     return 1
   }
@@ -302,6 +312,8 @@ export async function plansImportCommand(
   }
 
   let lastImportedAt: number | undefined
+  let manifestIssue: string | undefined
+  let manifestGoal: string | undefined
   const manifestFile = files.find((f) => f.path === 'manifest.json')
   if (manifestFile) {
     try {
@@ -309,10 +321,28 @@ export async function plansImportCommand(
       if (typeof parsed.importedAt === 'number') {
         lastImportedAt = parsed.importedAt
       }
+      if (typeof parsed.issue === 'string' && parsed.issue.trim()) {
+        manifestIssue = parsed.issue.trim()
+      }
+      if (typeof parsed.goal === 'string' && parsed.goal.trim()) {
+        manifestGoal = parsed.goal.trim()
+      } else if (parsed.goal && typeof parsed.goal === 'object') {
+        const key =
+          typeof parsed.goal.key === 'string' && parsed.goal.key.trim()
+            ? parsed.goal.key.trim()
+            : undefined
+        const name =
+          typeof parsed.goal.name === 'string' && parsed.goal.name.trim()
+            ? parsed.goal.name.trim()
+            : undefined
+        manifestGoal = key ?? name
+      }
     } catch {
       // ignore unparseable manifest
     }
   }
+  const effectiveIssue = issue ?? manifestIssue
+  const effectiveGoal = goal ?? manifestGoal
 
   const apiFiles = files.filter((f) => f.path !== 'manifest.json')
 
@@ -353,7 +383,8 @@ export async function plansImportCommand(
       {
         folder: folderName,
         files: batch,
-        issue,
+        issue: effectiveIssue,
+        ...(effectiveGoal !== undefined ? { goal: effectiveGoal } : {}),
         dryRun,
         lastImportedAt,
       }
@@ -372,7 +403,8 @@ export async function plansImportCommand(
         {
           folder: folderName,
           files: batch,
-          issue,
+          issue: effectiveIssue,
+          ...(effectiveGoal !== undefined ? { goal: effectiveGoal } : {}),
           dryRun,
           lastImportedAt,
         }
@@ -422,6 +454,7 @@ export async function plansImportCommand(
       planId: result.planId,
       runId: result.runId,
       issueId: result.issueId,
+      ...(result.goalId ? { goalId: result.goalId } : {}),
       files: {} as Record<
         string,
         { kind: string; id: string | null; action: string }

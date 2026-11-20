@@ -1398,4 +1398,67 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(fs.existsSync(path.join(tempDir, 'out'))).toBe(false)
     })
   })
+
+  describe('4. --goal flag on eight76 plans import', () => {
+    it('passes --goal to planImports.create and rejects missing value', async () => {
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Goal Plan\n', 'utf8')
+      const create = vi.fn().mockResolvedValue({
+        data: {
+          planId: 'pln_1',
+          runId: 'run_1',
+          issueId: 'iss_1',
+          goalId: 'ms_1',
+          items: [
+            { path: 'plan.md', kind: 'plan', action: 'created', id: 'pln_1' },
+          ],
+          problems: [],
+          documents: emptyDocuments,
+          skippedTools: 0,
+        },
+        error: null,
+      })
+      const api = {
+        organizationId: 'org_1',
+        projects: {
+          projects: {
+            list: vi.fn().mockResolvedValue({
+              data: { data: [{ id: 'prj_1', key: 'TEST' }], has_more: false },
+              error: null,
+            }),
+          },
+          delivery: { planImports: { create } },
+        },
+      } as unknown as DelegationApi
+      const printed: string[] = []
+      const deps = {
+        cwd: tempDir,
+        api,
+        print: (line: string) => printed.push(line),
+      }
+
+      const missingVal = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--goal'],
+        deps
+      )
+      expect(missingVal).toBe(1)
+      expect(printed[0]).toContain('--goal <key|name>')
+      expect(create).not.toHaveBeenCalled()
+
+      printed.length = 0
+      const code = await plansImportCommand(
+        [tempDir, '--project', 'TEST', '--goal', 'status-flows-up'],
+        deps
+      )
+      expect(code).toBe(0)
+      expect(create).toHaveBeenCalledWith(
+        'org_1',
+        'prj_1',
+        expect.objectContaining({ goal: 'status-flows-up' })
+      )
+      const manifest = JSON.parse(
+        fs.readFileSync(path.join(tempDir, 'manifest.json'), 'utf8')
+      )
+      expect(manifest.goalId).toBe('ms_1')
+    })
+  })
 })

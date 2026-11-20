@@ -83,8 +83,15 @@ export type ParsedReport = {
   reviews: ParsedReview[]
 }
 
+export type ParsedGoal = {
+  key: string | null
+  name: string | null
+}
+
 export type ParsedFolder = {
   plan: { title: string; body: string } | null
+  goal: ParsedGoal | null
+  issueKey: string | null
   briefs: ParsedBrief[]
   decisions: ParsedDecision[]
   reports: ParsedReport[]
@@ -190,6 +197,132 @@ const DECISION_FILE_RE = /^D(\d{2,3})-([a-z0-9-]+)\.md$/
 const REPORT_FILE_RE = /^(.+)-report\.md$/
 const WORKER_LINE_RE =
   /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
+const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const TITLE_ISSUE_KEY_RE = /\b([A-Z]+-\d+)\b/
+const GOAL_LABEL_PATTERN =
+  '(?:\\*\\*Goal:\\*\\*|__Goal:__|(?:\\*\\*Goal\\*\\*|__Goal__|Goal)\\s*:)'
+const GOAL_LINE_RE = new RegExp(
+  `^(?:[-*]\\s+)?${GOAL_LABEL_PATTERN}\\s*(.+)$`,
+  'i'
+)
+const GOAL_SEGMENT_RE = new RegExp(`^${GOAL_LABEL_PATTERN}\\s*(.+)$`, 'i')
+const GOAL_TABLE_ROW_RE =
+  /^\|\s*(?:\*\*|__)?Goal(?:\*\*|__)?\s*\|\s*([^|\n]+?)\s*(?:\||$)/i
+const TABLE_SEPARATOR_RE = /^\|\s*:?-{2,}:?\s*\|/
+
+function stripFencedCodeBlocks(markdown: string): string {
+  const lines = markdown.split(/\r?\n/)
+  const kept: string[] = []
+  let fence: string | null = null
+  for (const line of lines) {
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/)
+    if (fenceMatch) {
+      const marker = fenceMatch[1]![0]!
+      if (fence === null) {
+        fence = marker
+      } else if (fence === marker) {
+        fence = null
+      }
+      kept.push('')
+      continue
+    }
+    kept.push(fence === null ? line : '')
+  }
+  return kept.join('\n')
+}
+
+function cleanInlineGoalValue(raw: string): string | null {
+  let value = (raw.split(/\s+·\s+/)[0] ?? '').trim()
+  while (value.length >= 2) {
+    if (
+      (value.startsWith('**') && value.endsWith('**') && value.length > 4) ||
+      (value.startsWith('__') && value.endsWith('__') && value.length > 4)
+    ) {
+      value = value.slice(2, -2).trim()
+    } else if (
+      (value.startsWith('`') && value.endsWith('`') && value.length > 2) ||
+      (value.startsWith('*') && value.endsWith('*') && value.length > 2)
+    ) {
+      value = value.slice(1, -1).trim()
+    } else {
+      break
+    }
+  }
+  if (!value || !/[A-Za-z0-9]/.test(value)) return null
+  return value
+}
+
+function parseGoalValue(value: unknown): ParsedGoal | null {
+  if (typeof value === 'string') {
+    const cleaned = cleanInlineGoalValue(value)
+    if (!cleaned) return null
+    return GOAL_KEY_RE.test(cleaned)
+      ? { key: cleaned, name: null }
+      : { key: null, name: cleaned }
+  }
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>
+    const key = typeof record.key === 'string' ? record.key.trim() || null : null
+    const name =
+      typeof record.name === 'string' ? record.name.trim() || null : null
+    return key || name ? { key, name } : null
+  }
+  return null
+}
+
+function extractPlanGoal(
+  body: string,
+  frontMatter: Record<string, unknown>
+): ParsedGoal | null {
+  const lines = stripFencedCodeBlocks(body).split(/\r?\n/)
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!.trim()
+    if (!line) continue
+    const lineMatch = line.match(GOAL_LINE_RE)
+    if (lineMatch) {
+      const parsed = parseGoalValue(lineMatch[1])
+      if (parsed) return parsed
+    }
+    if (line.includes('·')) {
+      for (const segment of line.split(/\s+·\s+/)) {
+        const segMatch = segment.trim().match(GOAL_SEGMENT_RE)
+        if (segMatch) {
+          const parsed = parseGoalValue(segMatch[1])
+          if (parsed) return parsed
+        }
+      }
+    }
+    const tableMatch = line.match(GOAL_TABLE_ROW_RE)
+    if (tableMatch) {
+      const nextLine = lines[i + 1]?.trim() ?? ''
+      if (!TABLE_SEPARATOR_RE.test(nextLine)) {
+        const parsed = parseGoalValue(tableMatch[1])
+        if (parsed) return parsed
+      }
+    }
+  }
+  return parseGoalValue(frontMatter.goal)
+}
+
+function extractManifestGoal(manifest: unknown): ParsedGoal | null {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return null
+  }
+  return parseGoalValue((manifest as Record<string, unknown>).goal)
+}
+
+function extractManifestIssue(manifest: unknown): string | null {
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return null
+  }
+  const issue = (manifest as Record<string, unknown>).issue
+  return typeof issue === 'string' && issue.trim() ? issue.trim() : null
+}
+
+function extractTitleIssueKey(title: string): string | null {
+  const match = title.match(TITLE_ISSUE_KEY_RE)
+  return match ? match[1]! : null
+}
 
 type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
   explicitParent: string | null
@@ -199,6 +332,7 @@ export function parsePlanningFolder(
   files: readonly FolderFile[]
 ): ParsedFolder {
   let plan: ParsedFolder['plan'] = null
+  let planGoal: ParsedGoal | null = null
   let manifest: ParsedFolder['manifest'] = null
   const rawBriefs: RawBrief[] = []
   const decisions: ParsedDecision[] = []
@@ -217,10 +351,11 @@ export function parsePlanningFolder(
     }
 
     if (normPath === 'plan.md') {
-      const { body } = parseFrontMatter(file.content)
+      const { frontMatter, body } = parseFrontMatter(file.content)
       const headingMatch = body.match(/^#\s+(.+)$/m)
       const title = headingMatch ? headingMatch[1].trim() : 'Plan'
       plan = { title, body }
+      planGoal = extractPlanGoal(body, frontMatter)
       continue
     }
 
@@ -500,8 +635,15 @@ export function parsePlanningFolder(
   reports.sort((a, b) => a.briefKey.localeCompare(b.briefKey))
   documents.sort((a, b) => a.path.localeCompare(b.path))
 
+  const goal = extractManifestGoal(manifest) ?? planGoal
+  const issueKey =
+    extractManifestIssue(manifest) ??
+    (plan ? extractTitleIssueKey(plan.title) : null)
+
   return {
     plan,
+    goal,
+    issueKey,
     briefs,
     decisions,
     reports,

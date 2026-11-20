@@ -36,6 +36,13 @@ export const planImportSchema = z.strictObject({
     .describe(
       "Issue the Plan's Run belongs to; created from plan.md when omitted."
     ),
+  goal: z
+    .string()
+    .optional()
+    .describe(
+      // TODO(guidance): Parameter description for plan.import goal input (id, key or name).
+      'Goal id, key or name.'
+    ),
   dryRun: z
     .boolean()
     .optional()
@@ -50,6 +57,7 @@ export const planImportOutputSchema = z.object({
   planId: z.string().nullable().optional(),
   runId: z.string().nullable().optional(),
   issueId: z.string().nullable().optional(),
+  goalId: z.string().nullable().optional(),
   missingSections: planImportResultSchema.shape.missingSections,
   problems: z
     .array(z.object({ path: z.string(), message: z.string() }))
@@ -103,6 +111,7 @@ export function registerPlanImportTools(
           folder,
           files: args.files,
           issue: args.issue,
+          ...(args.goal !== undefined ? { goal: args.goal } : {}),
           dryRun: args.dryRun,
         }
       )

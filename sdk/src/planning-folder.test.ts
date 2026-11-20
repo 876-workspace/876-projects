@@ -266,4 +266,124 @@ attempt: 2
     expect(parsed.problems).toHaveLength(1)
     expect(parsed.problems[0].path).toBe('manifest.json')
   })
+
+  it('parses Goal from plan.md Goal: line, table row, and manifest.json string or object', () => {
+    const fromLine = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: '# Database foundations (PROJ-276)\n\nGoal: status-flows-up\n',
+      },
+    ])
+    expect(fromLine.goal).toEqual({ key: 'status-flows-up', name: null })
+    expect(fromLine.issueKey).toBe('PROJ-276')
+
+    const fromNameLine = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: '# Some Plan\n\n**Goal:** Finished plans show as finished\n',
+      },
+    ])
+    expect(fromNameLine.goal).toEqual({
+      key: null,
+      name: 'Finished plans show as finished',
+    })
+    expect(fromNameLine.issueKey).toBeNull()
+
+    const fromBoldValueAndSegment = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: '# Plan\n\nIssue: PROJ-278 · Goal: **Status Flows Up**\n',
+      },
+    ])
+    expect(fromBoldValueAndSegment.goal).toEqual({
+      key: null,
+      name: 'Status Flows Up',
+    })
+
+    const fromTable = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: [
+          '# Plan Title',
+          '',
+          '| Field | Value |',
+          '| --- | --- |',
+          '| Goal | `billing-v2` |',
+          '',
+          '| Goal | Status |',
+          '| --- | --- |',
+          '| Ignore header | open |',
+        ].join('\n'),
+      },
+    ])
+    expect(fromTable.goal).toEqual({ key: 'billing-v2', name: null })
+
+    const headerOnlyTable = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: [
+          '# Plan Title',
+          '',
+          '| Goal | Status |',
+          '| --- | --- |',
+          '| Ship v1 | open |',
+        ].join('\n'),
+      },
+    ])
+    expect(headerOnlyTable.goal).toBeNull()
+
+    const fromManifestString = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: '# Plan (PROJ-10)\n\nGoal: ignored-because-manifest\n',
+      },
+      {
+        path: 'manifest.json',
+        content: JSON.stringify({
+          goal: 'Agent Context Not Tool List',
+          issue: 'PROJ-99',
+        }),
+      },
+    ])
+    expect(fromManifestString.goal).toEqual({
+      key: null,
+      name: 'Agent Context Not Tool List',
+    })
+    expect(fromManifestString.issueKey).toBe('PROJ-99')
+
+    const fromManifestObject = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: '# Plan',
+      },
+      {
+        path: 'manifest.json',
+        content: JSON.stringify({
+          goal: { key: 'status-flows-up', name: 'Status flows up' },
+        }),
+      },
+    ])
+    expect(fromManifestObject.goal).toEqual({
+      key: 'status-flows-up',
+      name: 'Status flows up',
+    })
+
+    const ignoresCodeBlockAndDash = parsePlanningFolder([
+      {
+        path: 'plan.md',
+        content: [
+          '# Plan',
+          '',
+          '```markdown',
+          'Goal: inside-fence',
+          '```',
+          '',
+          '| Field | Value |',
+          '| --- | --- |',
+          '| Goal | — |',
+        ].join('\n'),
+      },
+    ])
+    expect(ignoresCodeBlockAndDash.goal).toBeNull()
+  })
 })

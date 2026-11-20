@@ -2270,3 +2270,122 @@ describe('fix pass 3 regression (V01)', () => {
     )
   })
 })
+
+describe('non-completed Run blocker', () => {
+  it('refuses receipt write and plan-folder removal even with --remove-plan-folder when server reports Run not completed', async () => {
+    const sandbox = makeTempDir('eight76-uncompleted-')
+    const repo = path.join(sandbox, 'repo')
+    mkdirSync(path.join(repo, 'plans', 'demo'), { recursive: true })
+    writeFileSync(
+      path.join(repo, 'plans', 'demo', 'plan.md'),
+      '# Demo\n\nRun: imprun_1\n'
+    )
+
+    const blocker =
+      'Run imprun_1 is proposed (not completed): PR is not merged (PR state: open); complete the Run or merge the PR before finalizing.'
+    const upsertCleanupReceipt = vi.fn()
+    const api: RunFinalizeApi = {
+      organizationId: 'org_test',
+      async finalize(_orgId, runId) {
+        return {
+          data: {
+            runId,
+            dryRun: false,
+            prState: 'open',
+            steps: [
+              { name: 'plan-import', status: 'done', detail: 'Imported.' },
+              { name: 'decisions', status: 'done', detail: 'Confirmed.' },
+              {
+                name: 'links',
+                status: 'done',
+                detail: 'Commits linked: 0; PR state: open (reconciled).',
+              },
+              { name: 'docs-check', status: 'done', detail: 'OK.' },
+              {
+                name: 'children',
+                status: 'done',
+                detail: 'No running child executions.',
+              },
+              {
+                name: 'worktrees',
+                status: 'skipped',
+                detail: 'Pending client worktree cleanup.',
+              },
+              {
+                name: 'temp',
+                status: 'skipped',
+                detail: 'Pending client temp cleanup.',
+              },
+              {
+                name: 'plan-folder',
+                status: 'skipped',
+                detail: blocker,
+              },
+              {
+                name: 'receipt',
+                status: 'failed',
+                detail: blocker,
+              },
+            ],
+            clientWork: [
+              {
+                step: 'children',
+                runId,
+                openChildExecutionIds: [],
+                nonOwnedOpenChildExecutionIds: [],
+                allExecutionIds: [],
+              },
+              { step: 'worktrees', runId, executionIds: [] },
+              { step: 'temp', runId, executionIds: [] },
+              {
+                step: 'plan-folder',
+                runId,
+                folder: 'plans/demo',
+                shouldRemove: false,
+                prState: 'open',
+                removePlanFolder: true,
+                blockedReason: blocker,
+              },
+            ],
+            remaining: [],
+            recovery: `Resolve failed step(s): receipt. Re-run eight76 run finalize --run ${runId}.`,
+            receipt: null,
+          },
+          error: null,
+        }
+      },
+      upsertCleanupReceipt,
+      async getExecution(_orgId, executionId) {
+        return {
+          data: {
+            id: executionId,
+            runId: 'imprun_1',
+            parentExecutionId: null,
+            status: 'running',
+          },
+          error: null,
+        }
+      },
+    }
+
+    const lines: string[] = []
+    const code = await runFinalizeCommand(
+      ['--run', 'imprun_1', '--remove-plan-folder'],
+      {
+        api,
+        cwd: repo,
+        tmpRoot: path.join(sandbox, 'tmp'),
+        print: (line) => lines.push(line),
+        collectBranchCommits: () => [],
+        listRunWorktrees: () => [],
+      }
+    )
+
+    expect(code).toBe(1)
+    expect(existsSync(path.join(repo, 'plans', 'demo'))).toBe(true)
+    expect(upsertCleanupReceipt).not.toHaveBeenCalled()
+    expect(lines.find((l) => l.startsWith('receipt:'))).toContain('failed')
+    expect(lines.find((l) => l.startsWith('receipt:'))).toContain('not completed')
+    expect(lines.find((l) => l.startsWith('plan-folder:'))).toContain('Kept plans/demo')
+  })
+})

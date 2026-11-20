@@ -6790,6 +6790,8 @@ export const planImportItemSchema = z.object({
     'report',
     'execution',
     'review',
+    'issue',
+    'goal',
   ]),
   action: z.enum(['created', 'updated', 'unchanged', 'staged', 'conflict']),
   id: z.string().nullable(),
@@ -6807,6 +6809,7 @@ export const planImportResultSchema = z.object({
   planId: z.string().nullable(),
   runId: z.string().nullable(),
   issueId: z.string().nullable(),
+  goalId: z.string().nullable().optional(),
   items: z.array(planImportItemSchema),
   problems: z.array(planImportProblemSchema),
   documents: z.object({
@@ -6838,6 +6841,7 @@ export const planImportInputSchema = z.strictObject({
     .max(500),
   folder: z.string().min(1).max(200),
   issue: z.string().min(1).optional(),
+  goal: z.string().min(1).optional(),
   dryRun: z.boolean().optional(),
   lastImportedAt: z.number().int().optional(),
 })
