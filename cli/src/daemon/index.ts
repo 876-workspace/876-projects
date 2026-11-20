@@ -52,6 +52,13 @@ import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
 import { ProcScanner } from './proc-scan.js'
 import { HeavyQueue, memoryReserveMb, type Capacity } from './queue.js'
+import {
+  createLocalToolsRefresher,
+  execCommandRunner,
+  heavyQueueLock,
+  localToolsRepo,
+  startLocalToolsRefresh,
+} from './local-tools-refresh.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
@@ -444,9 +451,11 @@ export async function runDaemon(
   })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   let stopping: Promise<void> | null = null
+  let stopLocalTools: () => void = () => {}
   const stop = () =>
     (stopping ??= (async () => {
       try {
+        stopLocalTools()
         commandChannel.stop()
         cleanup.stop()
         await observer.stop()
@@ -693,6 +702,16 @@ export async function runDaemon(
   await running.start()
   heavy.start()
   cleanup.start()
+  stopLocalTools = startLocalToolsRefresh(
+    createLocalToolsRefresher({
+      repo: localToolsRepo(options.homeDir, options.env),
+      daemonDir: paths.dir,
+      run: execCommandRunner,
+      withLock: heavyQueueLock(heavy),
+      log: (message) => void log(message),
+    }),
+    (message) => void log(message)
+  )
   await log(`daemon ${options.version} started, pid ${process.pid}`)
   return { stopped, stop }
 }

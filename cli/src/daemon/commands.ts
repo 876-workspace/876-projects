@@ -20,6 +20,10 @@ import { agentRuntimeProvenance } from '../version.js'
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { daemonEntryOf } from './hook.js'
 import { runDaemon } from './index.js'
+import {
+  formatRefreshRecord,
+  readRefreshRecord,
+} from './local-tools-refresh.js'
 import { readLock, type LockRecord } from './lock.js'
 import { installService, uninstallService } from './service.js'
 import { isProcessAlive } from './watcher.js'
@@ -185,7 +189,13 @@ export async function commandDaemon(
           client.call('ping', {}),
           client.call('status', {}),
         ])
-        if (json) out.log(JSON.stringify({ running: true, ...ping, ...status }))
+        const localTools = await readRefreshRecord(
+          daemonPaths(env.homeDir, process.env).dir
+        )
+        if (json)
+          out.log(
+            JSON.stringify({ running: true, ...ping, ...status, localTools })
+          )
         else {
           out.log(`daemon running, pid ${ping.pid}, version ${ping.version}`)
           out.log(
@@ -193,6 +203,7 @@ export async function commandDaemon(
           )
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
+          out.log(`local tools refresh: ${formatRefreshRecord(localTools)}`)
           for (const process of status.processes)
             out.log(
               `  ${process.executionId ?? process.nativeRef ?? process.pid} ${process.managed ? 'managed' : 'observed'} ${process.phase}`

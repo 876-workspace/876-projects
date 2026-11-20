@@ -7,12 +7,14 @@ import {
   formatBuildProvenance,
   type BuildCurrency,
 } from '@876/projects/agent-tools/build-provenance'
+import { daemonPaths } from '@876/projects/agent-daemon'
+import {
+  formatRefreshRecord,
+  readRefreshRecord,
+} from '../daemon/local-tools-refresh.js'
 import { apiVersion, inspectMcpBuildCurrency } from '../api-version.js'
 import type { AgentToolsBuilds } from '../build-currency.js'
-import {
-  checkCharterBlock,
-  findRepoRootForCharter,
-} from '../charter-block.js'
+import { checkCharterBlock, findRepoRootForCharter } from '../charter-block.js'
 import type { HostEnvironment } from '../env.js'
 import {
   readProjectManifest,
@@ -125,7 +127,7 @@ export async function runDoctor(
     ? (connect.projectsApiUrl ?? connect.origin)
     : creds
       ? creds.projectsApiUrl
-      : (process.env.PROJECTS_API_URL?.trim() || null)
+      : process.env.PROJECTS_API_URL?.trim() || null
   const buildCurrency = await inspectMcpBuildCurrency({
     homeDir: env.homeDir,
     env: process.env,
@@ -145,6 +147,15 @@ export async function runDoctor(
           }`,
     })
   }
+  const refresh = await readRefreshRecord(
+    daemonPaths(env.homeDir, process.env).dir
+  )
+  if (refresh.result)
+    checks.push({
+      name: 'local tools refresh',
+      ok: refresh.result === 'ok',
+      detail: formatRefreshRecord(refresh),
+    })
   if (builds) {
     for (const [name, currency] of [
       ['cli build provenance', builds.cli],
