@@ -94,6 +94,10 @@ import {
   listModels,
   resolveExecutionDisplayAttribution,
 } from '../ai-catalog/index.js'
+import {
+  cascadeBriefExecutionBoundSafely,
+  cascadeExecutionReportFinalSafely,
+} from './delivery.status-cascade.js'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -603,6 +607,11 @@ export async function createExecution(
       metadata: { parentExecutionId, delegationDepth },
     })
   }
+  if (row.briefId) {
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, row.id, {
+      organizationId,
+    })
+  }
   return { data: serializeExecution(row), error: null }
 }
 
@@ -953,6 +962,9 @@ export async function submitExecutionReport(
       data: null,
       error: getError('projects/invalid-execution-transition'),
     }
+  if (row.briefId && body.reportResult) {
+    await cascadeExecutionReportFinalSafely(tenantId, row.id, body.reportResult)
+  }
   return { data: serializeExecution(row), error: null }
 }
 
@@ -1481,6 +1493,12 @@ export async function joinBriefAttempt(
       status: nextBriefStatus,
       updatedAt: timestamp,
     })
+    await cascadeBriefExecutionBoundSafely(
+      tenantId,
+      brief.runId,
+      finalCaller.id,
+      { organizationId }
+    )
     const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
     const attempt = Math.max(
       1,
@@ -1665,6 +1683,12 @@ export async function joinBriefAttempt(
     status: nextBriefStatus,
     updatedAt: timestamp,
   })
+  await cascadeBriefExecutionBoundSafely(
+    tenantId,
+    brief.runId,
+    createdRow.id,
+    { organizationId }
+  )
   const allAttempts = await repository.listBriefExecutions(tenantId, brief.id)
   const attempt = Math.max(
     1,

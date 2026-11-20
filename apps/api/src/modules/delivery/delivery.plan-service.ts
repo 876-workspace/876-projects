@@ -556,12 +556,18 @@ export async function createBrief(
     createdAt: timestamp,
     updatedAt: timestamp,
   })
-  if (predecessor && body.lineageKind === 'replacement')
+  if (predecessor && body.lineageKind === 'replacement') {
     await repository.updateBrief(predecessor.id, {
       status: 'superseded',
       closedAt: timestamp,
       updatedAt: timestamp,
     })
+    if (predecessor.stepId || predecessor.phaseId) {
+      const { cascadeBriefTerminalSafely } =
+        await import('./delivery.status-cascade.js')
+      await cascadeBriefTerminalSafely(tenantId, predecessor.id)
+    }
+  }
   await emitDeliveryEvent(tenantId, {
     projectId: run.data.projectId,
     issueId: run.data.issueId,
@@ -828,6 +834,15 @@ export async function updateBrief(
         updatedAt: now(),
       })
     }
+  }
+  if (
+    body.status !== undefined &&
+    body.status !== existing.status &&
+    ['completed', 'failed', 'superseded', 'canceled'].includes(body.status)
+  ) {
+    const { cascadeBriefTerminalSafely } =
+      await import('./delivery.status-cascade.js')
+    await cascadeBriefTerminalSafely(tenantId, finalRow.id)
   }
   return {
     data: {

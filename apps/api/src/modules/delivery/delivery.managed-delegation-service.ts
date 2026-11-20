@@ -40,6 +40,7 @@ import {
   resolveRun,
   type ServiceResult,
 } from './delivery.service.js'
+import { cascadeBriefExecutionBoundSafely } from './delivery.status-cascade.js'
 
 function now(): bigint {
   return BigInt(Math.floor(Date.now() / 1000))
@@ -526,6 +527,10 @@ export async function createDelegation(
   if (!snapshot) {
     return { data: null, error: getError('projects/run-immutable') }
   }
+
+  await cascadeBriefExecutionBoundSafely(tenantId, targetRun.id, executionId, {
+    organizationId,
+  })
 
   return { data: toStatusFromSnapshot(snapshot), error: null }
 }

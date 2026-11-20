@@ -45,6 +45,7 @@ const {
       resolveGoalById: vi.fn(),
       resolveTaskListById: vi.fn(),
       resolveCycleById: vi.fn(),
+      listWorkflowStates: vi.fn(),
       listCustomFields: vi.fn(),
       validateIssueCustomFieldValues: vi.fn(),
       setCustomFieldValuesForTenant: vi.fn(),
@@ -408,5 +409,36 @@ describe('listDueSoon', () => {
     const result = await service.listDueSoon('org_1', 1000, 2000)
 
     expect(result.error?.code).toBe('projects/tenant-not-found')
+  })
+})
+
+describe('transitionForDelivery', () => {
+  it('leaves an already canceled Issue unchanged when transitioning to completed', async () => {
+    workStructure.listWorkflowStates.mockResolvedValue({
+      data: [
+        { id: 'wfs_done', key: 'done', category: 'completed', position: 1, archivedAt: null },
+        { id: 'wfs_can', key: 'canceled', category: 'canceled', position: 2, archivedAt: null },
+      ],
+      error: null,
+    })
+    const canceledIssue = issueRow({ status: 'canceled', workflowStateId: 'wfs_can' })
+    const deliveryTx = {
+      ...activeTx,
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(canceledIssue) },
+        projectDevelopmentPolicy: { findUnique: vi.fn().mockResolvedValue(null) },
+      },
+    }
+
+    const result = await service.transitionForDelivery(
+      'org_1',
+      'iss_1',
+      'completed',
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('canceled')
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
   })
 })

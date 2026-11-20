@@ -867,6 +867,18 @@ export async function updateRun(
       ...resolveEventActor({ executionId: body.executionId }),
       metadata: { fromStatus: run.data.status, toStatus: body.status },
     })
+  if (body.status === 'implementing' && body.status !== run.data.status) {
+    const {
+      cascadeGoalStatusForIssueSafely,
+      cascadeImplementationStartSafely,
+    } = await import('./delivery.status-cascade.js')
+    await cascadeImplementationStartSafely(resolved.data.id, row.id, {
+      organizationId,
+    })
+    await cascadeGoalStatusForIssueSafely(resolved.data.id, row.issueId, {
+      organizationId,
+    })
+  }
   return { data: serializeRun(row), error: null }
 }
 

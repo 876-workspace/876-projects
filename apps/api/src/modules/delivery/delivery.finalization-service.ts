@@ -435,6 +435,19 @@ export async function completeRun(
       !result.data.finalization?.idempotentReplay
     )
       log.info({ runId }, 'delivery.interrupted')
+    if (
+      !transaction &&
+      result.data.result === 'completed' &&
+      !result.data.finalization?.idempotentReplay
+    ) {
+      const { cascadeRunCompletedSafely } =
+        await import('./delivery.status-cascade.js')
+      await cascadeRunCompletedSafely(resolved.data.id, result.data.id, {
+        organizationId,
+        skipIssueTransition: true,
+        cascadeGoal: result.data.finalization?.issueLifecycle === 'completed',
+      })
+    }
   }
   return (
     result ?? {
@@ -470,37 +483,43 @@ export async function retryIssueLifecycle(
     run.finalization?.issueLifecycle !== 'blocked'
   )
     return { data: null, error: getError('projects/invalid-request') }
-  return (
-    (await repository.withRunCompletionWrite(
-      tenant.data.id,
-      runId,
-      async (store) => {
-        if (await store.hasIssueResolution())
-          return {
-            data: { issueId: run.issueId, status: store.issue.status },
-            error: null,
-          }
-        if (await store.hasCompetingRun())
-          return { data: null, error: getError('projects/completion-blocked') }
-        const transition = await issues.transitionForDelivery(
-          organizationId,
-          run.issueId,
-          'completed',
-          store.issueTransaction,
-          actorUserId
-        )
-        if (transition.error) return transition
-        await store.recordIssueRetry(
-          generateId('deliveryEvent'),
-          now(),
-          actorUserId,
-          transition.data.status
-        )
+  const result = await repository.withRunCompletionWrite(
+    tenant.data.id,
+    runId,
+    async (store) => {
+      if (await store.hasIssueResolution())
         return {
-          data: { issueId: run.issueId, status: transition.data.status },
+          data: { issueId: run.issueId, status: store.issue.status },
           error: null,
         }
+      if (await store.hasCompetingRun())
+        return { data: null, error: getError('projects/completion-blocked') }
+      const transition = await issues.transitionForDelivery(
+        organizationId,
+        run.issueId,
+        'completed',
+        store.issueTransaction,
+        actorUserId
+      )
+      if (transition.error) return transition
+      await store.recordIssueRetry(
+        generateId('deliveryEvent'),
+        now(),
+        actorUserId,
+        transition.data.status
+      )
+      return {
+        data: { issueId: run.issueId, status: transition.data.status },
+        error: null,
       }
-    )) ?? { data: null, error: getError('projects/run-not-found') }
+    }
   )
+  if (result?.data) {
+    const { cascadeGoalStatusForIssueSafely } =
+      await import('./delivery.status-cascade.js')
+    await cascadeGoalStatusForIssueSafely(tenant.data.id, run.issueId, {
+      organizationId,
+    })
+  }
+  return result ?? { data: null, error: getError('projects/run-not-found') }
 }
