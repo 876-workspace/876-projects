@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOCS_MESSAGES } from '@876/projects/contracts'
+import type { Prisma } from '../../../db/generated/prisma/client.js'
 import {
   buildRunPolicySnapshot,
   docsAssessmentWarning,
@@ -11,6 +12,27 @@ import {
   verificationOutcome,
   type RunCompletionState,
 } from '../delivery.completion.js'
+
+const repositoryMocks = vi.hoisted(() => {
+  const tx = {
+    run: {
+      findFirst: vi.fn(),
+    },
+    $queryRaw: vi.fn(),
+  }
+  const prisma = {
+    $transaction: vi.fn(async <T>(fn: (client: typeof tx) => Promise<T>) =>
+      fn(tx)
+    ),
+  }
+  return { tx, prisma }
+})
+
+vi.mock('../../../db/index.js', () => ({
+  prisma: repositoryMocks.prisma,
+}))
+
+const { withRunTransaction } = await import('../delivery.repository.js')
 
 function state(
   overrides: Partial<RunCompletionState> = {}
@@ -1076,5 +1098,80 @@ describe('external GitHub evidence', () => {
       ],
     })
     expect(verificationOutcome(snapshot)).toBe('passed')
+  })
+})
+
+describe('withRunTransaction', () => {
+  beforeEach(() => {
+    repositoryMocks.tx.run.findFirst.mockReset()
+    repositoryMocks.tx.$queryRaw.mockReset()
+    repositoryMocks.prisma.$transaction.mockClear()
+  })
+
+  it('passes explicit maxWait and timeout options when opening its own transaction', async () => {
+    const lockedRun = {
+      id: 'imprun_large',
+      tenantId: 'prjten_1',
+      issueId: 'iss_1',
+      status: 'verifying',
+    }
+    repositoryMocks.tx.run.findFirst
+      .mockResolvedValueOnce({ issueId: 'iss_1' })
+      .mockResolvedValueOnce(lockedRun)
+    repositoryMocks.tx.$queryRaw
+      .mockResolvedValueOnce([{ id: 'iss_1' }])
+      .mockResolvedValueOnce([{ id: 'imprun_large' }])
+      .mockResolvedValueOnce([])
+
+    const operation = vi.fn(async (_tx, run) => ({ ok: true, runId: run.id }))
+
+    const result = await withRunTransaction(
+      'prjten_1',
+      'imprun_large',
+      operation
+    )
+
+    expect(result).toEqual({ ok: true, runId: 'imprun_large' })
+    expect(repositoryMocks.prisma.$transaction).toHaveBeenCalledTimes(1)
+    expect(repositoryMocks.prisma.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      { maxWait: 10_000, timeout: 20_000 }
+    )
+    expect(operation).toHaveBeenCalledWith(repositoryMocks.tx, lockedRun)
+  })
+
+  it('reuses a caller-supplied nested transaction without calling prisma.$transaction', async () => {
+    const lockedRun = {
+      id: 'imprun_nested',
+      tenantId: 'prjten_1',
+      issueId: 'iss_nested',
+      status: 'verifying',
+    }
+    const nestedTx = {
+      run: {
+        findFirst: vi
+          .fn()
+          .mockResolvedValueOnce({ issueId: 'iss_nested' })
+          .mockResolvedValueOnce(lockedRun),
+      },
+      $queryRaw: vi
+        .fn()
+        .mockResolvedValueOnce([{ id: 'iss_nested' }])
+        .mockResolvedValueOnce([{ id: 'imprun_nested' }])
+        .mockResolvedValueOnce([]),
+    }
+
+    const operation = vi.fn(async (_tx, run) => run.id)
+
+    const result = await withRunTransaction(
+      'prjten_1',
+      'imprun_nested',
+      operation,
+      nestedTx as unknown as Prisma.TransactionClient
+    )
+
+    expect(result).toBe('imprun_nested')
+    expect(repositoryMocks.prisma.$transaction).not.toHaveBeenCalled()
+    expect(operation).toHaveBeenCalledWith(nestedTx, lockedRun)
   })
 })

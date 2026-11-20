@@ -211,12 +211,10 @@ const mocks = vi.hoisted(() => {
       }),
     },
     projectDevelopmentPolicy: {
-      findUnique: vi.fn(
-        async ({ where }: { where: { projectId: string } }) => {
-          const row = store.policies.get(where.projectId)
-          return row ? { ...row } : null
-        }
-      ),
+      findUnique: vi.fn(async ({ where }: { where: { projectId: string } }) => {
+        const row = store.policies.get(where.projectId)
+        return row ? { ...row } : null
+      }),
     },
     plan: {
       findFirst: vi.fn(
@@ -504,7 +502,9 @@ const mocks = vi.hoisted(() => {
             )
             .map((row) => ({
               ...row,
-              reports: row.reports.filter((report) => report.status === 'final'),
+              reports: row.reports.filter(
+                (report) => report.status === 'final'
+              ),
             }))
         }
       ),
@@ -964,10 +964,12 @@ function resetStore() {
   store.projects.add(PROJECT_ID)
 }
 
-function seedPolicy(overrides: {
-  projectId?: string
-  decisionApproval?: string | null
-} = {}) {
+function seedPolicy(
+  overrides: {
+    projectId?: string
+    decisionApproval?: string | null
+  } = {}
+) {
   const row = {
     projectId: overrides.projectId ?? PROJECT_ID,
     decisionApproval: overrides.decisionApproval ?? 'agent',
@@ -1155,9 +1157,27 @@ function seedProj243Fixture() {
     title: 'MCP tool surface',
     status: 'draft',
   })
-  seedPhase({ id: 'pphase_1', planId: 'wpg_243', number: 1, title: 'Phase 1', status: 'planned' })
-  seedPhase({ id: 'pphase_2', planId: 'wpg_243', number: 2, title: 'Phase 2', status: 'planned' })
-  seedPhase({ id: 'pphase_3', planId: 'wpg_243', number: 3, title: 'Phase 3', status: 'planned' })
+  seedPhase({
+    id: 'pphase_1',
+    planId: 'wpg_243',
+    number: 1,
+    title: 'Phase 1',
+    status: 'planned',
+  })
+  seedPhase({
+    id: 'pphase_2',
+    planId: 'wpg_243',
+    number: 2,
+    title: 'Phase 2',
+    status: 'planned',
+  })
+  seedPhase({
+    id: 'pphase_3',
+    planId: 'wpg_243',
+    number: 3,
+    title: 'Phase 3',
+    status: 'planned',
+  })
   seedRun({
     id: 'imprun_243',
     issueId: 'iss_243',
@@ -1338,7 +1358,12 @@ beforeEach(() => {
     async (
       _orgId: string,
       runId: string,
-      body: { key: string; title: string; sourceRef?: string; position?: number }
+      body: {
+        key: string
+        title: string
+        sourceRef?: string
+        position?: number
+      }
     ) => {
       mocks.store.stepCounter += 1
       const id = `impstp_new_${mocks.store.stepCounter}`
@@ -1359,9 +1384,17 @@ beforeEach(() => {
     }
   )
   mocks.updateBrief.mockImplementation(
-    async (_orgId: string, briefId: string, body: { stepId?: string | null }) => {
+    async (
+      _orgId: string,
+      briefId: string,
+      body: { stepId?: string | null }
+    ) => {
       const existing = mocks.store.briefs.get(briefId)
-      if (!existing) return { data: null, error: { code: 'not-found', message: 'not found' } }
+      if (!existing)
+        return {
+          data: null,
+          error: { code: 'not-found', message: 'not found' },
+        }
       if (body.stepId !== undefined) existing.stepId = body.stepId
       return { data: { ...existing }, error: null }
     }
@@ -1369,7 +1402,11 @@ beforeEach(() => {
   mocks.updateDecision.mockImplementation(
     async (_orgId: string, decisionId: string, body: { status?: string }) => {
       const existing = mocks.store.decisions.get(decisionId)
-      if (!existing) return { data: null, error: { code: 'not-found', message: 'not found' } }
+      if (!existing)
+        return {
+          data: null,
+          error: { code: 'not-found', message: 'not found' },
+        }
       if (body.status) existing.status = body.status
       return { data: { ...existing }, error: null }
     }
@@ -1377,7 +1414,11 @@ beforeEach(() => {
   mocks.updateRun.mockImplementation(
     async (_orgId: string, runId: string, body: { status?: string }) => {
       const existing = mocks.store.runs.get(runId)
-      if (!existing) return { data: null, error: { code: 'not-found', message: 'not found' } }
+      if (!existing)
+        return {
+          data: null,
+          error: { code: 'not-found', message: 'not found' },
+        }
       if (body.status) existing.status = body.status
       return { data: { ...existing }, error: null }
     }
@@ -1397,7 +1438,11 @@ beforeEach(() => {
       systemActor = false
     ) => {
       const existing = mocks.store.runs.get(runId)
-      if (!existing) return { data: null, error: { code: 'not-found', message: 'not found' } }
+      if (!existing)
+        return {
+          data: null,
+          error: { code: 'not-found', message: 'not found' },
+        }
       if (
         !body.finalizingExecutionId &&
         !humanUserId &&
@@ -1431,9 +1476,17 @@ beforeEach(() => {
     }
   )
   mocks.transitionForDelivery.mockImplementation(
-    async (_orgId: string, issueId: string, category: 'started' | 'completed') => {
+    async (
+      _orgId: string,
+      issueId: string,
+      category: 'started' | 'completed'
+    ) => {
       const issue = mocks.store.issues.get(issueId)
-      if (!issue) return { data: null, error: { code: 'not-found', message: 'not found' } }
+      if (!issue)
+        return {
+          data: null,
+          error: { code: 'not-found', message: 'not found' },
+        }
       if (
         category === 'completed' &&
         (issue.category === 'completed' || issue.category === 'canceled')
@@ -1715,7 +1768,11 @@ describe('plan.reconcile', () => {
     expect(
       detectSuspectedDuplicateIssues(
         [
-          { id: '1', identifier: 'PROJ-10', title: 'Self PROJ-10 and PROJ-999' },
+          {
+            id: '1',
+            identifier: 'PROJ-10',
+            title: 'Self PROJ-10 and PROJ-999',
+          },
         ],
         [{ id: '1', identifier: 'PROJ-10', title: 'Self PROJ-10 and PROJ-999' }]
       )
@@ -1771,9 +1828,7 @@ describe('plan.reconcile', () => {
     expect(res.error).toBeNull()
     expect(mocks.store.decisions.get('impdec_agreed')!.status).toBe('accepted')
     expect(mocks.store.decisions.get('impdec_open')!.status).toBe('proposed')
-    expect(res.data!.warnings).toContainEqual(
-      expect.stringContaining('D02')
-    )
+    expect(res.data!.warnings).toContainEqual(expect.stringContaining('D02'))
   })
 
   it('scopes reconciliation when plan or goal filters are provided', async () => {
@@ -2217,9 +2272,7 @@ describe('plan.reconcile', () => {
     })
     expect(applied.error).toBeNull()
 
-    const toSortedPairs = (
-      changes: Array<{ record: string; to: string }>
-    ) =>
+    const toSortedPairs = (changes: Array<{ record: string; to: string }>) =>
       changes
         .map(({ record, to }) => ({ record, to }))
         .sort((a, b) =>
@@ -2421,8 +2474,7 @@ describe('plan.reconcile', () => {
     )
     const issueLinkChanges = preview.data!.changes.filter(
       (c) =>
-        c.record === 'plan:wpg_40da4f13' &&
-        c.to === 'link:issue:iss_dup:plans'
+        c.record === 'plan:wpg_40da4f13' && c.to === 'link:issue:iss_dup:plans'
     )
     const goalLinkChanges = preview.data!.changes.filter(
       (c) =>
@@ -3059,9 +3111,7 @@ describe('plan.reconcile', () => {
       (event) => event.eventType === 'decision.accepted'
     )
     expect(decisionEvents).toHaveLength(13)
-    expect(
-      decisionEvents.map((event) => event.subjectId).sort()
-    ).toEqual(
+    expect(decisionEvents.map((event) => event.subjectId).sort()).toEqual(
       Array.from({ length: 13 }, (_, idx) => `impdec_agreed_${idx + 1}`).sort()
     )
     for (const event of decisionEvents) {
@@ -3401,9 +3451,9 @@ describe('plan.reconcile', () => {
     ).toHaveBeenCalledTimes(1)
     expect(mocks.store.decisions.get('impdec_agent_1')!.status).toBe('accepted')
     expect(mocks.store.decisions.get('impdec_agent_2')!.status).toBe('accepted')
-    expect(
-      res.data!.warnings.some((w) => w.includes('decisionApproval'))
-    ).toBe(false)
+    expect(res.data!.warnings.some((w) => w.includes('decisionApproval'))).toBe(
+      false
+    )
     const acceptedEvents = mocks.store.deliveryEvents.filter(
       (event) => event.eventType === 'decision.accepted'
     )
@@ -3611,5 +3661,161 @@ describe('plan.reconcile', () => {
     expect(mocks.store.executionNotices[0]!.seenAt).toBeTypeOf('bigint')
     expect(mocks.store.executionNotices[1]!.seenAt).toBeNull()
     expect(mocks.store.executionNotices[2]!.seenAt).toBeTypeOf('bigint')
+  })
+
+  it('records a warning when completing a Run throws in apply mode, continues to the next Run, and advances the cursor past it', async () => {
+    for (const idx of [1, 2, 3]) {
+      seedIssue({
+        id: `iss_throw_${idx}`,
+        identifier: `PROJ-${840 + idx}`,
+        status: 'done',
+        category: 'completed',
+      })
+      seedRun({
+        id: `imprun_throw_${idx}`,
+        issueId: `iss_throw_${idx}`,
+        planId: null,
+        status: 'implementing',
+      })
+      seedBrief({
+        id: `impbrf_throw_${idx}`,
+        runId: `imprun_throw_${idx}`,
+        status: 'ready',
+      })
+      seedExecution({
+        id: `agex_throw_${idx}`,
+        runId: `imprun_throw_${idx}`,
+        briefId: `impbrf_throw_${idx}`,
+        status: 'completed',
+        reportResult: 'completed',
+        reports: [{ status: 'final', result: 'completed' }],
+      })
+    }
+
+    const defaultCompleteRun = mocks.completeRun.getMockImplementation()!
+    mocks.completeRun.mockImplementation(async (...args) => {
+      const runId = args[1]
+      if (runId === 'imprun_throw_1') {
+        throw new Error(
+          'Transaction API error: A commit cannot be executed on an expired transaction.'
+        )
+      }
+      if (runId === 'imprun_throw_2') {
+        throw new Error('Unexpected deadlock on imprun_throw_2')
+      }
+      return defaultCompleteRun(...args)
+    })
+
+    // Batch 1 (limit 2): imprun_throw_1 throws -> warned, imprun_throw_2 still processed -> throws -> warned, cursor advances to imprun_throw_2.
+    const batch1 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+    })
+    expect(batch1.error).toBeNull()
+    expect(batch1.data!.nextCursor).toBe('imprun_throw_2')
+    expect(batch1.data!.warnings).toEqual([
+      'Run imprun_throw_1 could not be reconciled: Transaction API error: A commit cannot be executed on an expired transaction.',
+      'Run imprun_throw_2 could not be reconciled: Unexpected deadlock on imprun_throw_2',
+    ])
+    expect(mocks.completeRun.mock.calls.map((call) => call[1])).toEqual([
+      'imprun_throw_1',
+      'imprun_throw_2',
+    ])
+
+    // Batch 2 (cursor imprun_throw_2): advances past both failed Runs and completes imprun_throw_3.
+    const batch2 = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 2,
+      cursor: batch1.data!.nextCursor,
+    })
+    expect(batch2.error).toBeNull()
+    expect(batch2.data!.nextCursor).toBeNull()
+    expect(batch2.data!.warnings).toEqual([])
+    expect(mocks.store.runs.get('imprun_throw_3')!.status).toBe('completed')
+    expect(mocks.completeRun.mock.calls.map((call) => call[1])).toEqual([
+      'imprun_throw_1',
+      'imprun_throw_2',
+      'imprun_throw_3',
+    ])
+  })
+
+  it('still completes the next Run in the same batch after one Run throws during completion', async () => {
+    for (const idx of [1, 2]) {
+      seedIssue({
+        id: `iss_cont_${idx}`,
+        identifier: `PROJ-${850 + idx}`,
+        status: 'done',
+        category: 'completed',
+      })
+      seedRun({
+        id: `imprun_cont_${idx}`,
+        issueId: `iss_cont_${idx}`,
+        planId: null,
+        status: 'implementing',
+      })
+      seedBrief({
+        id: `impbrf_cont_${idx}`,
+        runId: `imprun_cont_${idx}`,
+        status: 'ready',
+      })
+      seedExecution({
+        id: `agex_cont_${idx}`,
+        runId: `imprun_cont_${idx}`,
+        briefId: `impbrf_cont_${idx}`,
+        status: 'completed',
+        reportResult: 'completed',
+        reports: [{ status: 'final', result: 'completed' }],
+      })
+    }
+
+    const defaultCompleteRun = mocks.completeRun.getMockImplementation()!
+    mocks.completeRun.mockImplementation(async (...args) => {
+      if (args[1] === 'imprun_cont_1') {
+        throw new Error('Transaction timeout')
+      }
+      return defaultCompleteRun(...args)
+    })
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: false,
+      limit: 3,
+    })
+
+    expect(res.error).toBeNull()
+    expect(res.data!.nextCursor).toBeNull()
+    expect(res.data!.warnings).toEqual([
+      'Run imprun_cont_1 could not be reconciled: Transaction timeout',
+    ])
+    expect(mocks.store.runs.get('imprun_cont_1')!.status).toBe('verifying')
+    expect(mocks.store.runs.get('imprun_cont_2')!.status).toBe('completed')
+    expect(
+      res.data!.changes.some(
+        (change) =>
+          change.record === 'run:imprun_cont_2' && change.to === 'completed'
+      )
+    ).toBe(true)
+  })
+
+  it('does not swallow unexpected errors thrown while reconciling a Run in dryRun mode', async () => {
+    seedIssue({
+      id: 'iss_dry_err',
+      identifier: 'PROJ-860',
+      status: 'done',
+      category: 'completed',
+    })
+    seedRun({
+      id: 'imprun_dry_err',
+      issueId: 'iss_dry_err',
+      planId: null,
+      status: 'implementing',
+    })
+
+    mocks.prisma.brief.findMany.mockRejectedValueOnce(
+      new Error('Simulated DB read failure')
+    )
+
+    await expect(
+      reconcileProjectPlans(ORG_ID, PROJECT_ID, { dryRun: true })
+    ).rejects.toThrow('Simulated DB read failure')
   })
 })
