@@ -15,7 +15,7 @@ import {
   HARNESS_LAUNCH_PROFILES,
   type HarnessLaunchProfile,
 } from '@876/projects/ai-catalog/seed'
-import type { DelegationStatus } from '@876/projects'
+import { isProjectsApiUnavailable, type DelegationStatus } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
@@ -35,6 +35,12 @@ import {
 } from './delegations.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
+import { launchOffline } from './offline-launch.js'
+import {
+  newOfflineExecutionId,
+  probeDelegationOutage,
+  projectsRequestDeadline,
+} from './offline-executions.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 
 const execFileAsync = promisify(execFile)
@@ -819,8 +825,85 @@ export async function commandRun(
     args.parent ??
     (await (
       deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
-    )())
+    )()) ??
+    null
+  const target = args.profile
+    ? { profile: args.profile }
+    : {
+        harness: args.harness!,
+        model: args.model!,
+        ...(args.effort ? { effort: args.effort } : {}),
+      }
+  const request = {
+    title: args.name,
+    ...(args.brief
+      ? { briefId: args.brief }
+      : { task: args.prompt || `Interactive session: ${args.name}` }),
+    ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
+    target,
+  }
+  const id = newOfflineExecutionId()
+  const offline = (outage: string) =>
+    launchOffline(env, out, {
+      id,
+      organizationId: api.organizationId,
+      outage,
+      parentExecutionId,
+      cwd: args.cwd,
+      request: {
+        ...request,
+        target: { ...target, ...(args.effort ? { effort: args.effort } : {}) },
+      },
+      prompt: args.prompt,
+      json: args.json,
+      reportPath: args.report,
+      maxRuntimeMs: args.maxRuntimeMs,
+      profiles: deps.profiles,
+      ...(args.attach
+        ? {
+            sessionName: args.name,
+            attach: async ({
+              command,
+              cwd,
+              env,
+              injection,
+              profile,
+              prompt,
+            }) => {
+              const interactive = buildInteractiveHarnessCommand({
+                harness: profile.harness,
+                model: profile.model,
+                effort: profile.effort,
+                access: profile.access,
+                extraArgs: profile.args,
+                prompt,
+                forwardEnvNames: Object.keys(injection),
+              })
+              // Resolve the first executable without changing the Codex forwarding flags.
+              interactive[0] = command[0]!
+              return (deps.startTmux ?? startTmuxSession)({
+                name: args.name,
+                cwd,
+                command: interactive,
+                env,
+                setEnv: { ...profile.env, ...injection },
+                unsetEnv: [
+                  ...CHILD_SCOPED_VARS,
+                  ...STRIPPED_ORCHESTRATOR_VARS,
+                  ...MANAGED_TELEMETRY_VARS,
+                  'CLAUDECODE',
+                  'CLAUDE_CODE_ENTRYPOINT',
+                  'CLAUDE_CODE_SSE_PORT',
+                ].filter((key) => env[key] === undefined),
+              })
+            },
+            stopAttached: () => (deps.killTmux ?? killTmuxSession)(args.name),
+          }
+        : {}),
+    })
   if (!parentExecutionId) {
+    const outage = await probeDelegationOutage(api)
+    if (outage) return offline(outage.message)
     out.log(
       'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
     )
@@ -863,26 +946,14 @@ export async function commandRun(
       }
     }
   }
-  const target = args.profile
-    ? { profile: args.profile }
-    : {
-        harness: args.harness!,
-        model: args.model!,
-        ...(args.effort ? { effort: args.effort } : {}),
-      }
   const created = await api.projects.delivery.delegations.create(
     api.organizationId,
-    {
-      parentExecutionId,
-      title: args.name,
-      ...(args.brief
-        ? { briefId: args.brief }
-        : { task: args.prompt || `Interactive session: ${args.name}` }),
-      ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
-      target,
-    }
+    { ...request, parentExecutionId, clientRequestId: id },
+    projectsRequestDeadline()
   )
   if (created.error) {
+    if (isProjectsApiUnavailable(created.error))
+      return offline(created.error.message)
     out.log(`Error: ${created.error.message}`)
     return 1
   }

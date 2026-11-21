@@ -7,6 +7,7 @@ import type { HostEnvironment } from '../env.js'
 import { syncAllHarnesses } from '../sync.js'
 import {
   DEFAULT_PROJECTS_API_URL,
+  readCredentials,
   validatePlatformKey,
   writeCredentials,
 } from './credentials.js'
@@ -96,15 +97,51 @@ function findRepoRoot(from: string): string | null {
 }
 
 async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
-  let key = flag(args, '--key')
+  if (args.includes('--help') || args.includes('-h')) {
+    io.log(
+      'Usage: eight76 login [--key <key>|-] [--org <id>] [--project <key>] [--user <id>] [--url <origin>]'
+    )
+    io.log(
+      '  --url <origin>  Update the stored Projects API URL (aliases --api-url and --projects-url). Reuses the stored platform key and organization unless overridden.'
+    )
+    return 0
+  }
+  const urlFlag = ['--url', '--api-url', '--projects-url'].find((name) =>
+    args.includes(name)
+  )
+  const requestedUrl = urlFlag ? flag(args, urlFlag) : undefined
+  if (urlFlag && (!requestedUrl || requestedUrl.startsWith('--'))) {
+    io.log(`FAIL ${urlFlag} requires a Projects API URL`)
+    return 2
+  }
+  let apiUrl =
+    requestedUrl ?? io.env.PROJECTS_API_URL ?? DEFAULT_PROJECTS_API_URL
+  try {
+    const parsed = new URL(apiUrl)
+    if (
+      !['https:', 'http:'].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    )
+      throw new Error()
+    apiUrl = parsed.href.replace(/\/+$/, '')
+  } catch {
+    io.log(
+      'FAIL Projects API URL must be an HTTP(S) URL without credentials, a query or a fragment'
+    )
+    return 2
+  }
+  const stored = urlFlag ? await readCredentials(env.homeDir) : null
+  let key = flag(args, '--key') ?? stored?.apiKey
   if (key === '-' || (!key && !io.stdinIsTTY))
     key = (await io.readStdin()).trim()
   if (!key) key = await io.ask('876 platform key (876_sk_...): ')
-  const apiUrl =
-    flag(args, '--projects-url') ??
-    io.env.PROJECTS_API_URL ??
-    DEFAULT_PROJECTS_API_URL
-  let organizationId = flag(args, '--org') ?? io.env.PROJECTS_ORGANIZATION_ID
+  let organizationId =
+    flag(args, '--org') ??
+    stored?.organizationId ??
+    io.env.PROJECTS_ORGANIZATION_ID
   if (!organizationId && io.stdinIsTTY)
     organizationId = await io.ask('Organization id: ')
   if (!organizationId) {
@@ -116,22 +153,21 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     io.fetch
   )
   if (!check.ok) {
-    io.log(`FAIL key rejected: ${check.error}`)
+    io.log(`FAIL ${check.error}`)
     return 1
   }
   let projectKey =
-    flag(args, '--project')?.trim() ?? io.env.PROJECTS_PROJECT_KEY?.trim()
+    flag(args, '--project')?.trim() ??
+    stored?.projectKey ??
+    io.env.PROJECTS_PROJECT_KEY?.trim()
   if (projectKey === undefined && io.stdinIsTTY)
     projectKey = await io.ask('Default project key (optional): ')
   const path = await writeCredentials(env.homeDir, {
     apiKey: key,
     apiUrl,
-    projectsApiUrl:
-      flag(args, '--projects-url') ??
-      io.env.PROJECTS_API_URL ??
-      DEFAULT_PROJECTS_API_URL,
+    projectsApiUrl: apiUrl,
     organizationId,
-    userId: flag(args, '--user') ?? '',
+    userId: flag(args, '--user') ?? stored?.userId ?? '',
     ...(projectKey ? { projectKey } : {}),
   })
   await chmod(path, 0o600)

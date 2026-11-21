@@ -180,10 +180,11 @@ export async function writeCredentials(
   credentials: Credentials
 ): Promise<string> {
   const path = credentialsPath(homeDir)
+  const connect = (await readCredentialsFile(homeDir))?.connect
   await mkdir(dirname(path), { recursive: true })
   await writeFile(
     path,
-    `${JSON.stringify({ ...credentials, version: 1 }, null, 2)}\n`,
+    `${JSON.stringify({ ...credentials, ...(connect ? { version: 2, connect } : { version: 1 }) }, null, 2)}\n`,
     {
       mode: 0o600,
     }

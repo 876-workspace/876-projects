@@ -216,7 +216,8 @@ describe('eight76 delegate CLI', () => {
       fakeApi.projects.delivery.delegations.create
     ).toHaveBeenLastCalledWith(
       'org_test',
-      expect.objectContaining({ parentExecutionId: 'agex_parent_env' })
+      expect.objectContaining({ parentExecutionId: 'agex_parent_env' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
 
     mockSuccess()
@@ -237,7 +238,8 @@ describe('eight76 delegate CLI', () => {
       fakeApi.projects.delivery.delegations.create
     ).toHaveBeenLastCalledWith(
       'org_test',
-      expect.objectContaining({ parentExecutionId: 'agex_parent_flag' })
+      expect.objectContaining({ parentExecutionId: 'agex_parent_flag' }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 
@@ -281,7 +283,8 @@ describe('eight76 delegate CLI', () => {
         parentExecutionId: 'agex_parent_root',
         briefId: 'impbrf_blocked',
         allowOpenDecisions: true,
-      })
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 

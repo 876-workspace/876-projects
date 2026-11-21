@@ -5,6 +5,7 @@ vi.mock('server-only', () => ({}))
 import { createProjectsClient } from './client.js'
 import { createProjectsIntegrationClient } from './integration.js'
 import { createProjectsOperatorClient } from './operator.js'
+import { createProjectsServiceCredential } from './service-credential.js'
 import { failingCredential, testCredential } from './test-credential.js'
 
 const BASE = 'https://projects.example.test'
@@ -57,6 +58,63 @@ function listResponse() {
 }
 
 describe('projects service credential', () => {
+  it.each([402, 502])(
+    'describes HTTP %i from the Projects token exchange',
+    async (status) => {
+      const fetch = vi.fn<typeof globalThis.fetch>(
+        async () => new Response('hosting error', { status })
+      )
+      const client = createProjectsClient({
+        baseUrl: BASE,
+        credential: createProjectsServiceCredential({
+          secretKey: '876_sk_private',
+          baseUrl: BASE,
+          fetch,
+        }),
+        fetch,
+      })
+      const result = await client.projects.list('org_1')
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(result.error).toMatchObject({
+        code: 'projects/api-unavailable',
+        message: expect.stringContaining(
+          `${BASE} is unavailable (${status === 402 ? '402 payment/quota' : status})`
+        ),
+      })
+      expect(result.error?.message).toContain('eight76 login --url <url>')
+      expect(result.error?.message).not.toContain('876_sk_private')
+    }
+  )
+
+  it.each([402, 500, 507])(
+    'describes HTTP %i from the Projects API after authentication',
+    async (status) => {
+      const client = createProjectsOperatorClient({
+        baseUrl: BASE,
+        credential: testCredential().credential,
+        fetch: async () =>
+          status === 500
+            ? Response.json(
+                {
+                  data: null,
+                  error: {
+                    code: 'projects/internal-error',
+                    message: 'Something went wrong.',
+                  },
+                },
+                { status }
+              )
+            : new Response('hosting error', { status }),
+      })
+      const result = await client.projects.list('org_1')
+      expect(result.error).toMatchObject({
+        code: 'projects/api-unavailable',
+        message: expect.stringContaining(
+          `${BASE} is unavailable (${status === 402 ? '402 payment/quota' : status})`
+        ),
+      })
+    }
+  )
   it('sends exactly the credential headers for the projects audience', async () => {
     const { credential, headersFor } = testCredential({
       'x-876-service-token': 'tok_exact',

@@ -4,10 +4,13 @@ export const STRIPPED_ORCHESTRATOR_VARS = [
   'PROJECTS_INTERNAL_KEY',
 ] as const
 
+export const OFFLINE_EXECUTION_ENV = 'PROJECTS_OFFLINE_EXECUTION_ID'
+
 /** Child-scoped vars the launcher owns; stale values are never inherited. */
 export const CHILD_SCOPED_VARS = [
   'PROJECTS_DELEGATION_TOKEN',
   'PROJECTS_EXECUTION_ID',
+  OFFLINE_EXECUTION_ENV,
   'PROJECTS_PARENT_EXECUTION_ID',
   'PROJECTS_PARENT_SESSION',
   'PROJECTS_RUN_ID',

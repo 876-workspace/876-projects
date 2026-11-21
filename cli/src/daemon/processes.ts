@@ -37,9 +37,14 @@ export async function spawnManaged(input: {
   cwd: string
   env: Record<string, string>
   logFile: string
+  unref?: boolean
+  inheritEnv?: false
 }): Promise<Spawned> {
   const [file, ...args] = managedCommand(input.command)
-  const { env } = buildChildEnv(process.env, input.env)
+  const { env } = buildChildEnv(
+    input.inheritEnv === false ? {} : process.env,
+    input.env
+  )
   const log = openSync(input.logFile, 'a', 0o600)
   try {
     const child = spawn(file!, args, {
@@ -58,6 +63,7 @@ export async function spawnManaged(input: {
       child.once('spawn', () => resolve(child.pid!))
       child.once('error', reject)
     })
+    if (input.unref) child.unref()
     return { pid, startTime: await processStartTime(pid), exited }
   } finally {
     closeSync(log)

@@ -2,6 +2,8 @@ import { readFile, stat } from 'node:fs/promises'
 import {
   createProjectsClient,
   createProjectsServiceCredential,
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
 } from '@876/projects'
 import {
   formatBuildProvenance,
@@ -108,10 +110,6 @@ export async function runDoctor(
               ? 'expired; refreshable with the stored refresh token'
               : 'expired without a refresh token',
       })
-      await reachabilityCheck(
-        'connect origin',
-        connect.projectsApiUrl ?? connect.origin
-      )
     }
     if (creds) {
       const key = await validatePlatformKey(creds, fetchImpl)
@@ -120,14 +118,14 @@ export async function runDoctor(
         ok: key.ok,
         detail: key.ok ? 'service-token exchange succeeded' : key.error,
       })
-      await reachabilityCheck('projects api', creds.projectsApiUrl)
     }
   }
-  const apiBaseUrl = connect
-    ? (connect.projectsApiUrl ?? connect.origin)
-    : creds
-      ? creds.projectsApiUrl
-      : process.env.PROJECTS_API_URL?.trim() || null
+  const apiBaseUrl =
+    creds?.projectsApiUrl ??
+    (connect
+      ? (connect.projectsApiUrl ?? connect.origin)
+      : process.env.PROJECTS_API_URL?.trim() || null)
+  if (apiBaseUrl) await reachabilityCheck('projects api', apiBaseUrl)
   const buildCurrency = await inspectMcpBuildCurrency({
     homeDir: env.homeDir,
     env: process.env,
@@ -299,14 +297,21 @@ export async function runDoctor(
 
   async function reachabilityCheck(name: string, baseUrl: string) {
     try {
-      const response = await fetchImpl(baseUrl, {
-        method: 'GET',
-        signal: AbortSignal.timeout(5000),
-      })
+      const response = await fetchImpl(
+        `${baseUrl.replace(/\/+$/, '')}/health`,
+        {
+          method: 'GET',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(5000),
+        }
+      )
+      const detail = isProjectsOutageStatus(response.status)
+        ? projectsApiUnavailable(baseUrl, response.status).message
+        : `${baseUrl} responded ${response.status}${response.ok ? `; API commit: ${await apiVersion(baseUrl, fetchImpl)}` : ''}`
       checks.push({
         name,
-        ok: response.status < 500,
-        detail: `${baseUrl} responded ${response.status}; API commit: ${await apiVersion(baseUrl, fetchImpl)}`,
+        ok: response.ok,
+        detail,
       })
     } catch (error) {
       checks.push({

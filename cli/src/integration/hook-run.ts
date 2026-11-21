@@ -26,6 +26,8 @@ import {
   watchWithDaemon,
 } from '../daemon/hook.js'
 import { hasT3Ancestor } from '../daemon/observer.js'
+import { OFFLINE_EXECUTION_ENV } from '../daemon/child-env.js'
+import { readOfflineExecution } from '../daemon/offline-executions.js'
 import { GUIDANCE_NUDGE } from './hook-config.js'
 import {
   STOP_NOTICE_LEAD,
@@ -1352,6 +1354,19 @@ export async function runHook(
   stdin: string,
   deps: HookDeps
 ): Promise<string> {
+  const offlineId = deps.env[OFFLINE_EXECUTION_ENV]
+  if (offlineId) {
+    const record = await readOfflineExecution(
+      deps.homeDir,
+      offlineId,
+      deps.env
+    ).catch(() => null)
+    if (!record?.executionId) return ''
+    deps = {
+      ...deps,
+      env: { ...deps.env, PROJECTS_EXECUTION_ID: record.executionId },
+    }
+  }
   let event: HookEvent
   try {
     const payload: unknown = stdin.trim() ? JSON.parse(stdin) : {}

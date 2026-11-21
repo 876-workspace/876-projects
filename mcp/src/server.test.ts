@@ -49,6 +49,29 @@ describe('server', () => {
     vi.restoreAllMocks()
   })
 
+  it('shows the Projects API URL and recovery command when token exchange returns 402', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response('hosting quota', { status: 402 })
+    )
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      buildProjectsOperatorClient(config)
+    )
+    const result = await callOperation(registry, 'project.list', {})
+    expect(result.isError).toBe(true)
+    expect(result.structuredContent).toMatchObject({
+      error: {
+        code: 'projects/api-unavailable',
+        message: expect.stringContaining(
+          `876 Projects API at ${config.apiUrl} is unavailable (402 payment/quota)`
+        ),
+      },
+    })
+    expect(result.content[0]).toMatchObject({
+      text: expect.stringContaining('eight76 login --url <url>'),
+    })
+  })
+
   it('does not advertise archive settings in policy tools by default', async () => {
     const { registry } = buildProjectsMcpServerWithRegistry(
       config,
