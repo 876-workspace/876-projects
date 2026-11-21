@@ -1,5 +1,9 @@
 import { requireProjectsBaseUrl } from './base-url.js'
 import {
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
+} from './api-availability.js'
+import {
   createServiceCredential,
   type ServiceTokenStore,
 } from './shared/core/service-auth/client.js'
@@ -11,11 +15,16 @@ export function createProjectsServiceCredential(options: {
   fetch?: typeof fetch
   tokenStore?: ServiceTokenStore
 }) {
+  const baseUrl = requireProjectsBaseUrl(options.baseUrl)
   return createServiceCredential({
     secretKey: options.secretKey,
-    apiUrl: requireProjectsBaseUrl(options.baseUrl),
+    apiUrl: baseUrl,
     validateSecretKey: (key) => key.trim().length > 0,
     fetch: options.fetch,
     tokenStore: options.tokenStore,
+    unavailableError: (status) =>
+      status === undefined || isProjectsOutageStatus(status)
+        ? projectsApiUnavailable(baseUrl, status)
+        : undefined,
   })
 }

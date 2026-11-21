@@ -1,5 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { readProjectManifest } from '@876/agent-runtime'
+import {
+  OFFLINE_EXECUTION_ENV,
+  readOfflineExecution,
+  readProjectManifest,
+} from '@876/agent-runtime'
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
   findHarnessPid,
@@ -205,6 +209,15 @@ export async function adoptSessionForRequest(
 ): Promise<string | undefined> {
   const scoped = requestSession.getStore()
   if (scoped) return scoped
+  const offlineId = env[OFFLINE_EXECUTION_ENV]
+  if (offlineId) {
+    const record = await readOfflineExecution(homeDir, offlineId, env).catch(
+      () => null
+    )
+    return record?.organizationId === organizationId
+      ? record.executionId
+      : undefined
+  }
   if (!env.PROJECTS_EXECUTION_ID) {
     const stateSession = await readOpenStateSession(
       organizationId,
@@ -381,6 +394,23 @@ export function registerAgentSessionTools(
           z.infer<(typeof sessionSchemas)['session.end']> &
           z.infer<(typeof sessionSchemas)['session.list']>
         if (name === 'session.start') {
+          const offlineId = process.env[OFFLINE_EXECUTION_ENV]
+          if (offlineId && !a.parent) {
+            const record = await readOfflineExecution(
+              homedir(),
+              offlineId
+            ).catch(() => null)
+            if (!record?.executionId || record.organizationId !== org)
+              return toolError(
+                'offline/sync-pending',
+                `Local execution ${offlineId} is waiting to sync. Run eight76 offline sync when Projects is reachable.`
+              )
+            setCurrentSession(record.executionId)
+            return toolSuccess(
+              `Using synced execution ${record.executionId}.`,
+              { sessionId: record.executionId }
+            )
+          }
           if (
             config.principal &&
             a.parent !== config.principal.grant.executionId

@@ -21,6 +21,8 @@ export type {
   SyncSummary,
 } from './sync.js'
 export { buildChildEnv } from './daemon/child-env.js'
+export { OFFLINE_EXECUTION_ENV } from './daemon/child-env.js'
+export { readOfflineExecution } from './daemon/offline-executions.js'
 export { createLaunchProjectsClient } from './projects.js'
 export type {
   LaunchProjectsClient,

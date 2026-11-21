@@ -250,12 +250,16 @@ describe('commandRun', () => {
     expect(
       await run('claude2', '--name', 'p3', '--report', 'r.md', '--', 'Do it')
     ).toBe(0)
-    expect(create).toHaveBeenCalledWith('org_1', {
-      parentExecutionId: 'exe_parent',
-      title: 'p3',
-      task: 'Do it',
-      target: { profile: 'claude2' },
-    })
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        parentExecutionId: 'exe_parent',
+        title: 'p3',
+        task: 'Do it',
+        target: { profile: 'claude2' },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
     expect(call).toHaveBeenCalledWith(
       'delegation.start',
       {
@@ -311,7 +315,7 @@ describe('commandRun', () => {
       '--brief',
       'brf_1'
     )
-    expect(create.mock.calls[0]![1]).toEqual({
+    expect(create.mock.calls[0]![1]).toMatchObject({
       parentExecutionId: 'exe_parent',
       title: 'n',
       briefId: 'brf_1',
@@ -334,7 +338,7 @@ describe('commandRun', () => {
         '--allow-open-decisions'
       )
     ).toBe(0)
-    expect(create.mock.calls[0]![1]).toEqual({
+    expect(create.mock.calls[0]![1]).toMatchObject({
       parentExecutionId: 'exe_parent',
       title: 'n',
       briefId: 'brf_1',
@@ -398,7 +402,8 @@ describe('commandRun', () => {
       expect(code).toBe(0)
       expect(create).toHaveBeenCalledWith(
         'org_1',
-        expect.objectContaining({ parentExecutionId: 'exe_parent_env' })
+        expect.objectContaining({ parentExecutionId: 'exe_parent_env' }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
       )
     } finally {
       vi.unstubAllEnvs()
@@ -436,12 +441,16 @@ describe('commandRun --attach', () => {
       )
     ).toBe(0)
 
-    expect(create).toHaveBeenCalledWith('org_1', {
-      parentExecutionId: 'exe_parent',
-      title: 'pair-claude',
-      task: 'investigate bug',
-      target: { profile: 'claude2' },
-    })
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        parentExecutionId: 'exe_parent',
+        title: 'pair-claude',
+        task: 'investigate bug',
+        target: { profile: 'claude2' },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
     expect(tmuxCalls).toHaveLength(1)
     const tmux = tmuxCalls[0]!
     expect(tmux.name).toBe('pair-claude')
@@ -508,12 +517,16 @@ describe('commandRun --attach', () => {
     const { run, create, call, tmuxCalls, lines } = setup()
     expect(await run('--attach', 'codex1', '--name', 'pair-codex')).toBe(0)
 
-    expect(create).toHaveBeenCalledWith('org_1', {
-      parentExecutionId: 'exe_parent',
-      title: 'pair-codex',
-      task: 'Interactive session: pair-codex',
-      target: { profile: 'codex1' },
-    })
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        parentExecutionId: 'exe_parent',
+        title: 'pair-codex',
+        task: 'Interactive session: pair-codex',
+        target: { profile: 'codex1' },
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
     const tmux = tmuxCalls[0]!
     expect(tmux.command[0]).toBe('codex')
     expect(tmux.command).toContain('--model')

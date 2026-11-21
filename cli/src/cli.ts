@@ -39,12 +39,19 @@ import {
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
 } from '@876/projects/agent-daemon'
-import type { DelegationRole } from '@876/projects'
+import { isProjectsApiUnavailable, type DelegationRole } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
+import { launchOffline } from './daemon/offline-launch.js'
+import {
+  newOfflineExecutionId,
+  probeDelegationOutage,
+  projectsRequestDeadline,
+  syncOfflineExecutions,
+} from './daemon/offline-executions.js'
 import { daemonEntryOf } from './daemon/hook.js'
 import { buildNativeWorkerCommand } from './native-worker-command.js'
 import {
@@ -363,7 +370,10 @@ function usage(out: CliOutput): number {
     'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
-  out.log('       eight76 login --org <id> [--project <key>]')
+  out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
+  out.log(
+    '       eight76 offline sync [<localExecutionId> --parent <executionId>]'
+  )
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
   out.log(
@@ -767,14 +777,6 @@ export async function commandDelegate(
     env.homeDir,
     flagValue(args, '--parent')
   )
-  if (!parentExecutionId) {
-    const message =
-      'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 2
-  }
-
   const target =
     profile || harness || model || effort
       ? {
@@ -785,22 +787,48 @@ export async function commandDelegate(
         }
       : undefined
 
+  const request = {
+    task,
+    briefId: brief,
+    role,
+    target,
+    scopePaths: scopePaths.length ? scopePaths : undefined,
+    forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
+    after: after.length ? after : undefined,
+    ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
+  }
+  const id = newOfflineExecutionId()
+  const offline = (outage: string) =>
+    launchOffline(env, out, {
+      id,
+      organizationId: api.organizationId,
+      outage,
+      parentExecutionId,
+      cwd,
+      request,
+      json,
+      install,
+      maxRuntimeMs,
+      ...(wait ? { waitMs: timeoutMs } : {}),
+    })
+  if (!parentExecutionId) {
+    const outage = await probeDelegationOutage(api)
+    if (outage) return offline(outage.message)
+    const message =
+      'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
+    out.log(message)
+    if (json) emitCliError(out, message)
+    return 2
+  }
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
-    {
-      parentExecutionId,
-      task,
-      briefId: brief,
-      role,
-      target,
-      scopePaths: scopePaths.length ? scopePaths : undefined,
-      forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
-      after: after.length ? after : undefined,
-      ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
-    }
+    { ...request, parentExecutionId, clientRequestId: id },
+    projectsRequestDeadline()
   )
 
   if (createdRes.error) {
+    if (isProjectsApiUnavailable(createdRes.error))
+      return offline(createdRes.error.message)
     const message = `Error: ${createdRes.error.message}`
     out.log(message)
     if (json) emitCliError(out, message)
@@ -948,19 +976,75 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  const sync = (parentOverride?: { id: string; executionId: string }) =>
+    syncOfflineExecutions(
+      env.homeDir,
+      (message) => emitCliError(out, message),
+      { parentOverride }
+    ).catch((error: unknown) => {
+      emitCliError(
+        out,
+        `Could not sync offline executions: ${error instanceof Error ? error.message : String(error)}`
+      )
+      return false
+    })
+  if (group === 'offline') {
+    const parent = flagValue(rest, '--parent')
+    const id = rest[0]
+    if (command === '--help' || command === '-h') {
+      out.log(
+        'Usage: eight76 offline sync [<localExecutionId> --parent <executionId>]'
+      )
+      return 0
+    }
+    if (
+      command !== 'sync' ||
+      (id &&
+        (rest.length !== 3 ||
+          !parent ||
+          id.startsWith('--') ||
+          parent.startsWith('--')))
+    ) {
+      out.log(
+        'Usage: eight76 offline sync [<localExecutionId> --parent <executionId>]'
+      )
+      return 2
+    }
+    return (await sync(id && parent ? { id, executionId: parent } : undefined))
+      ? 0
+      : 1
+  }
+  if (
+    group !== 'hook' &&
+    group !== 'login' &&
+    group !== 'connect' &&
+    group !== 'daemon' &&
+    !argv.includes('--help') &&
+    !argv.includes('-h')
+  )
+    await sync()
   if (group === 'fleet')
     return commandFleet(
       env.homeDir,
       out,
       [command, ...rest].filter((arg): arg is string => arg !== undefined)
     )
-  if (group && INTEGRATION_COMMANDS.includes(group))
-    return runIntegrationCommand(
+  if (group && INTEGRATION_COMMANDS.includes(group)) {
+    const code = await runIntegrationCommand(
       group,
       [command, ...rest].filter((a): a is string => a !== undefined),
       env,
       defaultIo((m) => out.log(m))
     )
+    if (
+      code === 0 &&
+      (group === 'login' || group === 'connect') &&
+      !argv.includes('--help') &&
+      !argv.includes('-h')
+    )
+      await sync()
+    return code
+  }
   if (group === 'daemon')
     return commandDaemon(
       env,

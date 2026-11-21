@@ -5,6 +5,11 @@ import {
 } from './http.js'
 import { z } from 'zod'
 
+import {
+  isProjectsApiUnavailable,
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
+} from './api-availability.js'
 import { clientIdentityHeaders } from './client-compat.js'
 import { credentialHeaders } from './credential-headers.js'
 import type { Runtime } from './runtime.js'
@@ -93,7 +98,10 @@ export async function request<T>(
   if (!credential || credential.error !== null)
     return {
       data: null,
-      error: credentialFailure(credential ? credential.error : null),
+      error:
+        credential?.error && isProjectsApiUnavailable(credential.error)
+          ? credential.error
+          : credentialFailure(credential ? credential.error : null),
     }
 
   const response = await sendClientRequest(
@@ -111,8 +119,12 @@ export async function request<T>(
   )
 
   if (response.networkError) return { data: null, error: NETWORK_OFFLINE_ERROR }
-
   const envelope = envelopeSchema.safeParse(response.payload)
+  if (isProjectsOutageStatus(response.status, envelope.data?.error?.code))
+    return {
+      data: null,
+      error: projectsApiUnavailable(runtime.baseUrl, response.status),
+    }
   if (!envelope.success) {
     reportInvalidResponse('response envelope', envelope.error.issues)
     return {

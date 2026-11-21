@@ -1,0 +1,295 @@
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { runCli } from '../cli.js'
+import type { HostEnvironment } from '../env.js'
+import { writeCredentials } from '../integration/credentials.js'
+import { runDaemon } from './index.js'
+import { readOfflineExecution } from './offline-executions.js'
+import { isProcessAlive } from './watcher.js'
+
+const origin = 'https://projects.test'
+const token = () =>
+  Response.json({
+    object: 'service-token',
+    accessToken: 'signed',
+    tokenType: 'Bearer',
+    expiresIn: 300,
+    expiresAt: Math.floor(Date.now() / 1000) + 300,
+    audience: 'projects',
+    scopes: [],
+    organizationId: 'org_1',
+  })
+
+describe('offline eight76 launches', () => {
+  let home: string
+  let env: HostEnvironment
+  let state: string
+  let lines: string[]
+  let errors: string[]
+  let calls: Array<{ path: string; body: Record<string, unknown> }>
+  let apiState: 'quota' | 'offline' | 'bad-parent' | 'healthy'
+
+  const cli = (...args: string[]) =>
+    runCli(args, env, {
+      log: (line) => lines.push(line),
+      error: (line) => errors.push(line),
+    })
+
+  const launchTarget = () => [
+    '--harness',
+    'codex',
+    '--model',
+    'gpt-5',
+    '--effort',
+    'high',
+    '--cwd',
+    home,
+  ]
+
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), 'eight76-offline-'))
+    env = {
+      homeDir: home,
+      pathDirs: [home],
+      platform: process.platform,
+      pathSeparator: ':',
+    }
+    state = join(home, 'state')
+    lines = []
+    errors = []
+    calls = []
+    apiState = 'quota'
+    vi.stubEnv('PROJECTS_DAEMON_DIR', state)
+    for (const name of [
+      'PROJECTS_EXECUTION_ID',
+      'PROJECTS_PARENT_EXECUTION_ID',
+      'PROJECTS_PARENT_SESSION',
+      'PROJECTS_OFFLINE_EXECUTION_ID',
+      'PROJECTS_RUN_ID',
+    ])
+      vi.stubEnv(name, undefined)
+    await writeCredentials(home, {
+      apiKey: '876_sk_test',
+      apiUrl: origin,
+      projectsApiUrl: origin,
+      organizationId: 'org_1',
+      userId: '',
+    })
+    await writeFile(join(home, 'codex'), '#!/bin/sh\nprintf "%s\\n" "$@"\n', {
+      mode: 0o700,
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof globalThis.fetch>(async (input, init) => {
+        const path = new URL(String(input)).pathname
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<
+          string,
+          unknown
+        >
+        calls.push({ path, body })
+        if (apiState === 'quota') return new Response('quota', { status: 402 })
+        if (path === '/service-tokens') return token()
+        if (apiState === 'offline') throw new TypeError('connection refused')
+        if (path.endsWith('/delegations')) {
+          if (apiState === 'bad-parent')
+            return Response.json(
+              {
+                data: null,
+                error: {
+                  code: 'projects/execution-parent-not-found',
+                  message: 'Parent execution was not found.',
+                },
+              },
+              { status: 404 }
+            )
+          return Response.json({
+            data: {
+              taskId: 'task_1',
+              executionId: 'agex_recovered',
+              briefId: null,
+              runId: 'run_original',
+              status: 'queued',
+              workState: 'none',
+              hasPendingQuestion: false,
+            },
+            error: null,
+          })
+        }
+        if (path.endsWith('/runtime-update'))
+          return Response.json({ data: { updated: true }, error: null })
+        if (path.endsWith('/projects'))
+          return Response.json({
+            data: { object: 'list', data: [], has_more: false, url: path },
+            error: null,
+          })
+        throw new Error(`Unexpected request ${path}`)
+      })
+    )
+  })
+
+  afterEach(async () => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    await rm(home, { recursive: true, force: true })
+  })
+
+  it('launches delegate without a registered parent on 402 and syncs once the parent is supplied', async () => {
+    expect(
+      await cli(
+        'delegate',
+        '--task',
+        'Fix a defect',
+        ...launchTarget(),
+        '--wait',
+        '--json'
+      )
+    ).toBe(0)
+    const { localExecutionId: id, logFile } = JSON.parse(lines[0]!)
+    expect(errors[0]).toContain('402 payment/quota')
+    const record = await readOfflineExecution(home, id)
+    expect(record).toMatchObject({
+      harness: 'codex',
+      model: 'gpt-5',
+      effort: 'high',
+      cwd: home,
+      pid: expect.any(Number),
+      startedAt: expect.any(Number),
+      request: { task: 'Fix a defect' },
+      parent: {},
+    })
+    expect(await readFile(logFile, 'utf8')).toContain('Fix a defect')
+    apiState = 'healthy'
+    expect(await cli('offline', 'sync', id, '--parent', 'agex_original')).toBe(
+      0
+    )
+    expect(
+      calls.find(({ path }) => path.endsWith('/delegations'))?.body
+    ).toMatchObject({
+      parentExecutionId: 'agex_original',
+      clientRequestId: id,
+      task: 'Fix a defect',
+    })
+    expect(calls.at(-1)).toMatchObject({
+      path: expect.stringContaining('agex_recovered/runtime-update'),
+      body: { pid: record?.pid, runtimeStatus: 'exited', exitCode: 0 },
+    })
+    expect(await readOfflineExecution(home, id)).toBeNull()
+    await cli('mcp', 'status')
+    expect(
+      calls.filter(({ path }) => path.endsWith('/delegations'))
+    ).toHaveLength(1)
+  })
+
+  it('replays run on the next command with its original parent, Brief and idempotency key', async () => {
+    apiState = 'offline'
+    expect(
+      await cli(
+        'run',
+        ...launchTarget(),
+        '--name',
+        'offline-run',
+        '--brief',
+        'impbrf_original',
+        '--parent',
+        'agex_original',
+        '--json',
+        '--',
+        'Use the local notes'
+      )
+    ).toBe(0)
+    const { localExecutionId: id, logFile, pid } = JSON.parse(lines[0]!)
+    await vi.waitFor(async () =>
+      expect(await isProcessAlive(pid, null)).toBe(false)
+    )
+    expect(await readFile(logFile, 'utf8')).toContain('impbrf_original')
+    expect(await readOfflineExecution(home, id)).toMatchObject({
+      parent: { executionId: 'agex_original' },
+      request: { briefId: 'impbrf_original' },
+    })
+    apiState = 'healthy'
+    await cli('mcp', 'status')
+    const creates = calls.filter(({ path }) => path.endsWith('/delegations'))
+    expect(creates.length).toBeGreaterThan(1)
+    expect(new Set(creates.map(({ body }) => body.clientRequestId))).toEqual(
+      new Set([id])
+    )
+    expect(creates.at(-1)?.body).toMatchObject({
+      parentExecutionId: 'agex_original',
+      briefId: 'impbrf_original',
+    })
+    expect(await readOfflineExecution(home, id)).toBeNull()
+  })
+
+  it('syncs a delegate with a parent hint on daemon startup', async () => {
+    vi.stubEnv('PROJECTS_PARENT_SESSION', 'agex_original')
+    expect(
+      await cli(
+        'delegate',
+        '--task',
+        'Work',
+        ...launchTarget(),
+        '--wait',
+        '--json'
+      )
+    ).toBe(0)
+    const { localExecutionId: id } = JSON.parse(lines[0]!)
+    expect(await readOfflineExecution(home, id)).toMatchObject({
+      parent: { executionId: 'agex_original' },
+    })
+    apiState = 'healthy'
+    const daemon = await runDaemon({
+      homeDir: home,
+      env: { PROJECTS_DAEMON_DIR: state },
+      version: 'test',
+      api: () => null,
+    })
+    try {
+      expect(daemon).not.toBeNull()
+      await vi.waitFor(async () =>
+        expect(await readOfflineExecution(home, id)).toBeNull()
+      )
+      expect(
+        calls.find(({ path }) => path.endsWith('/delegations'))?.body
+      ).toMatchObject({
+        parentExecutionId: 'agex_original',
+        clientRequestId: id,
+      })
+    } finally {
+      await daemon?.stop()
+    }
+  })
+
+  it('does not launch either command when the reachable API rejects the parent', async () => {
+    apiState = 'bad-parent'
+    expect(
+      await cli(
+        'delegate',
+        '--task',
+        'Work',
+        ...launchTarget(),
+        '--parent',
+        'agex_missing'
+      )
+    ).toBe(1)
+    expect(
+      await cli(
+        'run',
+        ...launchTarget(),
+        '--name',
+        'bad-parent',
+        '--parent',
+        'agex_missing',
+        '--',
+        'Work'
+      )
+    ).toBe(1)
+    expect(lines).toEqual([
+      'Error: Parent execution was not found.',
+      'Error: Parent execution was not found.',
+    ])
+    await expect(readdir(state)).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+})

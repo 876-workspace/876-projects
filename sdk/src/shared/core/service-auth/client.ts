@@ -39,6 +39,8 @@ export function createServiceCredential(options: {
   now?: () => number
   validateSecretKey?: (key: string) => boolean
   tokenStore?: ServiceTokenStore
+  /** Let the owning service describe an unavailable token endpoint. */
+  unavailableError?: (status?: number) => AppError | undefined
 }): ServiceCredential {
   const apiUrl = options.apiUrl?.trim()
   const now = options.now ?? (() => Math.floor(Date.now() / 1000))
@@ -80,6 +82,12 @@ export function createServiceCredential(options: {
         },
       }
     ).finally(() => clearTimeout(timer))
+    if (deadline.signal.aborted || !result.ok) {
+      const unavailable = options.unavailableError?.(
+        deadline.signal.aborted || result.networkError ? undefined : result.status
+      )
+      if (unavailable) return { data: null, error: unavailable }
+    }
     if (deadline.signal.aborted)
       return failure('service-auth/unavailable', 'token exchange timed out')
     if (result.networkError)

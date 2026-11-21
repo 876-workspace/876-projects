@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { HostEnvironment } from '../env.js'
 import { runIntegrationCommand, type IntegrationIo } from './commands.js'
 import { writeConnectCredentials, writeCredentials } from './credentials.js'
-import { runDoctor } from './doctor.js'
+import { renderCheck, runDoctor } from './doctor.js'
 import type { HookSessionApi } from './hook-client.js'
 import { runHook } from './hook-run.js'
 
@@ -102,6 +102,45 @@ async function seedConnectHome(homeDir: string, nowSeconds: number) {
 }
 
 describe('doctor project manifest and charter block checks', () => {
+  it.each([302, 402, 503])(
+    'reports HTTP %i as a failed Projects API check',
+    async (status) => {
+      const homeDir = makeTempDir()
+      await writeCredentials(homeDir, {
+        apiKey: '876_sk_test',
+        apiUrl: 'https://projects.test',
+        projectsApiUrl: 'https://projects.test',
+        organizationId: 'org_1',
+        userId: '',
+      })
+      const fetchMock: typeof fetch = async () =>
+        new Response('hosting response', { status })
+      const checks = await runDoctor(
+        envFor(homeDir),
+        fetchMock,
+        undefined,
+        null,
+        { cwd: homeDir }
+      )
+      const check = checks.find(({ name }) => name === 'projects api')
+    expect(check).toMatchObject({ ok: false, detail: expect.stringContaining('https://projects.test') })
+    expect(check?.detail).toContain(String(status))
+    if (status >= 400) expect(check?.detail).toContain('eight76 login --url <url>')
+      expect(renderCheck(check!)).toMatch(/^FAIL/)
+      const io: IntegrationIo = {
+        log: () => {},
+        ask: async () => '',
+        readStdin: async () => '',
+        stdinIsTTY: false,
+        fetch: fetchMock,
+        env: {},
+        cwd: homeDir,
+      }
+      expect(
+        await runIntegrationCommand('doctor', [], envFor(homeDir), io)
+      ).toBe(1)
+    }
+  )
   it('passes both checks when manifest is valid, project exists, and charter block matches canonical', async () => {
     const homeDir = makeTempDir('home-')
     const repoDir = makeTempDir('repo-')

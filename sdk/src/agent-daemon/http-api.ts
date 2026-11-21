@@ -1,4 +1,8 @@
 import { clientIdentityHeaders, type ClientIdentity } from '../client-compat.js'
+import {
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
+} from '../api-availability.js'
 import { DEFAULT_SDK_CLIENT } from '../runtime.js'
 import { sendClientRequest } from '../shared/core/client/request.js'
 import type { ServiceCredential } from '../shared/core/service-auth/client.js'
@@ -126,6 +130,11 @@ export function createDaemonHttpApi(options: {
       data?: T
       error?: { code?: string; message?: string } | null
     } | null
+    if (isProjectsOutageStatus(response.status, payload?.error?.code))
+      return {
+        data: null,
+        error: projectsApiUnavailable(options.baseUrl, response.status),
+      }
     if (payload?.error)
       return {
         data: null,

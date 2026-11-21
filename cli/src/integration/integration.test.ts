@@ -627,6 +627,66 @@ describe('never blocks', () => {
 })
 
 describe('credentials', () => {
+  it.each(['--url', '--api-url'])(
+    'login %s validates the new API and updates both stored URLs',
+    async (flag) => {
+      const h = home()
+      const stored = {
+        apiKey: '876_sk_existing',
+        apiUrl: 'https://old.test',
+        projectsApiUrl: 'https://old.test',
+        organizationId: 'org_1',
+        projectKey: 'PROJ',
+        userId: 'user_1',
+      }
+      const file = await writeCredentials(h, stored)
+      const log = vi.fn()
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+        Response.json({
+          object: 'service-token',
+          accessToken: 'signed',
+          tokenType: 'Bearer',
+          expiresIn: 300,
+          expiresAt: Math.floor(Date.now() / 1000) + 300,
+          audience: 'projects',
+          scopes: [],
+          organizationId: 'org_1',
+        })
+      )
+      const io: IntegrationIo = {
+        log,
+        ask: vi.fn(),
+        readStdin: vi.fn(),
+        stdinIsTTY: false,
+        env: {},
+        fetch,
+        cwd: h,
+      }
+      expect(
+        await runIntegrationCommand('login', ['--help'], envFor(h), io)
+      ).toBe(0)
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('--url <origin>')
+      )
+      expect(
+        await runIntegrationCommand(
+          'login',
+          [flag, 'https://new.test/'],
+          envFor(h),
+          io
+        )
+      ).toBe(0)
+      expect(fetch.mock.calls[0]?.[0]).toBe('https://new.test/service-tokens')
+      expect(io.readStdin).not.toHaveBeenCalled()
+      expect(await readCredentials(h)).toMatchObject({
+        ...stored,
+        apiUrl: 'https://new.test',
+        projectsApiUrl: 'https://new.test',
+      })
+      expect(statSync(file).mode & 0o777).toBe(0o600)
+    }
+  )
+
   it('writes 0600 and reads back with defaults', async () => {
     const h = home()
     const path = await writeCredentials(h, {

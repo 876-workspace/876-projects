@@ -6,6 +6,11 @@ import {
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
 
+import {
+  isProjectsApiUnavailable,
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
+} from './api-availability.js'
 import { clientIdentityHeaders, type ClientIdentity } from './client-compat.js'
 import type { ClientError, Result } from './types.js'
 
@@ -86,7 +91,9 @@ export async function integrationRequest<T>(
     if (resolved.error)
       return {
         data: null,
-        error: integrationClientError('projects/not-configured'),
+        error: isProjectsApiUnavailable(resolved.error)
+          ? resolved.error
+          : integrationClientError('projects/not-configured'),
       }
     authHeaders = resolved.data
   }
@@ -105,8 +112,12 @@ export async function integrationRequest<T>(
   )
 
   if (response.networkError) return { data: null, error: NETWORK_OFFLINE_ERROR }
-
   const envelope = envelopeSchema.safeParse(response.payload)
+  if (isProjectsOutageStatus(response.status, envelope.data?.error?.code))
+    return {
+      data: null,
+      error: projectsApiUnavailable(runtime.baseUrl, response.status),
+    }
   if (!envelope.success) {
     reportInvalidResponse('response envelope', envelope.error.issues)
     return {
@@ -150,7 +161,9 @@ export async function integrationRequestText(
     if (resolved.error)
       return {
         data: null,
-        error: integrationClientError('projects/not-configured'),
+        error: isProjectsApiUnavailable(resolved.error)
+          ? resolved.error
+          : integrationClientError('projects/not-configured'),
       }
     authHeaders = resolved.data
   }
@@ -180,6 +193,11 @@ export async function integrationRequestText(
       payload = null
     }
     const envelope = envelopeSchema.safeParse(payload)
+    if (isProjectsOutageStatus(response.status, envelope.data?.error?.code))
+      return {
+        data: null,
+        error: projectsApiUnavailable(runtime.baseUrl, response.status),
+      }
     if (envelope.success && envelope.data.error)
       return { data: null, error: envelope.data.error }
     reportInvalidResponse(`${response.status} csv error body`, payload)

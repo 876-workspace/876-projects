@@ -13,6 +13,8 @@ import {
   type DaemonProcessSummary,
 } from '@876/projects/agent-daemon'
 import { resolveAncestorEntry } from '@876/projects/agent-lineage'
+import { readOfflineExecution } from './offline-executions.js'
+import { OFFLINE_EXECUTION_ENV } from './child-env.js'
 import type { AgentSession } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
@@ -251,6 +253,12 @@ export async function resolveCallingExecutionId(
     explicitParent?.trim() ||
     process.env.PROJECTS_PARENT_EXECUTION_ID?.trim() ||
     process.env.PROJECTS_EXECUTION_ID?.trim() ||
+    (
+      await readOfflineExecution(
+        homeDir,
+        process.env[OFFLINE_EXECUTION_ENV] ?? ''
+      ).catch(() => null)
+    )?.executionId ||
     (await resolveAncestorEntry(homeDir))?.executionId ||
     null
   )

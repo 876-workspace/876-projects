@@ -60,6 +60,7 @@ import {
   startLocalToolsRefresh,
 } from './local-tools-refresh.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
+import { syncOfflineExecutions } from './offline-executions.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
@@ -452,9 +453,28 @@ export async function runDaemon(
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   let stopping: Promise<void> | null = null
   let stopLocalTools: () => void = () => {}
+  let stopOfflineSync: () => void = () => {}
+  let offlineSync: Promise<boolean | void> | undefined
+  const tickOffline = () => {
+    offlineSync ??= syncOfflineExecutions(
+      options.homeDir,
+      (message) => void log(message),
+      {
+        env: options.env ?? {},
+        api: options.delegationApi,
+      }
+    )
+      .catch((error: unknown) =>
+        log(`Offline execution sync failed: ${String(error)}`)
+      )
+      .finally(() => {
+        offlineSync = undefined
+      })
+  }
   const stop = () =>
     (stopping ??= (async () => {
       try {
+        stopOfflineSync()
         stopLocalTools()
         commandChannel.stop()
         cleanup.stop()
@@ -465,6 +485,7 @@ export async function runDaemon(
             commandChannel.settle(),
             machine.settle(),
             heavy.stop(),
+            offlineSync,
           ]),
           new Promise<void>((resolve) => setTimeout(resolve, 2000)),
         ])
@@ -700,6 +721,10 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
+  const offlineTimer = setInterval(tickOffline, 30_000)
+  offlineTimer.unref()
+  stopOfflineSync = () => clearInterval(offlineTimer)
+  tickOffline()
   heavy.start()
   cleanup.start()
   stopLocalTools = startLocalToolsRefresh(
