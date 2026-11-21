@@ -36,7 +36,17 @@ export function createProjectsAuthResource(options: {
 }
 
 export type ProjectsAuthClient = ReturnType<typeof createProjectsAuthResource>
-export type { SocialProvider, User } from './shared/account/types/auth.js'
+export type {
+  AuthChallenge,
+  ContinueChallengeParams,
+  SocialProvider,
+  User,
+} from './shared/account/types/auth.js'
+export {
+  AUTH_PENDING_HEADER,
+  auth876ChallengeSchema,
+  auth876ChallengeResponseSchema,
+} from './shared/account/types/auth.js'
 export { createAuthError } from './shared/account/errors.js'
 export type { SdkAuthErrorCode } from './shared/account/errors.js'
 

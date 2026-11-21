@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { useAuthUI } from './context.js'
 import { AuthHeader, StepShell } from './components.js'
 import { BusinessSignUpStep } from './business-sign-up-step.js'
+import { ChallengeStep } from './challenge-step.js'
 import {
   EmailStep,
   OtpStep,
@@ -35,7 +36,12 @@ export function AuthFlow() {
   const { labels, capabilities, config } = useAuthUI()
   const flow = useAuthFlow()
 
-  const { step } = flow.state
+  const { challenge, step } = flow.state
+  if (step === 'challenge' && challenge)
+    return (
+      <ChallengeStep key={challenge.type} challenge={challenge} flow={flow} />
+    )
+
   const header = resolveHeader(step, labels, config.mode, config.appName)
 
   return (

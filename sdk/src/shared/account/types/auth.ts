@@ -128,6 +128,65 @@ export const auth876SessionSchema = z.strictObject({
   expiresAt: z.string().trim().min(1).nullable().optional(),
 })
 
+/** Core's sealed sign-in state, forwarded only between server-side adapters. */
+export const AUTH_PENDING_HEADER = 'x-876-auth-pending'
+
+export const auth876ChallengeSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('email_verification'),
+    email: z.string().nullable(),
+  }),
+  z.object({
+    type: z.literal('mfa_enrollment'),
+    qrCode: z.string().default(''),
+    secret: z.string(),
+  }),
+  z.object({
+    type: z.literal('mfa_challenge'),
+    factor: z.object({ label: z.string() }),
+  }),
+  z.object({
+    type: z.literal('organization_selection'),
+    organizations: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        logoUrl: z.string().nullable().optional(),
+      })
+    ),
+  }),
+])
+
+export const auth876ChallengeResponseSchema = z.object({
+  object: z.literal('auth_challenge'),
+  challenge: auth876ChallengeSchema,
+})
+
+export const auth876ContinueChallengeParamsSchema = z.discriminatedUnion(
+  'type',
+  [
+    z.object({
+      type: z.literal('email_verification'),
+      code: auth876TokenSchema,
+    }),
+    z.object({ type: z.literal('mfa'), code: auth876TokenSchema }),
+    z.object({
+      type: z.literal('organization_selection'),
+      organizationId: z.string().trim().min(1),
+    }),
+  ]
+)
+
+export const auth876ContinueChallengeResponseSchema = z.union([
+  auth876SessionSchema,
+  auth876ChallengeResponseSchema,
+])
+
+export type AuthChallenge = z.infer<typeof auth876ChallengeSchema>
+export type ContinueChallengeParams = z.infer<
+  typeof auth876ContinueChallengeParamsSchema
+>
+
 export const auth876EventTypeSchema = z.enum(['email_verification_required'])
 
 export const auth876EventSchema = z.strictObject({
@@ -189,9 +248,10 @@ export const auth876VerifyMagicOtpParamsSchema = z.strictObject({
   email: auth876EmailSchema,
 })
 
-export const auth876VerifyMagicOtpResponseSchema = z.object({
-  user: auth876UserSchema,
-})
+export const auth876VerifyMagicOtpResponseSchema = z.union([
+  auth876ContinueChallengeResponseSchema,
+  z.object({ user: auth876UserSchema }),
+])
 
 // --- Business registration ---
 
@@ -204,7 +264,7 @@ export const auth876RegisterBusinessParamsSchema = z.strictObject({
 })
 
 export const auth876LoginResponseSchema = z.union([
-  auth876SessionSchema,
+  auth876ContinueChallengeResponseSchema,
   auth876EventSchema,
 ])
 
@@ -229,9 +289,10 @@ export const auth876ListProvidersResponseSchema = z.strictObject({
   total_count: z.number().int().nullable().optional(),
 })
 
-export const auth876VerifyEmailCodeResponseSchema = z.strictObject({
-  user: auth876UserSchema,
-})
+export const auth876VerifyEmailCodeResponseSchema = z.union([
+  auth876ContinueChallengeResponseSchema,
+  z.strictObject({ user: auth876UserSchema }),
+])
 
 export const auth876RecoverResponseSchema = auth876PasswordRecoverySchema
 

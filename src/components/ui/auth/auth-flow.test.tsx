@@ -5,6 +5,58 @@ import { AuthFlow } from './auth-flow.js'
 import { AuthProvider } from './context.js'
 import type { SDK876AuthClient } from './types.js'
 
+it('continues a password sign-in challenge before reporting success', async () => {
+  const user = { id: 'user_1' }
+  const login = vi.fn().mockResolvedValue({
+    data: {
+      object: 'auth_challenge',
+      challenge: {
+        type: 'mfa_challenge',
+        factor: { label: 'Authenticator app' },
+      },
+    },
+    error: null,
+  })
+  const continueChallenge = vi.fn().mockResolvedValue({
+    data: { object: 'session', user },
+    error: null,
+  })
+  const client = {
+    getProviders: vi.fn(() => new Promise<never>(() => undefined)),
+    login,
+    continueChallenge,
+  } as unknown as SDK876AuthClient
+  const onSuccess = vi.fn()
+
+  render(
+    <AuthProvider config={{ mode: 'enterprise', client, onSuccess }}>
+      <AuthFlow />
+    </AuthProvider>
+  )
+  fireEvent.change(screen.getByRole('textbox'), {
+    target: { value: 'p@example.com' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  fireEvent.change(screen.getByLabelText('Password'), {
+    target: { value: 'password' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'Login' }))
+
+  const code = await screen.findByLabelText('6-digit code')
+  expect(onSuccess).not.toHaveBeenCalled()
+  expect(login).toHaveBeenCalledWith({
+    identifier: 'p@example.com',
+    password: 'password',
+  })
+  fireEvent.change(code, { target: { value: '123456' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+  await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ user }))
+  expect(continueChallenge).toHaveBeenCalledWith({
+    type: 'mfa',
+    code: '123456',
+  })
+})
+
 describe('AuthFlow social login', () => {
   it('re-enables provider buttons when a mobile browser restores the page', async () => {
     const socialLogin = vi.fn(() => new Promise<never>(() => undefined))

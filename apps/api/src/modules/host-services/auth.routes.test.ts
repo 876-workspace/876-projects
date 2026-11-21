@@ -45,4 +45,32 @@ describe('identity provider auth bridge', () => {
     expect(response.status).toBe(404)
     expect(proxyAuth).not.toHaveBeenCalled()
   })
+
+  it('carries sealed pending state in both directions', async () => {
+    const body = {
+      data: {
+        object: 'auth_challenge',
+        challenge: { type: 'email_verification', email: null },
+      },
+      error: null,
+    }
+    const proxyAuth = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(body, {
+          headers: { 'x-876-auth-pending': 'next.sealed' },
+        })
+      )
+    setProvidersForTest({ identity: { ...identityLocal, proxyAuth } })
+    const response = await request(express().use('/auth', createAuthRouter()))
+      .post('/auth/challenges/mfa')
+      .set('x-876-auth-pending', 'previous.sealed')
+      .send({ code: '123456' })
+
+    expect(proxyAuth.mock.calls[0]?.[1].headers.get('x-876-auth-pending')).toBe(
+      'previous.sealed'
+    )
+    expect(response.headers['x-876-auth-pending']).toBe('next.sealed')
+    expect(response.body).toEqual(body)
+  })
 })

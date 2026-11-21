@@ -6,6 +6,7 @@ import {
   type RegisterBusinessParams,
 } from '../types/business-registration.js'
 import type {
+  ContinueChallengeParams,
   GetSessionResult,
   ListProvidersResult,
   LoginParams,
@@ -34,6 +35,8 @@ import type {
   VerifyMagicOtpResult,
 } from '../types/auth.js'
 import {
+  auth876ContinueChallengeParamsSchema,
+  auth876ContinueChallengeResponseSchema,
   myDeviceListSchema,
   mySessionDeletedSchema,
   mySessionListSchema,
@@ -76,6 +79,11 @@ const apiEndpoints = {
   socialLogin: '/auth/social-login',
   providers: '/auth/providers',
   verifyEmailCode: '/auth/verify-email',
+  challenges: {
+    email_verification: '/auth/challenges/email-verification',
+    mfa: '/auth/challenges/mfa',
+    organization_selection: '/auth/challenges/organization',
+  },
   recover: '/auth/recover',
   resetPassword: '/auth/reset-password',
   logout: '/auth/logout',
@@ -111,8 +119,7 @@ export function createAuthResource(runtime: SdkRuntime) {
     /**
      * Authenticates a user with username-or-email and password.
      *
-     * Returns either a `session` when login completes or an `auth_event` when
-     * the app must continue the flow, such as email verification. Apps remain
+     * Returns a `session`, an `auth_challenge`, or a legacy `auth_event`. Apps remain
      * responsible for storing cookies/session state and navigating after login.
      *
      * @param params - Identifier and password credentials.
@@ -330,6 +337,27 @@ export function createAuthResource(runtime: SdkRuntime) {
         apiEndpoints.verifyEmailCode,
         validation.data,
         auth876VerifyEmailCodeResponseSchema,
+        requestOptions
+      )
+    },
+
+    /** Answers a sign-in challenge using pending state held by the auth proxy. */
+    continueChallenge(
+      params: ContinueChallengeParams,
+      requestOptions?: RequestOptions
+    ) {
+      const validation = validateParams(
+        auth876ContinueChallengeParamsSchema,
+        params
+      )
+      if (validation.error) return Promise.resolve(validation)
+      const { type, ...body } = validation.data
+      return sendAuthRequest(
+        runtime,
+        'POST',
+        apiEndpoints.challenges[type],
+        body,
+        auth876ContinueChallengeResponseSchema,
         requestOptions
       )
     },
