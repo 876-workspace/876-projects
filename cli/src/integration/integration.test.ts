@@ -627,9 +627,14 @@ describe('never blocks', () => {
 })
 
 describe('credentials', () => {
-  it.each(['--url', '--api-url'])(
-    'login %s validates the new API and updates both stored URLs',
-    async (flag) => {
+  it.each([
+    ['--url', 'standard', 'will use this login on next start'],
+    ['--url', 'inherited key present', 'will use this login on next start'],
+    ['--api-url', 'override', 'will use those settings'],
+    ['--projects-url', 'old wrapper', 'still loads mcp/.env'],
+  ])(
+    'login %s saves the new API and reports how a %s MCP launch will use it',
+    async (flag, launch, notice) => {
       const h = home()
       const stored = {
         apiKey: '876_sk_existing',
@@ -640,6 +645,15 @@ describe('credentials', () => {
         userId: 'user_1',
       }
       const file = await writeCredentials(h, stored)
+      const host = envFor(h)
+      if (launch === 'old wrapper') {
+        writeFileSync(
+          join(h, '876-projects-mcp'),
+          '#!/bin/sh\nnode --env-file-if-exists=.env dist/index.js\n',
+          { mode: 0o755 }
+        )
+        host.pathDirs = [h]
+      }
       const log = vi.fn()
       const fetch = vi.fn<typeof globalThis.fetch>(async () =>
         Response.json({
@@ -658,7 +672,14 @@ describe('credentials', () => {
         ask: vi.fn(),
         readStdin: vi.fn(),
         stdinIsTTY: false,
-        env: {},
+        env: {
+          ...(launch === 'override' && {
+            PROJECTS_API_URL: stored.projectsApiUrl,
+          }),
+          ...(launch === 'inherited key present' && {
+            PROJECTS_INTERNAL_KEY: '876_sk_stale_shell',
+          }),
+        },
         fetch,
         cwd: h,
       }
@@ -672,11 +693,12 @@ describe('credentials', () => {
         await runIntegrationCommand(
           'login',
           [flag, 'https://new.test/'],
-          envFor(h),
+          host,
           io
         )
       ).toBe(0)
       expect(fetch.mock.calls[0]?.[0]).toBe('https://new.test/service-tokens')
+      expect(log).toHaveBeenCalledWith(expect.stringContaining(notice))
       expect(io.readStdin).not.toHaveBeenCalled()
       expect(await readCredentials(h)).toMatchObject({
         ...stored,

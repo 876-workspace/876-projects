@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import {
   createProjectsClient,
   createProjectsServiceCredential,
@@ -27,13 +28,13 @@ import {
   createConnectServiceCredential,
   credentialsPath,
   readConnectAccessToken,
-  readCredentials,
   readCredentialsFile,
   validatePlatformKey,
   type ConnectSession,
   type Credentials,
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
+import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
 import {
   detectTargets,
   hasHooks,
@@ -45,6 +46,7 @@ export interface DoctorCheck {
   name: string
   ok: boolean
   detail: string
+  warning?: boolean
 }
 
 export interface DoctorOptions {
@@ -52,6 +54,7 @@ export interface DoctorOptions {
   cwd?: string
   /** Override path to the canonical charter block file; pass `null` to treat it as unreachable. */
   canonicalCharterPath?: string | null
+  env?: Record<string, string | undefined>
 }
 
 async function readOptional(path: string): Promise<string | null> {
@@ -75,8 +78,9 @@ export async function runDoctor(
 ): Promise<DoctorCheck[]> {
   const checks: DoctorCheck[] = []
   const file = await readCredentialsFile(env.homeDir)
-  const creds = file?.legacy ?? (await readCredentials(env.homeDir))
-  const connect = file?.connect ?? null
+  const creds = file?.active === 'login' ? file.legacy : null
+  const connect = file?.active === 'connect' ? file.connect : null
+  const processEnv = options?.env ?? process.env
   const path = credentialsPath(env.homeDir)
   if (!creds && !connect) {
     checks.push({
@@ -120,18 +124,60 @@ export async function runDoctor(
       })
     }
   }
+  const savedKey = file?.legacy?.apiKey
+  if (savedKey) {
+    const mismatches = ['PROJECTS_INTERNAL_KEY', 'API_876_SECRET_KEY'].filter(
+      (name) => {
+        const value = processEnv[name]?.trim()
+        return value && value !== savedKey
+      }
+    )
+    if (mismatches.length)
+      checks.push({
+        name: 'mcp environment',
+        ok: true,
+        warning: true,
+        detail: `Saved key in credentials.json differs from the environment for ${mismatches.join(', ')}.`,
+      })
+  }
   const apiBaseUrl =
     creds?.projectsApiUrl ??
     (connect
       ? (connect.projectsApiUrl ?? connect.origin)
-      : process.env.PROJECTS_API_URL?.trim() || null)
+      : processEnv.PROJECTS_API_URL?.trim() || null)
   if (apiBaseUrl) await reachabilityCheck('projects api', apiBaseUrl)
   const buildCurrency = await inspectMcpBuildCurrency({
     homeDir: env.homeDir,
-    env: process.env,
+    env: processEnv,
     apiBaseUrl,
     fetchImpl,
   })
+  const stored =
+    creds ??
+    (connect && {
+      apiUrl: connect.projectsApiUrl ?? connect.origin,
+      projectsApiUrl: connect.projectsApiUrl ?? connect.origin,
+    })
+  if (stored) {
+    const cwdRepo = options?.cwd ? findMcpRepoRoot(options.cwd) : null
+    const mcpDirs = new Set([
+      buildCurrency.mcpDir,
+      cwdRepo ? join(cwdRepo, 'mcp') : null,
+      builds?.repoDir ? join(builds.repoDir, 'mcp') : null,
+    ])
+    for (const mcpDir of mcpDirs) {
+      if (!mcpDir) continue
+      const dotEnv = join(mcpDir, '.env')
+      const mismatches = await mcpDotEnvMismatches(dotEnv, stored)
+      if (mismatches.length)
+        checks.push({
+          name: 'mcp .env',
+          ok: true,
+          warning: true,
+          detail: `${dotEnv} differs from credentials.json for ${mismatches.join(', ')}. Older MCP launchers that load this file can override saved credentials.`,
+        })
+    }
+  }
   if (buildCurrency.builtRevision !== null || buildCurrency.stale) {
     checks.push({
       name: 'mcp build',
@@ -411,4 +457,4 @@ async function verifyManifestProject(
 }
 
 export const renderCheck = (c: DoctorCheck) =>
-  `${c.ok ? 'ok  ' : 'FAIL'} ${c.name}: ${c.detail}`
+  `${c.warning ? 'WARN' : c.ok ? 'ok  ' : 'FAIL'} ${c.name}: ${c.detail}`

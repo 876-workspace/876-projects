@@ -20,4 +20,4 @@ if [[ ! -f dist/index.js ]]; then
   echo "876-projects-mcp: no build at $repo/mcp/dist/index.js; run: pnpm --dir $repo agent-tools:build" >&2
   exit 1
 fi
-exec node --env-file-if-exists=.env --conditions=react-server dist/index.js "$@"
+exec node --conditions=react-server dist/index.js "$@"

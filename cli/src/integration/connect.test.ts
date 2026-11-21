@@ -587,7 +587,19 @@ describe('token refresh', () => {
       })
       const path = join(dir, '.config', '876', 'credentials.json')
       expect(statSync(path).mode & 0o777).toBe(0o600)
-      const read = await readConnectAccessToken(dir, { minTtlSeconds: 60 })
+      const read = await readConnectAccessToken(dir, {
+        minTtlSeconds: 60,
+        async fetch(input, init) {
+          await writeCredentials(dir, {
+            apiKey: '876_sk_legacy',
+            apiUrl: 'https://projects.test',
+            projectsApiUrl: 'https://projects.test',
+            organizationId: 'org_1',
+            userId: '',
+          })
+          return fetch(input, init)
+        },
+      })
       expect(read?.accessToken).toBe('at_2')
       const calls = as.calls.filter(
         (call) => call.path === '/token' && call.method === 'POST'
@@ -599,6 +611,7 @@ describe('token refresh', () => {
       const file = JSON.parse(readFileSync(path, 'utf8'))
       expect(statSync(path).mode & 0o777).toBe(0o600)
       expect(file.version).toBe(2)
+      expect(file.active).toBe('login')
       expect(file.connect.tokens).toEqual(
         expect.objectContaining({ accessToken: 'at_2', refreshToken: 'rt_2' })
       )
@@ -606,7 +619,9 @@ describe('token refresh', () => {
       const again = await readConnectAccessToken(dir, { minTtlSeconds: 60 })
       expect(again?.accessToken).toBe('at_2')
       expect(
-        as.calls.filter((call) => call.path === '/token' && call.method === 'POST')
+        as.calls.filter(
+          (call) => call.path === '/token' && call.method === 'POST'
+        )
       ).toHaveLength(1)
     } finally {
       await as.close()
@@ -696,8 +711,18 @@ describe('credential file shapes', () => {
     })
     const fileRead = await readCredentialsFile(dir)
     expect(fileRead?.version).toBe(2)
+    expect(fileRead?.active).toBe('connect')
     expect(fileRead?.legacy?.apiKey).toBe('876_sk_legacy')
     expect(fileRead?.connect?.origin).toBe('http://connect.test')
+    await writeCredentials(dir, {
+      ...fileRead!.legacy!,
+      projectsApiUrl: 'https://new.test',
+    })
+    expect(await readCredentialsFile(dir)).toMatchObject({
+      active: 'login',
+      legacy: { projectsApiUrl: 'https://new.test' },
+      connect: { origin: 'http://connect.test' },
+    })
   })
 
   it('reads a plain v1 file as version 1 without a connect session', async () => {

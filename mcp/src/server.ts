@@ -70,14 +70,7 @@ export function buildProjectsOperatorClient(
       if (activeSession) noteSessionActivity(activeSession)
       return fetch(url, { ...options, headers })
     },
-    credential: config.delegationToken
-      ? {
-          headersFor: async () => ({
-            data: { authorization: `Bearer ${config.delegationToken}` },
-            error: null,
-          }),
-        }
-      : serviceCredential(config.secretKey, config.apiUrl),
+    credential: serviceCredential(config),
   })
 }
 

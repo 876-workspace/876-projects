@@ -145,6 +145,7 @@ async function resolveMcpDir(
 ): Promise<string | null> {
   const rawCandidates = [
     env.PROJECTS_MCP_DIR?.trim(),
+    env.PROJECTS_REPO_DIR?.trim(),
     env.PROJECTS_MCP_SOURCE?.trim(),
     env.PROJECTS_MCP_CHECKOUT?.trim(),
     join(homeDir, '.cache', '876-projects-mcp', 'checkout', 'mcp'),

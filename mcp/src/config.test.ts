@@ -1,14 +1,17 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { fileURLToPath } from 'node:url'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import {
   ConfigError,
   DEFAULT_PROJECTS_API_URL,
+  resolveConfig,
   validateConfig,
-  withCredentialsFile,
 } from './config.js'
+import { serviceCredential } from './service-credential.js'
 
 describe('config', () => {
   it('starts a delegated worker with only its scoped token and no platform secret', () => {
@@ -31,6 +34,7 @@ describe('config', () => {
 
   it('accepts the legacy Projects internal key as the service key alias', () => {
     const config = validateConfig({
+      API_876_SECRET_KEY: '   ',
       PROJECTS_INTERNAL_KEY: '876_sk_legacy_internal',
       PROJECTS_ORGANIZATION_ID: 'org_test',
     })
@@ -149,6 +153,17 @@ describe('config', () => {
 })
 
 describe('credentials file', () => {
+  const dirs: string[] = []
+  const makeTempDir = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'projects-mcp-credentials-'))
+    dirs.push(dir)
+    return dir
+  }
+  afterEach(() => {
+    for (const dir of dirs.splice(0))
+      rmSync(dir, { recursive: true, force: true })
+  })
+
   const write = (home: string, body: unknown) => {
     mkdirSync(join(home, '.config', '876'), { recursive: true })
     writeFileSync(
@@ -156,8 +171,9 @@ describe('credentials file', () => {
       JSON.stringify(body)
     )
   }
-  it('fills absent env vars from ~/.config/876/credentials.json', () => {
-    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+  it('uses saved login credentials despite a stale mcp/.env and inherited internal key', async () => {
+    const home = makeTempDir()
+    const repo = makeTempDir()
     write(home, {
       apiKey: '876_sk_file',
       apiUrl: 'https://api.example',
@@ -165,41 +181,166 @@ describe('credentials file', () => {
       organizationId: 'org_file',
       userId: 'usr_file',
     })
-    const config = validateConfig(withCredentialsFile({}, home))
+    const mcpDir = join(repo, 'mcp')
+    mkdirSync(join(mcpDir, 'dist'), { recursive: true })
+    writeFileSync(
+      join(mcpDir, '.env'),
+      [
+        'API_URL=https://old.example',
+        'PROJECTS_API_URL=https://old.example',
+        'API_876_SECRET_KEY=876_sk_old',
+        'PROJECTS_ORGANIZATION_ID=org_old',
+      ].join('\n')
+    )
+    writeFileSync(
+      join(mcpDir, 'dist', 'index.js'),
+      'console.log(JSON.stringify(process.env))'
+    )
+    const wrapper = fileURLToPath(
+      new URL('../../scripts/agent-tools/876-projects-mcp', import.meta.url)
+    )
+    const launchEnv = JSON.parse(
+      execFileSync('bash', [wrapper], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          PROJECTS_REPO_DIR: repo,
+          PROJECTS_INTERNAL_KEY: '876_sk_stale_shell',
+        },
+      })
+    )
+    expect(launchEnv).not.toHaveProperty('API_URL')
+    const config = await resolveConfig(launchEnv, home)
     expect(config.secretKey).toBe('876_sk_file')
     expect(config.organizationId).toBe('org_file')
     expect(config.apiUrl).toBe('https://projects.example')
     expect(config.defaultUserId).toBe('usr_file')
-    expect(withCredentialsFile({}, home).API_URL).toBe('https://api.example')
   })
-  it('lets env vars win over the file', () => {
-    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+
+  it('uses apiUrl from older credentials that have no projectsApiUrl', async () => {
+    const home = makeTempDir()
+    write(home, {
+      apiKey: '876_sk_file',
+      organizationId: 'org_file',
+      apiUrl: 'https://projects.example',
+    })
+    const config = await resolveConfig(
+      { API_876_SECRET_KEY: '', PROJECTS_INTERNAL_KEY: '' },
+      home
+    )
+    expect(config.secretKey).toBe('876_sk_file')
+    expect(config.organizationId).toBe('org_file')
+    expect(config.apiUrl).toBe('https://projects.example')
+  })
+  it('lets explicit launcher variables win over the file', async () => {
+    const home = makeTempDir()
     write(home, { apiKey: '876_sk_file', organizationId: 'org_file' })
-    const config = validateConfig(
-      withCredentialsFile(
-        {
-          API_876_SECRET_KEY: '876_sk_env',
-          PROJECTS_ORGANIZATION_ID: 'org_env',
-        },
-        home
-      )
+    const config = await resolveConfig(
+      {
+        API_876_SECRET_KEY: '876_sk_env',
+        PROJECTS_API_URL: 'https://launcher.example',
+        PROJECTS_ORGANIZATION_ID: 'org_env',
+      },
+      home
     )
     expect(config.secretKey).toBe('876_sk_env')
+    expect(config.apiUrl).toBe('https://launcher.example')
     expect(config.organizationId).toBe('org_env')
   })
-  it('does not inject the file key next to a delegation token', () => {
-    const home = mkdtempSync(join(tmpdir(), 'cred-'))
+  it('uses launcher delegation in preference to saved and inherited platform credentials', async () => {
+    const home = makeTempDir()
     write(home, { apiKey: '876_sk_file', organizationId: 'org_file' })
-    const config = validateConfig(
-      withCredentialsFile({ PROJECTS_DELEGATION_TOKEN: 'pjdt_x' }, home)
+    const config = await resolveConfig(
+      {
+        PROJECTS_DELEGATION_TOKEN: 'pjdt_x',
+        PROJECTS_API_URL: 'https://worker.example',
+        PROJECTS_ORGANIZATION_ID: 'org_worker',
+        API_876_SECRET_KEY: 'ignored-invalid-key',
+        PROJECTS_INTERNAL_KEY: 'ignored-legacy-key',
+      },
+      home
     )
     expect(config.secretKey).toBe('')
+    expect(config.apiUrl).toBe('https://worker.example')
+    expect(config.organizationId).toBe('org_worker')
+    await expect(
+      serviceCredential(config).headersFor('projects')
+    ).resolves.toEqual({
+      data: { authorization: 'Bearer pjdt_x' },
+      error: null,
+    })
   })
-  it('is a no-op when the file is missing or malformed', () => {
-    const home = mkdtempSync(join(tmpdir(), 'cred-'))
-    expect(withCredentialsFile({ A: 'b' }, home)).toEqual({ A: 'b' })
+  it('uses the active connect session despite a preserved login and inherited internal key', async () => {
+    const home = makeTempDir()
+    write(home, {
+      version: 2,
+      active: 'connect',
+      apiKey: '876_sk_old',
+      organizationId: 'org_old',
+      apiUrl: 'https://old.example',
+      connect: {
+        origin: 'https://web.example',
+        projectsApiUrl: 'https://projects.example',
+        organizationId: 'org_connected',
+        userId: 'usr_connected',
+        tokens: {
+          accessToken: 'oauth_access',
+          expiresAt: Math.floor(Date.now() / 1000) + 900,
+        },
+      },
+    })
+    const inherited = { PROJECTS_INTERNAL_KEY: '876_sk_stale_shell' }
+    const config = await resolveConfig(inherited, home)
+    expect(config).toMatchObject({
+      apiUrl: 'https://projects.example',
+      organizationId: 'org_connected',
+      defaultUserId: 'usr_connected',
+      secretKey: '',
+    })
+    await expect(
+      serviceCredential(config).headersFor('projects')
+    ).resolves.toEqual({
+      data: { 'x-876-service-token': 'oauth_access' },
+      error: null,
+    })
+    await expect(
+      resolveConfig(
+        { ...inherited, PROJECTS_API_URL: 'https://other.example' },
+        home
+      )
+    ).rejects.toThrow('differs from the saved connect session')
+  })
+
+  it('uses the inherited internal key only when credentials.json is absent', async () => {
+    const home = makeTempDir()
+    const env = {
+      PROJECTS_INTERNAL_KEY: '876_sk_legacy_internal',
+      PROJECTS_ORGANIZATION_ID: 'org_env',
+    }
+    await expect(resolveConfig(env, home)).resolves.toMatchObject({
+      secretKey: env.PROJECTS_INTERNAL_KEY,
+    })
+
+    write(home, {})
+    await expect(resolveConfig(env, home)).rejects.toThrow(
+      'Missing Projects credentials'
+    )
+
+    writeFileSync(join(home, '.config', '876', 'credentials.json'), '{nope')
+    await expect(resolveConfig(env, home)).rejects.toThrow(
+      'Missing Projects credentials'
+    )
+  })
+
+  it('uses explicit launcher credentials when the file is missing or malformed', async () => {
+    const home = makeTempDir()
+    const env = {
+      API_876_SECRET_KEY: '876_sk_env',
+      PROJECTS_ORGANIZATION_ID: 'org_env',
+    }
+    await expect(resolveConfig(env, home)).resolves.toEqual(validateConfig(env))
     mkdirSync(join(home, '.config', '876'), { recursive: true })
     writeFileSync(join(home, '.config', '876', 'credentials.json'), '{nope')
-    expect(withCredentialsFile({ A: 'b' }, home)).toEqual({ A: 'b' })
+    await expect(resolveConfig(env, home)).resolves.toEqual(validateConfig(env))
   })
 })

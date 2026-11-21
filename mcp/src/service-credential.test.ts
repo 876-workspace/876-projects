@@ -1,5 +1,5 @@
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { buildProjectsOperatorClient } from './server.js'
 import {
@@ -9,7 +9,6 @@ import {
 import { getTimeOperatorClient } from './time-client.js'
 
 const SECRET = '876_sk_test_mcp_secret'
-const PROJECTS_URL = 'https://876-projects-api.vercel.app'
 
 function fakeCredential(headers: Record<string, string>) {
   const headersFor = vi.fn(
@@ -57,39 +56,21 @@ const config = {
 describe('projects-mcp service credential', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    delete process.env.PROJECTS_API_URL
-    process.env.API_876_SECRET_KEY = SECRET
-    delete process.env.PROJECTS_INTERNAL_KEY
     resetServiceCredentialForTest(undefined)
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValue(jsonResponse(400, { data: null, error: null }))
   })
-
-  function mockProjectsTokenExchange(expectedSecret: string) {
-    fetchMock.mockImplementation(async (input, init) => {
-      expect(String(input)).toBe(`${PROJECTS_URL}/service-tokens`)
-      const headers = new Headers(init?.headers)
-      expect(headers.get('x-876-api-key')).toBe(expectedSecret)
-      return jsonResponse(200, {
-        data: {
-          object: 'service-token',
-          accessToken: 'tok_projects',
-          tokenType: 'Bearer',
-          expiresIn: 300,
-          expiresAt: Math.floor(Date.now() / 1000) + 300,
-          audience: 'projects',
-          scopes: ['projects.platform.manage'],
-          organizationId: null,
-        },
-        error: null,
-      })
-    })
-  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
 
   it('exchanges the secret for a projects token with no legacy header', async () => {
+    vi.stubEnv('PROJECTS_API_URL', 'https://old.example.test')
+    vi.stubEnv('API_876_SECRET_KEY', '876_sk_stale')
     const now = Math.floor(Date.now() / 1000)
     fetchMock.mockImplementation(async (input, init) => {
-      expect(String(input)).toBe(`${PROJECTS_URL}/service-tokens`)
+      expect(String(input)).toBe(`${config.apiUrl}/service-tokens`)
       const headers = new Headers(init?.headers)
       expect(headers.get('x-876-api-key')).toBe(SECRET)
       expect(headers.get('x-internal-key')).toBeNull()
@@ -111,7 +92,7 @@ describe('projects-mcp service credential', () => {
       })
     })
 
-    const result = await serviceCredential().headersFor('projects')
+    const result = await serviceCredential(config).headersFor('projects')
 
     expect(result).toEqual({
       data: { 'x-876-service-token': 'tok_projects' },
@@ -180,35 +161,11 @@ describe('projects-mcp service credential', () => {
     expect(headers.get('x-876-api-key')).toBeNull()
   })
 
-  it('prefers the validated secret over host-provided env values', async () => {
-    // A host env block that maps API_876_SECRET_KEY to an internal key must
-    // not override the validated config secret.
-    process.env.API_876_SECRET_KEY = '876_projects_internal_wrong'
-    process.env.PROJECTS_INTERNAL_KEY = '876_projects_internal_wrong'
-    mockProjectsTokenExchange(SECRET)
-
-    const result = await serviceCredential(SECRET).headersFor('projects')
-
-    expect(result).toEqual({
-      data: { 'x-876-service-token': 'tok_projects' },
-      error: null,
-    })
-  })
-
-  it('falls back past an empty API_876_SECRET_KEY to the legacy alias', async () => {
-    // Unexpanded ${VAR} host mappings arrive as empty strings; they must not
-    // shadow the fallback the way `??` would let them.
-    const alias = '876_sk_test_alias_secret'
-    process.env.API_876_SECRET_KEY = ''
-    process.env.PROJECTS_INTERNAL_KEY = alias
-    mockProjectsTokenExchange(alias)
-
-    const result = await serviceCredential().headersFor('projects')
-
-    expect(result).toEqual({
-      data: { 'x-876-service-token': 'tok_projects' },
-      error: null,
-    })
+  it('shares a credential only within the same server configuration', () => {
+    expect(serviceCredential(config)).toBe(serviceCredential(config))
+    expect(serviceCredential(config)).not.toBe(
+      serviceCredential({ ...config, apiUrl: 'https://other.example.test' })
+    )
   })
 
   it('surfaces a Projects credential failure without a Time request', async () => {

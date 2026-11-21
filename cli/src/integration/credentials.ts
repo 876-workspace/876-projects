@@ -1,4 +1,12 @@
-import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { createProjectsServiceCredential } from '@876/projects'
@@ -62,6 +70,7 @@ export interface CredentialFile {
   version: 1 | 2
   legacy: Credentials | null
   connect: ConnectSession | null
+  active: 'login' | 'connect' | null
 }
 
 export function credentialsPath(homeDir: string): string {
@@ -71,28 +80,7 @@ export function credentialsPath(homeDir: string): string {
 export async function readCredentials(
   homeDir: string
 ): Promise<Credentials | null> {
-  try {
-    const raw: unknown = JSON.parse(
-      await readFile(credentialsPath(homeDir), 'utf8')
-    )
-    if (typeof raw !== 'object' || raw === null) return null
-    const r = raw as Record<string, unknown>
-    const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-    const apiKey = str(r.apiKey)
-    const organizationId = str(r.organizationId)
-    if (!apiKey || !organizationId) return null
-    return {
-      version: 1,
-      apiKey,
-      organizationId,
-      apiUrl: str(r.apiUrl) || DEFAULT_API_URL,
-      projectsApiUrl: str(r.projectsApiUrl) || DEFAULT_PROJECTS_API_URL,
-      userId: str(r.userId),
-      ...(str(r.projectKey) ? { projectKey: str(r.projectKey) } : {}),
-    }
-  } catch {
-    return null
-  }
+  return (await readCredentialsFile(homeDir))?.legacy ?? null
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -100,6 +88,27 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const str = (record: Record<string, unknown>, key: string) => {
   const value = record[key]
   return typeof value === 'string' && value.trim() ? value.trim() : undefined
+}
+
+function parseLegacyCredentials(
+  raw: Record<string, unknown>
+): Credentials | null {
+  const apiKey = str(raw, 'apiKey')
+  const organizationId = str(raw, 'organizationId')
+  if (!apiKey || !organizationId) return null
+  const projectKey = str(raw, 'projectKey')
+  return {
+    version: 1,
+    apiKey,
+    organizationId,
+    apiUrl: str(raw, 'apiUrl') ?? DEFAULT_API_URL,
+    projectsApiUrl:
+      str(raw, 'projectsApiUrl') ??
+      str(raw, 'apiUrl') ??
+      DEFAULT_PROJECTS_API_URL,
+    userId: str(raw, 'userId') ?? '',
+    ...(projectKey ? { projectKey } : {}),
+  }
 }
 
 function parseConnectTokens(value: unknown): ConnectTokens | null {
@@ -161,36 +170,57 @@ function parseConnectSession(value: unknown): ConnectSession | null {
 export async function readCredentialsFile(
   homeDir: string
 ): Promise<CredentialFile | null> {
+  const raw = await readRawCredentials(homeDir)
+  if (!raw) return null
+  const legacy = parseLegacyCredentials(raw)
+  const version = raw.version === 2 ? 2 : 1
+  const connect = version === 2 ? parseConnectSession(raw.connect) : null
+  // Older files with both credentials used the platform key first.
+  const active =
+    connect && (raw.active === 'connect' || !legacy)
+      ? 'connect'
+      : legacy
+        ? 'login'
+        : null
+  return { version, legacy, connect, active }
+}
+
+async function readRawCredentials(homeDir: string) {
   try {
     const raw: unknown = JSON.parse(
       await readFile(credentialsPath(homeDir), 'utf8')
     )
-    if (!isRecord(raw)) return null
-    const legacy = await readCredentials(homeDir)
-    const version = raw.version === 2 ? 2 : 1
-    const connect = version === 2 ? parseConnectSession(raw.connect) : null
-    return { version, legacy, connect }
+    return isRecord(raw) ? raw : null
   } catch {
     return null
   }
+}
+
+async function persistCredentials(path: string, content: object) {
+  await mkdir(dirname(path), { recursive: true })
+  const staging = await mkdtemp(join(dirname(path), '.credentials-'))
+  try {
+    const stagedFile = join(staging, 'credentials.json')
+    await writeFile(stagedFile, `${JSON.stringify(content, null, 2)}\n`, {
+      mode: 0o600,
+    })
+    await chmod(stagedFile, 0o600)
+    await rename(stagedFile, path)
+  } finally {
+    await rm(staging, { recursive: true, force: true })
+  }
+  return path
 }
 
 export async function writeCredentials(
   homeDir: string,
   credentials: Credentials
 ): Promise<string> {
-  const path = credentialsPath(homeDir)
   const connect = (await readCredentialsFile(homeDir))?.connect
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(
-    path,
-    `${JSON.stringify({ ...credentials, ...(connect ? { version: 2, connect } : { version: 1 }) }, null, 2)}\n`,
-    {
-      mode: 0o600,
-    }
-  )
-  await chmod(path, 0o600)
-  return path
+  return persistCredentials(credentialsPath(homeDir), {
+    ...credentials,
+    ...(connect ? { version: 2, connect, active: 'login' } : { version: 1 }),
+  })
 }
 
 /**
@@ -202,32 +232,13 @@ export async function writeConnectCredentials(
   homeDir: string,
   session: ConnectSession
 ): Promise<string> {
-  const path = credentialsPath(homeDir)
-  await mkdir(dirname(path), { recursive: true })
-  const existing: unknown = await (async () => {
-    try {
-      return JSON.parse(await readFile(path, 'utf8'))
-    } catch {
-      return null
-    }
-  })()
-  const legacy = await readCredentials(homeDir)
-  const legacyFields =
-    isRecord(existing) && existing.version !== 2
-      ? existing
-      : legacy
-        ? { ...legacy, version: 1 }
-        : null
-  const content: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(legacyFields ?? {}))
-    content[key] = value
-  content.version = 2
-  content.connect = { ...session, tokens: { ...session.tokens } }
-  await writeFile(path, `${JSON.stringify(content, null, 2)}\n`, {
-    mode: 0o600,
+  const existing = await readRawCredentials(homeDir)
+  return persistCredentials(credentialsPath(homeDir), {
+    ...existing,
+    version: 2,
+    active: 'connect',
+    connect: session,
   })
-  await chmod(path, 0o600)
-  return path
 }
 
 export interface ConnectAccessTokenOptions {
@@ -286,7 +297,17 @@ export async function readConnectAccessToken(
         expiresAt: tokenSet.expiresAt,
       },
     }
-    await writeConnectCredentials(homeDir, refreshed)
+    const currentFile = await readRawCredentials(homeDir)
+    const current = parseConnectSession(currentFile?.connect)
+    if (
+      current?.tokens.accessToken !== session.tokens.accessToken ||
+      current.tokens.refreshToken !== session.tokens.refreshToken
+    )
+      return null
+    await persistCredentials(credentialsPath(homeDir), {
+      ...currentFile,
+      connect: refreshed,
+    })
     return { session: refreshed, accessToken: tokenSet.accessToken }
   } catch {
     return null
@@ -338,9 +359,13 @@ const CONNECT_CREDENTIAL_ERROR = {
 export function createConnectServiceCredential(
   release: () => Promise<string | null>
 ): ServiceCredential {
+  let pending: Promise<string | null> | undefined
   return {
     async headersFor() {
-      const token = await release()
+      pending ??= release().finally(() => {
+        pending = undefined
+      })
+      const token = await pending
       if (!token) return { data: null, error: { ...CONNECT_CREDENTIAL_ERROR } }
       return { data: { [SERVICE_TOKEN_HEADER]: token }, error: null }
     },

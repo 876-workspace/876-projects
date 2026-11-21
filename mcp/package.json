@@ -14,8 +14,8 @@
   },
   "scripts": {
     "identity:backfill": "pnpm build && node --env-file-if-exists=.env --conditions=react-server dist/identity-backfill-cli.js",
-    "dev": "tsx --import ./scripts/hosted-mcp-loader.mjs -C react-server -C projects-source --env-file-if-exists=.env src/index.ts",
-    "start": "node --env-file-if-exists=.env --conditions=react-server dist/index.js",
+    "dev": "tsx --import ./scripts/hosted-mcp-loader.mjs -C react-server -C projects-source src/index.ts",
+    "start": "node --conditions=react-server dist/index.js",
     "mcp": "pnpm build && pnpm start",
     "doctor": "pnpm build && node --env-file-if-exists=.env --conditions=react-server dist/doctor-cli.js",
     "tools:export": "tsx --import ./scripts/hosted-mcp-loader.mjs -C react-server -C projects-source src/scripts/export-tool-registry.ts",

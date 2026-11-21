@@ -113,4 +113,4 @@ fi
 snapshot="$(readlink -f "$builds/current")"
 [[ -f "$snapshot/index.js" ]] || { echo '876-projects-mcp: no usable build' >&2; exit 1; }
 echo "876-projects-mcp: revision $(cat "$snapshot/REVISION" 2>/dev/null || echo unknown)" >&2
-exec node --env-file-if-exists="$app/.env" --conditions=react-server "$snapshot/index.js" "$@"
+exec node --conditions=react-server "$snapshot/index.js" "$@"
