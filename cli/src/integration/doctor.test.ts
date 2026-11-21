@@ -101,6 +101,97 @@ async function seedConnectHome(homeDir: string, nowSeconds: number) {
   })
 }
 
+describe('doctor checks repo-local MCP configuration', () => {
+  it.each([true, false])(
+    'only warns for mismatches (stale = %s)',
+    async (stale) => {
+      const homeDir = makeTempDir()
+      const repo = makeTempDir()
+      const mcpDir = path.join(repo, 'mcp')
+      fs.mkdirSync(mcpDir)
+      fs.writeFileSync(path.join(mcpDir, 'package.json'), '{}')
+      const stored = {
+        apiUrl: 'https://projects.test',
+        projectsApiUrl: 'https://projects.test',
+        apiKey: '876_sk_saved',
+        organizationId: 'org_1',
+        userId: '',
+      }
+      await writeCredentials(homeDir, stored)
+      const dotenvPath = path.join(mcpDir, '.env')
+      fs.writeFileSync(
+        dotenvPath,
+        [
+          `export API_URL="${stale ? 'https://old-api.test' : stored.apiUrl}/"`,
+          `PROJECTS_API_URL='${stale ? 'https://old-projects.test' : stored.projectsApiUrl}'`,
+          `API_876_SECRET_KEY=${stale ? '876_sk_old' : stored.apiKey} # local key`,
+        ].join('\n')
+      )
+      const checks = await runDoctor(
+        envFor(homeDir),
+        async () => Response.json({}),
+        undefined,
+        null,
+        { cwd: mcpDir, env: {} }
+      )
+      const check = checks.find((item) => item.name === 'mcp .env')
+      if (!stale) {
+        expect(check).toBeUndefined()
+        return
+      }
+      expect(check).toMatchObject({ ok: true, warning: true })
+      const rendered = renderCheck(check!)
+      expect(rendered).toContain('WARN mcp .env')
+      expect(rendered).toContain(dotenvPath)
+      expect(rendered).toContain(
+        'API_URL, PROJECTS_API_URL, API_876_SECRET_KEY'
+      )
+      expect(rendered).not.toContain('876_sk_')
+    }
+  )
+})
+
+describe('doctor checks inherited MCP keys', () => {
+  it.each([
+    ['876_sk_old_internal', '876_sk_saved', ['PROJECTS_INTERNAL_KEY']],
+    ['876_sk_saved', '876_sk_old_launcher', ['API_876_SECRET_KEY']],
+    [
+      '876_sk_old_internal',
+      '876_sk_old_launcher',
+      ['PROJECTS_INTERNAL_KEY', 'API_876_SECRET_KEY'],
+    ],
+    [' 876_sk_saved ', '   ', []],
+  ])(
+    'warns only for mismatched environment keys (%#)',
+    async (internal, launcher, names) => {
+      const homeDir = makeTempDir()
+      await writeCredentials(homeDir, {
+        apiUrl: 'https://projects.test',
+        projectsApiUrl: 'https://projects.test',
+        apiKey: '876_sk_saved',
+        organizationId: 'org_1',
+        userId: '',
+      })
+      const checks = await runDoctor(
+        envFor(homeDir),
+        async () => Response.json({}),
+        undefined,
+        null,
+        { env: { PROJECTS_INTERNAL_KEY: internal, API_876_SECRET_KEY: launcher } }
+      )
+      const check = checks.find(({ name }) => name === 'mcp environment')
+      if (names.length === 0) {
+        expect(check).toBeUndefined()
+        return
+      }
+      expect(check).toMatchObject({ ok: true, warning: true })
+      expect(renderCheck(check!)).toBe(
+        `WARN mcp environment: Saved key in credentials.json differs from the environment for ${names.join(', ')}.`
+      )
+    }
+  )
+})
+
 describe('doctor project manifest and charter block checks', () => {
   it.each([302, 402, 503])(
     'reports HTTP %i as a failed Projects API check',

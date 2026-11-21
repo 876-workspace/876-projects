@@ -54,12 +54,11 @@ function ownCheckoutRoot(): string | null {
   }
 }
 
-/** Absolute launch of a checkout's built server, with its local `.env`. */
+/** Absolute launch of a checkout's built server. */
 export function checkoutMcpLaunch(repoRoot: string): McpLaunch {
   return {
     command: process.execPath,
     args: [
-      `--env-file-if-exists=${join(repoRoot, 'mcp', '.env')}`,
       '--conditions=react-server',
       join(repoRoot, 'mcp', 'dist', 'index.js'),
     ],

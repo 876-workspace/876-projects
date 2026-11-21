@@ -40,7 +40,11 @@ export {
   type ConnectContext,
   type TokenSet,
 } from './integration/connect-oauth.js'
-export { readConnectAccessToken } from './integration/credentials.js'
+export {
+  credentialsPath,
+  readConnectAccessToken,
+  readCredentialsFile,
+} from './integration/credentials.js'
 export type {
   ConnectSession,
   ConnectTokens,

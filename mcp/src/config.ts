@@ -1,7 +1,13 @@
-import { readFileSync } from 'node:fs'
+import { lstat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
 
+import {
+  createConnectServiceCredential,
+  credentialsPath,
+  readConnectAccessToken,
+  readCredentialsFile,
+} from '@876/agent-runtime'
+import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 import { isSecretKey } from '@876/projects/shared/core/service-auth/key-format'
 
 /**
@@ -29,6 +35,7 @@ export interface Config {
    */
   principal?: import('./principal.js').DelegationPrincipal
   delegationToken?: string
+  connectCredential?: ServiceCredential
 }
 
 export function hasWriteScope(config: Config): boolean {
@@ -57,17 +64,18 @@ export class ConfigError extends Error {
 }
 
 export function validateConfig(
-  env: Record<string, string | undefined>
+  env: Record<string, string | undefined>,
+  connectCredential?: ServiceCredential
 ): Config {
   const apiUrl = env.PROJECTS_API_URL?.trim() || DEFAULT_PROJECTS_API_URL
 
+  const delegationToken = env.PROJECTS_DELEGATION_TOKEN?.trim()
   const secretKey =
     env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim() || ''
-  const delegationToken = env.PROJECTS_DELEGATION_TOKEN?.trim()
-  if (!secretKey && !delegationToken) {
+  if (!secretKey && !delegationToken && !connectCredential) {
     throw new ConfigError(
       'API_876_SECRET_KEY',
-      'Missing required environment variable: API_876_SECRET_KEY'
+      'Missing Projects credentials. Run eight76 login or eight76 connect, or set API_876_SECRET_KEY.'
     )
   }
   // Service-token exchange requires an 876_sk_ platform key. Reject anything
@@ -108,68 +116,93 @@ export function validateConfig(
     organizationId,
     defaultUserId,
     ...(delegationToken ? { delegationToken } : {}),
+    ...(connectCredential ? { connectCredential } : {}),
     ...(scopes !== undefined ? { scopes } : {}),
   }
 }
 
-/** Shared credentials written by `eight76 login`. */
-export function credentialsFilePath(home: string = homedir()): string {
-  return join(home, '.config', '876', 'credentials.json')
-}
-
-/**
- * Fill API_876_SECRET_KEY / PROJECTS_ORGANIZATION_ID / API_URL /
- * PROJECTS_API_URL / PROJECTS_DEFAULT_USER_ID from the credentials file when
- * the env does not set them. Env always wins; a missing file changes nothing.
- */
-export function withCredentialsFile(
+/** Launchers pass environment overrides directly. Login and connect supply local defaults. */
+export async function resolveConfig(
   env: Record<string, string | undefined>,
   home: string = homedir()
-): Record<string, string | undefined> {
-  let file: Record<string, unknown>
-  try {
-    const parsed: unknown = JSON.parse(
-      readFileSync(credentialsFilePath(home), 'utf8')
+): Promise<Config> {
+  const file = await readCredentialsFile(home)
+  const connect = file?.active === 'connect' ? file.connect : null
+  const legacy = file?.active === 'login' ? file.legacy : null
+  const savedConnectUrl = connect && (connect.projectsApiUrl ?? connect.origin)
+  const apiUrl =
+    env.PROJECTS_API_URL?.trim() || savedConnectUrl || legacy?.projectsApiUrl
+  const delegationToken = env.PROJECTS_DELEGATION_TOKEN?.trim()
+  const explicitKey = env.API_876_SECRET_KEY?.trim()
+  const inheritedKey = env.PROJECTS_INTERNAL_KEY?.trim()
+  let fallbackKey: string | undefined
+  if (inheritedKey && !file && !delegationToken && !explicitKey) {
+    // A failed parse can also return null. Use the inherited key only on ENOENT.
+    const missing = await lstat(credentialsPath(home)).then(
+      () => false,
+      (error: NodeJS.ErrnoException) => error.code === 'ENOENT'
     )
-    if (typeof parsed !== 'object' || parsed === null) return env
-    file = parsed as Record<string, unknown>
-  } catch {
-    return env
+    if (missing) fallbackKey = inheritedKey
   }
-  const value = (key: string) => {
-    const v = file[key]
-    return typeof v === 'string' && v.trim() ? v.trim() : undefined
+  const merged = {
+    ...env,
+    API_876_SECRET_KEY: delegationToken
+      ? undefined
+      : explicitKey || legacy?.apiKey,
+    PROJECTS_INTERNAL_KEY: fallbackKey,
+    PROJECTS_API_URL: apiUrl,
+    PROJECTS_ORGANIZATION_ID:
+      env.PROJECTS_ORGANIZATION_ID?.trim() ||
+      connect?.organizationId ||
+      legacy?.organizationId,
+    PROJECTS_DEFAULT_USER_ID:
+      env.PROJECTS_DEFAULT_USER_ID?.trim() || connect?.userId || legacy?.userId,
   }
-  const fill = (name: string, key: string, alsoAbsent: string[] = []) =>
-    !env[name]?.trim() && !alsoAbsent.some((n) => env[n]?.trim())
-      ? value(key)
-      : undefined
-  const merged = { ...env }
-  const entries: [string, string | undefined][] = [
-    [
-      'API_876_SECRET_KEY',
-      env.PROJECTS_DELEGATION_TOKEN?.trim()
-        ? undefined
-        : fill('API_876_SECRET_KEY', 'apiKey', ['PROJECTS_INTERNAL_KEY']),
-    ],
-    [
+  if (!connect || !savedConnectUrl || delegationToken || explicitKey)
+    return validateConfig(merged)
+
+  const withoutTrailingSlash = (url: string) => url.replace(/\/+$/, '')
+  const connectUrl = withoutTrailingSlash(savedConnectUrl)
+  if (apiUrl && withoutTrailingSlash(apiUrl) !== connectUrl)
+    throw new ConfigError(
+      'PROJECTS_API_URL',
+      'PROJECTS_API_URL differs from the saved connect session. Run eight76 connect for this API or supply a launcher credential.'
+    )
+  if (
+    connect.organizationId &&
+    merged.PROJECTS_ORGANIZATION_ID !== connect.organizationId
+  )
+    throw new ConfigError(
       'PROJECTS_ORGANIZATION_ID',
-      fill('PROJECTS_ORGANIZATION_ID', 'organizationId'),
-    ],
-    ['API_URL', fill('API_URL', 'apiUrl')],
-    ['PROJECTS_API_URL', fill('PROJECTS_API_URL', 'projectsApiUrl')],
-    ['PROJECTS_DEFAULT_USER_ID', fill('PROJECTS_DEFAULT_USER_ID', 'userId')],
-  ]
-  for (const [name, v] of entries) if (v) merged[name] = v
-  return merged
+      'PROJECTS_ORGANIZATION_ID differs from the saved connect session. Run eight76 connect for this organization or supply a launcher credential.'
+    )
+
+  return validateConfig(
+    merged,
+    createConnectServiceCredential(async () => {
+      const current = await readConnectAccessToken(home)
+      if (
+        !current ||
+        current.session.issuedAt !== connect.issuedAt ||
+        current.session.userId !== connect.userId ||
+        current.session.deviceId !== connect.deviceId ||
+        current.session.origin !== connect.origin ||
+        current.session.organizationId !== connect.organizationId ||
+        withoutTrailingSlash(
+          current.session.projectsApiUrl ?? current.session.origin
+        ) !== connectUrl
+      )
+        return null
+      return current.accessToken
+    })
+  )
 }
 
-export function loadConfig(
+export async function loadConfig(
   env: Record<string, string | undefined> = process.env
-): Config {
+): Promise<Config> {
   try {
-    const merged = withCredentialsFile(env)
-    return validateConfig(merged)
+    return await resolveConfig(env)
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(error.message)

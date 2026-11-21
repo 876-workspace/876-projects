@@ -20,7 +20,7 @@ export async function getTimeOperatorClient(
     createProjectsServiceClient({
       baseUrl: config.apiUrl,
       client: mcpClientIdentity(),
-      credential: serviceCredential(config.secretKey, config.apiUrl),
+      credential: serviceCredential(config),
     })
   const configuration = await client.host.timeConfiguration()
   if (configuration.error) {

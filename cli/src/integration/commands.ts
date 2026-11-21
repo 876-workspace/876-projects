@@ -1,8 +1,7 @@
-import { chmod } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'
 
+import { findOnPath, PROJECTS_MCP_BINARY } from '../canonical.js'
 import type { HostEnvironment } from '../env.js'
 import { syncAllHarnesses } from '../sync.js'
 import {
@@ -17,6 +16,7 @@ import { renderCheck, runDoctor } from './doctor.js'
 import { HOOK_TIMEOUT_SECONDS } from './hook-config.js'
 import { HOOK_HARNESSES, type HookHarness } from './hook-normalize.js'
 import { runHook } from './hook-run.js'
+import { findMcpRepoRoot, sameApiUrl } from './mcp-connection.js'
 import {
   detectTargets,
   mcpLaunch,
@@ -83,16 +83,6 @@ export function defaultIo(
       for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
       return Buffer.concat(chunks).toString('utf8')
     },
-  }
-}
-
-function findRepoRoot(from: string): string | null {
-  let dir = resolve(from)
-  for (;;) {
-    if (existsSync(join(dir, 'mcp', 'package.json'))) return dir
-    const parent = dirname(dir)
-    if (parent === dir) return null
-    dir = parent
   }
 }
 
@@ -170,15 +160,50 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
     userId: flag(args, '--user') ?? stored?.userId ?? '',
     ...(projectKey ? { projectKey } : {}),
   })
-  await chmod(path, 0o600)
   io.log(`ok   logged in; credentials written to ${path}`)
+  if (urlFlag) {
+    const launcherKey = io.env.API_876_SECRET_KEY?.trim()
+    const launcherUrl = io.env.PROJECTS_API_URL?.trim()
+    const launcherOrg = io.env.PROJECTS_ORGANIZATION_ID?.trim()
+    if (
+      io.env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+      (launcherKey && launcherKey !== key) ||
+      (launcherUrl && !sameApiUrl(launcherUrl, apiUrl)) ||
+      (launcherOrg && launcherOrg !== organizationId)
+    ) {
+      io.log(
+        'WARN MCP launches that inherit the current credential overrides will use those settings. Clear the overrides and restart the MCP to use this login.'
+      )
+    } else if (io.env.EIGHT76_MCP_COMMAND?.trim()) {
+      io.log(
+        'WARN EIGHT76_MCP_COMMAND selects a custom MCP launcher. Whether it uses this login depends on its configuration.'
+      )
+    } else {
+      const wrapper = findOnPath(
+        PROJECTS_MCP_BINARY,
+        env.pathDirs.join(env.pathSeparator)
+      )
+      const source = wrapper
+        ? await readFile(wrapper, 'utf8').catch(() => '')
+        : ''
+      if (source.startsWith('#!') && source.includes('--env-file')) {
+        io.log(
+          'WARN The installed MCP wrapper still loads mcp/.env and can override this login. Update it with scripts/agent-tools/install.sh, then restart the MCP.'
+        )
+      } else {
+        io.log(
+          'ok   The standard local MCP will use this login on next start. Restart any running MCP to apply the change.'
+        )
+      }
+    }
+  }
   return 0
 }
 
 async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
   const yes = args.includes('--yes') || args.includes('-y')
   const root = args.includes('--local')
-    ? findRepoRoot(flag(args, '--repo') ?? io.cwd)
+    ? findMcpRepoRoot(flag(args, '--repo') ?? io.cwd)
     : null
   const local = root ? { repoRoot: root } : null
   if (args.includes('--local') && !root) {
@@ -245,7 +270,7 @@ export async function runIntegrationCommand(
         io.fetch,
         undefined,
         inspectAgentToolsBuilds(),
-        { cwd: io.cwd }
+        { cwd: io.cwd, env: io.env }
       )
       for (const c of checks) io.log(renderCheck(c))
       return checks.every((c) => c.ok) ? 0 : 1

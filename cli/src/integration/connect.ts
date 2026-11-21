@@ -300,7 +300,9 @@ export async function commandConnect(
   if (session.organizationId) summary.organizationId = session.organizationId
   if (session.projectKey) summary.projectKey = session.projectKey
   summary.setup = await configureHarnesses(env, io, !json)
-  summary.doctor = await runDoctor(env, fetchImpl, options.now)
+  summary.doctor = await runDoctor(env, fetchImpl, options.now, null, {
+    env: io.env,
+  })
   if (!json) for (const check of summary.doctor) io.log(renderCheck(check))
   return finish()
 }

@@ -14,7 +14,7 @@ async function main() {
     console.log(JSON.stringify(mcpClientIdentity()))
     return
   }
-  const config = loadConfig()
+  const config = await loadConfig()
   const client = buildProjectsOperatorClient(config)
   try {
     const principal = await resolveDelegationPrincipal(client, config)
