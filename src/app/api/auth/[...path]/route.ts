@@ -1,5 +1,6 @@
 import { fetchProjectsAuth } from '@/lib/clients/projects-auth'
 import { apiJson } from '@876/projects/shared/core/api'
+import { AUTH_PENDING_HEADER } from '@876/projects/auth'
 import {
   buildSafeBridgePath,
   copyBridgeResponse,
@@ -11,6 +12,12 @@ import {
 import type { NextRequest } from 'next/server'
 
 import { getRequestOrigin } from '@/lib/auth/request-origin'
+import { setsSessionCookie } from '@/lib/auth/callback-session'
+import {
+  applyPendingState,
+  challengeOf,
+  PENDING_COOKIE,
+} from '@/lib/auth/pending-state'
 import { isLocalIdentity } from '@/lib/configuration'
 import { POST as localAuthPost } from '@/app/api/local/auth/[...path]/route'
 
@@ -41,10 +48,12 @@ async function proxyAuthRequest(
   const contentType = request.headers.get('content-type')
   const cookie = request.headers.get('cookie')
   const requestId = request.headers.get('x-request-id')
+  const pending = request.cookies.get(PENDING_COOKIE)?.value
 
   if (contentType) headers.set('content-type', contentType)
   if (cookie) headers.set('cookie', cookie)
   if (requestId) headers.set('x-request-id', requestId)
+  if (pending) headers.set(AUTH_PENDING_HEADER, pending)
   for (const [key, value] of Object.entries(
     requestContextHeaders(extractRequestContext(request))
   )) {
@@ -66,5 +75,18 @@ async function proxyAuthRequest(
     search: request.nextUrl.search,
   })
 
-  return copyBridgeResponse(apiResponse)
+  const challenge = apiResponse.headers.has(AUTH_PENDING_HEADER)
+    ? await challengeOf(apiResponse)
+    : null
+  const response = copyBridgeResponse(apiResponse)
+  applyPendingState({
+    upstream: apiResponse,
+    challenge,
+    response,
+    clear:
+      Boolean(pending) &&
+      apiResponse.ok &&
+      (authPath === '/auth/logout' || setsSessionCookie(apiResponse)),
+  })
+  return response
 }

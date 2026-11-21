@@ -14,7 +14,10 @@ vi.mock('@/lib/clients/projects-auth', async () => {
   return { ...actual, fetchProjectsAuth: mocks.fetchApiBridge }
 })
 
-vi.mock('../../lib/auth/callback-session.js', () => ({
+vi.mock('../../lib/auth/callback-session.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../lib/auth/callback-session.js')
+  >()),
   hasEstablishedSession: mocks.hasEstablishedSession,
 }))
 
@@ -34,13 +37,17 @@ function createRequest(
 }
 
 function sessionResponse(): Response {
-  return new Response(JSON.stringify({ user: { id: 'user_1' } }), {
-    status: 200,
-    headers: {
-      'content-type': 'application/json',
-      'set-cookie': '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax',
-    },
-  })
+  return Response.json(
+    { data: { object: 'session', user: { id: 'user_1' } }, error: null },
+    {
+      status: 200,
+      headers: {
+        'content-type': 'application/json',
+        'set-cookie':
+          '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax',
+      },
+    }
+  )
 }
 
 beforeEach(() => {
@@ -50,6 +57,59 @@ beforeEach(() => {
 
 describe('GET /callback', () => {
   describe('happy path', () => {
+    it('resumes an enveloped MFA challenge and keeps the return destination', async () => {
+      const challenge = {
+        type: 'mfa_challenge',
+        factor: { label: 'Authenticator app' },
+      }
+      mocks.fetchApiBridge.mockResolvedValue(
+        Response.json(
+          { data: { object: 'auth_challenge', challenge }, error: null },
+          {
+            headers: { 'x-876-auth-pending': 'sealed.pending' },
+          }
+        )
+      )
+
+      const response = await GET(
+        createRequest('?code=auth_code_1', {
+          efesto_auth_return_to: encodeURIComponent('/requests?view=mine'),
+        })
+      )
+
+      const location = new URL(response.headers.get('location')!)
+      expect(location.pathname).toBe('/login')
+      expect(location.searchParams.get('step')).toBe('mfa_challenge')
+      expect(location.searchParams.get('returnTo')).toBe('/requests?view=mine')
+      const encoded = Buffer.from(JSON.stringify(challenge)).toString(
+        'base64url'
+      )
+      const attributes = 'Path=/; Max-Age=600; HttpOnly; Secure; SameSite=Lax'
+      expect(response.headers.getSetCookie()).toEqual([
+        `876-auth-pending=sealed.pending; ${attributes}`,
+        `876-auth-step=${encoded}; ${attributes}`,
+      ])
+      expect(response.headers.has('x-876-auth-pending')).toBe(false)
+    })
+
+    it('reports a failed exchange when there is no session or usable pending state', async () => {
+      mocks.fetchApiBridge.mockResolvedValue(
+        Response.json({
+          object: 'auth_challenge',
+          challenge: {
+            type: 'mfa_challenge',
+            factor: { label: 'Authenticator app' },
+          },
+        })
+      )
+
+      const response = await GET(createRequest('?code=auth_code_1'))
+
+      expect(response.headers.get('location')).toBe(
+        `${ORIGIN}/login?authError=auth%2Foauth-failed`
+      )
+    })
+
     it('exchanges the code and forwards the session cookie to the app', async () => {
       const response = await GET(createRequest('?code=auth_code_1'))
 
@@ -129,6 +189,31 @@ describe('GET /callback', () => {
   })
 
   describe('duplicate requests (the mobile failure)', () => {
+    it('resumes the pending challenge when the callback code was already exchanged', async () => {
+      const pending = {
+        type: 'mfa_challenge',
+        factor: { label: 'Authenticator app' },
+      }
+      mocks.fetchApiBridge.mockResolvedValue(
+        new Response('{}', { status: 401 })
+      )
+
+      const response = await GET(
+        createRequest('?code=spent_code', {
+          '876-auth-pending': 'sealed.pending',
+          '876-auth-step': Buffer.from(JSON.stringify(pending)).toString(
+            'base64url'
+          ),
+          efesto_auth_return_to: encodeURIComponent('/requests'),
+        })
+      )
+
+      expect(response.headers.get('location')).toBe(
+        `${ORIGIN}/login?step=mfa_challenge&returnTo=%2Frequests`
+      )
+      expect(response.headers.getSetCookie()).toEqual([])
+    })
+
     it('exchanges a fresh code even when the old cookie passes local verification', async () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
 

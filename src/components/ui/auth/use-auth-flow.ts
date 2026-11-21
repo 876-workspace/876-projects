@@ -7,10 +7,20 @@
  */
 
 import { useCallback, useEffect, useReducer, useRef } from 'react'
-import { createAuthError, type SdkAuthErrorCode } from '@876/projects/auth'
+import {
+  createAuthError,
+  type AuthChallenge,
+  type ContinueChallengeParams,
+  type SdkAuthErrorCode,
+} from '@876/projects/auth'
 
 import { useAuthUI } from './context.js'
-import type { AuthIntent, AuthStep, IdentifierResolution, User } from './types.js'
+import type {
+  AuthIntent,
+  AuthStep,
+  IdentifierResolution,
+  User,
+} from './types.js'
 
 /** Transient banner shown beneath the active step. */
 export type FlowNotice = {
@@ -31,6 +41,7 @@ export type FlowState = {
   resolution: IdentifierResolution | null
   /** Token returned by an email-verification challenge, needed to verify codes. */
   pendingToken: string | null
+  challenge: AuthChallenge | null
   /** Unix timestamp after which a magic OTP can be resent. */
   canResendAt: number | null
   status: FlowStatus
@@ -50,7 +61,8 @@ type FlowAction =
   | { type: 'submit_done' }
   | { type: 'notice'; notice: FlowNotice }
   | { type: 'go'; step: AuthStep }
-  | { type: 'challenge'; email: string; pendingToken?: string }
+  | { type: 'legacy_email_challenge'; email: string; pendingToken?: string }
+  | { type: 'challenge'; challenge: AuthChallenge }
   | { type: 'otp_sent'; email: string; canResendAt: number }
   | { type: 'reset_to_email' }
 
@@ -90,7 +102,7 @@ function reducer(state: FlowState, action: FlowAction): FlowState {
       return { ...state, status: 'idle', notice: action.notice }
     case 'go':
       return { ...state, step: action.step, notice: null }
-    case 'challenge':
+    case 'legacy_email_challenge':
       return {
         ...state,
         step: 'verify-email',
@@ -98,6 +110,15 @@ function reducer(state: FlowState, action: FlowAction): FlowState {
         notice: null,
         email: action.email,
         pendingToken: action.pendingToken ?? null,
+      }
+    case 'challenge':
+      return {
+        ...state,
+        step: 'challenge',
+        status: 'idle',
+        notice: null,
+        pendingToken: null,
+        challenge: action.challenge,
       }
     case 'otp_sent':
       return {
@@ -116,6 +137,7 @@ function reducer(state: FlowState, action: FlowAction): FlowState {
         notice: null,
         resolution: null,
         pendingToken: null,
+        challenge: null,
       }
   }
 }
@@ -135,12 +157,17 @@ export function useAuthFlow() {
   const { client } = config
 
   const [state, dispatch] = useReducer(reducer, {
-    step: capabilities.collectsOrg ? 'org' : 'email',
+    step: config.initialChallenge
+      ? 'challenge'
+      : capabilities.collectsOrg
+        ? 'org'
+        : 'email',
     intent: capabilities.defaultIntent,
     identifier: '',
     email: '',
     resolution: null,
     pendingToken: null,
+    challenge: config.initialChallenge ?? null,
     canResendAt: null,
     status: 'idle',
     notice: config.initialNotice ?? null,
@@ -168,10 +195,19 @@ export function useAuthFlow() {
    */
   const resendVerifyCodeRef = useRef<(() => Promise<void>) | null>(null)
 
-  const succeed = useCallback(
-    (user: User, kind: 'sign_in_succeeded' | 'sign_up_succeeded') => {
-      emit({ type: kind, user })
-      config.onSuccess?.({ user })
+  const finishAuthAttempt = useCallback(
+    (
+      result: { user: User } | { challenge: AuthChallenge },
+      kind: 'sign_in_succeeded' | 'sign_up_succeeded' = 'sign_in_succeeded'
+    ) => {
+      if ('challenge' in result) {
+        dispatch({ type: 'challenge', challenge: result.challenge })
+        emit({ type: 'step_changed', step: 'challenge' })
+        return
+      }
+      dispatch({ type: 'submit_done' })
+      emit({ type: kind, user: result.user })
+      config.onSuccess?.({ user: result.user })
     },
     [config, emit]
   )
@@ -227,7 +263,7 @@ export function useAuthFlow() {
       if (resendFn) resendVerifyCodeRef.current = resendFn
 
       dispatch({
-        type: 'challenge',
+        type: 'legacy_email_challenge',
         email: challenge.email,
         pendingToken: challenge.pendingAuthenticationToken,
       })
@@ -329,8 +365,7 @@ export function useAuthFlow() {
           return
         }
 
-        dispatch({ type: 'submit_done' })
-        succeed(result.data.user, 'sign_in_succeeded')
+        finishAuthAttempt(result.data)
       } catch {
         reportUnexpectedError()
       }
@@ -338,11 +373,11 @@ export function useAuthFlow() {
     [
       client,
       emit,
+      finishAuthAttempt,
       handleEmailVerificationChallenge,
       reportUnexpectedError,
       showAuthError,
       state.identifier,
-      succeed,
     ]
   )
 
@@ -416,8 +451,7 @@ export function useAuthFlow() {
           return
         }
 
-        dispatch({ type: 'submit_done' })
-        succeed(result.data.user, 'sign_up_succeeded')
+        finishAuthAttempt(result.data, 'sign_up_succeeded')
       } catch {
         reportUnexpectedError()
       }
@@ -425,10 +459,10 @@ export function useAuthFlow() {
     [
       client,
       emit,
+      finishAuthAttempt,
       handleEmailVerificationChallenge,
       reportUnexpectedError,
       showAuthError,
-      succeed,
     ]
   )
 
@@ -512,8 +546,7 @@ export function useAuthFlow() {
           return
         }
 
-        dispatch({ type: 'submit_done' })
-        succeed(result.data.user, 'sign_up_succeeded')
+        finishAuthAttempt(result.data, 'sign_up_succeeded')
       } catch {
         reportUnexpectedError()
       }
@@ -521,10 +554,10 @@ export function useAuthFlow() {
     [
       client,
       emit,
+      finishAuthAttempt,
       handleEmailVerificationChallenge,
       reportUnexpectedError,
       showAuthError,
-      succeed,
     ]
   )
 
@@ -607,13 +640,19 @@ export function useAuthFlow() {
           return
         }
 
-        dispatch({ type: 'submit_done' })
-        succeed(result.data.user, 'sign_in_succeeded')
+        finishAuthAttempt(result.data)
       } catch {
         reportUnexpectedError()
       }
     },
-    [client, emit, reportUnexpectedError, showAuthError, state.email, succeed]
+    [
+      client,
+      emit,
+      finishAuthAttempt,
+      reportUnexpectedError,
+      showAuthError,
+      state.email,
+    ]
   )
 
   /** Verifies an email-verification code (post-registration challenge). */
@@ -656,8 +695,7 @@ export function useAuthFlow() {
           return
         }
 
-        dispatch({ type: 'submit_done' })
-        succeed(result.data.user, 'sign_in_succeeded')
+        finishAuthAttempt(result.data)
       } catch {
         reportUnexpectedError()
       }
@@ -665,11 +703,36 @@ export function useAuthFlow() {
     [
       client,
       emit,
+      finishAuthAttempt,
       reportUnexpectedError,
       showAuthError,
       state.pendingToken,
-      succeed,
     ]
+  )
+
+  const submitChallenge = useCallback(
+    async (input: ContinueChallengeParams) => {
+      dispatch({ type: 'submit_start' })
+      try {
+        const result = await client.continueChallenge(input)
+        if (result.error) {
+          dispatch({
+            type: 'notice',
+            notice: { type: 'error', message: result.error.message },
+          })
+          emit({
+            type: 'error',
+            message: result.error.message,
+            code: result.error.code,
+          })
+          return
+        }
+        finishAuthAttempt(result.data)
+      } catch {
+        reportUnexpectedError()
+      }
+    },
+    [client, emit, finishAuthAttempt, reportUnexpectedError]
   )
 
   const recover = useCallback(
@@ -786,6 +849,7 @@ export function useAuthFlow() {
       submitProfile,
       submitBusinessProfile,
       submitVerifyCode,
+      submitChallenge,
       resendVerifyCode,
       sendMagicOtp,
       submitMagicOtp,

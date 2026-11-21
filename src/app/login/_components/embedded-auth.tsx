@@ -1,6 +1,7 @@
 'use client'
 
 import { createProjectsClient } from '@876/projects'
+import type { AuthChallenge } from '@876/projects/auth'
 import {
   AUTH_RETURN_TO_COOKIE,
   resolveRelativeReturnTo,
@@ -22,9 +23,11 @@ const authClient = createProjectsClient({ baseUrl: '/api' })
 export function EmbeddedAuth({
   returnTo,
   authError,
+  challenge,
 }: {
   returnTo: string
   authError?: string | null
+  challenge?: AuthChallenge | null
 }) {
   useEffect(() => {
     const value = encodeURIComponent(resolveRelativeReturnTo(returnTo, '/'))
@@ -41,6 +44,7 @@ export function EmbeddedAuth({
           appName: '876 Projects',
           appLogo: <AppLogo name="876 Projects" />,
           socialProviders: SOCIAL_PROVIDERS,
+          initialChallenge: challenge,
           initialNotice: authError
             ? { type: 'error', message: authError }
             : undefined,

@@ -1,8 +1,13 @@
 import { fetchProjectsAuth } from '@/lib/clients/projects-auth'
 import { AUTH_CALLBACK_ERROR_PARAM } from '@876/projects/shared/core/auth/callback-error'
-import { hasEstablishedSession } from '../../lib/auth/callback-session.js'
+import { AUTH_PENDING_HEADER } from '@876/projects/auth'
+import {
+  hasEstablishedSession,
+  setsSessionCookie,
+} from '../../lib/auth/callback-session.js'
 import {
   AUTH_RETURN_TO_COOKIE,
+  AUTH_RETURN_TO_PARAM,
   resolveRelativeReturnTo,
 } from '@876/projects/shared/core/auth/return-to'
 import { appendSetCookies } from '@876/projects/shared/core/fetch/bridge'
@@ -13,6 +18,15 @@ import {
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { requestUrl } from '@/lib/auth/request-origin'
+import {
+  applyPendingState,
+  AUTH_STEP_PARAM,
+  challengeOf,
+  PENDING_COOKIE,
+  PENDING_STEP_COOKIE,
+  readPendingStep,
+} from '@/lib/auth/pending-state'
+import type { AuthChallenge } from '@876/projects/auth'
 import { completeOidcSignInRequest } from '@/lib/auth/oidc'
 import { isOidcAuth } from '@/lib/configuration'
 
@@ -27,7 +41,7 @@ const DEFAULT_DESTINATION = '/auth/complete'
  * Embedded auth derives the provider `redirect_uri` from this app's own origin
  * (`{origin}/callback`), so the browser comes back here with a `code`. We
  * exchange it with the API server-side, copy the API's session cookie onto the
- * response (set on THIS app's origin), and redirect into the workspace.
+ * response, and redirect into the workspace. A challenge resumes on /login.
  *
  * The route is deliberately **idempotent**: an authorization code is single-use,
  * and mobile browsers request this URL more than once often enough that a
@@ -82,16 +96,57 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   if (!apiResponse.ok) {
-    if (apiResponse.status === 401 && (await hasEstablishedSession(request)))
-      return continueIntoApp(request, returnTo)
+    if (apiResponse.status === 401) {
+      if (request.cookies.get(PENDING_COOKIE)?.value) {
+        const pending = readPendingStep(
+          request.cookies.get(PENDING_STEP_COOKIE)?.value
+        )
+        if (pending) return redirectToStep(request, pending.type, returnTo)
+      }
+      if (await hasEstablishedSession(request))
+        return continueIntoApp(request, returnTo)
+    }
     return redirectToLogin(request, 'auth/oauth-failed', returnTo)
   }
 
+  const challenge = await challengeOf(apiResponse)
+  if (challenge && apiResponse.headers.get(AUTH_PENDING_HEADER)) {
+    const response = redirectToStep(request, challenge.type, returnTo)
+    applyPendingState({
+      upstream: apiResponse,
+      challenge,
+      response,
+      clear: false,
+    })
+    return response
+  }
+
+  if (challenge || !setsSessionCookie(apiResponse))
+    return redirectToLogin(request, 'auth/oauth-failed', returnTo)
+
   const response = continueIntoApp(request, returnTo)
+  applyPendingState({
+    upstream: apiResponse,
+    challenge: null,
+    response,
+    clear: request.cookies.has(PENDING_COOKIE),
+  })
   // Raw header appends — do NOT use response.cookies here or the forwarded
   // 876-session cookie will be dropped by Next's ResponseCookies.
   appendSetCookies(apiResponse, response)
   return response
+}
+
+function redirectToStep(
+  request: NextRequest,
+  step: AuthChallenge['type'],
+  returnTo: string
+): NextResponse {
+  const url = requestUrl(request, '/login')
+  url.searchParams.set(AUTH_STEP_PARAM, step)
+  if (returnTo !== DEFAULT_DESTINATION)
+    url.searchParams.set(AUTH_RETURN_TO_PARAM, returnTo)
+  return NextResponse.redirect(url)
 }
 
 function continueIntoApp(request: NextRequest, returnTo: string): NextResponse {

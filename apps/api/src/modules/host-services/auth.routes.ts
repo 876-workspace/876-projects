@@ -1,4 +1,5 @@
 import { Router, raw } from 'express'
+import { AUTH_PENDING_HEADER } from '@876/projects/auth'
 import {
   buildSafeBridgePath,
   getSetCookies,
@@ -32,6 +33,7 @@ export function createAuthRouter() {
         'x-876-origin',
         'x-876-api-key',
         'x-876-device',
+        AUTH_PENDING_HEADER,
         'user-agent',
       ]) {
         const value = req.get(key)
@@ -48,6 +50,8 @@ export function createAuthRouter() {
       if (contentType) res.setHeader('content-type', contentType)
       const location = response.headers.get('location')
       if (location) res.setHeader('location', location)
+      const pending = response.headers.get(AUTH_PENDING_HEADER)
+      if (pending) res.setHeader(AUTH_PENDING_HEADER, pending)
       const cookies = getSetCookies(response.headers)
       if (cookies.length) res.setHeader('set-cookie', cookies)
       res

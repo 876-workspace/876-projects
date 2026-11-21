@@ -7,7 +7,7 @@
 import type React from 'react'
 
 import type { ProjectsAuthClient as SDK876AuthClient } from '@876/projects/auth'
-import type { SocialProvider, User } from '@876/projects/auth'
+import type { AuthChallenge, SocialProvider, User } from '@876/projects/auth'
 
 /**
  * The product context the auth UI renders for. Controls which steps and tabs
@@ -30,6 +30,7 @@ export type AuthStep =
   /** Single-form business sign-up (owner profile + organization). */
   | 'org'
   | 'verify-email'
+  | 'challenge'
   | 'recover'
 
 /**
@@ -161,6 +162,8 @@ export type AuthUIConfig = {
    * form — which reads as "nothing happened" rather than "that failed".
    */
   initialNotice?: { type: 'error' | 'success' | 'info'; message: string }
+  /** The sign-in step restored by the host after a provider callback. */
+  initialChallenge?: AuthChallenge | null
 }
 
 /**

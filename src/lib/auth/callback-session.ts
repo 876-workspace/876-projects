@@ -23,12 +23,22 @@
  */
 
 import { verifySession876 } from '@876/projects/shared/core/auth/session-cookie'
+import { getSetCookies } from '@876/projects/shared/core/fetch/bridge'
 
 const DEFAULT_SESSION_COOKIE_NAME = '876-session'
 
 /** The session cookie name this deployment reads. */
 export function sessionCookieName(): string {
   return process.env.SESSION_COOKIE_NAME || DEFAULT_SESSION_COOKIE_NAME
+}
+
+export function setsSessionCookie(response: Response): boolean {
+  const prefix = `${sessionCookieName()}=`
+  return getSetCookies(response.headers).some(
+    (cookie) =>
+      cookie.startsWith(prefix) &&
+      Boolean(cookie.slice(prefix.length).split(';', 1)[0])
+  )
 }
 
 /**
