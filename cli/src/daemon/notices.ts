@@ -33,7 +33,7 @@ export function formatEndNotice(input: {
     : end.modelError
       ? 'Choose a model the harness supports, then delegate again.'
       : end.endClass === 'auth'
-        ? 'Sign in, pass authCheck, then delegate again.'
+        ? `Sign in to ${safe(input.account)}, then delegate again (next launch re-checks login and clears the suspension).`
         : 'Resume: delegate again (auto-picks an account with quota) or wait; continue in the same worktree using the recovery report.'
   const attempts = input.attempts && input.attempts.length > 1
     ? `\nattempts: ${input.attempts.map((attempt) => safe(attempt)).join(' -> ')}`

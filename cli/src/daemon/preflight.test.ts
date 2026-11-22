@@ -2,7 +2,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { UsageLedger } from './usage-ledger.js'
+import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
+import { createUsageDependencies } from './usage-preflight.js'
 import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
@@ -11,6 +12,7 @@ import {
   PREFLIGHT_ERROR_CODES,
   computeHarnessLoginFingerprint,
   getCatalogModelsForHarness,
+  getHarnessAuthCheckCommand,
   getHarnessModelListingCommand,
   isValidModelToken,
   parseModelsOutput,
@@ -261,6 +263,120 @@ describe('runPreflight', () => {
     expect(result.message).toBe(
       'auth: ~/.claude-account2 on claudebox is signed out'
     )
+  })
+
+  it('recovers a suspended auth route with no authCheck via the harness built-in login check and profile env', async () => {
+    expect(getHarnessAuthCheckCommand('codex')).toEqual([
+      'codex',
+      'login',
+      'status',
+    ])
+    const bin = join(tempDir, 'bin')
+    const codexHome = join(tempDir, 'codex-sol-home')
+    await mkdir(bin, { recursive: true })
+    await mkdir(codexHome, { recursive: true })
+    await writeFile(
+      join(bin, 'codex'),
+      `#!/bin/sh\nif [ "$1" = "login" ] && [ "$2" = "status" ]; then\n  if [ "$CODEX_HOME" = "${codexHome}" ]; then echo "Logged in using ChatGPT"; exit 0; fi\n  echo "Not logged in"; exit 1\nfi\necho "codex 1.0.0"\n`,
+      { mode: 0o755 }
+    )
+    const codexHost: HostEnvironment = {
+      ...host,
+      pathDirs: [bin, '/usr/bin'],
+    }
+    const usageDeps = createUsageDependencies({
+      host: codexHost,
+      machineId: 'foxy-boxy',
+    })
+    await usageDeps.ledger.record([
+      normalizeLedgerRow({
+        harnessKey: 'codex',
+        accountRef: 'codex-sol',
+        bucket: 'codex',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scopeModel: null,
+        state: 'available',
+        provenance: 'reported',
+        usedPercent: 10,
+        resetsAt: now + 7200,
+        observedAt: now - 60,
+      }),
+    ])
+    const suspendedRoute: AgentRouteHealth = {
+      id: 'local:codex|codex-sol|*',
+      scopeKey: 'codex|codex-sol|*',
+      harnessKey: 'codex',
+      accountRef: 'codex-sol',
+      model: null,
+      bucket: null,
+      status: 'suspended',
+      reason: 'auth',
+      resetAt: null,
+      detail: 'Not logged in',
+      observedAt: now - 300,
+      observedByExecutionId: null,
+      createdAt: now - 300,
+      updatedAt: now - 300,
+    }
+    const failingProfile: LaunchProfileEntry = {
+      harness: 'codex',
+      account: 'codex-sol',
+      model: 'gpt-6.2-sol',
+      env: { CODEX_HOME: join(tempDir, 'signed-out-home') },
+    }
+    const refused = await runPreflight({
+      profile: failingProfile,
+      profileName: 'codex-sol',
+      cwd: tempDir,
+      env: codexHost,
+      usage: {
+        candidates: [{ name: 'codex-sol', profile: failingProfile }],
+        deps: { ...usageDeps, now, suspendedRoutes: [suspendedRoute] },
+      },
+      now,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['gpt-6.2-sol'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(refused.ok).toBe(false)
+    expect(refused.code).toBe('auth-required')
+    expect(refused.message).toContain('codex-sol')
+    expect(refused.message).toContain('next launch re-checks login')
+
+    const signedInProfile: LaunchProfileEntry = {
+      harness: 'codex',
+      account: 'codex-sol',
+      model: 'gpt-6.2-sol',
+      env: { CODEX_HOME: codexHome },
+    }
+    const recovered = await runPreflight({
+      profile: signedInProfile,
+      profileName: 'codex-sol',
+      cwd: tempDir,
+      env: codexHost,
+      usage: {
+        candidates: [{ name: 'codex-sol', profile: signedInProfile }],
+        deps: { ...usageDeps, now, suspendedRoutes: [suspendedRoute] },
+      },
+      now,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['gpt-6.2-sol'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(recovered.ok).toBe(true)
+    expect(await usageDeps.ledger.routes()).toEqual([
+      expect.objectContaining({
+        scopeKey: 'codex|codex-sol|*',
+        status: 'healthy',
+        reason: null,
+        resetAt: null,
+      }),
+    ])
   })
 
   it('allows an unknown model to launch with a warning and returns the model as typed', async () => {

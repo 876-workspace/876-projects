@@ -292,4 +292,44 @@ describe('eight76 profiles CLI', () => {
       (await readProfilesConfig(agyEnv)).profiles['new-agy']?.model
     ).toBe('gemini-5-ultra')
   })
+
+  it('persists --auth-check on eight76 profiles add, displays it in list, and documents it in help', async () => {
+    const helpOut = collector()
+    const helpCode = await runCli(['profiles', '--help'], env, helpOut)
+    expect(helpCode).toBe(0)
+    expect(helpOut.lines.join('\n')).toContain('--auth-check <cmd>')
+
+    const addOut = collector()
+    const addCode = await runCli(
+      [
+        'profiles',
+        'add',
+        'codex-sol',
+        '--harness',
+        'codex',
+        '--model',
+        'gpt-6.2-sol',
+        '--account',
+        'codex-sol',
+        '--auth-check',
+        'codex login status',
+      ],
+      env,
+      addOut
+    )
+    expect(addCode).toBe(0)
+    expect(addOut.lines.join('\n')).toContain('Profile "codex-sol" added.')
+
+    const config = await readProfilesConfig(env)
+    expect(config.profiles['codex-sol']?.authCheck).toEqual([
+      'codex',
+      'login',
+      'status',
+    ])
+
+    const listOut = collector()
+    const listCode = await runCli(['profiles', 'list'], env, listOut)
+    expect(listCode).toBe(0)
+    expect(listOut.lines.join('\n')).toContain('Auth Check: codex login status')
+  })
 })

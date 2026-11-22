@@ -504,7 +504,7 @@ export async function commandProfiles(
   if (!subcommand || subcommand === '--help' || subcommand === '-h') {
     out.log('Usage: eight76 profiles list [--json]')
     out.log(
-      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted]'
+      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>]'
     )
     out.log('       eight76 profiles remove <name>')
     out.log('       eight76 profiles check [<name>] [--json]')
@@ -551,7 +551,7 @@ export async function commandProfiles(
     const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
     if (!name) {
       out.log(
-        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted]'
+        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>]'
       )
       return 1
     }
@@ -589,7 +589,7 @@ export async function commandProfiles(
 
     const authCheckRaw = flagValue(rest, '--auth-check')
     const authCheck = authCheckRaw
-      ? authCheckRaw.split(' ').filter(Boolean)
+      ? authCheckRaw.trim().split(/\s+/).filter(Boolean)
       : undefined
 
     const argsRaw = flagValue(rest, '--args')
@@ -609,7 +609,7 @@ export async function commandProfiles(
       ...(account ? { account } : {}),
       ...(access === 'standard' || access === 'trusted' ? { access } : {}),
       ...(Object.keys(envEntries).length > 0 ? { env: envEntries } : {}),
-      ...(authCheck ? { authCheck } : {}),
+      ...(authCheck?.length ? { authCheck } : {}),
       ...(profileArgs ? { args: profileArgs } : {}),
       ...(minMemoryMbRaw ? { minMemoryMb: parseInt(minMemoryMbRaw, 10) } : {}),
       ...(maxRuntimeMsRaw

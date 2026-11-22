@@ -26,10 +26,13 @@ import {
 } from './eligibility.js'
 import { redactSecrets } from './redact.js'
 import {
+  getHarnessAuthCheckCommand,
   runUsageStep,
   type UsageCandidate,
   type UsageStepDeps,
 } from './usage-preflight.js'
+
+export { getHarnessAuthCheckCommand }
 
 /**
  * Upper bound for the preflight check that the Projects MCP server starts.
