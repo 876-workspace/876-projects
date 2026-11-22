@@ -56,6 +56,29 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
   },
   {
     harnessKey: 'codex-cli',
+    modelKey: 'gpt-6.2-sol',
+    routeKey: 'native',
+    rawModelIdentifier: 'gpt-6.2-sol',
+    sourceKey: 'openai',
+    lastVerifiedAt: V,
+    optionDescriptors: [
+      {
+        semanticKey: 'reasoning.effort',
+        rawKey: 'reasoning_effort',
+        type: 'select',
+        options: ['low', 'medium', 'high', 'xhigh', 'max'],
+      },
+      {
+        semanticKey: 'service-tier',
+        rawKey: 'service_tier',
+        label: 'Service tier',
+        type: 'select',
+        options: ['standard', 'priority'],
+      },
+    ],
+  },
+  {
+    harnessKey: 'codex-cli',
     modelKey: 'gpt-6-luna',
     routeKey: 'native',
     rawModelIdentifier: 'gpt-6-luna',

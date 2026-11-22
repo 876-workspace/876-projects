@@ -7,7 +7,7 @@ import { mockGoal } from './handlers.test-fixtures.js'
 
 type Handler = (input: Record<string, unknown>) => Promise<{
   isError?: boolean
-  structuredContent?: { goal: { id: string } }
+  structuredContent?: { goal: { id: string; parentGoalId: string | null } }
 }>
 
 function setup(config: Record<string, unknown> = {}) {
@@ -37,20 +37,29 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('goal.create', () => {
-  it('creates a goal in the organization', async () => {
+  it('creates a child Goal and returns its parent', async () => {
     const { handlers, client } = setup()
+    client.goals.create.mockResolvedValueOnce({
+      data: { ...mockGoal, parentGoalId: 'ms_parent' },
+      error: null,
+    })
     const result = await handlers.get('goal.create')!({
       projectId: 'prj_1',
+      parentGoalId: 'ms_parent',
       key: 'ship-login',
       name: 'Users can sign in with SSO',
     })
     expect(result.isError).toBeFalsy()
     expect(client.goals.create).toHaveBeenCalledWith('org_1', {
       projectId: 'prj_1',
+      parentGoalId: 'ms_parent',
       key: 'ship-login',
       name: 'Users can sign in with SSO',
     })
-    expect(result.structuredContent?.goal.id).toBe(mockGoal.id)
+    expect(result.structuredContent?.goal).toMatchObject({
+      id: mockGoal.id,
+      parentGoalId: 'ms_parent',
+    })
   })
 
   it('rejects phase-like names unless overridden', async () => {
@@ -77,17 +86,20 @@ describe('goal.create', () => {
 })
 
 describe('goal.update', () => {
-  it('updates a goal by id', async () => {
+  it('updates a goal by id and preserves an explicit null parent', async () => {
     const { handlers, client } = setup()
     const result = await handlers.get('goal.update')!({
       goal: 'ms_1',
+      parentGoalId: null,
       targetDate: 1800000000,
       titleSource: 'user',
     })
     expect(result.isError).toBeFalsy()
     expect(client.goals.update).toHaveBeenCalledWith('org_1', 'ms_1', {
+      parentGoalId: null,
       targetDate: 1800000000,
     })
+    expect(result.structuredContent?.goal.parentGoalId).toBeNull()
   })
 
   it('surfaces client errors', async () => {

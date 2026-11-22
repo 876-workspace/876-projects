@@ -61,6 +61,7 @@ function goalRow(overrides: Partial<GoalRow> = {}): GoalRow {
     id: 'ms_1',
     tenantId: 'prjten_1',
     projectId: 'prj_1',
+    parentGoalId: null,
     key: 'v1',
     name: 'Version 1',
     description: null,

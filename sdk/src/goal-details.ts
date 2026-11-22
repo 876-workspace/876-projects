@@ -113,12 +113,20 @@ export const goalPlanningSchema = z.strictObject({
 })
 export type GoalPlanning = z.infer<typeof goalPlanningSchema>
 
-export const goalSummarySchema = z.object({
-  object: z.literal('projects.goal-summary'),
-  goalId: z.string(),
+const goalProgressSchema = z.object({
   issueCount: z.number().int().nonnegative(),
   completedIssueCount: z.number().int().nonnegative(),
   progressPercent: z.number().int().min(0).max(100),
+})
+export const goalSummarySchema = goalProgressSchema.extend({
+  object: z.literal('projects.goal-summary'),
+  goalId: z.string(),
+  parentGoalId: z.string().nullable(),
+  childGoals: z.array(
+    goalSchema.pick({ id: true, key: true, name: true, status: true }).extend({
+      progress: goalProgressSchema,
+    })
+  ),
 })
 export type GoalSummary = z.infer<typeof goalSummarySchema>
 

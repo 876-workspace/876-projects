@@ -106,6 +106,7 @@ const goal: Goal = {
   id: 'goal_1',
   tenantId: 'tenant_1',
   projectId: project.id,
+  parentGoalId: null,
   key: 'M1',
   name: 'Release one',
   description: null,

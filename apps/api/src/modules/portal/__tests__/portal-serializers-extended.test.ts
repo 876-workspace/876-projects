@@ -103,6 +103,7 @@ describe('portal goal serializer hardening', () => {
       id: 'mls_1',
       tenantId: 'ten_alpha',
       projectId: 'prj_alpha',
+      parentGoalId: 'mls_internal_parent',
       key: 'goal-1',
       name: 'Goal 1',
       description: 'First goal',

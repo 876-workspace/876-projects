@@ -15,6 +15,7 @@ const goal: GoalDetail = {
   id: 'goal-1',
   tenantId: 'tenant-1',
   projectId: 'project-1',
+  parentGoalId: null,
   key: 'M1',
   name: 'Launch readiness',
   description: 'Everything needed to ship.',
@@ -31,6 +32,8 @@ const goal: GoalDetail = {
 const summary: GoalSummary = {
   object: 'projects.goal-summary',
   goalId: 'goal-1',
+  parentGoalId: null,
+  childGoals: [],
   issueCount: 4,
   completedIssueCount: 1,
   progressPercent: 25,
@@ -123,6 +126,37 @@ describe('GoalDetailView', () => {
     expect(screen.getAllByText('Raheem')).toHaveLength(2)
     expect(screen.getByText('status changed')).toBeInTheDocument()
     expect(screen.getByText(/open → completed/)).toBeInTheDocument()
+  })
+
+  it('links child Goals and shows their progress alongside the rollup', () => {
+    render(
+      <GoalDetailView
+        goal={goal}
+        projectName="Acme"
+        projectKey="ACME"
+        summary={{
+          ...summary,
+          childGoals: [{
+            id: 'goal-child',
+            key: 'child',
+            name: 'Billing readiness',
+            status: 'open',
+            progress: { issueCount: 2, completedIssueCount: 1, progressPercent: 50 },
+          }],
+        }}
+        issues={issues}
+        planning={planning}
+        events={[]}
+        fields={[]}
+        fieldValues={[]}
+        ownerLabels={{}}
+      />
+    )
+
+    expect(screen.getByRole('link', { name: 'Billing readiness' })).toHaveAttribute('href', '/goals/goal-child')
+    expect(screen.getByText('1 of 2 issues complete · 50%')).toBeInTheDocument()
+    expect(screen.getByText('1 of 4 issues complete · 25%')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Issues (2)' })).toBeInTheDocument()
   })
 
   it('renders an empty activity state and the details rail', () => {

@@ -44,6 +44,7 @@ export const OPENAI_MODELS: SeedModel[] = [
   gpt('gpt-6-astra', 'GPT-6 Astra', 'gpt-6', FULL_EFFORT, 'active', {
     documentationUrl: 'https://platform.openai.com/docs/models',
   }),
+  gpt('gpt-6.2-sol', 'GPT-6.2 Sol', 'gpt-6', FULL_EFFORT, 'active'),
   gpt('gpt-6.1-sol', 'GPT-6.1 Sol', 'gpt-6', FULL_EFFORT, 'active'),
   gpt('gpt-6-sol', 'GPT-6 Sol', 'gpt-6', LUNA_EFFORT, 'legacy', {
     aliases: [{ alias: 'openai/gpt-6-sol' }, { alias: 'openai:gpt-6-sol' }],

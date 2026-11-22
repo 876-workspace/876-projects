@@ -236,10 +236,35 @@ export async function listGoals(
   })
 }
 
-export async function retrieveGoal(tenantId: string, id: string) {
-  return prisma.goal.findFirst({
+export async function retrieveGoal(
+  tenantId: string,
+  id: string,
+  transaction?: WorkStructureTransaction
+) {
+  return db(transaction).goal.findFirst({
     where: { tenantId, id, deletedAt: null },
   })
+}
+
+export async function lockGoalHierarchy(
+  transaction: WorkStructureTransaction,
+  projectId: string
+) {
+  // Serialize hierarchy changes so concurrent writes cannot create a third level or a cycle.
+  await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`goal-hierarchy:${projectId}`}))`
+}
+
+export async function hasChildGoals(
+  transaction: WorkStructureTransaction,
+  tenantId: string,
+  projectId: string,
+  parentGoalId: string
+) {
+  const child = await transaction.goal.findFirst({
+    where: { tenantId, projectId, parentGoalId, deletedAt: null },
+    select: { id: true },
+  })
+  return child !== null
 }
 
 export async function retrieveGoalByKey(
@@ -253,17 +278,19 @@ export async function retrieveGoalByKey(
 }
 
 export async function createGoal(
-  data: Parameters<typeof prisma.goal.create>[0]['data']
+  data: Parameters<typeof prisma.goal.create>[0]['data'],
+  transaction?: WorkStructureTransaction
 ) {
-  return prisma.goal.create({ data })
+  return db(transaction).goal.create({ data })
 }
 
 export async function updateGoal(
   tenantId: string,
   id: string,
-  data: Parameters<typeof prisma.goal.update>[0]['data']
+  data: Parameters<typeof prisma.goal.update>[0]['data'],
+  transaction?: WorkStructureTransaction
 ) {
-  return prisma.goal.update({ where: { id }, data })
+  return db(transaction).goal.update({ where: { id, tenantId }, data })
 }
 
 export type GoalTransaction = {
@@ -289,12 +316,20 @@ export async function transaction<T>(
 
 export async function deleteGoal(
   tenantId: string,
+  projectId: string,
   id: string,
   deletedAt: bigint
 ) {
-  return prisma.goal.update({
-    where: { id },
-    data: { deletedAt, updatedAt: deletedAt },
+  return transaction(async ({ client }) => {
+    await lockGoalHierarchy(client, projectId)
+    await client.goal.updateMany({
+      where: { tenantId, projectId, parentGoalId: id, deletedAt: null },
+      data: { parentGoalId: null, updatedAt: deletedAt },
+    })
+    return client.goal.update({
+      where: { id, tenantId, projectId },
+      data: { deletedAt, updatedAt: deletedAt },
+    })
   })
 }
 

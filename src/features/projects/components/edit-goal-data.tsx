@@ -32,18 +32,26 @@ export async function EditGoalData({
       />
     )
 
-  const goalValuesResult = goalResult.data
-    ? await projects.goals.customFields.values.list(
-        orgId,
-        goalResult.data.id
+  const goal = goalResult.data
+  const [goalValuesResult, goalList] = await Promise.all([
+    projects.goals.customFields.values.list(orgId, goal.id),
+    projects.goals.list(orgId, goal.projectId),
+  ])
+  const projectGoals = goalList.data?.data
+  const parentGoals = projectGoals?.some(
+    (candidate) => candidate.parentGoalId === goal.id
+  )
+    ? []
+    : projectGoals?.filter(
+        (candidate) => candidate.id !== goal.id && candidate.parentGoalId === null
       )
-    : null
   const loadError =
     projectList.error ??
     members.error ??
     layoutResult.error ??
     fieldResult.error ??
-    goalValuesResult?.error
+    goalValuesResult.error ??
+    goalList.error
   const memberOptions = Object.entries(members.labels).map(
     ([userId, label]) => ({
       userId,
@@ -61,12 +69,13 @@ export async function EditGoalData({
       ) : null}
       <GoalForm
         mode="edit"
-        goal={goalResult.data}
+        goal={goal}
+        parentGoals={parentGoals}
         projects={projectList.data?.data ?? []}
         members={memberOptions}
         layout={layoutResult.data ?? null}
         customFields={fieldResult.data?.data ?? []}
-        customValues={goalValuesResult?.data?.data ?? []}
+        customValues={goalValuesResult.data?.data ?? []}
       />
     </div>
   )

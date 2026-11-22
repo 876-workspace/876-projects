@@ -80,6 +80,7 @@ function makeGoal(overrides: Partial<Goal>): Goal {
     id: 'ms_1',
     tenantId: 'tenant_1',
     projectId: project.id,
+    parentGoalId: null,
     key: 'M1',
     name: 'Release one',
     description: null,

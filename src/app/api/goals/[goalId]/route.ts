@@ -15,6 +15,8 @@ type Context = { params: Promise<{ goalId: string }> }
 const updateGoalSchema = z
   .strictObject({
     name: z.string().trim().min(1).max(100).optional(),
+    parentGoalId: z.string().trim().min(1).nullable().optional(),
+    summary: z.string().trim().min(1).max(280).nullable().optional(),
     description: z.string().trim().nullable().optional(),
     status: z.enum(['open', 'completed', 'canceled']).optional(),
     ownerUserId: z.string().trim().min(1).nullable().optional(),

@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Layout } from '@876/projects/layout-rules'
-import type { GoalCustomField, Project } from '@876/projects/contracts'
+import type { GoalCustomField, GoalDetail, Project } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -75,6 +75,25 @@ const regionField: GoalCustomField = {
   description: null,
   position: 0,
   archivedAt: null,
+  createdAt: 1,
+  updatedAt: 1,
+}
+
+const childGoal: GoalDetail = {
+  object: 'projects.goal',
+  id: 'goal_child',
+  tenantId: project.tenantId,
+  projectId: project.id,
+  parentGoalId: 'goal_parent',
+  key: 'child',
+  name: 'Child Goal',
+  description: null,
+  status: 'open',
+  ownerUserId: null,
+  startDate: null,
+  targetDate: null,
+  completedAt: null,
+  position: 0,
   createdAt: 1,
   updatedAt: 1,
 }
@@ -206,5 +225,30 @@ describe('GoalForm with a resolved layout', () => {
 
     expect(await screen.findByText('Goal not saved')).toBeInTheDocument()
     expect(mocks.createGoal).not.toHaveBeenCalled()
+  })
+})
+
+describe('GoalForm parent Goal picker', () => {
+  it.each([null, layout])('saves a cleared parent with layout %j', async (activeLayout) => {
+    mocks.updateGoal.mockResolvedValue({ data: childGoal, error: null })
+    render(
+      <GoalForm
+        mode="edit"
+        projects={[project]}
+        members={[]}
+        goal={childGoal}
+        parentGoals={[{ id: 'goal_parent', key: 'parent', name: 'Parent Goal' }]}
+        layout={activeLayout}
+      />
+    )
+
+    const picker = screen.getByRole('combobox', { name: 'Parent Goal' })
+    expect(picker).toHaveValue('goal_parent')
+    fireEvent.change(picker, { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await waitFor(() =>
+      expect(mocks.updateGoal).toHaveBeenCalledWith(childGoal.id, expect.objectContaining({ parentGoalId: null }))
+    )
   })
 })

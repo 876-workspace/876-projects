@@ -10,6 +10,7 @@ import type {
   GoalIssueSummary,
 } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
+import { GoalChildList } from '@/features/projects/goal-detail'
 import type { ReactNode } from 'react'
 
 import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
@@ -77,6 +78,13 @@ export function GoalDetailView({
   const goalNoun = GOAL_SINGULAR
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
   const owner = personLabel(ownerLabels, goal.ownerUserId, 'Unassigned')
+  const directIssueCount = summary
+    ? summary.issueCount -
+      summary.childGoals.reduce(
+        (total, child) => total + child.progress.issueCount,
+        0
+      )
+    : issues.length
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -148,10 +156,12 @@ export function GoalDetailView({
             </ProjectsCard>
           </ProjectsSection>
 
+          {summary ? <GoalChildList childGoals={summary.childGoals} /> : null}
+
           <ProjectsSection aria-labelledby="goal-issues">
             <ProjectsSectionHeader
               id="goal-issues"
-              title={`Issues (${summary?.issueCount ?? issues.length})`}
+              title={`Issues (${directIssueCount})`}
             />
             <ProjectsCard>
               {issues.length === 0 ? (

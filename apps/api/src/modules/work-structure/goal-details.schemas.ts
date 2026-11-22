@@ -34,6 +34,8 @@ export const createGoalWithActorBodySchema =
 export const updateGoalWithActorBodySchema = z
   .strictObject({
     name: z.string().trim().min(1).max(100).optional(),
+    parentGoalId: createGoalBodySchema.shape.parentGoalId,
+    summary: createGoalBodySchema.shape.summary,
     description: z.string().trim().nullable().optional(),
     status: goalStatusSchema.optional(),
     ownerUserId: z.string().trim().min(1).nullable().optional(),

@@ -8,6 +8,11 @@ import type {
 } from '@876/projects/contracts'
 import { Badge } from '@/components/ui/components/badge'
 import { buttonVariants } from '@/components/ui/components/button'
+import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import {
+  ProjectsSection,
+  ProjectsSectionHeader,
+} from '@/design-system/primitives/projects-section-header'
 import {
   DetailCardFact,
   DetailCardFacts,
@@ -34,6 +39,43 @@ function statusBadge(status: string) {
   if (status === 'completed') return <Badge variant="success">Completed</Badge>
   if (status === 'canceled') return <Badge variant="secondary">Canceled</Badge>
   return <Badge variant="info">Open</Badge>
+}
+
+export function GoalChildList({
+  childGoals,
+}: {
+  childGoals: GoalSummary['childGoals']
+}) {
+  if (childGoals.length === 0) return null
+
+  return (
+    <ProjectsSection aria-label="Child Goals">
+      <ProjectsSectionHeader title="Child Goals" />
+      <ProjectsCard>
+        <ul className="divide-line divide-y">
+          {childGoals.map((child) => (
+            <li
+              key={child.id}
+              className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
+            >
+              <Link
+                href={`/goals/${encodeURIComponent(child.id)}`}
+                className="font-medium hover:underline"
+              >
+                {child.name}
+              </Link>
+              <div className="flex items-center gap-2">
+                {statusBadge(child.status)}
+                <span className="tabular-nums">
+                  {`${child.progress.completedIssueCount} of ${child.progress.issueCount} issues complete · ${child.progress.progressPercent}%`}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </ProjectsCard>
+    </ProjectsSection>
+  )
 }
 
 function valueText(value: GoalCustomFieldValue['value']) {
@@ -129,6 +171,8 @@ export function GoalDetail({
               </div>
             </DetailCardSection>
           </section>
+
+          {summary ? <GoalChildList childGoals={summary.childGoals} /> : null}
 
           {fieldValues.length > 0 ? (
             <section className="border-b border-[var(--876-surface-border)] py-4 sm:border-0 sm:p-6">

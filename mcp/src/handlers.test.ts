@@ -196,6 +196,7 @@ describe('handlers', () => {
       id: 'ms_v1',
       tenantId: 'tnt_123',
       projectId: 'prj_console',
+      parentGoalId: 'ms_parent',
       key: 'v1',
       name: 'Version 1',
       summary: null,
@@ -255,6 +256,7 @@ describe('handlers', () => {
     })
 
     expect(textOf(result)).toContain('Version 1')
+    expect(textOf(result)).toContain('Parent Goal: ms_parent')
     expect(textOf(result)).toContain('Member issues (1):')
     expect(textOf(result)).toContain('CONSOLE-12')
     expect(textOf(result)).toContain('plan.pdf')
@@ -275,6 +277,7 @@ describe('handlers', () => {
           id: 'ms_brief',
           tenantId: mockIssue.tenantId,
           projectId: mockProject.id,
+          parentGoalId: null,
           key: 'release',
           name: 'Release readiness',
           status: 'open',
@@ -921,6 +924,7 @@ describe('handlers', () => {
         id: 'ms_v1',
         tenantId: 'tnt_123',
         projectId: 'prj_console',
+        parentGoalId: null,
         key: 'v1',
         name: 'Version 1',
         summary: null,
@@ -1020,6 +1024,7 @@ describe('handlers', () => {
         id: 'ms_v1',
         tenantId: 'tnt_123',
         projectId: 'prj_console',
+        parentGoalId: null,
         key: 'v1',
         name: 'Version 1',
         summary: null,
@@ -1075,6 +1080,7 @@ describe('handlers', () => {
         id: 'ms_v1',
         tenantId: 'tnt_123',
         projectId: 'prj_console',
+        parentGoalId: null,
         key: 'v1',
         name: 'Version 1',
         summary: null,

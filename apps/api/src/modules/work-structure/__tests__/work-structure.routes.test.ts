@@ -63,6 +63,8 @@ const {
     listGoals: vi.fn(),
     retrieveGoal: vi.fn(),
     retrieveGoalByKey: vi.fn(),
+    lockGoalHierarchy: vi.fn(),
+    hasChildGoals: vi.fn(),
     createGoal: vi.fn(),
     updateGoal: vi.fn(),
     deleteGoal: vi.fn(),
@@ -206,6 +208,7 @@ const goalRow = {
   id: 'ms_1',
   tenantId: tenant.id,
   projectId: project.id,
+  parentGoalId: null,
   key: 'v1',
   name: 'Version 1',
   description: null,
@@ -342,6 +345,7 @@ beforeEach(() => {
   repository.listGoals.mockResolvedValue([])
   repository.retrieveGoal.mockResolvedValue(null)
   repository.retrieveGoalByKey.mockResolvedValue(null)
+  repository.hasChildGoals.mockResolvedValue(false)
   repository.createGoal.mockImplementation(async (data) => ({
     description: null,
     status: 'open',
@@ -680,6 +684,103 @@ describe('goal routes', () => {
 
     expect(status).toBe(201)
     expect(body.data.id.startsWith('ms_')).toBe(true)
+    expect(body.data.parentGoalId).toBeNull()
+  })
+
+  it('creates a child Goal under a top-level Goal in the same project', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+
+    const { status, body } = await requestJson('POST', `${ORG}/goals`, {
+      projectId: project.id,
+      key: 'child',
+      name: 'Child Goal',
+      parentGoalId: goalRow.id,
+    })
+
+    expect(status).toBe(201)
+    expect(body.data.parentGoalId).toBe(goalRow.id)
+    expect(repository.lockGoalHierarchy).toHaveBeenCalledWith(expect.anything(), project.id)
+    expect(repository.retrieveGoal).toHaveBeenCalledWith(tenant.id, goalRow.id, expect.anything())
+  })
+
+  it.each([
+    ['missing or inaccessible', null],
+    ['in another project', { ...goalRow, projectId: 'prj_other' }],
+    ['already a child', { ...goalRow, parentGoalId: 'ms_top' }],
+  ])('rejects a parent Goal that is %s', async (_label, parent) => {
+    repository.retrieveGoal.mockResolvedValue(parent)
+
+    const { status, body } = await requestJson('POST', `${ORG}/goals`, {
+      projectId: project.id,
+      key: 'child',
+      name: 'Child Goal',
+      parentGoalId: goalRow.id,
+    })
+
+    expect(status).toBe(400)
+    expect(body.error.code).toBe('projects/invalid-parent-goal')
+    expect(repository.createGoal).not.toHaveBeenCalled()
+  })
+
+  it('reparents a leaf and clears a parent with null', async () => {
+    const parent = { ...goalRow, id: 'ms_parent' }
+    repository.retrieveGoal.mockImplementation(async (_tenantId, id) =>
+      id === parent.id ? parent : goalRow
+    )
+    goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
+
+    for (const parentGoalId of [parent.id, null]) {
+      const { status, body } = await requestJson('PATCH', `${ORG}/goals/${goalRow.id}`, {
+        parentGoalId,
+        summary: 'A plain-language summary',
+      })
+
+      expect(status).toBe(200)
+      expect(body.data).toMatchObject({ parentGoalId, summary: 'A plain-language summary' })
+    }
+  })
+
+  it.each([['itself', goalRow.id], ['another Goal while it has children', 'ms_parent']])(
+    'rejects assigning a Goal to %s',
+    async (_label, parentGoalId) => {
+      repository.retrieveGoal.mockImplementation(async (_tenantId, id) => ({ ...goalRow, id }))
+      repository.hasChildGoals.mockResolvedValue(true)
+      goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
+
+      const { status, body } = await requestJson('PATCH', `${ORG}/goals/${goalRow.id}`, { parentGoalId })
+
+      expect(status).toBe(400)
+      expect(body.error.code).toBe('projects/invalid-parent-goal')
+      expect(repository.updateGoal).not.toHaveBeenCalled()
+    }
+  )
+
+  it('rolls up Issue counts and reports the progress of each child Goal', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    const child = { id: 'ms_child', key: 'child', name: 'Child Goal', status: 'open' }
+    const empty = { id: 'ms_empty', key: 'empty', name: 'Empty Goal', status: 'open' }
+    goalDetailsRepo.goalProgress.mockResolvedValue([
+      { ...goalRow, issueCount: 2, completedIssueCount: 2 },
+      { ...child, issueCount: 5, completedIssueCount: 1 },
+      { ...empty, issueCount: 0, completedIssueCount: 0 },
+    ])
+
+    const { status, body } = await requestJson('GET', `${ORG}/goals/${goalRow.id}/summary`)
+
+    expect(status).toBe(200)
+    expect(goalDetailsRepo.goalProgress).toHaveBeenCalledWith(tenant.id, project.id, goalRow.id)
+    expect(body.data).toEqual({
+      object: 'projects.goal-summary',
+      goalId: goalRow.id,
+      parentGoalId: null,
+      issueCount: 7,
+      completedIssueCount: 3,
+      progressPercent: 43,
+      childGoals: [
+        { ...child, progress: { issueCount: 5, completedIssueCount: 1, progressPercent: 20 } },
+        { ...empty, progress: { issueCount: 0, completedIssueCount: 0, progressPercent: 0 } },
+      ],
+    })
   })
 
   it('maps a duplicate goal key to a 409 conflict', async () => {

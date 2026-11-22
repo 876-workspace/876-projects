@@ -74,6 +74,7 @@ function goal(): Goal {
     id: 'mst_1',
     tenantId: 'tnt_1',
     projectId: 'prj_1',
+    parentGoalId: null,
     key: 'M1',
     name: 'Goal One',
     description: null,

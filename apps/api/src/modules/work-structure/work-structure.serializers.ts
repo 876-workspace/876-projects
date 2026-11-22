@@ -41,6 +41,7 @@ export type GoalRow = {
   id: string
   tenantId: string
   projectId: string
+  parentGoalId: string | null
   key: string
   name: string
   summary?: string | null
@@ -125,6 +126,7 @@ export type SerializedGoal = {
   id: string
   tenantId: string
   projectId: string
+  parentGoalId: string | null
   key: string
   name: string
   summary: string | null
@@ -215,6 +217,7 @@ export function serializeGoal(row: GoalRow): SerializedGoal {
     id: row.id,
     tenantId: row.tenantId,
     projectId: row.projectId,
+    parentGoalId: row.parentGoalId,
     key: row.key,
     name: row.name,
     summary: row.summary ?? null,
