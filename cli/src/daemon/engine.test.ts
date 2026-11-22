@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -269,6 +276,83 @@ describe('supervised launches', () => {
     })
     const expected = Math.floor(Date.now() / 1000) + 7200
     expect(Math.abs((end.quotaResetAt as number) - expected)).toBeLessThan(30)
+  })
+
+  it('does not terminate a live codex worker during startup watch when stderr has a prefixed auth/401 line alongside normal JSON events', async () => {
+    const onStartupEvidence = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({ onStartupEvidence })
+    const liveLines = [
+      JSON.stringify({ type: 'thread.started', thread_id: 'th_startup_1' }),
+      JSON.stringify({ type: 'turn.started' }),
+      'ERROR: {"error":{"message":"unexpected status 401 Unauthorized"}}',
+      JSON.stringify({
+        type: 'item.completed',
+        item: {
+          id: 'item_1',
+          type: 'mcp_tool_call',
+          server: '876-projects',
+          tool: 'projects_context',
+          status: 'completed',
+        },
+      }),
+    ]
+    const script = [
+      `for (const line of ${JSON.stringify(liveLines)}) process.stdout.write(line + '\\n');`,
+      `setTimeout(() => process.exit(0), 180);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'codex',
+      model: 'gpt-6.2-sol',
+      usageAccount: 'codex-sol',
+    })
+
+    await pause(TIMING.pollMs * 4)
+    await outbox.flush()
+    expect(onStartupEvidence).not.toHaveBeenCalled()
+    expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+    expect(ended()).toBeUndefined()
+
+    const end = await until(ended)
+    expect(end).toMatchObject({
+      endClass: 'ok',
+      exitCode: 0,
+    })
+    expect(onStartupEvidence).not.toHaveBeenCalled()
+  })
+
+  it('does not terminate a live codex worker when MCP client warnings follow JSON events on stderr', async () => {
+    const onStartupEvidence = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({ onStartupEvidence })
+    const stdoutLines = [
+      JSON.stringify({ type: 'thread.started', thread_id: 'th_startup_2' }),
+      JSON.stringify({ type: 'turn.started' }),
+    ]
+    const stderrLines = [
+      '2026-11-22T19:31:05.123Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Client(reqwest::Error { kind: Status(401), url: "https://mcp.vercel.com/" })',
+      'ERROR codex_core::mcp_connection_manager: MCP client for vercel failed to start: handshaking with MCP server failed: Auth required, when send initialize request',
+    ]
+    const script = [
+      `for (const line of ${JSON.stringify(stdoutLines)}) process.stdout.write(line + '\\n');`,
+      `for (const line of ${JSON.stringify(stderrLines)}) process.stderr.write(line + '\\n');`,
+      `setTimeout(() => process.exit(0), 180);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'codex',
+      model: 'gpt-6.2-sol',
+      usageAccount: 'codex-sol',
+    })
+
+    await pause(TIMING.pollMs * 4)
+    await outbox.flush()
+    expect(onStartupEvidence).not.toHaveBeenCalled()
+    expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+    expect(ended()).toBeUndefined()
+
+    const end = await until(ended)
+    expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
+    expect(onStartupEvidence).not.toHaveBeenCalled()
   })
 })
 
@@ -699,7 +783,11 @@ describe('Engine stream tap', () => {
       (op) => (op.body as { events: Array<Record<string, unknown>> }).events
     )
     expect(persistedEvents.map((ev) => ev.kind)).toEqual(
-      expect.arrayContaining(['turn.started', 'model.completed', 'session.ended'])
+      expect.arrayContaining([
+        'turn.started',
+        'model.completed',
+        'session.ended',
+      ])
     )
     const endedEvent = persistedEvents.find((ev) => ev.kind === 'session.ended')
     expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'ok' })
@@ -711,11 +799,9 @@ describe('Engine stream tap', () => {
     expect(tokens.get('rtobs_1')).toBeUndefined()
 
     const countBefore = ingestedBatches.length
-    await writeFile(
-      join(paths.runs, 'exe_1.log'),
-      `${fixtureLines[1]}\n`,
-      { flag: 'a' }
-    )
+    await writeFile(join(paths.runs, 'exe_1.log'), `${fixtureLines[1]}\n`, {
+      flag: 'a',
+    })
     await pause(50)
     await outbox.flush()
     expect(ingestedBatches.length).toBe(countBefore)
@@ -726,7 +812,9 @@ describe('Engine stream tap', () => {
       import.meta.dirname,
       'taps/__fixtures__/claude-stream.jsonl'
     )
-    const initLine = (await readFile(fixturePath, 'utf8')).trim().split('\n')[0]!
+    const initLine = (await readFile(fixturePath, 'utf8'))
+      .trim()
+      .split('\n')[0]!
     const tokens = new ObserverTokens()
     const registerObserver = vi.fn(async () => ({ id: 'rtobs_quota' }))
     const revokeObserverCredential = vi.fn(async () => {})

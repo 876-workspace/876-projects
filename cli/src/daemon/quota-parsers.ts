@@ -7,11 +7,7 @@ import {
   isQuotaOrAuthMessage,
   isStructuredModelError,
 } from '../end-reason.js'
-import {
-  createBucketMap,
-  inferWindowKind,
-  type BucketMap,
-} from './buckets.js'
+import { createBucketMap, inferWindowKind, type BucketMap } from './buckets.js'
 import { parseQuotaReset } from './quota.js'
 
 export type QuotaLaunch = {
@@ -87,14 +83,12 @@ const MATCHERS: Record<string, Matcher> = {
  * and the generic patterns in `end-reason.ts` remain the last resort.
  */
 export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
-  const failed = input.exitCode !== 0 || input.signal !== null
+  const alive = input.alive === true
+  const failed = !alive && (input.exitCode !== 0 || input.signal !== null)
   const failedExit =
-    !input.alive &&
+    !alive &&
     ((input.exitCode !== null && input.exitCode !== 0) || input.signal !== null)
-  const terminal = extractTerminalFailure(
-    input.tail,
-    failed || input.alive === true
-  )
+  const terminal = extractTerminalFailure(input.tail, failed, { alive })
   if (!terminal) return NONE
 
   // Structured model error codes (e.g. model_not_found, Anthropic not_found_error)
@@ -156,8 +150,10 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
       return {
         class: 'model',
         evidence:
-          sanitizeActivityText(cleanModelErrorMessage(modelLine), EVIDENCE_MAX) ??
-          '',
+          sanitizeActivityText(
+            cleanModelErrorMessage(modelLine),
+            EVIDENCE_MAX
+          ) ?? '',
       }
     }
   }
