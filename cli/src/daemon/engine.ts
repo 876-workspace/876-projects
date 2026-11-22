@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { open, readFile, stat, writeFile } from 'node:fs/promises'
 import { uptime } from 'node:os'
 import { dirname } from 'node:path'
 
@@ -69,6 +69,7 @@ import {
 import { descendants, readProcfs, type ProcessTable } from './observer.js'
 import { buildRecoveryReport } from './recovery-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
+import { dropPartialFirstLine } from '../end-reason.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import type { HarnessId } from '../harness.js'
@@ -164,7 +165,11 @@ export type LaunchTapRuntime = {
   harnessVersion?: string | null
 }
 
-const MODEL_CACHE_ENV_KEYS = ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'] as const
+const MODEL_CACHE_ENV_KEYS = [
+  'HOME',
+  'CODEX_HOME',
+  'CLAUDE_CONFIG_DIR',
+] as const
 
 function extractModelCacheEnv(
   env: Record<string, string> | undefined
@@ -222,8 +227,16 @@ export type EngineOptions = {
     classification: ExitClassification,
     outputTail: string
   ) => Promise<void>
-  onStartupFailure?: (entry: Entry, classification: ExitClassification, outputTail: string) => Promise<boolean>
-  onStartupEvidence?: (entry: Entry, classification: ExitClassification, outputTail: string) => Promise<void>
+  onStartupFailure?: (
+    entry: Entry,
+    classification: ExitClassification,
+    outputTail: string
+  ) => Promise<boolean>
+  onStartupEvidence?: (
+    entry: Entry,
+    classification: ExitClassification,
+    outputTail: string
+  ) => Promise<void>
   tap?: EngineTapOptions
   /** Resolves an external T3 thread id by cwd for T3-hosted child processes. */
   resolveT3Thread?: (cwd: string) => Promise<string | null>
@@ -241,6 +254,38 @@ const isTerminal = (entry: Entry) => entry.phase === 'finalized'
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Owns the watched and managed processes and their lifecycle to the API. */
+/** processes.ts keeps this many characters of a run log. */
+const LIVE_TAIL_CHARS = 16_000
+
+/** Whether the log's first line is a JSON harness event, read from offset 0. */
+async function logStartsWithEvent(logPath: string): Promise<boolean> {
+  try {
+    const handle = await open(logPath, 'r')
+    try {
+      const buffer = Buffer.alloc(256)
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+      return buffer.toString('utf8', 0, bytesRead).trimStart().startsWith('{')
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return false
+  }
+}
+
+function tailHasEvent(tail: string): boolean {
+  return tail.split(/\r?\n/).some((line) => {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('{')) return false
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      return !!parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+    } catch {
+      return false
+    }
+  })
+}
+
 export class Engine {
   readonly state: DaemonState
   private readonly timing: EngineTiming
@@ -263,6 +308,8 @@ export class Engine {
   private readonly retrying = new Set<string>()
   private readonly modelRecorded = new Map<string, Promise<void>>()
   private readonly startupEvidence = new Map<string, QuotaParse>()
+  /** Entries whose run log has shown a JSON harness event; a truncated tail never resets it. */
+  private readonly sawHarnessEvent = new Set<string>()
   private heartbeatTicks = 0
   /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
   private readonly usageCaptures = new Map<
@@ -570,7 +617,8 @@ export class Engine {
         'Machine is draining; new managed launches are refused. Use eight76 fleet drain <machine> --off to resume admission.'
       )
     const existing = this.byExecution(params.executionId)
-    if (existing && !this.retrying.delete(params.executionId)) return { accepted: true, state: existing.phase, warnings: [] }
+    if (existing && !this.retrying.delete(params.executionId))
+      return { accepted: true, state: existing.phase, warnings: [] }
     const id = `exec:${params.executionId}`
     const profileEnv = extractModelCacheEnv(
       tapRuntime?.profileEnv ?? params.env
@@ -642,8 +690,18 @@ export class Engine {
   async recordProbeUsage(executionId: string, tokens: ProbeTokens) {
     const id = `probe:${crypto.randomUUID()}`
     await this.options.outbox.enqueue(id, executionId, {
-      kind: 'usage', body: { observations: [{ ...tokens, source: 'probe', sourceEventId: id,
-        quality: 'reported', observedAt: Math.floor(this.now() / 1000) }] },
+      kind: 'usage',
+      body: {
+        observations: [
+          {
+            ...tokens,
+            source: 'probe',
+            sourceEventId: id,
+            quality: 'reported',
+            observedAt: Math.floor(this.now() / 1000),
+          },
+        ],
+      },
     })
     await this.options.outbox.flush()
   }
@@ -651,7 +709,8 @@ export class Engine {
   /** Called only after an owned startup attempt has exited. */
   async prepareRetry(executionId: string) {
     const entry = this.byExecution(executionId)
-    if (!entry?.managed || entry.phase !== 'exited') throw new Error('Startup attempt is still running.')
+    if (!entry?.managed || entry.phase !== 'exited')
+      throw new Error('Startup attempt is still running.')
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
     this.intents.delete(entry.id)
@@ -659,9 +718,12 @@ export class Engine {
     this.modelRecorded.delete(entry.id)
     this.pollingStartup.delete(entry.id)
     this.startupEvidence.delete(entry.id)
+    this.sawHarnessEvent.delete(entry.id)
     this.finalizing.delete(entry.id)
     this.retrying.add(executionId)
-    await writeFile(runLogPath(this.options.paths.runs, executionId), '', { mode: 0o600 })
+    await writeFile(runLogPath(this.options.paths.runs, executionId), '', {
+      mode: 0o600,
+    })
   }
 
   async admitQueued() {
@@ -872,7 +934,8 @@ export class Engine {
     this.observers.delete(entryId)
     this.launchTapRuntime.delete(entryId)
     if (!observerId) return
-    const tokens = tapRuntime?.observerTokens ?? this.options.tap?.observerTokens
+    const tokens =
+      tapRuntime?.observerTokens ?? this.options.tap?.observerTokens
     const revoke =
       tapRuntime?.revokeObserverCredential ??
       this.options.tap?.revokeObserverCredential
@@ -941,29 +1004,77 @@ export class Engine {
     await this.options.journal.compactIfNeeded(this.state)
   }
 
+  /** The live log tail without its cut first line, and whether the log ever showed a JSON event. */
+  private async startupTail(id: string, logPath: string) {
+    let tail = await readLogTail(logPath)
+    const size = await stat(logPath).then(
+      (s) => s.size,
+      () => 0
+    )
+    if (size > LIVE_TAIL_CHARS) tail = dropPartialFirstLine(tail)
+    if (
+      !this.sawHarnessEvent.has(id) &&
+      ((await logStartsWithEvent(logPath)) || tailHasEvent(tail))
+    )
+      this.sawHarnessEvent.add(id)
+    return { tail, sawEvent: this.sawHarnessEvent.has(id) }
+  }
+
   private async poll() {
     if (this.stopped) return
     const now = this.now()
     for (const entry of this.entries()) {
       if (this.stopped) return
       if (entry.phase !== 'running' || !entry.pid) continue
-      if (entry.managed && entry.launch?.harness && !this.startupEvidence.has(entry.id) && !this.intents.has(entry.id) &&
-        now - (entry.spawnedAt ?? entry.registeredAt) <= 90_000) {
-        const tail = await readLogTail(runLogPath(this.options.paths.runs, entry.executionId!))
+      if (
+        entry.managed &&
+        entry.launch?.harness &&
+        !this.startupEvidence.has(entry.id) &&
+        !this.intents.has(entry.id) &&
+        now - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+      ) {
+        const logPath = runLogPath(this.options.paths.runs, entry.executionId!)
+        const { tail, sawEvent } = await this.startupTail(entry.id, logPath)
         const parsed = parseHarnessEnd({
-          exitCode: null, signal: null, alive: true, tail,
-          launch: { harness: entry.launch.harness, account: entry.launch.usageAccount, model: entry.launch.model ?? '' },
+          exitCode: null,
+          signal: null,
+          alive: true,
+          tail,
+          sawEvent,
+          launch: {
+            harness: entry.launch.harness,
+            account: entry.launch.usageAccount,
+            model: entry.launch.model ?? '',
+          },
           now: Math.floor(now / 1000),
           buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
         })
         if (parsed.class === 'quota' || parsed.class === 'auth') {
           this.startupEvidence.set(entry.id, parsed)
-          const classification = classifyExit({ exitCode: 1, signal: null, exitKnown: true,
-            connected: this.connected.has(entry.id), managed: true, outputTail: tail,
-            reportResult: null, maxRuntimeMs: entry.launch.maxRuntimeMs, cause: 'exit', detail: null,
-            now: Math.floor(now / 1000), launch: { harness: entry.launch.harness, model: entry.launch.model ?? '' } })
-          await this.options.onStartupEvidence?.(entry, classification, tail).catch((error) =>
-            this.options.log(`startup quota recording failed for ${entry.id}: ${String(error)}`))
+          const classification = classifyExit({
+            exitCode: 1,
+            signal: null,
+            exitKnown: true,
+            connected: this.connected.has(entry.id),
+            managed: true,
+            outputTail: tail,
+            reportResult: null,
+            maxRuntimeMs: entry.launch.maxRuntimeMs,
+            cause: 'exit',
+            detail: null,
+            now: Math.floor(now / 1000),
+            launch: {
+              harness: entry.launch.harness,
+              model: entry.launch.model ?? '',
+            },
+          })
+          await this.options
+            .onStartupEvidence?.(entry, classification, tail)
+            .catch((error) =>
+              this.options.log(
+                `startup quota recording failed for ${entry.id}: ${String(error)}`
+              )
+            )
           terminateGroup(entry.pid, this.timing.killGraceMs)
           continue
         }
@@ -1170,13 +1281,25 @@ export class Engine {
     const executionId = entry.executionId
     const api = this.options.api()
     const { outbox } = this.options
-    const log = entry.managed ? runLogPath(this.options.paths.runs, executionId ?? entry.id) : null
+    const log = entry.managed
+      ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
+      : null
     const outputTail = log ? await readLogTail(log) : null
-    const earlyFailure = entry.launch?.harness && exit.cause === 'exit' &&
+    const earlyFailure =
+      entry.launch?.harness &&
+      exit.cause === 'exit' &&
       exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
-      ? parseHarnessEnd({ exitCode: exit.code, signal: exit.signal, tail: outputTail ?? '',
-          launch: { harness: entry.launch.harness, model: entry.launch.model ?? '' }, now: Math.floor(exit.at / 1000) }).class !== 'none'
-      : false
+        ? parseHarnessEnd({
+            exitCode: exit.code,
+            signal: exit.signal,
+            tail: outputTail ?? '',
+            launch: {
+              harness: entry.launch.harness,
+              model: entry.launch.model ?? '',
+            },
+            now: Math.floor(exit.at / 1000),
+          }).class !== 'none'
+        : false
     const oomKilled =
       entry.managed && entry.pid && exit.known && exit.signal === 'SIGKILL'
         ? await (this.options.oomKilled ?? kernelOomKilled)(
@@ -1190,7 +1313,9 @@ export class Engine {
       entry.managed || !!entry.parentExecutionId || !!entry.briefId
     const workerReport =
       executionId && owesReport
-        ? earlyFailure ? this.workerReport(await api?.reports(executionId) ?? null) : await this.awaitWorkerReport(executionId)
+        ? earlyFailure
+          ? this.workerReport((await api?.reports(executionId)) ?? null)
+          : await this.awaitWorkerReport(executionId)
         : null
     const session = executionId
       ? ((await api?.session(executionId)) ?? null)
@@ -1232,7 +1357,15 @@ export class Engine {
       detail: exit.detail,
       oomKilled,
       now: Math.floor(this.now() / 1000),
-      ...(entry.launch?.harness ? { launch: { harness: entry.launch.harness, account: entry.launch.usageAccount, model: entry.launch.model ?? '' } } : {}),
+      ...(entry.launch?.harness
+        ? {
+            launch: {
+              harness: entry.launch.harness,
+              account: entry.launch.usageAccount,
+              model: entry.launch.model ?? '',
+            },
+          }
+        : {}),
       buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
     })
     const startupEvidence = this.startupEvidence.get(entry.id)
@@ -1242,15 +1375,20 @@ export class Engine {
       !workerReport &&
       exit.cause === 'exit'
     ) {
-      classification.endReason = startupEvidence.class === 'auth' ? 'auth' : 'usage-limit'
-      classification.endClass = startupEvidence.class === 'auth' ? 'auth' : 'quota'
+      classification.endReason =
+        startupEvidence.class === 'auth' ? 'auth' : 'usage-limit'
+      classification.endClass =
+        startupEvidence.class === 'auth' ? 'auth' : 'quota'
       classification.outcome = 'failed'
       classification.endDetail = startupEvidence.evidence
-      if (startupEvidence.class === 'quota') classification.quota = {
-        limitText: startupEvidence.evidence, resetAt: startupEvidence.resetsAt ?? null,
-        bucket: startupEvidence.bucket, windowKind: startupEvidence.windowKind,
-        windowInferred: startupEvidence.windowInferred,
-      }
+      if (startupEvidence.class === 'quota')
+        classification.quota = {
+          limitText: startupEvidence.evidence,
+          resetAt: startupEvidence.resetsAt ?? null,
+          bucket: startupEvidence.bucket,
+          windowKind: startupEvidence.windowKind,
+          windowInferred: startupEvidence.windowInferred,
+        }
     }
     if (
       entry.launch?.tap &&
@@ -1259,7 +1397,9 @@ export class Engine {
     ) {
       classification.endDetail = exit.signal
         ? `Ended by ${exit.signal}.`
-        : exit.code === null ? 'The worker process failed to start.' : `Exited with code ${exit.code}.`
+        : exit.code === null
+          ? 'The worker process failed to start.'
+          : `Exited with code ${exit.code}.`
     }
     if (
       entry.managed &&
@@ -1345,11 +1485,23 @@ export class Engine {
             endDetail: classification.endDetail,
             endClass: classification.endClass,
             endNotice: formatEndNotice({
-              classification, account: entry.launch?.usageAccount ?? entry.launch?.harness ?? 'unknown',
-              bucket: classification.quota?.bucket ?? createBucketMap().bucketOf(entry.launch?.harness ?? '', entry.launch?.model),
-              run: entry.launch?.runId ?? executionId, machine: this.options.machineLabel ?? this.options.machineId, cwd: entry.cwd,
-              changedFiles: changes?.paths.length ?? 0, reportWritten: !!workerReport || !!reportReady,
-              outputTail: entry.launch?.tap ? '' : outputTail ?? '',
+              classification,
+              account:
+                entry.launch?.usageAccount ??
+                entry.launch?.harness ??
+                'unknown',
+              bucket:
+                classification.quota?.bucket ??
+                createBucketMap().bucketOf(
+                  entry.launch?.harness ?? '',
+                  entry.launch?.model
+                ),
+              run: entry.launch?.runId ?? executionId,
+              machine: this.options.machineLabel ?? this.options.machineId,
+              cwd: entry.cwd,
+              changedFiles: changes?.paths.length ?? 0,
+              reportWritten: !!workerReport || !!reportReady,
+              outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
               attempts: entry.startupAttempts,
             }),
             ...(classification.quota
@@ -1681,9 +1833,7 @@ export class Engine {
           fallbackModel: session.identity.model.value ?? undefined,
           machineId: this.options.machineId,
           accountRef:
-            entry.launch?.accountRef ??
-            entry.launch?.usageAccount ??
-            'codex',
+            entry.launch?.accountRef ?? entry.launch?.usageAccount ?? 'codex',
           fingerprint,
           harnessKey: 'codex',
         })

@@ -23,6 +23,8 @@ export type QuotaParseInput = {
   launch: QuotaLaunch
   /** The process is still alive: a startup watch reading its output. */
   alive?: boolean
+  /** A JSON harness event was already seen in this run's log (the tail may have lost it). */
+  sawEvent?: boolean
   /** Unix seconds; reset times are relative to it. */
   now?: number
   /** Zone for a time with none of its own; defaults to the machine's. */
@@ -88,7 +90,10 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
   const failedExit =
     !alive &&
     ((input.exitCode !== null && input.exitCode !== 0) || input.signal !== null)
-  const terminal = extractTerminalFailure(input.tail, failed, { alive })
+  const terminal = extractTerminalFailure(input.tail, failed, {
+    alive,
+    sawEvent: input.sawEvent,
+  })
   if (!terminal) return NONE
 
   // Structured model error codes (e.g. model_not_found, Anthropic not_found_error)

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { classifyWorkerEnd, extractTerminalFailure } from './end-reason.js'
+import {
+  classifyWorkerEnd,
+  dropPartialFirstLine,
+  extractTerminalFailure,
+} from './end-reason.js'
 
 const base = {
   exitCode: 1,
@@ -352,6 +356,25 @@ describe('classifyWorkerEnd', () => {
       expect(
         extractTerminalFailure(liveTail, false, { alive: true })
       ).toBeNull()
+      const rmcp =
+        '2026-11-22T19:31:05.123Z ERROR rmcp::transport::worker: worker quit with fatal: Client(reqwest::Error { kind: Status(401) })'
+      expect(extractTerminalFailure(rmcp, false, { alive: true })).toBeNull()
+      expect(
+        extractTerminalFailure('ERROR codex_core::mcp: Auth required', false, {
+          alive: true,
+        })
+      ).toBeNull()
+      expect(
+        extractTerminalFailure('not logged in', false, { alive: true })
+      ).not.toBeNull()
+      expect(
+        extractTerminalFailure('not logged in', false, {
+          alive: true,
+          sawEvent: true,
+        })
+      ).toBeNull()
+      expect(dropPartialFirstLine('cut"}\n{"a":1}\n')).toBe('{"a":1}\n')
+      expect(dropPartialFirstLine('only a cut line')).toBe('')
       expect(
         extractTerminalFailure(liveTail, true, { alive: false })
       ).toMatchObject({

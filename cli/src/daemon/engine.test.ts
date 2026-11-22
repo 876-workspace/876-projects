@@ -354,6 +354,48 @@ describe('supervised launches', () => {
     expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
     expect(onStartupEvidence).not.toHaveBeenCalled()
   })
+
+  const RMCP_401 =
+    '2026-11-22T19:31:05.123Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Client(reqwest::Error { kind: Status(401), url: "https://mcp.vercel.com/" })'
+  const LONG_EVENT = JSON.stringify({
+    type: 'item.completed',
+    item: {
+      id: 'item_1',
+      type: 'command_execution',
+      aggregated_output: `not logged in ${'x'.repeat(20_000)}`,
+    },
+  })
+
+  it.each([
+    ['a tracing 401 warning before the first JSON event', [RMCP_401]],
+    ['a truncated tail of one long event line', [LONG_EVENT]],
+    [
+      'a cut event line followed by a tracing 401 warning',
+      [LONG_EVENT, RMCP_401],
+    ],
+  ])('does not terminate a live codex worker with %s', async (_name, lines) => {
+    const onStartupEvidence = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({ onStartupEvidence })
+    const script = [
+      `for (const line of ${JSON.stringify(lines)}) process.stdout.write(line + '\\n');`,
+      `setTimeout(() => process.exit(0), 180);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'codex',
+      model: 'gpt-6.2-sol',
+      usageAccount: 'codex-sol',
+    })
+
+    await pause(TIMING.pollMs * 4)
+    await outbox.flush()
+    expect(onStartupEvidence).not.toHaveBeenCalled()
+    expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+
+    const end = await until(ended)
+    expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
+    expect(onStartupEvidence).not.toHaveBeenCalled()
+  })
 })
 
 describe('report ready', () => {
