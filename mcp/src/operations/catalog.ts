@@ -563,6 +563,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'goal_create',
   },
+  'goal.delete': {
+    route: 'write',
+    effect: 'destructive',
+  },
   'goal.get': {
     route: 'read',
     effect: 'read',

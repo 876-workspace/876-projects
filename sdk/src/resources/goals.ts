@@ -6,6 +6,7 @@ import {
   goalCustomFieldListSchema,
   goalCustomFieldSchema,
   goalCustomFieldValueListSchema,
+  goalDeletedSchema,
   goalDetailListSchema,
   goalDetailSchema,
   goalEventListSchema,
@@ -24,6 +25,7 @@ import {
   type CreateGoalCommentInput,
   type CreateGoalCustomFieldInput,
   type CreateGoalWithActorInput,
+  type DeleteGoalInput,
   type SetGoalCustomFieldsInput,
   type UpdateGoalCommentInput,
   type UpdateGoalCustomFieldInput,
@@ -135,15 +137,24 @@ export function createGoalsResource(runtime: Runtime) {
         goalDetailSchema
       )
     },
-    delete(organizationId: string, id: string, options: RequestOptions = {}) {
+    delete(
+      organizationId: string,
+      id: string,
+      options: DeleteGoalInput & RequestOptions = {}
+    ) {
+      const search = new URLSearchParams()
+      if (options.clearIssues !== undefined)
+        search.set('clearIssues', String(options.clearIssues))
+      if (options.actorUserId) search.set('actorUserId', options.actorUserId)
+      const suffix = search.size ? `?${search.toString()}` : ''
       return request(
         runtime,
         {
           method: 'DELETE',
-          path: `${root(organizationId)}/${encodeURIComponent(id)}`,
+          path: `${root(organizationId)}/${encodeURIComponent(id)}${suffix}`,
           signal: options.signal,
         },
-        deletedSchema
+        goalDeletedSchema
       )
     },
     summary: {

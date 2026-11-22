@@ -7,6 +7,7 @@ import {
   goalCommentSchema,
   goalCustomFieldListSchema,
   goalCustomFieldValueListSchema,
+  goalDeletedSchema,
   goalDetailListSchema,
   goalDetailSchema,
   goalEventListSchema,
@@ -164,8 +165,49 @@ describe('goals resource', () => {
         path: '/v1/organizations/org%201/goals/ms%2F1',
         signal: undefined,
       },
-      deletedSchema
+      goalDeletedSchema
     )
+  })
+
+  it('forwards clearIssues and actorUserId on goal delete', async () => {
+    await resource.delete('org 1', 'ms/1', {
+      clearIssues: true,
+      actorUserId: 'usr_1',
+    })
+
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'DELETE',
+        path: '/v1/organizations/org%201/goals/ms%2F1?clearIssues=true&actorUserId=usr_1',
+        signal: undefined,
+      },
+      goalDeletedSchema
+    )
+  })
+
+  it('requires clearedIssueCount in goalDeletedSchema', () => {
+    expect(
+      goalDeletedSchema.parse({
+        object: 'projects.goal',
+        id: 'ms_1',
+        deleted: true,
+        clearedIssueCount: 0,
+      })
+    ).toEqual({
+      object: 'projects.goal',
+      id: 'ms_1',
+      deleted: true,
+      clearedIssueCount: 0,
+    })
+
+    expect(
+      goalDeletedSchema.safeParse({
+        object: 'projects.goal',
+        id: 'ms_1',
+        deleted: true,
+      }).success
+    ).toBe(false)
   })
 
   it('preserves child Goal progress in the summary response', () => {

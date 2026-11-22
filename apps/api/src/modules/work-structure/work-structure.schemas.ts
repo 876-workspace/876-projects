@@ -113,6 +113,13 @@ export const updateGoalBodySchema = createGoalBodySchema
   .omit({ projectId: true, key: true })
   .partial()
   .refine(nonEmptyUpdate)
+const queryBooleanSchema = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true')
+export const deleteGoalQuerySchema = z.strictObject({
+  clearIssues: queryBooleanSchema.optional(),
+  actorUserId: z.string().trim().min(1).optional(),
+})
 export const customFieldOptionSchema = z.strictObject({
   key: kebabKeySchema,
   label: z.string().trim().min(1).max(100),
@@ -222,6 +229,11 @@ export type UpdateWorkflowStateBody = z.infer<
 >
 export type CreateGoalBody = z.infer<typeof createGoalBodySchema>
 export type UpdateGoalBody = z.infer<typeof updateGoalBodySchema>
+export type DeleteGoalQuery = z.infer<typeof deleteGoalQuerySchema>
+export type DeleteGoalOptions = {
+  clearIssues?: boolean
+  actorUserId?: string | null
+}
 export type CreateCustomFieldBody = z.infer<typeof createCustomFieldBodySchema>
 export type UpdateCustomFieldBody = z.infer<typeof updateCustomFieldBodySchema>
 export type CustomFieldValueInput = z.infer<typeof customFieldValueInputSchema>

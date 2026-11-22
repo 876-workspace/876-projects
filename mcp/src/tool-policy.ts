@@ -349,6 +349,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   'goal.create': agentWrite('goal.manage'),
   'goal.update': agentWrite('goal.manage'),
+  'goal.delete': agentWrite('goal.manage', 'Goal named by args.goal'),
   'plan.create': agentWrite(
     'documentation.manage',
     'draft planning documents live over plans, not runs'

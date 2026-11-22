@@ -77,6 +77,7 @@ describe('operation registry', () => {
         'docs.archive',
         'docs.delete',
         'docs.restore',
+        'goal.delete',
         'plan.reconcile',
       ])
       for (const op of registry.list()) {

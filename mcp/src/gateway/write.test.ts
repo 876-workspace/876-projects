@@ -158,6 +158,41 @@ describe('projects_write', () => {
     )
   })
 
+  it('requires confirm: true for goal.delete and deletes the goal when confirmed', async () => {
+    const g = await gateway()
+    const del = vi.spyOn(g.operator.goals, 'delete').mockResolvedValue({
+      data: {
+        object: 'projects.goal',
+        id: 'ms_1',
+        deleted: true,
+        clearedIssueCount: 0,
+      },
+      error: null,
+    })
+    const refused = await write(g, {
+      resource: 'goal',
+      action: 'delete',
+      items: [{ ref: 'ms_1', input: {} }],
+    })
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain(
+      'goal.delete cannot be undone. Repeat the call with confirm: true if that is intended.'
+    )
+    expect(del).not.toHaveBeenCalled()
+
+    const confirmed = await write(g, {
+      resource: 'goal',
+      action: 'delete',
+      confirm: true,
+      items: [{ ref: 'ms_1', input: { clearIssues: true } }],
+    })
+    expect(confirmed.isError).not.toBe(true)
+    expect(del).toHaveBeenCalledWith('org_test_123', 'ms_1', {
+      clearIssues: true,
+    })
+    expect(textOf(confirmed).split('\n')[0]).toBe('goal.delete: ms_1 deleted')
+  })
+
   it('validates a dry run and calls no handler', async () => {
     const g = await gateway()
     const op = g.registry.get('issue.update')!

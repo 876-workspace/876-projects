@@ -92,6 +92,7 @@ const {
       retrieveDefaultWorkItemType: vi.fn(),
       listWorkItemTypes: vi.fn(),
       retrieveGoal: vi.fn(),
+      lockLiveGoal: vi.fn(),
       listCustomFields: vi.fn(),
       listCustomFieldValues: vi.fn(),
       retrieveCustomField: vi.fn(),
@@ -504,6 +505,7 @@ beforeEach(() => {
   workStructureRepo.retrieveDefaultWorkItemType.mockResolvedValue(taskType)
   workStructureRepo.listWorkItemTypes.mockResolvedValue([subtaskType, taskType])
   workStructureRepo.retrieveGoal.mockResolvedValue(null)
+  workStructureRepo.lockLiveGoal.mockResolvedValue(null)
   workStructureRepo.listCustomFields.mockResolvedValue([])
   workStructureRepo.listCustomFieldValues.mockResolvedValue([])
   repository.deleteIssueWithActivity.mockResolvedValue(true)

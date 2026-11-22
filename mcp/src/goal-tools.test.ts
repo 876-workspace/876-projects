@@ -12,10 +12,20 @@ type Handler = (input: Record<string, unknown>) => Promise<{
 
 function setup(config: Record<string, unknown> = {}) {
   const handlers = new Map<string, Handler>()
+  const definitions = new Map<string, { description?: string }>()
   const client = {
     goals: {
       create: vi.fn(async () => ({ data: mockGoal, error: null })),
       update: vi.fn(async () => ({ data: mockGoal, error: null })),
+      delete: vi.fn(async () => ({
+        data: {
+          object: 'projects.goal' as const,
+          id: mockGoal.id,
+          deleted: true as const,
+          clearedIssueCount: 0,
+        },
+        error: null,
+      })),
     },
     issues: {
       list: vi.fn(async () => ({
@@ -26,14 +36,19 @@ function setup(config: Record<string, unknown> = {}) {
   }
   registerGoalWriteTools(
     {
-      registerTool: (name: string, _def: unknown, cb: Handler) => {
+      registerTool: (
+        name: string,
+        def: { description?: string },
+        cb: Handler
+      ) => {
+        definitions.set(name, def)
         handlers.set(name, cb)
       },
     } as never,
     client as never,
     { organizationId: 'org_1', role: 'orchestrator', ...config } as never
   )
-  return { handlers, client }
+  return { handlers, definitions, client }
 }
 
 describe('goal.create', () => {
@@ -113,6 +128,94 @@ describe('goal.update', () => {
   })
 })
 
+describe('goal.delete', () => {
+  it('describes clearIssues in plain words without TODO placeholders', () => {
+    const { definitions } = setup()
+    const description = definitions.get('goal.delete')?.description ?? ''
+    expect(description).toContain('clearIssues: true')
+    expect(description).not.toContain('TODO(guidance)')
+  })
+
+  it('deletes an empty goal by id', async () => {
+    const { handlers, client } = setup()
+    const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
+    expect(result.isError).toBeFalsy()
+    expect(client.goals.delete).toHaveBeenCalledWith(
+      'org_1',
+      'ms_1',
+      undefined
+    )
+    expect(result.structuredContent?.goal).toMatchObject({
+      object: 'projects.goal',
+      id: mockGoal.id,
+      deleted: true,
+      clearedIssueCount: 0,
+    })
+  })
+
+  it('forwards clearIssues when requested', async () => {
+    const { handlers, client } = setup()
+    client.goals.delete.mockResolvedValueOnce({
+      data: {
+        object: 'projects.goal',
+        id: 'ms_1',
+        deleted: true,
+        clearedIssueCount: 2,
+      },
+      error: null,
+    })
+    const result = await handlers.get('goal.delete')!({
+      goal: 'ms_1',
+      clearIssues: true,
+    })
+    expect(result.isError).toBeFalsy()
+    expect(client.goals.delete).toHaveBeenCalledWith('org_1', 'ms_1', {
+      clearIssues: true,
+    })
+    expect(result.structuredContent?.goal).toMatchObject({
+      id: 'ms_1',
+      deleted: true,
+      clearedIssueCount: 2,
+    })
+  })
+
+  it('surfaces conflict errors with live issue count when clearIssues is omitted', async () => {
+    const { handlers, client } = setup()
+    client.goals.delete.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/goal-has-issues',
+        message:
+          'This Goal still has 3 live Issue(s). Clear them first or pass clearIssues: true.',
+        details: { issueCount: 3 },
+      },
+    } as never)
+    const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
+    expect(result.isError).toBe(true)
+  })
+
+  it('refuses a delegated worker without goal.manage capability', async () => {
+    const { handlers, client } = setup({
+      principal: {
+        role: 'worker',
+        grant: { executionId: 'exec_1', runId: 'run_1', issueIds: ['iss_1'] },
+        capabilities: null,
+        expiresAt: 2_000_000_000,
+      },
+    })
+    const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
+    expect(result.isError).toBe(true)
+    expect(client.goals.delete).not.toHaveBeenCalled()
+  })
+
+  it('requires the write scope', async () => {
+    const { handlers, client } = setup({ scopes: ['projects:read'] })
+    const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
+    expect(result.isError).toBe(true)
+    expect(client.goals.delete).not.toHaveBeenCalled()
+  })
+})
+
 describe('goal tool policy', () => {
   it('lets agents read and write goals alongside the orchestrator', () => {
     for (const name of ['goal.get', 'goal.list']) {
@@ -121,7 +224,7 @@ describe('goal tool policy', () => {
         capability: 'projects.read',
       })
     }
-    for (const name of ['goal.create', 'goal.update']) {
+    for (const name of ['goal.create', 'goal.update', 'goal.delete']) {
       expect(MCP_TOOL_POLICY[name]).toMatchObject({
         access: 'write',
         capability: 'goal.manage',

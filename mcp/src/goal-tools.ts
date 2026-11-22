@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
+  goalDeletedSchema,
   goalDetailSchema,
   trackingWarningSchema,
   lintGoal,
@@ -81,6 +82,15 @@ export const goalUpdateSchema = z.strictObject({
     .describe('Explicit override of an agent-generated structural name.'),
   goal: z.string().min(1).describe('Existing Goal database ID.'),
   ...z.object(fields).partial().shape,
+})
+export const goalDeleteSchema = z.strictObject({
+  goal: z.string().min(1).describe('Existing Goal database ID.'),
+  clearIssues: z
+    .boolean()
+    .optional()
+    .describe(
+      'Pass true to clear the Goal from live Issues assigned to it in the same transaction before deleting the Goal.'
+    ),
 })
 
 export function registerGoalWriteTools(
@@ -211,6 +221,43 @@ export function registerGoalWriteTools(
           code: lint.code,
           message: lint.message,
         })),
+      })
+    })
+  )
+  server.registerTool(
+    'goal.delete',
+    {
+      description:
+        'Delete a Goal by ID and move any child Goals to the top level. If live Issues still belong to the Goal, deletion is refused with the Issue count; pass clearIssues: true to clear the Goal from those Issues and delete the Goal in the same transaction.',
+      inputSchema: goalDeleteSchema,
+      outputSchema: z.object({
+        goal: goalDeletedSchema,
+      }),
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+    },
+    withToolErrorBoundary(async (args) => {
+      if (!hasWriteScope(config))
+        return toolError(
+          'projects/forbidden',
+          'projects:write scope is required.'
+        )
+      const goalAuthz = requireWriteCapability(config, 'goal.manage')
+      if (goalAuthz) return goalAuthz
+      const result = await client.goals.delete(
+        config.organizationId,
+        args.goal,
+        args.clearIssues !== undefined
+          ? { clearIssues: args.clearIssues }
+          : undefined
+      )
+      if (result.error) return toolError(result.error)
+      return toolSuccess(`${result.data.id} deleted`, {
+        goal: result.data,
       })
     })
   )

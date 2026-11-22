@@ -8,6 +8,7 @@ import {
   createWorkItemTypeBodySchema,
   createWorkflowStateBodySchema,
   customFieldValueParamsSchema,
+  deleteGoalQuerySchema,
   issueParamsSchema,
   goalListQuerySchema,
   goalVisibilityBodySchema,
@@ -155,9 +156,10 @@ export async function updateGoal(req: Request, res: Response) {
 }
 export async function removeGoal(req: Request, res: Response) {
   const { organizationId, id } = resourceParamsSchema.parse(req.params)
+  const options = deleteGoalQuerySchema.parse(req.query)
   return sendProjectsResult(
     res,
-    await service.removeGoal(organizationId, id)
+    await service.removeGoal(organizationId, id, options)
   )
 }
 

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1795367082,
+  "project": "PROJ",
+  "planId": "wpg_6d753cade6b94c1dadc93f643dd60b78",
+  "runId": "imprun_e409cfae3ff142f5885d95ad833d01c7",
+  "issueId": "iss_684ae498ef6f4f8e8680c592aafce132",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_6d753cade6b94c1dadc93f643dd60b78",
+      "action": "created"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_684ae498ef6f4f8e8680c592aafce132",
+      "action": "unchanged"
+    }
+  }
+}

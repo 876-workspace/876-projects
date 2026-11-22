@@ -43,6 +43,7 @@ const {
       resolveWorkItemTypeByKey: vi.fn(),
       resolveDefaultWorkItemType: vi.fn(),
       resolveGoalById: vi.fn(),
+      lockLiveGoal: vi.fn(),
       resolveTaskListById: vi.fn(),
       resolveCycleById: vi.fn(),
       listWorkflowStates: vi.fn(),

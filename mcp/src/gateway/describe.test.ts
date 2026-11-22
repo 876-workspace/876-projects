@@ -84,6 +84,13 @@ describe('projects_describe', () => {
     expect(lines[2]).toBe('run_step — A phase of a Run')
     expect(lines.some((l) => /^get \(read\) — /.test(l))).toBe(true)
     expect(lines.some((l) => /^delete \(destructive\) — /.test(l))).toBe(true)
+
+    const goalText = textOf(await describeCall(g, { resource: 'goal' }))
+    const goalLines = goalText.split('\n')
+    expect(goalLines[0]).toBe('describe: goal')
+    expect(goalLines.some((l) => /^delete \(destructive\) — /.test(l))).toBe(
+      true
+    )
   })
 
   it('returns an action input schema with no $schema key', async () => {

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import {
   createListSchema,
+  deletedSchema,
   goalSchema,
   type CreateGoalInput,
   type SetCustomFieldValueInput,
@@ -279,3 +280,15 @@ export type SetGoalCustomFieldsInput = {
   customFields: SetCustomFieldValueInput[]
   updatedBy?: string | null
 }
+
+export const deleteGoalInputSchema = z.strictObject({
+  clearIssues: z.boolean().optional(),
+  actorUserId: z.string().trim().min(1).nullable().optional(),
+})
+export type DeleteGoalInput = z.infer<typeof deleteGoalInputSchema>
+
+export const goalDeletedSchema = deletedSchema.extend({
+  object: z.literal('projects.goal'),
+  clearedIssueCount: z.number().int().nonnegative(),
+})
+export type GoalDeleted = z.infer<typeof goalDeletedSchema>
