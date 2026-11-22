@@ -121,10 +121,12 @@ export const HARNESS_LAUNCH_PROFILES = {
     probes: {
       help: ['--help'],
       version: ['--version'],
+      models: { args: ['debug', 'models'], parser: 'json' },
       readOnly: [
         ['-h'],
         ['-V'],
         ['exec', '--help'],
+        ['debug', 'models'],
         ['mcp', 'list'],
         ['features', 'list'],
         ['doctor'],
@@ -165,6 +167,7 @@ export const HARNESS_LAUNCH_PROFILES = {
     probes: {
       help: ['--help'],
       version: ['--version'],
+      models: { args: ['models'], parser: 'lines' },
       readOnly: [['-h'], ['-v'], ['models'], ['mcp', 'list']],
     },
     source: 'opencode run --help',
@@ -244,6 +247,7 @@ export const HARNESS_LAUNCH_PROFILES = {
       probes: {
         help: ['--help'],
         version: ['--version'],
+        models: { args: ['models'], parser: 'lines' },
         readOnly: [['-h'], ['models'], ['agent'], ['agents'], ['mcp', 'list']],
       },
       source: 'agy --help; https://antigravity.google/docs/mcp.md',
@@ -267,6 +271,7 @@ export const HARNESS_LAUNCH_PROFILES = {
       probes: {
         help: ['--help'],
         version: ['--version'],
+        models: { args: ['--list-models'], parser: 'lines' },
         readOnly: [['-h'], ['-v'], ['--list-models'], ['status']],
       },
       source: 'command-code --help; https://commandcode.ai/docs',

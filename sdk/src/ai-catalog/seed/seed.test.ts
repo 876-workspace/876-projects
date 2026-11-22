@@ -73,6 +73,35 @@ describe('ai catalog seed validity', () => {
     }
   })
 
+  it('defines explicit model listing probes with parser kinds for codex, opencode, agy and command-code', () => {
+    expect(HARNESS_LAUNCH_PROFILES.codex.probes.models).toEqual({
+      args: ['debug', 'models'],
+      parser: 'json',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.opencode.probes.models).toEqual({
+      args: ['models'],
+      parser: 'lines',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.agy.probes.models).toEqual({
+      args: ['models'],
+      parser: 'lines',
+    })
+    expect(HARNESS_LAUNCH_PROFILES['command-code'].probes.models).toEqual({
+      args: ['--list-models'],
+      parser: 'lines',
+    })
+    expect(HARNESS_LAUNCH_PROFILES.claude.probes.models).toBeUndefined()
+    expect(
+      harnessLaunchProfileSchema.safeParse({
+        ...HARNESS_LAUNCH_PROFILES.codex,
+        probes: {
+          ...HARNESS_LAUNCH_PROFILES.codex.probes,
+          models: { args: ['debug', 'models'], parser: 'codex-json' },
+        },
+      }).success
+    ).toBe(false)
+  })
+
   it('rejects malformed launch profiles and never claims absent CLIs were verified', () => {
     expect(
       harnessLaunchProfileSchema.safeParse({
