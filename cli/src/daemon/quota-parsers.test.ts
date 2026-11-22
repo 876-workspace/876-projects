@@ -29,7 +29,7 @@ describe('parseHarnessEnd', () => {
       input(
         'codex',
         'gpt-5.5',
-        "ERROR: You’ve hit your usage limit. Upgrade to Plus to continue using Codex (https://chatgpt.com/explore/plus), or try again at Nov 15th 2:08 AM."
+        'ERROR: You’ve hit your usage limit. Upgrade to Plus to continue using Codex (https://chatgpt.com/explore/plus), or try again at Nov 15th 2:08 AM.'
       )
     )
     expect(parsed).toMatchObject({
@@ -106,43 +106,201 @@ describe('parseHarnessEnd', () => {
         input('codex', 'm', 'You’ve hit your usage limit', { exitCode: 0 })
       ).class
     ).toBe('none')
-    expect(
-      parseHarnessEnd(input('opencode', 'm', 'usage limit')).class
-    ).toBe('none')
+    expect(parseHarnessEnd(input('opencode', 'm', 'usage limit')).class).toBe(
+      'none'
+    )
   })
 
   it('classifies a quota line in a live process during the startup watch', () => {
     expect(
       parseHarnessEnd(
-        input('agy', 'gemini-4-argon-high', 'RESOURCE_EXHAUSTED (code 429)', {
-          exitCode: null,
-          alive: true,
-        })
+        input(
+          'agy',
+          'gemini-4-argon-high',
+          'AGY_ERROR: RESOURCE_EXHAUSTED (code 429)',
+          {
+            exitCode: null,
+            alive: true,
+          }
+        )
       )
     ).toMatchObject({ class: 'quota', bucket: 'argon' })
   })
 
-  it.each(['codex', 'agy', 'claude'])('ignores a successful %s terminal event after an earlier quota event', (harness) => {
-    expect(parseHarnessEnd(input(harness, 'model', '{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429)"}\n{"type":"result","is_error":false,"result":"done"}'))).toEqual({ class: 'none', evidence: '' })
+  describe('live startup watch', () => {
+    it('returns none for a codex live tail with a prefixed stderr auth/401 line and normal JSON events', () => {
+      const tail = [
+        JSON.stringify({ type: 'thread.started', thread_id: 'th_live_1' }),
+        JSON.stringify({ type: 'turn.started' }),
+        'ERROR: {"error":{"message":"unexpected status 401 Unauthorized"}}',
+        JSON.stringify({
+          type: 'item.completed',
+          item: {
+            id: 'item_1',
+            type: 'mcp_tool_call',
+            server: '876-projects',
+            tool: 'projects_context',
+            status: 'completed',
+          },
+        }),
+        'ERROR: 401 {"error":{"message":"Unauthorized"}}',
+      ].join('\n')
+
+      expect(
+        parseHarnessEnd(
+          input('codex', 'gpt-6.2-sol', tail, {
+            exitCode: null,
+            alive: true,
+          })
+        )
+      ).toEqual({ class: 'none', evidence: '' })
+    })
+
+    it('returns none for a plain-text unauthorized line after a JSON event on a live tail', () => {
+      expect(
+        parseHarnessEnd(
+          input(
+            'codex',
+            'gpt-6.2-sol',
+            `${JSON.stringify({ type: 'thread.started' })}\nError: 401 Unauthorized\n`,
+            { exitCode: null, alive: true }
+          )
+        )
+      ).toEqual({ class: 'none', evidence: '' })
+    })
+
+    it('returns auth for a live tail with only a plain login prompt', () => {
+      expect(
+        parseHarnessEnd(
+          input(
+            'codex',
+            'gpt-6.2-sol',
+            'Not logged in. Please run codex login.\n',
+            { exitCode: null, alive: true }
+          )
+        )
+      ).toMatchObject({ class: 'auth' })
+    })
+
+    it('returns none for Codex MCP client warnings on stderr after JSON events', () => {
+      const tail = [
+        JSON.stringify({ type: 'thread.started', thread_id: 'th_live_3' }),
+        JSON.stringify({ type: 'turn.started' }),
+        '2026-11-22T19:31:05.123Z ERROR rmcp::transport::worker: worker quit with fatal: Transport channel closed, when Client(reqwest::Error { kind: Status(401), url: "https://mcp.vercel.com/" })',
+        'ERROR codex_core::mcp_connection_manager: MCP client for vercel failed to start: handshaking with MCP server failed: Auth required, when send initialize request',
+      ].join('\n')
+      expect(
+        parseHarnessEnd(
+          input('codex', 'gpt-6.2-sol', tail, { exitCode: null, alive: true })
+        )
+      ).toEqual({ class: 'none', evidence: '' })
+    })
+
+    it('returns auth for a live tail whose last terminal event is a real auth failure', () => {
+      const tail = [
+        JSON.stringify({ type: 'thread.started', thread_id: 'th_live_2' }),
+        JSON.stringify({ type: 'turn.started' }),
+        JSON.stringify({
+          type: 'turn.failed',
+          error: { message: 'unexpected status 401 Unauthorized' },
+        }),
+      ].join('\n')
+
+      expect(
+        parseHarnessEnd(
+          input('codex', 'gpt-6.2-sol', tail, {
+            exitCode: null,
+            alive: true,
+          })
+        )
+      ).toEqual({
+        class: 'auth',
+        evidence: 'unexpected status 401 Unauthorized',
+      })
+    })
   })
 
-  it.each(['codex', 'agy', 'claude'])('does not classify %s tool text or an old plain line', (harness) => {
-    expect(parseHarnessEnd(input(harness, 'model', '{"type":"tool_result","message":"usage limit, Invalid API key"}'))).toEqual({ class: 'none', evidence: '' })
-    expect(parseHarnessEnd(input(harness, 'model', 'usage limit, Invalid API key\n1\n2\n3\n4\n5'))).toEqual({ class: 'none', evidence: '' })
-  })
+  it.each(['codex', 'agy', 'claude'])(
+    'ignores a successful %s terminal event after an earlier quota event',
+    (harness) => {
+      expect(
+        parseHarnessEnd(
+          input(
+            harness,
+            'model',
+            '{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429)"}\n{"type":"result","is_error":false,"result":"done"}'
+          )
+        )
+      ).toEqual({ class: 'none', evidence: '' })
+    }
+  )
+
+  it.each(['codex', 'agy', 'claude'])(
+    'does not classify %s tool text or an old plain line',
+    (harness) => {
+      expect(
+        parseHarnessEnd(
+          input(
+            harness,
+            'model',
+            '{"type":"tool_result","message":"usage limit, Invalid API key"}'
+          )
+        )
+      ).toEqual({ class: 'none', evidence: '' })
+      expect(
+        parseHarnessEnd(
+          input(harness, 'model', 'usage limit, Invalid API key\n1\n2\n3\n4\n5')
+        )
+      ).toEqual({ class: 'none', evidence: '' })
+    }
+  )
 
   it('uses the same quota classification and parseable notice for every managed harness', () => {
-    const tail = '{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 20h48m"}'
-    const classification = classifyExit({ exitCode: 3, signal: null, exitKnown: true,
-      connected: true, managed: true, outputTail: tail, reportResult: null,
-      maxRuntimeMs: null, cause: 'exit', detail: null, now,
-      launch: { harness: 'agy', account: 'agy2', model: 'claude-sonnet-5-5-high' } })
-    expect(classification).toMatchObject({ endClass: 'quota', endReason: 'usage-limit', quota: { bucket: 'claude', windowKind: 'weekly', windowInferred: true } })
-    const notice = formatEndNotice({ classification, account: 'agy2', bucket: 'claude',
-      run: 'run_1', machine: 'hz-agents', cwd: '/work/task', changedFiles: 3, reportWritten: false, outputTail: tail })
-    expect(notice).toContain('876-ended: quota account=agy2 bucket=claude window=weekly~ resets=')
-    expect(notice).toContain('evidence: RESOURCE_EXHAUSTED (code 429): Individual quota reached')
-    expect(notice).toContain('work: worktree /work/task (3 files changed), report not written.')
+    const tail =
+      '{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 20h48m"}'
+    const classification = classifyExit({
+      exitCode: 3,
+      signal: null,
+      exitKnown: true,
+      connected: true,
+      managed: true,
+      outputTail: tail,
+      reportResult: null,
+      maxRuntimeMs: null,
+      cause: 'exit',
+      detail: null,
+      now,
+      launch: {
+        harness: 'agy',
+        account: 'agy2',
+        model: 'claude-sonnet-5-5-high',
+      },
+    })
+    expect(classification).toMatchObject({
+      endClass: 'quota',
+      endReason: 'usage-limit',
+      quota: { bucket: 'claude', windowKind: 'weekly', windowInferred: true },
+    })
+    const notice = formatEndNotice({
+      classification,
+      account: 'agy2',
+      bucket: 'claude',
+      run: 'run_1',
+      machine: 'hz-agents',
+      cwd: '/work/task',
+      changedFiles: 3,
+      reportWritten: false,
+      outputTail: tail,
+    })
+    expect(notice).toContain(
+      '876-ended: quota account=agy2 bucket=claude window=weekly~ resets='
+    )
+    expect(notice).toContain(
+      'evidence: RESOURCE_EXHAUSTED (code 429): Individual quota reached'
+    )
+    expect(notice).toContain(
+      'work: worktree /work/task (3 files changed), report not written.'
+    )
   })
 
   it('classifies a harness model rejection as a model error rather than auth, quota or a generic crash', () => {
@@ -387,8 +545,7 @@ describe('parseHarnessEnd', () => {
           .class
       ).toBe('none')
       expect(
-        parseHarnessEnd(input('agy', 'gemini-99', plain, { exitCode: 0 }))
-          .class
+        parseHarnessEnd(input('agy', 'gemini-99', plain, { exitCode: 0 })).class
       ).toBe('none')
       expect(
         parseHarnessEnd(

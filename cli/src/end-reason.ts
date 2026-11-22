@@ -224,9 +224,7 @@ function terminalFailure(
       : event.msg && typeof event.msg === 'object'
         ? (event.msg as Record<string, unknown>)
         : event
-  const type = isAgyEvent
-    ? 'result'
-    : String(inner.type ?? event.type ?? '')
+  const type = isAgyEvent ? 'result' : String(inner.type ?? event.type ?? '')
   const meta = errorMeta(inner)
   const build = (message: string | null): TerminalFailureInfo | null => {
     if (!message) return null
@@ -244,21 +242,19 @@ function terminalFailure(
   if (type === 'AGY_ERROR') {
     if (!processFailed) return null
     return build(
-      text(inner.short_error) ??
-        text(inner.message) ??
-        errorText(inner.error)
+      text(inner.short_error) ?? text(inner.message) ?? errorText(inner.error)
     )
   }
   if (type === 'task_complete') return build(errorText(inner.error))
   if (type === 'turn.failed' || type === 'response.failed')
     return build(errorText(inner.error) ?? text(inner.message))
   if (type === 'error')
-    return build(text(inner.message) ?? errorText(inner.error) ?? text(inner.detail))
+    return build(
+      text(inner.message) ?? errorText(inner.error) ?? text(inner.detail)
+    )
   if (type === 'result') {
     const status = String(inner.status ?? event.status ?? '').toLowerCase()
-    return status === 'error' ||
-      status === 'failed' ||
-      inner.is_error === true
+    return status === 'error' || status === 'failed' || inner.is_error === true
       ? build(
           errorText(inner.error) ?? text(inner.result) ?? text(inner.message)
         )
@@ -267,15 +263,25 @@ function terminalFailure(
   return null
 }
 
+export type ExtractTerminalFailureOptions = {
+  /** The process is still alive: prefixed stderr JSON never counts; plain lines count only before any JSON event. */
+  alive?: boolean
+}
+
 /**
  * Extracts structured terminal failure info from the harness's last terminal
  * event, or from the final plain lines when no structured events exist and
- * the process failed.
+ * the process failed. While `options.alive` is true, prefixed stderr JSON
+ * never counts, and the plain-text fallback counts only before the harness
+ * has emitted any JSON event.
  */
 export function extractTerminalFailure(
   outputTail: string,
-  processFailed: boolean
+  processFailed: boolean,
+  options?: ExtractTerminalFailureOptions
 ): TerminalFailureInfo | null {
+  const alive = options?.alive === true
+  const considerFailure = processFailed || alive
   const lines = outputTail.split(/\r?\n/).filter((line) => line.trim())
   let sawEvent = false
   let last:
@@ -311,9 +317,7 @@ export function extractTerminalFailure(
       }
       const prevLine = index > 0 ? lines[index - 1]!.trim() : ''
       const contextLines =
-        prevLine &&
-        !prevLine.startsWith('{') &&
-        /^error:/i.test(prevLine)
+        prevLine && !prevLine.startsWith('{') && /^error:/i.test(prevLine)
           ? [message, prevLine]
           : [message]
       last = {
@@ -351,6 +355,7 @@ export function extractTerminalFailure(
       }
       continue
     }
+    if (alive) continue
     const prefixed = PREFIXED_JSON_ERROR.exec(trimmed)
     if (prefixed && processFailed) {
       try {
@@ -373,11 +378,11 @@ export function extractTerminalFailure(
   }
   if (last) {
     if (last.kind === 'agy-prefix') {
-      return processFailed ? last.info : null
+      return considerFailure ? last.info : null
     }
-    return terminalFailure(last.record, last.raw, processFailed)
+    return terminalFailure(last.record, last.raw, considerFailure)
   }
-  if (sawEvent || !processFailed) return null
+  if (sawEvent || !(processFailed || alive)) return null
   const plain = lines.slice(-5).filter((line) => !line.trim().startsWith('{'))
   return plain.length
     ? {

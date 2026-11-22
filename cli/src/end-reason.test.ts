@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { classifyWorkerEnd } from './end-reason.js'
+import { classifyWorkerEnd, extractTerminalFailure } from './end-reason.js'
 
 const base = {
   exitCode: 1,
@@ -334,6 +334,73 @@ describe('classifyWorkerEnd', () => {
       expect(cleanExit.modelError).toBeFalsy()
       expect(cleanExit.outcome).toBe('completed')
       expect(cleanExit.reason).toBe('exited-without-report')
+    })
+  })
+
+  describe('extractTerminalFailure live mode', () => {
+    it('ignores prefixed stderr JSON errors and normal non-terminal JSON events while alive', () => {
+      const liveTail = [
+        JSON.stringify({ type: 'thread.started', thread_id: 'th_1' }),
+        JSON.stringify({ type: 'turn.started' }),
+        'ERROR: {"error":{"message":"unexpected status 401 Unauthorized"}}',
+        JSON.stringify({
+          type: 'item.completed',
+          item: { id: 'item_1', type: 'mcp_tool_call', status: 'completed' },
+        }),
+      ].join('\n')
+
+      expect(
+        extractTerminalFailure(liveTail, false, { alive: true })
+      ).toBeNull()
+      expect(
+        extractTerminalFailure(liveTail, true, { alive: false })
+      ).toMatchObject({
+        message: 'unexpected status 401 Unauthorized',
+        fromHarnessEvent: true,
+      })
+    })
+
+    it('ignores plain-text lines while alive once a JSON event was seen', () => {
+      expect(
+        extractTerminalFailure(
+          [
+            JSON.stringify({ type: 'thread.started', thread_id: 'th_1' }),
+            'Error: 401 Unauthorized',
+          ].join('\n'),
+          false,
+          { alive: true }
+        )
+      ).toBeNull()
+    })
+
+    it('counts a plain login line while alive before any JSON event', () => {
+      expect(
+        extractTerminalFailure(
+          'Not logged in. Please run codex login.\n',
+          false,
+          { alive: true }
+        )
+      ).toMatchObject({
+        message: 'Not logged in. Please run codex login.',
+        fromHarnessEvent: false,
+      })
+    })
+
+    it('extracts a real terminal harness failure event while alive', () => {
+      const turnFailed = [
+        JSON.stringify({ type: 'thread.started', thread_id: 'th_1' }),
+        JSON.stringify({
+          type: 'turn.failed',
+          error: { message: 'unexpected status 401 Unauthorized' },
+        }),
+      ].join('\n')
+
+      expect(
+        extractTerminalFailure(turnFailed, false, { alive: true })
+      ).toMatchObject({
+        message: 'unexpected status 401 Unauthorized',
+        fromHarnessEvent: true,
+      })
     })
   })
 })
