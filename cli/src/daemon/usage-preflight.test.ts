@@ -3,10 +3,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UsageLedger, bucketStatus, normalizeLedgerRow, type LedgerRow } from './usage-ledger.js'
-import { runUsageStep, type UsageStepDeps } from './usage-preflight.js'
-import { ProbeBudget, localProbeLock } from './usage-probe.js'
+import {
+  createUsageDependencies,
+  getHarnessAuthCheckCommand,
+  runUsageStep,
+  type UsageStepDeps,
+} from './usage-preflight.js'
+import { ProbeBudget, localProbeLock, type RunCommand } from './usage-probe.js'
+import { formatEndNotice } from './notices.js'
 import { runPreflight } from './preflight.js'
 import type { LaunchProfileEntry } from './profiles.js'
+import type { AgentRouteHealth } from '@876/projects/route-health'
+import type { ProjectsClient } from '@876/projects'
 
 function reading(overrides: Partial<LedgerRow> = {}): LedgerRow {
   return normalizeLedgerRow({ harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, resetsAt: 10000, observedAt: 1000, ...overrides })
@@ -181,5 +189,331 @@ describe('usage preflight and ledger', () => {
       harnessKey: 'claude',
     })
     expect(res).toMatchObject({ ok: false, reason: 'quota' })
+  })
+
+  it('recovers an auth-suspended codex route with no authCheck using the built-in login check and clears the suspension', async () => {
+    const upsertRoute = vi.fn(async () => ({ data: {}, error: null }))
+    const projects = {
+      delivery: {
+        fleet: { retrieve: vi.fn(async () => ({ data: { accounts: [] }, error: null })) },
+        usage: { recordLimits: vi.fn(async () => ({ data: {}, error: null })) },
+        routeHealth: { upsert: upsertRoute },
+      },
+    } as unknown as ProjectsClient
+    const run = vi.fn<RunCommand>(async () => ({
+      exitCode: 0,
+      stdout: 'Logged in using ChatGPT\n',
+      stderr: '',
+      timedOut: false,
+    }))
+    const usageDeps = createUsageDependencies({
+      host: deps.host,
+      machineId: 'foxy-boxy',
+      projects,
+      organizationId: 'org_1',
+      run,
+    })
+    await usageDeps.ledger.record([
+      reading({
+        harnessKey: 'codex',
+        accountRef: 'codex-sol',
+        bucket: 'codex',
+        state: 'available',
+        usedPercent: 12,
+        observedAt: 1900,
+        resetsAt: 9000,
+      }),
+    ])
+    const suspendedRoute: AgentRouteHealth = {
+      id: 'local:codex|codex-sol|*',
+      scopeKey: 'codex|codex-sol|*',
+      harnessKey: 'codex',
+      accountRef: 'codex-sol',
+      model: null,
+      bucket: null,
+      status: 'suspended',
+      reason: 'auth',
+      resetAt: null,
+      detail: 'Not logged in',
+      observedAt: 1500,
+      observedByExecutionId: null,
+      createdAt: 1500,
+      updatedAt: 1500,
+    }
+    const target = {
+      name: 'codex-sol',
+      profile: {
+        harness: 'codex',
+        account: 'codex-sol',
+        model: 'gpt-6.2-sol',
+        env: { CODEX_HOME: '/accounts/codex-sol' },
+      } as LaunchProfileEntry,
+    }
+    const result = await runUsageStep(
+      { candidates: [target] },
+      {
+        ...usageDeps,
+        now: 2000,
+        suspendedRoutes: [suspendedRoute],
+        reader: vi.fn(async () => null),
+        probe: vi.fn(async () => ({ kind: 'no-probe' as const })),
+      }
+    )
+    expect(result).toMatchObject({ ok: true, chosen: expect.objectContaining({ name: 'codex-sol' }), unverified: false })
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run).toHaveBeenCalledWith(['codex', 'login', 'status'], {
+      env: { CODEX_HOME: '/accounts/codex-sol' },
+      timeoutMs: 10_000,
+    })
+    expect(await usageDeps.ledger.routes()).toEqual([
+      expect.objectContaining({
+        scopeKey: 'codex|codex-sol|*',
+        status: 'healthy',
+        reason: null,
+        resetAt: null,
+      }),
+    ])
+    expect(upsertRoute).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        harnessKey: 'codex',
+        accountRef: 'codex-sol',
+        status: 'healthy',
+        reason: null,
+        resetAt: null,
+      }),
+      expect.anything()
+    )
+
+    // Subsequent launch sees the cleared suspension in the ledger and does not re-run login status.
+    run.mockClear()
+    const second = await runUsageStep(
+      { candidates: [target] },
+      {
+        ...usageDeps,
+        now: 2010,
+        suspendedRoutes: [suspendedRoute],
+        reader: vi.fn(async () => null),
+        probe: vi.fn(async () => ({ kind: 'no-probe' as const })),
+      }
+    )
+    expect(second).toMatchObject({ ok: true, unverified: false })
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('keeps an auth suspension when the built-in login check fails and returns actionable refusal text', async () => {
+    const run = vi.fn<RunCommand>(async () => ({
+      exitCode: 1,
+      stdout: 'Not logged in\n',
+      stderr: '',
+      timedOut: false,
+    }))
+    const usageDeps = createUsageDependencies({
+      host: deps.host,
+      machineId: 'foxy-boxy',
+      run,
+    })
+    const suspendedRoute: AgentRouteHealth = {
+      id: 'local:codex|codex-sol|*',
+      scopeKey: 'codex|codex-sol|*',
+      harnessKey: 'codex',
+      accountRef: 'codex-sol',
+      model: null,
+      bucket: null,
+      status: 'suspended',
+      reason: 'auth',
+      resetAt: null,
+      detail: 'Not logged in',
+      observedAt: 1500,
+      observedByExecutionId: null,
+      createdAt: 1500,
+      updatedAt: 1500,
+    }
+    await usageDeps.ledger.recordRoute(suspendedRoute)
+    const target = {
+      name: 'codex-sol',
+      profile: {
+        harness: 'codex',
+        account: 'codex-sol',
+        model: 'gpt-6.2-sol',
+      } as LaunchProfileEntry,
+    }
+    const result = await runUsageStep(
+      { candidates: [target] },
+      {
+        ...usageDeps,
+        now: 2000,
+        suspendedRoutes: [suspendedRoute],
+        reader: vi.fn(async () => null),
+        probe: vi.fn(async () => ({ kind: 'no-probe' as const })),
+      }
+    )
+    expect(result).toMatchObject({ ok: false, reason: 'auth' })
+    if (result.ok) throw new Error('expected auth refusal')
+    expect(result.message).toContain('codex-sol')
+    expect(result.message).toContain('next launch re-checks login')
+    expect(result.message).toContain('clears the suspension')
+    expect(await usageDeps.ledger.routes()).toEqual([
+      expect.objectContaining({
+        scopeKey: 'codex|codex-sol|*',
+        status: 'suspended',
+        reason: 'auth',
+      }),
+    ])
+  })
+
+  it('re-checks an auth suspension at most once per launch across candidates sharing the route', async () => {
+    const run = vi.fn<RunCommand>(async () => ({
+      exitCode: 1,
+      stdout: 'Not logged in\n',
+      stderr: '',
+      timedOut: false,
+    }))
+    const usageDeps = createUsageDependencies({
+      host: deps.host,
+      machineId: 'foxy-boxy',
+      run,
+    })
+    const suspendedRoute: AgentRouteHealth = {
+      id: 'local:codex|codex-sol|*',
+      scopeKey: 'codex|codex-sol|*',
+      harnessKey: 'codex',
+      accountRef: 'codex-sol',
+      model: null,
+      bucket: null,
+      status: 'suspended',
+      reason: 'auth',
+      resetAt: null,
+      detail: 'Not logged in',
+      observedAt: 1500,
+      observedByExecutionId: null,
+      createdAt: 1500,
+      updatedAt: 1500,
+    }
+    const result = await runUsageStep(
+      {
+        candidates: [
+          { name: 'codex-fast', profile: { harness: 'codex', account: 'codex-sol', model: 'gpt-6.1-sol' } as LaunchProfileEntry },
+          { name: 'codex-deep', profile: { harness: 'codex', account: 'codex-sol', model: 'gpt-6.2-sol' } as LaunchProfileEntry },
+        ],
+      },
+      {
+        ...usageDeps,
+        now: 2000,
+        suspendedRoutes: [suspendedRoute],
+        reader: vi.fn(async () => null),
+        probe: vi.fn(async () => ({ kind: 'no-probe' as const })),
+      }
+    )
+    expect(result).toMatchObject({ ok: false, reason: 'auth' })
+    expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('uses built-in status commands per harness, validates claude/opencode output, and honors explicit authCheck', async () => {
+    expect(getHarnessAuthCheckCommand('codex')).toEqual(['codex', 'login', 'status'])
+    expect(getHarnessAuthCheckCommand('claude')).toEqual(['claude', 'auth', 'status'])
+    expect(getHarnessAuthCheckCommand('agy')).toEqual(['agy', 'models'])
+    expect(getHarnessAuthCheckCommand('opencode')).toEqual(['opencode', 'auth', 'list'])
+    expect(getHarnessAuthCheckCommand('command-code')).toEqual(['command-code', 'status'])
+    expect(getHarnessAuthCheckCommand('unknown-harness')).toBeNull()
+
+    const run = vi.fn<RunCommand>()
+    const usageDeps = createUsageDependencies({
+      host: deps.host,
+      machineId: 'foxy-boxy',
+      run,
+    })
+    const makeRoute = (harnessKey: string, accountRef: string): AgentRouteHealth => ({
+      id: `local:${harnessKey}|${accountRef}|*`,
+      scopeKey: `${harnessKey}|${accountRef}|*`,
+      harnessKey,
+      accountRef,
+      model: null,
+      bucket: null,
+      status: 'suspended',
+      reason: 'auth',
+      resetAt: null,
+      detail: 'signed out',
+      observedAt: 1500,
+      observedByExecutionId: null,
+      createdAt: 1500,
+      updatedAt: 1500,
+    })
+
+    // claude auth status returning loggedIn: false stays suspended even with exit 0
+    run.mockResolvedValueOnce({ exitCode: 0, stdout: '{"loggedIn":false}\n', stderr: '', timedOut: false })
+    expect(
+      await usageDeps.recoverAuth!(
+        { name: 'claude2', profile: { harness: 'claude', account: 'claude2', model: 'claude-sonnet-5-5' } },
+        makeRoute('claude', 'claude2')
+      )
+    ).toBe(false)
+    expect(run).toHaveBeenLastCalledWith(['claude', 'auth', 'status'], { env: {}, timeoutMs: 10_000 })
+
+    // opencode auth list returning 0 credentials stays suspended even with exit 0
+    run.mockResolvedValueOnce({ exitCode: 0, stdout: '└ 0 credentials\n', stderr: '', timedOut: false })
+    expect(
+      await usageDeps.recoverAuth!(
+        { name: 'oc', profile: { harness: 'opencode', account: 'opencode', model: 'openai/gpt-5' } },
+        makeRoute('opencode', 'opencode')
+      )
+    ).toBe(false)
+    expect(run).toHaveBeenLastCalledWith(['opencode', 'auth', 'list'], { env: {}, timeoutMs: 10_000 })
+
+    // opencode auth list returning 1 credentials recovers
+    run.mockResolvedValueOnce({ exitCode: 0, stdout: '└ 1 credentials\n', stderr: '', timedOut: false })
+    expect(
+      await usageDeps.recoverAuth!(
+        { name: 'oc', profile: { harness: 'opencode', account: 'opencode', model: 'openai/gpt-5' } },
+        makeRoute('opencode', 'opencode')
+      )
+    ).toBe(true)
+
+    // agy models recovers on exit 0
+    run.mockResolvedValueOnce({ exitCode: 0, stdout: 'gemini-4-neon-high\n', stderr: '', timedOut: false })
+    expect(
+      await usageDeps.recoverAuth!(
+        { name: 'agy2', profile: { harness: 'agy', account: 'agy2', model: 'gemini-4-neon-high', env: { HOME: '/root/agy2-home' } } },
+        makeRoute('agy', 'agy2')
+      )
+    ).toBe(true)
+    expect(run).toHaveBeenLastCalledWith(['agy', 'models'], { env: { HOME: '/root/agy2-home' }, timeoutMs: 10_000 })
+
+    // explicit authCheck overrides built-in command
+    run.mockResolvedValueOnce({ exitCode: 0, stdout: '', stderr: '', timedOut: false })
+    expect(
+      await usageDeps.recoverAuth!(
+        {
+          name: 'custom',
+          profile: { harness: 'codex', account: 'codex-sol', model: 'gpt-6.2-sol', authCheck: ['custom-check', '--ok'] },
+        },
+        makeRoute('codex', 'codex-sol')
+      )
+    ).toBe(true)
+    expect(run).toHaveBeenLastCalledWith(['custom-check', '--ok'], { env: {}, timeoutMs: 10_000 })
+  })
+
+  it('names the account and explains login re-check in auth end notices', () => {
+    const notice = formatEndNotice({
+      classification: {
+        outcome: 'failed',
+        runtimeStatus: 'startup_failed',
+        endReason: 'auth',
+        endDetail: 'Not logged in',
+        endClass: 'auth',
+        quota: null,
+      },
+      account: 'codex-sol',
+      bucket: 'codex',
+      run: 'run_1',
+      machine: 'foxy-boxy',
+      cwd: '/work/repo',
+      changedFiles: 0,
+      reportWritten: false,
+      outputTail: 'Not logged in',
+    })
+    expect(notice).toContain('Sign in to codex-sol')
+    expect(notice).toContain('next launch re-checks login and clears the suspension')
+    expect(notice).not.toContain('pass authCheck')
   })
 })

@@ -429,16 +429,17 @@ function resolveRoute(
           ? new Date(record.resetAt * 1000).toISOString().replace('.000Z', 'Z')
           : 'unknown'
       const reasonText = record.reason ?? 'quota'
-      throw new ProfileResolutionError(
-        'route-suspended',
-        `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile ?? 'none'}. Delegate without a target to use it, or wait for the reset.`,
-        {
-          route,
-          resetAt: record.resetAt,
-          reasonText,
-          nextProfile: nextProfile ?? 'none',
-        }
-      )
+      const accountLabel = found.account ?? foundAccountRef ?? requestedName
+      const message =
+        reasonText === 'auth'
+          ? `Route ${route} is suspended (auth: ${accountLabel} signed out). Sign in to ${accountLabel} (next launch re-checks login and clears the suspension). Next healthy profile: ${nextProfile ?? 'none'}.`
+          : `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile ?? 'none'}. Delegate without a target to use it, or wait for the reset.`
+      throw new ProfileResolutionError('route-suspended', message, {
+        route,
+        resetAt: record.resetAt,
+        reasonText,
+        nextProfile: nextProfile ?? 'none',
+      })
     }
 
     return { profileName: requestedName, profile: found, isAdHoc: false }
@@ -499,16 +500,17 @@ function resolveRoute(
           ? new Date(record.resetAt * 1000).toISOString().replace('.000Z', 'Z')
           : 'unknown'
       const reasonText = record.reason ?? 'quota'
-      throw new ProfileResolutionError(
-        'route-suspended',
-        `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile ?? 'none'}. Delegate without a target to use it, or wait for the reset.`,
-        {
-          route,
-          resetAt: record.resetAt,
-          reasonText,
-          nextProfile: nextProfile ?? 'none',
-        }
-      )
+      const accountLabel = record.accountRef ?? harness
+      const message =
+        reasonText === 'auth'
+          ? `Route ${route} is suspended (auth: ${accountLabel} signed out). Sign in to ${accountLabel} (next launch re-checks login and clears the suspension). Next healthy profile: ${nextProfile ?? 'none'}.`
+          : `Route ${route} is suspended until ${resetTime} (${reasonText}). Next healthy profile: ${nextProfile ?? 'none'}. Delegate without a target to use it, or wait for the reset.`
+      throw new ProfileResolutionError('route-suspended', message, {
+        route,
+        resetAt: record.resetAt,
+        reasonText,
+        nextProfile: nextProfile ?? 'none',
+      })
     }
     return {
       profileName: `adhoc-${harness}`,
@@ -614,10 +616,22 @@ function resolveRoute(
           .join(', ')
       : 'no matching local profiles configured'
 
+  const allAuthSuspended =
+    suspendedForRole.length > 0 &&
+    suspendedForRole.every((r) => r.reason === 'auth')
+  const authAccounts = allAuthSuspended
+    ? [
+        ...new Set(
+          suspendedForRole.map((r) => r.accountRef ?? r.harnessKey)
+        ),
+      ].join(' / ')
+    : null
   const effectiveRole = input.role ?? 'implementer'
   throw new ProfileResolutionError(
     'no-healthy-route',
-    `No healthy route for role ${effectiveRole}: ${reasons}. Wait for ${earliestReset} or add a profile with eight76 profiles add.`,
+    allAuthSuspended
+      ? `No healthy route for role ${effectiveRole}: ${reasons}. Sign in to ${authAccounts} (next launch re-checks login and clears the suspension) or add a profile with eight76 profiles add.`
+      : `No healthy route for role ${effectiveRole}: ${reasons}. Wait for ${earliestReset} or add a profile with eight76 profiles add.`,
     { role: effectiveRole, reasons, earliestReset }
   )
 }

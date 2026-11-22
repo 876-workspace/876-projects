@@ -1,5 +1,6 @@
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
+import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { ProjectsClient } from '@876/projects'
 import { join } from 'node:path'
 
@@ -29,10 +30,66 @@ import {
   type ProbeLock,
   type ProbeTokens,
   type RunCommand,
+  type RunResult,
   type UsageSubject,
   spawnRunner,
   localProbeLock,
 } from './usage-probe.js'
+
+export const AUTH_CHECK_TIMEOUT_MS = 10_000
+
+const binaryOf = (harness: string): string =>
+  (HARNESS_LAUNCH_PROFILES as Record<string, { binaries: string[] }>)[harness]
+    ?.binaries[0] ?? harness
+
+/** Built-in login status command for a harness when a profile sets no `authCheck`. */
+export function getHarnessAuthCheckCommand(harness: string): string[] | null {
+  const bin = binaryOf(harness)
+  switch (harness) {
+    case 'codex':
+      return [bin, 'login', 'status']
+    case 'claude':
+      return [bin, 'auth', 'status']
+    case 'agy':
+      return [bin, 'models']
+    case 'opencode':
+      return [bin, 'auth', 'list']
+    case 'command-code':
+      return [bin, 'status']
+    default:
+      return null
+  }
+}
+
+function authCheckSucceeded(
+  harness: string,
+  explicit: boolean,
+  checked: RunResult | null | undefined
+): boolean {
+  if (!checked || checked.exitCode !== 0 || checked.timedOut) return false
+  if (explicit) return true
+  if (harness === 'claude') {
+    const trimmed = checked.stdout.trim()
+    if (trimmed.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(trimmed) as { loggedIn?: unknown }
+        if (parsed.loggedIn === false) return false
+      } catch {
+        // Non-JSON output falls back to exit status.
+      }
+    }
+  }
+  if (harness === 'opencode') {
+    const text = `${checked.stdout}\n${checked.stderr}`
+    if (
+      /\b0\s+credentials\b/i.test(text) &&
+      !/\b[1-9]\d*\s+(?:credentials?|environment)\b/i.test(text)
+    ) {
+      return false
+    }
+  }
+  return true
+}
 
 export type UsageCandidate = {
   name: string
@@ -111,7 +168,8 @@ const windowText = (verdict: Verdict) =>
 
 function verdictLine(verdict: Verdict, width: number, now: number): string {
   const head = `  ${verdict.account.padEnd(width)} (${windowText(verdict)})`
-  if (verdict.outcome === 'auth') return `${head}  signed out, no reset`
+  if (verdict.outcome === 'auth')
+    return `${head}  signed out (next launch re-checks login)`
   return verdict.resetsAt === null
     ? `${head}  exhausted, reset unknown`
     : `${head}  exhausted, resets ${formatReset(verdict.resetsAt, now)} (in ${formatDuration(verdict.resetsAt - now)})`
@@ -140,9 +198,23 @@ export function formatNoQuota(
   const soonest = refused
     .filter((verdict) => verdict.resetsAt !== null)
     .sort((a, b) => a.resetsAt! - b.resetsAt!)[0]
-  const wait = soonest
-    ? `wait ${formatDuration(soonest.resetsAt! - now)} for ${soonest.account}`
-    : 'no reset time is known'
+  const authAccounts = [
+    ...new Set(
+      refused
+        .filter((verdict) => verdict.outcome === 'auth')
+        .map((verdict) => verdict.account)
+    ),
+  ]
+  const authGuidance = authAccounts.length
+    ? `sign in to ${authAccounts.join(' / ')} (next launch re-checks login and clears the suspension)`
+    : null
+  const wait = authGuidance
+    ? soonest
+      ? `wait ${formatDuration(soonest.resetsAt! - now)} for ${soonest.account}, or ${authGuidance}`
+      : authGuidance
+    : soonest
+      ? `wait ${formatDuration(soonest.resetsAt! - now)} for ${soonest.account}`
+      : 'no reset time is known'
   const next = alternatives.length
     ? `${wait}, or delegate with target ${alternatives.slice(0, 3).join(' / ')}.`
     : `${wait}, or add another account.`
@@ -351,7 +423,46 @@ export async function runUsageStep(
     const previous = routes.get(route.scopeKey)
     if (!previous || route.observedAt >= previous.observedAt) routes.set(route.scopeKey, route)
   }
-  deps = { ...deps, suspendedRoutes: [...routes.values()] }
+  const rawRecoverAuth = deps.recoverAuth
+  const authRecoveryAttempts = new Map<string, boolean>()
+  const recoverAuthOnce: UsageStepDeps['recoverAuth'] = rawRecoverAuth
+    ? async (candidate, route) => {
+        const scopeKey =
+          route.scopeKey ??
+          buildRouteHealthScopeKey({
+            harnessKey: route.harnessKey,
+            accountRef: route.accountRef,
+            model: route.model,
+            bucket: route.bucket,
+          })
+        const prior = authRecoveryAttempts.get(scopeKey)
+        if (prior !== undefined) return prior
+        const recovered = await rawRecoverAuth(candidate, route)
+        authRecoveryAttempts.set(scopeKey, recovered)
+        if (recovered) {
+          for (const updated of await deps.ledger.routes()) {
+            routes.set(updated.scopeKey, updated)
+          }
+          const current = routes.get(scopeKey)
+          if (current?.status === 'suspended') {
+            routes.set(scopeKey, {
+              ...current,
+              status: 'healthy',
+              reason: null,
+              resetAt: null,
+              detail: null,
+            })
+          }
+          deps = { ...deps, suspendedRoutes: [...routes.values()] }
+        }
+        return recovered
+      }
+    : undefined
+  deps = {
+    ...deps,
+    suspendedRoutes: [...routes.values()],
+    recoverAuth: recoverAuthOnce,
+  }
   for (const scope of new Set(rows.map((row) => JSON.stringify([row.harnessKey, row.accountRef])))) {
     const resets = rows.filter((row) => JSON.stringify([row.harnessKey, row.accountRef]) === scope && row.state === 'exhausted' && row.resetsAt !== null && row.resetsAt > deps.now)
       .map((row) => ({ bucket: row.bucket, resetsAt: row.resetsAt! }))
@@ -618,11 +729,41 @@ export function createUsageDependencies(input: {
     fetch: input.fetch,
     log: input.log,
     recoverAuth: async ({ profile }, route) => {
-      if (!profile.authCheck?.length) return false
-      const checked = await run(profile.authCheck, { env: profile.env ?? {}, timeoutMs: 10_000 })
-      if (checked.exitCode !== 0 || checked.timedOut) return false
-      await ledger.recordRoute({ ...route, status: 'healthy', reason: null, resetAt: null,
-        observedAt: Math.floor(Date.now() / 1000), updatedAt: Math.floor(Date.now() / 1000) })
+      const explicit = Boolean(profile.authCheck?.length)
+      if (!explicit && profile.runtime === 't3') return false
+      const command = explicit
+        ? profile.authCheck!
+        : getHarnessAuthCheckCommand(profile.harness)
+      if (!command?.length) return false
+      const checked = await run(command, {
+        env: profile.env ?? {},
+        timeoutMs: AUTH_CHECK_TIMEOUT_MS,
+      }).catch(() => null)
+      if (!authCheckSucceeded(profile.harness, explicit, checked)) return false
+      const recoveredAt = Math.max(
+        Math.floor(Date.now() / 1000),
+        route.observedAt ?? 0
+      )
+      const scopeKey =
+        route.scopeKey ??
+        buildRouteHealthScopeKey({
+          harnessKey: route.harnessKey,
+          accountRef: route.accountRef,
+          model: route.model,
+          bucket: route.bucket,
+        })
+      await ledger.recordRoute({
+        ...route,
+        id: route.id ?? `local:${scopeKey}`,
+        scopeKey,
+        status: 'healthy',
+        reason: null,
+        resetAt: null,
+        detail: null,
+        observedAt: recoveredAt,
+        createdAt: route.createdAt ?? recoveredAt,
+        updatedAt: recoveredAt,
+      })
       return true
     },
     onTokens: input.executionId && projects && organizationId ? async (tokens) => {

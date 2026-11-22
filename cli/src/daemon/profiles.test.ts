@@ -189,6 +189,58 @@ describe('profiles configuration and resolution', () => {
       )
     })
 
+    it('names the account and explains login re-check when a route has an auth suspension', () => {
+      const authSuspended: AgentRouteHealth[] = [
+        {
+          id: 'arth_auth',
+          scopeKey: 'codex|codex-sol|*',
+          harnessKey: 'codex',
+          accountRef: 'codex-sol',
+          model: null,
+          bucket: null,
+          status: 'suspended',
+          reason: 'auth',
+          resetAt: null,
+          detail: 'Not logged in',
+          observedAt: now,
+          observedByExecutionId: null,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]
+      const codexConfig: LaunchProfilesConfig = {
+        profiles: {
+          'codex-sol': {
+            harness: 'codex',
+            account: 'codex-sol',
+            model: 'gpt-6.2-sol',
+            access: 'standard',
+          },
+        },
+      }
+      expect(() =>
+        resolveLaunchProfile({
+          target: { profile: 'codex-sol' },
+          profilesConfig: codexConfig,
+          suspendedRoutes: authSuspended,
+          now,
+        })
+      ).toThrowError(
+        /codex-sol signed out.*next launch re-checks login and clears the suspension/
+      )
+      expect(() =>
+        resolveLaunchProfile({
+          role: 'implementer',
+          profilesConfig: codexConfig,
+          profilesByRole: { implementer: ['codex-sol'] },
+          suspendedRoutes: authSuspended,
+          now,
+        })
+      ).toThrowError(
+        /Sign in to codex-sol \(next launch re-checks login and clears the suspension\)/
+      )
+    })
+
     it('resolves target.harness to first local matching profile', () => {
       const resolved = resolveLaunchProfile({
         target: { harness: 'claude' },
