@@ -24,6 +24,28 @@ const input = (
 })
 
 describe('parseHarnessEnd', () => {
+  it('keeps a live codex worker through tracing 401 warnings and a truncated tail', () => {
+    const rmcp =
+      '2026-11-22T19:31:05.123Z ERROR rmcp::transport::worker: worker quit with fatal: Client(reqwest::Error { kind: Status(401), url: "https://mcp.vercel.com/" })'
+    const cut = 'ut: not logged in xxxxxxxx"}}'
+    const live = { exitCode: null, alive: true }
+    expect(parseHarnessEnd(input('codex', 'gpt-5.5', rmcp, live)).class).toBe(
+      'none'
+    )
+    expect(
+      parseHarnessEnd(
+        input('codex', 'gpt-5.5', `${cut}\n${rmcp}`, {
+          ...live,
+          sawEvent: true,
+        })
+      ).class
+    ).toBe('none')
+    expect(
+      parseHarnessEnd(input('codex', 'gpt-5.5', 'Error: not logged in', live))
+        .class
+    ).toBe('auth')
+  })
+
   it('reads a Codex usage limit with its absolute reset in local time', () => {
     const parsed = parseHarnessEnd(
       input(

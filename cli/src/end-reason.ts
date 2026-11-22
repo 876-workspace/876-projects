@@ -266,6 +266,22 @@ function terminalFailure(
 export type ExtractTerminalFailureOptions = {
   /** The process is still alive: prefixed stderr JSON never counts; plain lines count only before any JSON event. */
   alive?: boolean
+  /** The harness is already known to have emitted a JSON event (the tail may have lost it). */
+  sawEvent?: boolean
+}
+
+const TRACING_LINE =
+  /^(?:\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:?\d{2})?\s+(?:TRACE|DEBUG|INFO|WARN|ERROR)|(?:WARN|ERROR))\s+[\w-]+::/
+
+/** A Rust tracing log line (`<timestamp> LEVEL module::...`), never a harness verdict. */
+export function isTracingLine(line: string): boolean {
+  return TRACING_LINE.test(line.trim())
+}
+
+/** Drops the partial first line of a tail that did not start at offset 0. */
+export function dropPartialFirstLine(tail: string): string {
+  const newline = tail.indexOf('\n')
+  return newline < 0 ? '' : tail.slice(newline + 1)
 }
 
 /**
@@ -283,7 +299,7 @@ export function extractTerminalFailure(
   const alive = options?.alive === true
   const considerFailure = processFailed || alive
   const lines = outputTail.split(/\r?\n/).filter((line) => line.trim())
-  let sawEvent = false
+  let sawEvent = options?.sawEvent === true
   let last:
     | { kind: 'json'; record: Record<string, unknown>; raw: string }
     | { kind: 'agy-prefix'; info: TerminalFailureInfo }
@@ -383,7 +399,10 @@ export function extractTerminalFailure(
     return terminalFailure(last.record, last.raw, considerFailure)
   }
   if (sawEvent || !(processFailed || alive)) return null
-  const plain = lines.slice(-5).filter((line) => !line.trim().startsWith('{'))
+  const plain = lines
+    .filter((line) => !(alive && isTracingLine(line)))
+    .slice(-5)
+    .filter((line) => !line.trim().startsWith('{'))
   return plain.length
     ? {
         message: plain.join(' '),
