@@ -1,6 +1,12 @@
 import { sanitizeActivityText } from '@876/projects/agent-activity'
 
-import { terminalFailureMessage } from '../end-reason.js'
+import {
+  cleanModelErrorMessage,
+  extractTerminalFailure,
+  findModelRejectionLine,
+  isQuotaOrAuthMessage,
+  isStructuredModelError,
+} from '../end-reason.js'
 import {
   createBucketMap,
   inferWindowKind,
@@ -29,7 +35,7 @@ export type QuotaParseInput = {
 }
 
 export type QuotaParse = {
-  class: 'quota' | 'auth' | 'none'
+  class: 'quota' | 'auth' | 'model' | 'none'
   bucket?: string
   resetsAt?: number
   windowKind?: string
@@ -75,74 +81,86 @@ const MATCHERS: Record<string, Matcher> = {
   },
 }
 
-/** The text a verdict may rest on: the last terminal event or a plain tail. */
-function candidateLines(input: QuotaParseInput): string[] {
-  const failed = input.exitCode !== 0 || input.signal !== null
-  const lines = input.tail.split(/\r?\n/).filter((line) => line.trim())
-  let lastType: string | null = null
-  let agyError: string | null = null
-  for (const line of lines) {
-    try {
-      const event = JSON.parse(line)
-      const inner = event.msg ?? event
-      const type = inner.type
-      if (/^(AGY_ERROR|error|result|task_complete|turn\.failed|turn\.completed|response\.failed)$/.test(type)) {
-        lastType = type
-        agyError = type === 'AGY_ERROR' ? String(inner.message ?? inner.error?.message ?? inner.error ?? '') : null
-      }
-    } catch {
-      // Plain output is considered only in the final five lines below.
-    }
-  }
-  if (lastType === 'AGY_ERROR') return agyError && (failed || input.alive) ? [agyError] : []
-  const terminal = terminalFailureMessage(input.tail, failed || input.alive === true)
-  return terminal ? [terminal] : []
-}
-
 /**
- * What a harness's exit (or live output) says about quota and auth. One
- * parser per harness; anything it does not recognise is `none`, and the
- * generic patterns in `end-reason.ts` remain the last resort.
+ * What a harness's exit (or live output) says about quota, auth, and model
+ * rejection. One parser per harness; anything it does not recognise is `none`,
+ * and the generic patterns in `end-reason.ts` remain the last resort.
  */
 export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
-  const matcher = MATCHERS[input.launch.harness]
-  if (!matcher) return NONE
-  const lines = candidateLines(input)
-  const authLine = lines.find((line) => matcher.auth.test(line))
-  const quotaLine = lines.find((line) => matcher.quota.test(line))
-  if (quotaLine) {
-    const now = input.now ?? Math.floor(Date.now() / 1000)
-    const buckets = input.buckets ?? createBucketMap()
-    const bucket = buckets.bucketOf(input.launch.harness, input.launch.model)
-    // The reset may sit on the quota line or on a line after it.
-    const context = lines.slice(lines.indexOf(quotaLine)).join(' ')
-    const resetsAt =
-      parseQuotaReset(quotaLine, now, { timeZone: input.timeZone }) ??
-      parseQuotaReset(context, now, { timeZone: input.timeZone })
-    const named = matcher.window?.(quotaLine) ?? null
-    const inferred =
-      named === null && resetsAt !== null
-        ? inferWindowKind(
-            buckets.windowsOf(input.launch.harness, bucket),
-            resetsAt - now
-          )
-        : null
+  const failed = input.exitCode !== 0 || input.signal !== null
+  const failedExit =
+    !input.alive &&
+    ((input.exitCode !== null && input.exitCode !== 0) || input.signal !== null)
+  const terminal = extractTerminalFailure(
+    input.tail,
+    failed || input.alive === true
+  )
+  if (!terminal) return NONE
+
+  // Structured model error codes (e.g. model_not_found, Anthropic not_found_error)
+  // win even if the text mentions a plan/limit, but only on a failed exit.
+  if (failedExit && isStructuredModelError(terminal.raw, terminal)) {
+    const clean = cleanModelErrorMessage(terminal.raw) || terminal.message
     return {
-      class: 'quota',
-      bucket,
-      ...(resetsAt !== null ? { resetsAt } : {}),
-      ...(named
-        ? { windowKind: named }
-        : inferred
-          ? { windowKind: inferred.kind, windowInferred: inferred.inferred }
-          : {}),
-      evidence: sanitizeActivityText(quotaLine, EVIDENCE_MAX) ?? '',
+      class: 'model',
+      evidence: sanitizeActivityText(clean, EVIDENCE_MAX) ?? '',
     }
   }
-  if (authLine)
-    return {
-      class: 'auth',
-      evidence: sanitizeActivityText(authLine, EVIDENCE_MAX) ?? '',
+
+  const lines = terminal.lines
+  const matcher = MATCHERS[input.launch.harness]
+  if (matcher) {
+    const authLine = lines.find((line) => matcher.auth.test(line))
+    const quotaLine = lines.find((line) => matcher.quota.test(line))
+    if (quotaLine) {
+      const now = input.now ?? Math.floor(Date.now() / 1000)
+      const buckets = input.buckets ?? createBucketMap()
+      const bucket = buckets.bucketOf(input.launch.harness, input.launch.model)
+      // The reset may sit on the quota line or on a line after it.
+      const context = lines.slice(lines.indexOf(quotaLine)).join(' ')
+      const resetsAt =
+        parseQuotaReset(quotaLine, now, { timeZone: input.timeZone }) ??
+        parseQuotaReset(context, now, { timeZone: input.timeZone })
+      const named = matcher.window?.(quotaLine) ?? null
+      const inferred =
+        named === null && resetsAt !== null
+          ? inferWindowKind(
+              buckets.windowsOf(input.launch.harness, bucket),
+              resetsAt - now
+            )
+          : null
+      return {
+        class: 'quota',
+        bucket,
+        ...(resetsAt !== null ? { resetsAt } : {}),
+        ...(named
+          ? { windowKind: named }
+          : inferred
+            ? { windowKind: inferred.kind, windowInferred: inferred.inferred }
+            : {}),
+        evidence: sanitizeActivityText(quotaLine, EVIDENCE_MAX) ?? '',
+      }
     }
+    if (authLine)
+      return {
+        class: 'auth',
+        evidence: sanitizeActivityText(authLine, EVIDENCE_MAX) ?? '',
+      }
+  }
+
+  // Only classify a non-structured model rejection from the harness's own
+  // terminal failure message on a failed exit, and never over a clear quota/auth stop.
+  if (failedExit && !isQuotaOrAuthMessage(terminal.message)) {
+    const modelLine = findModelRejectionLine(terminal)
+    if (modelLine) {
+      return {
+        class: 'model',
+        evidence:
+          sanitizeActivityText(cleanModelErrorMessage(modelLine), EVIDENCE_MAX) ??
+          '',
+      }
+    }
+  }
+
   return NONE
 }

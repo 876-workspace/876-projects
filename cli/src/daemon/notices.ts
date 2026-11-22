@@ -21,12 +21,20 @@ export function formatEndNotice(input: {
   const quota = end.quota
   const window = quota?.windowKind ? `${quota.windowKind}${quota.windowInferred ? '~' : ''}` : 'unknown'
   const reset = quota?.resetAt ? new Date(quota.resetAt * 1000).toISOString().replace(':00.000Z', 'Z') : 'unknown'
-  const head = `876-ended: ${end.endClass} account=${safe(input.account)} bucket=${safe(input.bucket)}${end.endClass === 'quota' ? ` window=${window} resets=${reset}` : ''} run=${safe(input.run)} machine=${safe(input.machine)}`
+  const head = `876-ended: ${end.modelError ? 'invalid-model' : end.endClass} account=${safe(input.account)} bucket=${safe(input.bucket)}${end.endClass === 'quota' ? ` window=${window} resets=${reset}` : ''} run=${safe(input.run)} machine=${safe(input.machine)}`
   const lastLines = input.outputTail.split(/\r?\n/).filter((line) => line.trim()).slice(-3).map((line) => JSON.stringify(safe(line))).join(' | ')
-  const evidence = end.endClass === 'crash' ? lastLines || safe(end.endDetail ?? 'process ended') : safe(quota?.limitText ?? end.endDetail ?? (end.endClass === 'ok' ? 'process completed' : lastLines || 'process ended'))
-  const resume = end.endClass === 'ok' ? 'Review the report and changes.' : end.endClass === 'auth'
-    ? 'Sign in, pass authCheck, then delegate again.'
-    : 'Resume: delegate again (auto-picks an account with quota) or wait; continue in the same worktree using the recovery report.'
+  const evidence = end.modelError
+    ? safe(end.endDetail ?? (lastLines || 'model rejected by harness'))
+    : end.endClass === 'crash'
+      ? lastLines || safe(end.endDetail ?? 'process ended')
+      : safe(quota?.limitText ?? end.endDetail ?? (end.endClass === 'ok' ? 'process completed' : lastLines || 'process ended'))
+  const resume = end.endClass === 'ok'
+    ? 'Review the report and changes.'
+    : end.modelError
+      ? 'Choose a model the harness supports, then delegate again.'
+      : end.endClass === 'auth'
+        ? 'Sign in, pass authCheck, then delegate again.'
+        : 'Resume: delegate again (auto-picks an account with quota) or wait; continue in the same worktree using the recovery report.'
   const attempts = input.attempts && input.attempts.length > 1
     ? `\nattempts: ${input.attempts.map((attempt) => safe(attempt)).join(' -> ')}`
     : ''

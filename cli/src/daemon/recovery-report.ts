@@ -26,8 +26,11 @@ export type RecoveryInput = {
 
 /** The `{causeText}` of the guidance, from the classified end reason. */
 export function causeText(input: RecoveryInput): string {
-  const { endReason } = input.classification
+  const { endReason, modelError, endDetail } = input.classification
   const { exit } = input
+  if (modelError) {
+    return endDetail ? `model error (${endDetail})` : 'model rejected by harness'
+  }
   switch (endReason) {
     case 'usage-limit':
       return 'quota reached'
@@ -52,6 +55,8 @@ export function causeText(input: RecoveryInput): string {
 
 function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   const { classification } = input
+  if (classification.modelError)
+    return `Choose a model ${input.harness} supports (${classification.endDetail ?? 'model rejected by harness'}) and re-delegate the same Brief.`
   if (classification.endReason === 'usage-limit')
     return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
   if (classification.endReason === 'auth')

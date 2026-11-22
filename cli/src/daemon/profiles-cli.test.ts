@@ -203,27 +203,47 @@ describe('eight76 profiles CLI', () => {
     )
   })
 
-  it('validates model at eight76 profiles add and accepts documented Claude aliases', async () => {
-    const badOut = collector()
-    const badCode = await runCli(
+  it('warns on unknown model at eight76 profiles add, accepts documented Claude aliases, and refuses flag-like models', async () => {
+    const unknownOut = collector()
+    const unknownCode = await runCli(
       [
         'profiles',
         'add',
-        'bad-claude',
+        'new-claude',
         '--harness',
         'claude',
         '--model',
-        'nonexistent-model',
+        'claude-next-gen-9',
       ],
       env,
-      badOut
+      unknownOut
     )
-    expect(badCode).toBe(1)
-    expect(badOut.lines.join('\n')).toContain(
-      'claude has no model "nonexistent-model". Valid models:'
+    expect(unknownCode).toBe(0)
+    expect(unknownOut.lines.join('\n')).toContain(
+      'model "claude-next-gen-9" is not in the known models for claude'
     )
+    expect(unknownOut.lines.join('\n')).toContain('Profile "new-claude" added.')
     expect(
-      (await readProfilesConfig(env)).profiles['bad-claude']
+      (await readProfilesConfig(env)).profiles['new-claude']?.model
+    ).toBe('claude-next-gen-9')
+
+    const flagOut = collector()
+    const flagCode = await runCli(
+      [
+        'profiles',
+        'add',
+        'flag-claude',
+        '--harness',
+        'claude',
+        '--model',
+        '-p',
+      ],
+      env,
+      flagOut
+    )
+    expect(flagCode).toBe(1)
+    expect(
+      (await readProfilesConfig(env)).profiles['flag-claude']
     ).toBeUndefined()
 
     for (const alias of ['sonnet', 'opus', 'haiku']) {
@@ -248,7 +268,7 @@ describe('eight76 profiles CLI', () => {
     }
   })
 
-  it('validates agy models against the harness model listing during eight76 profiles add', async () => {
+  it('discovers agy models during eight76 profiles add and warns instead of failing on unknown models', async () => {
     const bin = join(tempHome, 'bin')
     await mkdir(bin, { recursive: true })
     await writeFile(
@@ -258,18 +278,18 @@ describe('eight76 profiles CLI', () => {
     )
     const agyEnv: HostEnvironment = { ...env, pathDirs: [bin, '/usr/bin'] }
 
-    const badOut = collector()
-    const badCode = await runCli(
-      ['profiles', 'add', 'bad-agy', '--harness', 'agy', '--model', 'bogus'],
+    const warnOut = collector()
+    const warnCode = await runCli(
+      ['profiles', 'add', 'new-agy', '--harness', 'agy', '--model', 'gemini-5-ultra'],
       agyEnv,
-      badOut
+      warnOut
     )
-    expect(badCode).toBe(1)
-    expect(badOut.lines.join('\n')).toContain(
-      'agy has no model "bogus". Valid models: gemini-3.8-flash-high.'
+    expect(warnCode).toBe(0)
+    expect(warnOut.lines.join('\n')).toContain(
+      'model "gemini-5-ultra" is not in the known models for agy (known: gemini-3.8-flash-high); launching anyway.'
     )
     expect(
-      (await readProfilesConfig(agyEnv)).profiles['bad-agy']
-    ).toBeUndefined()
+      (await readProfilesConfig(agyEnv)).profiles['new-agy']?.model
+    ).toBe('gemini-5-ultra')
   })
 })

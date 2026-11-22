@@ -13,6 +13,7 @@ import {
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { isValidModelToken } from '../model-token.js'
 import { resolveProfileAccount } from './accounts.js'
 import { createBucketMap, type BucketMap } from './buckets.js'
 
@@ -26,7 +27,14 @@ export const launchProfileEntrySchema = z
       .optional(),
     harness: z.string().min(1) as z.ZodType<HarnessId>,
     account: z.string().trim().min(1).optional(),
-    model: z.string().trim().min(1),
+    model: z
+      .string()
+      .trim()
+      .min(1)
+      .refine(
+        isValidModelToken,
+        'Model must be a single non-empty value and must not start with "-".'
+      ),
     effort: z.string().trim().min(1).optional(),
     access: z.enum(['standard', 'trusted']).optional(),
     env: z.record(z.string().min(1), z.string()).optional(),

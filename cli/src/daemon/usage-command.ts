@@ -4,7 +4,7 @@ import { resolveDelegationApi } from './delegations.js'
 import { resolveAccountTargetRef, resolveProfileAccount } from './accounts.js'
 import { normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
-import { runPreflight } from './preflight.js'
+import { runPreflight, type RunPreflightOptions } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
 import { createBucketMap } from './buckets.js'
@@ -18,7 +18,7 @@ export async function commandUsage(
   host: HostEnvironment,
   out: { log(message: string): void },
   argv: string[],
-  deps: { usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; profile?: LaunchProfileEntry } = {}
+  deps: { usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; profile?: LaunchProfileEntry; probes?: RunPreflightOptions['probes'] } = {}
 ): Promise<number> {
   const [command, ...flags] = argv
   const values: Record<string, string> = {}
@@ -53,7 +53,7 @@ export async function commandUsage(
       exitCode: Number(values['--exit-code'] ?? 1), signal: values['--signal'] ?? null,
       tail, launch: { harness, account, model }, now,
     })
-    if (parsed.class !== 'none') {
+    if (parsed.class === 'quota' || parsed.class === 'auth') {
       const profiles = (await readProfilesConfig(host).catch(() => ({ profiles: {} }))).profiles
       const matching = Object.entries(profiles).find(([, p]) => p.harness === harness && (p.account ?? p.harness) === account)
       const resolved =
@@ -105,6 +105,7 @@ export async function commandUsage(
   const fleet = api ? await api.projects.delivery.fleet.retrieve(api.organizationId) : null
   const result = await runPreflight({
     profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,
+    probes: deps.probes,
     usage: { candidates: [{ name: matching?.[0] ?? account, profile }], profiles,
       deps: { ...usage, now, suspendedRoutes: fleet?.data?.suspendedRoutes } },
   })

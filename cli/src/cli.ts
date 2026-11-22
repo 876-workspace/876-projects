@@ -619,6 +619,7 @@ export async function commandProfiles(
 
     try {
       const validated = launchProfileEntrySchema.parse(entry)
+      let modelWarning: string | undefined
       if (!isT3) {
         const modelCheck = await validateHarnessModel({
           harness: validated.harness,
@@ -630,8 +631,12 @@ export async function commandProfiles(
         if (!modelCheck.ok) {
           throw new Error(modelCheck.message)
         }
+        modelWarning = modelCheck.warning
       }
       const warnings = await addProfile(env, name, validated)
+      if (modelWarning) {
+        out.log(modelWarning)
+      }
       for (const w of warnings) {
         out.log(w)
       }
@@ -944,6 +949,9 @@ export async function commandDelegate(
 
   const pName = startResult.profile
   if (startResult.chose && !json) out.log(startResult.chose)
+  if (!json && startResult.warnings?.length) {
+    for (const warning of startResult.warnings) out.log(warning)
+  }
   const hName = created.harness ?? target?.harness ?? pName
   const mName = created.model ?? target?.model ?? 'default'
   const summary =
@@ -958,6 +966,9 @@ export async function commandDelegate(
           ...created,
           status: startResult.state === 'running' ? 'starting' : 'queued',
           profile: pName,
+          ...(startResult.warnings?.length
+            ? { warnings: startResult.warnings }
+            : {}),
           summary,
         },
         null,

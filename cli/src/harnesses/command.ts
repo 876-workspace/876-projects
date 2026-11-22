@@ -7,6 +7,7 @@ import {
 } from '@876/projects/ai-catalog/seed'
 import { PROJECTS_MCP_SERVER_NAME } from '../canonical.js'
 import type { HarnessId } from '../harness.js'
+import { isValidModelToken } from '../model-token.js'
 
 export type DelegationSpec = {
   taskId: string
@@ -67,13 +68,20 @@ export function buildDelegatedHarnessCommand(
   const profile: HarnessLaunchProfile = HARNESS_LAUNCH_PROFILES[spec.harness]
   const options: string[] = []
   if (spec.model) {
+    const trimmedModel = spec.model.trim()
+    if (!isValidModelToken(trimmedModel)) {
+      throw new DelegationCommandError(
+        'MODEL_UNSUPPORTED',
+        `Invalid model "${spec.model}" for ${spec.harness}`
+      )
+    }
     const flag = profile.modelFlags[0]
     if (!flag)
       throw new DelegationCommandError(
         'MODEL_UNSUPPORTED',
         `${spec.harness} does not support model selection`
       )
-    options.push(flag, spec.model)
+    options.push(flag, trimmedModel)
   }
   if (spec.effort) {
     if (profile.effortFlags[0])

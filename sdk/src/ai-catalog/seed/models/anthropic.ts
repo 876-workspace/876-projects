@@ -47,6 +47,14 @@ function claude(
 
 export const ANTHROPIC_MODELS: SeedModel[] = [
   claude(
+    'claude-fable-5-2',
+    'Claude Fable 5.2',
+    'claude-fable',
+    FULL_EFFORT,
+    'high',
+    'active'
+  ),
+  claude(
     'claude-fable-5-1',
     'Claude Fable 5.1',
     'claude-fable',

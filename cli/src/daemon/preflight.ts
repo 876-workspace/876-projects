@@ -1,21 +1,24 @@
 import { createHash } from 'node:crypto'
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { parse as parseToml } from 'smol-toml'
 import {
   CATALOG_LAUNCH_IDS,
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESS_MODELS,
   SEED_MODELS,
   deriveHarnessAliases,
+  type HarnessModelProbeParser,
 } from '@876/projects/ai-catalog/seed'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
+import { isValidModelToken } from '../model-token.js'
 import { accountInstance } from './observer.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import { checkSecretLookingEnv, type LaunchProfileEntry } from './profiles.js'
 import {
   runEligibilityStep,
   type EligibilityCandidate,
@@ -259,7 +262,7 @@ export const HARNESS_MODEL_ALIASES: Partial<
     sonnet: 'claude-sonnet-5-5',
     opus: 'claude-opus-5-5',
     haiku: 'claude-haiku-5-5',
-    fable: 'claude-fable-5-1',
+    fable: 'claude-fable-5-2',
   },
 }
 
@@ -296,37 +299,28 @@ const GLOBAL_MODEL_ALIASES: ReadonlyMap<string, string> = (() => {
   return map
 })()
 
+export { isValidModelToken }
+
 /**
- * Resolves a harness's documented CLI model alias or catalog alias to a
- * concrete model identifier before validation.
+ * Resolves a harness's documented exact CLI model alias or catalog alias to a
+ * concrete model identifier. Never substitutes a similar model.
  */
 export function resolveHarnessModelAlias(
   harnessId: HarnessId,
-  model: string,
-  availableModels?: readonly string[] | null
+  model: string
 ): string {
   const trimmed = model.trim()
   const lower = trimmed.toLowerCase()
-  if (availableModels) {
-    const exact = availableModels.find((m) => m.toLowerCase() === lower)
-    if (exact) return exact
-  }
   const docTarget = HARNESS_MODEL_ALIASES[harnessId]?.[lower]
-  if (docTarget) {
-    if (!availableModels) return docTarget
-    const exactTarget = availableModels.find(
-      (m) => m.toLowerCase() === docTarget.toLowerCase()
-    )
-    if (exactTarget) return exactTarget
-    const familyPattern = new RegExp(`(?:^|[-/])${lower}(?:$|[-.])`, 'i')
-    const familyMatch = availableModels.find((m) => familyPattern.test(m))
-    if (familyMatch) return familyMatch
-    return docTarget
-  }
+  if (docTarget) return docTarget
   const scopedTarget = CATALOG_ALIASES_BY_HARNESS.get(harnessId)?.get(lower)
   if (scopedTarget) return scopedTarget
-  const globalTarget = GLOBAL_MODEL_ALIASES.get(lower)
-  if (globalTarget) return globalTarget
+  // agy model IDs carry an effort suffix (e.g. claude-sonnet-5-5-high), so
+  // un-suffixed global catalog aliases never map to an ID agy accepts.
+  if (harnessId !== 'agy') {
+    const globalTarget = GLOBAL_MODEL_ALIASES.get(lower)
+    if (globalTarget) return globalTarget
+  }
   return trimmed
 }
 
@@ -363,24 +357,68 @@ export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
   return Array.from(models)
 }
 
+export function getHarnessModelListingProbe(
+  harnessId: HarnessId
+): { command: string[]; parser: HarnessModelProbeParser } | null {
+  const profile = HARNESS_LAUNCH_PROFILES[harnessId]
+  const modelsProbe = profile?.probes?.models
+  if (!modelsProbe) return null
+  return {
+    command: [profile.binaries[0]!, ...modelsProbe.args],
+    parser: modelsProbe.parser,
+  }
+}
+
 export function getHarnessModelListingCommand(
   harnessId: HarnessId
 ): string[] | null {
-  const profile = HARNESS_LAUNCH_PROFILES[harnessId]
-  if (!profile?.probes?.readOnly) return null
-  for (const probe of profile.probes.readOnly) {
-    if (probe.includes('models') || probe.includes('--list-models')) {
-      return [profile.binaries[0]!, ...probe]
-    }
-  }
-  return null
+  return getHarnessModelListingProbe(harnessId)?.command ?? null
 }
 
 const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 
-function parseModelsOutput(output: string): string[] {
-  const models: string[] = []
+export function parseModelsOutput(
+  output: string,
+  parser: HarnessModelProbeParser = 'lines'
+): string[] {
   const clean = output.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+  if (parser === 'json') {
+    const trimmed = clean.trim()
+    if (!trimmed) return []
+    const tryParse = (raw: string): unknown => {
+      try {
+        return JSON.parse(raw)
+      } catch {
+        return undefined
+      }
+    }
+    let parsed = tryParse(trimmed)
+    if (parsed === undefined) {
+      const start = trimmed.indexOf('{')
+      const end = trimmed.lastIndexOf('}')
+      if (start >= 0 && end > start) {
+        parsed = tryParse(trimmed.slice(start, end + 1))
+      }
+    }
+    if (!parsed || typeof parsed !== 'object') return []
+    const modelsField = Array.isArray(parsed)
+      ? parsed
+      : (parsed as { models?: unknown }).models
+    if (!Array.isArray(modelsField)) return []
+    const slugs: string[] = []
+    for (const entry of modelsField) {
+      if (!entry || typeof entry !== 'object') continue
+      const slug = (entry as { slug?: unknown }).slug
+      if (typeof slug !== 'string') continue
+      const token = slug.trim()
+      if (isValidModelToken(token)) {
+        slugs.push(token)
+      }
+    }
+    return Array.from(new Set(slugs))
+  }
+
+  const models: string[] = []
   for (const rawLine of clean.split('\n')) {
     const line = rawLine.trim()
     if (!line) continue
@@ -388,15 +426,286 @@ function parseModelsOutput(output: string): string[] {
       line.startsWith('Fetching') ||
       line.startsWith('Available') ||
       line.startsWith('Loading') ||
-      line.startsWith('Models:')
+      line.startsWith('Models:') ||
+      line.startsWith('Error:') ||
+      line.startsWith('Warning:')
     )
       continue
-    const match = /^([a-zA-Z0-9_.-]+)/.exec(line)
-    if (match?.[1]) {
+    const match = /^([a-zA-Z0-9_./:-]+)/.exec(line)
+    if (
+      match?.[1] &&
+      !match[1].startsWith('-') &&
+      !match[1].startsWith('/')
+    ) {
       models.push(match[1])
     }
   }
-  return models
+  return Array.from(new Set(models))
+}
+
+function candidateConfigFilesForDefaultModel(
+  harnessId: HarnessId,
+  homeDir: string,
+  profileEnv: Record<string, string>
+): string[] {
+  const effectiveHome = profileEnv.HOME || homeDir
+  if (harnessId === 'claude') {
+    const claudeDir =
+      profileEnv.CLAUDE_CONFIG_DIR || join(effectiveHome, '.claude')
+    return [join(claudeDir, 'settings.json')]
+  }
+  if (harnessId === 'codex') {
+    const codexDir = profileEnv.CODEX_HOME || join(effectiveHome, '.codex')
+    return [join(codexDir, 'config.toml')]
+  }
+  if (harnessId === 'muse') {
+    return [join(effectiveHome, '.config', 'muse', 'settings.json')]
+  }
+  if (harnessId === 'opencode') {
+    return [
+      join(effectiveHome, '.config', 'opencode', 'opencode.json'),
+      join(effectiveHome, '.config', 'opencode', 'opencode.jsonc'),
+    ]
+  }
+  if (harnessId === 'agy') {
+    return [join(effectiveHome, '.gemini', 'settings.json')]
+  }
+  if (harnessId === 'command-code') {
+    return [join(effectiveHome, '.commandcode', 'settings.json')]
+  }
+  return []
+}
+
+/**
+ * Safely reads a harness's configured default model from its documented local
+ * settings file, without touching token/credential files or guessed paths.
+ */
+export async function readConfiguredDefaultModel(
+  harnessId: HarnessId,
+  homeDir: string,
+  profileEnv: Record<string, string> = {}
+): Promise<string | null> {
+  const candidates = candidateConfigFilesForDefaultModel(
+    harnessId,
+    homeDir,
+    profileEnv
+  )
+  const keys = ['model', 'defaultModel']
+  for (const file of candidates) {
+    try {
+      const raw = await readFile(file, 'utf8')
+      let parsed: unknown
+      if (file.endsWith('.toml')) {
+        parsed = parseToml(raw)
+      } else {
+        const stripped = file.endsWith('.jsonc')
+          ? raw
+              .replace(/\/\*[\s\S]*?\*\//g, '')
+              .replace(/^\s*\/\/.*$/gm, '')
+          : raw
+        parsed = JSON.parse(stripped)
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+        continue
+      const record = parsed as Record<string, unknown>
+      for (const key of keys) {
+        const value = record[key]
+        if (typeof value !== 'string') continue
+        const trimmed = value.trim()
+        if (
+          isValidModelToken(trimmed) &&
+          checkSecretLookingEnv({ model: trimmed }).length === 0
+        ) {
+          return trimmed
+        }
+      }
+    } catch {
+      // Unreadable or malformed config file is ignored.
+    }
+  }
+  return null
+}
+
+function candidateLoginFiles(
+  harnessId: HarnessId,
+  homeDir: string,
+  profileEnv: Record<string, string>
+): string[] {
+  const effectiveHome = profileEnv.HOME || homeDir
+  if (harnessId === 'claude') {
+    const claudeDir =
+      profileEnv.CLAUDE_CONFIG_DIR || join(effectiveHome, '.claude')
+    return [join(claudeDir, '.credentials.json')]
+  }
+  if (harnessId === 'codex') {
+    const codexDir = profileEnv.CODEX_HOME || join(effectiveHome, '.codex')
+    return [join(codexDir, 'auth.json')]
+  }
+  if (harnessId === 'agy') {
+    const geminiDir = join(effectiveHome, '.gemini')
+    return [
+      join(geminiDir, 'oauth_creds.json'),
+      join(geminiDir, 'google_accounts.json'),
+    ]
+  }
+  if (harnessId === 'opencode') {
+    return [join(effectiveHome, '.local', 'share', 'opencode', 'auth.json')]
+  }
+  if (harnessId === 'cline') {
+    return [join(effectiveHome, '.cline', 'data', 'settings', 'providers.json')]
+  }
+  if (harnessId === 'command-code') {
+    return [join(effectiveHome, '.commandcode', 'auth.json')]
+  }
+  if (harnessId === 'muse') {
+    return [join(effectiveHome, '.config', 'muse', 'auth.json')]
+  }
+  return []
+}
+
+/**
+ * Computes a non-secret login fingerprint from credential file stat metadata
+ * (mtime and size) for the harness and account environment.
+ */
+export async function computeHarnessLoginFingerprint(
+  harnessId: HarnessId,
+  homeDir: string,
+  profileEnv: Record<string, string> = {}
+): Promise<string | null> {
+  const files = Array.from(
+    new Set(candidateLoginFiles(harnessId, homeDir, profileEnv))
+  )
+  const parts: string[] = []
+  for (let i = 0; i < files.length; i++) {
+    try {
+      const info = await stat(files[i]!)
+      if (info.isFile()) {
+        parts.push(`${i}:${Math.floor(info.mtimeMs)}:${info.size}`)
+      }
+    } catch {
+      // Missing credential file
+    }
+  }
+  if (parts.length === 0) return null
+  return createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 16)
+}
+
+export function resolveModelCacheAccountKey(
+  harnessId: HarnessId,
+  account: string | undefined,
+  homeDir: string,
+  profileEnv: Record<string, string> = {}
+): string {
+  const scopedDir =
+    (harnessId === 'claude' ? profileEnv.CLAUDE_CONFIG_DIR : undefined) ||
+    (harnessId === 'codex' ? profileEnv.CODEX_HOME : undefined) ||
+    profileEnv.HOME
+  if (scopedDir && resolve(scopedDir) !== resolve(homeDir)) {
+    return createHash('sha256')
+      .update(resolve(scopedDir))
+      .digest('hex')
+      .slice(0, 12)
+  }
+  if (account && account.trim() && account.trim() !== harnessId) {
+    const clean = account.trim()
+    return /^[A-Za-z0-9_.-]+$/.test(clean)
+      ? clean
+      : createHash('sha256').update(clean).digest('hex').slice(0, 12)
+  }
+  return 'default'
+}
+
+function getModelCacheFilePath(
+  harnessId: HarnessId,
+  account: string | undefined,
+  homeDir: string,
+  profileEnv: Record<string, string> = {}
+): string {
+  const accountKey = resolveModelCacheAccountKey(
+    harnessId,
+    account,
+    homeDir,
+    profileEnv
+  )
+  return join(homeDir, '.876', 'cache', `models-${harnessId}-${accountKey}.json`)
+}
+
+interface ModelCacheRecord {
+  cachedAt?: number
+  harness?: string
+  account?: string
+  harnessVersion?: string | null
+  loginFingerprint?: string | null
+  models?: string[]
+  launchedModels?: string[]
+}
+
+export interface ResolveHarnessModelsOptions {
+  forceRefresh?: boolean
+  expectedModel?: string
+  harnessVersion?: string | null
+  probeVersion?: ProbeVersionFn
+}
+
+async function probeHarnessModels(
+  listingProbe: { command: string[]; parser: HarnessModelProbeParser },
+  host: HostEnvironment,
+  profileEnv: Record<string, string>
+): Promise<string[] | null> {
+  try {
+    const output = await new Promise<string | null>((resolvePromise) => {
+      let stdout = ''
+      let settled = false
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true
+          try {
+            child.kill('SIGKILL')
+          } catch {}
+          resolvePromise(null)
+        }
+      }, 5000)
+      timer.unref?.()
+
+      const path = [
+        ...host.pathDirs,
+        ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+      ]
+        .filter(Boolean)
+        .join(host.pathSeparator)
+
+      const child = nodeSpawn(
+        listingProbe.command[0]!,
+        listingProbe.command.slice(1),
+        {
+          env: { ...process.env, PATH: path, ...profileEnv },
+          stdio: ['ignore', 'pipe', 'ignore'],
+        }
+      )
+
+      child.stdout?.on('data', (d) => {
+        stdout += String(d)
+      })
+      child.on('error', () => {
+        if (!settled) {
+          settled = true
+          clearTimeout(timer)
+          resolvePromise(null)
+        }
+      })
+      child.on('exit', (code) => {
+        if (!settled) {
+          settled = true
+          clearTimeout(timer)
+          resolvePromise(code === 0 ? stdout : null)
+        }
+      })
+    })
+    if (!output) return null
+    return parseModelsOutput(output, listingProbe.parser)
+  } catch {
+    return null
+  }
 }
 
 export async function resolveHarnessModels(
@@ -408,103 +717,149 @@ export async function resolveHarnessModels(
     account?: string
   ) => Promise<string[] | null>,
   /** The profile's env (for example HOME for a second agy account); the listing must see the same account. */
-  profileEnv: Record<string, string> = {}
+  profileEnv: Record<string, string> = {},
+  options: ResolveHarnessModelsOptions = {}
 ): Promise<string[] | null> {
-  if (customRunner) {
-    return customRunner(harnessId, account)
-  }
-
-  const cacheFile = join(
+  const accountKey = resolveModelCacheAccountKey(
+    harnessId,
+    account,
     host.homeDir,
-    '.876',
-    'cache',
-    `models-${harnessId}-${account || (profileEnv.HOME ? createHash('sha256').update(profileEnv.HOME).digest('hex').slice(0, 12) : 'default')}.json`
+    profileEnv
+  )
+  const cacheFile = getModelCacheFilePath(
+    harnessId,
+    account,
+    host.homeDir,
+    profileEnv
+  )
+  const loginFingerprint = await computeHarnessLoginFingerprint(
+    harnessId,
+    host.homeDir,
+    profileEnv
   )
 
+  let cachedData: ModelCacheRecord | null = null
   try {
     const cachedRaw = await readFile(cacheFile, 'utf8')
-    const cachedData = JSON.parse(cachedRaw) as {
-      cachedAt?: number
-      models?: string[]
-    }
-    if (
-      cachedData.cachedAt &&
-      Date.now() - cachedData.cachedAt < MODEL_CACHE_TTL_MS &&
-      Array.isArray(cachedData.models) &&
-      cachedData.models.length > 0
-    ) {
-      return Array.from(
-        new Set([
-          ...cachedData.models,
-          ...getCatalogModelsForHarness(harnessId),
-        ])
-      )
+    const parsed = JSON.parse(cachedRaw)
+    if (parsed && typeof parsed === 'object') {
+      cachedData = parsed as ModelCacheRecord
     }
   } catch {
     // Cache miss or unreadable
   }
 
-  const listingCmd = getHarnessModelListingCommand(harnessId)
-  const models = new Set<string>()
+  let currentVersion: string | null | undefined = options.harnessVersion
+  const resolveVersion = async (): Promise<string | null> => {
+    if (currentVersion !== undefined) return currentVersion
+    const probe = options.probeVersion ?? probeHarnessVersion
+    currentVersion = await probe(harnessId, host)
+    return currentVersion
+  }
 
-  if (listingCmd) {
-    try {
-      const output = await new Promise<string | null>((resolve) => {
-        let stdout = ''
-        let settled = false
-        const timer = setTimeout(() => {
-          if (!settled) {
-            settled = true
-            try {
-              child.kill('SIGKILL')
-            } catch {}
-            resolve(null)
-          }
-        }, 5000)
-        timer.unref?.()
+  if (cachedData && !options.forceRefresh) {
+    const hasFreshTtl =
+      typeof cachedData.cachedAt === 'number' &&
+      Date.now() - cachedData.cachedAt < MODEL_CACHE_TTL_MS
+    const hasModels =
+      Array.isArray(cachedData.models) && cachedData.models.length > 0
+    const versionMatches =
+      (cachedData.harnessVersion ?? null) === (await resolveVersion())
+    const hasLoginKey = Object.hasOwn(cachedData, 'loginFingerprint')
+    const loginMatches = !hasLoginKey
+      ? loginFingerprint === null
+      : (cachedData.loginFingerprint ?? null) === loginFingerprint
+    const harnessMatches =
+      !cachedData.harness || cachedData.harness === harnessId
+    const accountMatches =
+      !cachedData.account || cachedData.account === accountKey
 
-        const path = [
-          ...host.pathDirs,
-          ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-        ]
-          .filter(Boolean)
-          .join(host.pathSeparator)
-
-        const child = nodeSpawn(listingCmd[0], listingCmd.slice(1), {
-          env: { ...process.env, PATH: path, ...profileEnv },
-          stdio: ['ignore', 'pipe', 'ignore'],
-        })
-
-        child.stdout?.on('data', (d) => {
-          stdout += String(d)
-        })
-        child.on('error', () => {
-          if (!settled) {
-            settled = true
-            clearTimeout(timer)
-            resolve(null)
-          }
-        })
-        child.on('exit', (code) => {
-          if (!settled) {
-            settled = true
-            clearTimeout(timer)
-            resolve(code === 0 ? stdout : null)
-          }
-        })
-      })
-
-      if (output) {
-        for (const m of parseModelsOutput(output)) {
-          models.add(m)
-        }
+    if (
+      hasFreshTtl &&
+      hasModels &&
+      versionMatches &&
+      loginMatches &&
+      harnessMatches &&
+      accountMatches
+    ) {
+      const merged = Array.from(
+        new Set([
+          ...cachedData.models!,
+          ...(Array.isArray(cachedData.launchedModels)
+            ? cachedData.launchedModels.filter(isValidModelToken)
+            : []),
+          ...getCatalogModelsForHarness(harnessId),
+        ])
+      )
+      if (!options.expectedModel) {
+        return merged
       }
-    } catch {
-      // Model probe failed
+      const expectedLower = options.expectedModel.trim().toLowerCase()
+      const aliasLower = resolveHarnessModelAlias(
+        harnessId,
+        options.expectedModel
+      ).toLowerCase()
+      const found = merged.some((m) => {
+        const lower = m.toLowerCase()
+        return lower === expectedLower || lower === aliasLower
+      })
+      if (found) {
+        return merged
+      }
+      // Cache miss on unknown expectedModel: fall through to refresh once.
     }
   }
 
-  // Also query catalog
+  const versionForWrite = await resolveVersion()
+  const preservedLaunched =
+    cachedData &&
+    Array.isArray(cachedData.launchedModels) &&
+    (cachedData.harnessVersion ?? null) === versionForWrite &&
+    (cachedData.loginFingerprint ?? null) === loginFingerprint
+      ? cachedData.launchedModels.filter(isValidModelToken)
+      : []
+
+  const listingProbe = getHarnessModelListingProbe(harnessId)
+  const hasProbe = Boolean(customRunner || listingProbe)
+  let discovered: string[] | null = null
+  if (customRunner) {
+    try {
+      const raw = await customRunner(harnessId, account)
+      discovered = raw
+        ? raw.map((m) => m.trim()).filter(isValidModelToken)
+        : null
+    } catch {
+      discovered = null
+    }
+  } else if (listingProbe) {
+    discovered = await probeHarnessModels(listingProbe, host, profileEnv)
+  }
+
+  const models = new Set<string>()
+  let probeDiscoveredCount = 0
+  if (discovered) {
+    for (const m of discovered) {
+      models.add(m)
+      probeDiscoveredCount++
+    }
+  }
+
+  if (!hasProbe || probeDiscoveredCount === 0) {
+    const configuredDefault = await readConfiguredDefaultModel(
+      harnessId,
+      host.homeDir,
+      profileEnv
+    )
+    if (configuredDefault) {
+      models.add(configuredDefault)
+    }
+  }
+
+  for (const lm of preservedLaunched) {
+    models.add(lm)
+  }
+
+  // Also merge catalog models in the same single path
   const catalogModels = getCatalogModelsForHarness(harnessId)
   for (const cm of catalogModels) {
     models.add(cm)
@@ -515,18 +870,131 @@ export async function resolveHarnessModels(
   }
 
   const modelList = Array.from(models)
+  if (!hasProbe || probeDiscoveredCount > 0 || preservedLaunched.length > 0) {
+    try {
+      await mkdir(dirname(cacheFile), { recursive: true, mode: 0o700 })
+      await writeFile(
+        cacheFile,
+        JSON.stringify(
+          {
+            cachedAt: Date.now(),
+            harness: harnessId,
+            account: accountKey,
+            harnessVersion: versionForWrite,
+            loginFingerprint,
+            models: modelList,
+            ...(preservedLaunched.length > 0
+              ? { launchedModels: preservedLaunched }
+              : {}),
+          },
+          null,
+          2
+        ),
+        { mode: 0o600 }
+      )
+    } catch {
+      // Cache write error should not fail preflight
+    }
+  }
+
+  return modelList
+}
+
+/**
+ * Records a model in the harness model cache after evidence of a successful
+ * model turn or clean exit.
+ */
+export async function recordLaunchedHarnessModel(options: {
+  harness: HarnessId
+  model: string
+  account?: string
+  host: HostEnvironment
+  profileEnv?: Record<string, string>
+  harnessVersion?: string | null
+  probeVersion?: ProbeVersionFn
+}): Promise<void> {
+  const trimmed = options.model.trim()
+  if (!isValidModelToken(trimmed) || trimmed === 'default') return
+  const profileEnv = options.profileEnv ?? {}
+  const accountKey = resolveModelCacheAccountKey(
+    options.harness,
+    options.account,
+    options.host.homeDir,
+    profileEnv
+  )
+  const cacheFile = getModelCacheFilePath(
+    options.harness,
+    options.account,
+    options.host.homeDir,
+    profileEnv
+  )
+  let existing: ModelCacheRecord = {}
+  try {
+    const raw = await readFile(cacheFile, 'utf8')
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object') {
+      existing = parsed as ModelCacheRecord
+    }
+  } catch {
+    // No existing cache file
+  }
+  const loginFingerprint = await computeHarnessLoginFingerprint(
+    options.harness,
+    options.host.homeDir,
+    profileEnv
+  )
+  const resolved = resolveHarnessModelAlias(options.harness, trimmed)
+  const toRecord = resolved !== trimmed ? [trimmed, resolved] : [trimmed]
+  const launchedModels = Array.from(
+    new Set([
+      ...(Array.isArray(existing.launchedModels)
+        ? existing.launchedModels.filter(isValidModelToken)
+        : []),
+      ...toRecord,
+    ])
+  )
+  const models = Array.from(
+    new Set([
+      ...(Array.isArray(existing.models)
+        ? existing.models.filter(isValidModelToken)
+        : []),
+      ...toRecord,
+    ])
+  )
+  const harnessVersion =
+    options.harnessVersion !== undefined
+      ? options.harnessVersion
+      : Object.hasOwn(existing, 'harnessVersion')
+        ? (existing.harnessVersion ?? null)
+        : await (options.probeVersion ?? probeHarnessVersion)(
+            options.harness,
+            options.host
+          )
   try {
     await mkdir(dirname(cacheFile), { recursive: true, mode: 0o700 })
     await writeFile(
       cacheFile,
-      JSON.stringify({ cachedAt: Date.now(), models: modelList }, null, 2),
+      JSON.stringify(
+        {
+          cachedAt:
+            typeof existing.cachedAt === 'number'
+              ? existing.cachedAt
+              : Date.now(),
+          harness: options.harness,
+          account: accountKey,
+          harnessVersion,
+          loginFingerprint,
+          models,
+          launchedModels,
+        },
+        null,
+        2
+      ),
       { mode: 0o600 }
     )
   } catch {
-    // Cache write error should not fail preflight
+    // Ignore cache write errors
   }
-
-  return modelList
 }
 
 export interface RunPreflightOptions {
@@ -579,8 +1047,10 @@ export interface RunPreflightOptions {
 }
 
 /**
- * Validates that `model` is accepted for `harness` (resolving documented CLI
- * and catalog aliases before checking available/catalog models).
+ * Validates that `model` is a single non-empty non-flag value for `harness`,
+ * resolves documented exact CLI/catalog aliases, checks discovered/cached/catalog
+ * models (refreshing the cache once on a miss), and returns a warning rather than
+ * failing when the model is unknown.
  */
 export async function validateHarnessModel(options: {
   harness: HarnessId
@@ -588,12 +1058,14 @@ export async function validateHarnessModel(options: {
   account?: string
   host: HostEnvironment
   profileEnv?: Record<string, string>
+  harnessVersion?: string | null
+  probeVersion?: ProbeVersionFn
   listModels?: (
     harnessId: HarnessId,
     account?: string
   ) => Promise<string[] | null>
 }): Promise<
-  | { ok: true; resolvedModel: string }
+  | { ok: true; resolvedModel: string; warning?: string }
   | {
       ok: false
       code: 'invalid-model'
@@ -601,35 +1073,50 @@ export async function validateHarnessModel(options: {
       details: Record<string, unknown>
     }
 > {
+  const trimmed = options.model.trim()
+  if (!isValidModelToken(trimmed)) {
+    return {
+      ok: false,
+      code: 'invalid-model',
+      message: `Invalid model "${options.model}" for ${options.harness}: model must be a single non-empty value and must not start with "-".`,
+      details: {
+        harness: options.harness,
+        model: options.model,
+      },
+    }
+  }
+  const resolvedModel = resolveHarnessModelAlias(options.harness, trimmed)
   const availableModels = await resolveHarnessModels(
     options.harness,
     options.account,
     options.host,
     options.listModels,
-    options.profileEnv ?? {}
+    options.profileEnv ?? {},
+    {
+      expectedModel: resolvedModel,
+      ...(options.harnessVersion !== undefined
+        ? { harnessVersion: options.harnessVersion }
+        : {}),
+      ...(options.probeVersion ? { probeVersion: options.probeVersion } : {}),
+    }
   )
-  const resolvedModel = resolveHarnessModelAlias(
-    options.harness,
-    options.model,
-    availableModels
+  const resolvedLower = resolvedModel.toLowerCase()
+  const trimmedLower = trimmed.toLowerCase()
+  const matches = Boolean(
+    availableModels?.some((m) => {
+      const lower = m.toLowerCase()
+      return lower === resolvedLower || lower === trimmedLower
+    })
   )
-  if (availableModels && availableModels.length > 0) {
-    const resolvedLower = resolvedModel.toLowerCase()
-    const matches = availableModels.some(
-      (m) => m.toLowerCase() === resolvedLower
-    )
-    if (!matches) {
-      const modelsStr = availableModels.join(', ')
-      return {
-        ok: false,
-        code: 'invalid-model',
-        message: `${options.harness} has no model "${options.model}". Valid models: ${modelsStr}.`,
-        details: {
-          harness: options.harness,
-          model: options.model,
-          validModels: availableModels,
-        },
-      }
+  if (!matches) {
+    const knownText =
+      availableModels && availableModels.length > 0
+        ? ` (known: ${availableModels.join(', ')})`
+        : ''
+    return {
+      ok: true,
+      resolvedModel,
+      warning: `Warning: model "${trimmed}" is not in the known models for ${options.harness}${knownText}; launching anyway.`,
     }
   }
   return { ok: true, resolvedModel }
@@ -642,9 +1129,20 @@ export async function runPreflight(
   let profileName = options.profileName ?? profile.harness
   const cwd = options.cwd ?? process.cwd()
   const host = options.env ?? hostEnvironmentFromProcess()
-  const now = options.now ?? Math.floor(Date.now() / 1000)
   const probes = options.probes ?? {}
   const warnings: string[] = []
+
+  if (profile.runtime !== 't3' && !isValidModelToken(profile.model)) {
+    return {
+      ok: false,
+      code: 'invalid-model',
+      message: `Invalid model "${profile.model}" for ${profile.harness}: model must be a single non-empty value and must not start with "-".`,
+      details: {
+        harness: profile.harness,
+        model: profile.model,
+      },
+    }
+  }
 
   // 1. Workspace check; a T3 thread works in its own environment.
   const workspaceFailure = (): PreflightResult | null => {
@@ -750,7 +1248,22 @@ export async function runPreflight(
       ? { warning: [result.warning, ...warnings].filter(Boolean).join(' ') }
       : {}),
   })
-  if (options.usageOnly) return withUsage({ ok: true })
+  if (options.usageOnly) {
+    if (profile.runtime !== 't3') {
+      const modelCheck = await validateHarnessModel({
+        harness: profile.harness as HarnessId,
+        model: profile.model,
+        account: profile.account,
+        host,
+        profileEnv: profile.env ?? {},
+        listModels: probes.listModels,
+        probeVersion: probes.probeVersion,
+      })
+      if (!modelCheck.ok) return modelCheck
+      if (modelCheck.warning) warnings.push(modelCheck.warning)
+    }
+    return withUsage({ ok: true })
+  }
   // T3 profiles launch no local harness; T3 credentials are checked at launch.
   if (profile.runtime === 't3') return withUsage({ ok: true })
   if (options.profile.runtime === 't3') {
@@ -883,10 +1396,14 @@ export async function runPreflight(
     account: profile.account,
     host,
     profileEnv: profile.env ?? {},
+    harnessVersion,
     listModels: probes.listModels,
   })
   if (!modelCheck.ok) {
     return modelCheck
+  }
+  if (modelCheck.warning) {
+    warnings.push(modelCheck.warning)
   }
 
   // 8. MCP server availability check

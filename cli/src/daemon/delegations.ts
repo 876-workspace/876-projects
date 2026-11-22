@@ -757,6 +757,12 @@ export async function startDelegation(
     { env: options.env }
   )
 
+  const launchRuntime: LaunchTapRuntime = {
+    ...(tapRuntime ?? {}),
+    profileEnv: profile.env ?? {},
+    harnessVersion: preflight.harnessVersion ?? null,
+  }
+
   let launched
   try {
     launched = await engine.launch(
@@ -788,7 +794,7 @@ export async function startDelegation(
           goalObjective({ brief, harness: profile.harness, goal }) !== null,
         ...(launchTap ? { tap: launchTap } : {}),
       },
-      tapRuntime
+      launchRuntime
     )
   } catch (error) {
     await settleDelegation(api, executionId, options.observerTokens)
@@ -849,7 +855,11 @@ export async function handleDelegationExit(
     ? active.get(executionId)
     : await settleDelegation(api, executionId, options.observerTokens)
   const { endReason } = classification
-  if (!delegation || (endReason !== 'usage-limit' && endReason !== 'auth'))
+  if (
+    !delegation ||
+    classification.modelError ||
+    (endReason !== 'usage-limit' && endReason !== 'auth')
+  )
     return false
 
   const reason = endReason === 'usage-limit' ? 'quota' : 'auth'

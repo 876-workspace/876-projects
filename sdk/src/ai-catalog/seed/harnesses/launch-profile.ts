@@ -35,6 +35,17 @@ export const harnessTapSchema = z.strictObject({
 })
 export type HarnessTap = z.infer<typeof harnessTapSchema>
 
+export const harnessModelProbeParserSchema = z.enum(['lines', 'json'])
+export type HarnessModelProbeParser = z.infer<
+  typeof harnessModelProbeParserSchema
+>
+
+export const harnessModelProbeSchema = z.strictObject({
+  args: z.array(z.string().min(1)).min(1),
+  parser: harnessModelProbeParserSchema,
+})
+export type HarnessModelProbe = z.infer<typeof harnessModelProbeSchema>
+
 export const harnessLaunchProfileSchema = z.strictObject({
   id: z.string().min(1),
   binaries: z.array(z.string().min(1)).min(1),
@@ -77,6 +88,7 @@ export const harnessLaunchProfileSchema = z.strictObject({
     help: z.array(z.string()).min(1),
     version: z.array(z.string()).min(1),
     readOnly: z.array(z.array(z.string()).min(1)),
+    models: harnessModelProbeSchema.nullable().optional(),
   }),
   tap: harnessTapSchema,
   liveCapabilities: liveCapabilitiesSchema,

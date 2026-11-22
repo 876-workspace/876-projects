@@ -55,6 +55,10 @@ export type Entry = {
     /** The account label the usage ledger keys this launch's quota under. */
     usageAccount?: string | null
     accountRef?: string | null
+    /** Non-secret account config directory env vars (HOME, CODEX_HOME, CLAUDE_CONFIG_DIR). */
+    profileEnv?: Record<string, string>
+    /** Verified harness CLI version at launch, when known. */
+    harnessVersion?: string | null
     /** Absolute path of the report file the worker writes, if the launch named one. */
     reportPath: string | null
     /** The worker prompt asked the harness to create a goal. */

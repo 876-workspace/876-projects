@@ -156,7 +156,7 @@ function launchesDelegate(source: string, depth = 0): DelegateLaunch | null {
     const match = profiles.find(([, entry]) => entry.binaries.includes(name))
     if (!match) continue
     const [harness, profile] = match
-    const { help, version, readOnly } = profile.probes
+    const { help, version, readOnly, models } = profile.probes
     const sameArgs = (probe: readonly string[]) =>
       probe.length === args.length &&
       probe.every((arg, index) => arg === args[index])
@@ -165,9 +165,12 @@ function launchesDelegate(source: string, depth = 0): DelegateLaunch | null {
     const subcommandProbe = (probe: readonly string[]) =>
       !probe[0]!.startsWith('-') &&
       probe.every((arg, index) => arg === args[index])
-    const isProbe = [help, version, ...readOnly].some(
-      (probe) => sameArgs(probe) || subcommandProbe(probe)
-    )
+    const isProbe = [
+      help,
+      version,
+      ...(models ? [models.args] : []),
+      ...readOnly,
+    ].some((probe) => sameArgs(probe) || subcommandProbe(probe))
     if (!isProbe) return { harness, command: words.slice(i).join(' ') }
   }
   return null
