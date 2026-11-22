@@ -50,6 +50,8 @@ export type ExitClassification = {
   endReason: AgentEndReason | null
   endDetail: string | null
   endClass: EndClass
+  /** True when the harness itself rejected the requested model. */
+  modelError?: boolean
   refusal?: string
   /** The limit text and reset time when the end was a quota stop. */
   quota: { limitText: string | null; resetAt: number | null; bucket?: string; windowKind?: string; windowInferred?: boolean } | null
@@ -141,9 +143,23 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     outputTail: facts.outputTail,
   })
   const parsed = facts.launch && facts.reportResult !== 'completed' && facts.cause === 'exit'
-    ? parseHarnessEnd({ exitCode: facts.exitCode, signal: facts.signal, tail: facts.outputTail, launch: facts.launch, now: facts.now, buckets: facts.buckets })
+    ? parseHarnessEnd({
+        exitCode: facts.exitKnown ? facts.exitCode : 0,
+        signal: facts.exitKnown ? facts.signal : null,
+        tail: facts.outputTail,
+        launch: facts.launch,
+        now: facts.now,
+        buckets: facts.buckets,
+      })
     : null
-  if (parsed && parsed.class !== 'none') {
+  const modelError =
+    parsed?.class === 'model' ||
+    ((!parsed || parsed.class === 'none') && Boolean(end.modelError))
+  if (modelError) {
+    end.reason = 'crashed'
+    end.outcome = 'failed'
+    end.detail = parsed?.evidence || end.detail
+  } else if (parsed && (parsed.class === 'quota' || parsed.class === 'auth')) {
     end.reason = parsed.class === 'quota' ? 'usage-limit' : 'auth'
     end.outcome = 'failed'
     end.detail = parsed.evidence
@@ -163,6 +179,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     endReason: end.reason,
     endDetail: end.detail,
     endClass: endClassOf(facts, end),
+    ...(modelError ? { modelError: true } : {}),
     quota,
   }
 }

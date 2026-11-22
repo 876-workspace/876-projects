@@ -517,4 +517,96 @@ describe('TapRunner', () => {
 
     expect(ctx.batches[0]!.map((event) => event.kind)).toEqual(['turn.started'])
   })
+
+  it('invokes and awaits onModelTurnSucceeded only on real model completion or turn completion, never on synthetic errors', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'tap-model-turn-'))
+    dirs.push(dir)
+    const file = join(dir, 'claude.jsonl')
+    const onModelTurnSucceeded = vi.fn(async () => {})
+    const initLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: 'native_synth',
+      model: 'claude-bogus',
+    })
+    const syntheticErrorAssistant = JSON.stringify({
+      type: 'assistant',
+      session_id: 'native_synth',
+      message: {
+        id: 'msg_synth',
+        model: '<synthetic>',
+        usage: { input_tokens: 0, output_tokens: 0 },
+        content: [{ type: 'text', text: 'model not found' }],
+      },
+    })
+    const errorResult = JSON.stringify({
+      type: 'result',
+      subtype: 'error_during_execution',
+      is_error: true,
+      result: 'There is an issue with the selected model',
+      session_id: 'native_synth',
+    })
+    await writeFile(
+      file,
+      `${initLine}\n${syntheticErrorAssistant}\n${errorResult}\n`
+    )
+
+    const failedRunner = new TapRunner({
+      executionId: 'exec_fail',
+      harness: 'claude-code',
+      harnessVersion: '2.1.330',
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      file,
+      cwd: dir,
+      level: 'off',
+      provenance: 'stream',
+      parser: createClaudeStreamParser({ cwd: dir, nativeSessionId: 'native_synth' }),
+      sink: {
+        ensureObserver: async () => ({ observerId: 'obs_1' }),
+        enqueue: async () => {},
+        handleHook: async () => {},
+        onModelTurnSucceeded,
+      },
+      nativeSessionId: 'native_synth',
+      homeDir: dir,
+    })
+    await failedRunner.stop({ endClass: 'crash', at: Date.now() })
+    expect(onModelTurnSucceeded).not.toHaveBeenCalled()
+
+    const realFile = join(dir, 'claude-ok.jsonl')
+    const realAssistant = JSON.stringify({
+      type: 'assistant',
+      session_id: 'native_real',
+      message: {
+        id: 'msg_real',
+        model: 'claude-sonnet-5-5',
+        usage: { input_tokens: 120, output_tokens: 45 },
+        content: [{ type: 'text', text: 'ok' }],
+      },
+    })
+    await writeFile(realFile, `${initLine}\n${realAssistant}\n`)
+    const okRunner = new TapRunner({
+      executionId: 'exec_ok',
+      harness: 'claude-code',
+      harnessVersion: '2.1.330',
+      organizationId: 'org_1',
+      projectId: 'prj_1',
+      file: realFile,
+      cwd: dir,
+      level: 'off',
+      provenance: 'stream',
+      parser: createClaudeStreamParser({ cwd: dir, nativeSessionId: 'native_real' }),
+      sink: {
+        ensureObserver: async () => ({ observerId: 'obs_2' }),
+        enqueue: async () => {},
+        handleHook: async () => {},
+        onModelTurnSucceeded,
+      },
+      nativeSessionId: 'native_real',
+      homeDir: dir,
+    })
+    await okRunner.stop({ endClass: 'ok', at: Date.now() })
+    expect(onModelTurnSucceeded).toHaveBeenCalledTimes(1)
+  })
 })

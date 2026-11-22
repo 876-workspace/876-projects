@@ -72,6 +72,63 @@ describe('usage commands', () => {
     expect(deps.run).not.toHaveBeenCalled()
   })
 
+  it('shows a warning on usage check for an unknown model and never suspends the account on usage classify for a model rejection', async () => {
+    const checkCode = await commandUsage(
+      deps.host,
+      out,
+      [
+        'check',
+        '--harness',
+        'codex',
+        '--account',
+        'codex',
+        '--model',
+        'gpt-6.9-unreleased',
+      ],
+      {
+        usage: deps,
+        now: 1000,
+        probes: { listModels: async () => ['gpt-6.1-sol'] },
+      }
+    )
+    expect(checkCode).toBe(0)
+    expect(out.log).toHaveBeenLastCalledWith(
+      expect.stringContaining(
+        'Warning: model "gpt-6.9-unreleased" is not in the known models for codex'
+      )
+    )
+
+    out.log.mockClear()
+    const classifyCode = await commandUsage(
+      deps.host,
+      out,
+      [
+        'classify',
+        '--harness',
+        'codex',
+        '--account',
+        'codex',
+        '--model',
+        'gpt-6.9-unreleased',
+        '--observed-at',
+        '1000',
+      ],
+      {
+        usage: deps,
+        stdin: async () =>
+          'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}',
+      }
+    )
+    expect(classifyCode).toBe(0)
+    expect(JSON.parse(out.log.mock.calls[0]![0])).toEqual({
+      class: 'model',
+      evidence:
+        'The model is not supported when using Codex with a ChatGPT account.',
+    })
+    expect(await deps.ledger.read()).toEqual([])
+    expect(await deps.ledger.routes()).toEqual([])
+  })
+
   it.runIf(process.env.EIGHT76_USAGE_LIVE_CHECKS === '1')('manual turn-free account checks reuse the ledger on the second call', async () => {
     const host = { ...deps.host, homeDir: '/root', pathDirs: (process.env.PATH ?? '').split(':') }
     const run = vi.fn(spawnRunner(host))

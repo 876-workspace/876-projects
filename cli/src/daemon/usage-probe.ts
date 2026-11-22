@@ -583,6 +583,12 @@ export async function probeBucket(
       buckets,
     })
     if (parsed.class === 'auth') return { kind: 'auth', evidence: parsed.evidence }
+    if (parsed.class === 'model') {
+      return {
+        kind: 'failed',
+        evidence: parsed.evidence || 'model rejected by harness',
+      }
+    }
     if (parsed.class === 'quota') {
       const windows = buckets.windowsOf(subject.harness, bucket)
       const inferred =

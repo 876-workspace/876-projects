@@ -1,3 +1,6 @@
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
@@ -239,6 +242,10 @@ describe('parseRunArgs', () => {
       ['claude2', '--name', 'n', '--max-runtime', 'soon', '--', 'x'],
       '--max-runtime takes milliseconds.',
     ],
+    [
+      ['--harness', 'codex', '--model', '-p', '--name', 'n', '--', 'x'],
+      'Invalid --model: model must be a single non-empty value and must not start with "-".',
+    ],
   ])('rejects %j', (argv, error) => {
     expect(parseRunArgs(argv, cwd)).toEqual({ error })
   })
@@ -273,6 +280,35 @@ describe('commandRun', () => {
       'p3: started as exe_child on profile claude2. You will get a notice when it ends and when its report is ready.',
       'tap: stream',
     ])
+  })
+
+  it('prints preflight warnings returned by delegation.start', async () => {
+    const { run, lines } = setup({
+      started: {
+        ok: true,
+        executionId: 'exe_child',
+        profile: 'codex1',
+        state: 'running',
+        warnings: [
+          'Warning: model "gpt-6.9" is not in the known models for codex; launching anyway.',
+        ],
+      },
+    })
+    expect(
+      await run(
+        '--harness',
+        'codex',
+        '--model',
+        'gpt-6.9',
+        '--name',
+        'p3',
+        '--',
+        'Do it'
+      )
+    ).toBe(0)
+    expect(lines[0]).toContain(
+      'Warning: model "gpt-6.9" is not in the known models for codex; launching anyway.'
+    )
   })
 
   it('prints tap: process for non-stream harnesses and includes tap in --json output', async () => {
@@ -716,6 +752,52 @@ describe('commandRun --attach', () => {
     expect(lines).toEqual([
       'Could not register pair-reg with local daemon: socket closed',
     ])
+  })
+
+  it('does not record the requested model in the model cache merely because tmux started', async () => {
+    const tempHome = await mkdtemp(join(tmpdir(), '876-run-attach-cache-'))
+    try {
+      const ctx = setup()
+      const customEnv = {
+        homeDir: tempHome,
+        pathDirs: ['/usr/bin'],
+        platform: 'linux',
+        pathSeparator: ':',
+      } as unknown as HostEnvironment
+      const code = await commandRun(
+        customEnv,
+        { log: (line) => ctx.lines.push(line) },
+        ['--attach', 'claude2', '--name', 'pair-no-cache', '--', 'check'],
+        {
+          cwd,
+          profiles: DEFAULT_PROFILES,
+          api: {
+            organizationId: 'org_1',
+            projects: {
+              delivery: {
+                delegations: { create: ctx.create },
+                delegation: { runtimeUpdate: ctx.runtimeUpdate },
+                briefs: { retrieve: ctx.briefRetrieve },
+              },
+            },
+            launch: { issueDelegationToken: ctx.issueDelegationToken },
+          } as unknown as DelegationApi,
+          parentExecutionId: async () => 'exe_parent',
+          client: async () => ({ call: ctx.call }),
+          startTmux: ctx.startTmux,
+          killTmux: ctx.killTmux,
+          machineId: async () => 'machine_test',
+          sessionId: () => '11111111-1111-4111-8111-111111111111',
+        }
+      )
+      expect(code).toBe(0)
+      const cacheFiles = await readdir(join(tempHome, '.876', 'cache')).catch(
+        () => []
+      )
+      expect(cacheFiles).toEqual([])
+    } finally {
+      await rm(tempHome, { recursive: true, force: true })
+    }
   })
 })
 

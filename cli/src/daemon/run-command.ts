@@ -41,6 +41,7 @@ import {
   probeDelegationOutage,
   projectsRequestDeadline,
 } from './offline-executions.js'
+import { isValidModelToken } from '../model-token.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 
 const execFileAsync = promisify(execFile)
@@ -139,6 +140,15 @@ export function parseRunArgs(
   const maxRuntime = values['--max-runtime']
   if (maxRuntime && !/^\d+$/.test(maxRuntime))
     return { error: '--max-runtime takes milliseconds.' }
+  if (
+    values['--model'] !== undefined &&
+    !isValidModelToken(values['--model'])
+  ) {
+    return {
+      error:
+        'Invalid --model: model must be a single non-empty value and must not start with "-".',
+    }
+  }
   return {
     ...(profile ? { profile } : {}),
     ...(values['--harness'] ? { harness: values['--harness'] } : {}),
@@ -260,7 +270,11 @@ export function buildInteractiveHarnessCommand(
   )
   const options: string[] = []
   if (input.model && profile.modelFlags[0]) {
-    options.push(profile.modelFlags[0], input.model)
+    const trimmedModel = input.model.trim()
+    if (!isValidModelToken(trimmedModel)) {
+      throw new Error(`Invalid model "${input.model}" for ${input.harness}`)
+    }
+    options.push(profile.modelFlags[0], trimmedModel)
   }
   if (input.effort) {
     if (profile.effortFlags[0])
@@ -588,9 +602,20 @@ async function runDelegated(
   const tap = resolveTapProvenance(harness, false)
   if (args.json) {
     out.log(
-      JSON.stringify({ ok: true, executionId, state: started.state, tap })
+      JSON.stringify({
+        ok: true,
+        executionId,
+        state: started.state,
+        tap,
+        ...(started.warnings?.length ? { warnings: started.warnings } : {}),
+      })
     )
     return 0
+  }
+  if (started.warnings?.length) {
+    for (const warning of started.warnings) {
+      out.log(warning)
+    }
   }
   out.log(
     `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on profile ${started.profile}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`

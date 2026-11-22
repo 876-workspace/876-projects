@@ -7,11 +7,21 @@ import { ProbeBudget, localProbeLock } from './usage-probe.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
 import {
+  HARNESS_MODEL_ALIASES,
   PREFLIGHT_ERROR_CODES,
+  computeHarnessLoginFingerprint,
+  getCatalogModelsForHarness,
+  getHarnessModelListingCommand,
+  isValidModelToken,
+  parseModelsOutput,
+  readConfiguredDefaultModel,
+  recordLaunchedHarnessModel,
   resolveHarnessModelAlias,
   resolveHarnessModels,
+  resolveModelCacheAccountKey,
   runPreflight,
   runWorkspaceInstall,
+  validateHarnessModel,
   type PreflightCode,
 } from './preflight.js'
 import type { LaunchProfileEntry } from './profiles.js'
@@ -253,10 +263,10 @@ describe('runPreflight', () => {
     )
   })
 
-  it('fails with invalid-model when model is not available in harness listing or catalog', async () => {
+  it('allows an unknown model to launch with a warning and returns the model as typed', async () => {
     const profile: LaunchProfileEntry = {
       harness: 'agy',
-      model: 'invalid-nonexistent-model',
+      model: 'brand-new-unreleased-model',
     }
     const result = await runPreflight({
       profile,
@@ -268,13 +278,57 @@ describe('runPreflight', () => {
           'gemini-3.8-flash-high',
           'gemini-4-argon-high',
         ],
+        probeMcp: async () => null,
       },
     })
-    expect(result.ok).toBe(false)
-    expect(result.code).toBe('invalid-model')
-    expect(result.message).toBe(
-      'agy has no model "invalid-nonexistent-model". Valid models: gemini-3.8-flash-high, gemini-4-argon-high.'
+    expect(result.ok).toBe(true)
+    expect(result.code).toBeUndefined()
+    expect(result.warning).toContain(
+      'model "brand-new-unreleased-model" is not in the known models for agy'
     )
+    expect(result.warning).toContain('launching anyway')
+
+    const validated = await validateHarnessModel({
+      harness: 'agy',
+      model: 'Brand-New-Model-2',
+      host,
+      listModels: async () => ['gemini-3.8-flash-high'],
+    })
+    expect(validated).toMatchObject({
+      ok: true,
+      resolvedModel: 'Brand-New-Model-2',
+      warning: expect.stringContaining('Brand-New-Model-2'),
+    })
+  })
+
+  it('refuses empty, flag-like, or multi-token model values with invalid-model', async () => {
+    for (const badModel of [
+      '',
+      '   ',
+      '-p',
+      '--model',
+      '--dangerously-skip-permissions',
+      'gpt-6.2-sol --extra-flag',
+      'gpt-6.2-sol\n--evil',
+    ]) {
+      const check = await validateHarnessModel({
+        harness: 'codex',
+        model: badModel,
+        host,
+      })
+      expect(check.ok).toBe(false)
+      if (!check.ok) {
+        expect(check.code).toBe('invalid-model')
+      }
+
+      const preflight = await runPreflight({
+        profile: { harness: 'codex', model: badModel },
+        cwd: tempDir,
+        env: host,
+      })
+      expect(preflight.ok).toBe(false)
+      expect(preflight.code).toBe('invalid-model')
+    }
   })
 
   it('fails with mcp-unavailable when probeProjectsMcp reports failure', async () => {
@@ -321,9 +375,15 @@ describe('runPreflight', () => {
     expect(result.code).toBeUndefined()
   })
 
-  it.each(['sonnet', 'opus', 'haiku', 'fable'])(
-    'accepts documented Claude model alias "%s" against the catalog without custom listModels',
-    async (alias) => {
+  it.each([
+    ['sonnet', 'claude-sonnet-5-5'],
+    ['opus', 'claude-opus-5-5'],
+    ['haiku', 'claude-haiku-5-5'],
+    ['fable', 'claude-fable-5-2'],
+  ])(
+    'accepts documented Claude model alias "%s" -> "%s" against the catalog without warnings',
+    async (alias, expectedTarget) => {
+      expect(resolveHarnessModelAlias('claude', alias)).toBe(expectedTarget)
       const result = await runPreflight({
         profile: { harness: 'claude', model: alias },
         cwd: tempDir,
@@ -334,30 +394,71 @@ describe('runPreflight', () => {
         },
       })
       expect(result.ok).toBe(true)
+      expect(result.warning).toBeUndefined()
     }
   )
 
-  it('resolves Claude family aliases against custom model lists and still rejects missing models', async () => {
-    expect(
-      resolveHarnessModelAlias('claude', 'sonnet', [
-        'claude-3-7-sonnet',
-        'claude-3-5-haiku',
-      ])
-    ).toBe('claude-3-7-sonnet')
-    const okResult = await runPreflight({
-      profile: { harness: 'claude', model: 'sonnet' },
-      cwd: tempDir,
-      env: host,
-      probes: {
-        probeVersion: async () => '1.2.3',
-        listModels: async () => ['claude-3-7-sonnet', 'claude-3-5-haiku'],
-        probeMcp: async () => null,
-      },
-    })
-    expect(okResult.ok).toBe(true)
+  it('verifies every HARNESS_MODEL_ALIASES target is accepted by that harness catalog and agy never strips effort suffixes', async () => {
+    for (const [harness, aliases] of Object.entries(HARNESS_MODEL_ALIASES)) {
+      const catalog = new Set(
+        getCatalogModelsForHarness(harness as keyof typeof HARNESS_MODEL_ALIASES)
+      )
+      for (const [alias, target] of Object.entries(aliases ?? {})) {
+        expect(isValidModelToken(target), `${harness}:${alias}`).toBe(true)
+        expect(catalog.has(target), `${harness}:${alias} -> ${target}`).toBe(
+          true
+        )
+      }
+    }
 
-    const badResult = await runPreflight({
-      profile: { harness: 'claude', model: 'opus' },
+    // agy model IDs carry an effort suffix; global catalog aliases must not rewrite them.
+    expect(
+      resolveHarnessModelAlias('agy', 'anthropic/claude-sonnet-5-5')
+    ).toBe('anthropic/claude-sonnet-5-5')
+    expect(resolveHarnessModelAlias('agy', 'claude-sonnet-5-5-high')).toBe(
+      'claude-sonnet-5-5-high'
+    )
+
+    const agyModels = ['claude-sonnet-5-5-high', 'gemini-4-neon-high']
+    const bareCheck = await validateHarnessModel({
+      harness: 'agy',
+      model: 'claude-sonnet-5-5',
+      host,
+      harnessVersion: '1.5.9',
+      listModels: async () => agyModels,
+    })
+    expect(bareCheck.ok).toBe(true)
+    if (bareCheck.ok) {
+      expect(bareCheck.warning).toContain('claude-sonnet-5-5')
+    }
+
+    const suffixedCheck = await validateHarnessModel({
+      harness: 'agy',
+      model: 'claude-sonnet-5-5-high',
+      host,
+      harnessVersion: '1.5.9',
+      listModels: async () => agyModels,
+    })
+    expect(suffixedCheck).toEqual({
+      ok: true,
+      resolvedModel: 'claude-sonnet-5-5-high',
+    })
+  })
+
+  it('resolves only documented exact aliases and never substitutes a similar model', async () => {
+    expect(resolveHarnessModelAlias('claude', 'sonnet')).toBe(
+      'claude-sonnet-5-5'
+    )
+    expect(resolveHarnessModelAlias('claude', 'opus')).toBe('claude-opus-5-5')
+    expect(resolveHarnessModelAlias('claude', 'claude-sonnet-9-9')).toBe(
+      'claude-sonnet-9-9'
+    )
+    expect(resolveHarnessModelAlias('codex', 'gpt-6.2-sol-preview')).toBe(
+      'gpt-6.2-sol-preview'
+    )
+
+    const unknownResult = await runPreflight({
+      profile: { harness: 'claude', model: 'claude-sonnet-9-9' },
       cwd: tempDir,
       env: host,
       probes: {
@@ -366,8 +467,437 @@ describe('runPreflight', () => {
         probeMcp: async () => null,
       },
     })
-    expect(badResult.ok).toBe(false)
-    expect(badResult.code).toBe('invalid-model')
+    expect(unknownResult.ok).toBe(true)
+    expect(unknownResult.warning).toContain('claude-sonnet-9-9')
+  })
+
+  it('uses explicit listing probes for codex, opencode, agy and command-code and parses Codex JSON including malformed output', async () => {
+    expect(getHarnessModelListingCommand('codex')).toEqual([
+      'codex',
+      'debug',
+      'models',
+    ])
+    expect(getHarnessModelListingCommand('opencode')).toEqual([
+      'opencode',
+      'models',
+    ])
+    expect(getHarnessModelListingCommand('agy')).toEqual(['agy', 'models'])
+    expect(getHarnessModelListingCommand('command-code')).toEqual([
+      'command-code',
+      '--list-models',
+    ])
+    expect(getHarnessModelListingCommand('claude')).toBeNull()
+
+    expect(
+      parseModelsOutput(
+        JSON.stringify({
+          models: [
+            { slug: 'gpt-6.2-sol', display: 'GPT 6.2 Sol' },
+            { slug: 'gpt-6.3-nova' },
+            { slug: '' },
+            { slug: '--bad-flag' },
+            { slug: 42 },
+            null,
+          ],
+        }),
+        'json'
+      )
+    ).toEqual(['gpt-6.2-sol', 'gpt-6.3-nova'])
+
+    // Leading log line before JSON object still parses
+    expect(
+      parseModelsOutput(
+        'WARN codex: refreshing models\n{"models":[{"slug":"gpt-6.4-hyper"}]}\n',
+        'json'
+      )
+    ).toEqual(['gpt-6.4-hyper'])
+
+    // Malformed, truncated, or empty JSON never throws and returns []
+    expect(parseModelsOutput('', 'json')).toEqual([])
+    expect(parseModelsOutput('{broken json', 'json')).toEqual([])
+    expect(parseModelsOutput('{"models":"not-an-array"}', 'json')).toEqual([])
+
+    // End-to-end discovery with fake codex binary
+    const bin = join(tempDir, 'bin')
+    await mkdir(bin, { recursive: true })
+    await writeFile(
+      join(bin, 'codex'),
+      '#!/bin/sh\nif [ "$1" = "debug" ] && [ "$2" = "models" ]; then echo \'{"models":[{"slug":"gpt-6.9-discovered"}]}\'; exit 0; fi\necho "codex 1.0.0"\n',
+      { mode: 0o755 }
+    )
+    const codexHost = { ...host, pathDirs: [bin, '/usr/bin'] }
+    const discovered = await resolveHarnessModels('codex', undefined, codexHost)
+    expect(discovered).toContain('gpt-6.9-discovered')
+
+    const check = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.9-discovered',
+      host: codexHost,
+    })
+    expect(check).toEqual({ ok: true, resolvedModel: 'gpt-6.9-discovered' })
+  })
+
+  it('does not block when a signed-out harness returns a short list or fails discovery', async () => {
+    const bin = join(tempDir, 'bin')
+    await mkdir(bin, { recursive: true })
+    await writeFile(
+      join(bin, 'codex'),
+      '#!/bin/sh\nif [ "$1" = "debug" ] && [ "$2" = "models" ]; then echo \'{"models":[{"slug":"gpt-6-astra"}]}\'; exit 0; fi\necho "codex 1.0.0"\n',
+      { mode: 0o755 }
+    )
+    const codexHost = { ...host, pathDirs: [bin, '/usr/bin'] }
+    const result = await runPreflight({
+      profile: { harness: 'codex', model: 'gpt-6.9-brand-new' },
+      cwd: tempDir,
+      env: codexHost,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        probeMcp: async () => null,
+      },
+    })
+    expect(result.ok).toBe(true)
+    expect(result.warning).toContain('gpt-6.9-brand-new')
+  })
+
+  it('reads configured defaults only from documented harness settings files, never token or guessed files', async () => {
+    const claudeDir = join(tempDir, '.claude')
+    await mkdir(claudeDir, { recursive: true })
+    await writeFile(
+      join(tempDir, '.claude.json'),
+      JSON.stringify({ model: 'should-not-read-token-file' })
+    )
+    await writeFile(
+      join(claudeDir, '.claude.json'),
+      JSON.stringify({ model: 'should-not-read-nested-token-file' })
+    )
+    await writeFile(
+      join(claudeDir, 'config.json'),
+      JSON.stringify({ model: 'should-not-read-claude-config-json' })
+    )
+    expect(await readConfiguredDefaultModel('claude', tempDir)).toBeNull()
+
+    await writeFile(
+      join(claudeDir, 'settings.json'),
+      JSON.stringify({ model: 'claude-custom-configured-7' })
+    )
+    expect(await readConfiguredDefaultModel('claude', tempDir)).toBe(
+      'claude-custom-configured-7'
+    )
+    const models = await resolveHarnessModels('claude', undefined, host)
+    expect(models).toContain('claude-custom-configured-7')
+
+    const customClaudeDir = join(tempDir, '.claude-work')
+    await mkdir(customClaudeDir, { recursive: true })
+    await writeFile(
+      join(customClaudeDir, 'settings.json'),
+      JSON.stringify({ model: 'claude-work-only-9' })
+    )
+    expect(
+      await readConfiguredDefaultModel('claude', tempDir, {
+        CLAUDE_CONFIG_DIR: customClaudeDir,
+      })
+    ).toBe('claude-work-only-9')
+
+    const codexDir = join(tempDir, '.codex')
+    await mkdir(codexDir, { recursive: true })
+    await writeFile(
+      join(codexDir, 'config.json'),
+      JSON.stringify({ model: 'should-not-read-codex-json' })
+    )
+    expect(await readConfiguredDefaultModel('codex', tempDir)).toBeNull()
+    await writeFile(
+      join(codexDir, 'config.toml'),
+      'model = "gpt-6.8-configured"\n'
+    )
+    expect(await readConfiguredDefaultModel('codex', tempDir)).toBe(
+      'gpt-6.8-configured'
+    )
+
+    // Unverified harnesses must not read guessed config files.
+    const cursorDir = join(tempDir, '.cursor')
+    await mkdir(cursorDir, { recursive: true })
+    await writeFile(
+      join(cursorDir, 'config.json'),
+      JSON.stringify({ model: 'guessed-cursor-model' })
+    )
+    const grokDir = join(tempDir, '.grok')
+    await mkdir(grokDir, { recursive: true })
+    await writeFile(
+      join(grokDir, 'config.toml'),
+      'model = "guessed-grok-model"\n'
+    )
+    expect(await readConfiguredDefaultModel('cursor', tempDir)).toBeNull()
+    expect(await readConfiguredDefaultModel('grok', tempDir)).toBeNull()
+  })
+
+  it('refreshes the model cache on unknown model miss, harness version change, or login change (at most once per launch) and records models only after launch', async () => {
+    const codexDir = join(tempDir, '.codex')
+    await mkdir(codexDir, { recursive: true })
+    const authFile = join(codexDir, 'auth.json')
+    await writeFile(authFile, JSON.stringify({ account_id: 'acc_1' }))
+
+    const fp = await computeHarnessLoginFingerprint('codex', tempDir)
+    expect(fp).toBeTruthy()
+    expect(fp).not.toContain('acc_1')
+
+    let currentModels = ['gpt-6.1-sol']
+    const listModels = vi.fn(async () => currentModels)
+    let version = '1.0.0'
+
+    // 1. Initial launch with known model populates cache
+    const first = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.1-sol',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(first).toEqual({ ok: true, resolvedModel: 'gpt-6.1-sol' })
+    expect(listModels).toHaveBeenCalledTimes(1)
+
+    // 2. Second launch with same known model, version, and login hits cache
+    const second = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.1-sol',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(second).toEqual({ ok: true, resolvedModel: 'gpt-6.1-sol' })
+    expect(listModels).toHaveBeenCalledTimes(1)
+
+    // 3. Unknown model miss (not in catalog or cache) triggers exactly one cache refresh per launch
+    currentModels = ['gpt-6.1-sol', 'gpt-6.9-discovered']
+    const onMissDiscovered = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.9-discovered',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(onMissDiscovered).toEqual({
+      ok: true,
+      resolvedModel: 'gpt-6.9-discovered',
+    })
+    expect(listModels).toHaveBeenCalledTimes(2)
+
+    // Still-unknown model refreshes at most once and warns without recording into cache
+    const onMissStillUnknown = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.9-unlisted',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(onMissStillUnknown.ok).toBe(true)
+    if (onMissStillUnknown.ok) {
+      expect(onMissStillUnknown.warning).toContain('gpt-6.9-unlisted')
+    }
+    expect(listModels).toHaveBeenCalledTimes(3)
+
+    // Recording the model after real start adds it to the cache so next check does not warn or re-probe
+    await recordLaunchedHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.9-unlisted',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+    })
+    const afterRecordedLaunch = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.9-unlisted',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(afterRecordedLaunch).toEqual({
+      ok: true,
+      resolvedModel: 'gpt-6.9-unlisted',
+    })
+    expect(listModels).toHaveBeenCalledTimes(3)
+
+    // 4. Harness version change triggers cache refresh
+    version = '1.1.0'
+    currentModels = ['gpt-6.1-sol', 'gpt-6.9-discovered', 'gpt-6.3-versioned']
+    const afterVersionChange = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.1-sol',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(afterVersionChange).toEqual({
+      ok: true,
+      resolvedModel: 'gpt-6.1-sol',
+    })
+    expect(listModels).toHaveBeenCalledTimes(4)
+
+    // 5. Login fingerprint change triggers cache refresh
+    await writeFile(
+      authFile,
+      JSON.stringify({ account_id: 'acc_2_different_size' })
+    )
+    const afterLoginChange = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-6.1-sol',
+      account: 'codex',
+      host,
+      harnessVersion: version,
+      listModels,
+    })
+    expect(afterLoginChange).toEqual({
+      ok: true,
+      resolvedModel: 'gpt-6.1-sol',
+    })
+    expect(listModels).toHaveBeenCalledTimes(5)
+  })
+
+  it('uses one cache and merge path for customRunner and real probes', async () => {
+    const claudeDir = join(tempDir, '.claude')
+    await mkdir(claudeDir, { recursive: true })
+    await writeFile(
+      join(claudeDir, 'settings.json'),
+      JSON.stringify({ model: 'claude-configured-fallback' })
+    )
+
+    // Even when customRunner returns empty, the unified path falls back to configured default and merges catalog models.
+    const fromEmptyRunner = await resolveHarnessModels(
+      'claude',
+      undefined,
+      host,
+      async () => [],
+      {},
+      { harnessVersion: '2.1.330' }
+    )
+    expect(fromEmptyRunner).toContain('claude-configured-fallback')
+    expect(fromEmptyRunner).toContain('claude-sonnet-5-5')
+
+    // Version matching checks the resolved version consistently without branching on whether probeVersion was injected.
+    const bin = join(tempDir, 'bin')
+    await mkdir(bin, { recursive: true })
+    const versionFile = join(tempDir, 'codex-version.txt')
+    await writeFile(versionFile, '1.0.0\n')
+    await writeFile(
+      join(bin, 'codex'),
+      `#!/bin/sh\nif [ "$1" = "debug" ] && [ "$2" = "models" ]; then echo '{"models":[{"slug":"gpt-custom-v1"}]}'; exit 0; fi\ncat "${versionFile}"\n`,
+      { mode: 0o755 }
+    )
+    const codexHost = { ...host, pathDirs: [bin, '/usr/bin'] }
+    const runner = vi.fn(async () => ['gpt-custom-from-runner'])
+
+    const first = await resolveHarnessModels('codex', undefined, codexHost, runner)
+    expect(first).toContain('gpt-custom-from-runner')
+    expect(first).toContain('gpt-6.2-sol')
+    expect(runner).toHaveBeenCalledTimes(1)
+
+    // Same version hits cache without re-invoking runner
+    const cached = await resolveHarnessModels('codex', undefined, codexHost, runner)
+    expect(cached).toContain('gpt-custom-from-runner')
+    expect(runner).toHaveBeenCalledTimes(1)
+
+    // Changing binary version invalidates cache even when probeVersion is not injected
+    await writeFile(versionFile, '2.0.0\n')
+    const refreshed = await resolveHarnessModels('codex', undefined, codexHost, runner)
+    expect(refreshed).toContain('gpt-custom-from-runner')
+    expect(runner).toHaveBeenCalledTimes(2)
+  })
+
+  it('derives the same account cache key on write and read for HOME, CODEX_HOME, and CLAUDE_CONFIG_DIR profiles', async () => {
+    const agyHome1 = join(tempDir, 'agy-home-1')
+    const agyHome2 = join(tempDir, 'agy-home-2')
+    const codexHome = join(tempDir, 'codex-work')
+    const claudeDir = join(tempDir, 'claude-work')
+
+    expect(
+      resolveModelCacheAccountKey('agy', 'agy', tempDir, { HOME: agyHome1 })
+    ).toBe(
+      resolveModelCacheAccountKey('agy', undefined, tempDir, { HOME: agyHome1 })
+    )
+    expect(
+      resolveModelCacheAccountKey('agy', undefined, tempDir, { HOME: agyHome1 })
+    ).not.toBe(
+      resolveModelCacheAccountKey('agy', undefined, tempDir, { HOME: agyHome2 })
+    )
+    expect(
+      resolveModelCacheAccountKey('agy', 'agy', tempDir, {})
+    ).toBe('default')
+    expect(
+      resolveModelCacheAccountKey('codex', 'codex', tempDir, {
+        CODEX_HOME: codexHome,
+        HOME: tempDir,
+      })
+    ).toBe(
+      resolveModelCacheAccountKey('codex', undefined, tempDir, {
+        CODEX_HOME: codexHome,
+      })
+    )
+    expect(
+      resolveModelCacheAccountKey('claude', 'claude', tempDir, {
+        CLAUDE_CONFIG_DIR: claudeDir,
+        HOME: tempDir,
+      })
+    ).toBe(
+      resolveModelCacheAccountKey('claude', undefined, tempDir, {
+        CLAUDE_CONFIG_DIR: claudeDir,
+      })
+    )
+
+    // Recording under agyHome1 is visible only to agyHome1, not agyHome2 or default HOME.
+    await recordLaunchedHarnessModel({
+      harness: 'agy',
+      model: 'gemini-private-1-high',
+      account: 'agy',
+      host,
+      profileEnv: { HOME: agyHome1 },
+      harnessVersion: '1.5.9',
+    })
+
+    const probe1 = vi.fn(async () => ['gemini-4-argon-high'])
+    const check1 = await validateHarnessModel({
+      harness: 'agy',
+      model: 'gemini-private-1-high',
+      host,
+      profileEnv: { HOME: agyHome1 },
+      harnessVersion: '1.5.9',
+      listModels: probe1,
+    })
+    expect(check1).toEqual({ ok: true, resolvedModel: 'gemini-private-1-high' })
+    expect(probe1).not.toHaveBeenCalled()
+
+    const probe2 = vi.fn(async () => ['gemini-4-argon-high'])
+    const check2 = await validateHarnessModel({
+      harness: 'agy',
+      model: 'gemini-private-1-high',
+      host,
+      profileEnv: { HOME: agyHome2 },
+      harnessVersion: '1.5.9',
+      listModels: probe2,
+    })
+    expect(check2.ok).toBe(true)
+    if (check2.ok) {
+      expect(check2.warning).toContain('gemini-private-1-high')
+    }
+    expect(probe2).toHaveBeenCalledTimes(1)
+
+    const probeDefault = vi.fn(async () => ['gemini-4-argon-high'])
+    const checkDefault = await validateHarnessModel({
+      harness: 'agy',
+      model: 'gemini-private-1-high',
+      host,
+      harnessVersion: '1.5.9',
+      listModels: probeDefault,
+    })
+    expect(checkDefault.ok).toBe(true)
+    if (checkDefault.ok) {
+      expect(checkDefault.warning).toContain('gemini-private-1-high')
+    }
+    expect(probeDefault).toHaveBeenCalledTimes(1)
   })
 
   it('merges catalog models with cached model lists so new catalog models are not hidden by a stale cache', async () => {
