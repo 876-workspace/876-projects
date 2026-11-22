@@ -21,6 +21,8 @@ export async function listGoalPlanning(
     prisma.goalDependency.findMany({
       where: {
         tenantId,
+        predecessor: { is: { deletedAt: null } },
+        successor: { is: { deletedAt: null } },
         OR: [
           { predecessorGoalId: goalId },
           { successorGoalId: goalId },

@@ -434,12 +434,18 @@ export async function workBreakdown(
     }
   )
 
+  const liveGoalIds = new Set(goalRows.map((goal) => goal.id))
+
   const ungroupedTaskLists = taskListRows
-    .filter((row) => row.goalId === null)
+    .filter((row) => row.goalId === null || !liveGoalIds.has(row.goalId))
     .map(toTaskListNode)
 
   const unlistedIssues = rootIssues
-    .filter((issue) => issue.taskListId === null && issue.goalId === null)
+    .filter(
+      (issue) =>
+        issue.taskListId === null &&
+        (issue.goalId === null || !liveGoalIds.has(issue.goalId))
+    )
     .map(toBreakdownIssue)
 
   return {

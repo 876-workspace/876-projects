@@ -360,6 +360,10 @@ beforeEach(() => {
     ...goalRow,
     ...patch,
   }))
+  repository.deleteGoal.mockResolvedValue({
+    status: 'deleted',
+    clearedIssueCount: 0,
+  })
   repository.transaction.mockImplementation(
     async (callback: (tx: unknown) => Promise<unknown>) =>
       callback({
@@ -831,7 +835,97 @@ describe('goal routes', () => {
     )
 
     expect(status).toBe(200)
-    expect(body.data.deleted).toBe(true)
+    expect(body.data).toEqual({
+      object: 'projects.goal',
+      id: 'ms_1',
+      deleted: true,
+      clearedIssueCount: 0,
+    })
+  })
+
+  it('refuses to delete a goal with live issues with 409 and issueCount', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    repository.deleteGoal.mockResolvedValueOnce({
+      status: 'has-issues',
+      issueCount: 3,
+    })
+
+    const { status, body } = await requestJson(
+      'DELETE',
+      `${ORG}/goals/ms_1`
+    )
+
+    expect(status).toBe(409)
+    expect(body.data).toBeNull()
+    expect(body.error).toMatchObject({
+      code: 'projects/goal-has-issues',
+      details: { issueCount: 3 },
+    })
+    expect(body.error.message).toContain('3')
+  })
+
+  it('clears live issues on goal delete when clearIssues=true is passed', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    repository.deleteGoal.mockResolvedValueOnce({
+      status: 'deleted',
+      clearedIssueCount: 2,
+    })
+
+    const { status, body } = await requestJson(
+      'DELETE',
+      `${ORG}/goals/ms_1?clearIssues=true&actorUserId=usr_1`
+    )
+
+    expect(status).toBe(200)
+    expect(repository.deleteGoal).toHaveBeenCalledWith(
+      tenant.id,
+      project.id,
+      'ms_1',
+      expect.any(BigInt),
+      { clearIssues: true, actorUserId: 'usr_1' }
+    )
+    expect(body.data).toEqual({
+      object: 'projects.goal',
+      id: 'ms_1',
+      deleted: true,
+      clearedIssueCount: 2,
+    })
+  })
+
+  it('returns 404 when deleting an already-deleted or cross-tenant goal', async () => {
+    repository.retrieveGoal.mockResolvedValue(null)
+
+    const { status, body } = await requestJson(
+      'DELETE',
+      `${ORG}/goals/ms_other_tenant`
+    )
+
+    expect(status).toBe(404)
+    expect(body.error.code).toBe('projects/goal-not-found')
+  })
+
+  it('reads delete options from the query only and ignores any request body', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+
+    const { status } = await requestJson('DELETE', `${ORG}/goals/ms_1`, {
+      clearIssues: true,
+      actorUserId: 'usr_spoofed',
+    })
+
+    expect(status).toBe(200)
+    expect(repository.deleteGoal).toHaveBeenCalledWith(
+      tenant.id,
+      project.id,
+      'ms_1',
+      expect.any(BigInt),
+      {}
+    )
+
+    const invalid = await requestJson(
+      'DELETE',
+      `${ORG}/goals/ms_1?clearIssues=maybe`
+    )
+    expect(invalid.status).toBe(400)
   })
 })
 

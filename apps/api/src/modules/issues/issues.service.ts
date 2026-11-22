@@ -709,6 +709,16 @@ export async function create(
       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) => callback(context.transaction!)
       : repository.transaction
     createdRow = await transact(async (tx) => {
+      if (goal) {
+        const liveGoal = await workStructure.lockLiveGoal(
+          tx.transactionClient,
+          tenant.id,
+          goal.id,
+          { projectId: targetProject?.id ?? null }
+        )
+        if (!liveGoal)
+          throw new IssueMutationError(getError('projects/goal-not-found'))
+      }
       const allocation = targetProject
         ? await tx.allocateIssueNumber(targetProject.id, body.teamId)
         : body.teamId
@@ -1683,6 +1693,16 @@ async function updateWithoutOutbound(
           callback(transaction)
       : repository.transaction
     updatedRow = await transact(async (tx) => {
+      if (targetGoal) {
+        const liveGoal = await workStructure.lockLiveGoal(
+          tx.transactionClient,
+          tenant.id,
+          targetGoal.id,
+          { projectId: targetProjectId }
+        )
+        if (!liveGoal)
+          throw new IssueMutationError(getError('projects/goal-not-found'))
+      }
       if (!transaction) {
         const locked = await tx.retrieveIssueForUpdate(tenant.id, existing.id)
         if (!locked || locked.deletedAt !== null)
@@ -2515,6 +2535,16 @@ export async function createIssueInTransaction(
     }))
   )
     throw new IssueMutationError(getError('projects/project-not-found'))
+  if (params.goalId) {
+    const liveGoal = await workStructure.lockLiveGoal(
+      tx,
+      params.tenantId,
+      params.goalId,
+      { projectId: params.projectId ?? null }
+    )
+    if (!liveGoal)
+      throw new IssueMutationError(getError('projects/goal-not-found'))
+  }
   const repo = repository.createIssueTransaction(tx)
   const allocation = params.projectId
     ? await repo.allocateIssueNumber(
@@ -2872,6 +2902,18 @@ export async function assignIssueStructure(
   const affectedGoalIds = new Set<string>()
   try {
     await repository.transaction(async (tx) => {
+      // Lock the target Goal before locking any Issue so lock order matches
+      // deleteGoal (Goal -> Issues by ascending ID) and prevents deadlocks.
+      const lockedGoal = fields.goalId
+        ? await workStructure.lockLiveGoal(
+            tx.transactionClient,
+            tenantId,
+            fields.goalId,
+            { projectId: expected.projectId }
+          )
+        : null
+      if (fields.goalId && !lockedGoal)
+        throw new IssueMutationError(getError('projects/goal-not-found'))
       // Stable lock order prevents deadlocks between overlapping batches.
       for (const id of [...new Set(issueIds)].sort()) {
         const issue = await tx.retrieveIssueForUpdate(tenantId, id)
@@ -2922,16 +2964,7 @@ export async function assignIssueStructure(
                 throw new IssueMutationError(
                   getError('projects/task-list-not-found')
                 )
-            } else if (
-              !(await tx.transactionClient.goal.findFirst({
-                where: {
-                  tenantId,
-                  id: value,
-                  projectId: issue.projectId ?? '',
-                  deletedAt: null,
-                },
-              }))
-            )
+            } else if (!lockedGoal || lockedGoal.projectId !== issue.projectId)
               throw new IssueMutationError(getError('projects/goal-not-found'))
           }
           if (field === 'goalId') {

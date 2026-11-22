@@ -6,6 +6,7 @@ import { prisma } from '../../db/index.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
+import { lockLiveGoal } from '../work-structure/goal-lock.js'
 
 export function getTriageSettings(tenantId: string, teamId: string) {
   return prisma.team.findFirst({
@@ -1033,6 +1034,27 @@ export function updateForIntegration(
   id: string,
   params: UpdateIssueParams
 ) {
+  if (typeof params.goalId === 'string') {
+    const goalId = params.goalId
+    return prisma.$transaction(async (tx) => {
+      const liveGoal = await lockLiveGoal(tx, tenantId, goalId, {
+        projectId: params.projectId,
+      })
+      if (!liveGoal) throw new Error('The goal could not be found.')
+      const repo = createIssueTransaction(tx)
+      const issue = await repo.retrieveIssueForUpdate(tenantId, id)
+      if (!issue || issue.deletedAt !== null)
+        throw new Error('The issue could not be found.')
+      const effectiveProjectId =
+        params.projectId === undefined ? issue.projectId : params.projectId
+      if (liveGoal.projectId !== effectiveProjectId)
+        throw new Error('The goal could not be found.')
+      return tx.issue.update({
+        where: { tenantId_id: { tenantId, id } },
+        data: { ...params, revision: { increment: 1 } },
+      })
+    })
+  }
   return prisma.issue.update({
     where: { tenantId_id: { tenantId, id } },
     data: { ...params, revision: { increment: 1 } },

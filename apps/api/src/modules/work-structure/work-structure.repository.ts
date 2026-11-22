@@ -1,9 +1,25 @@
-import { backfillIssueTypeReferences } from '../issues/index.js'
+import {
+  backfillIssueTypeReferences,
+  createIssueTransaction,
+} from '../issues/index.js'
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import {
+  lockLiveGoal,
+  type GoalLockMode,
+  type GoalLockTransaction,
+  type LockedLiveGoal,
+} from './goal-lock.js'
 import type { WorkStructurePreset } from './presets.js'
+
+export {
+  lockLiveGoal,
+  type GoalLockMode,
+  type GoalLockTransaction,
+  type LockedLiveGoal,
+}
 
 export type WorkStructureTransaction = Omit<
   typeof prisma,
@@ -294,7 +310,7 @@ export async function updateGoal(
 }
 
 export type GoalTransaction = {
-  client: WorkStructureTransaction
+  client: Prisma.TransactionClient
   updateGoal: (
     id: string,
     data: Parameters<typeof prisma.goal.update>[0]['data']
@@ -304,33 +320,102 @@ export type GoalTransaction = {
 export async function transaction<T>(
   callback: (tx: GoalTransaction) => Promise<T>
 ): Promise<T> {
-  return prisma.$transaction(async (txPrisma) => {
-    const client = txPrisma as WorkStructureTransaction
-    return callback({
-      client,
-      updateGoal: (id, data) =>
-        txPrisma.goal.update({ where: { id }, data }),
+  return prisma.$transaction(async (txPrisma) =>
+    callback({
+      client: txPrisma,
+      updateGoal: (id, data) => txPrisma.goal.update({ where: { id }, data }),
     })
-  })
+  )
 }
+
+export type DeleteGoalRepositoryOptions = {
+  clearIssues?: boolean
+  actorUserId?: string | null
+}
+
+export type DeleteGoalRepositoryResult =
+  | { status: 'deleted'; clearedIssueCount: number }
+  | { status: 'not-found' }
+  | { status: 'has-issues'; issueCount: number }
+
+class GoalHasIssuesAbort extends Error {
+  constructor(readonly issueCount: number) {
+    super(`Goal still has ${issueCount} live Issue(s).`)
+  }
+}
+
+class GoalNotFoundAbort extends Error {}
 
 export async function deleteGoal(
   tenantId: string,
   projectId: string,
   id: string,
-  deletedAt: bigint
-) {
-  return transaction(async ({ client }) => {
-    await lockGoalHierarchy(client, projectId)
-    await client.goal.updateMany({
-      where: { tenantId, projectId, parentGoalId: id, deletedAt: null },
-      data: { parentGoalId: null, updatedAt: deletedAt },
+  deletedAt: bigint,
+  options: DeleteGoalRepositoryOptions = {}
+): Promise<DeleteGoalRepositoryResult> {
+  try {
+    return await transaction(async ({ client }) => {
+      await lockGoalHierarchy(client, projectId)
+      const current = await lockLiveGoal(client, tenantId, id, {
+        projectId,
+        mode: 'update',
+      })
+      if (!current) throw new GoalNotFoundAbort()
+      const liveIssues = await client.issue.findMany({
+        where: { tenantId, goalId: id, deletedAt: null },
+        select: { id: true },
+        orderBy: { id: 'asc' },
+      })
+      if (liveIssues.length > 0 && !options.clearIssues) {
+        throw new GoalHasIssuesAbort(liveIssues.length)
+      }
+      let clearedIssueCount = 0
+      if (liveIssues.length > 0 && options.clearIssues) {
+        const issueTx = createIssueTransaction(client)
+        for (const issue of liveIssues) {
+          const locked = await issueTx.retrieveIssueForUpdate(
+            tenantId,
+            issue.id
+          )
+          if (!locked || locked.deletedAt !== null || locked.goalId !== id)
+            continue
+          await issueTx.updateIssue(issue.id, {
+            goalId: null,
+            updatedAt: deletedAt,
+          })
+          await issueTx.createEvent({
+            id: generateId('issueEvent'),
+            tenantId,
+            issueId: issue.id,
+            actorUserId: options.actorUserId ?? null,
+            type: 'goal-changed',
+            fromValue: id,
+            toValue: null,
+            createdAt: deletedAt,
+          })
+          clearedIssueCount += 1
+        }
+      }
+      await client.goal.updateMany({
+        where: { tenantId, projectId, parentGoalId: id, deletedAt: null },
+        data: { parentGoalId: null, updatedAt: deletedAt },
+      })
+      await client.taskList.updateMany({
+        where: { tenantId, projectId, goalId: id, deletedAt: null },
+        data: { goalId: null, updatedAt: deletedAt },
+      })
+      await client.goal.update({
+        where: { id, tenantId, projectId },
+        data: { deletedAt, updatedAt: deletedAt },
+      })
+      return { status: 'deleted', clearedIssueCount }
     })
-    return client.goal.update({
-      where: { id, tenantId, projectId },
-      data: { deletedAt, updatedAt: deletedAt },
-    })
-  })
+  } catch (error) {
+    if (error instanceof GoalNotFoundAbort) return { status: 'not-found' }
+    if (error instanceof GoalHasIssuesAbort)
+      return { status: 'has-issues', issueCount: error.issueCount }
+    throw error
+  }
 }
 
 export async function listCycles(tenantId: string) {

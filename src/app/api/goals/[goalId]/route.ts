@@ -28,8 +28,14 @@ const updateGoalSchema = z
     message: 'At least one goal field is required.',
   })
 
-function errorStatus(code: string): 400 | 404 {
-  return code === 'projects/goal-not-found' ? 404 : 400
+const clearIssuesQuerySchema = z
+  .enum(['true', 'false'])
+  .transform((value) => value === 'true')
+
+function errorStatus(code: string): 400 | 404 | 409 {
+  if (code === 'projects/goal-not-found') return 404
+  if (code === 'projects/goal-has-issues') return 409
+  return 400
 }
 
 export async function GET(_request: Request, { params }: Context) {
@@ -80,23 +86,39 @@ export async function PATCH(request: Request, { params }: Context) {
   return apiJson({ data: result.data })
 }
 
-export async function DELETE(_request: Request, { params }: Context) {
+export async function DELETE(request: Request, { params }: Context) {
   const auth: ApiContext = await requireApiAccess({
     module: 'goals',
     permission: 'projects.edit',
   })
   if (auth.response) return auth.response
 
+  const queryClear = new URL(request.url).searchParams.get('clearIssues')
+  let clearIssues: boolean | undefined
+  if (queryClear !== null) {
+    const parsedClear = clearIssuesQuerySchema.safeParse(queryClear)
+    if (!parsedClear.success)
+      return apiJson(
+        { error: 'Enter a valid goal delete request.' },
+        { status: 422 }
+      )
+    clearIssues = parsedClear.data
+  }
+
   const { goalId } = await params
+  const options = {
+    ...(clearIssues !== undefined ? { clearIssues } : {}),
+    ...(auth.userId ? { actorUserId: auth.userId } : {}),
+  }
   const result = await projects.goals.delete(
     auth.orgId,
-    decodeURIComponent(goalId)
+    decodeURIComponent(goalId),
+    Object.keys(options).length > 0 ? options : undefined
   )
   if (result.error)
-    return apiJson(
-      { error: result.error.message },
-      { status: errorStatus(result.error.code) }
-    )
+    return apiJson(result, {
+      status: errorStatus(result.error.code),
+    })
 
   return apiJson({ data: result.data })
 }

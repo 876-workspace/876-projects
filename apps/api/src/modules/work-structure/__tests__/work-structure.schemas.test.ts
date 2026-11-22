@@ -7,6 +7,7 @@ import {
   createWorkItemTypeBodySchema,
   createWorkflowStateBodySchema,
   customFieldValueInputSchema,
+  deleteGoalQuerySchema,
   goalListQuerySchema,
   organizationParamsSchema,
   setCustomFieldValueBodySchema,
@@ -296,6 +297,33 @@ describe('updateGoalBodySchema', () => {
     expect(updateGoalBodySchema.safeParse({ key: 'v2' }).success).toBe(
       false
     )
+  })
+})
+
+describe('deleteGoalQuerySchema', () => {
+  it('accepts empty query and query-string booleans with optional actorUserId', () => {
+    expect(deleteGoalQuerySchema.parse({})).toEqual({})
+    expect(
+      deleteGoalQuerySchema.parse({
+        clearIssues: 'true',
+        actorUserId: 'usr_1',
+      })
+    ).toEqual({ clearIssues: true, actorUserId: 'usr_1' })
+    expect(deleteGoalQuerySchema.parse({ clearIssues: 'false' })).toEqual({
+      clearIssues: false,
+    })
+  })
+
+  it('rejects non-string booleans, invalid values, and unknown keys', () => {
+    expect(deleteGoalQuerySchema.safeParse({ clearIssues: true }).success).toBe(
+      false
+    )
+    expect(
+      deleteGoalQuerySchema.safeParse({ clearIssues: 'yes' }).success
+    ).toBe(false)
+    expect(
+      deleteGoalQuerySchema.safeParse({ unknown: '1' }).success
+    ).toBe(false)
   })
 })
 

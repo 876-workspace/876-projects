@@ -85,6 +85,7 @@ const {
       retrieveDefaultWorkItemType: vi.fn(),
       listWorkflowStates: vi.fn(),
       retrieveGoal: vi.fn(),
+      lockLiveGoal: vi.fn(),
       listCustomFields: vi.fn(),
       listCustomFieldValues: vi.fn(),
       retrieveCustomField: vi.fn(),

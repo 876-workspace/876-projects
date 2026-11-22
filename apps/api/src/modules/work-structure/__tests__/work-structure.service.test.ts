@@ -257,6 +257,10 @@ function resetRepositoryDefaults() {
   repository.updateGoal.mockImplementation(
     async (_tenantId, _id, patch) => ({ ...goalRow, ...patch })
   )
+  repository.deleteGoal.mockResolvedValue({
+    status: 'deleted',
+    clearedIssueCount: 0,
+  })
   repository.listCustomFields.mockResolvedValue([])
   repository.retrieveCustomField.mockResolvedValue(null)
   repository.retrieveCustomFieldByKey.mockResolvedValue(null)
@@ -798,9 +802,92 @@ describe('goals', () => {
       tenant.id,
       project.id,
       'ms_1',
-      expect.any(BigInt)
+      expect.any(BigInt),
+      {}
     )
-    expect(result.data?.deleted).toBe(true)
+    expect(result.data).toEqual({
+      object: 'projects.goal',
+      id: 'ms_1',
+      deleted: true,
+      clearedIssueCount: 0,
+    })
+  })
+
+  it('refuses to delete a goal with live issues unless clearIssues is requested', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    repository.deleteGoal.mockResolvedValueOnce({
+      status: 'has-issues',
+      issueCount: 4,
+    })
+
+    const result = await service.removeGoal('org_1', 'ms_1')
+
+    expect(result.data).toBeNull()
+    expect(result.error).toMatchObject({
+      code: 'projects/goal-has-issues',
+      httpStatus: 409,
+      details: { issueCount: 4 },
+    })
+    expect(result.error?.message).toContain('4 live Issues')
+    expect(result.error?.message).toContain('clearIssues: true')
+
+    repository.deleteGoal.mockResolvedValueOnce({
+      status: 'has-issues',
+      issueCount: 1,
+    })
+    const single = await service.removeGoal('org_1', 'ms_1')
+    expect(single.error?.message).toContain('1 live Issue.')
+    expect(single.error?.message).toContain('clearIssues: true')
+  })
+
+  it('clears live issues and deletes the goal when clearIssues is true', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    repository.deleteGoal.mockResolvedValueOnce({
+      status: 'deleted',
+      clearedIssueCount: 2,
+    })
+
+    const result = await service.removeGoal('org_1', 'ms_1', {
+      clearIssues: true,
+      actorUserId: 'usr_1',
+    })
+
+    expect(repository.deleteGoal).toHaveBeenCalledWith(
+      tenant.id,
+      project.id,
+      'ms_1',
+      expect.any(BigInt),
+      { clearIssues: true, actorUserId: 'usr_1' }
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toEqual({
+      object: 'projects.goal',
+      id: 'ms_1',
+      deleted: true,
+      clearedIssueCount: 2,
+    })
+  })
+
+  it('returns goal-not-found when the goal is already deleted or belongs to another tenant', async () => {
+    repository.retrieveGoal.mockResolvedValue(null)
+    const missing = await service.removeGoal('org_1', 'ms_deleted')
+    expect(missing.error?.code).toBe('projects/goal-not-found')
+
+    repository.retrieveGoal.mockResolvedValueOnce(goalRow)
+    repository.deleteGoal.mockResolvedValueOnce({ status: 'not-found' })
+    const concurrent = await service.removeGoal('org_1', 'ms_1')
+    expect(concurrent.error?.code).toBe('projects/goal-not-found')
+  })
+
+  it('never treats an unknown or undefined deleteGoal repository outcome as success', async () => {
+    repository.retrieveGoal.mockResolvedValue(goalRow)
+    repository.deleteGoal.mockResolvedValueOnce(undefined)
+    await expect(service.removeGoal('org_1', 'ms_1')).rejects.toThrow()
+
+    repository.deleteGoal.mockResolvedValueOnce({ status: 'unexpected' })
+    await expect(service.removeGoal('org_1', 'ms_1')).rejects.toThrow(
+      /Unexpected deleteGoal repository outcome/
+    )
   })
 })
 

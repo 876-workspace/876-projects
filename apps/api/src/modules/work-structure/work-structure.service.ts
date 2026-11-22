@@ -23,6 +23,7 @@ import type {
   CreateWorkItemTypeBody,
   CreateWorkflowStateBody,
   CustomFieldValueInput,
+  DeleteGoalOptions,
   UpdateCustomFieldBody,
   UpdateGoalBody,
   UpdateWorkItemTypeBody,
@@ -309,6 +310,15 @@ export async function resolveDefaultWorkItemType(tenantId: string) {
 
 export async function resolveGoalById(tenantId: string, id: string) {
   return repository.retrieveGoal(tenantId, id)
+}
+
+export async function lockLiveGoal(
+  transaction: repository.GoalLockTransaction,
+  tenantId: string,
+  goalId: string,
+  options?: { projectId?: string | null; mode?: repository.GoalLockMode }
+) {
+  return repository.lockLiveGoal(transaction, tenantId, goalId, options)
 }
 
 export async function resolveTaskListById(tenantId: string, id: string) {
@@ -649,19 +659,60 @@ export async function updateGoal(
 
 export async function removeGoal(
   organizationId: string,
-  id: string
+  id: string,
+  options: DeleteGoalOptions = {}
 ): Promise<
-  ServiceResult<{ object: 'projects.goal'; id: string; deleted: true }>
+  ServiceResult<{
+    object: 'projects.goal'
+    id: string
+    deleted: true
+    clearedIssueCount: number
+  }>
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
   const goal = await repository.retrieveGoal(resolved.tenant.id, id)
   if (!goal)
     return { data: null, error: getError('projects/goal-not-found') }
-  await repository.deleteGoal(resolved.tenant.id, goal.projectId, id, now())
-  return {
-    data: { object: 'projects.goal', id, deleted: true },
-    error: null,
+  const outcome = await repository.deleteGoal(
+    resolved.tenant.id,
+    goal.projectId,
+    id,
+    now(),
+    options
+  )
+  switch (outcome.status) {
+    case 'not-found':
+      return { data: null, error: getError('projects/goal-not-found') }
+    case 'has-issues':
+      return {
+        data: null,
+        error: getError('projects/goal-has-issues', {
+          ...(outcome.issueCount === 1
+            ? {
+                message:
+                  'This Goal still has 1 live Issue. Clear its Goal first, or pass clearIssues: true to clear it and delete the Goal.',
+              }
+            : { params: { issueCount: outcome.issueCount } }),
+          details: { issueCount: outcome.issueCount },
+        }),
+      }
+    case 'deleted':
+      return {
+        data: {
+          object: 'projects.goal',
+          id,
+          deleted: true,
+          clearedIssueCount: outcome.clearedIssueCount,
+        },
+        error: null,
+      }
+    default: {
+      const unexpected: never = outcome
+      throw new Error(
+        `Unexpected deleteGoal repository outcome: ${JSON.stringify(unexpected)}`
+      )
+    }
   }
 }
 

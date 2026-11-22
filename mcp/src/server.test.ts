@@ -132,7 +132,7 @@ describe('server', () => {
       'projects_write',
     ])
     const toolsRes = listOperations(registry)
-    expect(toolsRes.tools.length).toBe(233)
+    expect(toolsRes.tools.length).toBe(234)
     expect(toolsRes.tools.map((tool) => tool.name).sort()).toEqual(
       [
         'runtime_capabilities.get',
@@ -290,6 +290,7 @@ describe('server', () => {
         'development.reconcile',
         'development_reconciliation_candidate.list',
         'goal.create',
+        'goal.delete',
         'goal.update',
         'label.list',
         'phase_note.create',
@@ -511,6 +512,7 @@ describe('server', () => {
       'verification.update',
       'acceptance_criteria.update',
       'acceptance_criteria.delete',
+      'goal.delete',
     ]
     for (const name of updateTools) {
       const tool = toolMap.get(name)
@@ -549,8 +551,8 @@ describe('server', () => {
     )
     const toolsRes = listOperations(registry)
 
-    expect(toolsRes.tools.length).toBe(233)
-    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(233)
+    expect(toolsRes.tools.length).toBe(234)
+    expect(new Set(toolsRes.tools.map((tool) => tool.name)).size).toBe(234)
 
     for (const tool of toolsRes.tools) {
       expect(tool.inputSchema, `${tool.name} inputSchema`).toBeDefined()
