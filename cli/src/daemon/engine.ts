@@ -68,7 +68,10 @@ import {
 } from './processes.js'
 import { descendants, readProcfs, type ProcessTable } from './observer.js'
 import { buildRecoveryReport } from './recovery-report.js'
+import { recordLaunchedHarnessModel } from './preflight.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
+import { hostEnvironmentFromProcess } from '../env.js'
+import type { HarnessId } from '../harness.js'
 import { formatEndNotice } from './notices.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import {
@@ -155,6 +158,26 @@ export type LaunchTapRuntime = {
   revokeObserverCredential?: (credentialId: string) => Promise<void>
   observerTokens?: ObserverTokens
   onObserverCleared?: () => void
+  /** Profile env overrides for account-scoped cache keying (only non-secret config dirs are retained). */
+  profileEnv?: Record<string, string>
+  /** Verified harness CLI version at launch, when known. */
+  harnessVersion?: string | null
+}
+
+const MODEL_CACHE_ENV_KEYS = ['HOME', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR'] as const
+
+function extractModelCacheEnv(
+  env: Record<string, string> | undefined
+): Record<string, string> {
+  if (!env) return {}
+  const picked: Record<string, string> = {}
+  for (const key of MODEL_CACHE_ENV_KEYS) {
+    const value = env[key]
+    if (typeof value === 'string' && value.trim()) {
+      picked[key] = value
+    }
+  }
+  return picked
 }
 
 export type EngineTapOptions = LaunchTapRuntime & {
@@ -238,6 +261,7 @@ export class Engine {
   private readonly consumed = new Map<string, number>()
   private readonly finalizing = new Set<string>()
   private readonly retrying = new Set<string>()
+  private readonly modelRecorded = new Map<string, Promise<void>>()
   private readonly startupEvidence = new Map<string, QuotaParse>()
   private heartbeatTicks = 0
   /** Per entry: the running usage capture, the transcript path and how many readings were posted. */
@@ -548,6 +572,13 @@ export class Engine {
     const existing = this.byExecution(params.executionId)
     if (existing && !this.retrying.delete(params.executionId)) return { accepted: true, state: existing.phase, warnings: [] }
     const id = `exec:${params.executionId}`
+    const profileEnv = extractModelCacheEnv(
+      tapRuntime?.profileEnv ?? params.env
+    )
+    const harnessVersion =
+      tapRuntime?.harnessVersion !== undefined
+        ? tapRuntime.harnessVersion
+        : (params.tap?.harnessVersion ?? undefined)
     const entry: Entry = {
       id,
       managed: true,
@@ -578,6 +609,8 @@ export class Engine {
         account: params.account ?? null,
         usageAccount: params.usageAccount ?? null,
         accountRef: params.accountRef ?? null,
+        ...(Object.keys(profileEnv).length > 0 ? { profileEnv } : {}),
+        ...(harnessVersion !== undefined ? { harnessVersion } : {}),
         reportPath: params.reportPath ?? null,
         goalRequested: params.goalRequested ?? false,
         ...(params.tap ? { tap: params.tap } : {}),
@@ -623,6 +656,7 @@ export class Engine {
     this.children.delete(entry.id)
     this.intents.delete(entry.id)
     this.connected.delete(entry.id)
+    this.modelRecorded.delete(entry.id)
     this.pollingStartup.delete(entry.id)
     this.startupEvidence.delete(entry.id)
     this.finalizing.delete(entry.id)
@@ -776,6 +810,9 @@ export class Engine {
         )
       },
       handleHook,
+      onModelTurnSucceeded: async () => {
+        await this.recordModelStarted(entry)
+      },
     }
 
     const parser = spec.createParser({
@@ -919,7 +956,7 @@ export class Engine {
           now: Math.floor(now / 1000),
           buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
         })
-        if (parsed.class !== 'none') {
+        if (parsed.class === 'quota' || parsed.class === 'auth') {
           this.startupEvidence.set(entry.id, parsed)
           const classification = classifyExit({ exitCode: 1, signal: null, exitKnown: true,
             connected: this.connected.has(entry.id), managed: true, outputTail: tail,
@@ -1027,6 +1064,38 @@ export class Engine {
         )
       }
     }
+  }
+
+  private async recordModelStarted(entry: Entry): Promise<void> {
+    if (!entry.launch?.harness || !entry.launch?.model) return
+    const existing = this.modelRecorded.get(entry.id)
+    if (existing) {
+      await existing
+      return
+    }
+    const rawAccount =
+      entry.launch.usageAccount ??
+      (entry.launch.account &&
+      !entry.launch.account.startsWith('~') &&
+      !entry.launch.account.startsWith('/')
+        ? entry.launch.account
+        : undefined)
+    const writePromise = recordLaunchedHarnessModel({
+      harness: entry.launch.harness as HarnessId,
+      model: entry.launch.model,
+      account: rawAccount ?? undefined,
+      host: {
+        ...hostEnvironmentFromProcess(),
+        homeDir: this.options.homeDir,
+      },
+      profileEnv: entry.launch.profileEnv ?? {},
+      harnessVersion:
+        entry.launch.harnessVersion !== undefined
+          ? entry.launch.harnessVersion
+          : (entry.launch.tap?.harnessVersion ?? undefined),
+    })
+    this.modelRecorded.set(entry.id, writePromise)
+    await writePromise
   }
 
   // --- exit and finalization ---------------------------------------------
@@ -1167,7 +1236,12 @@ export class Engine {
       buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
     })
     const startupEvidence = this.startupEvidence.get(entry.id)
-    if (startupEvidence && !workerReport && exit.cause === 'exit') {
+    if (
+      startupEvidence &&
+      (startupEvidence.class === 'quota' || startupEvidence.class === 'auth') &&
+      !workerReport &&
+      exit.cause === 'exit'
+    ) {
       classification.endReason = startupEvidence.class === 'auth' ? 'auth' : 'usage-limit'
       classification.endClass = startupEvidence.class === 'auth' ? 'auth' : 'quota'
       classification.outcome = 'failed'
@@ -1178,16 +1252,34 @@ export class Engine {
         windowInferred: startupEvidence.windowInferred,
       }
     }
-    if (entry.launch?.tap && classification.endClass === 'crash') {
+    if (
+      entry.launch?.tap &&
+      classification.endClass === 'crash' &&
+      !classification.modelError
+    ) {
       classification.endDetail = exit.signal
         ? `Ended by ${exit.signal}.`
         : exit.code === null ? 'The worker process failed to start.' : `Exited with code ${exit.code}.`
     }
-    if (entry.managed && !workerReport && exit.cause === 'exit' &&
+    if (
+      entry.managed &&
+      !workerReport &&
+      exit.cause === 'exit' &&
       exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
-      (classification.endReason === 'usage-limit' || classification.endReason === 'auth') &&
+      !classification.modelError &&
+      (classification.endReason === 'usage-limit' ||
+        classification.endReason === 'auth') &&
       this.options.onStartupFailure &&
-      await this.options.onStartupFailure(entry, classification, outputTail ?? '')) return
+      (await this.options.onStartupFailure(
+        entry,
+        classification,
+        outputTail ?? ''
+      ))
+    )
+      return
+    if (classification.endClass === 'ok' && !classification.modelError) {
+      await this.recordModelStarted(entry)
+    }
     let reportId = workerReport?.id ?? null
     const externalT3Owned =
       !entry.managed &&
@@ -1326,6 +1418,7 @@ export class Engine {
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
     this.startupEvidence.delete(entry.id)
+    this.modelRecorded.delete(entry.id)
     this.intents.delete(entry.id)
     this.notify(this.state.entries[entry.id]!)
     void this.admitQueued()

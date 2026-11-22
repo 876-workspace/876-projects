@@ -457,20 +457,40 @@ describe('incident replay', () => {
       expect((await client.call('status', {})).processes).toHaveLength(0)
     })
 
-    it('5. an invalid model id lists the valid ids and starts no process', async () => {
+    it('5. an unknown model id launches with a warning, while a flag-like model is refused', async () => {
       await profiles()
-      const fake = delegationApi([{ ...initial, rawProfile: 'fast' }])
+      const fake = delegationApi([
+        { ...initial, rawProfile: 'fast' },
+        {
+          ...initial,
+          id: 'exec_flag_model',
+          rawProfile: null,
+          harnessKey: 'codex',
+          rawModelIdentifier: '--bad-flag',
+        },
+      ])
       const { client } = await start({
         delegationApi: fake.api,
         probes: { ...PROBES, listModels: async () => ['gpt-5.1', 'gpt-5.2'] },
       })
-      const result = await client.call('delegation.start', {
+      const unknownResult = await client.call('delegation.start', {
         executionId: 'exec_initial',
         cwd: repo,
       })
-      expect(result).toMatchObject({ ok: false, code: 'invalid-model' })
-      expect(!result.ok && result.error).toContain('gpt-5.1')
-      expect((await client.call('status', {})).processes).toHaveLength(0)
+      expect(unknownResult).toMatchObject({
+        ok: true,
+        profile: 'fast',
+        warnings: expect.arrayContaining([
+          expect.stringContaining('model "gpt-5.4" is not in the known models'),
+        ]),
+      })
+      await until(() => updates('exited').length >= 1)
+
+      const flagResult = await client.call('delegation.start', {
+        executionId: 'exec_flag_model',
+        cwd: repo,
+      })
+      expect(flagResult).toMatchObject({ ok: false, code: 'invalid-model' })
     })
 
     it('10. quota exhaustion suspends the account bucket until the parsed reset and retries startup once', async () => {

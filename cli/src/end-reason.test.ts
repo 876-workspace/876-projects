@@ -248,7 +248,92 @@ describe('classifyWorkerEnd', () => {
           'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}\n',
       })
       expect(end.reason).toBe('crashed')
+      expect(end.modelError).toBe(true)
       expect(end.detail).toContain('not supported')
+    })
+  })
+
+  describe('model rejection classification', () => {
+    it.each([
+      [
+        'codex structured model_not_found',
+        'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}\n',
+      ],
+      [
+        'codex exec --json detail',
+        '{"type":"error","message":"{\\"detail\\":\\"The \'gpt-99\' model is not supported when using Codex with a ChatGPT account.\\"}"}\n',
+      ],
+      [
+        'claude stream-json result',
+        '{"type":"result","subtype":"success","is_error":true,"result":"There\'s an issue with the selected model (claude-bogus). It may not exist or you may not have access to it."}\n',
+      ],
+      [
+        'claude Anthropic 404',
+        'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-bogus-99"}}\n',
+      ],
+      [
+        'agy unknown model',
+        'Error: unknown model "gemini-99". Run \'agy models\' to see available models.\n',
+      ],
+      [
+        'agy AGY_ERROR not found',
+        'AGY_ERROR: {"short_error":"NOT_FOUND (code 404): Model \'gemini-99-high\' was not found"}\n',
+      ],
+    ])('marks modelError on failed exit for %s', (_name, outputTail) => {
+      const end = classifyWorkerEnd({ ...base, outputTail })
+      expect(end.outcome).toBe('failed')
+      expect(end.reason).toBe('crashed')
+      expect(end.modelError).toBe(true)
+    })
+
+    it('rejects false positives: data model not found, capacity, quota naming a model, and exit 0', () => {
+      const dataModel = classifyWorkerEnd({
+        ...base,
+        outputTail: 'Error: data model not found\n',
+      })
+      expect(dataModel.modelError).toBeFalsy()
+      expect(dataModel.reason).toBe('crashed')
+
+      const capacity = classifyWorkerEnd({
+        ...base,
+        outputTail:
+          'Model claude-sonnet-5-5 is temporarily unavailable due to high demand\n',
+      })
+      expect(capacity.modelError).toBeFalsy()
+      expect(capacity.reason).toBe('crashed')
+
+      const quotaForModel = classifyWorkerEnd({
+        ...base,
+        outputTail: "You've hit your usage limit for gpt-6.2-sol\n",
+      })
+      expect(quotaForModel.modelError).toBeFalsy()
+      expect(quotaForModel.reason).toBe('usage-limit')
+
+      const quotaPlusModelWording = classifyWorkerEnd({
+        ...base,
+        outputTail:
+          "You've hit your usage limit for gpt-6.2-sol; the model is not supported on your current tier.\n",
+      })
+      expect(quotaPlusModelWording.modelError).toBeFalsy()
+      expect(quotaPlusModelWording.reason).toBe('usage-limit')
+
+      const authPlusModelWording = classifyWorkerEnd({
+        ...base,
+        outputTail:
+          'Authentication failed. Please run /login. Unknown model claude-sonnet-5-5.\n',
+      })
+      expect(authPlusModelWording.modelError).toBeFalsy()
+      expect(authPlusModelWording.reason).toBe('auth')
+
+      const cleanExit = classifyWorkerEnd({
+        ...base,
+        exitCode: 0,
+        outputTail:
+          '{"type":"error","status":400,"error":{"message":"The model is not supported.","code":"model_not_found"}}\n',
+      })
+      expect(cleanExit.modelError).toBeFalsy()
+      expect(cleanExit.outcome).toBe('completed')
+      expect(cleanExit.reason).toBe('exited-without-report')
     })
   })
 })

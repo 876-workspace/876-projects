@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,6 +13,10 @@ import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
 import type { ProcessTable } from './observer.js'
 import { Outbox, type QueuedOp } from './outbox.js'
+import {
+  resolveModelCacheAccountKey,
+  validateHarnessModel,
+} from './preflight.js'
 import { emptyState, type Entry } from './state.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 
@@ -840,5 +844,202 @@ describe('Engine stream tap', () => {
     }
     const endedEvent = runtimeEvents.find((ev) => ev.kind === 'session.ended')
     expect(endedEvent?.safeAttributes).toMatchObject({ endClass: 'ok' })
+  })
+
+  it('does not record a model in cache on session init when the run fails with model rejection', async () => {
+    const tokens = new ObserverTokens()
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_rej' }))
+    const revokeObserverCredential = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        revokeObserverCredential,
+        observerTokens: tokens,
+        pollMs: 10,
+      },
+    })
+
+    const initLine = JSON.stringify({
+      type: 'system',
+      subtype: 'init',
+      session_id: '22222222-2222-4222-8222-222222222222',
+      model: 'claude-bogus-99',
+    })
+    const syntheticLine = JSON.stringify({
+      type: 'assistant',
+      session_id: '22222222-2222-4222-8222-222222222222',
+      message: {
+        id: 'msg_synth_err',
+        model: '<synthetic>',
+        usage: { input_tokens: 0, output_tokens: 0 },
+        content: [{ type: 'text', text: 'model error' }],
+      },
+    })
+    const rejectLine = JSON.stringify({
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result:
+        "There's an issue with the selected model (claude-bogus-99). It may not exist or you may not have access to it.",
+      session_id: '22222222-2222-4222-8222-222222222222',
+    })
+    const script = [
+      `process.stdout.write(${JSON.stringify(initLine)} + '\\n');`,
+      `process.stdout.write(${JSON.stringify(syntheticLine)} + '\\n');`,
+      `process.stdout.write(${JSON.stringify(rejectLine)} + '\\n');`,
+      `setTimeout(() => process.exit(1), 50);`,
+    ].join(' ')
+
+    await launch(engine, outbox, [process.execPath, '-e', script], {
+      harness: 'claude',
+      model: 'claude-bogus-99',
+      tap: {
+        harness: 'claude',
+        harnessVersion: '2.1.330',
+        organizationId: 'org_1',
+        projectId: 'prj_1',
+        level: 'tool-metadata',
+        nativeSessionId: '22222222-2222-4222-8222-222222222222',
+      },
+    })
+
+    await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
+    await outbox.flush()
+
+    expect(registerObserver).toHaveBeenCalledTimes(1)
+    const cacheDir = join(home, '.876', 'cache')
+    const files = await readdir(cacheDir).catch(() => [])
+    expect(files).toEqual([])
+  })
+
+  it('records models after a successful model turn under the profile HOME key without leaking to other agy HOME profiles', async () => {
+    const agyHome1 = join(home, 'agy-home-1')
+    const agyHome2 = join(home, 'agy-home-2')
+    await mkdir(agyHome1, { recursive: true })
+    await mkdir(agyHome2, { recursive: true })
+
+    const tokens = new ObserverTokens()
+    const registerObserver = vi.fn(async () => ({ id: 'rtobs_agy_acct' }))
+    const revokeObserverCredential = vi.fn(async () => {})
+    const { engine, outbox } = await createEngine({
+      tap: {
+        registerObserver,
+        revokeObserverCredential,
+        observerTokens: tokens,
+        pollMs: 10,
+      },
+    })
+
+    const agyTurnLines = [
+      JSON.stringify({
+        event: 'init',
+        conversation_id: '33333333-3333-4333-8333-333333333333',
+        model: 'gemini-profile1-only-high',
+      }),
+      JSON.stringify({
+        event: 'step_update',
+        conversation_id: '33333333-3333-4333-8333-333333333333',
+        step_update: {
+          step_index: 1,
+          step_type: 'agent_response',
+          model: 'gemini-profile1-only-high',
+          usage: { input_tokens: 100, output_tokens: 25 },
+        },
+      }),
+      JSON.stringify({
+        event: 'result',
+        conversation_id: '33333333-3333-4333-8333-333333333333',
+        result: { status: 'success' },
+      }),
+    ]
+    const script = `process.stdout.write(${JSON.stringify(agyTurnLines.join('\n') + '\n')}); setTimeout(() => process.exit(0), 50)`
+
+    await engine.launch(
+      {
+        executionId: 'exe_agy_1',
+        parentExecutionId: 'exe_parent',
+        command: [process.execPath, '-e', script],
+        env: { HOME: agyHome1 },
+        cwd,
+        harness: 'agy',
+        model: 'gemini-profile1-only-high',
+        usageAccount: 'agy',
+        account: join(agyHome1, '.gemini'),
+        tap: {
+          harness: 'agy',
+          harnessVersion: '1.5.9',
+          organizationId: 'org_1',
+          projectId: 'prj_1',
+          level: 'tool-metadata',
+        },
+      },
+      {
+        profileEnv: { HOME: agyHome1 },
+        harnessVersion: '1.5.9',
+      }
+    )
+    await engine.start()
+
+    await until(
+      () => engine.state.entries['exec:exe_agy_1']?.phase === 'finalized'
+    )
+    await outbox.flush()
+
+    const cacheDir = join(home, '.876', 'cache')
+    const expectedKey = resolveModelCacheAccountKey('agy', undefined, home, {
+      HOME: agyHome1,
+    })
+    const files = await readdir(cacheDir)
+    expect(files).toEqual([`models-agy-${expectedKey}.json`])
+
+    const host = {
+      homeDir: home,
+      pathDirs: ['/usr/bin'],
+      platform: 'linux' as const,
+      pathSeparator: ':',
+    }
+    const probeHome1 = vi.fn(async () => ['gemini-4-argon-high'])
+    const checkHome1 = await validateHarnessModel({
+      harness: 'agy',
+      model: 'gemini-profile1-only-high',
+      host,
+      profileEnv: { HOME: agyHome1 },
+      harnessVersion: '1.5.9',
+      listModels: probeHome1,
+    })
+    expect(checkHome1).toEqual({
+      ok: true,
+      resolvedModel: 'gemini-profile1-only-high',
+    })
+    expect(probeHome1).not.toHaveBeenCalled()
+
+    const probeHome2 = vi.fn(async () => ['gemini-4-argon-high'])
+    const checkHome2 = await validateHarnessModel({
+      harness: 'agy',
+      model: 'gemini-profile1-only-high',
+      host,
+      profileEnv: { HOME: agyHome2 },
+      harnessVersion: '1.5.9',
+      listModels: probeHome2,
+    })
+    expect(checkHome2.ok).toBe(true)
+    if (checkHome2.ok) {
+      expect(checkHome2.warning).toContain('gemini-profile1-only-high')
+    }
+    expect(probeHome2).toHaveBeenCalledTimes(1)
+
+    const probeDefault = vi.fn(async () => ['gemini-4-argon-high'])
+    const checkDefault = await validateHarnessModel({
+      harness: 'agy',
+      model: 'gemini-profile1-only-high',
+      host,
+      harnessVersion: '1.5.9',
+      listModels: probeDefault,
+    })
+    expect(checkDefault.ok).toBe(true)
+    if (checkDefault.ok) {
+      expect(checkDefault.warning).toContain('gemini-profile1-only-high')
+    }
+    expect(probeDefault).toHaveBeenCalledTimes(1)
   })
 })

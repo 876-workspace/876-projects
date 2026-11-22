@@ -80,6 +80,8 @@ type StoredExecution = {
   taskId?: string
   assignedIssueId?: string
   rawProfile?: string | null
+  harnessKey?: string | null
+  rawModelIdentifier?: string | null
   continuationNote?: string | null
 }
 
@@ -713,28 +715,76 @@ if (args.includes('gpt-5.4')) {
     expect(fake.created).toHaveLength(0)
   }, 20_000)
 
-  it('records startup_failed when preflight fails and starts no process', async () => {
-    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+  it('launches an unknown model with a warning, and records startup_failed without starting a process when a flag-like model is refused', async () => {
+    const fake = fakeApi([
+      { ...initial, rawProfile: 'fast' },
+      {
+        ...initial,
+        id: 'exec_bad_model',
+        rawProfile: null,
+        harnessKey: 'codex',
+        rawModelIdentifier: '-p',
+      },
+    ])
     const client = await startDaemon(fake, {
       ...PROBES,
       listModels: async () => ['gpt-5.1'],
     })
 
-    const result = await client.call('delegation.start', {
+    const launched = await client.call('delegation.start', {
       executionId: 'exec_initial',
+      cwd: work,
+    })
+    expect(launched).toMatchObject({
+      ok: true,
+      profile: 'fast',
+      warnings: expect.arrayContaining([
+        expect.stringContaining('model "gpt-5.4" is not in the known models'),
+      ]),
+    })
+    await nextEvent(client, 'exec_initial')
+
+    const result = await client.call('delegation.start', {
+      executionId: 'exec_bad_model',
       cwd: work,
     })
 
     expect(result).toMatchObject({ ok: false, code: 'invalid-model' })
-    expect(fake.runtimeUpdates).toEqual([
-      {
-        id: 'exec_initial',
-        body: expect.objectContaining({ runtimeStatus: 'startup_failed' }),
-      },
-    ])
-    const { processes } = await client.call('status', {})
-    expect(processes).toHaveLength(0)
-  })
+    expect(fake.runtimeUpdates).toContainEqual({
+      id: 'exec_bad_model',
+      body: expect.objectContaining({ runtimeStatus: 'startup_failed' }),
+    })
+  }, 20_000)
+
+  it('surfaces a harness model rejection as a model error and never suspends the account', async () => {
+    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const client = await startDaemon(fake)
+    await writeFile(
+      join(work, 'fake-harness.js'),
+      'console.error(\'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}\'); process.exit(1)\n'
+    )
+
+    await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+    const { event } = await nextEvent(client, 'exec_initial')
+    expect(event).not.toBeNull()
+    expect(fake.upserts).toHaveLength(0)
+    expect(fake.created).toHaveLength(0)
+    const terminalUpdate = delivered.find(
+      (op) =>
+        op.kind === 'runtime-update' &&
+        (op.body.runtimeStatus === 'startup_failed' ||
+          op.body.runtimeStatus === 'exited')
+    )
+    expect(terminalUpdate?.body).toMatchObject({
+      endReason: 'crashed',
+      endDetail:
+        'The model is not supported when using Codex with a ChatGPT account.',
+      endNotice: expect.stringContaining('876-ended: invalid-model'),
+    })
+  }, 20_000)
 
   it('asks the execution rules about every candidate and its account before launch', async () => {
     const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])

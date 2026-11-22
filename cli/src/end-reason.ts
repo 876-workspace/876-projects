@@ -6,6 +6,111 @@ export type WorkerEnd = {
   outcome: AgentSessionOutcome
   reason: AgentEndReason | null
   detail: string | null
+  modelError?: boolean
+}
+
+export const STRUCTURED_MODEL_ERROR_CODE = new RegExp(
+  [
+    '\\b(?:model_not_found|invalid_model|model_not_supported|unknown_model|unsupported_model)\\b',
+    '"type"\\s*:\\s*"not_found_error"[^\\n}]{0,200}"message"\\s*:\\s*"model:\\s*[^"\\s]+',
+    '"message"\\s*:\\s*"model:\\s*[^"\\s]+[^\\n}]{0,200}"type"\\s*:\\s*"not_found_error"',
+  ].join('|'),
+  'i'
+)
+
+const CAPACITY_OR_TRANSIENT =
+  /\b(?:capacity|overloaded|high demand|temporarily unavailable|currently unavailable|temporarily not available|currently not available|service unavailable|try again later)\b|\b(?:503|529)\b/i
+
+export const MODEL_REJECTION = new RegExp(
+  [
+    STRUCTURED_MODEL_ERROR_CODE.source,
+    '\\b(?:unknown|invalid|unsupported|unrecognized|no such|nonexistent)\\s+model\\b',
+    '\\bissue with the selected model\\b',
+    '\\bhas no model\\b',
+    "(?:^|[:\"'({\\s])the\\s+(?:['\"`][\\w.:/@-]+['\"`]\\s+)?model(?:\\s+['\"`]?[\\w.:/@-]+['\"`]?)?\\s+(?:is not supported|does not exist|doesn't exist|was not found|could not be found|is not valid|is invalid|is unknown|is not recognized|may not exist)\\b",
+    "^(?:(?:(?:api\\s+)?error|err|fatal|not_found|invalid_argument)(?:\\s*\\([^)\\n]{1,30}\\))?\\s*:\\s*)?(?:requested\\s+|selected\\s+|specified\\s+)?model\\s+(?:['\"`][\\w.:/@-]+['\"`]|[a-z0-9][\\w.:/@-]*[0-9._/-][\\w.:/@-]*)(?:\\s+(?:is|was))?\\s+(?:not found|does not exist|doesn't exist|is not supported|not supported|is invalid|is unknown|not recognized|unrecognized)\\b",
+    "\\b(?:do not|don't) have access to (?:the )?(?:requested |selected |specified )?(?:model\\b|['\"`][\\w.:/@-]+['\"`]\\s+model\\b)",
+  ].join('|'),
+  'i'
+)
+
+const STRUCTURED_CODE_NAMES = new Set([
+  'model_not_found',
+  'invalid_model',
+  'model_not_supported',
+  'unknown_model',
+  'unsupported_model',
+])
+
+export function isStructuredModelError(
+  rawText: string,
+  meta?: {
+    errorCode?: string | null
+    errorType?: string | null
+    message?: string | null
+  }
+): boolean {
+  const code = meta?.errorCode?.trim().toLowerCase()
+  if (code && STRUCTURED_CODE_NAMES.has(code)) return true
+  const type = meta?.errorType?.trim().toLowerCase()
+  const message = meta?.message ?? rawText
+  if (type === 'not_found_error' && /^\s*model:\s*\S+/i.test(message)) {
+    return true
+  }
+  return STRUCTURED_MODEL_ERROR_CODE.test(rawText)
+}
+
+export function isModelRejection(text: string): boolean {
+  if (isStructuredModelError(text)) return true
+  if (
+    CAPACITY_OR_TRANSIENT.test(text) ||
+    USAGE_LIMIT.test(text) ||
+    AUTH.test(text)
+  ) {
+    return false
+  }
+  if (MODEL_REJECTION.test(text)) return true
+  const cleaned = cleanModelErrorMessage(text)
+  if (cleaned !== text) {
+    if (
+      CAPACITY_OR_TRANSIENT.test(cleaned) ||
+      USAGE_LIMIT.test(cleaned) ||
+      AUTH.test(cleaned)
+    ) {
+      return false
+    }
+    return MODEL_REJECTION.test(cleaned)
+  }
+  return false
+}
+
+export function cleanModelErrorMessage(raw: string): string {
+  let current = raw.trim()
+  for (let depth = 0; depth < 2; depth++) {
+    const braceStart = current.indexOf('{')
+    const braceEnd = current.lastIndexOf('}')
+    if (braceStart < 0 || braceEnd <= braceStart) break
+    try {
+      const parsed = JSON.parse(
+        current.slice(braceStart, braceEnd + 1)
+      ) as Record<string, unknown>
+      const inner =
+        parsed.msg && typeof parsed.msg === 'object'
+          ? (parsed.msg as Record<string, unknown>)
+          : parsed
+      const extracted =
+        errorText(inner.error) ??
+        text(inner.detail) ??
+        text(inner.message) ??
+        text(inner.short_error) ??
+        text(inner.result)
+      if (!extracted) break
+      current = extracted.trim()
+    } catch {
+      break
+    }
+  }
+  return current
 }
 
 export type WorkerEndInput = {
@@ -23,11 +128,11 @@ export type WorkerEndInput = {
 const httpCode = (code: number, phrase: string) =>
   `(?:\\b(?:http(?:/[\\d.]+)?|status(?: code)?|error(?: code)?)\\W{0,3}${code}\\b|\\b${code}\\s+${phrase})`
 const USAGE_LIMIT = new RegExp(
-  `usage limit|resource[_ ]exhausted|quota (?:reached|exceeded|exhausted)|reached (?:today's|your|the) (?:daily )?limit|requires more credits|insufficient credits|rate[- ]limit(?:ed| exceeded| reached)|hit (?:the |a |your )?(?:rate )?limit|limit reached|out of (?:credits|tokens)|too many requests|${httpCode(429, 'too many requests')}`,
+  `usage limit|usage_limit_reached|resource[_ ]exhausted|quota (?:reached|exceeded|exhausted)|reached (?:today's|your|the) (?:daily )?limit|reached your [\\w'’ -]{1,40}? limit|requires more credits|insufficient credits|rate[- ]limit(?:ed| exceeded| reached)|hit (?:the |a |your )?(?:rate |session |weekly |monthly |[\\w'’ -]{1,40}? )?limit|session limit reached|weekly limit reached|limit reached|out of (?:credits|tokens)|too many requests|${httpCode(429, 'too many requests')}`,
   'i'
 )
 const AUTH = new RegExp(
-  `unauthori[sz]ed|not logged in|log ?in required|please (?:log|sign) ?in|invalid api key|authentication (?:failed|required|error)|token (?:expired|invalid)|${httpCode(401, 'unauthori[sz]ed')}`,
+  `unauthori[sz]ed|unauthenticated|not logged in|log ?in required|please (?:log|sign) ?in|please (?:run )?(?:codex )?\\/?login|sign in required|invalid api key|oauth token has expired|authentication[_ ](?:failed|required|error)|token (?:expired|invalid)|refresh token|${httpCode(401, 'unauthori[sz]ed')}`,
   'i'
 )
 const PERMISSION = new RegExp(
@@ -36,8 +141,15 @@ const PERMISSION = new RegExp(
 )
 const STOP_SIGNALS = new Set(['SIGTERM', 'SIGINT', 'SIGHUP'])
 
+export function isQuotaOrAuthMessage(text: string): boolean {
+  return USAGE_LIMIT.test(text) || AUTH.test(text)
+}
+
 const TERMINAL_EVENT =
-  /^(?:error|result|task_complete|turn\.failed|turn\.completed|response\.failed)$/
+  /^(?:AGY_ERROR|error|result|task_complete|turn\.failed|turn\.completed|response\.failed)$/
+const PREFIXED_JSON_ERROR =
+  /^(?:ERROR|API Error(?:\s+\d+)?):\s*(?:\d{3}\s+)?(\{.*\})\s*$/i
+const AGY_ERROR_PREFIX = /^AGY_ERROR:\s*(.+)$/i
 
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value : null
@@ -45,31 +157,238 @@ const errorText = (value: unknown): string | null =>
   value && typeof value === 'object'
     ? text((value as Record<string, unknown>).message)
     : text(value)
+const errorMeta = (
+  record: Record<string, unknown>
+): { errorCode: string | null; errorType: string | null } => {
+  const errObj =
+    record.error && typeof record.error === 'object'
+      ? (record.error as Record<string, unknown>)
+      : null
+  return {
+    errorCode: text(errObj?.code) ?? text(record.code),
+    errorType: text(errObj?.type) ?? text(record.error_type),
+  }
+}
+
+function extractEmbeddedErrorMeta(raw: string): {
+  errorCode: string | null
+  errorType: string | null
+} {
+  const braceStart = raw.indexOf('{')
+  const braceEnd = raw.lastIndexOf('}')
+  if (braceStart < 0 || braceEnd <= braceStart) {
+    return { errorCode: null, errorType: null }
+  }
+  try {
+    const parsed = JSON.parse(raw.slice(braceStart, braceEnd + 1)) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { errorCode: null, errorType: null }
+    }
+    const record = parsed as Record<string, unknown>
+    const inner =
+      record.msg && typeof record.msg === 'object'
+        ? (record.msg as Record<string, unknown>)
+        : record
+    return errorMeta(inner)
+  } catch {
+    return { errorCode: null, errorType: null }
+  }
+}
+
+export type TerminalFailureInfo = {
+  message: string
+  raw: string
+  /** Candidate lines (single message for harness events, individual tail lines for plain output). */
+  lines: string[]
+  errorCode: string | null
+  errorType: string | null
+  fromHarnessEvent: boolean
+}
 
 /**
  * The failure carried by one terminal event, or null when the event reports
  * success. Shapes: Codex `task_complete.error` (confirmed from the spec) and
- * `turn.failed`/`error` (from `codex exec --json`; NOT confirmed against a
- * live run), Antigravity `result` with `status: "error"`, Claude stream-json
- * `result` with `is_error` (unconfirmed). Anything else is not terminal.
+ * `turn.failed`/`error` (from `codex exec --json`), Antigravity `AGY_ERROR`
+ * and `result` with `status: "error"`, Claude stream-json `result` with
+ * `is_error`. Anything else is not terminal.
  */
-function terminalFailure(event: Record<string, unknown>): string | null {
+function terminalFailure(
+  event: Record<string, unknown>,
+  rawLine: string,
+  processFailed: boolean
+): TerminalFailureInfo | null {
+  const isAgyEvent = event.event === 'result'
   const inner =
-    event.msg && typeof event.msg === 'object'
-      ? (event.msg as Record<string, unknown>)
-      : event
-  const type = String(inner.type ?? event.type ?? '')
-  if (type === 'task_complete') return errorText(inner.error)
+    isAgyEvent && event.result && typeof event.result === 'object'
+      ? (event.result as Record<string, unknown>)
+      : event.msg && typeof event.msg === 'object'
+        ? (event.msg as Record<string, unknown>)
+        : event
+  const type = isAgyEvent
+    ? 'result'
+    : String(inner.type ?? event.type ?? '')
+  const meta = errorMeta(inner)
+  const build = (message: string | null): TerminalFailureInfo | null => {
+    if (!message) return null
+    const nestedMeta = extractEmbeddedErrorMeta(message)
+    const unwrapped = cleanModelErrorMessage(message)
+    return {
+      message: unwrapped || message,
+      raw: rawLine,
+      lines: [unwrapped || message],
+      errorCode: meta.errorCode ?? nestedMeta.errorCode,
+      errorType: meta.errorType ?? nestedMeta.errorType,
+      fromHarnessEvent: true,
+    }
+  }
+  if (type === 'AGY_ERROR') {
+    if (!processFailed) return null
+    return build(
+      text(inner.short_error) ??
+        text(inner.message) ??
+        errorText(inner.error)
+    )
+  }
+  if (type === 'task_complete') return build(errorText(inner.error))
   if (type === 'turn.failed' || type === 'response.failed')
-    return errorText(inner.error) ?? text(inner.message)
-  if (type === 'error') return text(inner.message) ?? errorText(inner.error)
-  if (type === 'result')
-    return event.status === 'error' ||
-      inner.status === 'error' ||
+    return build(errorText(inner.error) ?? text(inner.message))
+  if (type === 'error')
+    return build(text(inner.message) ?? errorText(inner.error) ?? text(inner.detail))
+  if (type === 'result') {
+    const status = String(inner.status ?? event.status ?? '').toLowerCase()
+    return status === 'error' ||
+      status === 'failed' ||
       inner.is_error === true
-      ? (errorText(inner.error) ?? text(inner.result) ?? text(inner.message))
+      ? build(
+          errorText(inner.error) ?? text(inner.result) ?? text(inner.message)
+        )
       : null
+  }
   return null
+}
+
+/**
+ * Extracts structured terminal failure info from the harness's last terminal
+ * event, or from the final plain lines when no structured events exist and
+ * the process failed.
+ */
+export function extractTerminalFailure(
+  outputTail: string,
+  processFailed: boolean
+): TerminalFailureInfo | null {
+  const lines = outputTail.split(/\r?\n/).filter((line) => line.trim())
+  let sawEvent = false
+  let last:
+    | { kind: 'json'; record: Record<string, unknown>; raw: string }
+    | { kind: 'agy-prefix'; info: TerminalFailureInfo }
+    | null = null
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!
+    const trimmed = line.trim()
+    const agyPrefix = AGY_ERROR_PREFIX.exec(trimmed)
+    if (agyPrefix) {
+      sawEvent = true
+      const rest = agyPrefix[1]!.trim()
+      let message = rest
+      let meta: { errorCode: string | null; errorType: string | null } = {
+        errorCode: null,
+        errorType: null,
+      }
+      if (rest.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(rest) as Record<string, unknown>
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            meta = errorMeta(parsed)
+            message =
+              text(parsed.short_error) ??
+              text(parsed.message) ??
+              errorText(parsed.error) ??
+              rest
+          }
+        } catch {
+          // Keep raw AGY_ERROR text
+        }
+      }
+      const prevLine = index > 0 ? lines[index - 1]!.trim() : ''
+      const contextLines =
+        prevLine &&
+        !prevLine.startsWith('{') &&
+        /^error:/i.test(prevLine)
+          ? [message, prevLine]
+          : [message]
+      last = {
+        kind: 'agy-prefix',
+        info: {
+          message,
+          raw: trimmed,
+          lines: contextLines,
+          errorCode: meta.errorCode,
+          errorType: meta.errorType,
+          fromHarnessEvent: true,
+        },
+      }
+      continue
+    }
+    if (trimmed.startsWith('{')) {
+      let event: unknown
+      try {
+        event = JSON.parse(trimmed)
+      } catch {
+        continue
+      }
+      if (!event || typeof event !== 'object' || Array.isArray(event)) continue
+      sawEvent = true
+      const record = event as Record<string, unknown>
+      const inner =
+        record.msg && typeof record.msg === 'object'
+          ? (record.msg as Record<string, unknown>)
+          : record
+      if (
+        record.event === 'result' ||
+        TERMINAL_EVENT.test(String(inner.type ?? record.type ?? ''))
+      ) {
+        last = { kind: 'json', record, raw: trimmed }
+      }
+      continue
+    }
+    const prefixed = PREFIXED_JSON_ERROR.exec(trimmed)
+    if (prefixed && processFailed) {
+      try {
+        const parsed = JSON.parse(prefixed[1]!) as unknown
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const record = parsed as Record<string, unknown>
+          if (record.type === 'error' || record.error !== undefined) {
+            sawEvent = true
+            last = {
+              kind: 'json',
+              record: { type: 'error', ...record },
+              raw: trimmed,
+            }
+          }
+        }
+      } catch {
+        // Treat as plain text
+      }
+    }
+  }
+  if (last) {
+    if (last.kind === 'agy-prefix') {
+      return processFailed ? last.info : null
+    }
+    return terminalFailure(last.record, last.raw, processFailed)
+  }
+  if (sawEvent || !processFailed) return null
+  const plain = lines.slice(-5).filter((line) => !line.trim().startsWith('{'))
+  return plain.length
+    ? {
+        message: plain.join(' '),
+        raw: plain.join('\n'),
+        lines: plain.map((line) => line.trim()),
+        errorCode: null,
+        errorType: null,
+        fromHarnessEvent: false,
+      }
+    : null
 }
 
 /**
@@ -83,31 +402,29 @@ export function terminalFailureMessage(
   outputTail: string,
   processFailed: boolean
 ): string | null {
-  const lines = outputTail.split(/\r?\n/).filter((line) => line.trim())
-  let sawEvent = false
-  let last: Record<string, unknown> | null = null
-  for (const line of lines) {
-    if (!line.startsWith('{')) continue
-    let event: unknown
-    try {
-      event = JSON.parse(line)
-    } catch {
-      continue
-    }
-    if (!event || typeof event !== 'object') continue
-    sawEvent = true
-    const record = event as Record<string, unknown>
-    const inner =
-      record.msg && typeof record.msg === 'object'
-        ? (record.msg as Record<string, unknown>)
-        : record
-    if (TERMINAL_EVENT.test(String(inner.type ?? record.type ?? '')))
-      last = record
+  return extractTerminalFailure(outputTail, processFailed)?.message ?? null
+}
+
+/**
+ * Finds a model-rejection line in a terminal failure without letting
+ * capacity, quota, or auth lines be misclassified as model errors.
+ */
+export function findModelRejectionLine(
+  terminal: TerminalFailureInfo
+): string | null {
+  if (isStructuredModelError(terminal.raw, terminal)) {
+    return terminal.raw
   }
-  if (last) return terminalFailure(last)
-  if (sawEvent || !processFailed) return null
-  const plain = lines.slice(-5).filter((line) => !line.startsWith('{'))
-  return plain.length ? plain.join(' ') : null
+  if (
+    CAPACITY_OR_TRANSIENT.test(terminal.message) ||
+    isQuotaOrAuthMessage(terminal.message)
+  ) {
+    return null
+  }
+  for (const line of terminal.lines) {
+    if (isModelRejection(line)) return line
+  }
+  return null
 }
 
 export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
@@ -133,22 +450,51 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
     return { outcome: 'handed_off', reason: null, detail: null }
   if (input.exitCode === 0 && input.reportResult === 'failed')
     return { outcome: 'failed', reason: null, detail: null }
-  const message = terminalFailureMessage(
+  const failedExit =
+    (input.exitCode !== null && input.exitCode !== 0) || input.signal !== null
+  const terminal = extractTerminalFailure(
     input.outputTail,
     input.exitCode !== 0 || input.signal !== null
   )
-  if (message)
+  if (terminal) {
+    if (failedExit && isStructuredModelError(terminal.raw, terminal)) {
+      const clean = cleanModelErrorMessage(terminal.raw) || terminal.message
+      return {
+        outcome: 'failed',
+        reason: 'crashed',
+        detail: sanitizeActivityText(clean, 140),
+        modelError: true,
+      }
+    }
     for (const [reason, pattern] of [
       ['usage-limit', USAGE_LIMIT],
       ['auth', AUTH],
-      ['permission-denied', PERMISSION],
     ] as const)
-      if (pattern.test(message))
+      if (pattern.test(terminal.message))
         return {
           outcome: 'failed',
           reason,
-          detail: sanitizeActivityText(message, 140),
+          detail: sanitizeActivityText(terminal.message, 140),
         }
+    if (failedExit) {
+      const modelLine = findModelRejectionLine(terminal)
+      if (modelLine) {
+        const clean = cleanModelErrorMessage(modelLine)
+        return {
+          outcome: 'failed',
+          reason: 'crashed',
+          detail: sanitizeActivityText(clean, 140),
+          modelError: true,
+        }
+      }
+    }
+    if (PERMISSION.test(terminal.message))
+      return {
+        outcome: 'failed',
+        reason: 'permission-denied',
+        detail: sanitizeActivityText(terminal.message, 140),
+      }
+  }
   if (input.signal)
     return STOP_SIGNALS.has(input.signal)
       ? { outcome: 'cancelled', reason: 'canceled', detail: null }
@@ -164,8 +510,8 @@ export function classifyWorkerEnd(input: WorkerEndInput): WorkerEnd {
       detail:
         input.exitCode === null
           ? 'The worker process failed to start.'
-          : message
-            ? sanitizeActivityText(message, 140)
+          : terminal
+            ? sanitizeActivityText(terminal.message, 140)
             : `Exited with code ${input.exitCode}.`,
     }
   // Exit 0, no report: it ended cleanly, so do not stamp it failed.

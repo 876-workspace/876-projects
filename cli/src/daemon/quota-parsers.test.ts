@@ -144,4 +144,266 @@ describe('parseHarnessEnd', () => {
     expect(notice).toContain('evidence: RESOURCE_EXHAUSTED (code 429): Individual quota reached')
     expect(notice).toContain('work: worktree /work/task (3 files changed), report not written.')
   })
+
+  it('classifies a harness model rejection as a model error rather than auth, quota or a generic crash', () => {
+    const tail =
+      'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}'
+    expect(parseHarnessEnd(input('codex', 'gpt-99', tail))).toEqual({
+      class: 'model',
+      evidence:
+        'The model is not supported when using Codex with a ChatGPT account.',
+    })
+    const classification = classifyExit({
+      exitCode: 1,
+      signal: null,
+      exitKnown: true,
+      connected: false,
+      managed: true,
+      outputTail: tail,
+      reportResult: null,
+      maxRuntimeMs: null,
+      cause: 'exit',
+      detail: null,
+      now,
+      launch: { harness: 'codex', account: 'codex', model: 'gpt-99' },
+    })
+    expect(classification).toMatchObject({
+      endReason: 'crashed',
+      modelError: true,
+      endDetail:
+        'The model is not supported when using Codex with a ChatGPT account.',
+    })
+    const notice = formatEndNotice({
+      classification,
+      account: 'codex',
+      bucket: 'codex',
+      run: 'run_1',
+      machine: 'hz-agents',
+      cwd: '/work/task',
+      changedFiles: 0,
+      reportWritten: false,
+      outputTail: '',
+    })
+    expect(notice).toContain('876-ended: invalid-model account=codex')
+    expect(notice).toContain(
+      'evidence: The model is not supported when using Codex with a ChatGPT account.'
+    )
+    expect(notice).toContain('Choose a model the harness supports')
+  })
+
+  describe('model rejection precision', () => {
+    it.each([
+      [
+        'codex structured model_not_found',
+        'codex',
+        'gpt-99',
+        'ERROR: {"type":"error","status":400,"error":{"message":"The model is not supported when using Codex with a ChatGPT account.","code":"model_not_found"}}',
+        'The model is not supported when using Codex with a ChatGPT account.',
+      ],
+      [
+        'codex exec --json detail wrapper',
+        'codex',
+        'gpt-99',
+        '{"type":"thread.started","thread_id":"th_1"}\n{"type":"error","message":"{\\"detail\\":\\"The \'gpt-99\' model is not supported when using Codex with a ChatGPT account.\\"}"}',
+        "The 'gpt-99' model is not supported when using Codex with a ChatGPT account.",
+      ],
+      [
+        'codex turn.failed model does not exist',
+        'codex',
+        'gpt-99',
+        '{"type":"turn.failed","error":{"message":"The model `gpt-99` does not exist or you do not have access to it."}}',
+        'The model `gpt-99` does not exist or you do not have access to it.',
+      ],
+      [
+        'claude stream-json selected model issue',
+        'claude',
+        'claude-bogus',
+        '{"type":"system","subtype":"init","session_id":"s1","model":"claude-bogus"}\n{"type":"result","subtype":"success","is_error":true,"result":"There\'s an issue with the selected model (claude-bogus). It may not exist or you may not have access to it. Run --model to pick a different model."}',
+        "There's an issue with the selected model (claude-bogus).",
+      ],
+      [
+        'claude plain selected model issue',
+        'claude',
+        'claude-bogus',
+        "There's an issue with the selected model (claude-bogus). It may not exist or you may not have access to it. Run --model to pick a different model.",
+        "There's an issue with the selected model (claude-bogus).",
+      ],
+      [
+        'claude Anthropic 404 plain',
+        'claude',
+        'claude-bogus-99',
+        'API Error: 404 {"type":"error","error":{"type":"not_found_error","message":"model: claude-bogus-99"}}',
+        'model: claude-bogus-99',
+      ],
+      [
+        'claude Anthropic 404 inside stream-json result',
+        'claude',
+        'claude-bogus-99',
+        '{"type":"result","subtype":"success","is_error":true,"result":"API Error: 404 {\\"type\\":\\"error\\",\\"error\\":{\\"type\\":\\"not_found_error\\",\\"message\\":\\"model: claude-bogus-99\\"}}"}',
+        'model: claude-bogus-99',
+      ],
+      [
+        'agy plain unknown model',
+        'agy',
+        'gemini-99',
+        'Error: unknown model "gemini-99". Run \'agy models\' to see available models.',
+        'unknown model "gemini-99"',
+      ],
+      [
+        'agy AGY_ERROR prefix not found',
+        'agy',
+        'gemini-99-high',
+        'AGY_ERROR: {"short_error":"NOT_FOUND (code 404): Model \'gemini-99-high\' was not found"}',
+        "Model 'gemini-99-high' was not found",
+      ],
+      [
+        'agy AGY_ERROR JSON unsupported model',
+        'agy',
+        'gemini-99',
+        '{"type":"AGY_ERROR","message":"INVALID_ARGUMENT (code 400): Unsupported model: gemini-99"}',
+        'Unsupported model: gemini-99',
+      ],
+    ])(
+      'recognizes real rejection text: %s',
+      (_name, harness, model, tail, expectedSubstring) => {
+        const parsed = parseHarnessEnd(input(harness, model, tail))
+        expect(parsed.class).toBe('model')
+        expect(parsed.evidence).toContain(expectedSubstring)
+      }
+    )
+
+    it('does not classify "data model not found" as a model error', () => {
+      for (const tail of [
+        'data model not found',
+        'Error: data model not found in schema registry',
+        'FAIL src/model.test.ts\nAssertionError: data model not found',
+      ]) {
+        expect(parseHarnessEnd(input('codex', 'gpt-6.2-sol', tail)).class).toBe(
+          'none'
+        )
+        const classification = classifyExit({
+          exitCode: 1,
+          signal: null,
+          exitKnown: true,
+          connected: true,
+          managed: true,
+          outputTail: tail,
+          reportResult: null,
+          maxRuntimeMs: null,
+          cause: 'exit',
+          detail: null,
+          now,
+          launch: { harness: 'codex', account: 'codex', model: 'gpt-6.2-sol' },
+        })
+        expect(classification.modelError).toBeFalsy()
+        expect(classification.endReason).toBe('crashed')
+      }
+    })
+
+    it('does not classify capacity or transient unavailability messages as model errors', () => {
+      for (const [harness, model, tail] of [
+        [
+          'claude',
+          'claude-sonnet-5-5',
+          'Model claude-sonnet-5-5 is temporarily unavailable due to high demand',
+        ],
+        [
+          'agy',
+          'gemini-4-neon-high',
+          'No capacity available for model gemini-4-neon-high',
+        ],
+        [
+          'codex',
+          'gpt-6.2-sol',
+          'The model is not available right now due to capacity',
+        ],
+        [
+          'agy',
+          'gemini-4-neon-high',
+          '{"type":"AGY_ERROR","message":"UNAVAILABLE (code 503): Model is currently overloaded, try again later"}',
+        ],
+      ] as const) {
+        expect(parseHarnessEnd(input(harness, model, tail)).class).toBe('none')
+      }
+    })
+
+    it('prefers quota or auth over non-structured model wording when a message names a model', () => {
+      expect(
+        parseHarnessEnd(
+          input(
+            'codex',
+            'gpt-6.2-sol',
+            "You've hit your usage limit for gpt-6.2-sol. Try again later."
+          )
+        )
+      ).toMatchObject({ class: 'quota', bucket: 'codex' })
+
+      expect(
+        parseHarnessEnd(
+          input(
+            'claude',
+            'claude-sonnet-5-5',
+            "You've hit your usage limit for claude-sonnet-5-5"
+          )
+        )
+      ).toMatchObject({ class: 'quota', bucket: 'claude' })
+
+      expect(
+        parseHarnessEnd(
+          input(
+            'codex',
+            'gpt-6.2-sol',
+            "You've hit your usage limit for gpt-6.2-sol; the model is not supported on your current tier."
+          )
+        )
+      ).toMatchObject({ class: 'quota', bucket: 'codex' })
+
+      expect(
+        parseHarnessEnd(
+          input(
+            'claude',
+            'claude-sonnet-5-5',
+            "Invalid API key · Please run /login. There's an issue with the selected model (claude-sonnet-5-5)."
+          )
+        )
+      ).toMatchObject({ class: 'auth' })
+    })
+
+    it('lets a structured model error code win on a failed exit even if text mentions a limit', () => {
+      const tail =
+        'ERROR: {"type":"error","status":404,"error":{"message":"You\'ve hit your usage limit for unknown model gpt-99","code":"model_not_found"}}'
+      expect(parseHarnessEnd(input('codex', 'gpt-99', tail))).toMatchObject({
+        class: 'model',
+      })
+    })
+
+    it('never classifies a model error on exit 0, live startup watch, or non-terminal tool output', () => {
+      const structured =
+        '{"type":"error","status":400,"error":{"message":"The model is not supported.","code":"model_not_found"}}'
+      const plain = 'Error: unknown model "gemini-99"'
+
+      expect(
+        parseHarnessEnd(input('codex', 'gpt-99', structured, { exitCode: 0 }))
+          .class
+      ).toBe('none')
+      expect(
+        parseHarnessEnd(input('agy', 'gemini-99', plain, { exitCode: 0 }))
+          .class
+      ).toBe('none')
+      expect(
+        parseHarnessEnd(
+          input('agy', 'gemini-99', plain, { exitCode: null, alive: true })
+        ).class
+      ).toBe('none')
+      expect(
+        parseHarnessEnd(
+          input(
+            'claude',
+            'claude-sonnet-5-5',
+            '{"type":"tool_result","message":"Error: unknown model foo"}'
+          )
+        ).class
+      ).toBe('none')
+    })
+  })
 })
