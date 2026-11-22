@@ -256,24 +256,10 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /** Owns the watched and managed processes and their lifecycle to the API. */
 /** processes.ts keeps this many characters of a run log. */
 const LIVE_TAIL_CHARS = 16_000
+/** How much of a log's start is scanned for the first harness event. */
+const LOG_HEAD_BYTES = 64 * 1024
 
-/** Whether the log's first line is a JSON harness event, read from offset 0. */
-async function logStartsWithEvent(logPath: string): Promise<boolean> {
-  try {
-    const handle = await open(logPath, 'r')
-    try {
-      const buffer = Buffer.alloc(256)
-      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
-      return buffer.toString('utf8', 0, bytesRead).trimStart().startsWith('{')
-    } finally {
-      await handle.close()
-    }
-  } catch {
-    return false
-  }
-}
-
-function tailHasEvent(tail: string): boolean {
+function textHasEvent(tail: string): boolean {
   return tail.split(/\r?\n/).some((line) => {
     const trimmed = line.trim()
     if (!trimmed.startsWith('{')) return false
@@ -284,6 +270,22 @@ function tailHasEvent(tail: string): boolean {
       return false
     }
   })
+}
+
+/** Whether any complete JSON event line sits in the first 64 KB of the log, read from offset 0. */
+async function logHeadHasEvent(logPath: string): Promise<boolean> {
+  try {
+    const handle = await open(logPath, 'r')
+    try {
+      const buffer = Buffer.alloc(LOG_HEAD_BYTES)
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+      return textHasEvent(buffer.toString('utf8', 0, bytesRead))
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return false
+  }
 }
 
 export class Engine {
@@ -1014,7 +1016,7 @@ export class Engine {
     if (size > LIVE_TAIL_CHARS) tail = dropPartialFirstLine(tail)
     if (
       !this.sawHarnessEvent.has(id) &&
-      ((await logStartsWithEvent(logPath)) || tailHasEvent(tail))
+      ((await logHeadHasEvent(logPath)) || textHasEvent(tail))
     )
       this.sawHarnessEvent.add(id)
     return { tail, sawEvent: this.sawHarnessEvent.has(id) }

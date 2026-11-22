@@ -396,6 +396,47 @@ describe('supervised launches', () => {
     expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
     expect(onStartupEvidence).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['live', false],
+    ['after a daemon restart', true],
+  ])(
+    'does not terminate a live codex worker whose first event follows a stderr line and precedes a long event and a login warning (%s)',
+    async (_name, restart) => {
+      const onStartupEvidence = vi.fn(async () => {})
+      const { engine, outbox } = await createEngine({ onStartupEvidence })
+      const lines = [
+        RMCP_401,
+        JSON.stringify({ type: 'thread.started' }),
+        LONG_EVENT,
+        'warning: MCP server vercel is not logged in',
+      ]
+      const script = [
+        `for (const line of ${JSON.stringify(lines)}) process.stdout.write(line + '\\n');`,
+        `setTimeout(() => process.exit(0), 180);`,
+      ].join(' ')
+
+      await launch(engine, outbox, [process.execPath, '-e', script], {
+        harness: 'codex',
+        model: 'gpt-6.2-sol',
+        usageAccount: 'codex-sol',
+      })
+      // A restarted daemon has an empty in-memory set of seen events.
+      if (restart)
+        (
+          engine as unknown as { sawHarnessEvent: Set<string> }
+        ).sawHarnessEvent.clear()
+
+      await pause(TIMING.pollMs * 4)
+      await outbox.flush()
+      expect(onStartupEvidence).not.toHaveBeenCalled()
+      expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
+
+      const end = await until(ended)
+      expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
+      expect(onStartupEvidence).not.toHaveBeenCalled()
+    }
+  )
 })
 
 describe('report ready', () => {
