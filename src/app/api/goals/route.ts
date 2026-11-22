@@ -12,8 +12,10 @@ export const runtime = 'nodejs'
 const goalStatusSchema = z.enum(['open', 'completed', 'canceled'])
 const createGoalSchema = z.strictObject({
   projectId: z.string().trim().min(1),
+  parentGoalId: z.string().trim().min(1).nullable().optional(),
   key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
   name: z.string().trim().min(1).max(100),
+  summary: z.string().trim().min(1).max(280).nullable().optional(),
   description: z.string().trim().nullable().optional(),
   status: goalStatusSchema.optional(),
   ownerUserId: z.string().trim().min(1).nullable().optional(),

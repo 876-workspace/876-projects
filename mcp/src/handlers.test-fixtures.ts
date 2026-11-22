@@ -205,6 +205,7 @@ export const mockGoal: GoalDetail = {
   id: 'ms_v1',
   tenantId: 'tnt_123',
   projectId: 'prj_console',
+  parentGoalId: null,
   key: 'v1',
   name: 'Version 1',
   description: null,

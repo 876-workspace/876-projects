@@ -1008,6 +1008,10 @@ export const PROJECTS_ERRORS = {
     message: 'Another goal in this project already uses that key.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/invalid-parent-goal': {
+    message: 'Choose a top-level Goal in the same project as the parent. A Goal with children must stay at the top level.',
+    httpStatus: 400 as HttpStatusCode,
+  },
   'projects/goal-section-not-found': {
     message: 'The Goal section could not be found.',
     httpStatus: 404 as HttpStatusCode,

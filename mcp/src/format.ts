@@ -518,6 +518,7 @@ export function formatGoal(goal: GoalDetail): string {
     `${goal.key}: ${goal.name}`,
     `Status: ${goal.status}`,
   ]
+  if (goal.parentGoalId) lines.push(`Parent Goal: ${goal.parentGoalId}`)
   if (goal.description) {
     lines.push(`\nDescription:\n${goal.description}`)
   }

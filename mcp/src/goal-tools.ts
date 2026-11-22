@@ -13,6 +13,13 @@ import { humanTitleWarnings } from './planning-diagnostics.js'
 
 const fields = {
   name: z.string().trim().min(1).max(100).describe('Goal name.'),
+  parentGoalId: z
+    .string()
+    .trim()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Top-level Goal ID in the same Project. Null clears the parent.'),
   description: z
     .string()
     .nullable()

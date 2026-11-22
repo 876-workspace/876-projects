@@ -51,6 +51,7 @@ describe('POST /api/goals', () => {
         projectId: 'prj_1',
         key: 'launch',
         name: 'Launch',
+        parentGoalId: 'ms_parent',
         ownerUserId: 'usr_owner',
       })
     )
@@ -60,6 +61,7 @@ describe('POST /api/goals', () => {
       projectId: 'prj_1',
       key: 'launch',
       name: 'Launch',
+      parentGoalId: 'ms_parent',
       ownerUserId: 'usr_owner',
       actorUserId: 'usr_1',
     })

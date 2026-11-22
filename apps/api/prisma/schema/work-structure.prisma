@@ -51,6 +51,7 @@ model Goal {
   id            String  @id
   tenantId      String  @map("tenant_id")
   projectId     String  @map("project_id")
+  parentGoalId  String? @map("parent_goal_id")
   key           String
   name          String
   summary       String? @db.VarChar(280)
@@ -68,6 +69,8 @@ model Goal {
 
   tenant                  Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project                 Project                        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent                  Goal?                          @relation("GoalHierarchy", fields: [parentGoalId], references: [id], onDelete: SetNull)
+  children                Goal[]                         @relation("GoalHierarchy")
   issues                  Issue[]
   projectEventLinks       ProjectEventLink[]
   timeEntries             TimeEntry[]
@@ -84,6 +87,7 @@ model Goal {
   @@unique([projectId, key])
   @@index([tenantId, status])
   @@index([tenantId, ownerUserId])
+  @@index([tenantId, parentGoalId])
   @@map("projects_goals")
 }
 

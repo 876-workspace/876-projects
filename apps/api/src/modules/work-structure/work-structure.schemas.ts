@@ -98,6 +98,7 @@ export const goalListQuerySchema = z.strictObject({
 })
 export const createGoalBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),
+  parentGoalId: z.string().trim().min(1).nullable().optional(),
   key: kebabKeySchema,
   name: z.string().trim().min(1).max(100),
   summary: z.string().trim().min(1).max(280).nullable().optional(),

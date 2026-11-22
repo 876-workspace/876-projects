@@ -159,6 +159,7 @@ const goalRow = {
   id: 'ms_1',
   tenantId: tenant.id,
   projectId: project.id,
+  parentGoalId: null,
   key: 'v1',
   name: 'Version 1',
   description: null,
@@ -795,6 +796,7 @@ describe('goals', () => {
 
     expect(repository.deleteGoal).toHaveBeenCalledWith(
       tenant.id,
+      project.id,
       'ms_1',
       expect.any(BigInt)
     )

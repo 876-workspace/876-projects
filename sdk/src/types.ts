@@ -346,6 +346,7 @@ export const goalSchema = z.object({
   id: z.string(),
   tenantId: z.string(),
   projectId: z.string(),
+  parentGoalId: z.string().nullable(),
   key: z.string(),
   name: z.string(),
   summary: z.string().max(280).nullable().optional(),
@@ -2398,6 +2399,7 @@ export type ArchivedTeamWorkflowState = z.infer<
 
 export interface CreateGoalInput {
   projectId: string
+  parentGoalId?: string | null
   key: string
   name: string
   summary?: string | null
@@ -2409,6 +2411,7 @@ export interface CreateGoalInput {
 }
 
 export interface UpdateGoalInput {
+  parentGoalId?: string | null
   name?: string
   summary?: string | null
   description?: string | null

@@ -467,6 +467,23 @@ export async function listGoals(
   }
 }
 
+async function isValidParentGoal(
+  client: repository.WorkStructureTransaction,
+  tenantId: string,
+  projectId: string,
+  parentGoalId: string,
+  goalId?: string
+) {
+  if (parentGoalId === goalId) return false
+  const parent = await repository.retrieveGoal(tenantId, parentGoalId, client)
+  if (!parent || parent.projectId !== projectId || parent.parentGoalId !== null)
+    return false
+  return (
+    goalId === undefined ||
+    !(await repository.hasChildGoals(client, tenantId, projectId, goalId))
+  )
+}
+
 export async function createGoal(
   organizationId: string,
   body: CreateGoalBody
@@ -484,10 +501,11 @@ export async function createGoal(
   )
     return { data: null, error: getError('projects/goal-key-taken') }
   const timestamp = now()
-  const row = await repository.createGoal({
+  const data = {
     id: generateId('goal'),
     tenantId: resolved.tenant.id,
     projectId: project.project.id,
+    parentGoalId: body.parentGoalId ?? null,
     key: body.key,
     name: body.name,
     summary: body.summary?.trim() || null,
@@ -498,8 +516,20 @@ export async function createGoal(
     position: body.position ?? 0,
     createdAt: timestamp,
     updatedAt: timestamp,
+  }
+  const parentGoalId = data.parentGoalId
+  if (parentGoalId === null)
+    return { data: serializeGoal(await repository.createGoal(data)), error: null }
+
+  return repository.transaction(async ({ client }) => {
+    await repository.lockGoalHierarchy(client, data.projectId)
+    if (
+      !(await isValidParentGoal(client, data.tenantId, data.projectId, parentGoalId))
+    )
+      return { data: null, error: getError('projects/invalid-parent-goal') }
+    const row = await repository.createGoal(data, client)
+    return { data: serializeGoal(row), error: null }
   })
-  return { data: serializeGoal(row), error: null }
 }
 
 function goalKeyFromName(name: string): string {
@@ -567,7 +597,8 @@ export async function updateGoal(
 ): Promise<ServiceResult<SerializedGoal>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const existing = await repository.retrieveGoal(resolved.tenant.id, id)
+  const tenantId = resolved.tenant.id
+  const existing = await repository.retrieveGoal(tenantId, id, options?.client)
   if (!existing)
     return { data: null, error: getError('projects/goal-not-found') }
   const timestamp = now()
@@ -589,10 +620,31 @@ export async function updateGoal(
           : undefined,
     updatedAt: timestamp,
   }
-  const row = options?.client
-    ? await options.client.goal.update({ where: { id }, data: updateData })
-    : await repository.updateGoal(resolved.tenant.id, id, updateData)
-  return { data: serializeGoal(row), error: null }
+  const persist = async (client?: repository.WorkStructureTransaction) => {
+    const row = await repository.updateGoal(tenantId, id, updateData, client)
+    return { data: serializeGoal(row), error: null }
+  }
+
+  const { parentGoalId } = body
+  if (parentGoalId === undefined) return persist(options?.client)
+
+  const projectId = existing.projectId
+  const updateHierarchy = async (
+    client: repository.WorkStructureTransaction
+  ) => {
+    await repository.lockGoalHierarchy(client, projectId)
+    if (!(await repository.retrieveGoal(tenantId, id, client)))
+      return { data: null, error: getError('projects/goal-not-found') }
+    if (
+      parentGoalId !== null &&
+      !(await isValidParentGoal(client, tenantId, projectId, parentGoalId, id))
+    )
+      return { data: null, error: getError('projects/invalid-parent-goal') }
+    return persist(client)
+  }
+  return options?.client
+    ? updateHierarchy(options.client)
+    : repository.transaction(({ client }) => updateHierarchy(client))
 }
 
 export async function removeGoal(
@@ -603,9 +655,10 @@ export async function removeGoal(
 > {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  if (!(await repository.retrieveGoal(resolved.tenant.id, id)))
+  const goal = await repository.retrieveGoal(resolved.tenant.id, id)
+  if (!goal)
     return { data: null, error: getError('projects/goal-not-found') }
-  await repository.deleteGoal(resolved.tenant.id, id, now())
+  await repository.deleteGoal(resolved.tenant.id, goal.projectId, id, now())
   return {
     data: { object: 'projects.goal', id, deleted: true },
     error: null,

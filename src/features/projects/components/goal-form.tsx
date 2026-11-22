@@ -54,6 +54,7 @@ type Props =
       projects: readonly Project[]
       members: readonly GoalMemberOption[]
       goal: GoalDetail
+      parentGoals?: readonly Pick<GoalDetail, 'id' | 'name' | 'key'>[]
     } & LayoutProps)
 
 function keyFromName(value: string) {
@@ -87,6 +88,7 @@ export function GoalForm(props: Props) {
   const [description, setDescription] = useState(goal?.description ?? '')
   const [status, setStatus] = useState(goal?.status ?? 'open')
   const [ownerUserId, setOwnerUserId] = useState(goal?.ownerUserId ?? '')
+  const [parentGoalId, setParentGoalId] = useState(goal?.parentGoalId ?? '')
   const [startDate, setStartDate] = useState(dateInput(goal?.startDate))
   const [targetDate, setTargetDate] = useState(dateInput(goal?.targetDate))
   const [position, setPosition] = useState(String(goal?.position ?? 0))
@@ -118,6 +120,28 @@ export function GoalForm(props: Props) {
   }
 
   const resolvedKey = editing ? key : keyFromName(key || name)
+  const parentChange =
+    editing && parentGoalId !== (goal?.parentGoalId ?? '')
+      ? { parentGoalId: parentGoalId || null }
+      : {}
+  const parentPicker =
+    props.mode === 'edit' && props.parentGoals?.length ? (
+      <ProjectsFormRow label="Parent Goal" htmlFor="goal-parent">
+        <ProjectsNativeSelect
+          id="goal-parent"
+          value={parentGoalId}
+          onChange={(event) => setParentGoalId(event.target.value)}
+          disabled={pending}
+        >
+          <option value="">No parent Goal</option>
+          {props.parentGoals.map((parent) => (
+            <option key={parent.id} value={parent.id}>
+              {parent.key} · {parent.name}
+            </option>
+          ))}
+        </ProjectsNativeSelect>
+      </ProjectsFormRow>
+    ) : null
 
   function layoutCustomWrites(formValues: LayoutValues) {
     const fieldByKey = new Map(
@@ -206,7 +230,7 @@ export function GoalForm(props: Props) {
 
     const result =
       props.mode === 'edit'
-        ? await goalsClient.update(props.goal.id, common)
+        ? await goalsClient.update(props.goal.id, { ...common, ...parentChange })
         : await goalsClient.create({
             ...common,
             projectId,
@@ -271,7 +295,7 @@ export function GoalForm(props: Props) {
 
     const result =
       props.mode === 'edit'
-        ? await goalsClient.update(props.goal.id, common)
+        ? await goalsClient.update(props.goal.id, { ...common, ...parentChange })
         : await goalsClient.create({
             ...common,
             projectId,
@@ -355,6 +379,8 @@ export function GoalForm(props: Props) {
           values={layoutSeed}
         />
 
+        {parentPicker}
+
         <ProjectsFormRow label="Summary" htmlFor="goal-summary">
           <ProjectsInput
             id="goal-summary"
@@ -433,6 +459,8 @@ export function GoalForm(props: Props) {
           autoFocus
         />
       </ProjectsFormRow>
+
+      {parentPicker}
 
       <ProjectsFormRow label="Summary" htmlFor="goal-summary">
         <ProjectsInput

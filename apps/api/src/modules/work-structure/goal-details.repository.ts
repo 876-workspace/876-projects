@@ -1,18 +1,36 @@
 import { prisma } from '../../db/index.js'
 
-export async function goalProgress(tenantId: string, goalId: string) {
-  const where = { tenantId, goalId, deletedAt: null }
-  const [total, completed] = await Promise.all([
-    prisma.issue.count({ where }),
-    prisma.issue.count({
-      where: {
-        ...where,
-        workflowState: { is: { category: 'completed' } },
-      },
-    }),
-  ])
+type GoalIssueCounts = {
+  id: string
+  key: string
+  name: string
+  status: string
+  issueCount: number
+  completedIssueCount: number
+}
 
-  return { total, completed }
+export async function goalProgress(
+  tenantId: string,
+  projectId: string,
+  goalId: string
+) {
+  return prisma.$queryRaw<GoalIssueCounts[]>`
+    SELECT goal.id, goal.key, goal.name, goal.status,
+      count(issue.id)::int AS "issueCount",
+      (count(issue.id) FILTER (WHERE state.category = 'completed'))::int AS "completedIssueCount"
+    FROM projects_goals AS goal
+    LEFT JOIN projects_issues AS issue
+      ON issue.goal_id = goal.id
+      AND issue.tenant_id = goal.tenant_id
+      AND issue.deleted_at IS NULL
+    LEFT JOIN projects_workflow_states AS state
+      ON state.id = issue.workflow_state_id AND state.tenant_id = issue.tenant_id
+    WHERE goal.tenant_id = ${tenantId} AND goal.project_id = ${projectId}
+      AND goal.deleted_at IS NULL
+      AND (goal.id = ${goalId} OR goal.parent_goal_id = ${goalId})
+    GROUP BY goal.id
+    ORDER BY goal.position, goal.key
+  `
 }
 
 export async function listGoalWorkspaceIssues(

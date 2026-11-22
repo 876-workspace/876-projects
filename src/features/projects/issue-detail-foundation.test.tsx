@@ -55,6 +55,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
       id: 'goal_1',
       tenantId: 'tenant_1',
       projectId: 'project_1',
+      parentGoalId: null,
       key: 'M1',
       name: 'Release one',
       description: null,

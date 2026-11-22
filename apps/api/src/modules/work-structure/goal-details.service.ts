@@ -1,6 +1,7 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import type { GoalSummary } from '@876/projects/contracts'
 import {
   buildCustomFieldValueData,
   customFieldOptionKeys,
@@ -278,7 +279,19 @@ export async function updateGoal(
   return updated
 }
 
-export async function goalSummary(organizationId: string, id: string) {
+function issueProgress(issueCount: number, completedIssueCount: number) {
+  return {
+    issueCount,
+    completedIssueCount,
+    progressPercent:
+      issueCount === 0 ? 0 : Math.round((completedIssueCount / issueCount) * 100),
+  }
+}
+
+export async function goalSummary(
+  organizationId: string,
+  id: string
+): Promise<ServiceResult<GoalSummary>> {
   const resolved = await resolveGoal(organizationId, id)
   if (resolved.error || !resolved.goal)
     return {
@@ -286,20 +299,35 @@ export async function goalSummary(organizationId: string, id: string) {
       error: resolved.error ?? getError('projects/goal-not-found'),
     }
 
-  const progress = await details.goalProgress(
-    resolved.goal.tenantId,
-    resolved.goal.id
+  const goal = resolved.goal
+  const counts = await details.goalProgress(
+    goal.tenantId,
+    goal.projectId,
+    goal.id
   )
+  const childGoals: GoalSummary['childGoals'] = []
+  let total = 0
+  let completed = 0
+  for (const { id, key, name, status, issueCount, completedIssueCount } of counts) {
+    total += issueCount
+    completed += completedIssueCount
+    if (id !== goal.id) {
+      childGoals.push({
+        id,
+        key,
+        name,
+        status,
+        progress: issueProgress(issueCount, completedIssueCount),
+      })
+    }
+  }
   return {
     data: {
-      object: 'projects.goal-summary' as const,
-      goalId: resolved.goal.id,
-      issueCount: progress.total,
-      completedIssueCount: progress.completed,
-      progressPercent:
-        progress.total === 0
-          ? 0
-          : Math.round((progress.completed / progress.total) * 100),
+      object: 'projects.goal-summary',
+      goalId: goal.id,
+      parentGoalId: goal.parentGoalId,
+      childGoals,
+      ...issueProgress(total, completed),
     },
     error: null,
   }

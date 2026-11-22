@@ -63,13 +63,14 @@ describe('goals resource', () => {
   it('uses extended goal detail schemas for CRUD and collaboration resources', async () => {
     const input = {
       projectId: 'prj_1',
+      parentGoalId: 'ms_parent',
       key: 'launch',
       name: 'Launch',
       ownerUserId: 'usr_1',
     }
     await resource.create('org 1', input)
     await resource.retrieve('org 1', 'ms/1')
-    await resource.update('org 1', 'ms/1', { status: 'completed' })
+    await resource.update('org 1', 'ms/1', { parentGoalId: null, status: 'completed' })
     await resource.summary.retrieve('org 1', 'ms/1')
     await resource.comments.list('org 1', 'ms/1')
     await resource.comments.create('org 1', 'ms/1', {
@@ -103,7 +104,10 @@ describe('goals resource', () => {
     expect(requestMock).toHaveBeenNthCalledWith(
       3,
       expect.anything(),
-      expect.objectContaining({ method: 'PATCH' }),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: { parentGoalId: null, status: 'completed' },
+      }),
       goalDetailSchema
     )
     expect(requestMock).toHaveBeenNthCalledWith(
@@ -162,6 +166,26 @@ describe('goals resource', () => {
       },
       deletedSchema
     )
+  })
+
+  it('preserves child Goal progress in the summary response', () => {
+    const summary = {
+      object: 'projects.goal-summary',
+      goalId: 'ms_parent',
+      parentGoalId: null,
+      issueCount: 3,
+      completedIssueCount: 2,
+      progressPercent: 67,
+      childGoals: [{
+        id: 'ms_child',
+        key: 'child',
+        name: 'Child Goal',
+        status: 'completed',
+        progress: { issueCount: 2, completedIssueCount: 2, progressPercent: 100 },
+      }],
+    }
+
+    expect(goalSummarySchema.parse(summary)).toEqual(summary)
   })
 
   it('exposes structured Goal planning records through typed resources', async () => {
